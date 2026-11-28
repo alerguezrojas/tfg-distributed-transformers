@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
+  ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
+  tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el
+  elegido en validación), al nivel del conjunto anterior de 8 modelos en QWK y mejor en exactitud
+  y AUC. ViT-B con 36 tiles a 1024 px: 0,864 con TTA (una semilla). Colas:
+  `cluster/experiments/v100_panda36_{confirmacion,1024}.sh`.
 - PANDA en la V100 (26-27/11/2026, 12 entrenamientos): con más tejido sube el AUC de ISUP ≥ 1 en
   todas las variantes, pero el QWK solo con 36 tiles a 1024 px (0,845 ± 0,007 con TTA, +0,018
   [+0,002; +0,035] frente a 16 tiles). Un conjunto de dos modelos elegido en validación (ViT-B con

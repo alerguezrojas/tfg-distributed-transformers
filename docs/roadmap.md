@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 27/11/2026 (noche). Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 28/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
@@ -45,12 +45,16 @@ QWK no es significativa, la de exactitud y AUC sí, y ViT-B tiene una sola semil
 validan la potencia de la V100 (191 W frente a 181 W) y dan un 22 % de error de tiempo a
 768-1024 px.
 
-**En marcha en VERODE (desde el 27/11, 23:07; termina hacia el 28/11 por la tarde):** la cola de
-confirmación (`cluster/experiments/v100_panda36_confirmacion.sh`, sesión `v100conf`): semillas 43 y
-44 de ViT-B y SwinV2-T con 36 tiles a 768 px y ViT-B a 1024 px. Estado sin VPN en la rama
-`verode-estado` (`ESTADO.md`). Al volver: repetir el conjunto con las semillas 43 y 44.
+**Confirmación (27-28/11, 5 entrenamientos sin fallos).** Con 36 tiles, ViT-B y SwinV2-T suben el
+QWK +0,028 y +0,024 (significativos) frente a 16 tiles; el conjunto de dos modelos repetido con runs
+independientes da 0,870 y 0,860, al nivel del de 8 modelos en QWK y mejor en exactitud y AUC.
+ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 
-**Siguiente:** repetir el conjunto con los runs de la cola de confirmación; modelo de tres términos para fp32 con las medidas de
+**En marcha en VERODE (desde el 28/11, 18:38; unas 17 h):** cola `v100_panda36_1024.sh` (sesión
+`v100q1024`): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T a 1024 px. Estado sin
+VPN en la rama `verode-estado`. Al volver: conjunto ViT-B 1024 + Swin-T 1024 con tres semillas.
+
+**Siguiente:** resultados de la cola de 1024 px; modelo de tres términos para fp32 con las medidas de
 la V100; término de I/O con caché y decodificación en CPU; el paso 1 del entrenamiento elástico;
 FSDP2/ZeRO-1 y la vista de conjuntos en la web. Pendiente del autor o del tutor: si el
 entrenamiento elástico pasa a ser una línea de trabajo, el dataset nuevo y las máquinas.
