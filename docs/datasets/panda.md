@@ -747,10 +747,11 @@ tres semillas y con TTA × 8 en los dos grupos:
 QWK de test por semilla (sin TTA): 36 tiles a 768 px 0,849, 0,829 y 0,800; 64 tiles 0,829, 0,826
 y 0,814; 36 tiles a 1024 px 0,844, 0,824 y 0,841.
 
-- **Ver más tejido mejora la detección de cáncer, no el grado.** Las tres variantes con más
-  tiles suben el AUC de ISUP ≥ 1 de forma significativa (+0,009 a +0,015), pero con el mismo
+- **Con Swin-T, ver más tejido mejora la detección de cáncer, no el grado.** Las tres variantes con
+  más tiles suben el AUC de ISUP ≥ 1 de forma significativa (+0,009 a +0,015), pero con el mismo
   detalle por tile (768 px) el QWK no se mueve: 36 tiles a 768 px parecía mejorar con la semilla 42
-  (0,849) y las otras dos semillas lo deshacen (0,829 y 0,800).
+  (0,849) y las otras dos semillas lo deshacen (0,829 y 0,800). Con ViT-B y SwinV2-T sí sube
+  (apartado "Confirmación", abajo).
 - **Más tejido y más detalle a la vez sí mejora el QWK:** 36 tiles a 1024 px (171 px por tile,
   frente a 128) da **+0,018 [+0,002; +0,035]** con TTA y +0,016 [−0,003; +0,034] sin ella, con la
   exactitud +0,025 y el AUC +0,015, todo frente a la misma referencia. Es la primera mejora de QWK
@@ -763,9 +764,8 @@ y 0,814; 36 tiles a 1024 px 0,844, 0,824 y 0,841.
 - **Coste:** 36 tiles a 1024 px cuestan 3,5 veces la época de la base en la misma V100 (374 s
   frente a 106 s; ~1,6 h por run de 15 épocas). En Kaggle, con la CPU como límite, sería aún más.
 
-**Otras arquitecturas con 36 tiles a 768 px** (una semilla, la 42; sin TTA y con TTA): ViT-B 0,841
-y 0,851; SwinV2-T 0,848 y 0,849. Con una semilla no se pueden comparar con Swin-T (la semilla 42
-de Swin-T dio 0,849 y 0,852).
+**Otras arquitecturas con 36 tiles a 768 px** (la semilla 42 en esta tanda; las 43 y 44, en el
+apartado "Confirmación"): ViT-B 0,841 y 0,851 (sin TTA y con TTA); SwinV2-T 0,848 y 0,849.
 
 **Conjuntos, elegidos solo con la validación** (`scripts/select_ensemble.py`; el test se mira una
 vez al final):
@@ -785,20 +785,62 @@ vez al final):
 - El de 14 miembros (todos los runs, sin TTA) da 0,863: frente al anterior, QWK +0,005 [−0,005;
   +0,013], exactitud +0,026 y AUC +0,007 (estos dos, significativos).
 - Salvedad: los dos miembros del conjunto pequeño son el mejor run de su grupo **en validación**, y
-  ViT-B con 36 tiles solo tiene una semilla. Igual que el 23/11, hay que repetir el conjunto con
-  runs de otras semillas que no intervinieron en la elección antes de dar el 0,869 por bueno (en
-  marcha en VERODE desde el 27/11: semillas 43 y 44 de ViT-B y SwinV2-T con 36 tiles,
-  `cluster/experiments/v100_panda36_confirmacion.sh`).
+  ViT-B con 36 tiles solo tenía una semilla. Se repitió con runs independientes (apartado
+  siguiente).
 
-**Conclusión.** Lo que más sube el resultado es combinar más tejido con más detalle por tile (36
-tiles a 1024 px), evaluar con TTA y mezclar arquitecturas distintas. Siguiente: semillas 43 y 44 de
-ViT-B con 36 tiles (y a 1024 px, si cabe en la V100) para repetir el conjunto con runs
-independientes.
+### Confirmación con más semillas (27-28/11/2026)
+
+Cola `cluster/experiments/v100_panda36_confirmacion.sh` en la V100, sin fallos: semillas 43 y 44 de
+ViT-B y SwinV2-T con 36 tiles a 768 px, y ViT-B con 36 tiles a 1024 px (semilla 42).
+
+**36 tiles frente a 16 tiles en las otras arquitecturas** (tres semillas por grupo, sin TTA; las de
+16 tiles son las de Kaggle, 2 × T4 con DDP y el mismo lote global, que el control del 20/11 mostró
+comparable con la GPU local):
+
+| Modelo | 16 tiles, 512 px | 36 tiles, 768 px | − 16 tiles [IC 95 %] | Exact. | AUC ISUP ≥ 1 |
+|---|---|---|---|---|---|
+| ViT-B | 0,822 ± 0,003 | **0,850 ± 0,009** | **+0,028 [+0,011; +0,046]** | +0,061 | +0,012 |
+| SwinV2-T | 0,820 ± 0,017 | **0,844 ± 0,010** | **+0,024 [+0,007; +0,040]** | +0,014 | +0,012 |
+| Swin-T (arriba) | 0,821 ± 0,011 | 0,826 ± 0,024 | +0,005 [−0,011; +0,022] | −0,009 | +0,007 |
+
+QWK por semilla (42, 43, 44): ViT-B 0,841, 0,851 y 0,859 (con TTA 0,851, 0,855 y 0,851);
+SwinV2-T 0,848, 0,852 y 0,833 (con TTA 0,849, 0,856 y 0,844). La exactitud y el AUC de ViT-B y
+el AUC de SwinV2-T también suben de forma significativa.
+
+- **En ViT-B y SwinV2-T, ver más tejido sí mejora el QWK, y mucho** (+0,024 a +0,028), sin cambiar
+  el detalle por tile. Swin-T es la excepción: su resultado con 36 tiles a 768 px varía mucho
+  entre semillas (0,800-0,849). La conclusión de arriba ("más tejido no basta") vale para Swin-T,
+  no en general.
+- Salvedad: los grupos de 16 tiles se entrenaron en Kaggle y los de 36 en la V100. Con Swin-T, la
+  misma comparación en la misma V100 (control de 16 tiles: 0,821) no muestra diferencia de máquina.
+
+**El conjunto de dos modelos con runs que no intervinieron en la elección** (las mismas dos
+arquitecturas, ViT-B con 36 tiles a 768 px + Swin-T con 36 tiles a 1024 px, TTA × 8; *bootstrap*
+emparejado del conjunto):
+
+| Par | QWK test | − Swin-T × 3, 16 tiles, TTA (0,836) | − conjunto anterior de 8 (0,858) | Exact. − anterior | AUC − anterior |
+|---|---|---|---|---|---|
+| Semilla 42 (elegido en validación) | 0,869 | +0,033 [+0,009; +0,057] | +0,011 [−0,012; +0,032] | +0,034 | +0,010 |
+| Semilla 43 | 0,870 | +0,034 [+0,012; +0,056] | +0,011 [−0,009; +0,031] | +0,031 | +0,012 |
+| Semilla 44 | 0,860 | +0,024 [+0,004; +0,045] | +0,002 [−0,016; +0,020] | +0,028 | +0,012 |
+
+- **Se confirma:** con runs independientes el par da 0,860-0,870, por encima del mejor conjunto de
+  una sola arquitectura con 16 tiles (+0,024 a +0,034, significativo en los tres) y **al nivel del
+  conjunto anterior de 8 modelos en QWK**, con mejor exactitud (+0,03) y AUC (+0,01) y una cuarta
+  parte de los modelos. La diferencia de QWK con el conjunto de 8 no es significativa en ningún par.
+- **ViT-B con 36 tiles a 1024 px** (semilla 42): 0,849 sin TTA y **0,864 con TTA**, el mejor modelo
+  individual del proyecto. Una sola semilla: las 43 y 44 están en marcha (cola
+  `cluster/experiments/v100_panda36_1024.sh`, desde el 28/11, con SwinV2-T a 1024 px).
+
+**Conclusión.** Ver más biopsia es lo que más ha subido el resultado en PANDA: con 36 tiles, ViT-B y
+SwinV2-T ganan +0,024-0,028 de QWK y Swin-T necesita además más detalle por tile (1024 px). Junto
+con la TTA y un conjunto de dos arquitecturas distintas, el QWK de test queda en 0,860-0,870 con
+runs independientes, frente a 0,794 de la línea base de noviembre.
 
 Datos: predicciones en `/media/alejandro/SSD/paravit-checkpoints/verode_runs/<run>/` (copia de
 `~/paravit_runs/` de VERODE, donde quedan los checkpoints); logs en
 `logs/verode/panda/single/{swin_tiny_patch4_window7_224,vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/`
-(`train_26112026_{203408,214254,222303,232857}` y `train_27112026_*`).
+(`train_26112026_{203408,214254,222303,232857}`, `train_27112026_*` y `train_28112026_*`).
 
 ### Aumento en test (TTA): giros y volteos (26/11/2026)
 
