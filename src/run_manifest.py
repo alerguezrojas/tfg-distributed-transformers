@@ -90,9 +90,9 @@ def anonymize_argv(argv: Iterable[str], roots: Mapping[str, str | Iterable[str]]
     checkpoint.dir=/abs/ck``) anonymises the path part. Done on the arguments, before they are
     quoted into a line, so a path with spaces or parentheses is one piece."""
     def arg(a: str) -> str:
-        head, eq, tail = a.partition("=")
-        if eq and tail.startswith("/"):
-            return head + eq + anonymize_paths(tail, roots, home)
+        i = a.find("=/")                           # also ``--set=data.root=/abs``
+        if i >= 0:
+            return a[:i + 1] + anonymize_paths(a[i + 1:], roots, home)
         return anonymize_paths(a, roots, home)
 
     return [arg(a) for a in argv]

@@ -133,7 +133,7 @@ def _metadata_file(data_cfg: dict) -> str:
     """``data.metadata`` if it is a file; otherwise an explicit error (a bare name such as
     ``metadata.parquet`` is resolved against ``data.root`` by ``prepare_config``, so reaching
     here with it means it was not found next to the dataset)."""
-    meta = data_cfg["metadata"]
+    meta = os.path.expanduser(data_cfg["metadata"])     # ``--set data.metadata=~/x`` arrives raw
     if not os.path.isfile(meta):
         raise FileNotFoundError(
             f"data.metadata={meta!r} no existe (data.root={data_cfg.get('root')!r}): dé la ruta "

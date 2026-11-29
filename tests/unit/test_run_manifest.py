@@ -269,3 +269,9 @@ def test_anonymize_command_handles_quoted_arguments_and_is_idempotent():
     once = anonymize_command(cmd, None, home="/home/bob")
     assert "alice" not in once and "My Data" not in once and "(1)" not in once
     assert anonymize_command(once, None, home="/home/bob") == once
+
+
+def test_anonymize_argv_key_equals_path_with_several_equals():
+    from src.run_manifest import anonymize_argv
+    out = anonymize_argv(["--set=data.root=/home/u/x", "--a=b", "k=/home/u/y"], None, home="/home/u")
+    assert out == ["--set=data.root=~/x", "--a=b", "k=~/y"]

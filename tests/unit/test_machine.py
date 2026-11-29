@@ -474,3 +474,10 @@ def test_prepare_config_resolves_metadata_after_data_root_override(tmp_path):
     args = argparse.Namespace(config=str(cfg_path), machine="none", set_=[f"data.root={root}"])
     cfg = prepare_config(args, common=False)
     assert cfg["data"]["metadata"] == str(tmp_path / "ben" / "metadata.parquet")
+
+
+def test_metadata_file_expands_the_user_home(tmp_path, monkeypatch):
+    from src.data.bigearthnet import _metadata_file
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "m.parquet").write_bytes(b"x")
+    assert _metadata_file({"metadata": "~/m.parquet"}) == str(tmp_path / "m.parquet")
