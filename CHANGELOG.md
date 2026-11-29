@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Investigación `docs/research/herramientas_comparables.md` (29/11/2026): herramientas de visualización de
+  la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
+  presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras
+  priorizadas.
 - PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
   ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
   tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el
