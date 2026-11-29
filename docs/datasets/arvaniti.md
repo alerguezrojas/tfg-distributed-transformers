@@ -159,3 +159,40 @@ Predicciones de todas estas evaluaciones (fuera del repo, en el SSD local):
 `/media/alejandro/SSD/paravit-checkpoints/external/arvaniti_tma/swin_t16_{blank,repeat}_{all_p1,tma80_p1,tma80_p2}.npz`
 (Swin-T `23112026_153627`, TTA × 8; se repitieron para guardarlas y son las que dan las cifras de
 arriba).
+
+## Modelos de 36 tiles y conjunto de tres (29/11/2026)
+
+Los mismos tres modelos que en [sicapv2.md](sicapv2.md#modelos-de-36-tiles-y-conjunto-de-tres-29112026)
+(ViT-B 768 px, ViT-B 1024 px y Swin-T 1024 px, 36 tiles, semilla 42; conjunto elegido en la
+validación de PANDA), TTA × 8, mosaicos de 36 tiles en blanco (`mosaics_36x256`) y repetidos
+(`mosaics_36x256_repeat`). QWK:
+
+| Conjunto | Relleno | Swin-T 16 (ref.) | ViT-B 768 | ViT-B 1024 | Swin-T 1024 | Conjunto |
+|---|---|---|---|---|---|---|
+| Todos (886) | blanco | 0,347 | 0,473 | 0,358 | 0,542 | 0,476 |
+| Todos (886) | repetido | 0,419 | 0,474 | 0,625 | 0,690 | 0,627 |
+| TMA 80, patólogo 1 | blanco | 0,218 | 0,401 | 0,303 | 0,433 | 0,390 |
+| TMA 80, patólogo 1 | repetido | 0,310 | 0,380 | 0,622 | 0,560 | 0,529 |
+| TMA 80, patólogo 2 | blanco | 0,132 | 0,233 | 0,188 | 0,265 | 0,230 |
+| TMA 80, patólogo 2 | repetido | 0,172 | 0,284 | 0,444 | 0,471 | 0,385 |
+
+Lectura:
+
+- **Los modelos de 36 tiles generalizan bastante mejor que el de 16.** El conjunto supera al Swin-T
+  de 16 tiles en los seis casos, con intervalos de bootstrap pareado que no tocan el cero (por
+  ejemplo, todos los cilindros con relleno: +0,209, de 0,150 a 0,268; TMA 80 patólogo 2 con relleno:
+  +0,213, de 0,119 a 0,301).
+- **El relleno repetido vuelve a ayudar**, y mucho más a los modelos de 1024 px (ViT-B 1024: de
+  0,358 a 0,625 en todos los cilindros), que son los que más sufren con un mosaico casi vacío.
+- **Aquí el conjunto no es el mejor**: el ViT-B de 768 px apenas mejora con el relleno y arrastra la
+  media; el Swin-T de 1024 px solo queda por encima (0,690 frente a 0,627 en todos los cilindros con
+  relleno; bootstrap −0,063, de −0,110 a −0,017 para el conjunto). Elegir ahora el Swin-T por este
+  resultado sería ajustar al test externo: la cifra honesta es la del conjunto elegido en PANDA.
+- **Frente al techo entre patólogos (0,658 en el TMA 80):** el conjunto con relleno da 0,529 con el
+  patólogo 1 y 0,385 con el 2. El acuerdo con el patólogo 2 es sistemáticamente menor, como ya
+  pasaba con el modelo de 16 tiles; ese patólogo gradúa más alto (más 4+3; ver la tabla de
+  distribución de grados).
+- AUC de cáncer sí o no del conjunto en el TMA 80: 0,94-0,96.
+
+Una semilla por modelo. Predicciones (fuera del repo, en el disco de checkpoints):
+`external/arvaniti_tma/<run>_{blank,repeat}_{all,tma80_p1,tma80_p2}.npz`.
