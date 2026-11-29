@@ -14,7 +14,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   (~1,88 µm/px) y el CSV de etiquetas con el ISUP derivado del Gleason (portaobjetos en SICAPv2,
   máscaras en Arvaniti). Configs `eval_sicapv2.yaml` y `eval_arvaniti.yaml`, fichas
   `docs/datasets/sicapv2.md` y `arvaniti.md` y 37 tests. Primera comprobación con un Swin-T de
-  PANDA de 16 tiles: QWK 0,862 en SICAPv2 y 0,347 en Arvaniti.
+  PANDA de 16 tiles: QWK 0,862 en SICAPv2 y 0,347 en Arvaniti. `prepare_arvaniti.py --fill repeat`
+  rellena el mosaico con copias D4 de los tiles del cilindro (QWK 0,419 en Arvaniti y 0,310 en el
+  TMA 80) y la ficha da el techo entre patólogos (QWK 0,658 en el TMA 80; 0,71 en el artículo).
 - Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
   solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre (con y sin hoja
   técnica) frente

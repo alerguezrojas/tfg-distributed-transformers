@@ -129,6 +129,36 @@ def test_read_xlsx_rows(tmp_path):
     assert ext.read_xlsx_rows(path) == [["id", "n"], ["a", "5"]]
 
 
+class TestRepeatFill:
+    def _core(self):
+        img = np.full((300, 300, 3), 255, np.uint8)
+        yy, xx = np.mgrid[:300, :300]
+        img[(yy - 150) ** 2 + (xx - 150) ** 2 < 140 ** 2] = (180, 80, 160)
+        img[100:140, 60:100] = (60, 20, 90)        # asymmetric mark: D4 copies differ
+        return img
+
+    def test_d4_is_the_group(self):
+        t = np.arange(2 * 2 * 3, dtype=np.uint8).reshape(2, 2, 3)
+        views = {d4.tobytes() for d4 in (ext.d4(t, k) for k in range(8))}
+        assert len(views) == 8 and (ext.d4(t, 0) == t).all()
+
+    def test_fills_with_tissue_and_keeps_scale(self):
+        out = ext.make_mosaic_repeat(self._core(), tile=64, n_tiles=16)
+        assert out.shape == (256, 256, 3)
+        assert (out == 255).all(axis=-1).mean() < 0.35         # blank would be > 60 %
+
+    def test_deterministic_and_blank_unchanged_when_full(self):
+        a = ext.make_mosaic_repeat(self._core(), tile=64, n_tiles=16)
+        assert (a == ext.make_mosaic_repeat(self._core(), tile=64, n_tiles=16)).all()
+        from src.data.wsi import make_mosaic
+        full = np.full((128, 128, 3), 120, np.uint8)
+        assert (ext.make_mosaic_repeat(full, 64, 4) == make_mosaic(full, 64, 4)).all()
+
+    def test_no_tissue_stays_white(self):
+        out = ext.make_mosaic_repeat(np.full((100, 100, 3), 255, np.uint8), 64, 4)
+        assert (out == 255).all()
+
+
 class TestArvanitiLabels:
     def _palette_png(self, path, mask):
         Image.fromarray(mask).save(path)

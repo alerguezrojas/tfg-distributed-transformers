@@ -14,6 +14,8 @@ Usage:
     uv run python scripts/prepare_arvaniti.py --root /media/alejandro/SSD/datasets/arvaniti_tma
 Writes ``mosaics_36x256/``, ``train.csv``, ``splits.csv`` (all "test") and
 ``splits_tma80.csv`` (only the two-pathologist cohort as "test").
+``--fill repeat`` fills the empty slots with D4 copies of the core's tiles instead of white
+(folder ``mosaics_<n>x<tile>_repeat``).
 """
 import argparse
 import sys
@@ -28,7 +30,8 @@ from tqdm import tqdm
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.data.external_prostate import (  # noqa: E402
-    ARVANITI_UM_PER_PX, gleason_label, gleason_to_isup, mask_to_gleason, rescale, scale_factor)
+    ARVANITI_UM_PER_PX, gleason_label, gleason_to_isup, make_mosaic_repeat, mask_to_gleason,
+    rescale, scale_factor)
 from src.data.wsi import grid_side, make_mosaic, tissue_fraction  # noqa: E402
 
 JPEG_QUALITY = 95
@@ -45,14 +48,14 @@ def label_of(path: Path) -> tuple[int, int] | None:
 
 
 def process_one(job: tuple) -> tuple[str, str, str, float]:
-    core, src, out_dir, tile, n_tiles = job
+    core, src, out_dir, tile, n_tiles, fill = job
     dest = Path(out_dir) / f"{core}.jpg"
     if dest.exists():
         return core, "skipped", "", float("nan")
     try:
         img = np.asarray(Image.open(src).convert("RGB"))
         small = rescale(img, scale_factor(ARVANITI_UM_PER_PX))
-        mosaic = make_mosaic(small, tile, n_tiles)
+        mosaic = (make_mosaic_repeat if fill == "repeat" else make_mosaic)(small, tile, n_tiles)
         tmp = dest.with_suffix(".tmp")
         Image.fromarray(mosaic).save(tmp, format="JPEG", quality=JPEG_QUALITY, subsampling=0)
         tmp.replace(dest)
@@ -94,18 +97,22 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=None, help="Default: <root>/mosaics_<n>x<tile>")
     parser.add_argument("--tile", type=int, default=256)
     parser.add_argument("--n-tiles", type=int, default=36, help="Perfect square (36 → 6x6)")
+    parser.add_argument("--fill", choices=("blank", "repeat"), default="blank",
+                        help="Empty slots of the mosaic: white (default, what PANDA does) or copies "
+                             "of the core's own tissue tiles under D4 (to <root>/mosaics_<n>x<tile>_repeat)")
     parser.add_argument("--workers", type=int, default=4, help="Processes (max 6: RAM)")
     parser.add_argument("--limit", type=int, default=0, help="Only the first N spots (test)")
     args = parser.parse_args()
     grid_side(args.n_tiles)
     root = args.root.expanduser()
-    out = (args.out or root / f"mosaics_{args.n_tiles}x{args.tile}").expanduser()
+    suffix = "_repeat" if args.fill == "repeat" else ""
+    out = (args.out or root / f"mosaics_{args.n_tiles}x{args.tile}{suffix}").expanduser()
     out.mkdir(parents=True, exist_ok=True)
 
     labels = build_labels(root)
     if args.limit:
         labels = labels.head(args.limit)
-    jobs = [(r.image_id, r.source, str(out), args.tile, args.n_tiles) for r in labels.itertuples()]
+    jobs = [(r.image_id, r.source, str(out), args.tile, args.n_tiles, args.fill) for r in labels.itertuples()]
     failed, tissue = [], []
     with ProcessPoolExecutor(max_workers=min(args.workers, 6)) as pool:
         for core, status, msg, frac in tqdm(pool.map(process_one, jobs, chunksize=4),

@@ -109,3 +109,40 @@ La detección de cáncer sí o no se conserva (AUC 0,88-0,94) pero la gradación
 casi nunca acierta ISUP 2 y 3 (F1 0). Falta separar cuánto se debe al mosaico casi vacío, cuánto a la
 tinción y cuánto al ruido de las etiquetas. Una sola semilla y sin ajuste: no es una cifra para
 publicar.
+
+## Techo de referencia: acuerdo entre patólogos
+
+En el TMA 80 (245 cilindros con los dos patólogos), con las mismas reglas de máscaras e ISUP:
+**QWK 0,658, exactitud 0,437, ±1 grado 0,751**; acuerdan en cáncer sí o no en el 99,2 %. Es decir,
+0,66 es un techo razonable de QWK contra un patólogo en este conjunto, y la exactitud entre
+expertos es solo del 44 %.
+
+Cifras del artículo (Arvaniti et al. 2018, PMC6089889): kappa cuadrático **por cilindro, sobre el
+Gleason de 6 categorías (benigno, 6, 7, 8, 9, 10)** en el TMA 80: su modelo 0,75 con el patólogo 1
+y 0,71 con el 2; **0,71 entre los dos patólogos**. Por parche (benigno, GP3, GP4, GP5): modelo 0,55
+y 0,49, patólogos entre sí 0,67. Esas categorías no son los ISUP (el 7 junta 3+4 y 4+3), así que
+nuestro 0,658 y su 0,71 no son idénticos; además su modelo se entrenó con estos mismos TMA.
+
+## Experimento: relleno con copias del propio cilindro (29/11/2026)
+
+**Hipótesis (sobre el desajuste de formato, no una corrección elegida mirando el test):** el modelo
+de PANDA ve mosaicos con ~77 % de tejido y aquí el 94 % es blanco. `--fill repeat` rellena los
+huecos con copias de los tiles con tejido del propio cilindro, transformadas por el grupo D4 (giros
+de 90° y volteos, orden fijo y sin azar), sin reescalar (`mosaics_16x256_repeat/`, 50 % de tejido).
+Se informan las dos variantes; no se ha ajustado nada más.
+
+Mismo Swin-T de 16 tiles, TTA × 8, una semilla:
+
+| Conjunto | Relleno | QWK | Exactitud | AUC ISUP ≥ 1 |
+|---|---|---|---|---|
+| Todos (886) | blanco | 0,347 | 0,418 | 0,943 |
+| Todos (886) | repetido | **0,419** | **0,499** | 0,931 |
+| TMA 80, patólogo 1 | blanco | 0,218 | 0,327 | 0,895 |
+| TMA 80, patólogo 1 | repetido | **0,310** | **0,441** | 0,918 |
+| TMA 80, patólogo 2 | blanco | 0,132 | 0,208 | 0,877 |
+| TMA 80, patólogo 2 | repetido | **0,172** | **0,229** | 0,907 |
+
+El relleno mejora QWK y exactitud en los tres casos (el AUC de cáncer, en el TMA 80), así que parte
+de la caída era el formato del mosaico; aun así, sigue lejos del techo de 0,66. Una semilla, un
+modelo y 245 cilindros en el TMA 80: no se ha medido la significación. Copiar tiles no añade
+información (repite tejido del mismo cilindro).

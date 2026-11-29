@@ -158,3 +158,39 @@ def read_xlsx_rows(path: str | Path) -> list[list[str | None]]:
                     row.append(shared[int(v.text)] if c.get("t") == "s" else v.text)
             rows.append(row)
         return rows
+
+
+# ── Fill of the empty tiles of a small core (Arvaniti) ────────────────────────
+MIN_TISSUE_TILE = 0.10      # a tile counts as "with tissue" above this share of non-glass pixels
+
+
+def d4(tile: np.ndarray, k: int) -> np.ndarray:
+    """The ``k``-th (0-7) element of the dihedral group D4 applied to an (H, W, C) tile:
+    k % 4 quarter turns, flipped horizontally first if k >= 4. k = 0 is the identity."""
+    out = np.rot90(tile, k % 4)
+    return np.ascontiguousarray(out[:, ::-1] if k >= 4 else out)
+
+
+def make_mosaic_repeat(img: np.ndarray, tile: int = 256, n_tiles: int = 16) -> np.ndarray:
+    """Like :func:`src.data.wsi.make_mosaic`, but the empty slots are filled with copies of the
+    image's own tissue tiles instead of white: tiles go first (darkest first) and then the
+    tissue tiles transformed by D4 elements 1, 2, ... 7, 1, ... in a fixed order (no randomness).
+    The scale is untouched; only the tissue share of the mosaic changes. An image with no tissue
+    tile keeps the white fill."""
+    from src.data.wsi import (assemble_mosaic, extract_tiles, grid_side, pad_to_multiple,
+                              select_tiles, tissue_fraction, tissue_scores)
+    grid_side(n_tiles)
+    img = pad_to_multiple(img, tile)
+    scores = tissue_scores(img, tile)
+    idx = select_tiles(scores, n_tiles)
+    tiles = extract_tiles(img, tile, idx[scores[idx] > 0])
+    own = [t for t in tiles if tissue_fraction(t) >= MIN_TISSUE_TILE]
+    out = list(tiles)
+    k = 0
+    while own and len(out) < n_tiles:
+        k = k % 7 + 1
+        for t in own:
+            if len(out) < n_tiles:
+                out.append(d4(t, k))
+    stack = np.stack(out) if out else np.empty((0, tile, tile, img.shape[2]), img.dtype)
+    return assemble_mosaic(stack, n_tiles)
