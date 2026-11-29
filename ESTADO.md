@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 21:45 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 22:05 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13311 v100q1536 RUNNING 10:02:44 verode21
+13311 v100q1536 RUNNING 10:22:48 verode21
 ```
 ## queue_1536_29112026.out
 ```
@@ -20,14 +20,15 @@ convnext36_1536_s42 tta8:   QWK (cuadrático)  : 0.8536
 effb0_36_1536_s42 tta1:   QWK (cuadrático)  : 0.8171
 effb0_36_1536_s42 tta8:   QWK (cuadrático)  : 0.8314
 === swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2 --set training.grad_checkpointing=true) 29/11 16:43
+swinv2_36_1536_s42 tta1:   QWK (cuadrático)  : 0.8420
 ```
 ## Último entrenamiento
-`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 21:35)
+`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 21:56)
 ```
 época, s/época, QWK val
-12, 1212.04, 0.849061
 13, 1207.45, 0.857468
 14, 1210.68, 0.85506
+15, 1209.34, 0.862433
 ```
 ## QWK de test por run (eval normal y TTA x8)
 ```
@@ -57,6 +58,8 @@ swin64_s44         eval_test.out          0.8142
 swin64_s44         eval_test_tta8.out     0.8172
 swinv2_36_1024_s42 eval_test.out          0.8466
 swinv2_36_1024_s42 eval_test_tta8.out     0.8546
+swinv2_36_1536_s42 eval_test.out          0.8420
+swinv2_36_1536_s42 eval_test_tta8.out     
 swinv2_36_s42      eval_test.out          0.8475
 swinv2_36_s42      eval_test_tta8.out     0.8491
 swinv2_36_s43      eval_test.out          0.8515
