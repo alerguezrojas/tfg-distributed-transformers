@@ -189,7 +189,7 @@ def _ci_section(c: InspectorCtx, source: str, mt: float, probs, targets,
         col.metric(label, fmt(v["estimate"]), delta=f"[{v['lo']:.3f}, {v['hi']:.3f}]" if finite
                    else None, delta_color="off")
     where = "at the argmax decision" if thr is None else f"at threshold {use:.2f}"
-    st.caption(f"{ci_note(n_boot)} F1, sensitivity, specificity and accuracy {where}; "
+    st.caption(f"{ci_note(n_boot)} F1, sensitivity, specificity and accuracy {where}. "
                "AUC and AP do not depend on a threshold.")
     if not per_class:
         return None, n_boot
@@ -214,7 +214,7 @@ def _class_table(c: InspectorCtx, out: dict, probs, targets, thr: float | None,
                          ("Sensitivity", "sensitivity"), ("Specificity", "specificity")):
             if key in cis[0]:
                 df[col] = ci_column(cis, key)
-        label += f"; intervals: {ci_note(n_boot)}"
+        label += f", intervals: {ci_note(n_boot)}"
     st.markdown(f"##### Per class ({label})")
     st.dataframe(df, hide_index=True, width="stretch")
 

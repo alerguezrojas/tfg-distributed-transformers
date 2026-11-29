@@ -2,12 +2,11 @@
 # queda a 128 px, como en la base (16 tiles de 1024 px a 512), así que solo cambia cuánto tejido ve
 # el modelo. Con 16 tiles queda fuera el 38 % del tejido que cabe en 36 (26/11/2026, docs/datasets/panda.md).
 # Modelo de referencia: Swin-T. Antes hay que generar los mosaicos (una vez):
-#   uv run python scripts/prepare_panda.py --root /media/alejandro/SSD/datasets/panda --n-tiles 36 --workers 6
+#   uv run python scripts/prepare_panda.py --root /ruta/a/datasets/panda --n-tiles 36 --workers 6
 # La ruta relativa de data.mosaics se toma dentro de data.root (que pone el perfil de máquina).
 
 data:
   name: panda
-  root: "/media/alejandro/SSD/datasets/panda"
   mosaics: mosaics_l1_36x256
   image_size: 768
   num_workers: 4

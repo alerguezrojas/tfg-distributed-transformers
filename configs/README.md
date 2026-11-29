@@ -50,7 +50,7 @@ las configs se usan tal cual. `--set clave.sub=valor` cambia cualquier clave sue
 
 | Config | Modelo | Backend | Para qué |
 |---|---|---|---|
-| `train_ddp_verode.yaml` | vit_base | NCCL | DDP multi-GPU en Verode. ⚠ Verode solo tiene 1 GPU usable; el speedup real se midió en Kaggle. |
+| `train_ddp_verode.yaml` | vit_base | NCCL | DDP multi-GPU en Verode. Ojo: Verode solo tiene 1 GPU usable; el speedup real se midió en Kaggle. |
 | `train_ddp_cpu_test.yaml` | vit_tiny | gloo | Test de **infraestructura multi-nodo por CPU** (valida la sincronización sin GPU compatible). |
 | `train_heterogeneous_ddp.yaml` | vit_base | gloo | Heterogéneo GPU+CPU sobre el **dataset completo** (referencia; inviable en tiempo, ~16 días). |
 | `train_heterogeneous_ddp_demo.yaml` | vit_tiny | gloo | **Heterogéneo demo** (subset, 3 ep, ~13 min) — el que se usa para obtener métricas reales. |

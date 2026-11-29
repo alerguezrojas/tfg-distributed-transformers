@@ -8,10 +8,9 @@ from src.web.events_reader import MAX_ALERTS
 from src.web.inspector_data import CRITICAL, WARNING, alert_frame
 from src.web.tabs.inspector._common import InspectorCtx
 
-ALERTS_HINT = ("The trainer emits an `alert` event when one of its health rules fires "
-               "(codes: nan_loss, loss_divergence, overfitting, grad_explosion, "
-               "update_ratio_out_of_range, dataloader_bound, gpu_memory_high, gpu_temp_high, "
-               "throughput_drop). A run without any simply had none, or predates them.")
+ALERTS_HINT = ("The trainer emits an `alert` event when a health rule fires: nan_loss, "
+               "loss_divergence, overfitting, grad_explosion, update_ratio_out_of_range, "
+               "dataloader_bound, gpu_memory_high, gpu_temp_high, throughput_drop.")
 
 
 def render(c: InspectorCtx) -> None:
@@ -21,7 +20,7 @@ def render(c: InspectorCtx) -> None:
         return
     df = alert_frame(c.state.alerts)
     if df.empty:
-        st.success("No alerts in this run.")
+        st.caption("No alerts in this run.")
         st.caption(ALERTS_HINT)
         return
     n_crit = int((df["level"] == CRITICAL).sum())
@@ -41,5 +40,4 @@ def render(c: InspectorCtx) -> None:
                        "batch": st.column_config.NumberColumn(format="%d"),
                        "value": st.column_config.NumberColumn(format="%.4g"),
                        "threshold": st.column_config.NumberColumn(format="%.4g")})
-    st.caption(f"Chronological, oldest first (the most recent {MAX_ALERTS} are kept). "
-               "Times are UTC.")
+    st.caption(f"Oldest first, UTC. The most recent {MAX_ALERTS} are kept.")

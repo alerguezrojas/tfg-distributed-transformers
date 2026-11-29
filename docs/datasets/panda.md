@@ -24,7 +24,7 @@ la partición es propia. El zip pesa 193 GB.
 
 ```bash
 # Token de Kaggle en ~/.kaggle/access_token
-uvx --with six kaggle competitions download -c prostate-cancer-grade-assessment -p /media/alejandro/SSD/datasets/panda
+uvx --with six kaggle competitions download -c prostate-cancer-grade-assessment -p /ruta/a/datasets/panda
 ```
 
 ## Preparación (offline)
@@ -35,7 +35,7 @@ menos blanco) y se pegan en un mosaico 4×4 de 1024 px. Si la imagen tiene menos
 completa con tiles blancos.
 
 ```bash
-uv run python scripts/prepare_panda.py --root /media/alejandro/SSD/datasets/panda --workers 8 --make-splits
+uv run python scripts/prepare_panda.py --root /ruta/a/datasets/panda --workers 8 --make-splits
 ```
 
 - Sale `<root>/mosaics_l1_16x256/<image_id>.jpg` (JPEG calidad 95 sin submuestreo de color: ocupa
@@ -117,9 +117,24 @@ trae `gleason_score` (`3+4`, `4+3`, `negative`…, el patrón dominante y el seg
 - **`eval` y `predict`:** un checkpoint entrenado con la opción necesita la misma `data.aux_gleason`
   al cargarlo (si no, los pesos de la cabeza no encajan y el error lo dice).
 
-Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). Sin resultados
-todavía; no disponible en el modo heterogéneo
-(rechaza cualquier tarea multiclase).
+Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). No disponible
+en el modo heterogéneo (rechaza cualquier tarea multiclase).
+
+**Resultado (29/11/2026): no mejora.** Tres semillas de ViT-B/16 y de SwinV2-T con 16 tiles a
+512 px en Kaggle (2 × T4, DDP, `configs/train_panda.yaml` con `data.aux_gleason: true` y el peso
+auxiliar por defecto; lote `gleason_aux_512` de `kaggle/panda_train/run.py`), comparadas con los
+mismos modelos sin la cabeza ("Confirmación con más semillas"). QWK de test, sin TTA:
+
+| Modelo | Semilla 42 | Semilla 43 | Semilla 44 | Media ± desv. | Sin cabeza (media) |
+|---|---|---|---|---|---|
+| ViT-B/16 | 0,839 | 0,809 | 0,823 | 0,824 ± 0,015 | 0,822 ± 0,003 |
+| SwinV2-T | 0,804 | 0,787 | 0,827 | 0,806 ± 0,020 | 0,820 ± 0,017 |
+
+ViT-B queda igual (+0,002) y SwinV2-T algo por debajo (−0,014), las dos diferencias dentro de la
+variación entre semillas. La señal del patrón de Gleason ya está en la etiqueta ISUP que se
+aprende; con 16 tiles el modelo no saca provecho de supervisarla por separado. No se ha probado con
+36 tiles (`train_panda_36_gleason.yaml`): con este resultado, no es prioritario. Logs:
+`logs/kaggle/panda/ddp/{vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/train_29112026_*`.
 
 ## Línea base (02/11/2026)
 
@@ -375,7 +390,7 @@ El umbral de 1,5 se fijó antes de ver ningún resultado. Hay dos sesgos conocid
   marcarse más. Por eso hay que mirar la tasa de marcadas por grado y por hospital que imprime
   `clean`.
 
-Los ficheros viven en `/media/alejandro/SSD/paravit-oof/` y la cola, en
+Los ficheros viven en `/ruta/a/paravit-oof/` y la cola, en
 `~/experimentos_paravit/cola_oof.sh`. Después se entrenan tres semillas con `train_clean.yaml` y
 se comparan con las tres semillas base sobre el mismo test.
 
@@ -865,7 +880,7 @@ SwinV2-T ganan +0,024-0,028 de QWK y Swin-T necesita además más detalle por ti
 con la TTA y un conjunto de dos arquitecturas distintas, el QWK de test queda en 0,860-0,870 con
 runs independientes, frente a 0,794 de la línea base de noviembre.
 
-Datos: predicciones en `/media/alejandro/SSD/paravit-checkpoints/verode_runs/<run>/` (copia de
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/<run>/` (copia de
 `~/paravit_runs/` de VERODE, donde quedan los checkpoints); logs en
 `logs/verode/panda/single/{swin_tiny_patch4_window7_224,vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/`
 (`train_26112026_{203408,214254,222303,232857}`, `train_27112026_*` y `train_28112026_*`).
@@ -920,7 +935,7 @@ cabe en 32 GB: lote 8 con dos pasos de acumulación (y *gradient checkpointing* 
 predictor se queda muy corto en memoria a esta resolución (estimó 8,7 GB para ConvNeXt-T y 1,7 GB
 para EfficientNet-B0 a lote 8; la sonda en la V100 da 22,4 y 15,9 GiB).
 
-Datos: predicciones en `/media/alejandro/SSD/paravit-checkpoints/verode_runs/{vitb36_1024_s43,
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/{vitb36_1024_s43,
 vitb36_1024_s44,swinv2_36_1024_s42}/`; logs en
 `logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/train_{28112026_183905,29112026_011107}.log`
 y `logs/verode/panda/single/swinv2_tiny_window8_256/train_29112026_074745.log`.

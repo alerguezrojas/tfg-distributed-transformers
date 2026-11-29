@@ -20,7 +20,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 APP = str(ROOT / "src" / "web" / "app.py")
 NAV_KEYS = ["overview", "live", "inspector", "run", "compare", "benchmark", "data"]
 PAGE_TITLES = {"overview": "## Overview", "live": "## Live", "inspector": "## Inspector", "run": "## Run results", "compare": "## Compare",
-               "benchmark": "## Estimate / Benchmark", "data": "## Dataset"}
+               "benchmark": "## Cost model", "data": "## Dataset"}
 
 _BEN_TS, _MED_TS, _MED2_TS = "17102026_100000", "17102026_110000", "17102026_120000"
 _CFG = ("2026-10-17 10:00:00 [INFO ] Configuración: modelo=vit_tiny_patch16_224 | "
@@ -100,14 +100,14 @@ def test_every_section_renders(labels, nav, dataset):
 
 def test_curves_lead_with_the_runs_own_metric(labels):
     med = _run_app("run", labels["medmnist"])
-    assert "Best Val AUC" in _metric_labels(med)       # MedMNIST is judged by AUC
-    assert "Best Val F1" in _metric_labels(med)        # F1 stays as a secondary card
-    assert any("Best Val AUC" in i.value for i in med.info) or \
-        any("Best Val AUC" in w.value for w in med.warning)
+    assert "Best val AUC" in _metric_labels(med)       # MedMNIST is judged by AUC
+    assert "Best val F1" in _metric_labels(med)        # F1 stays as a secondary card
+    assert any("Best val AUC" in i.value for i in med.info) or \
+        any("Best val AUC" in w.value for w in med.warning)
 
     ben = _run_app("run", labels["bigearthnet"])
-    assert "Best Val AUC" not in _metric_labels(ben)   # not logged by this run
-    assert "Best Val F1" in _metric_labels(ben)
+    assert "Best val AUC" not in _metric_labels(ben)   # not logged by this run
+    assert "Best val F1" in _metric_labels(ben)
 
 
 def test_compare_aggregates_seeds_of_one_dataset(labels):
@@ -117,9 +117,9 @@ def test_compare_aggregates_seeds_of_one_dataset(labels):
     assert len(summary) == 1               # the two seeds are aggregated into one row
     row = summary.iloc[0]
     assert row["Seeds"] == "42, 43" and "×2" in row["Run"]
-    assert "±" in row["Best Val AUC"]      # mean ± std over the seeds
-    assert row["Best Val AUC"] == "0.8000 ± 0.0283"   # mean ± std of 0.78 and 0.82
-    overlay = next(m for m in at.multiselect if m.label == "Metrics to overlay")
+    assert "±" in row["Best val AUC"]      # mean ± std over the seeds
+    assert row["Best val AUC"] == "0.800 ± 0.028"   # mean ± std of 0.78 and 0.82
+    overlay = next(m for m in at.multiselect if m.label == "Metrics")
     assert overlay.options[0] == "val_auc"            # the main metric leads
     at.toggle(key="compare_aggregate").set_value(False).run()
     assert not at.exception
@@ -225,6 +225,6 @@ def test_estimate_tab_lets_you_pick_the_resolution_of_a_table_model(labels):
 def test_validate_tab_lists_the_estimate_of_each_run_without_benchmarks(labels):
     at = _run_app("benchmark", labels["medmnist"])
     assert not at.exception, [e.value for e in at.exception]
-    assert any(md.value == "#### Analytic estimate vs measured epoch time" for md in at.markdown)
+    assert any(md.value == "##### Analytic estimate and measured epoch time" for md in at.markdown)
     table = next(d.value for d in at.dataframe if "Predicted (s/epoch)" in d.value.columns)
     assert "Notes" in table.columns                  # says why a run has no estimate

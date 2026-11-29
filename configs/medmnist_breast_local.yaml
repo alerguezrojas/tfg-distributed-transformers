@@ -1,11 +1,10 @@
 # BreastMNIST, ecografía de mama (binaria, maligno sí/no) — RTX 3060 Ti local.
 # Baseline sencillo: vit_tiny preentrenado, imágenes de 28 px reescaladas a 224, sin
 # augmentation (protocolo de MedMNIST). Descarga previa:
-#   uv run python scripts/download_medmnist.py --root /media/alejandro/SSD/datasets/medmnist
+#   uv run python scripts/download_medmnist.py --root /ruta/a/datasets/medmnist
 
 data:
   name: medmnist_breast
-  root: "/media/alejandro/SSD/datasets/medmnist"
   size: 28
   num_workers: 4
 

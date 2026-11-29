@@ -252,3 +252,8 @@ def test_emit_appends_a_custom_event(tmp_path):
     sink.emit("system", gpus=[], cpu_pct=12.5)
     event = _read(path)[0]
     assert event["type"] == "system" and event["cpu_pct"] == 12.5 and event["v"] == SCHEMA_VERSION
+
+
+def test_environment_fingerprint_host_is_the_env_label_not_the_hostname():
+    assert environment_fingerprint(host="verode")["host"] == "verode"
+    assert environment_fingerprint()["host"] == "unknown"

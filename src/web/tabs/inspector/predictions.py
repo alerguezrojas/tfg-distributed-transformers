@@ -56,8 +56,8 @@ def render(c: InspectorCtx) -> None:
     size = p[0].selectbox("Per page", _PAGE_SIZES, index=1, key="insp_pred_size")
     pages = max(1, -(-total // size))
     page = p[1].number_input("Page", 1, pages, 1, key="insp_pred_page")
-    p[2].caption(f"{total} of {len(table)} samples · epoch {c.epoch} · "
-                 f"{int(table['correct'].sum())} right · green frame = right, red = wrong")
+    p[2].caption(f"{total} of {len(table)} samples at epoch {c.epoch}, "
+                 f"{int(table['correct'].sum())} right. Green frame is right, red is wrong.")
     page_rows = shown.iloc[(page - 1) * size: page * size]
     if page_rows.empty:
         st.info("No sample matches the filters.")
@@ -66,8 +66,8 @@ def render(c: InspectorCtx) -> None:
 
     st.markdown("---")
     pick = st.selectbox("Inspect a sample", page_rows["pos"].tolist(), key="insp_pred_pick",
-                        format_func=lambda i: f"#{i} · true: {table.at[i, 'true']} · "
-                                              f"pred: {table.at[i, 'pred']}")
+                        format_func=lambda i: f"#{i}, true {table.at[i, 'true']}, "
+                                              f"pred {table.at[i, 'pred']}")
     _detail(c, table, int(pick))
 
 
@@ -78,7 +78,7 @@ def _detail(c: InspectorCtx, table, pos: int) -> None:
     with left:
         st.image(outcome_card(thumb_of(c, pos), bool(row["correct"]), 192), width=192)
         st.markdown(f"**True:** {row['true']}  \n**Predicted:** {row['pred']}  \n"
-                    f"**Confidence:** {row['confidence']:.3f} · **Loss:** {row['loss']:.3f}")
+                    f"**Confidence:** {row['confidence']:.3f}  \n**Loss:** {row['loss']:.3f}")
         panel = c.monitor.panel
         if d.cam is not None and panel is not None and pos in set(np.asarray(panel).tolist()):
             k = int(np.nonzero(np.asarray(panel) == pos)[0][0])

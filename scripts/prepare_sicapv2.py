@@ -9,7 +9,7 @@ a 6x6 mosaic (1536 px) as JPEG. It also writes ``train.csv`` (``image_id``, ``da
 ``isup_grade``, ``gleason_score`` + ``patient_id``, ``partition``) and ``splits.csv`` (all "test").
 
 Usage:
-    uv run python scripts/prepare_sicapv2.py --root /media/alejandro/SSD/datasets/sicapv2 --workers 4
+    uv run python scripts/prepare_sicapv2.py --root /ruta/a/datasets/sicapv2 --workers 4
 
 SICAPv2 slides are annotated regions, not whole biopsies (docs/datasets/sicapv2.md).
 """

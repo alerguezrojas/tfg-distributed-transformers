@@ -1,4 +1,4 @@
-"""Compare — speedup."""
+"""Compare: speedup."""
 from __future__ import annotations
 
 
@@ -14,6 +14,7 @@ from src.web.ui.helpers import (_get_benchmark_csvs)
 from src.web.tabs.comparison._common import (_has, _prec)
 
 
+_MEAN_EPOCH_COL = "Mean epoch (min)"
 def _predicted_2gpu_speedup(env: str, model: str) -> float | None:
     """The benchmark's predicted 2-GPU speedup for this env/model, if any."""
     for p in _get_benchmark_csvs():
@@ -35,12 +36,7 @@ def _predicted_2gpu_speedup(env: str, model: str) -> float | None:
 
 def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.DataFrame]) -> None:
     """Every selected run against one baseline (the generalized pair analysis)."""
-    st.markdown("### Speedup analysis")
-    st.caption(
-        "All the runs selected at the top are compared against ONE of them — the "
-        "baseline, which counts as 1.00×. To compare more runs, add them to the "
-        "selector at the top of the page."
-    )
+    st.markdown("#### Speedup")
 
     timed: list[tuple[str, RunInfo, float]] = []
     for lbl, r in sel:
@@ -48,11 +44,10 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
         if _has(d, "epoch_time"):
             timed.append((lbl, r, float(d["epoch_time"].dropna().mean())))
     if len(timed) < 2:
-        st.caption("Speedup needs at least 2 selected runs with epoch timing.")
+        st.caption("Speedup needs two selected runs with epoch timing.")
         return
     if len(timed) < len(sel):
-        st.caption(f"{len(sel) - len(timed)} selected run(s) have no epoch timing "
-                   "and are excluded from the speedup table.")
+        st.caption(f"{len(sel) - len(timed)} selected runs without epoch timing are excluded.")
 
     # Baseline default: a single-GPU fp32 simple-trace run (the natural 1.00x
     # reference); ties broken by recency.
@@ -65,8 +60,8 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     # No fixed key: the widget is re-created when the selection changes, so the
     # smart default re-applies (a fixed key would freeze the first-render pick).
     base_lbl = st.selectbox(
-        "Baseline run (= 1.00×) — every other selected run is measured against it",
-        timed_labels, index=timed_labels.index(default_lbl),
+        "Baseline run", timed_labels, index=timed_labels.index(default_lbl),
+        help="Counts as 1.00x. Every other selected run is measured against it.",
     )
     _, base_r, base_t = next(t for t in timed if t[0] == base_lbl)
 
@@ -75,33 +70,37 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
         sp = base_t / t if t > 0 else float("nan")
         notes = []
         if r.model != base_r.model:
-            notes.append("different model — not directly comparable")
+            notes.append("different model, not directly comparable")
         if _prec(r) != _prec(base_r):
-            notes.append(f"precision {_prec(r)} vs {_prec(base_r)} (Tensor cores ~3-4×)")
+            notes.append(f"precision {_prec(r)} vs {_prec(base_r)} (Tensor cores about 3 to 4x)")
         if r.mode == "ddp":
             # % of ideal only makes sense vs a same-precision baseline —
             # otherwise the Tensor-core effect pollutes the DDP efficiency.
             if _prec(r) == _prec(base_r):
-                notes.append(f"{sp / 2 * 100:.0f}% of ideal 2×")
+                notes.append(f"{sp / 2 * 100:.0f}% of ideal 2x")
         elif r.mode == "ddp_hetero":
             notes.append("synchronous + imbalanced hardware")
         elif r.mode == "model_parallel":
-            notes.append("naive pipeline — ≈1× expected")
+            notes.append("naive pipeline, about 1x expected")
         elif r.mode == "pipeline":
-            notes.append("GPipe micro-batches — between 1× and 2×")
+            notes.append("GPipe micro-batches, between 1x and 2x")
         if r.trace_mode == "deep" and base_r.trace_mode != "deep":
-            notes.append("deep trace ~20% overhead")
+            notes.append("deep trace, about 20% overhead")
         rows.append({
-            "Run": lbl, "Mode": r.mode, "Precision": _prec(r),
-            "Avg epoch (min)": round(t / 60, 2),
-            "Speedup": "baseline" if lbl == base_lbl else f"{sp:.2f}×",
-            "Notes": "; ".join(notes) if lbl != base_lbl and notes else "—",
+            "Run": lbl, "Strategy": r.mode, "Precision": _prec(r),
+            _MEAN_EPOCH_COL: round(t / 60, 2),
+            "Speedup": "baseline" if lbl == base_lbl else f"{sp:.2f}x",
+            "Notes": ", ".join(notes) if lbl != base_lbl and notes else "",
         })
         bar_lbls.append(lbl)
         bar_vals.append(sp)
         bar_colors.append("#94a3b8" if lbl == base_lbl else COLORS[0])
 
-    st.dataframe(pd.DataFrame(rows).set_index("Run"), width="stretch")
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, column_config={
+        "Run": st.column_config.TextColumn("Run", width="large", pinned=True),
+        _MEAN_EPOCH_COL: st.column_config.NumberColumn(_MEAN_EPOCH_COL, format="%.2f"),
+        "Notes": st.column_config.TextColumn("Notes", width="large"),
+    })
 
     # Ranked bar: sort by speedup (fastest on top) and colour by faster / slower
     # than the baseline, so "scales up" vs "penalises" reads instantly.
@@ -112,37 +111,29 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
               for v in s_vals]
     fig_sp = go.Figure(go.Bar(
         y=s_lbls, x=s_vals, orientation="h", marker_color=s_cols,
-        text=[f"{v:.2f}×" for v in s_vals], textposition="outside",
+        text=[f"{v:.2f}x" for v in s_vals], textposition="outside",
         cliponaxis=False,
     ))
     fig_sp.update_layout(
         **_base_layout(150 + 40 * len(s_lbls), "Speedup vs baseline",
                        margin={"l": 10, "r": 64, "t": 48, "b": 40}),
-        xaxis_title="× speedup  (green = faster than baseline, red = slower)",
+        xaxis_title="Speedup (green faster than baseline, red slower)",
         showlegend=False,
     )
     fig_sp.update_yaxes(automargin=True)
     fig_sp.add_vline(x=1.0, line_dash="dash", line_color="#475569",
-                     annotation_text="baseline 1.0×", annotation_position="top")
+                     annotation_text="baseline", annotation_position="top")
     _show(fig_sp, "compare_speedup")
 
     # One pedagogical banner per special mode present in the selection.
     others = [(lbl, r, base_t / t) for lbl, r, t in timed if lbl != base_lbl]
     if any(r.mode == "model_parallel" for _, r, _ in others):
-        st.info(
-            "**Model parallelism is not expected to accelerate training (≈1×).** "
-            "The naive pipeline runs the stages sequentially — one GPU is idle while the "
-            "other computes — so the theoretical ceiling is ≈1×. Its purpose is to **train "
-            "models that do not fit on a single GPU**: vit_large exceeds the memory of one "
-            "T4 but trains when split 12/24 across both."
-        )
+        st.info("Model parallelism is expected to give about 1x: the stages run in sequence and "
+                "one GPU is idle while the other computes. Its purpose is to train models "
+                "that do not fit on one GPU.")
     if any(r.mode == "ddp_hetero" and sp < 1 for _, r, sp in others):
-        st.warning(
-            "**Heterogeneous DDP is slower than the GPU alone** — the expected outcome of "
-            "**synchronous** DDP on imbalanced hardware (V100 + CPU): on every batch the "
-            "GPU stalls on the CPU (~50× slower), so the system runs at the pace of the "
-            "slowest worker. An example of when distribution is not beneficial."
-        )
+        st.warning("Heterogeneous DDP is slower than the GPU alone. Synchronous DDP runs at the "
+                   "pace of the slowest worker (here a CPU, about 50x slower).")
 
     # Benchmark validation: predicted vs measured for the first homogeneous
     # DDP run comparable with a single-GPU baseline (data-parallel prediction).
@@ -154,16 +145,12 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
                 if pred_sp:
                     err = (pred_sp - sp) / sp * 100
                     pp1, pp2, pp3 = st.columns(3)
-                    pp1.metric("Predicted speedup (benchmark)", f"{pred_sp:.2f}×")
-                    pp2.metric(f"Measured ({lbl})", f"{sp:.2f}×")
+                    pp1.metric("Predicted speedup", f"{pred_sp:.2f}x")
+                    pp2.metric("Measured speedup", f"{sp:.2f}x", help=lbl)
                     pp3.metric("Prediction error", f"{err:+.0f}%")
                     ok = abs(err) <= 15
-                    (st.success if ok else st.info)(
-                        f"The benchmark predicts the speedup from a **1-GPU** benchmark; "
-                        f"here it is validated against the real multi-GPU run "
-                        f"({'accurate' if ok else 'off'}: predicted {pred_sp:.2f}× vs "
-                        f"measured {sp:.2f}×)."
-                    )
+                    st.caption(f"Predicted from a 1-GPU benchmark and compared with the real "
+                               f"multi-GPU run: {'within' if ok else 'outside'} 15%.")
                 break
 
     # Theoretical (data-parallel) scaling — distributed runs as points at 2
@@ -171,7 +158,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     dist_timed = [(lbl, r, t) for lbl, r, t in timed
                   if r.mode in ("ddp", "ddp_hetero", "model_parallel", "pipeline")]
     if base_r.mode == "single" and dist_timed:
-        st.markdown("### Theoretical vs real scaling")
+        st.markdown("#### Theoretical and measured scaling")
         world_sizes = [1, 2, 4, 8]
         fig_scale = go.Figure()
         fig_scale.add_trace(go.Scatter(
@@ -194,13 +181,8 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
                                             "xanchor": "left", "x": 0, "font": {"size": 11}})
         fig_scale.update_xaxes(tickvals=world_sizes)
         _show(fig_scale, "ddp_scaling")
-        st.caption(
-            "The theoretical line assumes adding workers IDENTICAL to the baseline "
-            "(perfect linear scaling, only valid for DATA parallelism). Real points fall "
-            "below it due to communication overhead, the I/O bottleneck, imbalanced "
-            "hardware (V100+CPU) or — for model parallelism — stage serialization."
-        )
+        st.caption("The theoretical line is perfect linear scaling with identical workers, valid "
+                   "for data parallelism only.")
 
 
-# ── Radar ───────────────────────────────────────────────────────────────────────
 

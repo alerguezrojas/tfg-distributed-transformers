@@ -78,9 +78,9 @@ def test_live_defaults_to_the_active_run(live_root):
     assert run_sel.value.endswith(f"events_{_RUNNING}.jsonl")        # active first
     assert any("Running" in md.value for md in at.markdown)
     m = _metrics(at)
-    assert m["Epochs done"] == "2/5"
-    assert m["Best AUC"] == "0.7800" and m["Val AUC"] == "0.7800"
-    assert m["Val loss"] == "0.2500"
+    assert m["Epochs"] == "2/5"
+    assert m["Best AUC"] == "0.780" and m["Val AUC"] == "0.780"
+    assert m["Val loss"] == "0.250"
     assert at.toggle(key="live_on").value is True
     assert list(at.selectbox(key="live_interval").options) == ["2 s", "5 s", "10 s", "30 s"]
 
@@ -89,13 +89,13 @@ def test_live_pause_still_renders(live_root):
     at = _live(live_root)
     at.toggle(key="live_on").set_value(False).run()
     assert not at.exception
-    assert _metrics(at)["Epochs done"] == "2/5"
+    assert _metrics(at)["Epochs"] == "2/5"
 
 
 def test_live_finished_run_shows_status(live_root):
     at = _live(live_root, _DONE)
     assert not at.exception
-    assert any("Completed" in md.value for md in at.markdown)
+    assert any("Finished" in md.value for md in at.markdown)
     assert not at.error
 
 
@@ -133,7 +133,7 @@ def test_live_without_events_shows_hint(tmp_path):
     try:
         at = _live(tmp_path)
         assert not at.exception
-        assert any("No live events" in i.value for i in at.info)
+        assert any("No event files" in i.value for i in at.info)
     finally:
         helpers.ROOT = old
         st.cache_data.clear()

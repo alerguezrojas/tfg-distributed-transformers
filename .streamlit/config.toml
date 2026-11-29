@@ -1,14 +1,44 @@
-# Dashboard theme — MLflow-inspired: clean white, calm blue accent, light surfaces.
+# Tema del panel. Los valores salen de docs/research/frontend_referencias.md (apartado 6.2).
+# La paleta categorica debe coincidir con theme.CATEGORICAL (lo comprueba un test).
 
 [theme]
-base = "light"
-primaryColor = "#2272B4"            # MLflow blue
+font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+codeFont = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+baseFontSize = 14
+baseRadius = "4px"
+buttonRadius = "4px"
+showWidgetBorder = true
+headingFontSizes = ["1.5rem", "1.125rem", "1rem", "0.875rem", "0.875rem", "0.75rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+chartCategoricalColors = ["#2272B4", "#C57B27", "#2E8B57", "#9E3A47", "#7E5AA2", "#4AA3DF", "#D44E8C", "#6B7785", "#8C8C2E", "#1B9E9E"]
+
+[theme.light]
+primaryColor = "#2272B4"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F7F8FA"
-textColor = "#1A1A1A"
+secondaryBackgroundColor = "#F6F8FA"
+textColor = "#1F2328"
+borderColor = "#D1D9E0"
+dataframeBorderColor = "#D1D9E0"
+dataframeHeaderBackgroundColor = "#F6F8FA"
+
+[theme.dark]
+primaryColor = "#4A9BD9"
+backgroundColor = "#0F1419"
+secondaryBackgroundColor = "#161B22"
+textColor = "#E6EDF3"
+borderColor = "#30363D"
+dataframeBorderColor = "#30363D"
+dataframeHeaderBackgroundColor = "#161B22"
+
+[theme.sidebar]
+secondaryBackgroundColor = "#F6F8FA"
+
+[theme.dark.sidebar]
+secondaryBackgroundColor = "#161B22"
+backgroundColor = "#0F1419"
 
 [client]
-toolbarMode = "minimal"
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false

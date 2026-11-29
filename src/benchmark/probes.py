@@ -90,7 +90,7 @@ class DiskProbe:
         except Exception:
             # Heurística: rutas NFS comunes en el proyecto
             return path is not None and (
-                "bejeque" in str(path) or "/nfs" in str(path) or "/net" in str(path)
+                "/nfs" in str(path) or "/net" in str(path)
             )
 
     @staticmethod

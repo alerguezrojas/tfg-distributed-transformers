@@ -18,17 +18,13 @@ from src.web.ui.helpers import ROOT, _get_runs, _get_benchmark_csvs
 
 
 def render(ctx: DashboardContext) -> None:
-    st.markdown("## Import runs")
-    st.caption("Bring in runs trained elsewhere (Kaggle, the cluster). The dataset "
-               "summary is on the Overview page.")
+    st.markdown("#### Import runs")
     logs_root = ROOT / "logs"
 
     st.markdown("#### From a zip file")
-    st.caption("A training elsewhere produces a `logs/` folder. Download it as a zip "
-               "and drop it here — the artifacts are copied into `logs/` and appear "
-               "in the dashboard immediately.")
+    st.caption("The artifacts are copied into `logs/`.")
     uploaded = st.file_uploader(
-        "Drop a zip of the run's `logs/` folder (or its contents)",
+        "Zip of the run's `logs/` folder",
         type=["zip"], accept_multiple_files=False,
     )
     if uploaded is not None and st.button("Import zip", type="primary"):
@@ -40,8 +36,6 @@ def render(ctx: DashboardContext) -> None:
         _report_import(rel)
 
     st.markdown("#### From a folder on this machine")
-    st.caption("Useful when you already copied the `logs/` folder somewhere "
-               "(for example via `scp` from the cluster).")
     folder_str = st.text_input("Folder path", placeholder="/home/alejandro/Downloads/kaggle_logs")
     if folder_str and st.button("Import folder"):
         folder = safe_import_folder(folder_str)
@@ -59,14 +53,13 @@ def render(ctx: DashboardContext) -> None:
     c1, c2, c3 = st.columns(3)
     c1.metric("Runs indexed", len(runs))
     c2.metric("Benchmark reports", len(_get_benchmark_csvs()))
-    c3.metric("Environments", ", ".join(envs) if envs else "—")
+    c3.metric("Environments", ", ".join(envs) if envs else "-")
 
 
 def _report_import(rel_paths: list[str]) -> None:
     if not rel_paths:
-        st.warning("No recognizable artifacts found "
-                   "(expected train_*.log / *_metrics_*.csv / confusion_matrix_*.csv / "
-                   "benchmark_*).")
+        st.warning("No recognizable artifacts. Expected train_*.log, *_metrics_*.csv, "
+                   "confusion_matrix_*.csv or benchmark_*.")
         return
     s = summarize_import(rel_paths)
     _get_runs.clear()

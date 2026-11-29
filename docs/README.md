@@ -24,6 +24,7 @@
 | [research/jepa_y_modelos_base.md](research/jepa_y_modelos_base.md) | JEPA (I-JEPA, V-JEPA, V-JEPA 2) frente a MAE/DINO, pesos y licencias, modelos de base de patología en PANDA y qué hace falta para usar backbones que no son de timm |
 | [research/entrenamiento_elastico.md](research/entrenamiento_elastico.md) | Entrenamiento elástico (torchrun, Horovod, DeepSpeed, TorchFT), trabajos que modelan rendimiento para asignar GPU (Optimus, Pollux, AFS, Sia), encaje en ParaViT-Lab y tres pasos propuestos |
 | [research/herramientas_comparables.md](research/herramientas_comparables.md) | Herramientas que visualizan la arquitectura de un modelo (Netron, torchview, BertViz, nnsight…), estadísticas por capa para diagnosticar el entrenamiento, simuladores y estimadores de coste 2023-2026 (Proteus, Echo, Lumos, xMem…) y 11 mejoras priorizadas para el proyecto |
+| [research/frontend_referencias.md](research/frontend_referencias.md) | Cómo resuelven el frontend W&B, MLflow, TensorBoard, Aim, ClearML y Neptune, tokens de Primer y Carbon, y guía de tema, CSS, plantilla Plotly y redacción para el panel Streamlit |
 | [resultados_tfg.md](resultados_tfg.md) | Resultados experimentales hasta la entrega (histórico) |
 | [historial_tfg.md](historial_tfg.md) | Bitácora del desarrollo hasta `v1.0-tfg` (congelada) |
 | [class_diagram.svg](class_diagram.svg) | Diagrama de clases (fuente: `class_diagram.puml`) |

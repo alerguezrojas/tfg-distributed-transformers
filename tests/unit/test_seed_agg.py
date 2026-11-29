@@ -36,7 +36,7 @@ def test_mean_std_is_the_sample_std_and_ignores_missing_values():
 def test_fmt_mean_std():
     assert fmt_mean_std([0.70, 0.74, 0.78]) == "0.7400 ± 0.0400"
     assert fmt_mean_std([0.7216]) == "0.7216"
-    assert fmt_mean_std([]) == "—" and fmt_mean_std([0.7, 0.8], digits=1) == "0.8 ± 0.1"
+    assert fmt_mean_std([]) == "-" and fmt_mean_std([0.7, 0.8], digits=1) == "0.8 ± 0.1"
 
 
 def test_run_numbers_best_final_and_duration():
@@ -80,12 +80,15 @@ def test_summary_frame_puts_the_metric_first_and_shows_mean_std_for_seed_groups(
     dfs = {runs[0].label: _df([0.3, 0.7, 0.6]), runs[1].label: _df([0.3, 0.8, 0.7]),
            runs[2].label: _df([0.4, 0.5])}
     frame = summary_frame(build_series(runs, dfs), QWK)
-    assert list(frame.columns)[:4] == ["Run", "Best Val QWK", "Best epoch", "Final QWK"]
+    assert list(frame.columns)[:8] == ["Run", "Status", "Started", "Env", "Dataset", "Best val QWK",
+                                       "Best epoch", "Final QWK"]
     row = frame.iloc[0]
-    assert row["Best Val QWK"] == "0.7500 ± 0.0707" and row["Seeds"] == "42, 43"
+    assert row["Best val QWK"] == "0.750 ± 0.071"
+    assert row["Seeds"] == "42, 43"
     assert row["Best epoch"] == "2.0 ± 0.0" and row["Loss"] == "ce"
     single = frame.iloc[1]
-    assert single["Best Val QWK"] == "0.5000" and single["Best epoch"] == "2"
+    assert single["Best val QWK"] == "0.500"
+    assert single["Best epoch"] == "2"
     assert single["Loss"] == "ce_emd"
     # every column is text: one dtype for Arrow
     assert all(frame[c].map(type).nunique() == 1 for c in frame.columns)

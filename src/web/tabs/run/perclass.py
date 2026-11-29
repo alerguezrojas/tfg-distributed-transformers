@@ -14,15 +14,14 @@ from src.web.ui.helpers import (_color_f1_cell, _load_perclass, _load_val_suppor
 
 
 def _per_class(ctx: DashboardContext) -> None:
-    """Per-class metrics at one epoch (bars + table) and their trend across
-    epochs — on a single page, no nested tabs."""
+    """Per-class metrics at one epoch (heatmap and table) and their trend across epochs."""
     selected_run = ctx.selected_run
     run = ctx.run
     if selected_run is None:
         st.info("Select a run in the sidebar.")
         return
     if not (run.perclass_csv_path and run.perclass_csv_path.exists()):
-        st.info("No per-class data. Use `--layers confusion` to generate it.")
+        st.info("No per-class data. Generate it with `--layers confusion`.")
         return
 
     pcdf = _load_perclass(str(run.perclass_csv_path))
@@ -74,21 +73,17 @@ def _per_class(ctx: DashboardContext) -> None:
         hovertemplate=hover,
     ))
     fig_pc.update_layout(
-        title={"text": f"Per-class metrics — Epoch {selected_ep}"},
+        title={"text": f"Per-class metrics, epoch {selected_ep}"},
         height=max(360, 24 * len(classes) + 110),
         margin={"l": 210, "t": 48, "r": 10, "b": 10},
         xaxis={"side": "top"},
     )
     _show(fig_pc, f"per_class_hm_ep{selected_ep}")
-    st.caption("Colour = score (green good · amber middling · red poor). Compare the "
-               "Precision and Recall cells of a weak class to see *why* its F1 is low: "
-               "low recall → it misses that class; low precision → it over-predicts it. "
-               "Hover a cell (or see the table) for **support** — the class's frequency "
-               "in the validation set: a low F1 on a tiny-support class is a rare class, "
-               "not a broken model.")
+    st.caption("Low recall: the model misses the class. Low precision: it over-predicts it. "
+               "Support (validation frequency) is in the hover text and the table.")
     if scaled:
-        st.caption(f"This run used a **subset** ({run_val:,} val patches), so support is "
-                   f"the full-dataset frequency scaled to it (approximate).")
+        st.caption(f"Subset run ({run_val:,} val patches): support is the full-dataset "
+                   "frequency scaled to it, so it is approximate.")
 
     with st.expander("Per-class table"):
         cols = ["class_name", "f1", "precision", "recall"]
@@ -106,7 +101,7 @@ def _per_class(ctx: DashboardContext) -> None:
     classes = sorted(pcdf["class_name"].unique().tolist())
     col_sel, col_met = st.columns([3, 1])
     with col_sel:
-        selected_classes = st.multiselect("Classes (max 8)", classes,
+        selected_classes = st.multiselect("Classes", classes, help="At most 8.",
                                            default=classes[:4], max_selections=8)
     with col_met:
         metric_sel = st.radio("Metric", ["f1", "precision", "recall"])
@@ -116,13 +111,13 @@ def _per_class(ctx: DashboardContext) -> None:
             cdf = pcdf[pcdf["class_name"] == cls].sort_values("epoch")
             fig_trend.add_trace(go.Scatter(
                 x=cdf["epoch"], y=cdf[metric_sel], name=cls, mode="lines+markers",
-                line={"color": COLORS[i % len(COLORS)], "width": 2}, marker={"size": 4},
+                line={"color": COLORS[i % len(COLORS)], "width": 2},
             ))
         fig_trend.update_layout(
-            **_base_layout(400, f"{metric_sel.capitalize()} per class across epochs"),
+            **_base_layout(400, f"{metric_sel.capitalize()} per class"),
             xaxis_title="Epoch",
         )
-        fig_trend.update_yaxes(range=[0, 1])
+        fig_trend.update_yaxes(range=[0, 1.02])
         _show(fig_trend, "class_trend")
 
 

@@ -1,7 +1,7 @@
-"""Benchmark page — orchestrator. Three tabs: Predict / Compare vs runs / Report.
-Predict is the analytic predictor (closed-form, no GPU); Compare puts predictions
-next to real runs; Report reads a benchmark generated in the terminal
-(`paravit benchmark`). The web never *trains* — Predict only computes formulas."""
+"""Cost model page, orchestrator. Three tabs: Estimate, Benchmark and Compare with runs.
+Estimate is the analytic predictor (closed-form, no GPU); Compare puts predictions
+next to real runs; Benchmark reads a report generated in the terminal
+(`paravit benchmark`). The web never trains: Estimate only computes formulas."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -21,15 +21,11 @@ from src.web.tabs.benchmark.ddp import render_ddp_analysis
 
 def render(ctx: DashboardContext) -> None:
     selected_run = ctx.selected_run
-    st.markdown("## Estimate / Benchmark")
-    st.caption("**Estimate** computes any config from formulas — analytic, no GPU · "
-               "**Benchmark** is a real (empirical) measurement generated in the "
-               "terminal with `paravit benchmark` · **Estimate vs Benchmark vs Run** puts "
-               "both estimates next to what actually happened in the real runs.")
+    st.markdown("## Cost model")
 
     benchmark_csvs = _get_benchmark_csvs()
     tab_estimate, tab_benchmark, tab_compare = st.tabs(
-        ["Estimate", "Benchmark", "Estimate vs Benchmark vs Run"])
+        ["Estimate", "Benchmark", "Compare with runs"])
 
     # ── Estimate: closed-form estimate for any config (no GPU, just formulas) ────
     with tab_estimate:
@@ -41,7 +37,7 @@ def render(ctx: DashboardContext) -> None:
             selected_feas_path = st.selectbox(
                 "Benchmark report", [str(p) for p in benchmark_csvs],
                 format_func=_bench_label, key="bench_sel",
-                help="Used by the Benchmark tab and the Estimate-vs-Benchmark-vs-Run F1 curve.")
+                help="Used by the Benchmark tab and the F1 curve of Compare with runs.")
         meta, bdf_feas = parse_benchmark_csv(Path(selected_feas_path))
     else:
         meta, bdf_feas = {}, pd.DataFrame()
@@ -49,13 +45,10 @@ def render(ctx: DashboardContext) -> None:
     # ── Benchmark: read a benchmark generated from the terminal (web only watches) ─
     with tab_benchmark:
         if not benchmark_csvs:
-            st.info("No benchmarks yet. Generate one from the terminal — e.g. "
+            st.info("No benchmark reports. Generate one with "
                     "`uv run paravit.py benchmark --model vit_base_patch16_224 "
-                    "--batch-sizes 32,64` — and it will appear here.")
+                    "--batch-sizes 32,64`.")
         else:
-            st.caption("Benchmark selected above (generated in the terminal with "
-                       "`paravit benchmark`): hardware, throughput, time and cost "
-                       "estimates, distributed scaling and the convergence study.")
             subtab_ddp_opt = render_report(meta, bdf_feas, benchmark_csvs)
             with subtab_ddp_opt:
                 render_ddp_analysis(meta, benchmark_csvs)
@@ -66,5 +59,5 @@ def render(ctx: DashboardContext) -> None:
     with tab_compare:
         subtab_prediction = render_validate(ctx)
         with subtab_prediction:
-            with st.expander("Expected F1 curve (empirical prior vs the active run)"):
+            with st.expander("Expected F1 curve against the active run"):
                 render_f1_prediction(meta, selected_run, benchmark_csvs)

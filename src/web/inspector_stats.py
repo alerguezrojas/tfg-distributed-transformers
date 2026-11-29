@@ -37,7 +37,7 @@ def ci_note(n_boot: int, alpha: float = ALPHA, seed: int = DEFAULT_SEED) -> str:
 def fmt_ci(estimate: float, lo: float, hi: float, pattern: str = "{:.3f}") -> str:
     """``0.912 [0.887, 0.934]``; ``—`` for an undefined estimate, no brackets without interval."""
     if estimate is None or not math.isfinite(estimate):
-        return "—"
+        return "-"
     out = pattern.format(estimate)
     if lo is not None and hi is not None and math.isfinite(lo) and math.isfinite(hi):
         out += f" [{pattern.format(lo)}, {pattern.format(hi)}]"
@@ -81,7 +81,7 @@ def ci_column(cis: Sequence[dict[str, dict[str, float]]], metric: str) -> list[s
     out = []
     for ci in cis:
         v = ci.get(metric)
-        out.append("—" if v is None else fmt_ci(v["estimate"], v["lo"], v["hi"]))
+        out.append("-" if v is None else fmt_ci(v["estimate"], v["lo"], v["hi"]))
     return out
 
 
@@ -163,7 +163,7 @@ def clinical_report(probs, targets, cls: int, criterion: str = "fixed", threshol
     "n_boot", "seed", "criterion"}``.
     """
     if criterion not in CRITERIA:
-        raise ValueError(f"unknown criterion {criterion!r}; available: {list(CRITERIA)}")
+        raise ValueError(f"unknown criterion {criterion!r}, available: {list(CRITERIA)}")
     if prevalence is not None and not 0.0 < prevalence < 1.0:
         raise ValueError("prevalence must be in (0, 1)")
     p = np.asarray(probs, dtype=np.float64)[:, [cls]]
@@ -239,7 +239,7 @@ def interpret_slope(slope: float, se: float | None = None) -> tuple[str, str]:
         return "over", (f"Slope {slope:.2f} < 1: overconfident. Predictions are too extreme "
                         "(high probabilities too high, low ones too low).")
     if slope - half > 1.0:
-        return "under", (f"Slope {slope:.2f} > 1: underconfident. Predictions are too moderate; "
+        return "under", (f"Slope {slope:.2f} > 1: underconfident. Predictions are too moderate, "
                          "the model could be more decisive.")
     return "ok", f"Slope {slope:.2f}: compatible with 1 (well calibrated in spread)."
 
@@ -311,7 +311,7 @@ def subgroup_frame(result: dict) -> pd.DataFrame:
 
 
 def _s(v) -> str:
-    return "—" if v is None else str(v)
+    return "-" if v is None else str(v)
 
 
 def gap_frame(result: dict) -> pd.DataFrame:

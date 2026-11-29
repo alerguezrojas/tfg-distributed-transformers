@@ -14,7 +14,6 @@ from src.web.tabs.run.details import _info
 
 def render(ctx: DashboardContext) -> None:
     st.markdown("## Run results")
-    st.caption("Metrics and metadata of the run selected in the sidebar.")
     _test_callout(ctx)
     sub = st.tabs(["Curves", "Per-class", "Confusions", "Batch", "Details"])
     with sub[0]:

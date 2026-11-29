@@ -204,20 +204,22 @@ def test_alerts_banner_and_view(web_root):
     make_inspector_run(web_root, alerts=ALERTS)
     at = _open("Alerts")
     assert not at.exception, [e.value for e in at.exception]
-    assert any("CRITICAL" in e.value and "nan_loss" in e.value and "epoch 3" in e.value
-               for e in at.error)
-    assert any("overfitting" in w.value and "epoch 2" in w.value for w in at.warning)
+    assert any("pv-alert" in m.value and "NaN loss" in m.value and "Epoch 3" in m.value
+               for m in at.markdown)
+    assert any("pv-alert" in m.value and "Overfitting" in m.value and "Epoch 2" in m.value
+               for m in at.markdown)
     assert [m.value for m in at.metric if m.label == "Critical"] == ["1"]
     at.multiselect(key="insp_alert_level").set_value(["critical"]).run()
     assert not at.exception
     # the banner is in the header: it is there in every view
-    assert any("nan_loss" in e.value for e in _open("Curves").error)
+    assert any("NaN loss" in m.value for m in _open("Curves").markdown)
 
 
 def test_alerts_view_without_alerts(web_root):
     make_inspector_run(web_root)
     at = _open("Alerts")
-    assert not at.exception and any("No alerts" in s.value for s in at.success)
+    assert not at.exception
+    assert any("No alerts" in s.value for s in at.caption)
     assert not at.error
 
 
@@ -286,8 +288,8 @@ def test_live_shows_the_alert_banner(web_root):
     at.session_state["nav"] = "live"
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert any("CRITICAL" in e.value and "nan_loss" in e.value for e in at.error)
-    assert any("overfitting" in w.value for w in at.warning)
+    assert any("pv-alert" in m.value and "NaN loss" in m.value for m in at.markdown)
+    assert any("pv-alert" in m.value and "Overfitting" in m.value for m in at.markdown)
 
 
 def test_live_without_alerts_has_no_banner(web_root):

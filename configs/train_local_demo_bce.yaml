@@ -2,8 +2,7 @@
 # Línea base para comparar, por clase, el efecto de la focal loss en las clases raras.
 
 data:
-  root: "/media/alejandro/SSD/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/media/alejandro/SSD/datasets/bigearthnet/metadata_demo.parquet"
+  metadata: "metadata_demo.parquet"
   num_workers: 8
 
 model:

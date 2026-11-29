@@ -22,7 +22,7 @@ from src.web.architecture_view import (
 )
 from src.web.inspector_data import layer_matrix
 from src.web.tabs.inspector._common import InspectorCtx
-from src.web.ui.charts import _show
+from src.web.ui.charts import _show, epoch_axis
 
 HINT = ("The architecture view needs the monitor (`--monitor` or `monitor.enabled: true`) with "
         "`monitor.architecture: true` (the default). It samples one training batch every "
@@ -31,7 +31,7 @@ NO_SPEC = ("This run has no formal specification of the network (it was recorded
            "figure existed, or building it failed): only the generic table of modules is shown. "
            "`paravit arch --model <name>` draws the figure of any timm model.")
 _SCALE = "Viridis"
-_LEVEL = {"ok": "OK", "info": "Note", "warn": "Warning"}
+_TAG = {"ok": ":green[**OK**]", "info": ":blue[**Note**]", "warn": ":orange[**Warning**]"}
 
 
 def _figure(spec: dict, vals: dict | None, metric: str, log: bool, label: str,
@@ -94,7 +94,7 @@ def _findings(arch: dict, act: dict, lay: dict | None) -> None:
         return
     st.markdown("##### Reading of this sample")
     for level, msg in findings:
-        st.markdown(f"**{_LEVEL.get(level, '')}.** {msg}")
+        st.markdown(f"{_TAG.get(level, '')} {msg}")
 
 
 def _time_heatmap(state, acts: list, nodes: list, metric: str, label: str, source: str,
@@ -117,6 +117,7 @@ def _time_heatmap(state, acts: list, nodes: list, metric: str, label: str, sourc
     fig.update_layout(height=max(240, 22 * len(groups) + 110),
                       title={"text": f"{label} over training"}, xaxis_title="epoch",
                       yaxis_autorange="reversed", margin={"l": 90})
+    fig.update_xaxes(**epoch_axis(x))
     _show(fig, "insp_arch_time")
 
 

@@ -17,7 +17,7 @@ from src.web.tabs.inspector._common import InspectorCtx, fmt, need_monitor
 from src.web.ui.charts import _show
 
 GROUPS_HINT = ("Subgroup analysis needs per-sample metadata (sex, age, centre...). The monitor "
-               "writes `inspect_<ts>/groups.npz` when the dataset exposes it; the format is in "
+               "writes `inspect_<ts>/groups.npz` when the dataset exposes it. The format is in "
                "docs/inspeccion.md.")
 
 
@@ -39,8 +39,8 @@ def render(c: InspectorCtx) -> None:
     a, b = st.columns([2, 1])
     variable = a.selectbox("Variable", list(c.groups), key="insp_grp_var")
     bins = int(b.number_input("Bands for numeric variables", 2, 8, 4, key="insp_grp_bins",
-                              help="A numeric variable with many distinct values (age) is "
-                                   "cut in quantile bands; categorical ones are used as they are."))
+                              help="Numeric variables with many values (age) are cut in quantile "
+                                   "bands. Categorical ones are used as they are."))
     labels = bin_groups(c.groups[variable], bins)
     k = st.columns(3)
     thr = 0.5
@@ -69,8 +69,8 @@ def render(c: InspectorCtx) -> None:
     if gap["Gap (max - min)"].notna().any():
         worst = gap.loc[gap["Gap (max - min)"].idxmax()]
         st.caption(f"Largest gap: {worst['Metric']} {fmt(worst['Gap (max - min)'])} "
-                   f"({worst['Best group']} vs {worst['Worst group']}). It is a difference of "
-                   "point estimates: compare it with the intervals before calling it real.")
+                   f"({worst['Best group']} vs {worst['Worst group']}). The gap is a "
+                   "difference of point estimates, so compare it with the intervals.")
     else:
         st.caption("Needs at least two groups of the minimum size.")
     st.dataframe(gap.round(3), hide_index=True, width="stretch")

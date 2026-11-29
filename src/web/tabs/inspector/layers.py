@@ -55,7 +55,7 @@ def render(c: InspectorCtx) -> None:
 def _heatmaps(state) -> None:
     n_batches = {b.get("epoch"): b.get("n_batches") for b in state.batches
                  if isinstance(b.get("n_batches"), int)}
-    st.caption("Groups of layers over training time (x = fractional epoch). Colour is log10 of the value.")
+    st.caption("Layer groups over training time. Colour is log10 of the value.")
     last_ratio = {}
     for metric, title in LAYER_METRICS.items():
         x, groups, z = layer_matrix(state.layers, metric, n_batches)
@@ -68,7 +68,7 @@ def _heatmaps(state) -> None:
             last_ratio = {g: float(z[i][~np.isnan(z[i])][-1]) for i, g in enumerate(groups)
                           if (~np.isnan(z[i])).any()}
             title += (f" (healthy {HEALTHY_UPDATE_RATIO[0]:g}–{HEALTHY_UPDATE_RATIO[1]:g}: "
-                      "green; blue = too low, red = too high)")
+                      "green, blue too low, red too high)")
         else:
             finite = zl[np.isfinite(zl)]
             lo = float(finite.min()) if finite.size else -1.0
@@ -84,7 +84,7 @@ def _heatmaps(state) -> None:
                           margin={"l": 110})
         _show(fig, f"insp_layers_{metric}")
     if last_ratio:
-        label = {"low": "too low", "healthy": "healthy", "high": "too high", "unknown": "—"}
+        label = {"low": "too low", "healthy": "healthy", "high": "too high", "unknown": "-"}
         st.dataframe(pd.DataFrame({
             "Group": list(last_ratio), "Latest update ratio": [fmt(v, "{:.2e}") for v in last_ratio.values()],
             "Status": [label[update_ratio_status(v)] for v in last_ratio.values()]}),

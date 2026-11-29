@@ -463,12 +463,12 @@ uv run python scripts/train_single_gpu.py --config configs/train_cluster.yaml --
 
 #### Configs del estudio apples-to-apples (single vs distribuido, mismo modelo/subset/epochs)
 - `configs/train_demo_single.yaml` — baseline **single-GPU** (vit_tiny, subset 5000, 3 epochs, batch 96). Pareja del demo heterogéneo y del DDP.
-- `configs/train_demo_ddp.yaml` — DDP **NCCL multi-GPU real** (batch 48/GPU = 96 global). Para 2 GPUs físicas (Kaggle 2×T4). ⚠️ NCCL **no permite 2 ranks en la misma GPU** ("Duplicate GPU detected"), así que con 1 sola V100 en Verode la comparación distribuida posible es el heterogéneo V100+CPU (gloo).
+- `configs/train_demo_ddp.yaml` — DDP **NCCL multi-GPU real** (batch 48/GPU = 96 global). Para 2 GPUs físicas (Kaggle 2×T4). Atención: NCCL **no permite 2 ranks en la misma GPU** ("Duplicate GPU detected"), así que con 1 sola V100 en Verode la comparación distribuida posible es el heterogéneo V100+CPU (gloo).
 
 #### Speedup positivo en GPUs reales (Kaggle 2×T4)
 Como Verode solo tiene 1 GPU usable, el speedup positivo se mide en **Kaggle** (2× Tesla T4 gratis). Ver `docs/kaggle_speedup_runbook.md`.
 - `scripts/export_kaggle_subset.py` — exporta un subset autocontenido (5000/1500, bandas B04/B03/B02, mismo seed=42) listo para subir como dataset de Kaggle (~570 MB / zip 391 MB).
-- El notebook clona el repo (privado → token de GitHub vía Kaggle Secrets), genera configs al vuelo, corre single (1 T4) + DDP (2 T4) y emite CSVs en `logs/kaggle/{single,ddp}/{model}/`.
+- El notebook clona el repo (público, sin token), genera configs al vuelo, corre single (1 T4) + DDP (2 T4) y emite CSVs en `logs/kaggle/{single,ddp}/{model}/`.
 
 ## Benchmark — medición empírica (antes "Feasibility Checker")
 
@@ -503,7 +503,7 @@ uv run python scripts/benchmark.py --model vit_base_patch16_224 --batch-sizes 64
 
 Genera dos artefactos en `logs/{env}/benchmark/`:
 - `benchmark_DDMMYYYY_HHMMSS.log` — informe de texto legible
-- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la sección Estimate/Benchmark del dashboard
+- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la sección Cost model del dashboard
 
 La tabla de estimaciones muestra **train/epoch**, **eval/epoch**, **total/epoch** y **total N epochs** por separado.
 
@@ -517,7 +517,7 @@ La tabla de estimaciones muestra **train/epoch**, **eval/epoch**, **total/epoch*
 - batch=64 OOM solo en local (8 GB); el V100 tiene 34 GB, caben hasta batch=128
 - `--trace deep` añade **18% overhead** a batch 64 (vs 22% en local a batch 32)
 - Estimación 30 epochs batch 64: ~19h 42m (off) / ~23h 10m (deep)
-- ⚠ La estimación subestima el tiempo real: no cuenta eval (~22 min/epoch) ni latencia NFS (ver resultados)
+- La estimación subestima el tiempo real: no cuenta eval (~22 min/epoch) ni latencia NFS (ver resultados)
 
 ---
 
@@ -564,8 +564,7 @@ checkpoints/
 ### `configs/train.yaml` — local (baseline, sin regularización v3)
 ```yaml
 data:
-  root: "/media/alejandro/SSD/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/media/alejandro/SSD/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"   # la carpeta y `root` los pone el perfil de máquina (configs/machines/)
   num_workers: 4
 model:
   name: "vit_base_patch16_224"
@@ -600,11 +599,11 @@ training:
 ```
 
 ### `configs/train_cluster.yaml` — clúster VERODE (baseline)
-Igual que `train.yaml` pero con rutas del clúster y batch=64:
+Igual que `train.yaml` pero con `output.env: verode` (las rutas del clúster las pone el perfil
+`verode.yaml`) y batch=64:
 ```yaml
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"
 training:
   batch_size: 64
 checkpoint:
@@ -679,7 +678,7 @@ tipos desconocidos o de versión mayor se ignoran. La web sigue siendo de solo l
 
 **Specs de GPU** (`src/gpu_specs.py`): deriva núcleos CUDA y Tensor de cada GPU a partir de su compute capability (→ arquitectura → cores/SM) × nº de SMs (V100 5120/640, T4 2560/320, RTX 3060 Ti 4864/152). El `benchmark.py` los registra (bloque CSV `#gpu`) y acepta `--device INDEX`; el predictor analítico los usa para estimar `r_c`.
 
-**Modelos de speedup seleccionables** (`src/estimation_models.py`): leyes analíticas Linear / Amdahl / Gustafson (puras, con fórmula), superponibles sobre la estimación compute/IO-aware del feasibility en **Estimate/Benchmark → Benchmark (DDP)**, con slider de fracción serial *s*.
+**Modelos de speedup seleccionables** (`src/estimation_models.py`): leyes analíticas Linear / Amdahl / Gustafson (puras, con fórmula), superponibles sobre la estimación compute/IO-aware del feasibility en **Cost model → Benchmark (DDP)**, con slider de fracción serial *s*.
 
 ### Arranque
 
@@ -690,14 +689,14 @@ uv run streamlit run src/web/app.py
 
 ### Estructura (menú de iconos, 7 secciones, selección de run por tabla)
 
-**Navegación:** menú lateral con iconos (`streamlit-option-menu`) — **7 secciones** (Overview, Live, Inspector, Run results, Compare, Estimate/Benchmark, Dataset). **Regla de diseño: nunca más de un nivel de pestañas dentro de una sección.** El **run activo** es estado compartido (`session_state["run_label"]`): se elige clicando una fila de la tabla del Overview (`st.dataframe(on_select)`) o con el selector compacto de la sidebar (filtro de entorno, filtro de dataset cuando hay más de uno + etiquetas cortas, sin desbordamiento). System se eliminó (el monitor de hardware no servía con el flujo Kaggle) y la importación de runs vive en la sección Dataset.
+**Navegación:** menú lateral con iconos (`streamlit-option-menu`) — **7 secciones** (Overview, Live, Inspector, Run results, Compare, Cost model, Dataset). **Regla de diseño: nunca más de un nivel de pestañas dentro de una sección.** El **run activo** es estado compartido (`session_state["run_label"]`): se elige clicando una fila de la tabla del Overview (`st.dataframe(on_select)`) o con el selector compacto de la sidebar (filtro de entorno, filtro de dataset cuando hay más de uno + etiquetas cortas, sin desbordamiento). System se eliminó (el monitor de hardware no servía con el flujo Kaggle) y la importación de runs vive en la sección Dataset.
 
 | Sección (menú) | Contenido |
 |---|---|
 | **Overview** | Dashboard compacto: tira de 8 KPIs · ranking Best F1 · tarjeta del run activo (mini F1/loss + veredicto) · velocidad media/epoch · donut de estrategias · **panel del dataset** (splits, subset usado por los runs recientes, clases frecuentes, **galería de las 19 clases** con info multi-etiqueta) · tabla "All runs" seleccionable con sparklines |
 | **Run results** | **Una fila de pestañas**: Curves · Per-class (barras+tendencia) · Confusions (diagnósticos multi-etiqueta) · Batch (selector de vista) · Details (tiempo + config/anomalías/log) |
 | **Compare** | **Sección única**: multiselect (hasta 12 runs, `MAX_RUNS` en `src/web/tabs/comparison/__init__.py`) → resumen · speedup vs baseline (tabla+barras+veredictos+validación feasibility+escalado) · radar · energía · overlays |
-| **Estimate/Benchmark** (antes "Feasibility"→"Performance") | 3 pestañas, en orden: **Estimate** (antes "Predict"; predictor **analítico**: formulario → headline + **tablas con las fórmulas** de tiempo `max(compute,I/O)+sync`, memoria `weights+grad+Adam+activations+overhead` y **energía `potencia × tiempo`** con los valores puestos + calidad + escalado 1→8 GPU + coste nube; mismo motor que `paravit estimate`) · **Benchmark** (antes "Report"; **medición empírica** generada en terminal con `paravit benchmark`: hardware, throughput, tiempo, escalado distribuido, coste, estudio de convergencia) · **Estimate vs Benchmark vs Run** (antes "Benchmark vs Run"; comparación a **3 fuentes** — analítico / benchmark / run real — con **gráficas de barras agrupadas por métrica** (tiempo, energía, F1) en rojo/verde/azul, selector de fuente por gráfica, scorecard y scatter de calibración; el benchmark solo modela single+DDP, así que para MP/heterogéneo se ocultan sus barras y manda el analítico) |
+| **Cost model** (antes "Estimate/Benchmark", antes "Feasibility"→"Performance") | 3 pestañas, en orden: **Estimate** (antes "Predict"; predictor **analítico**: formulario → headline + **tablas con las fórmulas** de tiempo `max(compute,I/O)+sync`, memoria `weights+grad+Adam+activations+overhead` y **energía `potencia × tiempo`** con los valores puestos + calidad + escalado 1→8 GPU + coste nube; mismo motor que `paravit estimate`) · **Benchmark** (antes "Report"; **medición empírica** generada en terminal con `paravit benchmark`: hardware, throughput, tiempo, escalado distribuido, coste, estudio de convergencia) · **Compare with runs** (antes "Estimate vs Benchmark vs Run"; comparación a **3 fuentes** — analítico / benchmark / run real — con **gráficas de barras agrupadas por métrica** (tiempo, energía, F1) en rojo/verde/azul, selector de fuente por gráfica, scorecard y scatter de calibración; el benchmark solo modela single+DDP, así que para MP/heterogéneo se ocultan sus barras y manda el analítico) |
 | **Live** | Sigue un run en curso a partir de `events_*.jsonl` (estado, ETA, curvas, loss por batch) |
 | **Inspector** | Análisis a fondo de un run desde `events_*.jsonl` y `inspect_<sello>/` (calibración, umbrales, dinámica, Grad-CAM…) |
 | **Dataset** | Composición del conjunto del run activo e importación de runs entrenados en otra máquina (zip o carpeta → copia a `logs/`) |

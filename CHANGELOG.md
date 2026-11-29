@@ -4,6 +4,48 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
+  Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
+  (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
+  modo oscuro (el modo sigue al sistema); CSS propio mínimo y único en `src/web/ui/theme.py`. Colores
+  con significado: train, val y test fijos en todas las gráficas, `run_color(run_id)` estable para
+  los runs de las vistas de comparación, paleta categórica coincidente con el TOML (test) y estado
+  del run (`run_status.py`) como punto de color y texto en todas las páginas. Gráficas: eje de
+  épocas entero, métricas acotadas en [0, 1] sin pasar de 1, marcadores en series cortas. Barra
+  lateral de ~300 px con filtros en un desplegable que da el recuento de runs. Compare sustituye el
+  radar por una tabla de métricas (mejor valor en negrita, diferencias frente a una referencia) y un
+  gráfico de puntos, y añade *Hide identical columns* a los ajustes. Alertas con título y una línea de
+  detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
+  `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
+  `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
+
+### Seguridad
+
+- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
+  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
+  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
+  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
+  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
+  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
+  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
+- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
+  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
+  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
+  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
+  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
+  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
+  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
+  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
+  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
+  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
+  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
+  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
+  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
+  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
+
 ### Añadido
 
 - Diagrama formal de arquitectura (29/11/2026): `src/models/arch_spec.py` extrae del modelo real
@@ -15,6 +57,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   Architecture del Inspector sustituye la "serpiente" de cajas por la figura y la tabla por etapas;
   los runs antiguos muestran la tabla genérica. Nuevo comando `paravit arch`
   y catálogo de figuras en `docs/modelos/figuras/`.
+- Resultado de la cabeza auxiliar de Gleason (29/11/2026): tres semillas de ViT-B y SwinV2-T con
+  16 tiles a 512 px en Kaggle; no mejora el QWK de test (0,824 y 0,806 frente a 0,822 y 0,820 sin
+  ella). Logs en `logs/kaggle/panda/ddp/` y detalle en `docs/datasets/panda.md`.
+- Validación externa con los modelos de 36 tiles (29/11/2026): ViT-B 768 px, ViT-B 1024 px, Swin-T
+  1024 px y su conjunto (semilla 42, TTA × 8) en SICAPv2 (QWK del conjunto 0,916) y Arvaniti (0,476
+  en blanco, 0,627 con relleno repetido; TMA 80 con cada patólogo). Mejoran de forma significativa al
+  Swin-T de 16 tiles en Arvaniti. Detalle en `docs/datasets/sicapv2.md` y `arvaniti.md`.
 - Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
   `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
   canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el
@@ -96,6 +145,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   que la config no dependa de la máquina.
 
 ### Cambiado
+
+- Sin emojis en la web ni en la documentación (29/11/2026): la lectura automática del diagrama de
+  arquitectura marca cada hallazgo con una etiqueta de texto en color (OK, Note, Warning) en vez de
+  iconos, y las marcas de verificación y aviso de `docs/` y `configs/` pasan a texto. `docs/historial_tfg.md` no se toca.
 
 - Predictor, memoria con los bytes guardados medidos (`estimate_vram_gb`): cuando el modelo tiene
   `saved_gb_per_img`, pico = 16·P (+2·P con AMP) + K · saved · lote, con K = 0,99 en fp32, 0,52 en
