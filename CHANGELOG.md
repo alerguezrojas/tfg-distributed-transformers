@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Validación externa con los modelos de 36 tiles (29/11/2026): ViT-B 768 px, ViT-B 1024 px, Swin-T
+  1024 px y su conjunto (semilla 42, TTA × 8) en SICAPv2 (QWK del conjunto 0,916) y Arvaniti (0,476
+  en blanco, 0,627 con relleno repetido; TMA 80 con cada patólogo). Mejoran de forma significativa al
+  Swin-T de 16 tiles en Arvaniti. Detalle en `docs/datasets/sicapv2.md` y `arvaniti.md`.
 - Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
   `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
   canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el
