@@ -78,7 +78,7 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
   por activaciones, gradientes, actualización residual, entropía de la atención y rango efectivo
   (detector de *rank collapse*, Dong et al. 2021); ninguna
   herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
-- **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
+- **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295): entrenada con tres semillas de ViT-B y SwinV2-T a 512 px (29/11/2026), no mejora (0,824 y 0,806 frente a 0,822 y 0,820 sin ella).
 - **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
   dos con licencia abierta (`/ruta/a/datasets/{sicapv2,arvaniti_tma}`).
 
@@ -93,7 +93,7 @@ de 0,658. Falta repetirlo con otras semillas.
 `v100q1536`, job 13311): ConvNeXt-T, EfficientNet-B0 y SwinV2-T con 36 tiles a 1536 px. Estado sin
 VPN en la rama `verode-estado`.
 
-**Siguiente:** resultados de 1536 px; entrenar la cabeza de Gleason (tres semillas); validación externa de las semillas 43 y 44; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
+**Siguiente:** resultados de 1536 px; validación externa de las semillas 43 y 44; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
 dataset nuevo y las máquinas.
 
@@ -523,7 +523,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] `groups.npz` con `data_provider` (vista *Subgroups*) y pérdida ordinal (sin mejora clara con 3 semillas).
   - [x] Aumentos de color y entrenamiento por hospital (generalización entre centros).
   - [x] Cabeza auxiliar de Gleason opt-in (`data.aux_gleason`, `training.aux_weight`; sin resultados).
-  - [ ] Entrenar `train_panda_36_gleason.yaml` y compararlo con `train_panda_36.yaml` (3 semillas).
+  - [x] Cabeza de Gleason con tres semillas (ViT-B y SwinV2-T, 16 tiles a 512 px, 29/11/2026): no mejora.
+  - [ ] (Baja prioridad) La cabeza de Gleason con 36 tiles.
   - [x] Tres semillas de base y ordinal; ordinal y color entrenando en un solo hospital.
   - [x] Herramienta de comparación estadística de grupos de runs (`paravit compare-preds`, `docs/guia_de_uso.md`): media ± std, conjunto y *bootstrap* emparejado desde `test_preds.npz`.
   - [x] Selección de conjuntos en validación (`paravit select-ensemble`, `docs/guia_de_uso.md`): `per-group` y `greedy`, una sola evaluación en test.

@@ -117,9 +117,24 @@ trae `gleason_score` (`3+4`, `4+3`, `negative`…, el patrón dominante y el seg
 - **`eval` y `predict`:** un checkpoint entrenado con la opción necesita la misma `data.aux_gleason`
   al cargarlo (si no, los pesos de la cabeza no encajan y el error lo dice).
 
-Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). Sin resultados
-todavía; no disponible en el modo heterogéneo
-(rechaza cualquier tarea multiclase).
+Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). No disponible
+en el modo heterogéneo (rechaza cualquier tarea multiclase).
+
+**Resultado (29/11/2026): no mejora.** Tres semillas de ViT-B/16 y de SwinV2-T con 16 tiles a
+512 px en Kaggle (2 × T4, DDP, `configs/train_panda.yaml` con `data.aux_gleason: true` y el peso
+auxiliar por defecto; lote `gleason_aux_512` de `kaggle/panda_train/run.py`), comparadas con los
+mismos modelos sin la cabeza ("Confirmación con más semillas"). QWK de test, sin TTA:
+
+| Modelo | Semilla 42 | Semilla 43 | Semilla 44 | Media ± desv. | Sin cabeza (media) |
+|---|---|---|---|---|---|
+| ViT-B/16 | 0,839 | 0,809 | 0,823 | 0,824 ± 0,015 | 0,822 ± 0,003 |
+| SwinV2-T | 0,804 | 0,787 | 0,827 | 0,806 ± 0,020 | 0,820 ± 0,017 |
+
+ViT-B queda igual (+0,002) y SwinV2-T algo por debajo (−0,014), las dos diferencias dentro de la
+variación entre semillas. La señal del patrón de Gleason ya está en la etiqueta ISUP que se
+aprende; con 16 tiles el modelo no saca provecho de supervisarla por separado. No se ha probado con
+36 tiles (`train_panda_36_gleason.yaml`): con este resultado, no es prioritario. Logs:
+`logs/kaggle/panda/ddp/{vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/train_29112026_*`.
 
 ## Línea base (02/11/2026)
 
