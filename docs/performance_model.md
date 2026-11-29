@@ -363,9 +363,9 @@ test the model.
 | **DDP 2×T4 speedup** | **1.91×** | **1.96×** | **−3%** | **validation (out-of-sample)** ² |
 | **FP32 → AMP speedup** | **3.91×** | **3.80×** | **+3%** | **validation (out-of-sample)** ¹ |
 | **Model-parallel speedup** | **1.00×** | **1.02×** | **−2%** | **validation (out-of-sample)** |
-| **vit_tiny DDP regime** | I/O-bound, <1.4× | 1.27× | ✓ | **validation (out-of-sample)** |
-| **vit_large @ batch 48, T4** | OOM | OOM | ✓ | **validation (out-of-sample)** |
-| **Heterogeneous V100+CPU** | < 1× | 0.12× | ✓ (penalizes) | **validation (out-of-sample)** |
+| **vit_tiny DDP regime** | I/O-bound, <1.4× | 1.27× | matches | **validation (out-of-sample)** |
+| **vit_large @ batch 48, T4** | OOM | OOM | matches | **validation (out-of-sample)** |
+| **Heterogeneous V100+CPU** | < 1× | 0.12× | matches (penalizes) | **validation (out-of-sample)** |
 | Energy single fp32, train/epoch | 3.4 Wh | 3.2 Wh | +6% | calibration (power in-sample) |
 | **Energy single AMP, train/epoch** | **0.87 Wh** | **0.84 Wh** | **+4%** | **validation (time-driven)** ¹ |
 | **Energy model-parallel/epoch** | **5.7 Wh** | **5.4 Wh** | **+5%** | validation (MP factor in-sample) |

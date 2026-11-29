@@ -88,6 +88,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Sin emojis en la web ni en la documentación (29/11/2026): la lectura automática del diagrama de
+  arquitectura marca cada hallazgo con una etiqueta de texto en color (OK, Note, Warning) en vez de
+  iconos, y las marcas de verificación y aviso de `docs/` y `configs/` pasan a texto. `docs/historial_tfg.md` no se toca.
+
 - Predictor, memoria con los bytes guardados medidos (`estimate_vram_gb`): cuando el modelo tiene
   `saved_gb_per_img`, pico = 16·P (+2·P con AMP) + K · saved · lote, con K = 0,99 en fp32, 0,52 en
   AMP y 0,64 en AMP para Swin (sin término constante: el ajuste da pico de `max_memory_allocated`).

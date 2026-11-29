@@ -30,7 +30,7 @@ _SCALE = "Viridis"
 _BOX_W, _BOX_H, _PART_H, _GAP = 0.80, 0.34, 0.15, 0.03
 _PER_ROW = 10
 _MAX_DRAWN_PARTS = 12           # parts drawn per node (a deep stage lists more: "+k more")
-_ICON = {"ok": "✅", "info": "ℹ️", "warn": "⚠️"}
+_TAG = {"ok": ":green[**OK**]", "info": ":blue[**Note**]", "warn": ":orange[**Warning**]"}
 _NO_DATA = "#C9CDD2"
 
 
@@ -195,7 +195,7 @@ def render(c: InspectorCtx) -> None:
     if findings:
         st.markdown("##### Reading of this sample")
         for level, msg in findings:
-            st.markdown(f"{_ICON.get(level, '')} {msg}")
+            st.markdown(f"{_TAG.get(level, '')} · {msg}")
 
     st.markdown("---")
     left, right = st.columns([3, 2])
