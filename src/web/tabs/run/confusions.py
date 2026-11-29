@@ -55,7 +55,7 @@ def _confusions_view(run) -> None:
     so this view stays focused on confusions alone.
     """
     if not (run.confusion_matrix_csv_path and run.confusion_matrix_csv_path.exists()):
-        st.info("No confusion data. Use `--layers confusion` to generate it.")
+        st.info("No confusion data. Generate it with `--layers confusion`.")
         return
 
     cm_df = parse_confusion_matrix_csv(run.confusion_matrix_csv_path)
@@ -64,31 +64,22 @@ def _confusions_view(run) -> None:
                       format_func=lambda e: f"Epoch {e}", key="cm_epoch_sel")
 
     if run.dataset == "bigearthnet":
-        st.caption(
-            "Multi-label task: an image carries several of the 19 classes, so there is no "
-            "single 'predicted class' to confuse. This reads label **co-activation** — when "
-            "a class is truly present, which other labels the model also predicts. Some pairs "
-            "are genuine confusion, others natural co-occurrence (e.g. forest types share a "
-            "scene). Per-class recall lives in the **Per-class** tab."
-        )
+        st.caption("Multi-label task: shows co-activation, the other labels the model predicts "
+                   "when a class is present.")
     else:
-        st.caption(
-            "Row-normalised confusion: for each true class, the share of its validation "
-            "samples that the model assigns to every class. The diagonal is the recall of "
-            "the class; per-class recall lives in the **Per-class** tab."
-        )
+        st.caption("Row-normalised confusion: for each true class, the share of its validation "
+                   "samples assigned to every class. The diagonal is the class recall.")
 
     # ── Top label confusions (the off-diagonal of the co-activation matrix) ───────
     st.markdown("#### Top label confusions")
     cc1, cc2 = st.columns([2, 2])
     n_pairs = cc1.slider("How many pairs to show", 5, 30, 12, key="cm_topn")
     rank_by = cc2.radio("Rank by", ["Real confusion (lift)", "Co-prediction (raw)"],
-                        horizontal=True, key="cm_rank")
+                        horizontal=True, key="cm_rank",
+                        help="Lift divides each frequency by how often the label is predicted "
+                             "overall, which removes the effect of common classes. Raw is the "
+                             "plain frequency.")
     use_lift = rank_by.startswith("Real")
-    st.caption("**Lift** divides each frequency by how often that label is predicted "
-               "overall, so it surfaces real confusions and drops the noise of a "
-               "common class (e.g. *Arable land*) being predicted everywhere. "
-               "*Raw* shows the plain frequency.")
     top = (top_confusions_by_lift(cm_df, ep, k=n_pairs) if use_lift
            else top_confusions(cm_df, ep, k=n_pairs))
     if top.empty:
@@ -101,11 +92,11 @@ def _confusions_view(run) -> None:
         grouped = run.dataset == "bigearthnet"
         bar_colors = [same_col if not grouped or _same_ecosystem(r.true_class, r.pred_class)
                       else cross_col for r in top.itertuples()]
-        pair_labels = [f"{r.true_class}  →  {r.pred_class}" for r in top.itertuples()]
+        pair_labels = [f"{r.true_class} to {r.pred_class}" for r in top.itertuples()]
         if use_lift:
             xvals, texts = list(top["lift"]), [f"{v:.1f}×" for v in top["lift"]]
             cdata = list(top["value"])
-            hover = "%{y}<br>lift %{x:.2f}× · P=%{customdata:.2f}<extra></extra>"
+            hover = "%{y}<br>Lift %{x:.2f}, P=%{customdata:.2f}<extra></extra>"
         else:
             xvals, texts = list(top["value"]), [f"{v:.2f}" for v in top["value"]]
             cdata = None
@@ -116,34 +107,32 @@ def _confusions_view(run) -> None:
         ))
         fig_top.update_layout(
             **_base_layout(120 + 28 * len(top),
-                           "When the left class is present, the model also predicts the right one",
+                           "Left class present, right class also predicted",
                            margin={"l": 300, "r": 40, "t": 48, "b": 40}),
             showlegend=False,
         )
         if use_lift:
             fig_top.update_xaxes(
-                title="Lift (× vs base rate — &gt;1 = real confusion, not just a common class)")
+                title="Lift over base rate (above 1 is a real confusion)")
             fig_top.add_vline(x=1.0, line={"color": "gray", "width": 1, "dash": "dot"})
         else:
             fig_top.update_xaxes(range=[0, 1],
-                                 title="P(also predicts right label | left is present)")
+                                 title="P(right label predicted | left label present)")
         fig_top.update_yaxes(automargin=True, autorange="reversed")
         _show(fig_top, f"top_confusions_ep{ep}")
         if grouped:
             st.markdown(
                 f"<span style='font-size:0.8rem'>"
-                f"<span style='color:{same_col}'>■</span> same ecosystem (expected co-occurrence)"
-                f" &nbsp;·&nbsp; "
-                f"<span style='color:{cross_col}'>■</span> different ecosystem (more likely a real confusion)"
+                f"<span style='color:{same_col}'>&#9632;</span> Same ecosystem "
+                f"&nbsp;&nbsp; "
+                f"<span style='color:{cross_col}'>&#9632;</span> Different ecosystem"
                 f"</span>", unsafe_allow_html=True)
         _dl_csv(top, f"top_confusions_ep{ep}.csv", "Download confusions table")
 
     # ── Full matrix (advanced) ────────────────────────────────────────────────────
     n_cls = cm_df["true_class"].nunique()
-    with st.expander(f"Full {n_cls}×{n_cls} co-activation matrix (advanced)"):
-        st.caption("Cell (row i, column j) = P(model predicts j | class i is truly "
-                   "present). The diagonal is recall; bright off-diagonal cells are "
-                   "the confusions above."
+    with st.expander(f"Full {n_cls}x{n_cls} co-activation matrix"):
+        st.caption("Cell (i, j) is P(model predicts j | class i present). The diagonal is recall."
                    + (" Coloured borders group classes by ecosystem."
                       if run.dataset == "bigearthnet" else ""))
         pivot = get_matrix_for_epoch(cm_df, ep)
@@ -166,7 +155,7 @@ def _confusions_view(run) -> None:
             colorbar={"title": "P(pred j | true i)"},
         ))
         fig_cm.update_layout(
-            title={"text": f"Co-activation matrix — Epoch {ep}", "font": {"size": 13}},
+            title={"text": f"Co-activation matrix, epoch {ep}", "font": {"size": 13}},
             xaxis={"title": "Also predicted", "tickangle": 45, "tickfont": {"size": 9},
                        "tickmode": "array", "tickvals": list(range(n_classes)), "ticktext": class_order},
             yaxis={"title": "True class", "tickfont": {"size": 9}, "autorange": "reversed",

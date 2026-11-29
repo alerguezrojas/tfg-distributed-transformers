@@ -26,7 +26,7 @@ def _multiclass(n=300, c=4, seed=1):
 def test_fmt_ci_and_note():
     assert s.fmt_ci(0.9123, 0.8871, 0.9345) == "0.912 [0.887, 0.934]"
     assert s.fmt_ci(0.5, float("nan"), float("nan")) == "0.500"
-    assert s.fmt_ci(float("nan"), 0.1, 0.2) == "—"
+    assert s.fmt_ci(float("nan"), 0.1, 0.2) == "-"
     assert s.ci_note(1000) == "95% CI, percentile bootstrap, n=1,000 resamples (seed 0)."
 
 
@@ -54,7 +54,7 @@ def test_class_ci_multilabel_and_multiclass():
     assert set(cl[0]) == {"auc", "ap", "f1", "sensitivity", "specificity"}
     col = s.ci_column(cl, "auc")
     assert len(col) == 3 and all("[" in v for v in col)
-    assert s.ci_column(cis, "f1") == ["—"] * 4
+    assert s.ci_column(cis, "f1") == ["-"] * 4
 
 
 def test_clinical_report_fixed_matches_operating_point():
@@ -198,7 +198,7 @@ def test_subgroup_frames():
     assert (gap["Gap (max - min)"] >= 0).all()
     assert set(gap["Best group"]) <= {"F", "M"}
     one = s.gap_frame(subgroup_metrics(p, y, "binary", np.zeros(300, int), min_size=20))
-    assert one["Gap (max - min)"].isna().all() and (one["Best group"] == "—").all()
+    assert one["Gap (max - min)"].isna().all() and (one["Best group"] == "-").all()
 
 
 def test_load_groups(tmp_path):

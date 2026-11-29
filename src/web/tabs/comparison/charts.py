@@ -1,4 +1,4 @@
-"""Compare — charts."""
+"""Compare: charts."""
 from __future__ import annotations
 
 
@@ -6,44 +6,53 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.web.compare_tables import best_per_row, difference_matrix, metric_matrix
 from src.web.run_meta import MetricInfo
 from src.web.seed_agg import Series
-from src.web.ui.charts import (COLORS, _base_layout, _overlay_series_fig, _show)
-from src.web.ui.helpers import (_safe_val_at_best)
+from src.web.ui.charts import (COLORS, _base_layout, _overlay_series_fig, _show, series_color)
 from src.web.tabs.comparison._common import (_has)
 
-_RADAR_AXES = {"val_f1": "F1", "val_auc": "AUC", "val_qwk": "QWK", "val_acc": "Accuracy",
-               "val_prec": "Precision", "val_rec": "Recall"}
+def _metrics_section(series: list[Series], metric: MetricInfo) -> None:
+    """Validation metrics of every series at its best epoch of the main metric: a dot chart
+    (one marker per run on each metric row) and a table with the best value of each row in
+    bold, optionally as differences against a reference run."""
+    matrix = metric_matrix(series, metric)
+    if matrix.empty:
+        return
+    st.markdown("#### Metrics at the best epoch")
+    labels = list(matrix.columns)
+    ref_on = st.toggle("Difference against a reference run", key="compare_ref_on",
+                       help="Shows each value minus the value of the reference run.")
+    reference = None
+    if ref_on:
+        reference = st.selectbox("Reference run", labels, key="compare_ref_run")
+    color_of = {s.label: series_color(s) for s in series}
 
+    best = best_per_row(matrix)
+    shown = (difference_matrix(matrix, reference) if reference else matrix).T   # one row per run
+    shown.index.name = "Run"
 
-def _radar_section(series: list[Series], metric: MetricInfo) -> None:
-    """Radar of the validation metrics at each series' best epoch of the main metric
-    (the mean over seeds for a seed group). Axes are the metrics the runs logged."""
-    st.markdown("#### Metric radar at the best epoch")
-    axes = [metric.column] + [c for c in _RADAR_AXES if c != metric.column
-                              and any(_has(d, c) for s in series for d in s.dfs)]
-    names = [_RADAR_AXES.get(a, a) for a in axes]
-    radar_fig = go.Figure()
-    for i, s in enumerate(series):
-        per_run = [[float(v) if (v := _safe_val_at_best(d, metric.column, m)) is not None
-                    else 0.0 for m in axes] for d in s.dfs]
-        vals = [sum(col) / len(col) for col in zip(*per_run)]
-        radar_fig.add_trace(go.Scatterpolar(
-            r=vals + [vals[0]], theta=names + [names[0]],
-            fill="toself", name=s.label,
-            line={"color": COLORS[i % len(COLORS)]}, opacity=0.6,
-        ))
-    # Full-label legend below the radar: one row per run stays readable
-    # even with 7-8 runs selected.
-    _n_radar = len(series)
-    radar_fig.update_layout(
-        polar={"radialaxis": {"visible": True, "range": [0, 1]}},
-        showlegend=True, height=380 + 20 * _n_radar,
-        legend={"orientation": "h", "yanchor": "top", "y": -0.08, "xanchor": "left", "x": 0},
-        margin={"l": 60, "r": 60, "t": 40, "b": 40 + 20 * _n_radar},
-        title={"text": f"Metrics at the best Val {metric.name} epoch", "font": {"size": 13}},
-    )
-    _show(radar_fig, "radar_comparison")
+    def _bold_best(col):
+        return ["font-weight: 700" if (not reference and best.get(col.name) == run) else ""
+                for run in col.index]
+
+    fmt = "{:+.3f}" if reference else "{:.3f}"
+    st.dataframe(shown.style.apply(_bold_best).format(fmt, na_rep="-"), width="stretch",
+                 column_config={"Run": st.column_config.TextColumn("Run", width=460)})
+    if not reference:
+        st.caption("Bold marks the best run on each metric.")
+
+    fig = go.Figure()
+    names = list(matrix.index)
+    for lbl in labels:
+        fig.add_trace(go.Scatter(x=matrix[lbl], y=names, name=lbl, mode="markers",
+                                 marker={"color": color_of[lbl], "size": 10}))
+    fig.update_layout(
+        **_base_layout(110 + 40 * len(names), "", margin={"l": 80, "r": 20, "t": 20, "b": 40}),
+        xaxis_title="Value", legend={"orientation": "h", "yanchor": "top", "y": -0.25,
+                                     "xanchor": "left", "x": 0})
+    fig.update_yaxes(autorange="reversed", type="category")
+    _show(fig, "compare_metric_dots")
 
 
 # ── Energy ──────────────────────────────────────────────────────────────────────
@@ -58,25 +67,20 @@ def _energy_section(compare_dfs: list[tuple[str, pd.DataFrame]]) -> None:
     if not energy_rows:
         return
 
-    st.markdown("---")
-    st.markdown("#### Energy consumption")
-    st.caption(
-        "Total energy over the whole run (Wh), as measured by pynvml on the "
-        "logging GPU. Runs without energy measurement (no `--fn energy`, e.g. "
-        "model-parallel) are not shown."
-    )
+    st.markdown("#### Energy")
+    st.caption("Measured with pynvml. Runs without `--fn energy` are not shown.")
     fig_energy = go.Figure()
     _lbls = [l for l, _, _ in energy_rows]
     fig_energy.add_trace(go.Bar(
         y=_lbls, x=[t for _, t, _ in energy_rows], name="Train",
-        orientation="h", marker_color=COLORS[0],
+        orientation="h",
     ))
     fig_energy.add_trace(go.Bar(
         y=_lbls, x=[e for _, _, e in energy_rows], name="Eval",
-        orientation="h", marker_color=COLORS[1],
+        orientation="h", marker_color=COLORS[2],
     ))
     fig_energy.update_layout(
-        **_base_layout(160 + 44 * len(energy_rows), "Total energy per run (Wh)",
+        **_base_layout(160 + 44 * len(energy_rows), "Energy per run (Wh)",
                        margin={"l": 10, "r": 16, "t": 48, "b": 40}),
         barmode="stack", xaxis_title="Wh",
     )
@@ -93,11 +97,9 @@ def _energy_section(compare_dfs: list[tuple[str, pd.DataFrame]]) -> None:
     _worst = max(_n_eff, key=lambda x: x[1])
     if _worst[1] > 0 and _best != _worst:
         st.caption(
-            f"Most efficient: **{_best[0]}** ({_best[1]:.1f} Wh) — "
-            f"{_worst[1]/_best[1]:.1f}× less energy than **{_worst[0]}** "
-            f"({_worst[1]:.1f} Wh)."
+            f"Lowest energy: **{_best[0]}** ({_best[1]:.1f} Wh), "
+            f"{_worst[1]/_best[1]:.1f}x less than **{_worst[0]}** ({_worst[1]:.1f} Wh)."
         )
-    st.markdown("---")
 
 
 # ── Per-epoch overlays ──────────────────────────────────────────────────────────
@@ -114,11 +116,12 @@ def _overlay_charts(series: list[Series], metric: MetricInfo) -> None:
                               "val_rec", "val_auc", "val_qwk")
                   if c != metric.column and any(_has(d, c) for d in all_dfs)]
                + ["epoch_time"] + _energy_opts)
+    st.markdown("#### Curves by epoch")
     metrics_to_compare = st.multiselect(
-        "Metrics to overlay", options,
+        "Metrics", options,
         default=[metric.column, "val_loss"] if "val_loss" in options else [metric.column])
     if any(s.n > 1 for s in series):
-        st.caption("Seed groups are drawn as the per-epoch mean with a ±1 std band.")
+        st.caption("Seed groups show the per-epoch mean with a band of one standard deviation.")
     cols = st.columns(2)
     for idx, col_name in enumerate(metrics_to_compare):
         fig = _overlay_series_fig(series, col=col_name,

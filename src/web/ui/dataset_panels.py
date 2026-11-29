@@ -30,8 +30,7 @@ def class_mix(run, height: int = 145, key: str = "class_mix") -> None:
     d = inspect_dir_of(run) if run is not None else None
     found = _cached_counts(str(d)) if d else None
     if not found:
-        st.caption("No class counts in the logs of this run (they come from its "
-                   "`inspect_*` files).")
+        st.caption("No class counts. They come from the run's `inspect_*` files.")
         return
     classes, counts = found
     fig = go.Figure(go.Bar(
@@ -50,8 +49,7 @@ def example_strip(run, n: int = 5, empty: str | None = None) -> None:
     d = inspect_dir_of(run) if run is not None else None
     examples = _cached_examples(str(d), n) if d else []
     if not examples:
-        st.caption(empty or "No example images in the logs of this run (they come from its "
-                            "`inspect_*` files).")
+        st.caption(empty or "No example images. They come from the run's `inspect_*` files.")
         return
     for col, ex in zip(st.columns(len(examples), gap="small"), examples):
         col.image(ex.thumb, width="stretch")

@@ -215,7 +215,7 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
     if n_train is None:
         # No dataset size recorded (old run, no config line, benchmark with no #sizes):
         # we cannot estimate a per-epoch time/energy without it, so show only the real run.
-        note_bits.append("dataset size not recorded — no estimate")
+        note_bits.append("dataset size not recorded, no estimate")
     if n_train is not None and m and fdf is not None and not fdf.empty and bs:
         nfs = float(m.get("nfs_factor", 1.0) or 1.0)
         cmp = build_comparison(
@@ -228,9 +228,9 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
         a_e, b_e = _cmp_metric(cmp, "Energy total / epoch")
         a_f, b_f = _cmp_metric(cmp, "Best Val F1")
         if strat in ("ddp", "heterogeneous") and ddp_sp:
-            note_bits.append(f"bench ÷ {ddp_sp:.2f}× ({ng} GPU)")
+            note_bits.append(f"benchmark divided by {ddp_sp:.2f}x ({ng} GPUs)")
         if tensor_core and prec_sp and precision_ok:
-            note_bits.append(f"bench ÷ {prec_sp:.1f}× ({run_prec})")
+            note_bits.append(f"benchmark divided by {prec_sp:.1f}x ({run_prec})")
     elif est.predicted_s is not None:
         # Pure-analytic fallback when no benchmark covers this batch/model (e.g. vit_large
         # MP @24, or a model with no report). Benchmark stays empty; analytic still applies.
@@ -240,7 +240,7 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
     if est.predicted_s is not None:
         a_t, a_e = est.predicted_s / 60.0, est.energy_wh
     elif n_train is not None:
-        note_bits.append(f"no analytic estimate — {est.skipped}")
+        note_bits.append(f"no analytic estimate, {est.skipped}")
 
     # The F1 prior is anchored to BigEarthNet runs: for another dataset there is no prior to
     # compare with (and its F1 is not the metric the run is judged by).
@@ -263,7 +263,7 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
     # analytic column is the estimate for them. (F1 is strategy-independent, so it stays.)
     if strat in ("model_parallel", "pipeline", "heterogeneous"):
         b_t = b_e = None
-        note_bits.append(f"benchmark does not model {r.mode} (single-GPU only) — analytic is the estimate")
+        note_bits.append(f"benchmark does not model {r.mode} (single GPU only), analytic is the estimate")
 
     # A precision the report never benchmarked → benchmark time/energy not comparable.
     if bench_other_res:
@@ -271,14 +271,14 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
         note_bits.append(f"benchmark measured at {DEFAULT_IMG_SIZE} px, run at {est_in.img_size} px")
     if not precision_ok:
         b_t = b_e = None
-        note_bits.append(f"≠ precision ({run_prec}, not benchmarked)")
+        note_bits.append(f"precision {run_prec} not benchmarked")
 
     record = {
         "run": _short(r.label), "strategy": r.mode, "batch": bs, "precision": run_prec,
         "t": {"a": a_t, "b": b_t, "r": real_t},
         "e": {"a": a_e, "b": b_e, "r": real_e},
         "f": {"a": a_f, "b": b_f, "r": real_f1},
-        "note": " · ".join(note_bits),
+        "note": ", ".join(note_bits),
         "est": est,
     }
     return record, cmp
@@ -290,7 +290,7 @@ _SRC_COLOR = {"analytic": theme.CB_BLUE, "benchmark": theme.CB_ORANGE, "real": t
 
 def _metric_block(records: list[dict], metric_key: str, title: str, ytitle: str,
                   key: str, decimals: int = 2) -> None:
-    """A per-metric block: a source picker (Analytic / Benchmark / Both — Real is always
+    """A per-metric block: a source picker (Analytic, Benchmark or Both; Real is always
     shown) followed by a grouped bar chart with the chosen sources, in colour-blind-safe colours.
     ``decimals`` controls the bar labels (F1 lives in [0,1] → use 3)."""
     recs = [{"run": d["run"], **{s: d[metric_key].get(s) for s in ("a", "b", "r")}}
@@ -299,7 +299,7 @@ def _metric_block(records: list[dict], metric_key: str, title: str, ytitle: str,
     if not recs:
         st.caption(f"No data for **{title}** across the selected runs.")
         return
-    choice = st.radio(f"{title} — compare Real with", ["Both", "Analytic", "Benchmark"],
+    choice = st.radio(f"{title}: compare real with", ["Both", "Analytic", "Benchmark"],
                       horizontal=True, key=f"{key}_src")
     show = {"Both": ["a", "b"], "Analytic": ["a"], "Benchmark": ["b"]}[choice]
     labels = [d["run"] for d in recs]
@@ -328,17 +328,14 @@ def render_validate(_ctx) -> object:
     'estimate very different from real' issue — the old code used the max-throughput
     batch, not the run's). Shows a table, a scorecard, a calibration scatter, the
     formula behind each estimate, and predicted-vs-real speedup."""
-    st.markdown("### Estimate vs Benchmark vs Run")
-    st.caption("Pick runs and compare the two **estimates** — the **analytic** prediction "
-               "(formulas, no GPU) and the **empirical benchmark** — with what the runs "
-               "**actually did**. Each run is matched to the benchmark report of its model "
-               "and its batch size, computed for the run's own dataset size.")
+    st.markdown("#### Compare with runs")
+    st.caption("Analytic and benchmark estimates against the real runs. Each run is matched to "
+               "the benchmark report of its model and batch size.")
 
     feas_csvs = _get_benchmark_csvs()
     if not feas_csvs:
-        st.info("No benchmark reports yet (generate one in the terminal with "
-                "`paravit benchmark`): the benchmark columns stay empty, the analytic estimate "
-                "does not need them.")
+        st.info("No benchmark reports. Generate one with `paravit benchmark`. The benchmark "
+                "columns stay empty and the analytic estimate does not need them.")
 
     parsed = []
     for p in feas_csvs:
@@ -349,8 +346,8 @@ def render_validate(_ctx) -> object:
     all_runs = _get_runs()
     runs = [r for r in all_runs if not _is_linear_probe(r)]
     if len(runs) < len(all_runs):
-        st.caption(f"{len(all_runs) - len(runs)} linear-probe run(s) (`freeze_backbone`) left out: "
-                   "the predictor models full fine-tuning.")
+        st.caption(f"{len(all_runs) - len(runs)} linear-probe runs (`freeze_backbone`) left out. "
+                   "The predictor models full fine-tuning.")
     labelled = {r.label: r for r in runs}
     feas_models = {mo for _, mo, _, _ in parsed}
     # Default prefers single-GPU runs (they get a full per-metric comparison) plus a
@@ -397,15 +394,13 @@ def render_validate(_ctx) -> object:
     st.dataframe(tdf, width="stretch",
                  column_config={"Note": st.column_config.TextColumn("Note", width="large")})
     _dl_csv(tdf.reset_index(), "three_way_comparison.csv", "Download comparison")
-    st.caption("**A** = analytic prediction · **B** = empirical benchmark · **R** = real run. "
-               "Time and Wh are per epoch (train+eval). The benchmark is fp32 single-GPU, so "
-               "it is corrected to the run's precision (÷ measured Tensor-core speedup) and "
-               "GPU count (time ÷ predicted DDP speedup; total energy conserved across GPUs "
-               "only when DDP is compute-bound). Analytic and benchmark F1 are the same "
-               "empirical prior — only **R** is a real measurement.")
+    st.caption("A is the analytic prediction, B the empirical benchmark and R the real run. "
+               "Time and Wh are per epoch (train and eval). The benchmark is fp32 on one GPU "
+               "and is corrected to the run's precision and GPU count. A and B share the F1 "
+               "prior, so only R is a measured F1.")
 
     # ── Analytic epoch time, fed with the run's own setup ───────────────────────
-    st.markdown("#### Analytic estimate vs measured epoch time")
+    st.markdown("##### Analytic estimate and measured epoch time")
     est_rows = []
     for d in records:
         e: RunEstimate = d["est"]
@@ -413,19 +408,16 @@ def render_validate(_ctx) -> object:
         est_rows.append({
             "Run": d["run"], "GPU": e.gpu or "not recorded",
             "Predicted (s/epoch)": _rnd(e.predicted_s, 1), "Measured (s/epoch)": _rnd(e.measured_s, 1),
-            "Error": f"{err:+.0f}%" if err is not None else "—",
-            "Throughput from": describe_throughput(e.throughput_model) if e.predicted_s else "—",
-            "Notes": " · ".join([e.skipped, *e.notes] if e.skipped else e.notes),
+            "Error": f"{err:+.0f}%" if err is not None else "-",
+            "Throughput from": describe_throughput(e.throughput_model) if e.predicted_s else "-",
+            "Notes": ", ".join([e.skipped, *e.notes] if e.skipped else e.notes),
         })
     st.dataframe(pd.DataFrame(est_rows).set_index("Run"), width="stretch",
                  column_config={"Notes": st.column_config.TextColumn("Notes", width="large")})
-    st.caption("The predictor gets each run's own model, resolution, input channels, classes, "
-               "split sizes, batch, precision, strategy, GPU count and GPU name, read from its "
-               "manifest (or the log's config line). If the run did not record something it needs "
-               "— the GPU above all — the estimate is left out and the Notes say what is missing. "
-               "Measured = median epoch time (train + val) without the first epoch. How accurate "
-               "this predictor is, per hardware and regime, is in `docs/performance_model.md` "
-               "(§4 and §8).")
+    st.caption("The predictor reads each run's setup from its manifest or log. A run that does "
+               "not record the GPU has no estimate and the notes say what is missing. Measured "
+               "is the median epoch time (train and val) without the first epoch. Accuracy per "
+               "hardware is in `docs/performance_model.md` (sections 4 and 8).")
 
     # ── Accuracy scorecard ──────────────────────────────────────────────────────
     def _mean_abs_err(key, src):
@@ -442,43 +434,36 @@ def render_validate(_ctx) -> object:
         return (sum(errs) / len(errs)) if errs else None
 
     def _pair(a, b):
-        sa = f"A ±{a:.0f}%" if a is not None else "A —"
-        sb = f"B ±{b:.0f}%" if b is not None else "B —"
-        return f"{sa} · {sb}"
+        sa = f"A ±{a:.0f}%" if a is not None else "A -"
+        sb = f"B ±{b:.0f}%" if b is not None else "B -"
+        return f"{sa}, {sb}"
 
     sc1, sc2, sc3 = st.columns(3)
-    sc1.metric("Time error / epoch", _pair(_mean_abs_err("t", "a"), _mean_abs_err("t", "b")),
-               help="Mean |predicted − real| / real of the per-epoch time, analytic (A) and "
-                    "benchmark (B) vs the real run.")
-    sc2.metric("Energy error / epoch", _pair(_mean_abs_err("e", "a"), _mean_abs_err("e", "b")),
-               help="Mean |predicted − real| / real of the per-epoch energy.")
+    sc1.metric("Epoch time error", _pair(_mean_abs_err("t", "a"), _mean_abs_err("t", "b")),
+               help="Mean absolute error of the per-epoch time against the real run, "
+                    "for the analytic (A) and benchmark (B) estimates.")
+    sc2.metric("Epoch energy error", _pair(_mean_abs_err("e", "a"), _mean_abs_err("e", "b")),
+               help="Mean absolute error of the per-epoch energy against the real run.")
     _f1e = _mean_f1_abs("a")
-    sc3.metric("Best Val F1 error", f"±{_f1e:.3f}" if _f1e is not None else "—",
-               help="Mean |prior − real| best Val F1 (analytic and benchmark share the prior). "
-                    "BigEarthNet runs only: other datasets have no prior.")
+    sc3.metric("Best val F1 error", f"±{_f1e:.3f}" if _f1e is not None else "-",
+               help="Mean absolute difference between the prior and the real best val F1. "
+                    "BigEarthNet runs only, other datasets have no prior.")
 
     # ── Three grouped-bar charts: time, energy, F1 (analytic / benchmark / real) ─
-    st.markdown("#### Per-metric comparison — analytic vs benchmark vs real")
-    st.caption("Each chart shows the **Real** run (red) next to the source(s) you pick: "
-               "**Analytic** (blue) and/or **Benchmark** (green).")
+    st.markdown("##### Per-metric comparison")
+    st.caption("Each chart shows the real run next to the analytic and benchmark estimates.")
     _metric_block(records, "t", "Time per epoch (train+eval)", "Minutes", "validate_time_bars")
     _metric_block(records, "e", "Energy per epoch (train+eval)", "Wh", "validate_energy_bars")
-    st.caption("Energy = effective power × time. Analytic power is calibrated per GPU on a "
-               "compute-heavy workload (vit_base); AMP saves energy through time (same watts), "
-               "so it tracks the time chart. It is most accurate for compute-bound runs and "
-               "runs **high** when the GPU is under-used: light/I/O-bound models (vit_tiny "
-               "draws ~47 W not ~64 W, and the demo subset is RAM-cached so the I/O floor "
-               "over-counts time) and **heterogeneous** runs (the GPU idles near ~45 W waiting "
-               "on the slow CPU worker, below its compute-bound power). Note: DDP runs logged "
-               "before the 24/06 multi-GPU energy fix measured only one GPU, so their **Real** "
-               "bar reads ~½ — Analytic/Benchmark (all GPUs) will look ~2× those.")
+    st.caption("Energy is effective power times time. Analytic power is calibrated per GPU on "
+               "a compute-heavy workload, so it runs high when the GPU is under-used (light or "
+               "I/O-bound models, heterogeneous runs). DDP runs logged before the 24/06 "
+               "energy fix measured one GPU only, so their real bar reads about half.")
     _metric_block(records, "f", "Best Val F1", "F1 (macro)", "validate_f1_bars", decimals=3)
     if not any(d["f"]["a"] is not None for d in records):
-        st.caption("The F1 prior exists only for BigEarthNet; none of the selected runs has one, "
-                   "so there is no quality comparison. Their measured quality is in Run results.")
-    st.caption("Analytic and benchmark F1 are the SAME empirical prior (so they coincide "
-               "for reports that record their dataset size; older reports may differ slightly); "
-               "the real bar is the run's measured best Val F1.")
+        st.caption("The F1 prior exists only for BigEarthNet, so there is no quality comparison "
+                   "for the selected runs.")
+    st.caption("Analytic and benchmark F1 are the same empirical prior. The real bar is the "
+               "measured best val F1.")
 
     # ── Calibration scatter (predicted vs real, with the diagonal) ──────────────
     metric = st.radio("Calibration plot", ["Time/epoch (min)", "Energy/epoch (Wh)", _VAL_F1],
@@ -506,23 +491,18 @@ def render_validate(_ctx) -> object:
                     marker={"size": 12, "color": _col, "line": {"width": 1, "color": "white"}},
                     name=_name,
                     hovertemplate="%{text}<br>predicted %{x:.2f}<br>real %{y:.2f}<extra></extra>"))
-        figc.update_layout(**_base_layout(360, f"Predicted vs real — {_unit}"),
+        figc.update_layout(**_base_layout(360, f"Predicted and real, {_unit}"),
                            xaxis_title=f"Predicted ({_unit})", yaxis_title=f"Real ({_unit})")
         _show(figc, "validate_calibration")
-        st.caption("On the dashed diagonal = perfect estimate. **Blue** = analytic, "
-                   "**green** = benchmark; closer to the diagonal = more accurate.")
+        st.caption("The dashed diagonal is a perfect estimate.")
     else:
         st.caption(f"Not enough runs with a predicted and real {_unit} for the plot.")
 
     # ── Formula behind each estimate (the recovered detail table) ───────────────
     if cmp_by_run:
-        st.markdown("#### Formula behind each estimate")
-        st.caption(f"Per-metric formula + estimated-vs-real, for one **single-GPU** run. "
-                   f"It lists the {len(cmp_by_run)} selected single-GPU run(s) whose **batch "
-                   f"size was benchmarked** in their model's benchmark report (e.g. the "
-                   f"vit_base reports cover batch 48/64/96; a run at a batch the report "
-                   f"never measured can't be broken down here). Select more such runs above "
-                   f"to see them.")
+        st.markdown("##### Formula behind each estimate")
+        st.caption(f"{len(cmp_by_run)} selected single-GPU runs have a batch size covered by "
+                   "their model's benchmark report.")
         pick = st.selectbox("Run (single-GPU)", list(cmp_by_run.keys()),
                             format_func=_short, key="formula_run")
         ftab = cmp_by_run[pick].to_dataframe()
@@ -550,11 +530,11 @@ def render_validate(_ctx) -> object:
                         r2 = scen[scen["n_gpus"] == 2]
                         if not r2.empty:
                             pred = float(r2.iloc[0]["speedup"])
-                pre = f"predicted **{pred:.2f}×** · " if pred else ""
-                sp_lines.append(f"- **{model.replace('_patch16_224','')}** ({env}): "
-                                f"{pre}real **{real_sp:.2f}×** (2 GPUs)")
+                pre = f"predicted {pred:.2f}x, " if pred else ""
+                sp_lines.append(f"- {model.replace('_patch16_224', '')} ({env}): "
+                                f"{pre}real {real_sp:.2f}x")
     if sp_lines:
-        st.markdown("**Speedup at 2 GPUs — predicted vs real**")
+        st.markdown("**Speedup at 2 GPUs, predicted and real**")
         st.markdown("\n".join(sp_lines))
 
     st.divider()
@@ -565,42 +545,34 @@ def render_f1_prediction(meta, selected_run, benchmark_csvs) -> None:
     if not benchmark_csvs:
         st.info("Run the benchmark analysis first.")
     else:
-        st.markdown("## Empirical performance prediction")
+        st.markdown("#### Expected F1 curve")
         pred = meta.get("prediction", {})
         curve_val = meta.get("curve_val_f1", [])
         curve_train = meta.get("curve_train_f1", [])
         curve_epochs = meta.get("curve_epochs", [])
 
         if not pred:
-            st.info(
-                "No prediction data in this report. "
-                "Regenerate with the current version of benchmark.py."
-            )
+            st.info("No prediction data in this report. Regenerate it with the current benchmark.")
         else:
             # ── Key prediction metrics ─────────────────────────────────────
             pred_best_f1 = float(pred.get("predicted_best_f1", 0) or 0)
             pred_best_ep = int(float(pred.get("predicted_best_epoch", 0) or 0))
             pred_stop_ep = int(float(pred.get("predicted_early_stop_epoch", 0) or 0))
-            confidence = pred.get("confidence", "—")
+            confidence = pred.get("confidence", "-")
 
             pc1, pc2, pc3, pc4 = st.columns(4)
-            pc1.metric("Expected Val F1", f"{pred_best_f1:.3f}")
-            pc2.metric("Estimated best epoch", pred_best_ep)
-            pc3.metric("Estimated early stop", pred_stop_ep)
+            pc1.metric("Expected val F1", f"{pred_best_f1:.3f}")
+            pc2.metric("Best epoch", pred_best_ep)
+            pc3.metric("Early stop epoch", pred_stop_ep)
             pc4.metric("Confidence", confidence)
 
             # ── Predicted F1 curve ─────────────────────────────────────────
             if curve_val and curve_epochs:
-                st.markdown("### Estimated F1 curve")
                 _band_by_conf = {"high": 0.020, "medium": 0.035, "low": 0.050}
                 uncertainty = _band_by_conf.get(str(confidence).lower(), 0.035)
-                st.caption(
-                    "**Empirical prior**, not a measurement: the expected Val F1 is anchored "
-                    "to documented BigEarthNet-S2 runs of this model family and scaled to the "
-                    "dataset size of this report. The band widens as confidence drops "
-                    f"(here ±{uncertainty:.3f}, confidence **{confidence}**). For a measured "
-                    "estimate use the convergence study below."
-                )
+                st.caption("Empirical prior, not a measurement. It is anchored to documented "
+                           "BigEarthNet-S2 runs of this model family and scaled to the dataset "
+                           f"size of the report. Band ±{uncertainty:.3f}, confidence {confidence}.")
 
                 fig_pred = go.Figure()
 
@@ -666,7 +638,7 @@ def render_f1_prediction(meta, selected_run, benchmark_csvs) -> None:
                         pass
 
                 fig_pred.update_layout(
-                    **_base_layout(420, "Validation F1 curve — prediction vs real"),
+                    **_base_layout(420, "Validation F1, prediction and real"),
                     xaxis_title="Epoch",
                     yaxis_title="Val F1 (macro)",
                 )
@@ -674,15 +646,10 @@ def render_f1_prediction(meta, selected_run, benchmark_csvs) -> None:
                 _show(fig_pred, "f1_prediction")
 
                 if selected_run is not None:
-                    st.caption(
-                        "Blue line = empirical prior | "
-                        "second line = real Val F1 of the selected run | "
-                        "star = estimated best epoch"
-                    )
+                    st.caption("Prior in blue, real val F1 of the active run in the second line, "
+                               "star at the estimated best epoch.")
                 else:
-                    st.caption(
-                        "Select a run in the sidebar to overlay the real results."
-                    )
+                    st.caption("Select a run in the sidebar to overlay its real results.")
 
             # Prediction data as a downloadable table
             if curve_val and curve_epochs:

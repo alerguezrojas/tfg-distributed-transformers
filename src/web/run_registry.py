@@ -116,7 +116,7 @@ class RunInfo:
             parts.append(f"[{self.precision}]")
         if self.trace_mode == "deep":
             parts.append("[deep]")
-        return " · ".join([" ".join(parts), *self._tags()])
+        return ", ".join([" ".join(parts), *self._tags()])
 
     def _tags(self, with_seed: bool = True) -> list[str]:
         return self.meta.tags(with_seed=with_seed) if self.meta else []
@@ -133,7 +133,7 @@ class RunInfo:
             parts.append(f"[{self.mode}]")
         if self.precision and self.precision != "fp32":
             parts.append(f"[{self.precision}]")
-        return " · ".join([" ".join(parts), *self._tags(with_seed=False)])
+        return ", ".join([" ".join(parts), *self._tags(with_seed=False)])
 
     @property
     def seed_group_key(self) -> tuple:

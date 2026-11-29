@@ -129,13 +129,13 @@ class RunMeta:
 
     @property
     def providers_label(self) -> str | None:
-        """'train: karolinska' (+ ' · val: …' when it differs) if the run restricts providers."""
+        """'train: karolinska' (+ ', val: …' when it differs) if the run restricts providers."""
         if not (self.providers_train or self.providers_val):
             return None
         tr = "+".join(self.providers_train)
         out = f"train: {tr}" if tr else ""
         if self.providers_val and self.providers_val != self.providers_train:
-            out += f"{' · ' if out else ''}val: {'+'.join(self.providers_val)}"
+            out += f"{', ' if out else ''}val: {'+'.join(self.providers_val)}"
         return out
 
     def tags(self, *, with_seed: bool = True) -> list[str]:

@@ -141,7 +141,7 @@ def test_providers_label_mentions_val_only_when_it_differs():
                                                                "val": ["karolinska"]}}}}
     meta = resolve_meta(manifest=build_manifest(start), run_start=None, log_path=None,
                         dataset="panda")
-    assert meta.providers_label == "train: radboud · val: karolinska"
+    assert meta.providers_label == "train: radboud, val: karolinska"
 
 
 # ── RunInfo integration ──────────────────────────────────────────────────────
@@ -161,12 +161,12 @@ def test_discover_runs_loads_meta_and_labels_runs_by_what_tells_them_apart(tmp_p
     _make_run(tmp_path, "19112026_183927", 44)
     runs = discover_runs(tmp_path)
     assert [r.meta.seed for r in runs] == [43, 44] and runs[0].meta.source == "manifest"
-    assert runs[0].label.endswith("· ce_emd · seed 43 · train: karolinska · color 0.2 · 512px")
+    assert runs[0].label.endswith(", ce_emd, seed 43, train: karolinska, color 0.2, 512px")
     assert "[panda]" in runs[0].label
     assert runs[0].label != runs[1].label
     assert runs[0].main_metric is QWK
-    assert runs[0].group_label == "[local] [panda] vit_small [amp] · ce_emd · " \
-                                  "train: karolinska · color 0.2 · 512px"
+    assert runs[0].group_label == "[local] [panda] vit_small [amp], ce_emd, " \
+                                  "train: karolinska, color 0.2, 512px"
 
 
 def test_runs_that_differ_only_in_the_seed_share_a_group_key(tmp_path):

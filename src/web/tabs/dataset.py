@@ -29,10 +29,10 @@ def render(ctx: DashboardContext) -> None:
     st.markdown("## Dataset")
     scope = _scope_dataset(ctx.run)
     if scope is None or scope == _DEFAULT_DATASET:
-        st.caption("BigEarthNet-S2 — the data behind these runs.")
+        st.caption("BigEarthNet-S2")
         _dataset_story([r for r in ctx.runs if r.dataset == _DEFAULT_DATASET])
     else:
-        st.caption(f"{scope} — the data behind the selected runs (from their logs).")
+        st.caption(f"{scope}, read from the run logs.")
         _generic_story(ctx.runs, _scope_run(ctx.runs, ctx.run, scope), scope)
     st.markdown("---")
     data_models.render(ctx)          # run-import utility (keeps its own header)
@@ -51,33 +51,31 @@ def _generic_story(runs, run, dataset: str) -> None:
     with left:
         with st.container(border=True):
             s1, s2, s3 = st.columns(3)
-            s1.metric("Train", f"{meta.n_train:,}" if meta.n_train else "—")
-            s2.metric("Val", f"{meta.n_val:,}" if meta.n_val else "—")
-            s3.metric("Classes", str(len(classes)) if classes else "—")
+            s1.metric("Train", f"{meta.n_train:,}" if meta.n_train else "-")
+            s2.metric("Val", f"{meta.n_val:,}" if meta.n_val else "-")
+            s3.metric("Classes", str(len(classes)) if classes else "-")
             facts = [f"task: **{meta.task or 'unknown'}**"
                      + (" (ordered classes)" if meta.ordinal else ""),
                      f"main metric: **{meta.metric.long_name}**",
                      f"loss: **{meta.loss_label}**"]
-            st.caption(" · ".join(facts))
-            st.caption(f"Sizes are those of the active run ({run.label}); {n_runs} run(s) "
-                       f"of this dataset in `logs/`.")
+            st.caption(", ".join(facts))
+            st.caption(f"Sizes of {run.label}. {n_runs} runs of this dataset in `logs/`.")
             provs = [f"{split}: {'+'.join(getattr(meta, f'providers_{split}'))}"
                      for split in ("train", "val", "test")
                      if getattr(meta, f"providers_{split}")]
             if provs:
-                st.caption("providers — " + " · ".join(provs))
+                st.caption("Providers: " + ", ".join(provs))
     with right:
         with st.container(border=True):
-            st.caption("Validation class mix — from the run's inspection files")
+            st.caption("Validation class mix")
             dataset_panels.class_mix(run, height=210, key="ds_class_mix")
 
     if classes:
-        sep = " < " if meta.ordinal else " · "
+        sep = " < " if meta.ordinal else ", "
         st.markdown("#### Classes")
         st.caption(("Ordered (low to high): " if meta.ordinal else "") + sep.join(classes))
     st.markdown("#### Examples")
-    st.caption("Samples of the monitor's fixed panel (it cycles through the classes), "
-               "shown as the model sees them (thumbnails of the model input).")
+    st.caption("Samples of the monitor panel as the model sees them.")
     dataset_panels.example_strip(run, n=10)
 
 
@@ -106,9 +104,9 @@ def _dataset_story(runs) -> None:
             except ValueError:
                 continue
             full = tr >= SPLIT_SIZES["train"] * 0.9
-            subset = (f"Latest runs use the **full** set ({tr:,}/{va:,})" if full
-                      else f"Latest runs use a **subset**: {tr:,} train / {va:,} val "
-                           f"({tr / SPLIT_SIZES['train'] * 100:.1f}% of train)")
+            subset = (f"Latest runs use the full set ({tr:,} train, {va:,} val)." if full
+                      else f"Latest runs use a subset: {tr:,} train, {va:,} val "
+                           f"({tr / SPLIT_SIZES['train'] * 100:.1f}% of train).")
             break
 
     left, right = st.columns([1, 1.3])
@@ -118,8 +116,8 @@ def _dataset_story(runs) -> None:
             s1.metric("Train", f"{SPLIT_SIZES['train']:,}")
             s2.metric("Val", f"{SPLIT_SIZES['val']:,}")
             s3.metric("Test", f"{SPLIT_SIZES['test']:,}")
-            st.caption(f"{sum(SPLIT_SIZES.values()):,} patches · 19 CORINE classes · "
-                       "multi-label · RGB proxy (B04/B03/B02)")
+            st.caption(f"{sum(SPLIT_SIZES.values()):,} patches, 19 CORINE classes, "
+                       "multi-label, RGB proxy (B04, B03, B02)")
             if subset:
                 st.caption(subset)
     with right:
@@ -129,29 +127,25 @@ def _dataset_story(runs) -> None:
     # ── Gallery: one example patch per class, with multi-label info ─────────────
     avg_labels, gallery = _class_gallery(str(meta), str(root)) if (meta and root) else (0.0, [])
     if gallery:
-        st.markdown("#### The 19 classes")
-        st.caption(
-            f"One example patch per class. Each patch is **multi-label** "
-            f"(~{avg_labels:.1f} classes per patch on average): the caption shows the "
-            f"class shown, how many other labels the patch also has (**+k**), and that "
-            f"class's train count and share. Hover an image for its full label list."
-        )
+        st.markdown("#### Classes")
+        st.caption(f"One patch per class, {avg_labels:.1f} labels per patch on average. "
+                   "The caption gives the extra labels of the patch (+k) and the train count "
+                   "and share of the class.")
         ncols = 10
         for i in range(0, len(gallery), ncols):
             cols = st.columns(ncols, gap="small")
             for col, (cls, cnt, pct, img, labels) in zip(cols, gallery[i:i + ncols]):
                 col.image(img, width="stretch")
                 others = max(len(labels) - 1, 0)
-                extra = f" <span style='color:#64748b'>+{others}</span>" if others else ""
-                title = " · ".join(labels).replace("'", "")
+                extra = f" <span style='opacity:0.6'>+{others}</span>" if others else ""
+                title = ", ".join(labels).replace("'", "")
                 col.markdown(
                     f"<div title='{title}' style='font-size:0.66rem;line-height:1.1;"
                     f"height:3.0rem;overflow:hidden'><b>{cls}</b>{extra}<br>"
-                    f"{cnt:,} · {pct:.0f}%</div>",
+                    f"{cnt:,} ({pct:.0f}%)</div>",
                     unsafe_allow_html=True)
     elif not (meta and root):
-        st.caption(f"{NOT_AVAILABLE} Splits and class counts are shown from built-in "
-                   "figures.")
+        st.caption(f"{NOT_AVAILABLE} Splits and class counts use built-in figures.")
 
 
 def _imbalance_treemap(meta: str | None) -> None:
@@ -162,7 +156,7 @@ def _imbalance_treemap(meta: str | None) -> None:
     if dist is None:
         dist = class_distribution_approximate()
     dist = dist.sort_values("train_count", ascending=False)
-    st.caption("Class frequency in the train split — area = number of patches")
+    st.caption("Class frequency in the train split (area = patches)")
     fig = go.Figure(go.Treemap(
         labels=dist["class"], parents=[""] * len(dist), values=dist["train_count"],
         marker={"colors": dist["train_count"], "colorscale": "Blues", "showscale": False,

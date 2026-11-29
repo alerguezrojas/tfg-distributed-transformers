@@ -1,4 +1,4 @@
-"""Live — follow a training run while it happens.
+"""Live: follow a training run while it happens.
 
 Reads the ``events_*.jsonl`` stream that rank 0 appends during training (see
 ``src/web/events_reader.py``). Read-only, like the rest of the web: it never
@@ -12,10 +12,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.web.events_reader import (
-    COMPLETED, EARLY_STOPPED, FAILED, FINAL_STATES, INTERRUPTED, RUNNING, STALLED, WAITING,
+    FINAL_STATES, STALLED,
     EventsFile, EventsFollower, RunState, discover_event_files,
 )
-from src.web.ui import helpers
+from src.web.ui import helpers, theme
 from src.web.ui.alert_banner import render_alert_banner
 from src.web.ui.charts import COLORS, _base_layout, _metric_fig, _show
 from src.web.ui.context import DashboardContext
@@ -24,17 +24,8 @@ _INTERVALS_S = [2, 5, 10, 30]
 _DEFAULT_INTERVAL_S = 5
 _DEFAULT_STALLED_MIN = 3
 _FOLLOWERS_KEY = "_live_followers"
-_NO_VALUE = "—"
+_NO_VALUE = "-"
 _METRIC_NAMES = {"f1": "F1", "f1_optimal": "F1 (optimal thr.)", "auc": "AUC", "qwk": "QWK"}
-
-# Streamlit colored-text names per derived state.
-_STATUS_STYLE = {
-    RUNNING: ("blue", "Running"), WAITING: ("gray", "Waiting for events"),
-    COMPLETED: ("green", "Completed"), EARLY_STOPPED: ("orange", "Early stopped"),
-    FAILED: ("red", "Failed"), INTERRUPTED: ("orange", "Interrupted"),
-    STALLED: ("red", "Stalled"),
-}
-
 
 def _fmt_duration(seconds: float | None) -> str:
     if seconds is None:
@@ -47,7 +38,7 @@ def _fmt_duration(seconds: float | None) -> str:
     return f"{m}m {sec:02d}s" if m else f"{sec}s"
 
 
-def _fmt(value, digits: int = 4) -> str:
+def _fmt(value, digits: int = 3) -> str:
     return f"{value:.{digits}f}" if isinstance(value, (int, float)) else _NO_VALUE
 
 
@@ -79,25 +70,25 @@ def _delta(rows: list[dict], key: str) -> float | None:
 
 
 def _header(state: RunState, status: str, eta: float | None) -> None:
-    color, text = _STATUS_STYLE[status]
     start = state.run_start or {}
     parts = [start.get("dataset"), start.get("model"), start.get("mode")]
     ws = start.get("world_size")
     if isinstance(ws, int) and ws > 1:
         parts.append(f"{ws} processes")
-    st.markdown(f":{color}[**{text}**] &nbsp; " + " · ".join(str(p) for p in parts if p))
+    st.markdown(f"**{theme.status_html(status)}** &nbsp; " + ", ".join(str(p) for p in parts if p),
+                unsafe_allow_html=True)
 
     planned = state.planned_epochs
     if planned:
         frac = ((state.epochs_done + _epoch_fraction(state)) / planned
                 if status not in FINAL_STATES else state.progress or 0.0)
         cur = state.current_epoch or state.epochs_done
-        label = f"Epoch {min(cur, planned)}/{planned} · {state.epochs_done} finished"
+        label = f"Epoch {min(cur, planned)}/{planned}, {state.epochs_done} finished"
         if eta is not None:
-            label += f" · ETA ≤ {_fmt_duration(eta)}"
+            label += f", ETA up to {_fmt_duration(eta)}"
         st.progress(min(max(frac, 0.0), 1.0), text=label)
     if status == STALLED:
-        st.warning("No new events and no run_end: the run may have been interrupted.")
+        st.warning("No new events and no run_end. The run may have been interrupted.")
     if state.run_end and state.run_end.get("error"):
         st.error(str(state.run_end["error"]))
 
@@ -105,7 +96,7 @@ def _header(state: RunState, status: str, eta: float | None) -> None:
 def _kpis(state: RunState, rows: list[dict]) -> None:
     val = state.last_val
     cols = st.columns(6)
-    cols[0].metric("Epochs done", f"{state.epochs_done}/{state.planned_epochs or '?'}")
+    cols[0].metric("Epochs", f"{state.epochs_done}/{state.planned_epochs or '?'}")
     metric = state.select_metric
     cols[1].metric(f"Best {_METRIC_NAMES.get(metric, metric)}" if metric else "Best metric",
                    _fmt(state.best))
@@ -117,24 +108,25 @@ def _kpis(state: RunState, rows: list[dict]) -> None:
         col.metric(label, _fmt(val.get(key[4:])),
                    delta=None if d is None else f"{d:+.4f}",
                    delta_color="inverse" if inverse else "normal")
-    cols[5].metric("Mean epoch time", _fmt_duration(state.mean_epoch_time_s))
+    cols[5].metric("Epoch time", _fmt_duration(state.mean_epoch_time_s), help="Mean over finished epochs.")
 
 
 def _curves(rows: list[dict]) -> None:
     if not rows:
-        st.info("No epoch has finished yet.")
+        st.info("No epoch finished yet.")
         return
     df = pd.DataFrame(rows)
     left, right = st.columns(2)
     with left:
-        _show(_metric_fig(df, "train_loss", "val_loss", "Loss per epoch", "Loss", height=280),
+        _show(_metric_fig(df, "train_loss", "val_loss", "Loss", "Loss", height=280),
               "live_loss")
     with right:
         second, name2 = (("val_qwk", "QWK") if "val_qwk" in df.columns
                          and df["val_qwk"].notna().any() else ("val_auc", "AUC"))
         if "val_f1" in df.columns or second in df.columns:
-            _show(_metric_fig(df, "val_f1", second, f"Validation F1 / {name2}", "Score",
-                              name_train="Val F1", name_val=f"Val {name2}", height=280),
+            _show(_metric_fig(df, "val_f1", second, f"Validation F1 and {name2}", "Score",
+                              name_train="Val F1", name_val=f"Val {name2}", height=280,
+                              color_train=COLORS[2], color_val=COLORS[4]),
                   "live_scores")
 
 
@@ -153,7 +145,7 @@ def _batch_chart(state: RunState) -> None:
     fig.update_layout(**_base_layout(260, "Loss per batch"), xaxis_title="Epochs elapsed",
                       yaxis_title="Loss", hovermode="x unified")
     _show(fig, "live_batch_loss")
-    st.caption(f"Last {len(df)} logged batches (the trainer logs every N-th batch).")
+    st.caption(f"Last {len(df)} logged batches. The trainer logs every N-th batch.")
 
 
 def _details(state: RunState) -> None:
@@ -171,10 +163,10 @@ def _details(state: RunState) -> None:
         st.markdown("**Config**")
         st.json(start.get("config") or {}, expanded=False)
         classes = start.get("classes") or []
-        st.caption(f"Task: {start.get('task', _NO_VALUE)} · {len(classes)} classes · "
-                   f"selection metric: {state.select_metric or _NO_VALUE}")
+        st.caption(f"Task {start.get('task', _NO_VALUE)}, {len(classes)} classes, "
+                   f"selection metric {state.select_metric or _NO_VALUE}.")
     if state.n_ignored:
-        st.caption(f"{state.n_ignored} line(s) ignored (unknown event types or unreadable).")
+        st.caption(f"{state.n_ignored} lines ignored (unknown event type or unreadable).")
 
 
 def _view(path, stalled_s: float, armed: bool) -> None:
@@ -199,13 +191,11 @@ def _view(path, stalled_s: float, armed: bool) -> None:
 
 def render(ctx: DashboardContext) -> None:
     st.markdown("## Live")
-    st.caption("Follows a training run in progress from its event stream "
-               "(`events_*.jsonl`, written by the trainer). Read-only.")
 
     files: list[EventsFile] = discover_event_files(helpers.ROOT)
     if not files:
-        st.info("No live events found under `logs/`. Start a training from the terminal: "
-                "the trainer writes `events_<timestamp>.jsonl` next to the run's log.")
+        st.info("No event files in `logs/`. The trainer writes `events_<timestamp>.jsonl` "
+                "next to the run's log.")
         return
 
     c_run, c_live, c_int, c_stall, c_now = st.columns([4, 1.3, 1.4, 1.4, 1.2],
@@ -213,8 +203,8 @@ def render(ctx: DashboardContext) -> None:
     by_path = {str(f.path): f for f in files}
     chosen = c_run.selectbox(
         "Run", list(by_path), key="live_run",
-        format_func=lambda p: ("● " if by_path[p].active else "") + by_path[p].label,
-        help="Active runs first (● = being written now).")
+        format_func=lambda p: ("(live) " if by_path[p].active else "") + by_path[p].label,
+        help="Runs being written now come first and are marked live.")
     live = c_live.toggle("Live", value=True, key="live_on",
                          help="Off pauses the automatic refresh.")
     interval = c_int.selectbox("Refresh every", _INTERVALS_S,

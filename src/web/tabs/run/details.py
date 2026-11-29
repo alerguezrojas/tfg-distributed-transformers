@@ -1,4 +1,4 @@
-"""Run results — details view (run metadata + YAML config + anomalies + log)."""
+"""Run results, details view: run metadata, YAML config, anomalies and log."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -34,13 +34,14 @@ def _info(ctx: DashboardContext) -> None:
         _cfg_run = _run_config(str(run.log_path))
         rows_i = {
             "Dataset": run.dataset,
-            "Task": ((meta.task if meta else None) or "—") + (" (ordered classes)" if meta and meta.ordinal else ""),
-            "Model": run.model or "—",
-            "Environment · Mode": f"{run.env} · {run.mode}",
+            "Task": ((meta.task if meta else None) or "-") + (" (ordered classes)" if meta and meta.ordinal else ""),
+            "Model": run.model or "-",
+            "Environment": run.env,
+            "Strategy": run.mode,
             "Trace mode": run.trace_mode,
             "Epochs": n_ep_i,
-            f"Best Val {metric.name}": f"{best_f1_i:.4f}" if not pd.isna(best_f1_i) else "—",
-            "Best epoch": str(int(best_ep_i_v)) if best_ep_i_v is not None else "—",  # one dtype for Arrow
+            f"Best val {metric.name}": f"{best_f1_i:.3f}" if not pd.isna(best_f1_i) else "-",
+            "Best epoch": str(int(best_ep_i_v)) if best_ep_i_v is not None else "-",  # one dtype for Arrow
         }
         # What distinguishes the run from its neighbours (manifest / events / log line).
         if meta:
@@ -56,7 +57,7 @@ def _info(ctx: DashboardContext) -> None:
             if meta.img_size:
                 rows_i["Input size"] = f"{meta.img_size}px"
             if meta.n_train and meta.n_val:
-                rows_i["Train/val samples"] = f"{meta.n_train:,} / {meta.n_val:,}"
+                rows_i["Train and val samples"] = f"{meta.n_train:,} and {meta.n_val:,}"
             if meta.command:
                 rows_i["Command"] = f"`{meta.command}`"
         # Run config (only new / backfilled runs record it)
@@ -67,15 +68,15 @@ def _info(ctx: DashboardContext) -> None:
         if _cfg_run.get("lr"):
             rows_i["Learning rate"] = _cfg_run["lr"]
         if _cfg_run.get("train"):
-            rows_i["Train/val images"] = f"{_cfg_run.get('train', '?')} / {_cfg_run.get('val', '?')}"
+            rows_i["Train and val images"] = f"{_cfg_run.get('train', '?')} and {_cfg_run.get('val', '?')}"
         if "epoch_time" in df_info.columns and df_info["epoch_time"].notna().any():
             rows_i["Total time"] = _dur_str(df_info["epoch_time"].sum())
-            rows_i["Average/epoch"] = f"{df_info['epoch_time'].mean()/60:.1f} min"
+            rows_i["Mean epoch time"] = f"{df_info['epoch_time'].mean()/60:.1f} min"
         for k, v in rows_i.items():
             st.markdown(f"**{k}:** {v}")
         if meta:
-            st.caption(f"Run metadata from: {meta.source}"
-                       + ("" if meta.source != "path" else " (the folder layout only)"))
+            st.caption(f"Metadata source: {meta.source}"
+                       + ("" if meta.source != "path" else " (folder layout only)"))
 
     with col_f:
         st.subheader("Associated files")
@@ -85,7 +86,7 @@ def _info(ctx: DashboardContext) -> None:
             ("Epoch CSV", run.epoch_csv_path),
             ("Confusion matrix CSV", run.confusion_matrix_csv_path),
         ]:
-            st.markdown(f"- **{label_f}:** `{path_f.name if path_f else '—'}`")
+            st.markdown(f"- **{label_f}:** `{path_f.name if path_f else '-'}`")
 
     st.markdown("---")
 
@@ -106,17 +107,17 @@ def _info(ctx: DashboardContext) -> None:
         cfg_path_sel = next(p for p in configs_i if p.name == cfg_sel)
         st.code(cfg_path_sel.read_text(), language="yaml")
     else:
-        st.caption("Could not determine the config for this run.")
+        st.caption("No matching config found for this run.")
 
     st.subheader("Anomaly detection")
     anomalies = _detect_anomalies(run.log_path)
     if anomalies:
-        st.warning(f"{len(anomalies)} line(s) with detected anomalies.")
-        with st.expander("View anomalies"):
+        st.warning(f"{len(anomalies)} log lines with anomalies.")
+        with st.expander("Anomalies"):
             for line in anomalies:
                 st.text(line)
     else:
-        st.success("No anomalies detected in the log.")
+        st.caption("No anomalies in the log.")
 
     st.subheader("Log")
     search_term = st.text_input("Filter log lines", "")
@@ -124,10 +125,10 @@ def _info(ctx: DashboardContext) -> None:
         all_lines = run.log_path.read_text(errors="replace").splitlines()
         if search_term:
             disp_lines = [ln for ln in all_lines if search_term.lower() in ln.lower()]
-            st.caption(f"{len(disp_lines)} / {len(all_lines)} lines")
+            st.caption(f"{len(disp_lines)} of {len(all_lines)} lines")
         else:
             disp_lines = all_lines
-            st.caption(f"{len(all_lines)} lines total")
+            st.caption(f"{len(all_lines)} lines")
         st.code("\n".join(disp_lines[-400:]), language="text")
     except Exception as exc:
         st.error(str(exc))
