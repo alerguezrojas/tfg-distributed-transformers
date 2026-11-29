@@ -54,7 +54,7 @@
     }
   },
   "env": {
-    "host": "df9d632368a8",
+    "host": "kaggle",
     "python": "3.13.16",
     "torch": "2.11.0+cu130",
     "timm": "1.0.30",

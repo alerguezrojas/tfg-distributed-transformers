@@ -19,6 +19,12 @@ estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (P
 fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
 del entrenamiento elástico (PR #280).
 
+**Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
+eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
+configs sin rutas (las pone el perfil de máquina), docs sin usuario del clúster y gitleaks en CI sobre
+todo el historial. Pendiente (decisión del autor): el `hosts` de `local.yaml` y las rutas de ese perfil
+siguen siendo las de su PC.
+
 **Memoria del predictor (29/11/2026).** La sonda de 1536 px en la V100 mostró que la memoria por
 regla de FLOPs se quedaba 3-10 veces corta en CNN y a alta resolución. Ahora el pico sale de los
 bytes guardados medidos (`performance_model.md` §3.1): error medio 4 % en las 150 medidas de
@@ -74,7 +80,7 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
   herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
 - **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
 - **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
-  dos con licencia abierta (`/media/alejandro/SSD/datasets/{sicapv2,arvaniti_tma}`).
+  dos con licencia abierta (`/ruta/a/datasets/{sicapv2,arvaniti_tma}`).
 
 **Validación externa (29/11/2026, PR a `develop`):** SICAPv2 y Arvaniti preparados en el SSD
 (`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347).
@@ -160,7 +166,7 @@ Radboud y Karolinska): 10.616 biopsias de próstata (WSI `.tiff` de tres niveles
 ~25-33 k px de alto a ~0,45-0,49 µm/px) con grado ISUP 0-5 y el hospital de origen. Licencia
 CC BY-NC-SA 4.0. Karolinska concentra los grados bajos y Radboud los altos, y tiñen distinto:
 riesgo de que el modelo aprenda el centro (comprobarlo con *Subgroups*). Descarga en
-`/media/alejandro/SSD/datasets/panda/` (zip de 193 GB; `uvx --with six kaggle competitions download
+`/ruta/a/datasets/panda/` (zip de 193 GB; `uvx --with six kaggle competitions download
 -c prostate-cancer-grade-assessment`, token en `~/.kaggle/access_token`). Primer prototipo de
 preparación: mosaico de los 16 tiles de 256 px con más tejido del nivel 4× (1024 px, 80-90 % de
 tejido, <1 s por biopsia). Se presenta al tutor el 03/11/2026.
@@ -309,7 +315,7 @@ El benchmark ya usa los tamaños de partición del dataset de la config (PR #246
 de SwinV2-T y ViT-B, para confirmarlos y repetir el conjunto con runs que no intervinieron en la
 elección, y Swin-T con DDP en 2 × T4, el mismo run que el local en una GPU (comparación de
 estrategias). Predicciones de validación y test en `checkpoints/runs/panda_m_*/` (local) y en
-`/media/alejandro/SSD/kaggle-out/panda_models_512/results/` (Kaggle). Las colas locales están en
+`/ruta/a/kaggle-out/panda_models_512/results/` (Kaggle). Las colas locales están en
 `~/experimentos_paravit/cola_*.sh`. VERODE no es accesible sin la VPN de la ULL.
 
 **Plan de profesionalización (23/11/2026, a petición del autor).** El autor pidió más estrategias
@@ -478,6 +484,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] `AGENTS.md` + `CLAUDE.md` mínimo + `CHANGELOG.md`; el antiguo `CLAUDE.md` repartido en `docs/`.
 - [x] Checkpoints por run (20/11/2026): carpeta con sello de tiempo, `best.pt` + `last.pt` (`checkpoint.keep`), escritura atómica.
 - [ ] (Opcional) Integración con Zenodo para tener un DOI de cada release.
+- [x] Privacidad de logs, configs y docs (29/11/2026; ver «Estado actual»).
 - [x] Seguridad del repo: `SECURITY.md`, Dependabot, CodeQL, auditoría de dependencias en CI y gitleaks en pre-commit (PR pendiente de merge: el lock tiene ~250 avisos en dependencias, a resolver con Dependabot).
 
 ### Fase 2 — Abstracción dataset/tarea (hecha, 17/10/2026)

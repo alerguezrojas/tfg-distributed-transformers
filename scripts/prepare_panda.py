@@ -8,7 +8,7 @@ visible loss, so the 10.6 k mosaics take ~8 GB. Already-done mosaics are skipped
 TIFFs are logged in ``<out>/errors.csv`` and the run goes on.
 
 Usage:
-    uv run python scripts/prepare_panda.py --root /media/alejandro/SSD/datasets/panda
+    uv run python scripts/prepare_panda.py --root /ruta/a/datasets/panda
     uv run python scripts/prepare_panda.py --root <root> --workers 8 --make-splits
     uv run python scripts/prepare_panda.py --root <root> --no-mosaics --make-splits   # splits only
 

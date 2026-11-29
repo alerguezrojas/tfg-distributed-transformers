@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+from pathlib import Path
 
 import yaml
 
@@ -108,6 +109,27 @@ def resolve_machine(args, cfg: dict):
     return selection, changes
 
 
+def resolve_metadata(cfg: dict) -> None:
+    """A bare ``data.metadata`` file name (``metadata.parquet``, as the experiment configs say)
+    is looked up next to ``data.root``'s parent (BigEarthNet layout: ``<dir>/metadata.parquet``
+    beside ``<dir>/BigEarthNet-S2``) and inside ``data.root``; in place. Without ``data.root``
+    (the validator will say so), with a path, or with a name found nowhere, nothing changes (the
+    dataset reader then fails explicitly: ``bigearthnet._metadata_file``)."""
+    data = cfg.get("data") or {}
+    meta, root = data.get("metadata"), data.get("root")
+    if not isinstance(meta, str) or not meta or not root:
+        return
+    name = Path(meta).expanduser()
+    if name.is_absolute() or name.parent != Path("."):
+        return
+    root = Path(str(root)).expanduser()
+    tried = [root.parent / name.name, root / name.name]
+    for cand in tried:
+        if cand.is_file():
+            data["metadata"] = str(cand)
+            return
+
+
 def prepare_config(args, *, common: bool = True, path: str | None = None) -> dict:
     """The config of a run: ``args.config`` loaded, then the machine profile, then the explicit
     options (``--data-root``, ``--seed``, ``--epochs``) and finally ``--set``. The single place
@@ -117,6 +139,7 @@ def prepare_config(args, *, common: bool = True, path: str | None = None) -> dic
     if common:
         apply_common_overrides(cfg, args)
     set_lines = apply_set_overrides(cfg, getattr(args, "set_", None))
+    resolve_metadata(cfg)
     if os.environ.get("RANK", "0") == "0":           # one line per run, not one per DDP rank
         print(describe(selection, changes))
         for line in set_lines:
