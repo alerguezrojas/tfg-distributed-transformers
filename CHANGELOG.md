@@ -4,6 +4,22 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Seguridad
+
+- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
+  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
+  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
+  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
+  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
+  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
+  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
+- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
+  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
+  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
+  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
+  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
+  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+
 ### Añadido
 
 - Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y

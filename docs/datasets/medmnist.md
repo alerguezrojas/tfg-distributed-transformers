@@ -27,7 +27,7 @@ imágenes. Cada subconjunto viene ya dividido en train/val/test y en un único f
 
 ```bash
 # Los cuatro subconjuntos a 28 px (~310 MB en total), con verificación MD5
-uv run python scripts/download_medmnist.py --root /media/alejandro/SSD/datasets/medmnist
+uv run python scripts/download_medmnist.py --root /ruta/a/datasets/medmnist
 
 # Solo algunos, o a otra resolución (64, 128 o 224 px; los de 224 pesan mucho más)
 uv run python scripts/download_medmnist.py --root <carpeta> --datasets medmnist_breast --size 224
@@ -41,7 +41,7 @@ El lector usa directamente los `.npz` oficiales (`<subset>.npz` para 28 px y
 ```yaml
 data:
   name: medmnist_breast
-  root: "/media/alejandro/SSD/datasets/medmnist"   # carpeta con los .npz
+  root: "/ruta/a/datasets/medmnist"   # carpeta con los .npz
   size: 28                                          # 28 (por defecto) | 64 | 128 | 224
 ```
 

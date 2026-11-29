@@ -50,7 +50,7 @@ AVX2, NVML, rutas de la config y si existen, espacio libre en `checkpoints/`, `e
 que `train` falle si la config pide GPU y no la hay (o pida `--allow-cpu`).
 
 **A4. Alta — configuración acoplada a la máquina.**
-28 YAML con rutas `/media/alejandro/...` y `/home/bejeque/...`; `train_v3.yaml` y
+28 YAML con rutas absolutas del autor y del clúster; `train_v3.yaml` y
 `train_cluster_v3.yaml` solo difieren en rutas, lote y `env`; `configs/train_demo_ddp.yaml` se usa
 en Kaggle con rutas y `env` de VERODE; `--data-root` solo cambia `data.root`
 (`src/training/config_overrides.py:8-11`) y BigEarthNet lee `data.metadata` absoluto

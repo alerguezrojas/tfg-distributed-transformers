@@ -37,7 +37,7 @@ es 0,23 / 1,88 = **0,122**: el cilindro queda en **~379 px**, 1,5 tiles de 256 p
 ## Preparación y decisión de diseño
 
 ```bash
-uv run python scripts/prepare_arvaniti.py --root /media/alejandro/SSD/datasets/arvaniti_tma --workers 4
+uv run python scripts/prepare_arvaniti.py --root /ruta/a/datasets/arvaniti_tma --workers 4
 ```
 
 **Un cilindro = una biopsia.** Es lo más parecido a PANDA: ambos son un cilindro de tejido. Cada
@@ -156,6 +156,6 @@ modelo y 245 cilindros en el TMA 80: no se ha medido la significación. Copiar t
 información (repite tejido del mismo cilindro).
 
 Predicciones de todas estas evaluaciones (fuera del repo, en el SSD local):
-`/media/alejandro/SSD/paravit-checkpoints/external/arvaniti_tma/swin_t16_{blank,repeat}_{all_p1,tma80_p1,tma80_p2}.npz`
+`/ruta/a/paravit-checkpoints/external/arvaniti_tma/swin_t16_{blank,repeat}_{all_p1,tma80_p1,tma80_p2}.npz`
 (Swin-T `23112026_153627`, TTA × 8; se repitieron para guardarlas y son las que dan las cifras de
 arriba).
