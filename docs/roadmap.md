@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 28/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 29/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
@@ -50,14 +50,33 @@ QWK +0,028 y +0,024 (significativos) frente a 16 tiles; el conjunto de dos model
 independientes da 0,870 y 0,860, al nivel del de 8 modelos en QWK y mejor en exactitud y AUC.
 ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 
-**En marcha en VERODE (desde el 28/11, 18:38; unas 17 h):** cola `v100_panda36_1024.sh` (sesión
-`v100q1024`): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T a 1024 px. Estado sin
-VPN en la rama `verode-estado`. Al volver: conjunto ViT-B 1024 + Swin-T 1024 con tres semillas.
+**29/11/2026.**
+- **PANDA, conjunto de tres modelos:** ViT-B con 36 tiles a 1024 px y tres semillas da 0,857 ± 0,008
+  (+0,005 frente a 768 px, no significativo; AUC sí). El conjunto elegido en validación ViT-B 768 +
+  ViT-B 1024 + Swin-T 1024 (TTA) da **QWK 0,887 / 0,883 / 0,879** con tres semillas, +0,013 a
+  +0,019 sobre el par anterior; con las nueve redes, 0,891. El hueco honesto con los ganadores del
+  concurso es de unas 0,02-0,04 (su test tenía etiquetas de expertos;
+  [estudio](research/panda_soluciones_y_datasets.md), PR #294).
+- **Predictor:** comparación con modelos de referencia (PR #292): el de tres términos no pierde con
+  ninguno (15 % con el modelo fuera, 27 % con la GPU fuera). Hueco nuevo: la **memoria** a alta
+  resolución en CNN (ConvNeXt-T y EfficientNet-B0 a 1536 px: 22,4 y 15,9 GiB medidos frente a 8,7 y
+  1,7 GB estimados).
+- **Web:** vista *Architecture* del Inspector (PR #296): el modelo como diagrama coloreado en vivo
+  por activaciones, gradientes, actualización residual y entropía de la atención; ninguna
+  herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
+- **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
+- **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
+  dos con licencia abierta (`/media/alejandro/SSD/datasets/{sicapv2,arvaniti_tma}`).
 
-**Siguiente:** resultados de la cola de 1024 px; modelo de tres términos para fp32 con las medidas de
-la V100; término de I/O con caché y decodificación en CPU; el paso 1 del entrenamiento elástico;
-FSDP2/ZeRO-1 y la vista de conjuntos en la web. Pendiente del autor o del tutor: si el
-entrenamiento elástico pasa a ser una línea de trabajo, el dataset nuevo y las máquinas.
+**En marcha en VERODE (desde el 29/11, 11:42; unas 10 h):** cola `v100_panda36_1536.sh` (sesión
+`v100q1536`, job 13311): ConvNeXt-T, EfficientNet-B0 y SwinV2-T con 36 tiles a 1536 px. Estado sin
+VPN en la rama `verode-estado`.
+
+**Siguiente:** resultados de 1536 px; entrenar la cabeza de Gleason (tres semillas); fichas de
+SICAPv2 y Arvaniti y validación externa del conjunto; modelo de memoria del predictor a alta
+resolución; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
+Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
+dataset nuevo y las máquinas.
 
 **Último bloque (23/11/2026, noche):** fase 3 de la web (primer bloque) y fase 4 de clúster
 (Slurm + Apptainer), el predictor de tres términos integrado y validado con entrenamientos reales,
