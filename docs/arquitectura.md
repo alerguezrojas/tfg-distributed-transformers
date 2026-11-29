@@ -463,7 +463,7 @@ uv run python scripts/train_single_gpu.py --config configs/train_cluster.yaml --
 
 #### Configs del estudio apples-to-apples (single vs distribuido, mismo modelo/subset/epochs)
 - `configs/train_demo_single.yaml` — baseline **single-GPU** (vit_tiny, subset 5000, 3 epochs, batch 96). Pareja del demo heterogéneo y del DDP.
-- `configs/train_demo_ddp.yaml` — DDP **NCCL multi-GPU real** (batch 48/GPU = 96 global). Para 2 GPUs físicas (Kaggle 2×T4). ⚠️ NCCL **no permite 2 ranks en la misma GPU** ("Duplicate GPU detected"), así que con 1 sola V100 en Verode la comparación distribuida posible es el heterogéneo V100+CPU (gloo).
+- `configs/train_demo_ddp.yaml` — DDP **NCCL multi-GPU real** (batch 48/GPU = 96 global). Para 2 GPUs físicas (Kaggle 2×T4). Atención: NCCL **no permite 2 ranks en la misma GPU** ("Duplicate GPU detected"), así que con 1 sola V100 en Verode la comparación distribuida posible es el heterogéneo V100+CPU (gloo).
 
 #### Speedup positivo en GPUs reales (Kaggle 2×T4)
 Como Verode solo tiene 1 GPU usable, el speedup positivo se mide en **Kaggle** (2× Tesla T4 gratis). Ver `docs/kaggle_speedup_runbook.md`.
@@ -517,7 +517,7 @@ La tabla de estimaciones muestra **train/epoch**, **eval/epoch**, **total/epoch*
 - batch=64 OOM solo en local (8 GB); el V100 tiene 34 GB, caben hasta batch=128
 - `--trace deep` añade **18% overhead** a batch 64 (vs 22% en local a batch 32)
 - Estimación 30 epochs batch 64: ~19h 42m (off) / ~23h 10m (deep)
-- ⚠ La estimación subestima el tiempo real: no cuenta eval (~22 min/epoch) ni latencia NFS (ver resultados)
+- La estimación subestima el tiempo real: no cuenta eval (~22 min/epoch) ni latencia NFS (ver resultados)
 
 ---
 

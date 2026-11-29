@@ -1,0 +1,72 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "29112026_171835",
+  "dataset": "medmnist_path",
+  "task": "multiclass",
+  "classes": [
+    "adipose",
+    "background",
+    "debris",
+    "lymphocytes",
+    "mucus",
+    "smooth muscle",
+    "normal colon mucosa",
+    "cancer-associated stroma",
+    "colorectal adenocarcinoma epithelium"
+  ],
+  "model": "vit_tiny_patch16_224",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "auc",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "medmnist_path",
+      "root": "/media/alejandro/SSD/datasets/medmnist",
+      "size": 28,
+      "num_workers": 4
+    },
+    "model": {
+      "name": "vit_tiny_patch16_224",
+      "pretrained": true,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 3,
+      "batch_size": 128,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 5,
+      "log_batch_every": 5,
+      "seed": 42,
+      "select_by": "auc"
+    },
+    "checkpoint": {
+      "dir": "/tmp/claude-1000/-home-alejandro-tfg-distributed-transformers/56886215-5240-43c7-a6cf-72e19abe06bd/scratchpad/demo_ckpt"
+    },
+    "output": {
+      "env": "demo"
+    },
+    "monitor": {
+      "gradcam": 0
+    }
+  },
+  "env": {
+    "host": "pc-ubuntu",
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "timm": "1.0.31",
+    "git_commit": "4b2dd65",
+    "devices": [
+      "NVIDIA GeForce RTX 3060 Ti"
+    ]
+  },
+  "epochs": 3,
+  "command": "train_single_gpu.py --config configs/medmnist_path_local.yaml --epochs 3 --monitor --trace simple --set monitor.gradcam=0 --set output.env=demo --set checkpoint.dir=/tmp/claude-1000/-home-alejandro-tfg-distributed-transformers/56886215-5240-43c7-a6cf-72e19abe06bd/scratchpad/demo_ckpt --set training.log_batch_every=5"
+}

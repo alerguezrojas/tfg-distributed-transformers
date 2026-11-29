@@ -7,9 +7,9 @@
 - **Metadata:** `/media/alejandro/SSD/datasets/bigearthnet/metadata.parquet`
 
 ## En el clúster VERODE
-- **Dataset:** `~/datasets/bigearthnet/BigEarthNet-S2/` ✓ completo (549 488 patches verificados)
-- **Metadata:** `~/datasets/bigearthnet/metadata.parquet` ✓
-- **Archivo comprimido:** `~/datasets/bigearthnet/BigEarthNet-S2.tar.zst` ✓ guardado (63 GB)
+- **Dataset:** `~/datasets/bigearthnet/BigEarthNet-S2/` completo (549 488 patches verificados)
+- **Metadata:** `~/datasets/bigearthnet/metadata.parquet`
+- **Archivo comprimido:** `~/datasets/bigearthnet/BigEarthNet-S2.tar.zst` guardado (63 GB)
 
 ### Descarga (Zenodo record 10891137)
 ```bash

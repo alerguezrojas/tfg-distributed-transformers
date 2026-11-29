@@ -1,0 +1,14 @@
+2026-11-29 17:18:39 [INFO ] Configuración: modelo=vit_tiny_patch16_224 | batch=128/GPU (global=128) | epochs=3 | lr=0.0001 | precision=fp32 | loss=ce | train=89996 | val=10004 | dataset=medmnist_path | seed=42 | freeze_backbone=false | backbone=timm
+2026-11-29 17:18:39 [INFO ] Iniciando entrenamiento — 3 epochs
+2026-11-29 17:18:39 [INFO ] 
+── Epoch 001/003 ────────────────────────────
+2026-11-29 17:25:33 [INFO ]   loss           train=0.7295  val=0.2589
+2026-11-29 17:25:33 [INFO ]   f1             train=0.7613  val=0.9141
+2026-11-29 17:25:33 [INFO ]   accuracy       train=0.7640  val=0.9148
+2026-11-29 17:25:33 [INFO ]   precision      val=0.9134
+2026-11-29 17:25:33 [INFO ]   recall         val=0.9155
+2026-11-29 17:25:33 [INFO ]   auc            val=0.9941
+2026-11-29 17:25:33 [INFO ] [Epoch 001] Checkpoint guardado
+2026-11-29 17:25:33 [INFO ]   ETA: 0h 13m  (401s/epoch, best_auc=0.9941)
+2026-11-29 17:25:35 [INFO ] 
+── Epoch 002/003 ────────────────────────────

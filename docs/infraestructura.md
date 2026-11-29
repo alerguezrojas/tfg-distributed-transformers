@@ -24,7 +24,7 @@ Los checkpoints locales viven en el SSD (`checkpoints/local` y `checkpoints/runs
 - **Nodos de cómputo:** verode[16-21] — hardware heterogéneo, solo verode21 es compatible con PyTorch 2.x
   - **verode16:** Tesla M2090 (2011, CC 2.0, 6 GB) — driver no activo + CC < 3.7 → incompatible
   - **verode18:** Tesla K40m (2013, CC 3.5, 11 GB) — driver 460/CUDA 11.2 + CC < 3.7 → incompatible
-  - **verode21:** Tesla V100-PCIE (2017, CC 7.0, 32 GB) — operativo ✓
+  - **verode21:** Tesla V100-PCIE (2017, CC 7.0, 32 GB) — operativo
 - **CUDA:** 12.0, Driver 525.147.05 (verode21)
 - **CPUs por nodo:** 16
 - **RAM por nodo:** ~112 GB
@@ -42,11 +42,11 @@ module add slurm/client/20.11.04   # o añadir al ~/.bashrc
 - **uv:** instalado en `~/.local/bin/uv`
 - **Entorno Python:** `~/tfg-distributed-transformers/.venv` creado con `uv sync`
 - **PyTorch:** `2.7.1+cu118` — instalado con cu118 para compatibilidad con driver 525 (CUDA 12.0 máx.)
-  - ⚠️ `uv sync` instala cu13 por defecto → incompatible. Después de sync, ejecutar:
+  - `uv sync` instala cu13 por defecto → incompatible. Después de sync, ejecutar:
   ```bash
   uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118 --force-reinstall
   ```
-  - ⚠️ `python -m pip` no está disponible en el venv del clúster → usar siempre `uv pip` en su lugar
+  - `python -m pip` no está disponible en el venv del clúster → usar siempre `uv pip` en su lugar
 
 #### Problemas conocidos del clúster
 - `sbatch` falla con "I/O error writing script/environment to file" — bug de configuración de Slurm, no reparable por el usuario
