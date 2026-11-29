@@ -87,3 +87,45 @@ def test_off_keeps_the_plain_six_class_model(root, tmp_path, monkeypatch):
     assert trainer.task.aux_columns == 0
     assert [p for p in trainer.model.parameters() if p.dim() == 2][-1].shape[0] == 6
     assert isinstance(trainer.criterion, torch.nn.CrossEntropyLoss)
+
+
+def test_eval_script_full_path_with_aux(root, tmp_path, monkeypatch):
+    """evaluate -> hard_targets -> metrics -> threshold -> per-class -> save: `evaluate`
+    returns labels already cut to ISUP and every later step must accept them."""
+    from src.analysis.io import save_predictions
+    cfg = _cfg(root, tmp_path, aux=True)
+    trainer, val, spec = _fit(cfg, tmp_path, monkeypatch)
+    task = trainer.task
+    probs, labels, _ = eval_script.evaluate(trainer.model, val, torch.device("cpu"), task=task)
+    hard = task.hard_targets(labels)
+    assert hard.shape == (12, 6)
+    assert "qwk" in task.metrics(task.predict(probs), hard)
+    t, _ = eval_script.threshold_search(probs, labels, task)
+    per = eval_script.per_class_metrics(probs, labels, t, spec.classes, task)
+    assert len(per) == 6
+    target = save_predictions(tmp_path / "preds.npz", probs.numpy(), hard.numpy(), t,
+                              spec.classes, task.name, True)
+    assert np.load(target)["probs"].shape == (12, 6)
+
+
+def test_ddp_eval_epoch_with_aux(root, tmp_path, monkeypatch):
+    """DDPTrainer gathers the ISUP-only labels and re-runs `_evaluate` on them."""
+    import os
+    import torch.distributed as dist
+    from src.training.ddp_trainer import DDPTrainer
+    os.environ.setdefault("MASTER_ADDR", "localhost")
+    os.environ.setdefault("MASTER_PORT", "29497")
+    dist.init_process_group(backend="gloo", rank=0, world_size=1)
+    try:
+        cfg = _cfg(root, tmp_path, aux=True)
+        monkeypatch.chdir(tmp_path)
+        trainer = TrainingSessionBuilder(cfg, torch.device("cpu"), timestamp="t",
+                                         distributed=True).with_trace("off").build()
+        while hasattr(trainer, "_trainer"):
+            trainer = trainer._trainer
+        assert isinstance(trainer, DDPTrainer)
+        val = DataLoader(get_dataset_spec("panda").dataset(cfg["data"], "val"), batch_size=6)
+        out = trainer.eval_epoch(val)
+        assert out["_probs"].shape == (12, 6) and "qwk" in out
+    finally:
+        dist.destroy_process_group()

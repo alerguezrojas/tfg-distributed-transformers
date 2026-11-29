@@ -89,7 +89,7 @@ class TestTaskAndLoss:
 
     def test_composite_loss(self):
         logits, targets, isup, pri, sec = _batch()
-        loss = get_task("multiclass", True, AUX, 0.5).build_criterion()(logits, targets)
+        loss = get_task("multiclass", True, AUX, 0.5, num_main=6).build_criterion()(logits, targets)
         expected = (F.cross_entropy(logits[:, :6], isup)
                     + 0.5 * (F.cross_entropy(logits[:, 6:10], pri)
                              + F.cross_entropy(logits[:, 10:], sec)))
@@ -98,7 +98,7 @@ class TestTaskAndLoss:
     def test_weight_zero_is_the_isup_loss_and_emd_is_kept(self):
         logits, targets, _, _, _ = _batch()
         for kind in ("ce", "ce_emd"):
-            aux = get_task("multiclass", True, AUX, 0.0).build_criterion(kind)
+            aux = get_task("multiclass", True, AUX, 0.0, num_main=6).build_criterion(kind)
             plain = get_task("multiclass", True).build_criterion(kind)
             assert aux(logits, targets).item() == pytest.approx(
                 plain(logits[:, :6], targets[:, :6]).item(), abs=1e-6)
@@ -106,18 +106,18 @@ class TestTaskAndLoss:
     def test_aux_head_receives_gradient(self):
         logits, targets, *_ = _batch()
         logits.requires_grad_(True)
-        get_task("multiclass", True, AUX, 0.5).build_criterion()(logits, targets).backward()
+        get_task("multiclass", True, AUX, 0.5, num_main=6).build_criterion()(logits, targets).backward()
         assert logits.grad[:, 6:].abs().sum() > 0
 
     def test_works_inside_ousm(self):
         logits, targets, *_ = _batch(6)
-        crit = build_criterion({"ousm_k": 2}, task=get_task("multiclass", True, AUX, 0.5))
+        crit = build_criterion({"ousm_k": 2}, task=get_task("multiclass", True, AUX, 0.5, num_main=6))
         assert isinstance(crit, OUSMLoss) and isinstance(crit.base, AuxHeadsLoss)
         assert crit(logits, targets).dim() == 0 and crit.base.reduction == "none"
 
     def test_negative_weight_rejected(self):
         with pytest.raises(ValueError, match="aux_weight"):
-            MultiClassTask(aux_sizes=AUX, aux_weight=-1.0)
+            MultiClassTask(aux_sizes=AUX, aux_weight=-1.0, num_main=6)
 
     def test_aux_heads_only_for_multiclass(self):
         with pytest.raises(ValueError, match="multiclass"):
@@ -125,7 +125,7 @@ class TestTaskAndLoss:
 
     def test_predictions_and_metrics_only_see_isup(self):
         logits, targets, isup, _, _ = _batch(40)
-        task = get_task("multiclass", True, AUX)
+        task = get_task("multiclass", True, AUX, num_main=6)
         probs = task.probabilities(logits)
         assert probs.shape == (40, 6)
         assert torch.allclose(probs, torch.softmax(logits[:, :6], 1))
@@ -138,7 +138,25 @@ class TestTaskAndLoss:
 
     def test_smoothing_touches_only_the_isup_part(self):
         _, targets, *_ = _batch()
-        smoothed = get_task("multiclass", True, AUX).smooth_targets(targets, 0.1)
+        smoothed = get_task("multiclass", True, AUX, num_main=6).smooth_targets(targets, 0.1)
         assert torch.equal(smoothed[:, 6:], targets[:, 6:])
         assert smoothed[:, :6].sum(1).tolist() == pytest.approx([1.0] * 5)
         assert (smoothed[:, :6] > 0).all()
+
+    def test_main_columns_are_idempotent(self):
+        logits, targets, *_ = _batch()
+        task = get_task("multiclass", True, AUX, num_main=6)
+        assert task.main_targets(targets).shape == (5, 6)
+        assert torch.equal(task.main_targets(task.main_targets(targets)),
+                           task.main_targets(targets))
+        assert torch.equal(task.main_logits(task.main_logits(logits)), logits[:, :6])
+        hard = task.hard_targets(targets)
+        assert torch.equal(task.hard_targets(hard), hard)       # what DDP / eval re-feed
+
+    def test_aux_heads_need_num_main(self):
+        with pytest.raises(ValueError, match="num_main"):
+            MultiClassTask(aux_sizes=AUX)
+
+    def test_spec_task_knows_its_main_columns(self):
+        cfg = {"data": {"aux_gleason": True}, "training": {}}
+        assert get_dataset_spec("panda").make_task(cfg).num_main == 6

@@ -42,14 +42,17 @@ class Task(ABC):
     #: leading "main" columns are the task's prediction: probabilities, hard targets,
     #: metrics and saved predictions never see the rest.
     aux_columns: int = 0
+    #: Number of main columns; only meaningful with auxiliary heads (``aux_columns`` > 0).
+    num_main: int = 0
 
     def main_logits(self, logits: torch.Tensor) -> torch.Tensor:
-        """The main (non-auxiliary) columns of the model output."""
-        return logits[:, :logits.shape[1] - self.aux_columns] if self.aux_columns else logits
+        """The main (non-auxiliary) columns of the model output. Idempotent: an already
+        trimmed tensor comes back unchanged."""
+        return logits[:, :self.num_main] if self.aux_columns else logits
 
     def main_targets(self, targets: torch.Tensor) -> torch.Tensor:
-        """The main (non-auxiliary) columns of the targets."""
-        return targets[:, :targets.shape[1] - self.aux_columns] if self.aux_columns else targets
+        """The main (non-auxiliary) columns of the targets (idempotent, like main_logits)."""
+        return targets[:, :self.num_main] if self.aux_columns else targets
 
     # ── Loss ──────────────────────────────────────────────────────────────────
 
@@ -187,8 +190,9 @@ class MultiClassTask(Task):
     _ORDINAL_LOSSES = ("ce_emd",)
 
     def __init__(self, ordinal: bool = False, aux_sizes: tuple[int, ...] = (),
-                 aux_weight: float = 0.5):
-        """``aux_sizes``: classes of each auxiliary softmax head (e.g. the Gleason
+                 aux_weight: float = 0.5, num_main: int = 0):
+        """``num_main``: classes of the main head (required with ``aux_sizes``).
+        ``aux_sizes``: classes of each auxiliary softmax head (e.g. the Gleason
         patterns of PANDA), stacked after the main classes in both the logits and the
         targets. The loss adds ``aux_weight`` x the cross-entropy of each of them; every
         other method only looks at the main columns."""
@@ -198,6 +202,9 @@ class MultiClassTask(Task):
         self.aux_sizes = tuple(int(n) for n in aux_sizes)
         self.aux_weight = float(aux_weight)
         self.aux_columns = sum(self.aux_sizes)
+        if self.aux_columns and num_main < 2:
+            raise ValueError("num_main (classes of the main head) is required with aux_sizes")
+        self.num_main = int(num_main)
 
     def metrics(self, preds, hard):
         result = super().metrics(preds, hard)
@@ -260,7 +267,7 @@ TASKS: dict[str, type[Task]] = {
 
 
 def get_task(name: str, ordinal: bool = False, aux_sizes: tuple[int, ...] = (),
-             aux_weight: float = 0.5) -> Task:
+             aux_weight: float = 0.5, num_main: int = 0) -> Task:
     """Task instance by name ('multilabel' | 'binary' | 'multiclass');
     ``ordinal`` (ordered classes) and ``aux_sizes``/``aux_weight`` (auxiliary softmax
     heads) only apply to 'multiclass'."""
@@ -276,5 +283,6 @@ def get_task(name: str, ordinal: bool = False, aux_sizes: tuple[int, ...] = (),
             raise ValueError(f"ordinal classes are only supported for the multiclass "
                              f"task, not {name!r}")
     if cls is MultiClassTask and (ordinal or aux_sizes):
-        return MultiClassTask(ordinal=ordinal, aux_sizes=aux_sizes, aux_weight=aux_weight)
+        return MultiClassTask(ordinal=ordinal, aux_sizes=aux_sizes, aux_weight=aux_weight,
+                              num_main=num_main)
     return cls()

@@ -118,7 +118,8 @@ trae `gleason_score` (`3+4`, `4+3`, `negative`…, el patrón dominante y el seg
   al cargarlo (si no, los pesos de la cabeza no encajan y el error lo dice).
 
 Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). Sin resultados
-todavía; no se ha probado con el entrenamiento heterogéneo.
+todavía; no disponible en el modo heterogéneo
+(rechaza cualquier tarea multiclase).
 
 ## Línea base (02/11/2026)
 

@@ -322,7 +322,14 @@ def load_member(path, cfg: dict, model_name: str, spec, device):
     ckpt = torch.load(resolve_checkpoint(path), map_location=device, weights_only=True)
     check_model_matches(path, ckpt.get("model_name"), model_name)
     model = build_eval_model(cfg, model_name, spec)
-    model.load_state_dict(strip_wrapper_prefix(ckpt["model_state_dict"]))
+    try:
+        model.load_state_dict(strip_wrapper_prefix(ckpt["model_state_dict"]))
+    except RuntimeError as err:
+        if "size mismatch" in str(err):
+            raise RuntimeError(f"{err}\n\nEl tamaño de la cabeza no encaja: si el checkpoint se "
+                               f"entrenó con cabezas auxiliares, la config debe llevar la misma "
+                               f"`data.aux_gleason` (PANDA).") from err
+        raise
     return model.to(device), ckpt
 
 

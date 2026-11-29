@@ -82,7 +82,8 @@ class DatasetSpec:
         auxiliary heads the data section asks for, weighted by ``training.aux_weight``."""
         aux = self.aux_sizes((cfg or {}).get("data"))
         weight = float(((cfg or {}).get("training") or {}).get("aux_weight", 0.5))
-        return get_task(self.task, ordinal=self.ordinal, aux_sizes=aux, aux_weight=weight)
+        return get_task(self.task, ordinal=self.ordinal, aux_sizes=aux, aux_weight=weight,
+                        num_main=self.num_classes)
 
     def dataset(self, data_cfg: dict, split: str) -> Dataset:
         """The ``split`` ('train' | 'val' | 'test') with its default transforms."""
