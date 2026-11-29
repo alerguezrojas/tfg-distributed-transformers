@@ -1,6 +1,6 @@
 # Validación externa en Arvaniti (TMA de Zúrich) de un modelo entrenado en PANDA (36 tiles de
 # 256 px a 768 px, el de train_panda_36.yaml). Solo se evalúa: todo el dataset es "test".
-#   uv run python scripts/prepare_arvaniti.py --root /media/alejandro/SSD/datasets/arvaniti_tma --workers 4
+#   uv run python scripts/prepare_arvaniti.py --root /ruta/a/datasets/arvaniti_tma --workers 4
 #   uv run python scripts/eval.py --checkpoint <run PANDA>/best.pt --config configs/eval_arvaniti.yaml \
 #       --split test --tta 8 --save-predictions logs/local/arvaniti_tma/preds.npz
 # Variantes (--set): data.splits=splits_tma80.csv (solo TMA 80, el test con dos patólogos);
@@ -10,7 +10,7 @@
 
 data:
   name: arvaniti_tma
-  root: "/media/alejandro/SSD/datasets/arvaniti_tma"   # train.csv, splits.csv y mosaics_36x256/
+  # root: lo pone el perfil de máquina (configs/machines/); carpeta con train.csv, splits.csv y mosaics_36x256/
   mosaics: mosaics_36x256
   image_size: 768
   num_workers: 4

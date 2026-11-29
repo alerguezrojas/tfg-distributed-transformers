@@ -16,8 +16,7 @@
 # la comunicación multi-nodo y la sincronización de gradientes funcionan.
 
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"
   num_workers: 0          # 0 evita problemas de multiprocessing en CPU
 
 model:

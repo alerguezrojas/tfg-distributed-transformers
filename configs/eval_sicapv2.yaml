@@ -1,6 +1,6 @@
 # Validación externa en SICAPv2 de un modelo entrenado en PANDA (36 tiles de 256 px a 768 px,
 # el de train_panda_36.yaml). Solo se evalúa: todo el dataset es "test".
-#   uv run python scripts/prepare_sicapv2.py --root /media/alejandro/SSD/datasets/sicapv2 --workers 4
+#   uv run python scripts/prepare_sicapv2.py --root /ruta/a/datasets/sicapv2 --workers 4
 #   uv run python scripts/eval.py --checkpoint <run PANDA>/best.pt --config configs/eval_sicapv2.yaml \
 #       --split test --tta 8 --save-predictions logs/local/sicapv2/preds.npz
 # Con un modelo de 16 tiles a 512 px (train_panda.yaml): generar también --n-tiles 16 y pasar
@@ -9,7 +9,7 @@
 
 data:
   name: sicapv2
-  root: "/media/alejandro/SSD/datasets/sicapv2"   # train.csv, splits.csv y mosaics_36x256/
+  root: "/ruta/a/datasets/sicapv2"   # train.csv, splits.csv y mosaics_36x256/
   mosaics: mosaics_36x256
   image_size: 768
   num_workers: 4
