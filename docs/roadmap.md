@@ -69,7 +69,8 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
   resolución en CNN (ConvNeXt-T y EfficientNet-B0 a 1536 px: 22,4 y 15,9 GiB medidos frente a 8,7 y
   1,7 GB estimados).
 - **Web:** vista *Architecture* del Inspector (PR #296): el modelo como diagrama coloreado en vivo
-  por activaciones, gradientes, actualización residual y entropía de la atención; ninguna
+  por activaciones, gradientes, actualización residual, entropía de la atención y rango efectivo
+  (detector de *rank collapse*, Dong et al. 2021); ninguna
   herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
 - **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
 - **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los

@@ -88,6 +88,20 @@ def test_diagnose_flags_vanishing_gradient_idle_blocks_and_collapse():
     assert all(level in ("ok", "info", "warn") for level, _ in found)
 
 
+def test_diagnose_rank_collapse_rule():
+    def act(f0, f1):
+        a = _act()
+        for m, f in zip((a["modules"][0], a["modules"][2]), (f0, f1)):
+            m["eff_rank_frac"] = f
+        return a
+    bad = diagnose(ARCH, act(0.02, 0.6))
+    assert any(lvl == "warn" and "Rank collapse in blocks.0" in m for lvl, m in bad)
+    good = diagnose(ARCH, act(0.3, 0.6))
+    assert any(lvl == "ok" and "No rank collapse" in m for lvl, m in good)
+    assert not any("Rank collapse" in m for _, m in good)
+    assert values("eff_rank_frac", act(0.3, 0.6), None)["backbone.blocks.1"] == 0.6
+
+
 def test_diagnose_healthy_sample():
     found = diagnose(ARCH, _act(), {"groups": [{"name": "backbone.blocks.0",
                                                 "update_ratio": 1e-3}]})

@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
+  `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
+  canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el
+  *rank collapse* (Dong et al., 2021). La vista lo ofrece como métrica (escala 0-1) y la lectura
+  automática avisa por debajo de 0,05 (`RANK_COLLAPSE`). Coste en ViT-B a 224 en CPU: ~50 ms por
+  batch capturado. Los pesos tras entrenar no cambian.
 - Validación externa de los modelos de PANDA (29/11/2026): datasets `sicapv2` y `arvaniti_tma`
   (`src/data/sicapv2.py`, `arvaniti.py`, `external_prostate.py`), con el lector y la tarea ordinal de
   PANDA (`external_spec`), partición solo `test` y las opciones `data.grade_column` (segundo
