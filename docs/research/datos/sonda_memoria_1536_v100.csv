@@ -1,0 +1,7 @@
+gpu,model,img_size,batch,precision,optimizer,num_classes,checkpointing,peak_gib,s_per_step,saved_gb_per_img,params_m,date
+Tesla V100-PCIE-32GB,convnext_tiny.fb_in22k,1536,8,amp,AdamW,6,False,22.4,0.56,5.132,27.835,2026-11-29
+Tesla V100-PCIE-32GB,convnext_tiny.fb_in22k,1536,8,amp,AdamW,6,True,6.3,0.68,5.132,27.835,2026-11-29
+Tesla V100-PCIE-32GB,efficientnet_b0,1536,8,amp,AdamW,6,False,15.9,0.33,4.147,4.032,2026-11-29
+Tesla V100-PCIE-32GB,efficientnet_b0,1536,8,amp,AdamW,6,True,5.3,0.43,4.147,4.032,2026-11-29
+Tesla V100-PCIE-32GB,swinv2_tiny_window8_256,1536,8,amp,AdamW,6,False,OOM,,6.543,27.593,2026-11-29
+Tesla V100-PCIE-32GB,swinv2_tiny_window8_256,1536,8,amp,AdamW,6,True,9.7,1.19,6.543,27.593,2026-11-29

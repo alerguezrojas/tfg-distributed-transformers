@@ -1,0 +1,11 @@
+gpu,model,img_size,batch,precision,params_m,saved_gb_per_img,gflops_fwd,convolutional,source
+RTX 3060 Ti,eva02_small_patch14_224.mim_in22k,512,16,fp32,21.628,0.5224,31.993,0,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,512,16,fp32,27.534,0.5915,23.457,0,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,512,16,fp32,27.835,0.5703,23.274,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,resnet50,512,16,fp32,23.547,0.4492,21.353,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,efficientnet_b0,512,16,fp32,4.032,0.4607,2.009,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,tf_efficientnetv2_s,512,16,fp32,20.202,0.8055,14.883,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,vit_base_patch16_224.augreg2_in21k_ft_in1k,512,16,fp32,85.813,0.6148,91.758,0,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,efficientnet_b3,512,16,fp32,10.725,0.8905,5.022,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,64,fp32,27.835,0.1092,4.455,1,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,64,fp32,27.534,0.1072,4.49,0,docs/research/datos/throughput_fp32_3060ti.csv
