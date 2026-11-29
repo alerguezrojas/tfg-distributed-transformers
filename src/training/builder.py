@@ -186,7 +186,7 @@ class TrainingSessionBuilder:
         # The dataset spec fixes the classes, input channels and problem type;
         # the task decides loss, predictions and metrics for every trainer.
         spec = dataset_spec_from_config(cfg)
-        task = spec.make_task()
+        task = spec.make_task(cfg)
 
         # ── Model ────────────────────────────────────────────────────────────
         model_name = self._model_name or cfg["model"]["name"]
@@ -197,7 +197,7 @@ class TrainingSessionBuilder:
             mp_devices, mp_split, mp_micro = self._model_parallel
             model = build_model_parallel_vit(
                 model_name=model_name,
-                num_classes=spec.num_classes,
+                num_classes=spec.head_outputs(cfg["data"]),
                 pretrained=cfg["model"].get("pretrained", True),
                 devices=mp_devices,
                 split_block=mp_split,
@@ -209,7 +209,7 @@ class TrainingSessionBuilder:
         else:
             model = build_model(
                 model_name=model_name,
-                num_classes=spec.num_classes,
+                num_classes=spec.head_outputs(cfg["data"]),
                 pretrained=cfg["model"].get("pretrained", True),
                 in_chans=spec.in_channels,
                 dropout=dropout,
@@ -598,7 +598,7 @@ class TrainingSessionBuilder:
                     pos_weight_cfg, dtype=torch.float32, device=self._device
                 )
         # The spec's own task, so that ordered classes (ce_emd) are known.
-        criterion = build_criterion(train_cfg, pos_weight=pos_weight, task=spec.make_task())
+        criterion = build_criterion(train_cfg, pos_weight=pos_weight, task=spec.make_task(cfg))
         if loss_kind == "focal" and self._hetero_local_batch_size is None:
             print(f"  [loss] focal (gamma={train_cfg.get('focal_gamma', 2.0)}, "
                   f"alpha={train_cfg.get('focal_alpha', -1.0)})")

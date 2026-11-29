@@ -122,7 +122,7 @@ def evaluate(model, loader, device, max_batches=None, task: Task | None = None, 
                 probs = probs + task.probabilities(model(view))
             probs = probs / tta
         all_probs.append(probs.cpu())
-        all_labels.append(labels.cpu())
+        all_labels.append(task.main_targets(labels).cpu())
         n_batches += 1
         if max_batches and n_batches >= max_batches:
             break
@@ -265,7 +265,7 @@ def build_eval_model(cfg: dict, model_name: str, spec):
     # affect the state_dict shape, so build_model need not take it.
     return build_model(
         model_name=model_name,
-        num_classes=spec.num_classes,
+        num_classes=spec.head_outputs(cfg.get("data") or {}),
         pretrained=False,
         in_chans=spec.in_channels,
         img_size=cfg["model"].get("img_size"),
@@ -322,7 +322,14 @@ def load_member(path, cfg: dict, model_name: str, spec, device):
     ckpt = torch.load(resolve_checkpoint(path), map_location=device, weights_only=True)
     check_model_matches(path, ckpt.get("model_name"), model_name)
     model = build_eval_model(cfg, model_name, spec)
-    model.load_state_dict(strip_wrapper_prefix(ckpt["model_state_dict"]))
+    try:
+        model.load_state_dict(strip_wrapper_prefix(ckpt["model_state_dict"]))
+    except RuntimeError as err:
+        if "size mismatch" in str(err):
+            raise RuntimeError(f"{err}\n\nEl tamaño de la cabeza no encaja: si el checkpoint se "
+                               f"entrenó con cabezas auxiliares, la config debe llevar la misma "
+                               f"`data.aux_gleason` (PANDA).") from err
+        raise
     return model.to(device), ckpt
 
 
@@ -378,7 +385,7 @@ def main():
     model_name = resolve_model_name(args.model, cfg, paths)
     batch_size = args.batch_size or cfg["training"].get("batch_size", 32)
     spec = dataset_spec_from_config(cfg)
-    task = spec.make_task()
+    task = spec.make_task(cfg)
 
     if is_ensemble:
         print(f"Conjunto   : {len(paths)} checkpoints (probabilidades promediadas): "

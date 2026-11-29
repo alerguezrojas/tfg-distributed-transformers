@@ -319,7 +319,7 @@ def test_eval_builds_the_model_with_the_training_pooling(fake_transformers):
     mod_spec = importlib.util.spec_from_file_location("eval_script_bb", path)
     eval_script = importlib.util.module_from_spec(mod_spec)
     mod_spec.loader.exec_module(eval_script)
-    ds = types.SimpleNamespace(num_classes=3, in_channels=3)
+    ds = types.SimpleNamespace(num_classes=3, in_channels=3, head_outputs=lambda _cfg: 3)
     cfg = {"model": {"name": "hf:org/m", "pooling": "cls"}}
     assert eval_script.build_eval_model(cfg, "hf:org/m", ds).backbone.pooling == "cls"
     cfg = {"model": {"name": "hf:org/m"}}
