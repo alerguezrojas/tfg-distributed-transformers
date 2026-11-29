@@ -106,7 +106,7 @@ def _kpis(state: RunState, rows: list[dict]) -> None:
             ("Val loss", "val_loss", True), ("Val F1", "val_f1", False), third)):
         d = _delta(rows, key)
         col.metric(label, _fmt(val.get(key[4:])),
-                   delta=None if d is None else f"{d:+.4f}",
+                   delta=None if d is None or round(d, 3) == 0 else f"{d:+.3f}",
                    delta_color="inverse" if inverse else "normal")
     cols[5].metric("Epoch time", _fmt_duration(state.mean_epoch_time_s), help="Mean over finished epochs.")
 

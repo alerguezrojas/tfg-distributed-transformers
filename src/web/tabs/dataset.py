@@ -66,17 +66,19 @@ def _generic_story(runs, run, dataset: str) -> None:
             if provs:
                 st.caption("Providers: " + ", ".join(provs))
     with right:
-        with st.container(border=True):
-            st.caption("Validation class mix")
-            dataset_panels.class_mix(run, height=210, key="ds_class_mix")
+        if dataset_panels.has_class_mix(run):
+            with st.container(border=True):
+                st.caption("Validation class mix")
+                dataset_panels.class_mix(run, height=210, key="ds_class_mix")
 
     if classes:
         sep = " < " if meta.ordinal else ", "
         st.markdown("#### Classes")
         st.caption(("Ordered (low to high): " if meta.ordinal else "") + sep.join(classes))
-    st.markdown("#### Examples")
-    st.caption("Samples of the monitor panel as the model sees them.")
-    dataset_panels.example_strip(run, n=10)
+    if dataset_panels.has_examples(run):
+        st.markdown("#### Examples")
+        st.caption("Samples of the monitor panel as the model sees them.")
+        dataset_panels.example_strip(run, n=10)
 
 
 def _classes_from_logs(run) -> list[str]:

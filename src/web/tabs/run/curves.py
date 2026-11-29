@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 
+import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -128,9 +130,10 @@ def _curves(ctx: DashboardContext) -> None:
     for col, (label, value, delta) in zip(st.columns(len(cards)), cards):
         col.metric(label, value, delta=delta, delta_color="off")
 
-    src = "epoch_metrics CSV" if (run.epoch_csv_path and run.epoch_csv_path.exists()) else "log file"
-    st.caption(f"Source: {src}. Dataset {run.dataset}, main metric {metric.long_name}, "
-               f"loss {_loss_label(run)}.")
+    st.markdown(
+        f"<div class='pv-meta'><span>Dataset</span> {html.escape(run.dataset)}"
+        f"<span>Main metric</span> {html.escape(metric.long_name)}"
+        f"<span>Loss</span> {html.escape(_loss_label(run))}</div>", unsafe_allow_html=True)
 
     # One-line summary: best epoch, overfitting gap (F1, the only train-side metric),
     # val-loss divergence.

@@ -33,7 +33,7 @@ def _resolve_cached(name: str, in_chans: int, num_classes: int, img_size: int):
 
 
 def _short(lbl: str) -> str:
-    return re.sub(r"^\d{2}/\d{2}/\d{4}\s+", "", lbl)
+    return re.sub(r"^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}(:\d{2})?\s+", "", lbl)
 
 
 def _is_linear_probe(r) -> bool:

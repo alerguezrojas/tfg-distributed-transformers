@@ -291,24 +291,21 @@ def test_run_info_label_format():
         model="vit_base_patch16_224",
     )
     label = info.label
-    assert label.startswith("27/05/2026 21:02")
-    assert "[local]" in label
-    assert "vit_base" in label and "_patch16_224" not in label  # short model
-    assert "[simple]" not in label                              # default: implicit
+    assert label == "27 May 21:02 vit_base"                     # short date and short name
+    assert info.started == "27 May 21:02" and info.short_name() == "vit_base"
+    assert "[" not in label and "_patch16_224" not in label
 
     # Non-default runs get tags: mode, precision (Tensor cores) and deep trace.
     tagged = RunInfo(
         timestamp="10062026_211814", log_path=tmp, trace_mode="deep",
         env="kaggle", mode="ddp", model="vit_base_patch16_224", precision="amp",
     )
-    assert "[ddp]" in tagged.label
-    assert "[amp]" in tagged.label
-    assert "[deep]" in tagged.label
+    assert tagged.label == "10 Jun 21:18 vit_base, ddp, AMP, deep"
     fp32 = RunInfo(
         timestamp="10062026_173904", log_path=tmp, trace_mode="simple",
         env="kaggle", mode="single", model="vit_base_patch16_224", precision="fp32",
     )
-    assert "[fp32]" not in fp32.label                           # default: implicit
+    assert "fp32" not in fp32.label                           # default: implicit
     tmp.unlink(missing_ok=True)
 
 

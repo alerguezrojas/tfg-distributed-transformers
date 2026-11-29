@@ -124,28 +124,14 @@ with st.sidebar:
         run = _by_label[_active]
         selected_run = run
 
-        st.caption("Active run")
-        st.markdown(f"<div class='pv-active'>{html.escape(_active)}<br>"
-                    f"{theme.status_html(run_status.run_state(run))}</div>",
-                    unsafe_allow_html=True)
-
-        # The filters only narrow the picker (the active run always stays). The dataset
-        # filter also scopes the Overview.
+        # The search box and the filters narrow the options of the run selector (the active
+        # run always stays an option). The dataset filter also scopes the Overview.
         _q = st.text_input("Search runs", key="run_search", placeholder="Model, environment, date")
         _f = {k: st.session_state.get(k, run_select.ALL) for k in
               ("run_env_filter", "run_dataset_filter", "run_model_filter", "run_mode_filter")}
         _shown = run_select.filter_runs_by(runs, _q, dataset=_f["run_dataset_filter"],
                                            model=_f["run_model_filter"],
                                            mode=_f["run_mode_filter"], env=_f["run_env_filter"])
-        with st.expander(f"Filters ({len(_shown)} of {len(runs)} runs)"):
-            st.selectbox("Environment", run_select.filter_options(runs, "env"),
-                         key="run_env_filter")
-            st.selectbox("Dataset", run_select.filter_options(runs, "dataset"),
-                         key="run_dataset_filter")
-            st.selectbox("Model", run_select.filter_options(runs, "model"),
-                         key="run_model_filter")
-            st.selectbox("Strategy", run_select.filter_options(runs, "mode"),
-                         key="run_mode_filter")
 
         # A searchable dropdown over the filtered runs. Labels are those of the Overview table
         # (RunInfo.label). The active run is always an option, so filters never unselect it.
@@ -164,6 +150,19 @@ with st.sidebar:
             st.session_state["run_label"] = _picked
             st.session_state["_picker_active"] = _picked
             st.rerun()
+        st.markdown(f"{theme.status_html(run_status.run_state(run))} &nbsp; "
+                    f"{html.escape(run.dataset)}, {html.escape(run.env)}",
+                    unsafe_allow_html=True)
+
+        with st.expander(f"Filters ({len(_shown)} of {len(runs)} runs)"):
+            st.selectbox("Environment", run_select.filter_options(runs, "env"),
+                         key="run_env_filter")
+            st.selectbox("Dataset", run_select.filter_options(runs, "dataset"),
+                         key="run_dataset_filter")
+            st.selectbox("Model", run_select.filter_options(runs, "model"),
+                         key="run_model_filter")
+            st.selectbox("Strategy", run_select.filter_options(runs, "mode"),
+                         key="run_mode_filter")
 
 # ── Build shared context and render the selected page ───────────────────────────
 # Keep the URL pointing at what is on screen, so it can be copied as a direct link.

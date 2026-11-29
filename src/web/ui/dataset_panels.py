@@ -25,6 +25,18 @@ def _cached_examples(dir_str: str, limit: int) -> list[Example]:
     return panel_examples(Path(dir_str), limit)
 
 
+def has_class_mix(run) -> bool:
+    """True when the run has inspection files with validation class counts."""
+    d = inspect_dir_of(run) if run is not None else None
+    return bool(d and _cached_counts(str(d)))
+
+
+def has_examples(run) -> bool:
+    """True when the run has inspection files with example thumbnails."""
+    d = inspect_dir_of(run) if run is not None else None
+    return bool(d and _cached_examples(str(d), 1))
+
+
 def class_mix(run, height: int = 145, key: str = "class_mix") -> None:
     """Bar chart of the validation samples per class, from the run's inspection files."""
     d = inspect_dir_of(run) if run is not None else None

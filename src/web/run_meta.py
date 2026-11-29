@@ -154,7 +154,7 @@ class RunMeta:
         if self.color_jitter:
             out.append(f"color {self.color_jitter:g}")
         if self.img_size and self.img_size != DEFAULT_IMG_SIZE:
-            out.append(f"{self.img_size}px")
+            out.append(f"{self.img_size} px")
         return out
 
     def group_key(self, run_id: str) -> tuple:

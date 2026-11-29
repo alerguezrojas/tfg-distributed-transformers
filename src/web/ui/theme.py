@@ -200,6 +200,11 @@ _CSS = """
   /* Status: coloured dot and text. */
   .pv-status i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 
+  /* Compact metadata row. */
+  .pv-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; font-size: 0.8rem; margin: 0 0 0.6rem; }
+  .pv-meta span { opacity: 0.65; margin-left: 1rem; }
+  .pv-meta span:first-child { margin-left: 0; }
+
   /* Active run in the sidebar. */
   .pv-active { font-size: 0.8rem; line-height: 1.3; padding: 0.4rem 0.6rem; border-radius: 4px;
     border: 1px solid color-mix(in srgb, currentColor 18%, transparent);

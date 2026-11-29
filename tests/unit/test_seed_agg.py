@@ -80,7 +80,8 @@ def test_summary_frame_puts_the_metric_first_and_shows_mean_std_for_seed_groups(
     dfs = {runs[0].label: _df([0.3, 0.7, 0.6]), runs[1].label: _df([0.3, 0.8, 0.7]),
            runs[2].label: _df([0.4, 0.5])}
     frame = summary_frame(build_series(runs, dfs), QWK)
-    assert list(frame.columns)[:5] == ["Run", "Status", "Best val QWK", "Best epoch", "Final QWK"]
+    assert list(frame.columns)[:8] == ["Run", "Status", "Started", "Env", "Dataset", "Best val QWK",
+                                       "Best epoch", "Final QWK"]
     row = frame.iloc[0]
     assert row["Best val QWK"] == "0.750 ± 0.071" and row["Seeds"] == "42, 43"
     assert row["Best epoch"] == "2.0 ± 0.0" and row["Loss"] == "ce"

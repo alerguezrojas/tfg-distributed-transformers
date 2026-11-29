@@ -33,7 +33,7 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
     def _short(lbl: str) -> str:
         # Drop the date, then wrap onto several lines so the (horizontal) column
         # labels stay readable in full even with many long run names.
-        s = re.sub(r"^\d{2}/\d{2}/\d{4}\s+", "", lbl)
+        s = re.sub(r"^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}(:\d{2})?\s+", "", lbl)
         return "<br>".join(textwrap.wrap(s, 16)) or s
 
     series = {_short(lbl): _last_f1(r) for lbl, r in with_pc}

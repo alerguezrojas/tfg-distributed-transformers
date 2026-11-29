@@ -39,6 +39,7 @@ def _read_precision(log_path: Path) -> str:
 
 # Kept as a literal (not imported from src.data) so the web stays torch-free.
 _DEFAULT_DATASET = "bigearthnet"
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 def timestamp_sort_key(ts: str) -> str:
     """Chronological sort key (YYYYMMDD_HHMMSS) of a run timestamp.
@@ -90,33 +91,36 @@ class RunInfo:
         return timestamp_sort_key(self.timestamp)
 
     @property
-    def label(self) -> str:
-        """Compact display label.
-
-        Kept short so the distinguishing tags survive the selectbox width:
-        no seconds, the default trace (simple) and precision (fp32) are
-        implicit, and the ubiquitous "_patch16_224" model suffix is dropped.
-        E.g. "10/06/2026 21:18 [kaggle] vit_base [ddp] [amp]".
-        """
+    def started(self) -> str:
+        """Short start date, e.g. '29 Nov 07:47' (with seconds when the label needs them)."""
         ts = self.timestamp
         if int(ts[4:8]) >= 2000:  # DDMMYYYY
-            date = f"{ts[:2]}/{ts[2:4]}/{ts[4:8]}"
+            day, month = ts[:2], ts[2:4]
         else:                      # legacy YYYYMMDD
-            date = f"{ts[6:8]}/{ts[4:6]}/{ts[:4]}"
+            day, month = ts[6:8], ts[4:6]
         time_str = f"{ts[9:11]}:{ts[11:13]}" + (f":{ts[13:15]}" if self.label_seconds else "")
-        parts = [f"{date} {time_str}", f"[{self.env}]"]
-        if self.dataset != _DEFAULT_DATASET:
-            parts.append(f"[{self.dataset}]")
-        if self.model:
-            parts.append(self.model.replace("_patch16_224", ""))
+        return f"{int(day)} {_MONTHS[int(month) - 1]} {time_str}"
+
+    def short_name(self, with_seed: bool = True) -> str:
+        """Presentation name without date, environment or dataset (those are table columns):
+        'swinv2_tiny_window8_256, AMP, seed 42, 1024 px'. Defaults (single, fp32, simple
+        trace) are implicit and the ubiquitous '_patch16_224' model suffix is dropped."""
+        parts = [self.model.replace("_patch16_224", "") if self.model else self.dataset]
         if self.mode != "single":
-            parts.append(f"[{self.mode}]")
-        # Tag Tensor-core runs (amp/tf32/bf16); fp32 is the unlabeled default.
+            parts.append(self.mode)
         if self.precision and self.precision != "fp32":
-            parts.append(f"[{self.precision}]")
+            parts.append(self.precision.upper())
         if self.trace_mode == "deep":
-            parts.append("[deep]")
-        return ", ".join([" ".join(parts), *self._tags()])
+            parts.append("deep")
+        parts += self._tags(with_seed=with_seed)
+        return ", ".join(parts)
+
+    @property
+    def label(self) -> str:
+        """Display label and key of the run in the web: short start date and short name,
+        e.g. '10 Jun 21:18 vit_base, ddp, AMP'. Two runs that would share it get their
+        seconds (a timestamp is unique per run)."""
+        return f"{self.started} {self.short_name()}"
 
     def _tags(self, with_seed: bool = True) -> list[str]:
         return self.meta.tags(with_seed=with_seed) if self.meta else []
@@ -124,16 +128,7 @@ class RunInfo:
     @property
     def group_label(self) -> str:
         """Label of the runs that differ only in the seed: no date, no seed."""
-        parts = [f"[{self.env}]"]
-        if self.dataset != _DEFAULT_DATASET:
-            parts.append(f"[{self.dataset}]")
-        if self.model:
-            parts.append(self.model.replace("_patch16_224", ""))
-        if self.mode != "single":
-            parts.append(f"[{self.mode}]")
-        if self.precision and self.precision != "fp32":
-            parts.append(f"[{self.precision}]")
-        return ", ".join([" ".join(parts), *self._tags(with_seed=False)])
+        return f"{self.short_name(with_seed=False)} ({self.env})"
 
     @property
     def seed_group_key(self) -> tuple:

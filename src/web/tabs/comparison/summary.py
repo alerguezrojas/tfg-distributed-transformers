@@ -68,8 +68,12 @@ def summary_frame(series: list[Series], metric: MetricInfo) -> pd.DataFrame:
         metas = [r.meta for r in s.runs if r.meta]
         auc_best = [run_numbers(d, AUC.column).get("best") for d in s.dfs]
         row = {
-            "Run": s.label,
+            "Run": (s.runs[0].short_name() if s.n == 1
+                    else f"{s.runs[0].short_name(with_seed=False)} \u00d7{s.n}"),
             "Status": theme.status_text(_series_state(s)),
+            "Started": s.runs[0].started if s.n == 1 else "-",
+            "Env": s.runs[0].env,
+            "Dataset": s.runs[0].dataset,
             f"Best val {metric.name}": _cell([n["best"] for n in nums if "best" in n]),
             "Best epoch": _epochs_cell([n["best_epoch"] for n in nums if "best_epoch" in n]),
             f"Final {metric.name}": _cell([n["final"] for n in nums if "final" in n]),
@@ -88,7 +92,6 @@ def summary_frame(series: list[Series], metric: MetricInfo) -> pd.DataFrame:
             "Batch": _same([m.batch_size for m in metas]),
             "LR": _same([m.lr for m in metas]),
             "Train and val": _same([f"{m.n_train} and {m.n_val}" for m in metas if m.n_train]),
-            "Environment": s.runs[0].env,
         }
         rows.append(row)
     return pd.DataFrame(rows)
@@ -117,7 +120,7 @@ def _summary_table(series: list[Series], metric: MetricInfo) -> None:
     st.dataframe(
         _style_results(results, metric), width="stretch", hide_index=True,
         column_config={
-            "Run": st.column_config.TextColumn("Run", width=330, pinned=True),
+            "Run": st.column_config.TextColumn("Run", width=270, pinned=True),
             "Status": st.column_config.TextColumn("Status", width="small"),
             f"Best val {metric.name}": st.column_config.TextColumn(
                 f"Best val {metric.name}", width="medium"),

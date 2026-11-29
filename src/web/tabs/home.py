@@ -110,30 +110,26 @@ def render(ctx: DashboardContext) -> None:
     paths = _bigearthnet_paths()
     meta, root = paths.metadata, paths.root
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        with st.container(border=True):
-            st.caption("GPU time by environment (hours)")
-            _time_by_env_bars(gpu_secs_by_env)
-    with c2:
-        with st.container(border=True):
-            if is_ben:
-                st.caption("Dataset split")
-                _split_pie()
-            else:
-                st.caption(f"Class mix, {scope} validation set")
-                dataset_panels.class_mix(scope_run, key="ov_class_mix")
-    with c3:
-        with st.container(border=True):
-            if is_ben:
-                st.caption("Class imbalance (tile area = patches)")
-                _class_treemap(_dataset_dist(meta))
-            else:
-                st.caption("Best result per dataset")
-                _best_by_dataset(best_by_ds, runs)
+    # Panels without data are left out and the grid closes up.
+    panels = [("GPU time by environment (hours)", lambda: _time_by_env_bars(gpu_secs_by_env))]
+    if is_ben:
+        panels.append(("Dataset split", _split_pie))
+        panels.append(("Class imbalance (tile area = patches)",
+                       lambda: _class_treemap(_dataset_dist(meta))))
+    else:
+        if dataset_panels.has_class_mix(scope_run):
+            panels.append((f"Class mix, {scope} validation set",
+                           lambda: dataset_panels.class_mix(scope_run, key="ov_class_mix")))
+        panels.append(("Best result per dataset", lambda: _best_by_dataset(best_by_ds, runs)))
+    for col, (title, draw) in zip(st.columns(len(panels)), panels):
+        with col, st.container(border=True):
+            st.caption(title)
+            draw()
 
     # ── Row 2: active-run card (with mini metric/loss curves) + sample images ───────
-    a_left, a_right = st.columns([1.4, 1])
+    show_examples = (_photo_ready(meta, root) if is_ben
+                     else dataset_panels.has_examples(scope_run))
+    a_left, a_right = st.columns([1.4, 1]) if show_examples else (st.container(), None)
     with a_left:
         with st.container(border=True):
             _df_active = pd.DataFrame()
@@ -150,8 +146,8 @@ def render(ctx: DashboardContext) -> None:
                 _run_highlight(_df_active, selected_run)
             else:
                 st.info("No metrics for this run.")
-    with a_right:
-        with st.container(border=True):
+    if a_right is not None:
+        with a_right, st.container(border=True):
             if is_ben:
                 st.caption("Sample Sentinel-2 patches (RGB proxy)")
                 _photo_strip(meta, root)
@@ -194,7 +190,8 @@ def _best_by_dataset(best_by_ds: dict, runs) -> None:
     if not rows:
         st.info("No metrics yet.")
         return
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=145,
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+                 height=min(37 + 35 * len(rows), 320),
                  column_config={
                      "Runs": st.column_config.NumberColumn("Runs", format="%d", width="small"),
                      "Best": st.column_config.NumberColumn("Best val", format="%.3f", width="small"),
@@ -275,6 +272,16 @@ def _class_treemap(dist) -> None:
     ))
     fig.update_layout(**_base_layout(145), margin={"t": 6, "l": 0, "r": 0, "b": 0})
     _show(fig, "ov_class_treemap")
+
+
+def _photo_ready(meta, root) -> bool:
+    """True when the BigEarthNet sample patches can be drawn (dataset mounted)."""
+    if not (meta and root):
+        return False
+    try:
+        return bool(_class_gallery(str(meta), str(root))[1])
+    except Exception:
+        return False
 
 
 def _photo_strip(meta, root) -> None:
@@ -373,6 +380,7 @@ def _run_highlight(df: pd.DataFrame, run) -> None:
 def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
     """Runs table with a wandb-style sparkline of each run's own main metric."""
     rows = []
+    labels: list[str] = []          # RunInfo.label of each row (the key of the active run)
     for r in runs[:40]:
         try:
             df_r = _load_df(str(r.log_path),
@@ -390,19 +398,19 @@ def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
                          else None)
             rows.append({
                 "Status": theme.status_text(run_state(r)),
-                "Run": r.label,
+                "Started": r.started,
+                "Run": r.short_name(),
                 "Dataset": r.dataset,
+                "Env": r.env,
                 "Metric": metric.name,
                 _CURVE: curve_by_label.get(r.label, []),
                 _BEST: round(best, 4),
-                "Strategy": r.mode,
-                "Precision": r.precision or "fp32",
-                "Environment": r.env,
                 "Epochs": len(df_r),
                 "Best epoch": int(best_ep) if best_ep is not None else None,
                 "Duration": _dur_str(dur_s) if not pd.isna(dur_s) else _NO_VALUE,
                 "Eval energy (Wh)": round(energy_wh) if energy_wh else None,
             })
+            labels.append(r.label)
         except Exception:
             pass
 
@@ -420,8 +428,10 @@ def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
         on_select="rerun", selection_mode="single-row", key="runs_table",
         column_config={
             "Status": st.column_config.TextColumn("Status", width="small"),
+            "Started": st.column_config.TextColumn("Started", width="small"),
             "Run": st.column_config.TextColumn("Run", width="large"),
             "Dataset": st.column_config.TextColumn("Dataset", width="small"),
+            "Env": st.column_config.TextColumn("Env", width="small"),
             "Metric": st.column_config.TextColumn("Metric", width="small"),
             _CURVE: st.column_config.LineChartColumn(
                 _CURVE, y_min=0.0, y_max=1.0, width="small"),
@@ -436,7 +446,7 @@ def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
     # a stale table selection would override a run picked from the sidebar.
     sel = event.selection.rows if event and event.selection else []
     if sel:
-        chosen = ov_df.iloc[sel[0]]["Run"]
+        chosen = labels[sel[0]]
         if st.session_state.get("_last_table_row") != chosen:
             st.session_state["_last_table_row"] = chosen
             st.session_state["run_label"] = chosen

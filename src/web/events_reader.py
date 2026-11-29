@@ -333,9 +333,10 @@ class EventsFile:
     @property
     def label(self) -> str:
         """Same compact label the sidebar uses for the run."""
-        return RunInfo(timestamp=self.timestamp, log_path=self.path, trace_mode="simple",
+        base = RunInfo(timestamp=self.timestamp, log_path=self.path, trace_mode="simple",
                        env=self.env, mode=self.mode, model=self.model,
                        dataset=self.dataset).label
+        return f"{base} ({self.env}, {self.dataset})"
 
 
 def has_run_end(path: Path) -> bool:
