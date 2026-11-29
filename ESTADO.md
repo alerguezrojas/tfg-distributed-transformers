@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 16:24 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 16:44 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13311 v100q1536 RUNNING 4:41:22 verode21
+13311 v100q1536 RUNNING 5:01:27 verode21
 ```
 ## queue_1536_29112026.out
 ```
@@ -17,19 +17,22 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 convnext36_1536_s42 tta1:   QWK (cuadrático)  : 0.8507
 convnext36_1536_s42 tta8:   QWK (cuadrático)  : 0.8536
 === effb0_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2) 29/11 14:55
+effb0_36_1536_s42 tta1:   QWK (cuadrático)  : 0.8171
+effb0_36_1536_s42 tta8:   QWK (cuadrático)  : 0.8314
+=== swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2 --set training.grad_checkpointing=true) 29/11 16:43
 ```
 ## Último entrenamiento
-`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/efficientnet_b0/epoch_metrics_29112026_145530.csv` (modificado: 29/11 16:18)
+`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 16:44)
 ```
 época, s/época, QWK val
-11, 373.38, 0.834826
-12, 375.23, 0.831492
-13, 372.54, 0.815516
+epoch, epoch_time_s, val_qwk
 ```
 ## QWK de test por run (eval normal y TTA x8)
 ```
 convnext36_1536_s42 eval_test.out          0.8507
 convnext36_1536_s42 eval_test_tta8.out     0.8536
+effb0_36_1536_s42  eval_test.out          0.8171
+effb0_36_1536_s42  eval_test_tta8.out     0.8314
 swin16_s42         eval_test.out          0.8206
 swin16_s42         eval_test_tta8.out     0.8314
 swin36_1024_s42    eval_test.out          0.8444
