@@ -74,33 +74,38 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
   ninguno (15 % con el modelo fuera, 27 % con la GPU fuera). Hueco nuevo: la **memoria** a alta
   resolución en CNN (ConvNeXt-T y EfficientNet-B0 a 1536 px: 22,4 y 15,9 GiB medidos frente a 8,7 y
   1,7 GB estimados).
-- **Web:** el diagrama de *Architecture* pasa a ser la figura formal de cada familia (rama
-  `feat/diagrama-formal-arquitectura`, `paravit arch`, catálogo en `docs/modelos/figuras/`).
+- **Web:** el diagrama de *Architecture* es ahora la figura formal de cada familia, con los números
+  leídos del modelo real (ViT, Swin/SwinV2, ConvNeXt, ResNet, EfficientNet; PR #305), `paravit arch`
+  y catálogo en `docs/modelos/figuras/`.
   Antes, vista *Architecture* del Inspector (PR #296): el modelo como diagrama coloreado en vivo
   por activaciones, gradientes, actualización residual, entropía de la atención y rango efectivo
   (detector de *rank collapse*, Dong et al. 2021); ninguna
   herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
-- **Web:** rediseño profesional (rama `feat/web-diseno-profesional`): tema nativo claro y oscuro,
-  colores fijos por split y por run, estados con punto de color, barra lateral de 300 px, Compare sin
-  radar y textos sobrios ([guía](research/frontend_referencias.md)). Pendiente de la revisión visual del autor.
+- **Web:** rediseño profesional (PR #306): tema nativo claro y oscuro, colores fijos por split y por
+  run, estados con punto de color, nombres de run cortos, barra lateral de 300 px, Compare sin radar
+  y textos sobrios sin emojis ni separadores decorativos ([guía](research/frontend_referencias.md)).
+  Pendiente de la revisión visual del autor.
 - **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295): entrenada con tres semillas de ViT-B y SwinV2-T a 512 px (29/11/2026), no mejora (0,824 y 0,806 frente a 0,822 y 0,820 sin ella).
-- **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
-  dos con licencia abierta (`/ruta/a/datasets/{sicapv2,arvaniti_tma}`).
 
-**Validación externa (29/11/2026, PR a `develop`):** SICAPv2 y Arvaniti preparados en el SSD
+**Validación externa (29/11/2026, PRs #300 y #304):** SICAPv2 y Arvaniti preparados en el SSD
 (`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347).
 Con los tres modelos de 36 tiles de la semilla 42 y su conjunto (elegido en PANDA): SICAPv2 0,916;
 Arvaniti 0,476 (blanco) y 0,627 (relleno repetido), significativamente mejor que el de 16 tiles en
 todos los casos; en el TMA 80, 0,529 y 0,385 con cada patólogo frente a un techo entre patólogos
 de 0,658. Falta repetirlo con otras semillas.
 
-**En marcha en VERODE (desde el 29/11, 11:42; unas 10 h):** cola `v100_panda36_1536.sh` (sesión
-`v100q1536`, job 13311): ConvNeXt-T, EfficientNet-B0 y SwinV2-T con 36 tiles a 1536 px. Estado sin
-VPN en la rama `verode-estado`.
+**En marcha en VERODE (desde el 29/11, 11:42):** cola `v100_panda36_1536.sh` (sesión `v100q1536`,
+job 13311) con 36 tiles a 1536 px. ConvNeXt-T terminado (QWK de test 0,851 con TTA) y
+EfficientNet-B0 terminado (QWK de validación 0,840); SwinV2-T empezó a las 16:44 (unas 5 h). La VPN
+se cayó por la tarde: al volver, recoger predicciones y logs, compararlos y repetir la selección del
+conjunto. Estado sin VPN en la rama `verode-estado`.
 
 **Siguiente:** resultados de 1536 px; validación externa de las semillas 43 y 44; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
-dataset nuevo y las máquinas.
+dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
+clave SSH sin contraseña de VERODE (acceso a toda la cuenta de GitHub) por una *deploy key* de un
+solo repo y activar `enforce_admins` en `main`; usar el correo `noreply` de GitHub en los commits;
+revocar el `GH_TOKEN` antiguo de los Secrets de Kaggle si sigue existiendo.
 
 **Último bloque (23/11/2026, noche):** fase 3 de la web (primer bloque) y fase 4 de clúster
 (Slurm + Apptainer), el predictor de tres términos integrado y validado con entrenamientos reales,
