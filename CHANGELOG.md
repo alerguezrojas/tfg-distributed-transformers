@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Docs: `docs/research/panda_soluciones_y_datasets.md` (29/11/2026): ingredientes de las soluciones
+  ganadoras de PANDA con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable
+  con el test oculto de Kaggle, plan priorizado con costes y datasets externos de próstata
+  (PAR, SICAPv2, Arvaniti, TCGA-PRAD, AGGC) con su descarga.
 - Investigación `docs/research/herramientas_comparables.md` (29/11/2026): herramientas de visualización de
   la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
   presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras
