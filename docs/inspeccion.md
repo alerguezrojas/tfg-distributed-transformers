@@ -144,7 +144,11 @@ atención, ratio de actualización fuera de rango).
 - **Coste:** los *hooks* están siempre registrados pero vuelven en seguida salvo en el batch
   capturado; allí guardan reducciones pequeñas en la GPU, y la copia a CPU y la entropía se hacen
   en el *batch hook*, fuera del tiempo medido. No usan números aleatorios ni modifican tensores:
-  un test comprueba que los pesos tras entrenar son idénticos con el monitor y sin él.
+  un test comprueba que los pesos tras entrenar son idénticos con el monitor y sin él. Medido
+  (29/11/2026, RTX 3060 Ti, ViT-Ti en PathMNIST, una época de 703 batches, captura cada 10
+  batches y el resto del monitor activo en los dos casos): 172 y 161 s por época sin la vista de
+  arquitectura, 166 y 160 s con ella; la diferencia queda por debajo de la variación entre
+  repeticiones (~7 %), es decir, no se detecta.
 - **Lectura inicial normal:** con pesos aleatorios la atención es casi uniforme (entropía ≈ 1) y,
   en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
   esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
