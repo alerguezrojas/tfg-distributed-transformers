@@ -6,7 +6,7 @@ first), so the first ``--keep`` tiles are exactly the mosaic of ``--keep`` tiles
 and tile size. For every biopsy it counts the tiles with tissue and the share of the mosaic's
 tissue those first ``--keep`` tiles hold. Summary overall, by centre and by ISUP grade.
 
-    uv run python scripts/panda_tissue_coverage.py --root /media/alejandro/SSD/datasets/panda \\
+    uv run python scripts/panda_tissue_coverage.py --root /ruta/a/datasets/panda \\
         --mosaics mosaics_l1_36x256 --keep 16
 
 Tissue = pixels darker than ``--threshold`` in grey levels (the background of an H&E slide is

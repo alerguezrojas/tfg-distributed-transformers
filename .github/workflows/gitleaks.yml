@@ -1,0 +1,32 @@
+name: Gitleaks
+
+# Busca credenciales en TODO el historial (no solo en el diff, como hace el hook de pre-commit).
+# La acción es gratuita en repos de cuentas personales (este lo es); en una organización exigiría
+# GITLEAKS_LICENSE.
+
+"on":
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "41 4 * * 1"          # lunes 04:41 UTC
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0          # historial completo
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

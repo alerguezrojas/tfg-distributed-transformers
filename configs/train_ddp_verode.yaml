@@ -7,8 +7,7 @@
 #   lr = lr_base × (world_size × batch_size_per_gpu) / batch_size_referencia
 
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"
   num_workers: 4
 
 model:

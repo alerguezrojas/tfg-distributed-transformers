@@ -468,7 +468,7 @@ uv run python scripts/train_single_gpu.py --config configs/train_cluster.yaml --
 #### Speedup positivo en GPUs reales (Kaggle 2×T4)
 Como Verode solo tiene 1 GPU usable, el speedup positivo se mide en **Kaggle** (2× Tesla T4 gratis). Ver `docs/kaggle_speedup_runbook.md`.
 - `scripts/export_kaggle_subset.py` — exporta un subset autocontenido (5000/1500, bandas B04/B03/B02, mismo seed=42) listo para subir como dataset de Kaggle (~570 MB / zip 391 MB).
-- El notebook clona el repo (privado → token de GitHub vía Kaggle Secrets), genera configs al vuelo, corre single (1 T4) + DDP (2 T4) y emite CSVs en `logs/kaggle/{single,ddp}/{model}/`.
+- El notebook clona el repo (público, sin token), genera configs al vuelo, corre single (1 T4) + DDP (2 T4) y emite CSVs en `logs/kaggle/{single,ddp}/{model}/`.
 
 ## Benchmark — medición empírica (antes "Feasibility Checker")
 
@@ -564,8 +564,7 @@ checkpoints/
 ### `configs/train.yaml` — local (baseline, sin regularización v3)
 ```yaml
 data:
-  root: "/media/alejandro/SSD/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/media/alejandro/SSD/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"   # la carpeta y `root` los pone el perfil de máquina (configs/machines/)
   num_workers: 4
 model:
   name: "vit_base_patch16_224"
@@ -600,11 +599,11 @@ training:
 ```
 
 ### `configs/train_cluster.yaml` — clúster VERODE (baseline)
-Igual que `train.yaml` pero con rutas del clúster y batch=64:
+Igual que `train.yaml` pero con `output.env: verode` (las rutas del clúster las pone el perfil
+`verode.yaml`) y batch=64:
 ```yaml
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"
 training:
   batch_size: 64
 checkpoint:

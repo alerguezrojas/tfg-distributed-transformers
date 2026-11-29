@@ -21,8 +21,37 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
   `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
 
+### Seguridad
+
+- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
+  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
+  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
+  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
+  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
+  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
+  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
+- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
+  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
+  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
+  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
+  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
+  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
+  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
+  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
+  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
+  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
+  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
+  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
+  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
+  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
+
 ### Añadido
 
+- Validación externa con los modelos de 36 tiles (29/11/2026): ViT-B 768 px, ViT-B 1024 px, Swin-T
+  1024 px y su conjunto (semilla 42, TTA × 8) en SICAPv2 (QWK del conjunto 0,916) y Arvaniti (0,476
+  en blanco, 0,627 con relleno repetido; TMA 80 con cada patólogo). Mejoran de forma significativa al
+  Swin-T de 16 tiles en Arvaniti. Detalle en `docs/datasets/sicapv2.md` y `arvaniti.md`.
 - Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
   `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
   canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el

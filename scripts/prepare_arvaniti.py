@@ -11,7 +11,7 @@ area, benign if < 1 % of the tissue is cancer) and then goes to ISUP. The test s
 have two pathologists: ``isup_grade`` is pathologist 1 and ``isup_grade_p2`` pathologist 2.
 
 Usage:
-    uv run python scripts/prepare_arvaniti.py --root /media/alejandro/SSD/datasets/arvaniti_tma
+    uv run python scripts/prepare_arvaniti.py --root /ruta/a/datasets/arvaniti_tma
 Writes ``mosaics_36x256/``, ``train.csv``, ``splits.csv`` (all "test") and
 ``splits_tma80.csv`` (only the two-pathologist cohort as "test").
 ``--fill repeat`` fills the empty slots with D4 copies of the core's tiles instead of white

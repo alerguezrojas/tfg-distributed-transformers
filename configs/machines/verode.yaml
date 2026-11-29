@@ -3,7 +3,7 @@ env: verode
 hosts: ["verode*"]
 data_roots:
   bigearthnet:
-    root: /home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2
-    metadata_dir: /home/bejeque/alu0101317038/datasets/bigearthnet
-  panda: /home/bejeque/alu0101317038/datasets/panda   # mosaicos copiados del PC (26/11/2026)
+    root: ~/datasets/bigearthnet/BigEarthNet-S2
+    metadata_dir: ~/datasets/bigearthnet
+  panda: ~/datasets/panda   # mosaicos copiados del PC (26/11/2026)
 checkpoint_dir: checkpoints/verode

@@ -42,7 +42,7 @@ tile de PANDA.
 ## Preparación
 
 ```bash
-uv run python scripts/prepare_sicapv2.py --root /media/alejandro/SSD/datasets/sicapv2 --workers 4
+uv run python scripts/prepare_sicapv2.py --root /ruta/a/datasets/sicapv2 --workers 4
 ```
 
 Por cada portaobjetos se **recompone el lienzo** pegando sus parches en su posición (los huecos de
@@ -94,7 +94,28 @@ mosaics_16x256 --set data.image_size=512 --set model.img_size=512`). Los 155 por
 | **0,862** | 0,574 | 0,856 | 0,999 | 0,938 | 0,928 |
 
 Predicciones (fuera del repo, en el SSD local):
-`/media/alejandro/SSD/paravit-checkpoints/external/sicapv2/swin_t16_blank_all.npz`.
+`/ruta/a/paravit-checkpoints/external/sicapv2/swin_t16_blank_all.npz`.
 
 Una sola semilla y un solo modelo: es una primera comprobación del *pipeline*, no una cifra para
 publicar. Los grados intermedios (2-4) son los peor clasificados (F1 0,16-0,32).
+
+## Modelos de 36 tiles y conjunto de tres (29/11/2026)
+
+Los tres modelos del conjunto de PANDA de la semilla 42 (ViT-B a 768 px, ViT-B a 1024 px y Swin-T a
+1024 px, todos con 36 tiles de 256 px; ver [panda.md](panda.md)), TTA × 8, mosaicos `mosaics_36x256`.
+El conjunto (media de probabilidades) se eligió en la validación de PANDA, no aquí.
+
+| Modelo | QWK | Exactitud | ±1 grado | AUC ISUP ≥ 1 |
+|---|---|---|---|---|
+| Swin-T, 16 tiles a 512 px (referencia anterior) | 0,862 | 0,574 | 0,877 | 0,999 |
+| ViT-B, 36 tiles a 768 px | 0,873 | 0,561 | 0,910 | 0,998 |
+| ViT-B, 36 tiles a 1024 px | 0,850 | 0,619 | 0,929 | 0,990 |
+| Swin-T, 36 tiles a 1024 px | 0,869 | 0,632 | 0,910 | 0,998 |
+| **Conjunto de los tres** | **0,916** | **0,665** | **0,942** | 0,997 |
+
+El conjunto mejora en 0,054 al Swin-T de 16 tiles (bootstrap pareado, 95 %: −0,004 a 0,114) y en
+0,047 al Swin-T de 36 tiles (−0,009 a 0,117): con 155 portaobjetos los intervalos rozan el cero, así
+que la mejora es probable pero no está demostrada. Una semilla por modelo.
+
+Predicciones (fuera del repo, en el disco de checkpoints):
+`external/sicapv2/{vitb36_s42,vitb36_1024_s42,swin36_1024_s42}_blank_all.npz`.

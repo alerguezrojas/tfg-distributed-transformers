@@ -3,7 +3,7 @@
 
 data:
   name: panda
-  root: "/media/alejandro/SSD/datasets/panda"   # train.csv, splits.csv y mosaics_l1_16x256/
+  # root: lo pone el perfil de máquina (configs/machines/); carpeta con train.csv, splits.csv y mosaics_l1_16x256/
   image_size: 512
   num_workers: 4
   color_jitter: 0.2     # aumentos de color solo en train (tinción distinta por hospital)

@@ -191,7 +191,7 @@ def _best_by_dataset(best_by_ds: dict, runs) -> None:
         st.info("No metrics yet.")
         return
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
-                 height=min(37 + 35 * len(rows), 320),
+                 height=min(35 + 35 * len(rows), 320),
                  column_config={
                      "Runs": st.column_config.NumberColumn("Runs", format="%d", width="small"),
                      "Best": st.column_config.NumberColumn("Best val", format="%.3f", width="small"),

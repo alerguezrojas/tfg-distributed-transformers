@@ -120,10 +120,13 @@ def _summary_table(series: list[Series], metric: MetricInfo) -> None:
     st.dataframe(
         _style_results(results, metric), width="stretch", hide_index=True,
         column_config={
-            "Run": st.column_config.TextColumn("Run", width=270, pinned=True),
+            "Run": st.column_config.TextColumn("Run", width=220, pinned=True),
             "Status": st.column_config.TextColumn("Status", width="small"),
+            "Started": st.column_config.TextColumn("Started", width="small"),
+            "Env": st.column_config.TextColumn("Env", width="small"),
+            "Dataset": st.column_config.TextColumn("Dataset", width="small"),
             f"Best val {metric.name}": st.column_config.TextColumn(
-                f"Best val {metric.name}", width="medium"),
+                f"Best val {metric.name}", width="small"),
         })
 
     st.markdown("#### Settings")

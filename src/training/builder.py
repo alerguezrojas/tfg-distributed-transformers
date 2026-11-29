@@ -31,7 +31,8 @@ from src.training.checkpoints import DEFAULT_KEEP
 from src.training.trainer import Trainer
 from src.training.logger_setup import setup_logger
 from src.training.fn_decorators import timed, measure_energy
-from src.run_manifest import command_line, manifest_path
+from src.run_manifest import anonymize_argv, anonymize_run_start, command_line, manifest_path
+from src.machine import data_root_paths
 from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
 from src.training.architecture_monitor import ArchitectureMonitor
@@ -465,6 +466,14 @@ class TrainingSessionBuilder:
 
         # ── 6. Event stream (rank 0) — docs/eventos.md ────────────────────────
         if self._trace != "off" and self._rank == 0:
+            # Committed artifacts: anonymous paths and the env label instead of the hostname
+            roots = data_root_paths()
+            run_start = anonymize_run_start({
+                # configuración efectiva: con --model, el de la YAML ya no manda
+                "config": {**cfg, "model": {**cfg["model"], "name": model_name}},
+                "env": environment_fingerprint(host=(cfg.get("output") or {}).get("env")),
+                "command": command_line(anonymize_argv(sys.argv, roots)),
+            }, roots)
             sink = JsonlEventSink(
                 log_dir / f"events_{self._timestamp}.jsonl",
                 run_info={
@@ -477,13 +486,12 @@ class TrainingSessionBuilder:
                     "mode": mode,
                     "world_size": self._world_size,
                     "select_metric": select_metric,
-                    # configuración efectiva: con --model, el de la YAML ya no manda
-                    "config": {**cfg, "model": {**cfg["model"], "name": model_name}},
-                    "env": environment_fingerprint(),
+                    "config": run_start["config"],
+                    "env": run_start["env"],
                 },
                 log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 1),
                 manifest_path=manifest_path(log_dir, self._timestamp),
-                command=command_line(sys.argv),
+                command=run_start["command"],
             )
             # System sampler (GPU/CPU/RAM every N s). Added before the sink so it stops
             # before `run_end` is written. 0 disables it; independent of the monitor.
