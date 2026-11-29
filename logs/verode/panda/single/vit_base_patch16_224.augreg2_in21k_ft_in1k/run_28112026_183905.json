@@ -21,7 +21,7 @@
   "config": {
     "data": {
       "name": "panda",
-      "root": "/home/bejeque/alu0101317038/datasets/panda",
+      "root": "<data_root:panda>",
       "mosaics": "mosaics_l1_36x256",
       "image_size": 1024,
       "num_workers": 24
@@ -48,14 +48,14 @@
       "precision": "amp"
     },
     "checkpoint": {
-      "dir": "/home/bejeque/alu0101317038/paravit_runs/vitb36_1024_s43/ckpt"
+      "dir": "<abs>/ckpt"
     },
     "output": {
       "env": "verode"
     }
   },
   "env": {
-    "host": "verode21",
+    "host": "verode",
     "python": "3.12.13",
     "torch": "2.7.1+cu118",
     "timm": "1.0.26",
@@ -65,5 +65,5 @@
     ]
   },
   "epochs": 15,
-  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model vit_base_patch16_224.augreg2_in21k_ft_in1k --seed 43 --precision amp --set data.num_workers=24 --set checkpoint.dir=/home/bejeque/alu0101317038/paravit_runs/vitb36_1024_s43/ckpt --set data.image_size=1024 --set model.img_size=1024 --trace simple --fn energy"
+  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model vit_base_patch16_224.augreg2_in21k_ft_in1k --seed 43 --precision amp --set data.num_workers=24 --set checkpoint.dir=<abs>/ckpt --set data.image_size=1024 --set model.img_size=1024 --trace simple --fn energy"
 }
