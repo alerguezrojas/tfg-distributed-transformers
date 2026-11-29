@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 06:42 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 07:02 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13308 v100q1024 RUNNING 12:03:39 verode21
+13308 v100q1024 RUNNING 12:23:42 verode21
 ```
 ## queue_1024_28112026.out
 ```
@@ -17,14 +17,15 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 vitb36_1024_s43 tta1:   QWK (cuadrático)  : 0.8439
 vitb36_1024_s43 tta8:   QWK (cuadrático)  : 0.8582
 === vitb36_1024_s44 (configs/train_panda_36.yaml, semilla 44, --set data.image_size=1024 --set model.img_size=1024) 29/11 01:10
+vitb36_1024_s44 tta1:   QWK (cuadrático)  : 0.8411
 ```
 ## Último entrenamiento
-`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/epoch_metrics_29112026_011107.csv` (modificado: 29/11 06:21)
+`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/epoch_metrics_29112026_011107.csv` (modificado: 29/11 06:43)
 ```
 época, s/época, QWK val
-12, 1170.06, 0.841747
 13, 1167.8, 0.841093
 14, 1170.1, 0.840212
+15, 1168.58, 0.842145
 ```
 ## QWK de test por run (eval normal y TTA x8)
 ```
@@ -58,6 +59,8 @@ vitb36_1024_s42    eval_test.out          0.8487
 vitb36_1024_s42    eval_test_tta8.out     0.8643
 vitb36_1024_s43    eval_test.out          0.8439
 vitb36_1024_s43    eval_test_tta8.out     0.8582
+vitb36_1024_s44    eval_test.out          0.8411
+vitb36_1024_s44    eval_test_tta8.out     
 vitb36_s42         eval_test.out          0.8409
 vitb36_s42         eval_test_tta8.out     0.8508
 vitb36_s43         eval_test.out          0.8506
