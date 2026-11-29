@@ -502,6 +502,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Mosaicos y `splits.csv` del dataset completo y línea base a 512 px (QWK 0,781 en test).
   - [x] `groups.npz` con `data_provider` (vista *Subgroups*) y pérdida ordinal (sin mejora clara con 3 semillas).
   - [x] Aumentos de color y entrenamiento por hospital (generalización entre centros).
+  - [x] Cabeza auxiliar de Gleason opt-in (`data.aux_gleason`, `training.aux_weight`; sin resultados).
+  - [ ] Entrenar `train_panda_36_gleason.yaml` y compararlo con `train_panda_36.yaml` (3 semillas).
   - [x] Tres semillas de base y ordinal; ordinal y color entrenando en un solo hospital.
   - [x] Herramienta de comparación estadística de grupos de runs (`paravit compare-preds`, `docs/guia_de_uso.md`): media ± std, conjunto y *bootstrap* emparejado desde `test_preds.npz`.
   - [x] Selección de conjuntos en validación (`paravit select-ensemble`, `docs/guia_de_uso.md`): `per-group` y `greedy`, una sola evaluación en test.

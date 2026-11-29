@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- PANDA, cabeza auxiliar de Gleason opt-in (`data.aux_gleason: true`, `training.aux_weight`, 0,5 por
+  defecto): el Dataset añade al objetivo el patrón primario y el secundario (4 clases cada uno), el
+  modelo tiene 6 + 8 salidas y la `Task` suma `aux_weight` x la CE de cada patrón a la pérdida ISUP
+  (`AuxHeadsLoss`). Probabilidades, métricas, umbral, predicciones guardadas, `eval` y `predict` solo ven
+  el ISUP; con la opción desactivada nada cambia. Config `configs/train_panda_36_gleason.yaml`.
+  Sin resultados todavía (`docs/datasets/panda.md`).
 - PANDA, tres semillas a 1024 px y conjunto de tres modelos (28-29/11/2026, V100): ViT-B con 36
   tiles a 1024 px da 0,857 ± 0,008 con TTA (+0,005 frente a 768 px, no significativo; AUC +0,008,
   sí); SwinV2-T a 1024 px, 0,855. El conjunto elegido en validación ViT-B 768 + ViT-B 1024 + Swin-T

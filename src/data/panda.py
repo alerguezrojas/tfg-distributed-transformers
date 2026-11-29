@@ -17,6 +17,11 @@ centres; Tellez et al. 2019) and ``data.providers`` (``{split: [centres]}`` with
 ``train``/``val``/``test``: keeps only those centres of the existing partition, for the
 cross-centre generalisation experiment; a split without key uses every centre).
 
+``data.aux_gleason`` (bool, default false) adds the auxiliary Gleason heads: the sample's
+target becomes ``[ISUP one-hot (6) | primary pattern (4) | secondary pattern (4)]`` and the
+model gets 8 extra outputs, whose loss the task weights with ``training.aux_weight``
+(see :func:`encode_gleason`; the prediction is still the ISUP part only).
+
 ``train.csv`` carries no patient id, so the split is per biopsy (see
 :func:`make_splits`). The reader exposes each sample's ``data_provider`` (the
 centre) as ``PandaDataset.data_provider`` / :meth:`PandaDataset.groups`: the hook for
@@ -26,6 +31,7 @@ Details and licence: docs/datasets/panda.md.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import numpy as np
@@ -46,6 +52,11 @@ DEFAULT_MOSAIC_DIR = "mosaics_l1_16x256"
 MOSAIC_EXT = ".jpg"
 DEFAULT_IMAGE_SIZE = 512
 PROVIDERS = ("karolinska", "radboud")
+#: Gleason patterns an auxiliary head tells apart: 0 = no cancer, then patterns 3, 4, 5.
+GLEASON_PATTERNS = (0, 3, 4, 5)
+#: Classes of the primary and the secondary pattern heads (``data.aux_gleason``).
+AUX_GLEASON_SIZES = (len(GLEASON_PATTERNS), len(GLEASON_PATTERNS))
+_GLEASON_RE = re.compile(r"^\s*([345])\s*\+\s*([345])\s*$")
 
 _IMAGENET_MEAN, _IMAGENET_STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
 
@@ -83,16 +94,37 @@ def _split_key(seed: int, image_id: str) -> str:
     return hashlib.sha256(f"{seed}:{image_id}".encode()).hexdigest()
 
 
+def encode_gleason(score: str) -> tuple[int, int]:
+    """``gleason_score`` of ``train.csv`` → (primary, secondary) codes in ``GLEASON_PATTERNS``.
+
+    "3+4" → (1, 2); "0+0" and "negative" (no cancer; Radboud's spelling) → (0, 0). Patterns
+    1-2 do not occur in PANDA (the 11 values of the file are 0+0, negative and the 3/4/5
+    combinations); anything else is a ValueError instead of a silently wrong label.
+    """
+    text = str(score).strip().lower()
+    if text in ("0+0", "negative"):
+        return 0, 0
+    found = _GLEASON_RE.match(text)
+    if found is None:
+        raise ValueError(f"unknown gleason_score {score!r}; expected 'a+b' with a, b in "
+                         f"3-5, '0+0' or 'negative'")
+    return (GLEASON_PATTERNS.index(int(found.group(1))),
+            GLEASON_PATTERNS.index(int(found.group(2))))
+
+
 # ── Dataset ───────────────────────────────────────────────────────────────────
 
 class PandaDataset(Dataset):
     """One split of PANDA: the mosaic of each biopsy, resized to ``image_size``,
-    with a one-hot ISUP target (6,)."""
+    with a one-hot ISUP target (6,). With ``aux_gleason`` the target is extended with the
+    one-hot primary and secondary Gleason patterns (14,); ``self.targets`` stays the ISUP part
+    (what the inspection tools read) and ``self.aux_targets`` holds the (N, 8) rest."""
 
     def __init__(self, root: str | Path, split: str = "train", transform=None,
                  image_size: int = DEFAULT_IMAGE_SIZE, mosaics: str | Path | None = None,
                  splits: str | Path | None = None,
-                 providers: list[str] | tuple[str, ...] | None = None):
+                 providers: list[str] | tuple[str, ...] | None = None,
+                 aux_gleason: bool = False):
         if split not in SPLITS:
             raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
         root = Path(root).expanduser()
@@ -113,6 +145,13 @@ class PandaDataset(Dataset):
         self.data_provider: list[str] = meta["data_provider"].tolist()
         grades = torch.as_tensor(meta["isup_grade"].to_numpy().copy(), dtype=torch.long)
         self.targets = torch.nn.functional.one_hot(grades, len(CLASSES)).float()
+        self.aux_targets: torch.Tensor | None = None
+        if aux_gleason:
+            codes = torch.as_tensor([encode_gleason(g) for g in meta["gleason_score"]],
+                                    dtype=torch.long).reshape(-1, 2)
+            self.aux_targets = torch.cat(
+                [torch.nn.functional.one_hot(codes[:, k], n).float()
+                 for k, n in enumerate(AUX_GLEASON_SIZES)], dim=1)
         self.image_size = image_size
         self.transform = transform
 
@@ -132,7 +171,9 @@ class PandaDataset(Dataset):
             image = self.transform(image)
         else:
             image = torch.from_numpy(image).permute(2, 0, 1)
-        return image, self.targets[idx]
+        if self.aux_targets is None:
+            return image, self.targets[idx]
+        return image, torch.cat([self.targets[idx], self.aux_targets[idx]])
 
 
 def read_mosaic(path: str | Path, image_size: int) -> np.ndarray:
@@ -195,6 +236,17 @@ def _color_jitter(data_cfg: dict) -> float:
     return float(value)
 
 
+def _aux_gleason(data_cfg: dict) -> bool:
+    value = data_cfg.get("aux_gleason", False)
+    if not isinstance(value, bool):
+        raise ValueError(f"data.aux_gleason must be true or false, got {value!r}")
+    return value
+
+
+def _aux_heads(data_cfg: dict) -> tuple[int, ...]:
+    return AUX_GLEASON_SIZES if _aux_gleason(data_cfg) else ()
+
+
 def _providers(data_cfg: dict, split: str) -> list[str] | None:
     """Centres to keep in ``split`` (``data.providers``), or None for all of them."""
     cfg = data_cfg.get("providers")
@@ -227,7 +279,8 @@ def _build(data_cfg: dict, split: str, transform) -> PandaDataset:
     return PandaDataset(data_cfg["root"], split, transform,
                         image_size=int(data_cfg.get("image_size", DEFAULT_IMAGE_SIZE)),
                         mosaics=data_cfg.get("mosaics"), splits=data_cfg.get("splits"),
-                        providers=_providers(data_cfg, split))
+                        providers=_providers(data_cfg, split),
+                        aux_gleason=_aux_gleason(data_cfg))
 
 
 def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, int]:
@@ -254,4 +307,5 @@ PANDA = register_dataset(DatasetSpec(
     class_counts=class_counts,
     ordinal=True,
     image_reader=_image_reader,
+    aux_heads=_aux_heads,
 ))

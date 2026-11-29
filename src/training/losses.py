@@ -107,6 +107,39 @@ class CrossEntropyEMDLoss(nn.Module):
                 + self.emd_weight * squared_emd(logits, targets).mean())
 
 
+class AuxHeadsLoss(nn.Module):
+    """Main loss + ``weight`` x the cross-entropy of each auxiliary softmax head.
+
+    The logits/targets are ``[main | head 1 | head 2 ...]`` (``sizes`` gives the width of
+    each head); ``base`` sees only the main columns. Soft targets (mixup) are fine. It
+    keeps ``reduction`` ('mean' | 'none') in sync with ``base`` so OUSM can wrap it.
+    """
+
+    def __init__(self, base: nn.Module, sizes: tuple[int, ...], weight: float = 0.5):
+        super().__init__()
+        self.base = base
+        self.sizes = tuple(sizes)
+        self.weight = float(weight)
+
+    @property
+    def reduction(self) -> str:
+        return self.base.reduction
+
+    @reduction.setter
+    def reduction(self, value: str) -> None:
+        self.base.reduction = value
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        start = logits.shape[1] - sum(self.sizes)
+        loss = self.base(logits[:, :start], targets[:, :start])
+        for size in self.sizes:
+            head = slice(start, start + size)
+            loss = loss + self.weight * F.cross_entropy(
+                logits[:, head], targets[:, head], reduction=self.reduction)
+            start += size
+        return loss
+
+
 class OUSMLoss(nn.Module):
     """Online Uncertainty Sample Mining: the batch loss without its ``k`` worst samples.
 
