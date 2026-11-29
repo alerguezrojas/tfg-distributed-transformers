@@ -110,3 +110,22 @@ python scripts/backfill_run_manifests.py --events-from /otra/copia/logs   # con 
 Por cada `train_*.log` sin manifiesto lo genera de sus eventos (completo) o, si no los hay, de la
 línea `Configuración:` y de la carpeta, más la tarea y las clases de la ficha del dataset si está
 registrado. `--force` sobrescribe y `--dry-run` solo cuenta.
+
+### Clave `spec` del evento `architecture`
+
+Descripción formal de la red, leída de los módulos instanciados (`src/models/arch_spec.py`), que
+la web dibuja como la figura del artículo de su familia. Se emite junto con el resto del evento,
+una vez, sin ningún *forward* propio (usa las formas que el monitor midió en el batch capturado).
+Si construirla falla, el evento sale sin `spec` y la web cae a la tabla de `nodes`.
+
+- `version`, `family` (`vit`, `swin`, `swinv2`, `convnext`, `resnet`, `efficientnet`, `other`),
+  `model`, `reference`, `img_size`, `in_chans`, `params`, `measured` (si hay formas de salida).
+- `nodes`: el flujo principal; cada uno con `key`, `kind`, `title`, `lines`, `shape` (`{h, w, c}`
+  o `{n, c}`), `params`, `repeat` (la pila "× L"), `ids` (los ids de módulo del evento
+  `architecture` que agrupa, para colorear con las métricas), `cells` (un id por bloque de la
+  pila) y `meta` (cifras propias de la familia: cabezas, ventana, desplazamientos, kernel…).
+- `detail`: el bloque, como columnas de operaciones (`op`, `label`, `sub`, `ids`) y conexiones
+  residuales `skips` (`[origen, destino]`, con -1 para la entrada del bloque).
+- `table`: filas `{stage, operator, shape, blocks, params, ids}` de la tabla por etapas.
+- `extra`: resumen de la familia (profundidad, cabezas, anchuras, expansión…). Para una familia
+  desconocida, `nodes` va vacío, `detail` es `null` y `table` lista los módulos de primer nivel.

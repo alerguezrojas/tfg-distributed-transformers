@@ -7,7 +7,9 @@ Feeds the live architecture diagram of the web (Inspector → "Architecture"). T
   (the same layer groups as the ``layers`` events: ``backbone.blocks.3``…) with their kind
   (embed, block, stage, norm, head, token), class, parameters, output shape and their *parts*
   (a ViT block's ``attn`` and ``mlp``, a Swin stage's ``downsample`` and blocks, a ResNet
-  block's convolutions).
+  block's convolutions), and ``spec``: the formal description of the network (patch size, depth,
+  heads, channels per stage, kernels… read from the modules, shapes from the first batch;
+  ``src/models/arch_spec.py``) that the web draws as the figure of the original paper.
 * ``activations`` — every ``log_every`` batches, for one training batch: per node and part
   the RMS of the output, the RMS of the gradient that reaches it in the backward pass, and
   for blocks whose input and output have the same shape, the relative update
@@ -128,8 +130,12 @@ def _family(core: nn.Module, kinds: dict[str, str]) -> str:
     return "other"
 
 
-def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None) -> dict:
-    """The ``architecture`` event body for ``model`` (DDP/pipeline wrappers unwrapped)."""
+def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None,
+             spec: bool = False) -> dict:
+    """The ``architecture`` event body for ``model`` (DDP/pipeline wrappers unwrapped). With
+    ``spec`` it adds the formal specification (``src/models/arch_spec.py``) built from the module
+    configuration and the already measured ``shapes``: no forward pass is run. If building it
+    fails the body goes without it (the web falls back to the table of nodes)."""
     core = core_classifier(model)
     names: list[str] = []
     for pname, p in core.named_parameters():
@@ -158,9 +164,17 @@ def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None) -> di
         if attn is not None:
             node["heads"] = int(attn.num_heads)
         nodes.append(node)
-    return {"family": _family(core, kinds), "model": getattr(core, "model_name", None),
+    body = {"family": _family(core, kinds), "model": getattr(core, "model_name", None),
             "img_size": getattr(core, "img_size", None),
             "in_chans": getattr(core, "in_chans", None), "nodes": nodes}
+    if spec:
+        try:
+            from src.models.arch_spec import arch_spec
+            body["spec"] = arch_spec(core, body["img_size"], shapes=shapes or {},
+                                     in_chans=body["in_chans"])
+        except Exception as exc:  # noqa: BLE001 — never lose the event over the figure
+            warnings.warn(f"architecture spec skipped ({exc!r})", RuntimeWarning, stacklevel=2)
+    return body
 
 
 def _param(core: nn.Module, name: str):
@@ -471,7 +485,8 @@ class ArchitectureMonitor(TrainingListener):
     @torch.no_grad()
     def _emit(self, epoch: int, batch_idx: int) -> None:
         if not self._described:
-            self._sink.emit("architecture", **describe(self._trainer.model, self._shapes))
+            self._sink.emit("architecture", **describe(self._trainer.model, self._shapes,
+                                                       spec=True))
             self._described = True
         # Unscale only when that backward really went through the Trainer's GradScaler: the
         # loops of --trace deep and of the heterogeneous trainer do not scale the loss.

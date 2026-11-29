@@ -6,6 +6,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Diagrama formal de arquitectura (29/11/2026): `src/models/arch_spec.py` extrae del modelo real
+  (ViT/DeiT/BEiT, Swin y SwinV2, ConvNeXt, ResNet, EfficientNet) su descripción con los números
+  instanciados y las formas de salida medidas, y `src/web/arch_figure.py` la dibuja en SVG como
+  la figura del artículo de cada familia (Dosovitskiy 2021, Liu 2021 y 2022, He 2016, Tan y Le 2019),
+  con el detalle del bloque y, en modo en vivo, color por métrica y una franja de celdas por
+  bloque. El evento `architecture` lleva la clave `spec` (sin *forward* propio). La vista
+  Architecture del Inspector sustituye la "serpiente" de cajas por la figura y la tabla por etapas;
+  los runs antiguos muestran la tabla genérica. Nuevo comando `paravit arch`
+  y catálogo de figuras en `docs/modelos/figuras/`.
 - Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
   `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
   canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el

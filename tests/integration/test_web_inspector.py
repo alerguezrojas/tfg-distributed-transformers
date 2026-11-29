@@ -245,6 +245,25 @@ def test_architecture_view_renders_every_metric(web_root, metric):
     assert not at.exception
 
 
+def test_architecture_view_draws_the_formal_figure_and_the_stage_table(web_root):
+    make_inspector_run(web_root, architecture=True)
+    at = _open("Architecture")
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Vision Transformer" in c.value for c in at.caption)
+    assert not any("no formal specification" in i.value for i in at.info)
+    stages = [d.value for d in at.dataframe if "Operator" in d.value.columns]
+    assert stages and "Transformer encoder" in set(stages[0]["Stage"])
+
+
+def test_architecture_view_of_an_older_run_falls_back_to_the_node_table(web_root):
+    make_inspector_run(web_root, architecture=True, with_spec=False)
+    at = _open("Architecture")
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("no formal specification" in i.value for i in at.info)
+    tables = [d.value for d in at.dataframe if "Module" in d.value.columns]
+    assert tables and "blocks.0" in set(tables[0]["Module"])
+
+
 def test_architecture_view_without_events_explains_how(web_root):
     make_inspector_run(web_root)
     at = _open("Architecture")

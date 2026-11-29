@@ -137,3 +137,25 @@ supervisado en PANDA):
    (sensibilidad, especificidad y AUC, con `eval --save-predictions`).
 4. **Sonda lineal y ajuste fino** de cada modelo, a igual resolución y número de épocas.
 5. Anotar la **licencia** y el origen de los pesos junto a cada resultado.
+
+## Arquitectura de cada modelo
+
+`paravit arch --model <nombre>` (o la vista Inspector → Architecture) dibuja la red con la figura
+formal de su familia y los números leídos del modelo real (ver
+[`docs/inspeccion.md`](../inspeccion.md)). Figuras de los modelos que usa el proyecto (SVG,
+generadas con `paravit arch --img-size 224`, 256 para SwinV2, y 1000 clases):
+
+- [ViT-Ti/16](figuras/vit_tiny_patch16_224.svg): 12 bloques de dimensión 192 y 3 cabezas.
+- [ViT-S/16](figuras/vit_small_patch16_224.svg): 12 bloques de dimensión 384 y 6 cabezas.
+- [ViT-B/16](figuras/vit_base_patch16_224.svg): 12 bloques de dimensión 768 y 12 cabezas.
+- [Swin-T](figuras/swin_tiny_patch4_window7_224.svg): cuatro etapas (2, 2, 6, 2 bloques) con
+  ventana de 7 y bloques W-MSA y SW-MSA alternos.
+- [SwinV2-T](figuras/swinv2_tiny_window8_256.svg): como Swin-T a 256 px, con ventana de 8,
+  atención de coseno escalada y normalización posterior.
+- [ConvNeXt-T](figuras/convnext_tiny.svg): stem de 4×4 y cuatro etapas (3, 3, 9, 3 bloques) con
+  convolución en profundidad de 7×7.
+- [ResNet-50](figuras/resnet50.svg): etapas conv2_x a conv5_x (3, 4, 6, 3 bloques Bottleneck).
+- [EfficientNet-B0](figuras/efficientnet_b0.svg): tabla de nueve etapas de MBConv como en la
+  Tabla 1 de Tan y Le (2019).
+
+Para regenerarlas: `paravit arch --model <nombre> --img-size 224 --out docs/modelos/figuras/<nombre>.svg`.

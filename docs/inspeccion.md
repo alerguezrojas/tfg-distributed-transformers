@@ -71,7 +71,7 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
-| `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}` | Una vez, tras el primer batch capturado, si `monitor.architecture` |
+| `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}`; `spec`: descripción formal de la red (ver `docs/eventos.md`) | Una vez, tras el primer batch capturado, si `monitor.architecture` |
 | `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update, eff_rank, eff_rank_frac}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma; `eff_rank` y `eff_rank_frac` solo en bloques y etapas), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
 | `alert` | `level` (`"warning"` o `"critical"`), `code`, `message` (inglés), `epoch`, `batch`, `value`, `threshold`, `group` (ver [Alertas](#alertas)) | Cuando una regla salta por primera vez, o de nuevo tras dejar de cumplirse |
 
@@ -125,13 +125,33 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 
 ### Arquitectura en vivo (`src/training/architecture_monitor.py`)
 
-La vista **Inspector → Architecture** dibuja el modelo como una cadena de nodos (los mismos grupos
-que `layers`: embedding, bloques o etapas, norma final y cabeza) con sus partes (la atención y el
-MLP de un bloque ViT, los bloques de una etapa Swin, las convoluciones de un bloque ResNet) y los
-colorea con la métrica elegida en la muestra elegida (por defecto, la última). Debajo, la misma
-métrica a lo largo del entrenamiento, la entropía de cada cabeza de atención y una lectura
-automática (gradiente que se desvanece, bloques que apenas cambian su entrada, colapso de la
-atención, colapso de rango, ratio de actualización fuera de rango).
+La vista **Inspector → Architecture** dibuja la red con la **figura formal de su familia**, la
+que usa el artículo original, con los números reales del modelo (nada está escrito a mano por
+modelo: salen de los módulos instanciados y de las formas medidas con un *forward* de una imagen
+de ceros en CPU, o con las que el monitor ya midió en el batch capturado). Familias con figura:
+
+| Familia | Figura | Referencia |
+|---|---|---|
+| ViT, DeiT, BEiT | parches, proyección lineal, token de clase y posición, "Transformer Encoder × L", cabeza, y el bloque del encoder (Norm, MHA, suma, Norm, MLP, suma) con sus conexiones residuales | Dosovitskiy et al. (2021), Fig. 1 |
+| Swin, Swin V2 | Patch Partition, etapas con Patch Merging y "Swin Block × n", resolución y canales bajo cada etapa, y dos bloques consecutivos W-MSA y SW-MSA | Liu et al. (2021), Fig. 3; Liu et al. (2022, Swin V2) |
+| ConvNeXt | stem, etapas con su reducción, y el bloque (convolución en profundidad, LayerNorm, 1×1 de expansión, GELU, 1×1, layer scale, suma) | Liu et al. (2022) |
+| ResNet | etapas conv2_x a conv5_x, tabla por etapas y el bloque residual (Basic o Bottleneck) con su atajo | He et al. (2016), Tabla 1 |
+| EfficientNet | tabla por etapas (operador, resolución, canales, capas) y el bloque MBConv | Tan y Le (2019), Tabla 1 |
+
+Una familia que no se reconoce **no se dibuja**: solo se lista la tabla de sus módulos de primer
+nivel. Debajo de la figura va la tabla por etapas (etapa, operador, forma de salida medida, bloques
+y parámetros). El selector de métrica y el deslizador de muestra colorean etapas y bloques con una
+escala viridis y su leyenda; en una pila "× L" aparece una franja de L celdas, una por bloque, para
+ver el valor de cada uno sin perder la forma formal (en ViT, las cajas de atención y MLP del
+detalle toman la media de sus partes). Debajo, la misma métrica a lo largo del entrenamiento, la
+entropía de cada cabeza de atención y una lectura automática (gradiente que se desvanece, bloques
+que apenas cambian su entrada, colapso de la atención, colapso de rango, ratio de actualización
+fuera de rango). Los runs anteriores a esta vista no traen `spec`: se avisa y se muestra la tabla
+genérica de `nodes`.
+
+Fuera de un entrenamiento, `paravit arch --model <nombre timm> [--img-size N] [--out fig.svg]`
+imprime la tabla por etapas y guarda la figura (sin pesos ni GPU). El catálogo de los modelos del
+proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
 
 - **Qué mide**, sobre las dos primeras imágenes del batch capturado: el RMS de la salida de cada
   nodo y parte, el RMS del gradiente que le llega en el *backward* (dividido por la escala de
