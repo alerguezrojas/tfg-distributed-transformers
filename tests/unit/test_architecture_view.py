@@ -42,7 +42,8 @@ def test_spec_of_accepts_only_a_well_formed_spec():
     assert spec_of({**ARCH, "spec": spec}) is spec
     assert spec_of(ARCH) is None                                 # run of an older version
     assert spec_of({"spec": {"family": "vit"}}) is None          # no table
-    assert spec_of({"spec": "damaged"}) is None and spec_of(None) is None
+    assert spec_of({"spec": "damaged"}) is None
+    assert spec_of(None) is None
 
 
 def test_stage_and_generic_tables():
@@ -52,8 +53,11 @@ def test_stage_and_generic_tables():
                                  "Output shape": "5", "Blocks": "", "Parameters": "965"}]
     rows = generic_rows({"nodes": [*ARCH["nodes"][:2], {**ARCH["nodes"][2], "shape": [197, 192]}]})
     assert [r["Module"] for r in rows] == ["patch_embed", "blocks.0"]
-    assert rows[1]["Output shape"] == "197 × 192" and rows[0]["Output shape"] == "-"
-    assert generic_rows(None) == [] and fmt_params(9000) == "9.0 k" and fmt_params(2.5e6) == "2.50 M"
+    assert rows[1]["Output shape"] == "197 × 192"
+    assert rows[0]["Output shape"] == "-"
+    assert generic_rows(None) == []
+    assert fmt_params(9000) == "9.0 k"
+    assert fmt_params(2.5e6) == "2.50 M"
 
 
 def test_values_by_source():
@@ -139,4 +143,6 @@ def test_malformed_events_never_raise():
 
 def test_block_count_is_the_per_block_values_of_the_detail():
     spec = {"detail": {"columns": [{"ops": [{"ids": []}, {"ids": ["a.0", "a.1", "a.2"]}]}]}}
-    assert block_count(spec) == 3 and block_count({"detail": None}) == 0 and block_count({}) == 0
+    assert block_count(spec) == 3
+    assert block_count({"detail": None}) == 0
+    assert block_count({}) == 0

@@ -130,6 +130,46 @@ def _family(core: nn.Module, kinds: dict[str, str]) -> str:
     return "other"
 
 
+def _group_names(core: nn.Module) -> list[str]:
+    """Layer groups of the trainable parameters, in model order."""
+    names: list[str] = []
+    for pname, p in core.named_parameters():
+        g = layer_group(pname)
+        if p.requires_grad and g not in names:
+            names.append(g)
+    return names
+
+
+def _token_node(core: nn.Module, name: str) -> dict:
+    """A bare parameter (class token, position embedding) as a node."""
+    obj = dict(core.named_parameters()).get(name + ".weight") or _param(core, name)
+    return {"id": name, "kind": "token", "cls": "Parameter",
+            "params": _n_params(obj) if obj is not None else 0, "parts": []}
+
+
+def _module_node(module: nn.Module, name: str, kind: str, shapes: dict) -> dict:
+    node = {"id": name, "kind": kind, "cls": type(module).__name__,
+            "params": _n_params(module), "shape": shapes.get(name),
+            "parts": [{"id": f"{name}.{pn}", "label": pn, "cls": type(pm).__name__,
+                       "params": _n_params(pm), "shape": shapes.get(f"{name}.{pn}")}
+                      for pn, pm in node_parts(module)]}
+    attn = next((m for m in module.modules() if _is_vit_attention(m)), None)
+    if attn is not None:
+        node["heads"] = int(attn.num_heads)
+    return node
+
+
+def _formal_spec(core: nn.Module, body: dict, shapes: dict) -> dict | None:
+    """The formal specification, or None (with a warning) if it cannot be built: the event must
+    never be lost over the figure."""
+    try:
+        from src.models.arch_spec import arch_spec
+        return arch_spec(core, body["img_size"], shapes=shapes, in_chans=body["in_chans"])
+    except Exception as exc:  # noqa: BLE001
+        warnings.warn(f"architecture spec skipped ({exc!r})", RuntimeWarning, stacklevel=3)
+        return None
+
+
 def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None,
              spec: bool = False) -> dict:
     """The ``architecture`` event body for ``model`` (DDP/pipeline wrappers unwrapped). With
@@ -137,11 +177,7 @@ def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None,
     configuration and the already measured ``shapes``: no forward pass is run. If building it
     fails the body goes without it (the web falls back to the table of nodes)."""
     core = core_classifier(model)
-    names: list[str] = []
-    for pname, p in core.named_parameters():
-        g = layer_group(pname)
-        if p.requires_grad and g not in names:
-            names.append(g)
+    names = _group_names(core)
     kinds = classify(names, core)
     shapes = shapes or {}
     nodes = []
@@ -150,30 +186,16 @@ def describe(model: nn.Module, shapes: dict[str, list[int]] | None = None,
             module = core.get_submodule(name)
         except AttributeError:
             module = None
-        if not isinstance(module, nn.Module):
-            obj = dict(core.named_parameters()).get(name + ".weight") or _param(core, name)
-            nodes.append({"id": name, "kind": "token", "cls": "Parameter",
-                          "params": _n_params(obj) if obj is not None else 0, "parts": []})
-            continue
-        node = {"id": name, "kind": kinds[name], "cls": type(module).__name__,
-                "params": _n_params(module), "shape": shapes.get(name),
-                "parts": [{"id": f"{name}.{pn}", "label": pn, "cls": type(pm).__name__,
-                           "params": _n_params(pm), "shape": shapes.get(f"{name}.{pn}")}
-                          for pn, pm in node_parts(module)]}
-        attn = next((m for m in module.modules() if _is_vit_attention(m)), None)
-        if attn is not None:
-            node["heads"] = int(attn.num_heads)
-        nodes.append(node)
+        if isinstance(module, nn.Module):
+            nodes.append(_module_node(module, name, kinds[name], shapes))
+        else:
+            nodes.append(_token_node(core, name))
     body = {"family": _family(core, kinds), "model": getattr(core, "model_name", None),
             "img_size": getattr(core, "img_size", None),
             "in_chans": getattr(core, "in_chans", None), "nodes": nodes}
-    if spec:
-        try:
-            from src.models.arch_spec import arch_spec
-            body["spec"] = arch_spec(core, body["img_size"], shapes=shapes or {},
-                                     in_chans=body["in_chans"])
-        except Exception as exc:  # noqa: BLE001 — never lose the event over the figure
-            warnings.warn(f"architecture spec skipped ({exc!r})", RuntimeWarning, stacklevel=2)
+    formal = _formal_spec(core, body, shapes) if spec else None
+    if formal is not None:
+        body["spec"] = formal
     return body
 
 

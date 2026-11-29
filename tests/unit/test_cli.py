@@ -316,5 +316,6 @@ def test_arch_command_prints_the_stage_table_and_saves_the_figure(tmp_path):
     res = CliRunner().invoke(app, ["arch", "--model", "resnet18", "--img-size", "64",
                                    "--out", str(out)])
     assert res.exit_code == 0, res.output
-    assert "conv5_x" in res.output and "BasicBlock" in res.output
+    assert "conv5_x" in res.output
+    assert "BasicBlock" in res.output
     assert ET.parse(out).getroot().tag.endswith("svg")

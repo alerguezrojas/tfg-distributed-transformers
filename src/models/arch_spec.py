@@ -22,6 +22,7 @@ import torch
 import torch.nn as nn
 
 SPEC_VERSION = 1
+_POOL = "global average pooling"
 
 #: Reference of the original paper of each family (docs/inspeccion.md).
 REFERENCES = {
@@ -158,11 +159,37 @@ def _conv_label(c: nn.Conv2d, ch: bool = True) -> str:
 
 def _node(key, kind, title, lines, ctx, module=None, rel="", shape=None, ids=None, repeat=None,
           cells=None, **meta) -> dict:
+    if ids is None:
+        ids = ctx.ids(module, rel) if module is not None else []
+    params = n_params(module) if module is not None else 0
     return {"key": key, "kind": kind, "title": title, "lines": [x for x in lines if x],
-            "shape": shape, "params": n_params(module) if module is not None else 0,
-            "repeat": repeat, "ids": ids if ids is not None else
-            (ctx.ids(module, rel) if module is not None else []),
+            "shape": shape, "params": params, "repeat": repeat, "ids": ids,
             "cells": cells or [], "meta": meta}
+
+
+def _input_node(ctx: _Ctx) -> dict:
+    shape = {"c": ctx.in_chans, "h": ctx.img_size, "w": ctx.img_size}
+    return _node("input", "input", "Image", [], ctx, shape=shape)
+
+
+def _final_norm(ctx: _Ctx) -> list[dict]:
+    """The backbone's final normalisation as a node (empty list when it is an identity)."""
+    norm = getattr(ctx.backbone, "norm", None)
+    if _is_identity(norm):
+        return []
+    return [_node("norm", "norm", "Final norm", [_cls(norm)], ctx, norm, "norm")]
+
+
+def _head_row(head: dict) -> dict:
+    operator = head["lines"][-1] if head["lines"] else "-"
+    return _row("Head", operator, head["shape"], None, head["params"], head["ids"])
+
+
+def _mlp_info(blk: nn.Module) -> tuple[int, str]:
+    """Hidden width and activation class of a block's MLP."""
+    hidden = _dims(_first_weighted(blk.mlp))[1]
+    act = _cls(blk.mlp.act) if hasattr(blk.mlp, "act") else ""
+    return hidden, act
 
 
 def _row(stage, operator, shape, blocks, params, ids) -> dict:
@@ -226,18 +253,8 @@ def _block_ops(blk: nn.Module, pre: bool, attn_label: str, attn_sub: str, ids_at
     return ops, skips
 
 
-def _vit(ctx: _Ctx) -> dict:
-    b, pre = ctx.backbone, ctx.prefix
-    pe = b.patch_embed
-    proj = pe.proj
-    patch, dim = _pair(proj.kernel_size), proj.out_channels
-    grid = getattr(pe, "grid_size", None)
-    blocks = list(b.blocks)
-    depth, blk = len(blocks), blocks[0]
-    heads = int(blk.attn.num_heads)
-    hidden = _dims(_first_weighted(blk.mlp))[1]
-    act = _cls(getattr(blk.mlp, "act", None)) if hasattr(blk.mlp, "act") else ""
-    prefix_tokens = int(getattr(b, "num_prefix_tokens", 0) or 0)
+def _vit_tokens(b: nn.Module) -> tuple[list[str], str | None]:
+    """Special tokens and the position encoding of a ViT, from the attributes it has."""
     special = []
     if getattr(b, "cls_token", None) is not None:
         special.append("class token")
@@ -246,141 +263,169 @@ def _vit(ctx: _Ctx) -> dict:
     n_reg = int(getattr(b, "num_reg_tokens", 0) or 0)
     if n_reg:
         special.append(f"{n_reg} register tokens")
-    pos = ("learned position embedding" if getattr(b, "pos_embed", None) is not None
-           else "rotary position embedding" if getattr(b, "rope", None) is not None else None)
-    postnorm = "Post" in _cls(blk)
+    pos = None
+    if getattr(b, "rope", None) is not None:
+        pos = "rotary position embedding"
+    if getattr(b, "pos_embed", None) is not None:
+        pos = "learned position embedding"
+    return special, pos
+
+
+def _vit_detail(blk: nn.Module, block_ids: list[str], dim: int, heads: int, hidden: int,
+                act: str, postnorm: bool) -> dict:
+    ops, skips = _block_ops(blk, not postnorm, "Multi-Head Attention",
+                            f"{heads} heads, d_h = {dim // heads}", [f"{i}.attn" for i in block_ids],
+                            [f"{i}.mlp" for i in block_ids], act, (dim, hidden), dim)
     scale = not _is_identity(getattr(blk, "ls1", None)) or getattr(blk, "gamma_1", None) is not None
+    for op in ops:
+        if scale and op["op"] in ("attn", "mlp"):
+            op["sub"] += ", layer scale"
+    return {"title": "Encoder block", "columns": [{"title": "", "ops": ops, "skips": skips}]}
+
+
+def _vit_tokens_count(enc_shape: dict | None, n_patches: int | None, prefix: int) -> int | None:
+    if enc_shape:
+        return enc_shape["n"]
+    return n_patches + prefix if n_patches else None
+
+
+def _vit(ctx: _Ctx) -> dict:
+    b, pre = ctx.backbone, ctx.prefix
+    pe = b.patch_embed
+    patch, dim = _pair(pe.proj.kernel_size), pe.proj.out_channels
+    grid = getattr(pe, "grid_size", None)
+    depth, blk = len(b.blocks), b.blocks[0]
+    heads = int(blk.attn.num_heads)
+    hidden, act = _mlp_info(blk)
+    prefix_tokens = int(getattr(b, "num_prefix_tokens", 0) or 0)
+    special, pos = _vit_tokens(b)
+    postnorm = "Post" in _cls(blk)
     block_ids = [f"{pre}blocks.{i}" for i in range(depth)]
     n_patches = int(grid[0] * grid[1]) if grid else None
-    in_shape = {"c": ctx.in_chans, "h": ctx.img_size, "w": ctx.img_size}
     enc_shape = ctx.shape(f"blocks.{depth - 1}", "nc")
-    nodes = [
-        _node("input", "input", "Image", [], ctx, shape=in_shape),
-        _node("patches", "embed", "Linear projection of flattened patches",
-              [f"patch {patch}×{patch}, D = {dim}",
-               f"{n_patches} patches" if n_patches else None],
-              ctx, pe, "patch_embed", ctx.shape("patch_embed", "nc"), patch=patch, dim=dim,
-              n_patches=n_patches),
-        _node("tokens", "tokens", "Tokens and position", [", ".join(special) or None, pos], ctx,
-              ids=[g for g in (f"{pre}cls_token", f"{pre}pos_embed")
-                   if getattr(b, g.removeprefix(pre), None) is not None],
-              special=special, pos=pos, prefix_tokens=prefix_tokens),
-        _node("encoder", "stack", "Transformer Encoder",
-              [f"{heads} heads, MLP {hidden}", ("post-norm" if postnorm else "pre-norm")],
-              ctx, b.blocks, "blocks", enc_shape, ids=block_ids, repeat=depth, cells=block_ids,
-              heads=heads, hidden=hidden, dim=dim),
-    ]
-    norm = getattr(b, "norm", None)
-    pool = getattr(b, "global_pool", "token")
-    pool_txt = {"token": "class token", "avg": "average of tokens"}.get(pool, str(pool))
-    if not _is_identity(norm):
-        nodes.append(_node("norm", "norm", "Final norm", [_cls(norm)], ctx, norm, "norm"))
+    token_ids = [g for g in (f"{pre}cls_token", f"{pre}pos_embed")
+                 if getattr(b, g.removeprefix(pre), None) is not None]
+    patches = _node("patches", "embed", "Linear projection of flattened patches",
+                    [f"patch {patch}×{patch}, D = {dim}",
+                     f"{n_patches} patches" if n_patches else None], ctx, pe, "patch_embed",
+                    ctx.shape("patch_embed", "nc"), patch=patch, dim=dim, n_patches=n_patches)
+    tokens = _node("tokens", "tokens", "Tokens and position", [", ".join(special) or None, pos],
+                   ctx, ids=token_ids, special=special, pos=pos, prefix_tokens=prefix_tokens)
+    encoder = _node("encoder", "stack", "Transformer Encoder",
+                    [f"{heads} heads, MLP {hidden}", "post-norm" if postnorm else "pre-norm"],
+                    ctx, b.blocks, "blocks", enc_shape, ids=block_ids, repeat=depth,
+                    cells=block_ids, heads=heads, hidden=hidden, dim=dim)
+    pool_txt = {"token": "class token", "avg": "average of tokens"}.get(
+        getattr(b, "global_pool", "token"), str(getattr(b, "global_pool", "token")))
     head, hmeta = _head(ctx, f"features: {pool_txt}")
-    nodes.append(head)
-    mlp_dims = (dim, hidden)
-    ops, skips = _block_ops(blk, not postnorm, "Multi-Head Attention", f"{heads} heads, "
-                            f"d_h = {dim // heads}", [f"{i}.attn" for i in block_ids],
-                            [f"{i}.mlp" for i in block_ids], act, mlp_dims, dim)
-    if scale:
-        for op in ops:
-            if op["op"] in ("attn", "mlp"):
-                op["sub"] += ", layer scale"
-    detail = {"title": "Encoder block", "columns": [{"title": "", "ops": ops, "skips": skips}]}
+    nodes = [_input_node(ctx), patches, tokens, encoder, *_final_norm(ctx), head]
+    tokens_shape = {"n": enc_shape["n"], "c": dim} if enc_shape else None
     rows = [
         _row("Patch embedding", f"Conv {patch}×{patch}, stride {patch}, {dim} channels",
-             nodes[1]["shape"], None, nodes[1]["params"], nodes[1]["ids"]),
+             patches["shape"], None, patches["params"], patches["ids"]),
         _row("Tokens", ", ".join(x for x in (", ".join(special), pos) if x) or "-",
-             {"n": enc_shape["n"], "c": dim} if enc_shape else None, None, 0, nodes[2]["ids"]),
+             tokens_shape, None, 0, tokens["ids"]),
         _row("Transformer encoder", f"{depth} × (MHA {heads} heads + MLP {hidden}, "
-             f"{'post' if postnorm else 'pre'}-norm)", enc_shape, depth, nodes[3]["params"],
+             f"{'post' if postnorm else 'pre'}-norm)", enc_shape, depth, encoder["params"],
              block_ids),
-        _row("Head", head["lines"][-1] if head["lines"] else "-", head["shape"], None, head["params"],
-             head["ids"]),
+        _head_row(head),
     ]
-    return {"nodes": nodes, "detail": detail, "table": rows,
-            "extra": {"patch": patch, "dim": dim, "depth": depth, "heads": heads,
-                      "mlp_hidden": hidden, "mlp_ratio": round(hidden / dim, 3),
-                      "norm": "post" if postnorm else "pre", "n_patches": n_patches,
-                      "prefix_tokens": prefix_tokens, "tokens": enc_shape["n"] if enc_shape
-                      else (n_patches + prefix_tokens if n_patches else None),
-                      "special_tokens": special, "position": pos, **hmeta}}
+    extra = {"patch": patch, "dim": dim, "depth": depth, "heads": heads, "mlp_hidden": hidden,
+             "mlp_ratio": round(hidden / dim, 3), "norm": "post" if postnorm else "pre",
+             "n_patches": n_patches, "prefix_tokens": prefix_tokens,
+             "tokens": _vit_tokens_count(enc_shape, n_patches, prefix_tokens),
+             "special_tokens": special, "position": pos, **hmeta}
+    return {"nodes": nodes, "detail": _vit_detail(blk, block_ids, dim, heads, hidden, act,
+                                                  postnorm), "table": rows, "extra": extra}
 
 
-def _swin(ctx: _Ctx, fam: str) -> dict:
-    b, pre = ctx.backbone, ctx.prefix
-    v2 = fam == "swinv2"
-    pe = b.patch_embed
-    patch, dim0 = _pair(pe.proj.kernel_size), pe.proj.out_channels
-    in_shape = {"c": ctx.in_chans, "h": ctx.img_size, "w": ctx.img_size}
-    emb_shape = ctx.shape("patch_embed", "nhwc")
-    nodes = [_node("input", "input", "Image", [], ctx, shape=in_shape),
-             _node("embed", "embed", "Patch Partition + Linear Embedding",
-                   [f"{patch}×{patch} patches, C = {dim0}"], ctx, pe, "patch_embed", emb_shape,
-                   patch=patch, dim=dim0)]
-    rows = [_row("Patch partition + linear embedding", f"Conv {patch}×{patch}, stride {patch}, "
-                 f"{dim0} channels", emb_shape, None, n_params(pe), nodes[1]["ids"])]
-    win = None
-    first_blocks = []
-    for i, stage in enumerate(b.layers):
-        blocks = list(stage.blocks)
-        blk = blocks[0]
-        heads = int(blk.attn.num_heads)
-        win = _pair(blk.window_size)
-        shifts = [_pair(x.shift_size) for x in blocks]
-        merge = stage.downsample if not _is_identity(stage.downsample) else None
-        red = getattr(merge, "reduction", None) if merge is not None else None
-        merge_txt = f"Patch Merging {red.in_features} → {red.out_features}" if red is not None \
-            else ("Patch Merging" if merge is not None else None)
-        out = ctx.shape(f"layers.{i}", "nhwc")
-        cells = [f"{pre}layers.{i}.blocks.{j}" for j in range(len(blocks))]
-        first_blocks.append(blocks)
-        div = ctx.img_size // out["h"] if out and out["h"] and ctx.img_size % out["h"] == 0 \
-            else None
-        nodes.append(_node(
-            f"stage{i + 1}", "stage", f"Stage {i + 1}",
-            [merge_txt, f"Swin Block × {len(blocks)}", f"{heads} heads, window {win}×{win}"],
-            ctx, stage, f"layers.{i}", out,
-            repeat=len(blocks), cells=cells, heads=heads, window=win, shifts=shifts,
-            merge=merge_txt, res_div=div, dim=out["c"] if out else None))
-        rows.append(_row(f"Stage {i + 1}",
-                         (merge_txt + " + " if merge_txt else "") + f"{len(blocks)} × Swin block "
-                         f"({heads} heads, window {win}×{win})", out, len(blocks),
-                         n_params(stage), nodes[-1]["ids"]))
-    norm = getattr(b, "norm", None)
-    if not _is_identity(norm):
-        nodes.append(_node("norm", "norm", "Final norm", [_cls(norm)], ctx, norm, "norm"))
-    head, hmeta = _head(ctx, "global average pooling")
-    nodes.append(head)
-    rows.append(_row("Head", head["lines"][-1] if head["lines"] else "-", head["shape"], None,
-                     head["params"], head["ids"]))
-    # Detail: two consecutive blocks, the first with regular windows and the next shifted.
-    k = next((i for i, bl in enumerate(first_blocks) if len(bl) >= 2), 0)
-    blocks, st = first_blocks[k], nodes[2 + k]["meta"]
+def _merge_text(stage: nn.Module) -> str | None:
+    """Patch Merging of a Swin stage with its widths (None for the first stage)."""
+    merge = stage.downsample
+    if _is_identity(merge):
+        return None
+    red = getattr(merge, "reduction", None)
+    if red is None:
+        return "Patch Merging"
+    return f"Patch Merging {red.in_features} → {red.out_features}"
+
+
+def _res_div(img_size: int, out: dict | None) -> int | None:
+    """The H/n of a stage output, when the side divides the image side."""
+    if out and out["h"] and img_size % out["h"] == 0:
+        return img_size // out["h"]
+    return None
+
+
+def _swin_stage(ctx: _Ctx, i: int, stage: nn.Module) -> tuple[dict, dict]:
+    """Node and table row of Swin stage ``i``."""
+    blocks = list(stage.blocks)
+    heads = int(blocks[0].attn.num_heads)
+    win = _pair(blocks[0].window_size)
+    merge_txt = _merge_text(stage)
+    out = ctx.shape(f"layers.{i}", "nhwc")
+    cells = [f"{ctx.prefix}layers.{i}.blocks.{j}" for j in range(len(blocks))]
+    node = _node(f"stage{i + 1}", "stage", f"Stage {i + 1}",
+                 [merge_txt, f"Swin Block × {len(blocks)}", f"{heads} heads, window {win}×{win}"],
+                 ctx, stage, f"layers.{i}", out, repeat=len(blocks), cells=cells, heads=heads,
+                 window=win, shifts=[_pair(x.shift_size) for x in blocks], merge=merge_txt,
+                 res_div=_res_div(ctx.img_size, out), dim=out["c"] if out else None)
+    operator = (merge_txt + " + " if merge_txt else "") + (
+        f"{len(blocks)} × Swin block ({heads} heads, window {win}×{win})")
+    row = _row(f"Stage {i + 1}", operator, out, len(blocks), n_params(stage), node["ids"])
+    return node, row
+
+
+def _swin_detail(stage_blocks: list[list[nn.Module]], stage_nodes: list[dict], v2: bool,
+                 dim0: int) -> tuple[dict, dict]:
+    """Two consecutive blocks (regular, then shifted windows) of the first stage that has two,
+    and the extra numbers they give (MLP ratio, window)."""
+    k = next((i for i, bl in enumerate(stage_blocks) if len(bl) >= 2), 0)
+    blocks, st = stage_blocks[k], stage_nodes[k]["meta"]
     dim = st["dim"] or dim0
-    hidden = _dims(_first_weighted(blocks[0].mlp))[1]
-    act = _cls(getattr(blocks[0].mlp, "act", None)) if hasattr(blocks[0].mlp, "act") else ""
-    heads0, win = st["heads"], st["window"]
+    hidden, act = _mlp_info(blocks[0])
+    win = st["window"]
     reg = next((x for x in blocks if _pair(x.shift_size) == 0), blocks[0])
-    sh = next((x for x in blocks if _pair(x.shift_size) > 0), None)
+    shifted = next((x for x in blocks if _pair(x.shift_size) > 0), None)
     cols = []
-    for x in (reg, sh):
+    for x in (reg, shifted):
         if x is None:
             continue
         shift = _pair(x.shift_size)
-        sub = f"{heads0} heads, window {win}×{win}" + (f", shift {shift}" if shift else "")
+        sub = f"{st['heads']} heads, window {win}×{win}" + (f", shift {shift}" if shift else "")
         ops, skips = _block_ops(x, not v2, "SW-MSA" if shift else "W-MSA", sub, [], [], act,
                                 (dim, hidden), dim)
-        cols.append({"title": ("Swin V2 block" if v2 else "Swin block") + (
-            " (shifted windows)" if shift else " (regular windows)"), "ops": ops, "skips": skips})
-    detail = {"title": "Two consecutive blocks", "columns": cols,
-              "note": ("Swin V2: scaled cosine attention and normalisation after each "
-                       "sub-layer (post-norm).") if v2 else None}
-    depths = [len(s.blocks) for s in b.layers]
-    return {"nodes": nodes, "detail": detail, "table": rows,
-            "extra": {"patch": patch, "embed_dim": dim0, "depths": depths,
-                      "heads": [n["meta"]["heads"] for n in nodes if n["kind"] == "stage"],
-                      "window": win, "mlp_ratio": round(hidden / dim, 3),
-                      "norm": "post" if v2 else "pre", **hmeta}}
+        title = ("Swin V2 block" if v2 else "Swin block") + (
+            " (shifted windows)" if shift else " (regular windows)")
+        cols.append({"title": title, "ops": ops, "skips": skips})
+    note = None
+    if v2:
+        note = "Swin V2: scaled cosine attention and normalisation after each sub-layer (post-norm)."
+    return ({"title": "Two consecutive blocks", "columns": cols, "note": note},
+            {"window": win, "mlp_ratio": round(hidden / dim, 3)})
+
+
+def _swin(ctx: _Ctx, fam: str) -> dict:
+    b = ctx.backbone
+    v2 = fam == "swinv2"
+    pe = b.patch_embed
+    patch, dim0 = _pair(pe.proj.kernel_size), pe.proj.out_channels
+    emb_shape = ctx.shape("patch_embed", "nhwc")
+    embed = _node("embed", "embed", "Patch Partition + Linear Embedding",
+                  [f"{patch}×{patch} patches, C = {dim0}"], ctx, pe, "patch_embed", emb_shape,
+                  patch=patch, dim=dim0)
+    stages = [_swin_stage(ctx, i, stage) for i, stage in enumerate(b.layers)]
+    head, hmeta = _head(ctx, _POOL)
+    stage_nodes = [n for n, _ in stages]
+    nodes = [_input_node(ctx), embed, *stage_nodes, *_final_norm(ctx), head]
+    rows = [_row("Patch partition + linear embedding",
+                 f"Conv {patch}×{patch}, stride {patch}, {dim0} channels", emb_shape, None,
+                 n_params(pe), embed["ids"]), *(r for _, r in stages), _head_row(head)]
+    detail, dextra = _swin_detail([list(s.blocks) for s in b.layers], stage_nodes, v2, dim0)
+    extra = {"patch": patch, "embed_dim": dim0, "depths": [len(s.blocks) for s in b.layers],
+             "heads": [n["meta"]["heads"] for n in stage_nodes], "norm": "post" if v2 else "pre",
+             **dextra, **hmeta}
+    return {"nodes": nodes, "detail": detail, "table": rows, "extra": extra}
 
 
 def _convnext(ctx: _Ctx) -> dict:
@@ -411,7 +456,7 @@ def _convnext(ctx: _Ctx) -> dict:
                          + f"{len(blocks)} × ConvNeXt block (depthwise {k}×{k}, {ch} channels)",
                          out, len(blocks), n_params(stage), nodes[-1]["ids"]))
     head_b = b.head
-    pool = "global average pooling" + (f" + {_cls(head_b.norm)}" if hasattr(head_b, "norm")
+    pool = _POOL + (f" + {_cls(head_b.norm)}" if hasattr(head_b, "norm")
                                        and not _is_identity(head_b.norm) else "")
     head, hmeta = _head(ctx, pool)
     nodes.append(head)
@@ -453,73 +498,87 @@ def _after_pool(shape: dict | None, pool: nn.Module) -> dict | None:
     return {**shape, **out}
 
 
-def _resnet(ctx: _Ctx) -> dict:
-    b, pre = ctx.backbone, ctx.prefix
+def _resnet_stem(ctx: _Ctx) -> tuple[dict, dict]:
+    b = ctx.backbone
     convs = [b.conv1] if isinstance(b.conv1, nn.Conv2d) else \
         [m for m in b.conv1.modules() if isinstance(m, nn.Conv2d)]
     pool = b.maxpool
-    pool_txt = (f"{_pair(pool.kernel_size)}×{_pair(pool.kernel_size)} max pool, stride "
-                f"{_pair(pool.stride)}" if isinstance(pool, nn.MaxPool2d) else _cls(pool))
-    stem_shape = ctx.shape("maxpool", "nchw") or _after_pool(ctx.shape("conv1", "nchw"), pool)
-    in_shape = {"c": ctx.in_chans, "h": ctx.img_size, "w": ctx.img_size}
+    if isinstance(pool, nn.MaxPool2d):
+        k = _pair(pool.kernel_size)
+        pool_txt = f"{k}×{k} max pool, stride {_pair(pool.stride)}"
+    else:
+        pool_txt = _cls(pool)
+    shape = ctx.shape("maxpool", "nchw") or _after_pool(ctx.shape("conv1", "nchw"), pool)
     conv_txt = " → ".join(_conv_label(c) for c in convs)
-    stem_ids = ctx.ids(b.conv1, "conv1") + ctx.ids(b.bn1, "bn1")
-    stem = _node("stem", "embed", "Stem", [conv_txt, pool_txt], ctx, ids=stem_ids)
-    stem["shape"] = stem_shape
-    stem["params"] = n_params(b.conv1) + n_params(b.bn1)
-    nodes = [_node("input", "input", "Image", [], ctx, shape=in_shape), stem]
-    rows = [_row("conv1", f"{conv_txt}, {pool_txt}", stem_shape, None, stem["params"], stem_ids)]
-    stages = [getattr(b, f"layer{i}") for i in range(1, 8) if hasattr(b, f"layer{i}")]
-    block_kind = ""
-    for i, stage in enumerate(stages):
-        blocks = list(stage)
-        blk = blocks[0]
-        bottleneck = hasattr(blk, "conv3")
-        block_kind = "Bottleneck" if bottleneck else "BasicBlock"
-        names = ["conv1", "conv2", "conv3"] if bottleneck else ["conv1", "conv2"]
-        cs = [getattr(blk, n) for n in names]
-        conv_lines = [f"{_pair(c.kernel_size)}×{_pair(c.kernel_size)}, {c.out_channels}"
-                      + (f", g={c.groups}" if c.groups > 1 else "") for c in cs]
-        spec = ", ".join(f"[{ln}]" for ln in conv_lines)
-        out = ctx.shape(f"layer{i + 1}.{len(blocks) - 1}", "nchw")
-        ids = [f"{pre}layer{i + 1}.{j}" for j in range(len(blocks))]
-        nodes.append(_node(f"stage{i + 1}", "stage", f"conv{i + 2}_x",
-                           [f"{block_kind} × {len(blocks)}", *conv_lines], ctx, stage,
-                           f"layer{i + 1}", out, ids=ids, repeat=len(blocks), cells=ids,
-                           block=block_kind, out_channels=cs[-1].out_channels))
-        rows.append(_row(f"conv{i + 2}_x", f"{spec} × {len(blocks)}  ({block_kind})", out,
-                         len(blocks), n_params(stage), ids))
-    pool_name = _cls(getattr(b, "global_pool", None))
-    head, hmeta = _head(ctx, "global average pooling" if "Pool" in pool_name else None)
-    nodes.append(head)
-    rows.append(_row("Head", head["lines"][-1] if head["lines"] else "-", head["shape"], None,
-                     head["params"], head["ids"]))
+    ids = ctx.ids(b.conv1, "conv1") + ctx.ids(b.bn1, "bn1")
+    stem = _node("stem", "embed", "Stem", [conv_txt, pool_txt], ctx, ids=ids)
+    stem["shape"], stem["params"] = shape, n_params(b.conv1) + n_params(b.bn1)
+    return stem, _row("conv1", f"{conv_txt}, {pool_txt}", shape, None, stem["params"], ids)
+
+
+def _resnet_stage(ctx: _Ctx, i: int, stage: nn.Module) -> tuple[dict, dict]:
+    blocks = list(stage)
+    blk = blocks[0]
+    bottleneck = hasattr(blk, "conv3")
+    block_kind = "Bottleneck" if bottleneck else "BasicBlock"
+    cs = [getattr(blk, n) for n in (["conv1", "conv2", "conv3"] if bottleneck
+                                    else ["conv1", "conv2"])]
+    conv_lines = [f"{_pair(c.kernel_size)}×{_pair(c.kernel_size)}, {c.out_channels}"
+                  + (f", g={c.groups}" if c.groups > 1 else "") for c in cs]
+    out = ctx.shape(f"layer{i + 1}.{len(blocks) - 1}", "nchw")
+    ids = [f"{ctx.prefix}layer{i + 1}.{j}" for j in range(len(blocks))]
+    node = _node(f"stage{i + 1}", "stage", f"conv{i + 2}_x",
+                 [f"{block_kind} × {len(blocks)}", *conv_lines], ctx, stage, f"layer{i + 1}", out,
+                 ids=ids, repeat=len(blocks), cells=ids, block=block_kind,
+                 out_channels=cs[-1].out_channels)
+    spec = ", ".join(f"[{ln}]" for ln in conv_lines)
+    row = _row(f"conv{i + 2}_x", f"{spec} × {len(blocks)}  ({block_kind})", out, len(blocks),
+               n_params(stage), ids)
+    return node, row
+
+
+def _shortcut_note(stages: list) -> str | None:
+    """How the first block of a stage matches the shape of its shortcut (a 1×1 conv)."""
+    proj = next((s[0].downsample for s in stages if not _is_identity(
+        getattr(s[0], "downsample", None))), None)
+    conv = next((m for m in proj.modules() if isinstance(m, nn.Conv2d)), None) \
+        if proj is not None else None
+    if conv is None:
+        return None
+    k = _pair(conv.kernel_size)
+    return f"First block of a stage: shortcut = {k}×{k} conv + BatchNorm to match the shape"
+
+
+def _resnet_detail(stages: list) -> dict:
     blk = stages[0][-1]
-    bott = hasattr(blk, "conv3")
+    bottleneck = hasattr(blk, "conv3")
     act = _cls(getattr(blk, "act1", None)) or "ReLU"
-    c1, c2 = blk.conv1, blk.conv2
-    ops = [{"op": "conv", "label": _conv_label(c1), "sub": f"BatchNorm, {act}", "ids": []},
-           {"op": "conv", "label": _conv_label(c2), "sub": ("BatchNorm, " + act) if bott
-            else "BatchNorm", "ids": []}]
-    if bott:
+    ops = [{"op": "conv", "label": _conv_label(blk.conv1), "sub": f"BatchNorm, {act}", "ids": []},
+           {"op": "conv", "label": _conv_label(blk.conv2),
+            "sub": f"BatchNorm, {act}" if bottleneck else "BatchNorm", "ids": []}]
+    if bottleneck:
         ops.append({"op": "conv", "label": _conv_label(blk.conv3), "sub": "BatchNorm", "ids": []})
     ops += [{"op": "add", "label": "+", "sub": "", "ids": []},
             {"op": "act", "label": act, "sub": "", "ids": []}]
-    proj = next((s[0].downsample for s in stages if _is_identity(getattr(s[0], "downsample", None))
-                 is False), None)
-    note = None
-    if proj is not None:
-        pc = next((m for m in proj.modules() if isinstance(m, nn.Conv2d)), None)
-        if pc is not None:
-            note = (f"First block of a stage: shortcut = {_pair(pc.kernel_size)}×"
-                    f"{_pair(pc.kernel_size)} conv + BatchNorm to match the shape")
-    detail = {"title": f"{block_kind} (identity shortcut)",
-              "columns": [{"title": "", "ops": ops, "skips": [[-1, len(ops) - 2]]}],
-              "note": note}
-    return {"nodes": nodes, "detail": detail, "table": rows,
-            "extra": {"block": block_kind, "depths": [len(s) for s in stages],
-                      "widths": [n["meta"]["out_channels"] for n in nodes
-                                 if n["kind"] == "stage"], **hmeta}}
+    kind = "Bottleneck" if bottleneck else "BasicBlock"
+    return {"title": f"{kind} (identity shortcut)",
+            "columns": [{"title": "", "ops": ops, "skips": [[-1, len(ops) - 2]]}],
+            "note": _shortcut_note(stages)}
+
+
+def _resnet(ctx: _Ctx) -> dict:
+    b = ctx.backbone
+    stem, stem_row = _resnet_stem(ctx)
+    stages = [getattr(b, f"layer{i}") for i in range(1, 8) if hasattr(b, f"layer{i}")]
+    built = [_resnet_stage(ctx, i, stage) for i, stage in enumerate(stages)]
+    pooled = "Pool" in _cls(getattr(b, "global_pool", None))
+    head, hmeta = _head(ctx, _POOL if pooled else None)
+    stage_nodes = [n for n, _ in built]
+    nodes = [_input_node(ctx), stem, *stage_nodes, head]
+    rows = [stem_row, *(r for _, r in built), _head_row(head)]
+    extra = {"block": stage_nodes[-1]["meta"]["block"], "depths": [len(s) for s in stages],
+             "widths": [n["meta"]["out_channels"] for n in stage_nodes], **hmeta}
+    return {"nodes": nodes, "detail": _resnet_detail(stages), "table": rows, "extra": extra}
 
 
 def _mbconv_info(blk: nn.Module) -> dict:
@@ -578,7 +637,7 @@ def _efficientnet(ctx: _Ctx) -> dict:
     top = _node("top", "embed", "Conv 1×1", [_conv_label(head_conv)], ctx, ids=head_ids)
     top["shape"], top["params"] = last_shape, n_params(head_conv) + n_params(b.bn2)
     nodes.append(top)
-    head, hmeta = _head(ctx, "global average pooling")
+    head, hmeta = _head(ctx, _POOL)
     nodes.append(head)
     row = _row(str(len(b.blocks) + 2), f"Conv 1×1, {head_conv.out_channels} & pooling & FC",
                last_shape, 1, top["params"] + head["params"], head_ids + head["ids"])

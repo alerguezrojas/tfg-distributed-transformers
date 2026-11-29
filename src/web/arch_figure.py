@@ -87,7 +87,11 @@ def _wrap(text: str, size: float, width: float) -> list[str]:
 
 def _params(n) -> str:
     n = int(n or 0)
-    return f"{n / 1e6:.2f} M" if n >= 1e6 else f"{n / 1e3:.1f} k" if n >= 1e3 else str(n)
+    if n >= 1e6:
+        return f"{n / 1e6:.2f} M"
+    if n >= 1e3:
+        return f"{n / 1e3:.1f} k"
+    return str(n)
 
 
 def _tick(v: float, log: bool) -> str:
@@ -248,71 +252,97 @@ def _op_height(op) -> float:
     return max(30, _rows_height(rows) + 12)
 
 
+_GAP = 24
+_COL_W, _BETWEEN, _HEAD_H = _OP_W + 64, 40, 58
+
+
+def _op_rows_text(f, op, cx, top, bot, paint) -> None:
+    """The label and sub-label of an operation box, centred in it."""
+    rows = _content([op["label"], op.get("sub")], _OP_W - 12)
+    y0 = top + ((bot - top) - _rows_height(rows)) / 2
+    for t, size, weight in rows:
+        y0 += size * 1.28
+        f.text(cx, y0 - size * 0.28, t, size, weight=weight, fill=paint[1] if paint else None,
+               opacity=None if weight or paint else 0.8)
+
+
+def _draw_op(f, painter, op, cx, top, bot, k_block) -> None:
+    if op["op"] == "add":
+        f.plus(cx, (top + bot) / 2)
+        return
+    ids = op.get("ids") or []
+    if len(ids) > 1:                              # one id per block: the chosen block
+        ids = [ids[min(k_block, len(ids) - 1)]]
+    paint = painter.fill(ids, op["label"]) if painter.active else None
+    f.rect(cx - _OP_W / 2, top, _OP_W, bot - top, op["op"], paint)
+    _op_rows_text(f, op, cx, top, bot, paint)
+
+
+def _op_spans(ops, base) -> list[tuple[float, float]]:
+    """Top and bottom of every operation, stacked upwards from ``base``."""
+    spans, cur = [], base - _GAP
+    for op in ops:
+        h = _op_height(op)
+        spans.append((cur - h, cur))
+        cur -= h + _GAP
+    return spans
+
+
+def _draw_column(f, painter, col, cx, y, base, k_block, labels) -> None:
+    """One block as a vertical stack with its residual connections (and z labels)."""
+    ys = _op_spans(col["ops"], base)
+    if col.get("title"):
+        f.text(cx, y + 32, col["title"], 11, opacity=0.85)
+    f.line([(cx, base), (cx, ys[0][1])], arrow=True)
+    for k, op in enumerate(col["ops"]):
+        top, bot = ys[k]
+        _draw_op(f, painter, op, cx, top, bot, k_block)
+        f.line([(cx, top), (cx, ys[k + 1][1] if k + 1 < len(ys) else top - _GAP)], arrow=True)
+    right = cx + _OP_W / 2 + 22
+    for src, dst in col["skips"]:
+        y_src = base - _GAP / 2 if src < 0 else ys[src][0] - _GAP / 2
+        f.dot(cx, y_src)
+        ymid = sum(ys[dst]) / 2
+        f.line([(cx, y_src), (right, y_src), (right, ymid), (cx + 10, ymid)], arrow=True)
+    if labels:                                    # z^(l-1), z^l, z^(l+1): Fig. 3b of Swin
+        f.zlabel(cx, base + 16, labels[0])
+        f.zlabel(cx, ys[-1][0] - _GAP - 4, labels[1])
+
+
+def _block_choice(cols, block) -> tuple[int, int]:
+    """Blocks with per-block values in the detail and the (0-based) one that is shown."""
+    n_blocks = max((len(o.get("ids") or []) for c in cols for o in c["ops"]), default=0)
+    wanted = block if block is not None else n_blocks - 1
+    return n_blocks, min(max(wanted, 0), max(n_blocks - 1, 0))
+
+
 def _detail(f, painter, x, y, detail, block=None) -> tuple[float, float]:
     """The block(s) of ``detail`` as vertical stacks, drawn bottom to top as in the papers.
     Returns the (width, height) used."""
-    cols, gap = detail["columns"], 24
-    col_w, between = _OP_W + 64, 40
-    heights = [sum(_op_height(o) for o in c["ops"]) + gap * (len(c["ops"]) + 1) for c in cols]
-    total_h, head_h = max(heights), 58
-    base = y + head_h + total_h
+    cols = detail["columns"]
+    heights = [sum(_op_height(o) for o in c["ops"]) + _GAP * (len(c["ops"]) + 1) for c in cols]
+    base = y + _HEAD_H + max(heights)
     f.text(x, y + 12, detail["title"], 12.5, anchor="start", weight="600")
-    n_blocks = max((len(o.get("ids") or []) for c in cols for o in c["ops"]), default=0)
-    k_block = min(max(block if block is not None else n_blocks - 1, 0), max(n_blocks - 1, 0))
+    n_blocks, k_block = _block_choice(cols, block)
     if painter.active and n_blocks > 1:
         f.text(x, y + 32, f"Values of block {k_block + 1} of {n_blocks}", 11, anchor="start",
                opacity=0.85)
+    z_labels = [("l-1", "l"), ("l", "l+1")]
     for ci, col in enumerate(cols):
-        cx = x + ci * (col_w + between) + _OP_W / 2 + 6
-        ys, cur = [], base - gap
-        for op in col["ops"]:
-            h = _op_height(op)
-            ys.append((cur - h, cur))
-            cur -= h + gap
-        if col.get("title"):
-            f.text(cx, y + 32, col["title"], 11, opacity=0.85)
-        f.line([(cx, base), (cx, ys[0][1])], arrow=True)
-        right = cx + _OP_W / 2 + 22
-        for k, op in enumerate(col["ops"]):
-            top, bot = ys[k]
-            mid = (top + bot) / 2
-            if op["op"] == "add":
-                f.plus(cx, mid)
-            else:
-                ids = op.get("ids") or []
-                if len(ids) > 1:                      # one id per block: the chosen block
-                    ids = [ids[min(k_block, len(ids) - 1)]]
-                paint = painter.fill(ids, op["label"]) if painter.active else None
-                f.rect(cx - _OP_W / 2, top, _OP_W, bot - top, op["op"], paint)
-                rows = _content([op["label"], op.get("sub")], _OP_W - 12)
-                y0 = top + ((bot - top) - _rows_height(rows)) / 2
-                for t, size, weight in rows:
-                    y0 += size * 1.28
-                    f.text(cx, y0 - size * 0.28, t, size, weight=weight,
-                           fill=paint[1] if paint else None,
-                           opacity=None if weight or paint else 0.8)
-            nxt = ys[k + 1][1] if k + 1 < len(ys) else top - gap
-            f.line([(cx, top), (cx, nxt)], arrow=True)
-        for src, dst in col["skips"]:
-            y_src = base - gap / 2 if src < 0 else ys[src][0] - gap / 2
-            f.dot(cx, y_src)
-            ymid = sum(ys[dst]) / 2
-            f.line([(cx, y_src), (right, y_src), (right, ymid), (cx + 10, ymid)], arrow=True)
-        if len(cols) > 1:                            # z^(l-1), z^l, z^(l+1): Fig. 3b
-            f.zlabel(cx, base + 16, ["l-1", "l"][ci] if ci < 2 else "l")
-            f.zlabel(cx, ys[-1][0] - gap - 4, ["l", "l+1"][ci] if ci < 2 else "l+1")
-    width = len(cols) * col_w + (len(cols) - 1) * between
+        cx = x + ci * (_COL_W + _BETWEEN) + _OP_W / 2 + 6
+        labels = z_labels[min(ci, 1)] if len(cols) > 1 else None
+        _draw_column(f, painter, col, cx, y, base, k_block, labels)
+    width = len(cols) * _COL_W + (len(cols) - 1) * _BETWEEN
     note_y = base + (40 if len(cols) > 1 else 34)
-    if detail.get("note"):
-        for ln in _wrap(detail["note"], 10.5, width):
-            f.text(x, note_y, ln, 10.5, anchor="start", opacity=0.8)
-            note_y += 14
+    for ln in _wrap(detail["note"], 10.5, width) if detail.get("note") else []:
+        f.text(x, note_y, ln, 10.5, anchor="start", opacity=0.8)
+        note_y += 14
     return width, note_y - y
 
 
 # ── Legend, title ─────────────────────────────────────────────────────────────
 
-def _legend(f, painter, label, x, y, width):
+def _legend(f, painter, label, x, y):
     if painter.active:
         n = 40
         bw = 220
@@ -355,53 +385,40 @@ def _header(f, spec):
 
 # ── Layouts ───────────────────────────────────────────────────────────────────
 
-def _vit_layout(f, spec, painter, y, block=None):
-    nodes = {n["key"]: n for n in spec["nodes"]}
-    ex = spec["extra"]
-    cx, w = 250, 300
-    items = ["head", "norm", "encoder", "tokens", "patches", "input"]
-    # Heights and vertical positions, from the top of the figure down.
-    enc_h = 150
+def _paint(painter, nd):
+    """Live colour of a flow node (None in a static figure)."""
+    return painter.fill(nd["ids"], nd["title"]) if painter.active else None
+
+
+_VIT_ORDER = ["head", "norm", "encoder", "tokens", "patches", "input"]
+_VIT_HEIGHT = {"head": 54, "norm": 36, "encoder": 150, "tokens": 64, "patches": 54, "input": 78}
+
+
+def _vit_positions(nodes, y) -> tuple[dict, float]:
+    """Top and height of every box of the vertical flow, from the top of the figure down."""
     pos, cur = {}, y + 18
-    for key in items:
-        nd = nodes.get(key)
-        if nd is None:
-            continue
-        h = {"head": 54, "norm": 36, "encoder": enc_h, "tokens": 64, "patches": 54,
-             "input": 78}[key]
-        pos[key] = (cur, h)
-        cur += h + 34
-    bottom = cur - 34
-    # arrows from the bottom up
-    order = [k for k in reversed(items) if k in pos]
-    for a, b in zip(order, order[1:]):
-        f.line([(cx, pos[a][0]), (cx, pos[b][0] + pos[b][1])], arrow=True)
-    top = pos[order[-1]][0]
-    f.line([(cx, top), (cx, top - 16)], arrow=True)
-    k_cls = ex.get("num_classes")
-    if k_cls:
-        f.text(cx, top - 22, f"{k_cls} classes", 11, opacity=0.85)
-    # input image: a grid of patches
-    t, h = pos["input"]
-    n_p, patch = ex.get("n_patches"), ex.get("patch")
-    gx, gy, cell = cx - 33, t + 2, 22
+    for key in _VIT_ORDER:
+        if key in nodes:
+            pos[key] = (cur, _VIT_HEIGHT[key])
+            cur += _VIT_HEIGHT[key] + 34
+    return pos, cur - 34
+
+
+def _vit_input(f, nodes, ex, cx, t) -> None:
+    """The image as a grid of patches, with its size."""
     for r in range(3):
         for c in range(3):
-            f.rect(gx + c * cell, gy + r * cell, cell, cell, "input", rx=0)
+            f.rect(cx - 33 + c * 22, t + 2 + r * 22, 22, 22, "input", rx=0)
     f.text(cx + 52, t + 22, "Image", 12.5, anchor="start", weight="600")
     f.text(cx + 52, t + 38, fmt_shape(nodes["input"]["shape"]), 10.5, anchor="start", opacity=0.8)
-    if n_p:
-        f.text(cx + 52, t + 54, f"{n_p} patches of {patch}×{patch}", 10.5, anchor="start",
-               opacity=0.8)
-    t, h = pos["patches"]
-    nd = nodes["patches"]
-    _box(f, cx - w / 2, t, w, h, "embed", [nd["title"], nd["lines"][0]],
-         painter.fill(nd["ids"], nd["title"]) if painter.active else None)
-    f.text(cx + w / 2 + 10, t + h / 2 + 4, fmt_shape(nd["shape"]), 10.5, anchor="start",
-           opacity=0.8)
-    # tokens: [class] + patch tokens, plus position embedding
-    t, h = pos["tokens"]
-    nd = nodes["tokens"]
+    if ex.get("n_patches"):
+        f.text(cx + 52, t + 54, f"{ex['n_patches']} patches of {ex['patch']}×{ex['patch']}", 10.5,
+               anchor="start", opacity=0.8)
+
+
+def _vit_tokens_row(f, ex, cx, t) -> None:
+    """[class] and patch tokens as cells, plus the position embedding."""
+    n_p = ex.get("n_patches")
     labels = (["class"] if "class token" in ex.get("special_tokens", []) else []) + \
         ["1", "2", "…", str(n_p) if n_p else "N"]
     cw = 36
@@ -412,11 +429,12 @@ def _vit_layout(f, spec, painter, y, block=None):
     f.plus(cx, t + 46, 8)
     f.text(cx + 18, t + 50, ex.get("position") or "no position embedding", 10.5, anchor="start",
            opacity=0.85)
-    # encoder
-    t, h = pos["encoder"]
-    nd = nodes["encoder"]
+
+
+def _vit_encoder(f, painter, nd, cx, w, t, h) -> None:
+    """The stacked "Transformer Encoder × L" box and, live, one cell per block beside it."""
     _box(f, cx - w / 2, t, w, h, "block", [f"{nd['title']} × {nd['repeat']}", *nd["lines"]],
-         painter.fill(nd["ids"], nd["title"]) if painter.active else None, stack=nd["repeat"])
+         _paint(painter, nd), stack=nd["repeat"])
     f.text(cx + w / 2 + 14, t + h / 2 + 4, fmt_shape(nd["shape"]), 10.5, anchor="start",
            opacity=0.8)
     if painter.active and nd["cells"]:
@@ -425,16 +443,35 @@ def _vit_layout(f, spec, painter, y, block=None):
         f.text(sx + sw / 2, t - 8, "per block", 10, opacity=0.8)
         f.text(sx - 5, t + h - 3, "1", 10, anchor="end", opacity=0.85)       # first block
         f.text(sx - 5, t + 9, str(len(nd["cells"])), 10, anchor="end", opacity=0.85)
-    if "norm" in pos:
-        t, h = pos["norm"]
-        nd = nodes["norm"]
-        _box(f, cx - w / 2, t, w, h, "norm", [nd["title"], nd["lines"][0]],
-             painter.fill(nd["ids"], nd["title"]) if painter.active else None)
-    t, h = pos["head"]
-    nd = nodes["head"]
-    _box(f, cx - w / 2, t, w, h, "head", [nd["title"], *nd["lines"]],
-         painter.fill(nd["ids"], nd["title"]) if painter.active else None)
+
+
+def _vit_layout(f, spec, painter, y, block=None):
+    nodes = {n["key"]: n for n in spec["nodes"]}
+    ex = spec["extra"]
+    cx, w = 250, 300
+    pos, bottom = _vit_positions(nodes, y)
+    order = [k for k in reversed(_VIT_ORDER) if k in pos]      # arrows from the bottom up
+    for a, b in zip(order, order[1:]):
+        f.line([(cx, pos[a][0]), (cx, pos[b][0] + pos[b][1])], arrow=True)
+    top = pos[order[-1]][0]
+    f.line([(cx, top), (cx, top - 16)], arrow=True)
+    if ex.get("num_classes"):
+        f.text(cx, top - 22, f"{ex['num_classes']} classes", 11, opacity=0.85)
+    _vit_input(f, nodes, ex, cx, pos["input"][0])
+    t, h = pos["patches"]
+    nd = nodes["patches"]
+    _box(f, cx - w / 2, t, w, h, "embed", [nd["title"], nd["lines"][0]], _paint(painter, nd))
+    f.text(cx + w / 2 + 10, t + h / 2 + 4, fmt_shape(nd["shape"]), 10.5, anchor="start",
+           opacity=0.8)
+    _vit_tokens_row(f, ex, cx, pos["tokens"][0])
+    _vit_encoder(f, painter, nodes["encoder"], cx, w, *pos["encoder"])
+    for key, kind in (("norm", "norm"), ("head", "head")):
+        if key in pos:
+            nd = nodes[key]
+            lines = [nd["title"], *(nd["lines"][:1] if key == "norm" else nd["lines"])]
+            _box(f, cx - w / 2, pos[key][0], w, pos[key][1], kind, lines, _paint(painter, nd))
     dw, dh = _detail(f, painter, 560, y, spec["detail"], block)
+    f.width = 560 + dw + 40                        # no empty margin on the right
     return max(bottom, y + dh) + 24
 
 
@@ -444,22 +481,18 @@ def _stage_caption(spec, nd):
     if spec["family"] in ("swin", "swinv2") and nd["shape"] and meta.get("res_div"):
         dim0 = ex.get("embed_dim") or 1
         c = nd["shape"]["c"]
-        mult = "C" if c == dim0 else f"{c // dim0}C" if c % dim0 == 0 else str(c)
+        mult = str(c)
+        if c % dim0 == 0:
+            mult = "C" if c == dim0 else f"{c // dim0}C"
         d = meta["res_div"]
         return f"H/{d} × W/{d} × {mult}"
     return None
 
 
-def _stages_layout(f, spec, painter, y):
-    nodes = []
-    for nd in spec["nodes"]:
-        if nd["kind"] == "norm":                      # the final norm joins the head box
-            continue
-        nodes.append(nd)
+def _stage_boxes(spec) -> tuple[list[dict], list[list[str]]]:
+    """Flow nodes of a stage figure and their text lines; the final norm joins the head box."""
+    nodes = [nd for nd in spec["nodes"] if nd["kind"] != "norm"]
     norm = next((n for n in spec["nodes"] if n["kind"] == "norm"), None)
-    n, gap, x0 = len(nodes), 22, 20
-    avail = MAX_WIDTH - 40
-    bw = min(150.0, (avail - gap * (n - 1)) / n)
     prepared = []
     for nd in nodes:
         title = {"input": "Image", "head": "Classification head"}.get(nd["kind"], nd["title"])
@@ -467,39 +500,46 @@ def _stages_layout(f, spec, painter, y):
         if nd["kind"] == "head" and norm is not None:
             lines.insert(1, norm["lines"][0] if norm["lines"] else norm["title"])
         prepared.append(lines)
-    hmax = max(_rows_height(_content(ln, bw - 10)) for ln in prepared) + 20
-    hmax = max(hmax, 54)
+    return nodes, prepared
+
+
+def _stage_captions(f, spec, painter, nd, x, bw, y) -> None:
+    """Size, shape, parameters and (live) the per-block strip under a stage box."""
+    cap_y = y
+    for text, size, opacity in ((_stage_caption(spec, nd), 10.5, 0.9),
+                                (fmt_shape(nd["shape"]) if nd["shape"] else None, 10.5, 0.8),
+                                (f"{_params(nd['params'])} params" if nd["params"] else None,
+                                 10, 0.65)):
+        if text:
+            f.text(x + bw / 2, cap_y, text, size, opacity=opacity)
+            cap_y += 14
+    if painter.active and nd["cells"]:
+        _strip(f, painter, nd["cells"], x, cap_y + 2, bw, 12)
+        f.text(x + bw / 2, cap_y + 26, f"per block (1…{len(nd['cells'])})", 9.5, opacity=0.75)
+
+
+def _stages_layout(f, spec, painter, y):
+    nodes, prepared = _stage_boxes(spec)
+    n, gap, x0 = len(nodes), 22, 20
+    bw = min(150.0, (MAX_WIDTH - 40 - gap * (n - 1)) / n)
+    hmax = max(54, max(_rows_height(_content(ln, bw - 10)) for ln in prepared) + 20)
     top = y + 20
-    ys_mid = top + hmax / 2
     for i, (nd, lines) in enumerate(zip(nodes, prepared)):
         x = x0 + i * (bw + gap)
-        kind = _FLOW_KIND.get(nd["kind"], "block")
-        paint = painter.fill(nd["ids"], nd["title"]) if painter.active and nd["kind"] != "input" \
-            else None
+        paint = None if nd["kind"] == "input" else _paint(painter, nd)
         repeated = nd["kind"] == "stage" and (nd.get("repeat") or 0) > 1
-        _box(f, x, top, bw, hmax, kind, lines, paint, stack=nd["repeat"] if repeated else 0)
+        _box(f, x, top, bw, hmax, _FLOW_KIND.get(nd["kind"], "block"), lines, paint,
+             stack=nd["repeat"] if repeated else 0)
         if i + 1 < n:
-            f.line([(x + bw + (8 if repeated else 0), ys_mid),
-                    (x + bw + gap - 1, ys_mid)], arrow=True)
-        cap_y = top + hmax + 16
-        sym = _stage_caption(spec, nd)
-        if sym:
-            f.text(x + bw / 2, cap_y, sym, 10.5, opacity=0.9)
-            cap_y += 14
-        if nd["shape"]:
-            f.text(x + bw / 2, cap_y, fmt_shape(nd["shape"]), 10.5, opacity=0.8)
-            cap_y += 14
-        if nd["params"]:
-            f.text(x + bw / 2, cap_y, f"{_params(nd['params'])} params", 10, opacity=0.65)
-            cap_y += 14
-        if painter.active and nd["cells"]:
-            _strip(f, painter, nd["cells"], x, cap_y + 2, bw, 12)
-            f.text(x + bw / 2, cap_y + 26, f"per block (1…{len(nd['cells'])})", 9.5, opacity=0.75)
+            f.line([(x + bw + (8 if repeated else 0), top + hmax / 2),
+                    (x + bw + gap - 1, top + hmax / 2)], arrow=True)
+        _stage_captions(f, spec, painter, nd, x, bw, top + hmax + 16)
     y = top + hmax + 16 + 4 * 14 + (34 if painter.active else 0) + 20
     detail = spec["detail"]
-    if len(detail["columns"]) > 1:                    # Swin: two blocks, centred
-        width = len(detail["columns"]) * (_OP_W + 64) + 40 * (len(detail["columns"]) - 1)
-        dw, dh = _detail(f, painter, (MAX_WIDTH - width) / 2, y, detail)
+    n_cols = len(detail["columns"])
+    if n_cols > 1:                                    # Swin: two blocks, centred
+        width = n_cols * _COL_W + _BETWEEN * (n_cols - 1)
+        _, dh = _detail(f, painter, (MAX_WIDTH - width) / 2, y, detail)
         return y + dh + 16
     dw, dh = _detail(f, painter, 20, y, detail)
     th = _stage_table(f, spec, 20 + dw + 70, y + 12, MAX_WIDTH - 20 - (20 + dw + 70))
@@ -537,7 +577,7 @@ def _efficientnet_layout(f, spec, painter, y):
     right = 520 if not painter.active else 560
     f.line([(20, y + 4), (right, y + 4)], opacity=0.9)
     for name, x, anchor in cols:
-        f.text(x if anchor == "start" else x, y + 22, name, 11.5, anchor=anchor, weight="600")
+        f.text(x, y + 22, name, 11.5, anchor=anchor, weight="600")
     f.line([(20, y + 32), (right, y + 32)], opacity=0.9)
     yy = y + 32
     for r in spec["table"]:
@@ -559,10 +599,11 @@ def _efficientnet_layout(f, spec, painter, y):
     bottom = yy + 30
     dx = 640
     dw, dh = _detail(f, painter, dx, y, spec["detail"])
+    f.width = dx + dw + 40
     return max(bottom, y + dh) + 24
 
 
-def _generic_layout(f, spec, painter, y):
+def _generic_layout(f, spec, y):
     cols = [("Module", 20, "start"), ("Class", 380, "start"), ("Output shape", 620, "start"),
             ("Parameters", 1060, "end")]
     f.line([(20, y + 4), (1060, y + 4)], opacity=0.9)
@@ -616,8 +657,8 @@ def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
     elif fam == "efficientnet":
         y = _efficientnet_layout(f, spec, painter, y)
     else:
-        y = _generic_layout(f, spec, painter, y)
-    legend_h = _legend(f, painter, label, 20, y + 6, MAX_WIDTH) if fam != "other" else 0
+        y = _generic_layout(f, spec, y)
+    legend_h = _legend(f, painter, label, 20, y + 6) if fam != "other" else 0
     height = int(y + legend_h + 24)
     style = _THEME_STYLE.get(theme)
     css = ""
@@ -627,7 +668,7 @@ def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
     root_style = f"font-family:{_FONT}" + (f";{style}" if style else "")
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" class="paravit-arch" role="img" '
             f'aria-label="{escape(str(spec.get("model") or "architecture"))}" '
-            f'viewBox="0 0 {MAX_WIDTH} {height}" width="{MAX_WIDTH}" height="{height}" '
+            f'viewBox="0 0 {f.width} {height}" width="{f.width}" height="{height}" '
             f'style="{root_style}">{css}'
             '<defs><marker id="av-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
             'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" '

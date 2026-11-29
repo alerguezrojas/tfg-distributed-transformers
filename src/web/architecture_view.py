@@ -73,7 +73,11 @@ def drawable_nodes(arch: dict[str, Any]) -> list[dict[str, Any]]:
 
 def fmt_params(n: Any) -> str:
     n = int(_num(n)) if math.isfinite(_num(n)) else 0
-    return f"{n / 1e6:.2f} M" if n >= 1e6 else f"{n / 1e3:.1f} k" if n >= 1e3 else str(n)
+    if n >= 1e6:
+        return f"{n / 1e6:.2f} M"
+    if n >= 1e3:
+        return f"{n / 1e3:.1f} k"
+    return str(n)
 
 
 def spec_of(arch: dict[str, Any] | None) -> dict[str, Any] | None:

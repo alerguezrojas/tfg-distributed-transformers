@@ -341,7 +341,8 @@ def test_architecture_event_carries_the_formal_spec_without_a_forward_of_its_own
     sink = Sink()
     _run(model, ArchitectureMonitor(Holder(model), sink, log_every=2), n_batches=3)
     spec = sink.of("architecture")[0]["spec"]
-    assert spec["family"] == "vit" and spec["extra"]["tokens"] == 5
+    assert spec["family"] == "vit"
+    assert spec["extra"]["tokens"] == 5
     # The shapes the monitor measured on the batch equal those of a CPU forward of a zero image.
     assert spec["table"] == arch_spec(model, 32)["table"]
     calls = []
@@ -350,13 +351,26 @@ def test_architecture_event_carries_the_formal_spec_without_a_forward_of_its_own
     assert calls == []
 
 
-def test_a_failing_spec_keeps_the_event(monkeypatch):
+def _failing_spec(monkeypatch):
     def boom(*_a, **_k):
         raise RuntimeError("unusual model")
     monkeypatch.setattr("src.models.arch_spec.arch_spec", boom)
+
+
+def test_a_failing_spec_is_warned_and_left_out(monkeypatch):
+    _failing_spec(monkeypatch)
+    with pytest.warns(RuntimeWarning, match="architecture spec skipped"):
+        body = describe(_vit(), {}, spec=True)
+    assert "spec" not in body
+    assert body["nodes"]
+
+
+@pytest.mark.filterwarnings("ignore:architecture spec skipped")
+def test_a_failing_spec_keeps_the_event(monkeypatch):
+    _failing_spec(monkeypatch)
     model = _vit()
     sink = Sink()
-    with pytest.warns(RuntimeWarning, match="architecture spec skipped"):
-        _run(model, ArchitectureMonitor(Holder(model), sink, log_every=2), n_batches=3)
+    _run(model, ArchitectureMonitor(Holder(model), sink, log_every=2), n_batches=3)
     arch = sink.of("architecture")[0]
-    assert "spec" not in arch and arch["nodes"]
+    assert "spec" not in arch
+    assert arch["nodes"]

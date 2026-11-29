@@ -56,6 +56,89 @@ def _show_architecture(spec: dict | None, arch: dict, vals: dict | None = None,
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
+def _caption(arch: dict, spec: dict | None) -> None:
+    total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
+    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
+    text = (f"**{arch.get('model') or 'Model'}**, {fam}, {fmt_params(total)} trainable parameters"
+            + (f", input {arch['img_size']} px" if arch.get("img_size") else ""))
+    if spec:
+        text += (". The figure follows the paper of the family and is read off the real model. "
+                 "The colour is the metric at the chosen sample.")
+    st.caption(text + ("" if spec else "."))
+    if spec is None:
+        st.info(NO_SPEC)
+
+
+def _pick_sample(col, pts: list) -> int:
+    if len(pts) < 2:
+        return 0
+    return col.select_slider(
+        "Sample (epoch, batch)", options=list(range(len(pts))), value=len(pts) - 1,
+        format_func=lambda i: f"epoch {pts[i][0]}, batch {pts[i][1]}", key="insp_arch_sample",
+        help="The latest sample is shown while the run trains; move it to go back in time.")
+
+
+def _pick_block(col, spec: dict | None) -> int | None:
+    n_blocks = block_count(spec) if spec else 0
+    if n_blocks < 2:
+        return None
+    return col.select_slider(
+        "Block", options=list(range(1, n_blocks + 1)), value=n_blocks, key="insp_arch_block",
+        help="Block whose values colour the detail of the block (norm, attention, MLP). "
+             "The stack shows every block.") - 1
+
+
+def _findings(arch: dict, act: dict, lay: dict | None) -> None:
+    findings = diagnose(arch, act, lay)
+    if not findings:
+        return
+    st.markdown("##### Reading of this sample")
+    for level, msg in findings:
+        st.markdown(f"**{_LEVEL.get(level, '')}.** {msg}")
+
+
+def _time_heatmap(state, acts: list, nodes: list, metric: str, label: str, source: str,
+                  log: bool) -> None:
+    ids = [n["id"] for n in nodes]
+    if source == "activations":
+        events = as_layer_events(acts, metric, ids)
+    else:
+        events = [{"epoch": e.get("epoch"), "batch": e.get("batch"),
+                   "groups": [g for g in e.get("groups") or [] if g.get("name") in ids]}
+                  for e in getattr(state, "layers", []) or []]
+    x, groups, z = layer_matrix(events, metric)
+    if not groups:
+        return
+    zz = np.log10(np.where(z > 0, z, np.nan)) if log else z
+    fig = go.Figure(go.Heatmap(
+        x=x, y=[short(g) for g in groups], z=zz, colorscale=_SCALE, customdata=z,
+        hovertemplate="%{y}<br>epoch %{x:.2f}<br>%{customdata:.3e}<extra></extra>",
+        colorbar={"title": "log10" if log else "", "thickness": 10}))
+    fig.update_layout(height=max(240, 22 * len(groups) + 110),
+                      title={"text": f"{label} over training"}, xaxis_title="epoch",
+                      yaxis_autorange="reversed", margin={"l": 90})
+    _show(fig, "insp_arch_time")
+
+
+def _entropy_heatmap(act: dict) -> None:
+    blocks, ent = entropy_matrix(act)
+    if not blocks:
+        st.caption("Attention entropy is measured for ViT and Swin attention (timm); this "
+                   "model has none, or the sample has no data.")
+        return
+    fig = go.Figure(go.Heatmap(
+        z=ent, y=blocks, x=[f"h{h}" for h in range(ent.shape[1])], zmin=0, zmax=1,
+        colorscale="RdBu", hovertemplate="%{y} %{x}<br>entropy %{z:.3f}<extra></extra>",
+        colorbar={"title": "0-1", "thickness": 10}))
+    fig.update_layout(height=max(240, 22 * len(blocks) + 110),
+                      title={"text": "Attention entropy per head"}, yaxis_autorange="reversed",
+                      margin={"l": 80})
+    _show(fig, "insp_arch_entropy")
+    st.caption("1 = the head spreads its attention over all tokens (of its window, in "
+               "Swin); near 0 = it looks at a single token (collapse). One image: 64 "
+               "queries (ViT) or 16 windows (Swin).")
+
+
 def render(c: InspectorCtx) -> None:
     state = c.state
     arch = getattr(state, "architecture", None) if state is not None else None
@@ -63,17 +146,8 @@ def render(c: InspectorCtx) -> None:
     if not arch:
         st.info("No architecture description in this run. " + HINT)
         return
-    nodes = drawable_nodes(arch)
     spec = spec_of(arch)
-    total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
-    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
-    st.caption(f"**{arch.get('model') or 'Model'}**, {fam}, {fmt_params(total)} trainable "
-               "parameters" + (f", input {arch['img_size']} px" if arch.get("img_size") else "")
-               + (". The figure follows the paper of the family and is read off the real model. "
-                  "The colour is the metric at the chosen sample." if spec else "."))
-    if spec is None:
-        st.info(NO_SPEC)
-
+    _caption(arch, spec)
     metrics = [m for m in NODE_METRICS if m != "entropy" or arch.get("family") in ("vit", "swin")]
     col_m, col_s, col_b = st.columns([2, 3, 2])
     metric = col_m.selectbox("Colour by", metrics, key="insp_arch_metric",
@@ -84,68 +158,17 @@ def render(c: InspectorCtx) -> None:
         st.info("The architecture is known but no batch has been sampled yet.")
         _show_architecture(spec, arch)
         return
-    if len(pts) > 1:
-        idx = col_s.select_slider(
-            "Sample (epoch, batch)", options=list(range(len(pts))), value=len(pts) - 1,
-            format_func=lambda i: f"epoch {pts[i][0]}, batch {pts[i][1]}",
-            key="insp_arch_sample",
-            help="The latest sample is shown while the run trains; move it to go back in time.")
-    else:
-        idx = 0
+    idx = _pick_sample(col_s, pts)
     act = acts[idx]
-    ep, b = pts[idx]
-    lay = nearest_layers(getattr(state, "layers", []) or [], ep, b)
+    lay = nearest_layers(getattr(state, "layers", []) or [], *pts[idx])
     vals = values(metric, act, lay)
     if source == "layers" and not vals:
         st.caption("No `layers` event for this sample (needs `monitor.layers: true`).")
-    n_blocks = block_count(spec) if spec else 0
-    block = None
-    if n_blocks > 1:
-        block = col_b.select_slider(
-            "Block", options=list(range(1, n_blocks + 1)), value=n_blocks, key="insp_arch_block",
-            help="Block whose values colour the detail of the block (norm, attention, MLP). "
-                 "The stack shows every block.") - 1
-    _show_architecture(spec, arch, vals, metric, log, label, block)
-
-    findings = diagnose(arch, act, lay)
-    if findings:
-        st.markdown("##### Reading of this sample")
-        for level, msg in findings:
-            st.markdown(f"**{_LEVEL.get(level, '')}.** {msg}")
-
+    _show_architecture(spec, arch, vals, metric, log, label, _pick_block(col_b, spec))
+    _findings(arch, act, lay)
     st.markdown("---")
     left, right = st.columns([3, 2])
     with left:
-        ids = [n["id"] for n in nodes]
-        events = as_layer_events(acts, metric, ids) if source == "activations" else [
-            {"epoch": e.get("epoch"), "batch": e.get("batch"),
-             "groups": [g for g in e.get("groups") or [] if g.get("name") in ids]}
-            for e in getattr(state, "layers", []) or []]
-        x, groups, z = layer_matrix(events, metric)
-        if groups:
-            zz = np.log10(np.where(z > 0, z, np.nan)) if log else z
-            fig = go.Figure(go.Heatmap(
-                x=x, y=[short(g) for g in groups], z=zz, colorscale=_SCALE, customdata=z,
-                hovertemplate="%{y}<br>epoch %{x:.2f}<br>%{customdata:.3e}<extra></extra>",
-                colorbar={"title": "log10" if log else "", "thickness": 10}))
-            fig.update_layout(height=max(240, 22 * len(groups) + 110),
-                              title={"text": f"{label} over training"}, xaxis_title="epoch",
-                              yaxis_autorange="reversed", margin={"l": 90})
-            _show(fig, "insp_arch_time")
+        _time_heatmap(state, acts, drawable_nodes(arch), metric, label, source, log)
     with right:
-        blocks, ent = entropy_matrix(act)
-        if blocks:
-            fig = go.Figure(go.Heatmap(
-                z=ent, y=blocks, x=[f"h{h}" for h in range(ent.shape[1])], zmin=0, zmax=1,
-                colorscale="RdBu", hovertemplate="%{y} %{x}<br>entropy %{z:.3f}<extra></extra>",
-                colorbar={"title": "0-1", "thickness": 10}))
-            fig.update_layout(height=max(240, 22 * len(blocks) + 110),
-                              title={"text": "Attention entropy per head"},
-                              yaxis_autorange="reversed", margin={"l": 80})
-            _show(fig, "insp_arch_entropy")
-            st.caption("1 = the head spreads its attention over all tokens (of its window, in "
-                       "Swin); near 0 = it looks at a single token (collapse). One image: 64 "
-                       "queries (ViT) or 16 windows (Swin).")
-        else:
-            st.caption("Attention entropy is measured for ViT and Swin attention (timm); this "
-                       "model has none, or the sample has no data.")
+        _entropy_heatmap(act)
