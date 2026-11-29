@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: TERMINADO** — actualizado el 29/11/2026 a las 10:23 (hora de Canarias).
+**Diagnóstico: TERMINADO** — actualizado el 29/11/2026 a las 10:29 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -11,18 +11,15 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 ```
 ninguno
 ```
-## queue_1024_28112026.out
+## queue_1536_29112026.out
 ```
-=== vitb36_1024_s43 (configs/train_panda_36.yaml, semilla 43, --set data.image_size=1024 --set model.img_size=1024) 28/11 18:38
-vitb36_1024_s43 tta1:   QWK (cuadrático)  : 0.8439
-vitb36_1024_s43 tta8:   QWK (cuadrático)  : 0.8582
-=== vitb36_1024_s44 (configs/train_panda_36.yaml, semilla 44, --set data.image_size=1024 --set model.img_size=1024) 29/11 01:10
-vitb36_1024_s44 tta1:   QWK (cuadrático)  : 0.8411
-vitb36_1024_s44 tta8:   QWK (cuadrático)  : 0.8483
-=== swinv2_36_1024_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1024 --set model.img_size=1024) 29/11 07:47
-swinv2_36_1024_s42 tta1:   QWK (cuadrático)  : 0.8466
-swinv2_36_1024_s42 tta8:   QWK (cuadrático)  : 0.8546
-=== fin 29/11 10:07
+=== convnext36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:09
+FALLO entrenamiento convnext36_1536_s42
+=== effb0_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:10
+FALLO entrenamiento effb0_36_1536_s42
+=== swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:12
+FALLO entrenamiento swinv2_36_1536_s42
+=== fin 29/11 10:13
 ```
 ## Último entrenamiento
 `/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_101216.csv` (modificado: 29/11 10:12)
