@@ -32,7 +32,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA; `image_io.py` lee imágenes sueltas (`predict`) |
+| `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
 | `src/models/` | `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/strategies.py`, `launch.py` | Registro de estrategias (`StrategySpec`: lanzamiento, entorno, loaders, `with_*`, línea `Configuración:`) y lanzador común (`build_parser`, `main`) que usan los `scripts/train_*.py` y la CLI |

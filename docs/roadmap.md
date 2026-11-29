@@ -54,6 +54,10 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 `v100q1024`): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T a 1024 px. Estado sin
 VPN en la rama `verode-estado`. Al volver: conjunto ViT-B 1024 + Swin-T 1024 con tres semillas.
 
+**Validación externa (29/11/2026, PR a `develop`):** SICAPv2 y Arvaniti preparados en el SSD
+(`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347);
+falta repetirlo con los modelos de 36 tiles y varias semillas.
+
 **Siguiente:** resultados de la cola de 1024 px; modelo de tres términos para fp32 con las medidas de
 la V100; término de I/O con caché y decodificación en CPU; el paso 1 del entrenamiento elástico;
 FSDP2/ZeRO-1 y la vista de conjuntos en la web. Pendiente del autor o del tutor: si el
@@ -490,6 +494,10 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     forma significativa.
   - [x] Etiquetas ruidosas con OUSM (21/11/2026): no mejora el QWK.
   - [x] Limpieza de etiquetas fuera de pliegue (21/11/2026): empeora el QWK (−0,015).
+  - [x] Validación externa: SICAPv2 y Arvaniti/TMA de Zúrich con mosaicos a la escala de PANDA y
+    `eval.py` (29/11/2026; [sicapv2](datasets/sicapv2.md), [arvaniti](datasets/arvaniti.md)). Primera cifra con un
+    Swin-T de 16 tiles: QWK 0,862 y 0,347.
+  - [ ] Validación externa con los modelos de 36 tiles (ViT-B, Swin-T a 1024 px) y varias semillas.
   - [x] Criba de modelos a 512 px (22/11/2026): Swin-T mejora el QWK de forma significativa
     (0,821 ± 0,011, tres semillas); ConvNeXt-T, DeiT-III, EVA-02 y EfficientNet empatan.
   - [x] Modelos grandes en Kaggle (ViT-B, ConvNeXt-S, SwinV2-T, EfficientNet-B3, MaxViT-T):

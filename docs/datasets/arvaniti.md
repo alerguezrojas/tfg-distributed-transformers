@@ -1,0 +1,111 @@
+# Arvaniti / TMA de Zúrich (validación externa de PANDA)
+
+Cilindros (*spots*) de cinco *tissue microarrays* (TMA) de próstata teñidos con H&E, con máscaras
+de patrón de Gleason a nivel de píxel. No se entrena con él: valida los modelos entrenados en
+[PANDA](panda.md) con otro centro, otro escáner y otras etiquetas. Misma tarea que PANDA
+(ISUP 0-5, 3 canales).
+
+> Arvaniti, E., Fricker, K. S., Moret, M., et al. *Automated Gleason grading of prostate cancer
+> tissue microarrays via deep learning*. Scientific Reports 8, 12054 (2018).
+> <https://doi.org/10.1038/s41598-018-30535-1>. Datos: Harvard Dataverse,
+> <https://doi.org/10.7910/DVN/OCYCMP>.
+
+**Licencia:** CC0 1.0 (dominio público).
+
+## Formato original
+
+12 carpetas `ZT<tma>_<n>_<A|B|C>/` con 886 JPG de **3100 × 3100 px**, `Gleason_masks_train/` (645
+máscaras de los TMA 76, 111, 199 y 204), `Gleason_masks_test_pathologist1/` y `..._pathologist2/`
+(247 y 245 máscaras del TMA 80, anotadas por dos uropatólogos). Descarga: `download.sh` junto a los
+datos (15 ficheros, 2,6 GB). Las 886 imágenes tienen máscara. El artículo usa los TMA 111, 199 y 204
+para entrenar, el 76 para validar y el 80 (245 pacientes) para test.
+
+Las máscaras son PNG con paleta (índices 0-4). Leída la paleta de los ficheros: 0 = verde
+(benigno), 1 = azul (GP3), 2 = amarillo (GP4), 3 = rojo (GP5) y 4 = blanco (fuera del tejido
+anotado), coherente con la leyenda de la Figura 1 del artículo (azul GP3, amarillo GP4, rojo GP5).
+El artículo no da los índices: la correspondencia es lectura nuestra de la paleta.
+
+## Escala física
+
+Los TMA se digitalizaron "a 40x (0,23 µm por píxel)" con un Hamamatsu NanoZoomer-XR y "la resolución
+original de cada cilindro era 3100 × 3100 píxeles" (Arvaniti et al. 2018): cada cilindro mide unos
+0,71 mm. PANDA nivel 1 son ~1,88 µm/px ([sicapv2.md](sicapv2.md#escala-física)), así que el factor
+es 0,23 / 1,88 = **0,122**: el cilindro queda en **~379 px**, 1,5 tiles de 256 px por lado.
+
+## Preparación y decisión de diseño
+
+```bash
+uv run python scripts/prepare_arvaniti.py --root /media/alejandro/SSD/datasets/arvaniti_tma --workers 4
+```
+
+**Un cilindro = una biopsia.** Es lo más parecido a PANDA: ambos son un cilindro de tejido. Cada
+cilindro se reescala a la escala de PANDA y pasa por `make_mosaic` (los tiles de 256 px con más
+tejido); como solo tiene ~4 tiles (2 × 2 con relleno blanco), el resto del mosaico de 36 queda en
+blanco, que es lo que hace PANDA con las biopsias de menos de 36 tiles. Las alternativas (agrandar
+el cilindro hasta llenar 1536 px, o mosaicos de 4 tiles) rompen la escala física que el modelo vio.
+Consecuencia: el mosaico tiene solo un 6 % de tejido (13 % con 16 tiles) frente al 77 % de PANDA,
+una distribución muy distinta de la de entrenamiento. `--n-tiles 16` genera mosaicos 4 × 4 para los
+modelos de 16 tiles (`mosaics_16x256/`). 886 mosaicos en 1 min.
+
+**Gleason desde las máscaras** (`mask_to_gleason`, `src/data/external_prostate.py`):
+- Cáncer si GP3+GP4+GP5 ≥ 1 % del área de tejido (índices ≠ 4); si no, benigno (ISUP 0). Umbral
+  nuestro, sin referencia: evita que unos píxeles sueltos conviertan un benigno en 3+3.
+- Patrón primario = el de más área (a igualdad, el mayor); secundario = el siguiente si tiene ≥ 5 %
+  del área de cáncer (convención ISUP 2014: un patrón menor del 5 % no se informa) y, si no, el
+  primario otra vez (3+3, 4+4). El terciario se ignora.
+- ISUP con la tabla estándar (`gleason_to_isup`): benigno = 0; ≤ 6 = 1; 3+4 = 2; 4+3 = 3; suma 8 = 4;
+  ≥ 9 = 5. El artículo da un Gleason 6-10 por cilindro como suma de los dos patrones dominantes,
+  pero no sus umbrales; los nuestros pueden diferir.
+
+Salidas en `<root>`: `mosaics_36x256/`, `train.csv` (`image_id`, `data_provider` = TMA y bloque,
+`isup_grade`, `gleason_score`, `cohort` train/val/test del artículo, `isup_grade_p2` y
+`gleason_score_p2`), `splits.csv` (todo `test`) y `splits_tma80.csv` (solo el TMA 80 como `test`).
+**Dos patólogos:** en el TMA 80, `isup_grade` es el patólogo 1 y `isup_grade_p2` el 2;
+`data.grade_column: isup_grade_p2` evalúa contra el segundo (en los cilindros sin segundo patólogo
+cae al primero).
+
+| | n | ISUP 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|---|
+| Todos (patólogo 1 en el TMA 80) | 886 | 115 | 278 | 84 | 50 | 221 | 138 |
+| TMA 80, patólogo 1 | 245 | 12 | 80 | 27 | 21 | 87 | 18 |
+| TMA 80, patólogo 2 | 245 | 10 | 30 | 29 | 52 | 85 | 39 |
+
+Los dos patólogos difieren bastante (más 3+3 el primero, más 4+3 el segundo), el desacuerdo que
+cita el artículo (kappa cuadrático 0,71 entre ellos).
+
+## Lector y configuración
+
+`src/data/arvaniti.py` registra `arvaniti_tma` con el lector de PANDA (`external_spec`). Claves:
+`root`, `mosaics`, `splits` (un nombre relativo se busca en `root`), `grade_column`, `image_size`.
+Ruta por perfil de máquina (`data_roots.arvaniti_tma`). Config: `configs/eval_arvaniti.yaml`.
+
+```bash
+uv run python scripts/eval.py --checkpoint <run de PANDA>/best.pt --config configs/eval_arvaniti.yaml \
+    --split test --tta 8 --save-predictions logs/local/arvaniti_tma/preds.npz
+```
+
+## Limitaciones
+
+- **Son cilindros de TMA, no biopsias de aguja**: tejido de ~0,7 mm con muy pocos tiles, así que el
+  modelo ve un mosaico casi vacío, distinto del de PANDA. Valida tinción y gradación, no el flujo
+  completo.
+- El Gleason por cilindro sale de nuestras reglas sobre las máscaras; no hay ISUP oficial.
+- Un solo centro (Zúrich) y varios cilindros por paciente.
+- `data_provider` (TMA y bloque) permite ver la variación entre TMA con la vista *Subgroups*.
+- Los patólogos discrepan: el techo de QWK entre ellos es ~0,7.
+
+## Resultados propios (29/11/2026)
+
+Mismo modelo que en [sicapv2.md](sicapv2.md#resultados-propios-29112026) (Swin-T, 16 tiles a
+512 px, TTA × 8, mosaicos 4 × 4):
+
+| Conjunto | n | QWK | Exactitud | AUC macro | AUC ISUP ≥ 1 |
+|---|---|---|---|---|---|
+| Todos los cilindros | 886 | 0,347 | 0,418 | 0,782 | 0,943 |
+| TMA 80, patólogo 1 | 245 | 0,218 | 0,327 | 0,730 | 0,895 |
+| TMA 80, patólogo 2 | 245 | 0,132 | 0,208 | 0,668 | 0,877 |
+
+La detección de cáncer sí o no se conserva (AUC 0,88-0,94) pero la gradación cae mucho; el modelo
+casi nunca acierta ISUP 2 y 3 (F1 0). Falta separar cuánto se debe al mosaico casi vacío, cuánto a la
+tinción y cuánto al ruido de las etiquetas. Una sola semilla y sin ajuste: no es una cifra para
+publicar.

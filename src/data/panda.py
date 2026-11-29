@@ -46,6 +46,7 @@ DEFAULT_MOSAIC_DIR = "mosaics_l1_16x256"
 MOSAIC_EXT = ".jpg"
 DEFAULT_IMAGE_SIZE = 512
 PROVIDERS = ("karolinska", "radboud")
+GRADE_COLUMN = "isup_grade"
 
 _IMAGENET_MEAN, _IMAGENET_STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
 
@@ -92,7 +93,8 @@ class PandaDataset(Dataset):
     def __init__(self, root: str | Path, split: str = "train", transform=None,
                  image_size: int = DEFAULT_IMAGE_SIZE, mosaics: str | Path | None = None,
                  splits: str | Path | None = None,
-                 providers: list[str] | tuple[str, ...] | None = None):
+                 providers: list[str] | tuple[str, ...] | None = None,
+                 grade_column: str = GRADE_COLUMN):
         if split not in SPLITS:
             raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
         root = Path(root).expanduser()
@@ -111,7 +113,7 @@ class PandaDataset(Dataset):
         self.image_ids: list[str] = meta["image_id"].tolist()
         #: Centre of each sample ('karolinska' | 'radboud'), aligned with the samples.
         self.data_provider: list[str] = meta["data_provider"].tolist()
-        grades = torch.as_tensor(meta["isup_grade"].to_numpy().copy(), dtype=torch.long)
+        grades = torch.as_tensor(_grades(meta, grade_column), dtype=torch.long)
         self.targets = torch.nn.functional.one_hot(grades, len(CLASSES)).float()
         self.image_size = image_size
         self.transform = transform
@@ -185,7 +187,19 @@ def mosaic_dir(root: str | Path, mosaics: str | Path | None = None) -> Path:
 def _read_meta(root: Path, splits: str | Path | None) -> pd.DataFrame:
     """``train.csv`` joined with the split of each biopsy."""
     splits_path = Path(splits).expanduser() if splits else root / "splits.csv"
+    if not splits_path.is_absolute():       # a bare name ("splits_tma80.csv") lives under root
+        splits_path = root / splits_path
     return pd.read_csv(root / "train.csv").merge(pd.read_csv(splits_path), on="image_id")
+
+
+def _grades(meta: pd.DataFrame, column: str = GRADE_COLUMN) -> np.ndarray:
+    """ISUP grades of ``meta`` as ints. ``column`` may be an alternative annotator
+    (external sets with two pathologists); an empty cell falls back to ``isup_grade``."""
+    if column not in meta.columns:
+        raise ValueError(f"data.grade_column {column!r} is not a column of the labels CSV "
+                         f"(have {list(meta.columns)})")
+    grades = meta[column].fillna(meta[GRADE_COLUMN]) if column != GRADE_COLUMN else meta[column]
+    return grades.to_numpy().astype(int)
 
 
 def _color_jitter(data_cfg: dict) -> float:
@@ -227,7 +241,8 @@ def _build(data_cfg: dict, split: str, transform) -> PandaDataset:
     return PandaDataset(data_cfg["root"], split, transform,
                         image_size=int(data_cfg.get("image_size", DEFAULT_IMAGE_SIZE)),
                         mosaics=data_cfg.get("mosaics"), splits=data_cfg.get("splits"),
-                        providers=_providers(data_cfg, split))
+                        providers=_providers(data_cfg, split),
+                        grade_column=data_cfg.get("grade_column", GRADE_COLUMN))
 
 
 def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, int]:
@@ -237,7 +252,7 @@ def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, in
     providers = _providers(data_cfg, split)
     if providers is not None:
         meta = meta[meta["data_provider"].isin(providers)]
-    grades = meta["isup_grade"].to_numpy()
+    grades = _grades(meta, data_cfg.get("grade_column", GRADE_COLUMN))
     counts = np.bincount(grades, minlength=len(CLASSES))
     return torch.as_tensor(counts, dtype=torch.float32), int(len(grades))
 
@@ -255,3 +270,18 @@ PANDA = register_dataset(DatasetSpec(
     ordinal=True,
     image_reader=_image_reader,
 ))
+
+
+def external_spec(name: str, description: str, default_mosaics: str) -> DatasetSpec:
+    """Ficha de un conjunto externo con el formato de PANDA (``train.csv`` + ``splits.csv`` +
+    mosaicos): misma tarea ordinal de 6 clases ISUP, mismo lector y normalización; solo cambian
+    el nombre y la carpeta de mosaicos por defecto. Se usa para validar un modelo entrenado en
+    PANDA en otro dataset (``scripts/eval.py``); ``data.grade_column`` elige el anotador."""
+    def build(data_cfg: dict, split: str, transform) -> PandaDataset:
+        cfg = {"mosaics": default_mosaics, **data_cfg}
+        return _build(cfg, split, transform)
+
+    return register_dataset(DatasetSpec(
+        name=name, description=description, classes=CLASSES, task="multiclass",
+        in_channels=3, required_keys=("root",), build=build, transforms=get_transforms,
+        class_counts=class_counts, ordinal=True, image_reader=_image_reader))

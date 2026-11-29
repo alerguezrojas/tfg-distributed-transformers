@@ -6,5 +6,7 @@ data_roots:
     root: /media/alejandro/SSD/datasets/bigearthnet/BigEarthNet-S2
     metadata_dir: /media/alejandro/SSD/datasets/bigearthnet   # conserva metadata.parquet / metadata_demo.parquet
   panda: /media/alejandro/SSD/datasets/panda
+  sicapv2: /media/alejandro/SSD/datasets/sicapv2
+  arvaniti_tma: /media/alejandro/SSD/datasets/arvaniti_tma
   medmnist: /media/alejandro/SSD/datasets/medmnist            # vale para todos los medmnist_*
 checkpoint_dir: checkpoints/local
