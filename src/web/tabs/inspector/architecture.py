@@ -64,7 +64,7 @@ def _with_input(nodes, arch: dict) -> list[dict]:
 def _diagram(nodes, vals, metric: str, log: bool, title: str) -> go.Figure:
     pos = layout(len(nodes), _PER_ROW)
     all_vals = list(vals.values())
-    lo, hi = (0.0, 1.0) if metric == "entropy" else color_range(all_vals, log)
+    lo, hi = (0.0, 1.0) if metric in ("entropy", "eff_rank_frac") else color_range(all_vals, log)
     fig = go.Figure()
     hx, hy, htext, hcolor = [], [], [], []
 

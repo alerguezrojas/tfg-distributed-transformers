@@ -97,7 +97,8 @@ def make_inspector_run(root, task: str = "multilabel", ts: str = "25102026_12000
                     _w(f, type="activations", time=t, epoch=ep, batch=b + 1, modules=[
                         {"id": g, "act_rms": float(rng.uniform(0.5, 2)),
                          "grad_rms": float(10 ** rng.uniform(-5, -3)),
-                         **({"rel_update": float(rng.uniform(0.05, 0.8))}
+                         **({"rel_update": float(rng.uniform(0.05, 0.8)),
+                             "eff_rank": 6.0, "eff_rank_frac": float(rng.uniform(0.3, 0.9))}
                             if "blocks" in g else {})}
                         for g in GROUPS + ["backbone.blocks.0.attn", "backbone.blocks.0.mlp"]],
                         attention=[{"id": g, "entropy": rng.uniform(0.2, 0.95, 3).tolist()}

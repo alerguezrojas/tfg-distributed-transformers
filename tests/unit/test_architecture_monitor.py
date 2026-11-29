@@ -295,3 +295,41 @@ def test_relative_update_only_on_blocks():
     mods = {m["id"]: m for m in sink.of("activations")[0]["modules"]}
     assert "rel_update" in mods["backbone.blocks.0"]
     assert "rel_update" not in mods["backbone.norm"]
+
+
+def test_effective_rank_known_matrices():
+    from src.training.architecture_monitor import effective_rank
+    u, v = torch.randn(20, 1), torch.randn(1, 8)
+    assert effective_rank(u @ v)[0] == pytest.approx(1.0, abs=1e-4)        # rank 1
+    assert effective_rank(torch.eye(5), center=False) == (pytest.approx(5.0), 5)
+    # A constant offset is not rank: the centred matrix of equal tokens is empty.
+    assert effective_rank(torch.ones(10, 4) * 3)[0] == 0.0
+    big = torch.randn(3000, 6)                                              # subsampled tokens
+    assert 1.0 < effective_rank(big)[0] <= 6.0
+
+
+def test_effective_rank_is_emitted_on_blocks_only():
+    model = _vit()
+    sink = Sink()
+    _run(model, ArchitectureMonitor(Holder(model), sink, log_every=10), n_batches=1)
+    mods = {m["id"]: m for m in sink.of("activations")[0]["modules"]}
+    blk = mods["backbone.blocks.0"]
+    assert 1.0 <= blk["eff_rank"] <= 5.0 and 0.0 < blk["eff_rank_frac"] <= 1.0
+    assert blk["eff_rank_frac"] == pytest.approx(blk["eff_rank"] / 5.0)  # 4 patches + cls
+    assert "eff_rank" not in mods["backbone.norm"]
+    assert "eff_rank" not in mods["backbone.blocks.0.attn"]
+
+
+def test_effective_rank_on_a_small_resnet_and_a_swin():
+    for name, kw in (("resnet18", {}), ("swin_tiny_patch4_window7_224", {"img_size": 224})):
+        torch.manual_seed(0)
+        model = TimmClassifier(name, num_classes=3, pretrained=False, **kw)
+        sink = Sink()
+        mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+        mon.on_fit_start(1)
+        mon.on_epoch_start(1, 1)
+        model(torch.randn(2, 3, 224, 224)).sum().backward()
+        mon.on_batch(1, 1, 2, {})
+        mon.on_fit_end(0.0, 1, False)
+        ranked = [m for m in sink.of("activations")[0]["modules"] if "eff_rank_frac" in m]
+        assert ranked and all(0.0 < m["eff_rank_frac"] <= 1.0 for m in ranked)

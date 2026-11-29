@@ -19,6 +19,8 @@ NODE_METRICS: dict[str, tuple[str, str, bool]] = {
     "act_rms": ("Activation RMS", "activations", True),
     "grad_rms": ("Activation-gradient RMS", "activations", True),
     "rel_update": ("Residual update ‖out − in‖ / ‖in‖", "activations", True),
+    "eff_rank_frac": ("Effective rank / min(tokens, channels), 0-1", "activations", False),
+    "eff_rank": ("Effective rank of the output (tokens × channels)", "activations", True),
     "entropy": ("Attention entropy (mean of heads, 0-1)", "activations", False),
     "update_ratio": ("Weight update / weight", "layers", True),
     "grad_norm": ("Weight-gradient norm", "layers", True),
@@ -30,6 +32,7 @@ KIND_LABEL = {"embed": "Embedding", "block": "Block", "stage": "Stage", "norm": 
 ENTROPY_COLLAPSE = 0.15       # mean normalised entropy below: heads look at ~one token
 ENTROPY_UNIFORM = 0.97        # above in every block: attention not yet selective
 VANISHING_RATIO = 100.0       # activation-gradient RMS first-vs-last block
+RANK_COLLAPSE = 0.05          # effective-rank fraction below: the tokens span ~one direction
 DEAD_UPDATE = 1e-3            # relative update below: the block barely changes its input
 
 
@@ -210,6 +213,18 @@ def diagnose(arch: dict[str, Any] | None, act: dict[str, Any] | None,
             lo_id = min(ent, key=ent.get)
             found.append(("ok", f"Attention is selective without collapsing (lowest mean "
                                 f"entropy {ent[lo_id]:.2f} in {short(lo_id)})."))
+    rank = values("eff_rank_frac", act, None)
+    rank = {i: rank[i] for i in order if i in rank}
+    if rank:
+        low = [short(i) for i, v in rank.items() if v < RANK_COLLAPSE]
+        if low:
+            found.append(("warn", f"Rank collapse in {', '.join(low[:6])}: the output tokens "
+                                  f"span under {RANK_COLLAPSE:.0%} of the possible dimensions "
+                                  "(effective rank, a rule of thumb)."))
+        else:
+            lo_id = min(rank, key=rank.get)
+            found.append(("ok", "No rank collapse: every block keeps its tokens diverse (lowest "
+                                f"effective-rank fraction {rank[lo_id]:.2f} in {short(lo_id)})."))
     ratios = values("update_ratio", None, layers_ev)
     off = [short(i) for i, v in ratios.items() if v > 0.1 or v < 1e-7]
     if off:

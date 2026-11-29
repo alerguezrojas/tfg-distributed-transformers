@@ -13,7 +13,9 @@ Feeds the live architecture diagram of the web (Inspector → "Architecture"). T
   for blocks whose input and output have the same shape, the relative update
   ``‖out − in‖ / ‖in‖`` (how much the block changes the representation). For the ViT family
   (timm ``Attention``) and Swin (``WindowAttention``) also the entropy of each head's
-  attention, normalised to [0, 1].
+  attention, normalised to [0, 1]. In those same residual nodes, the effective rank of the
+  output representation (``eff_rank``, and its fraction of ``min(tokens, channels)``,
+  ``eff_rank_frac``): a collapse towards rank 1 is the "rank collapse" of Dong et al. (2021).
 
 How it measures, and why it does not change the training:
 
@@ -46,6 +48,7 @@ from src.training.monitor import core_classifier, layer_group
 _SAMPLES = 2          # images of the armed batch the statistics are taken on
 _QUERIES = 64         # query tokens per head for the attention entropy (ViT)
 _WINDOWS = 16         # windows of the first image for the attention entropy (Swin)
+_RANK_TOKENS = 1024   # tokens kept for the effective rank (evenly spaced subset above that)
 _MAX_PARTS = 64       # parts listed per node (a stage keeps all its blocks; the web draws 12)
 _NORM_TYPES = (nn.LayerNorm, nn.GroupNorm, nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
 _CONTAINERS = (nn.Sequential, nn.ModuleList)
@@ -215,6 +218,24 @@ def probs_entropy(p: torch.Tensor) -> list[float]:
     return [float(v) for v in ent.cpu()]
 
 
+def effective_rank(x: torch.Tensor, center: bool = True) -> tuple[float, int]:
+    """Effective rank (Roy & Vetterli, 2007) of a ``(tokens, channels)`` matrix and its
+    ``min(tokens, channels)``: ``exp(H(p))`` with ``p_i = s_i / Σ s`` the normalised singular
+    values. 1 = every token on one direction (rank collapse); ``min`` = fully spread. The
+    channel mean is removed first (``center``) so a constant offset does not count as rank;
+    float32, tokens subsampled above ``_RANK_TOKENS``. A matrix of zeros has rank 0."""
+    x = x.detach().float()
+    if x.shape[0] > _RANK_TOKENS:
+        x = x[query_subset(x.shape[0], _RANK_TOKENS).to(x.device)]
+    if center:
+        x = x - x.mean(dim=0, keepdim=True)
+    s = torch.linalg.svdvals(x)
+    total = s.sum()
+    p = s / total.clamp_min(1e-30)
+    ent = -(p * p.clamp_min(1e-30).log()).sum()
+    return float(ent.exp()) if float(total) > 1e-20 else 0.0, min(x.shape)
+
+
 def _is_window_attention(m: nn.Module) -> bool:
     """timm's Swin / Swin V2 window attention, whose softmax is a module (by default timm
     does not fuse it: ``TIMM_FUSED_ATTN=2`` would, and then this hook sees nothing)."""
@@ -253,6 +274,7 @@ class ArchitectureMonitor(TrainingListener):
         self._probs: dict[str, torch.Tensor] = {}
         self._shapes: dict[str, list[int]] = {}
         self._described = False
+        self._channels_last = False       # Swin stages output NHWC; CNN blocks NCHW
         self._epoch = 0
         self._warned = False
 
@@ -274,6 +296,7 @@ class ArchitectureMonitor(TrainingListener):
 
     def _register(self) -> None:
         core = core_classifier(self._trainer.model)
+        self._channels_last = _family(core, {}) == "swin"
         # Start/stop on the OUTER model (DDP, ModelParallelViT, pipeline): a model-parallel
         # forward never calls the wrapped classifier's own forward.
         outer = self._trainer.model
@@ -324,6 +347,10 @@ class ArchitectureMonitor(TrainingListener):
                 d = self._slice(inp.detach()).float()
                 row["upd2"] = (s.float() - d).pow(2).sum()
                 row["in2"] = d.pow(2).sum()
+            if residual:
+                rep = self._tokens(out[0].detach())
+                if rep is not None:
+                    row["eff_rank"], row["rank_dim"] = effective_rank(rep)
             if out.requires_grad:
                 def grad_hook(g, row=row):
                     row["grad2"] = self._slice(g.detach()).float().pow(2).mean()
@@ -355,6 +382,16 @@ class ArchitectureMonitor(TrainingListener):
                 # which has one window per image).
                 self._probs[key] = output[:_WINDOWS].detach().clone()
         return hook
+
+    def _tokens(self, x: torch.Tensor) -> torch.Tensor | None:
+        """One example as a ``(tokens, channels)`` matrix: ViT ``(N, D)``; Swin ``(H, W, C)``
+        and CNN ``(C, H, W)`` with the space flattened to tokens."""
+        if x.dim() == 2:
+            return x
+        if x.dim() == 3:
+            return x.reshape(-1, x.shape[-1]) if self._channels_last \
+                else x.flatten(1).transpose(0, 1)
+        return None
 
     def _slice(self, t: torch.Tensor) -> torch.Tensor:
         return t[:_SAMPLES] if self._batch_size and t.shape[0] == self._batch_size else t
@@ -451,6 +488,9 @@ class ArchitectureMonitor(TrainingListener):
                 rec["grad_rms"] = math.sqrt(vals["grad2"]) / scale
             if "upd2" in vals and vals.get("in2", 0) > 0:
                 rec["rel_update"] = math.sqrt(vals["upd2"] / vals["in2"])
+            if "eff_rank" in vals and vals.get("rank_dim", 0) > 0:
+                rec["eff_rank"] = vals["eff_rank"]
+                rec["eff_rank_frac"] = vals["eff_rank"] / vals["rank_dim"]
             modules.append(rec)
         attention = [{"id": key, "entropy": attention_entropy(q, k, s)}
                      for key, (q, k, s) in self._qk.items()]

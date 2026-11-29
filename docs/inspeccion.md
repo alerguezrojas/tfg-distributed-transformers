@@ -72,7 +72,7 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
 | `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}` | Una vez, tras el primer batch capturado, si `monitor.architecture` |
-| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
+| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update, eff_rank, eff_rank_frac}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma; `eff_rank` y `eff_rank_frac` solo en bloques y etapas), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
 | `alert` | `level` (`"warning"` o `"critical"`), `code`, `message` (inglés), `epoch`, `batch`, `value`, `threshold`, `group` (ver [Alertas](#alertas)) | Cuando una regla salta por primera vez, o de nuevo tras dejar de cumplirse |
 
 **`batch`** añade a `metrics`: `data_time_s` (espera del DataLoader en ese batch), `step_time_s`
@@ -131,11 +131,23 @@ MLP de un bloque ViT, los bloques de una etapa Swin, las convoluciones de un blo
 colorea con la métrica elegida en la muestra elegida (por defecto, la última). Debajo, la misma
 métrica a lo largo del entrenamiento, la entropía de cada cabeza de atención y una lectura
 automática (gradiente que se desvanece, bloques que apenas cambian su entrada, colapso de la
-atención, ratio de actualización fuera de rango).
+atención, colapso de rango, ratio de actualización fuera de rango).
 
 - **Qué mide**, sobre las dos primeras imágenes del batch capturado: el RMS de la salida de cada
   nodo y parte, el RMS del gradiente que le llega en el *backward* (dividido por la escala de
   pérdida de AMP) y, en los nodos residuales, `‖salida − entrada‖ / ‖entrada‖`.
+- **Rango efectivo** (`eff_rank`, `eff_rank_frac`): en la salida de cada bloque o etapa, la
+  primera imagen del batch se toma como matriz tokens × canales (ViT `(N, D)`; Swin NHWC y CNN
+  NCHW con el espacio aplanado a tokens), se le resta la media por canal y se calcula
+  `exp(H(p))` con `p_i = s_i / Σ s` los valores singulares normalizados (Roy y Vetterli, 2007);
+  `eff_rank_frac` es ese valor dividido por `min(tokens, canales)`. Mide cuántas direcciones
+  distintas usan los tokens: 1 es el *rank collapse* de Dong et al. (2021, *Attention is not all
+  you need*), donde todos los tokens acaban siendo casi iguales; cerca de 1 en fracción, los
+  tokens están bien repartidos. Se lee en el diagrama con la métrica *Effective rank / min(tokens,
+  channels)* (escala fija 0-1) y la lectura automática avisa si algún bloque baja de 0,05
+  (`RANK_COLLAPSE`, regla práctica, no un teorema). Cálculo en float32 con `torch.linalg.svdvals`
+  y sin gradiente; con más de 1024 tokens se usa un subconjunto uniforme. Coste medido (ViT-B a 224, CPU, lote de 8): ~6 ms por SVD, ~50 ms en los 12 bloques sobre un
+  *forward* de ~740 ms, solo en el batch capturado.
 - **Entropía de la atención:** timm usa atención fusionada (la matriz no se construye), así que se
   recalcula desde la proyección `qkv` de una imagen y 64 *queries* repartidas de forma uniforme,
   con el `q_norm`, `k_norm` y `scale` del propio módulo; un test la compara con la matriz
