@@ -22,7 +22,8 @@ del entrenamiento elástico (PR #280).
 **Memoria del predictor (29/11/2026).** La sonda de 1536 px en la V100 mostró que la memoria por
 regla de FLOPs se quedaba 3-10 veces corta en CNN y a alta resolución. Ahora el pico sale de los
 bytes guardados medidos (`performance_model.md` §3.1): error medio 4 % en las 150 medidas de
-calibración y 5 % en la validación de 1536 px (SwinV2-T no cabe, como en la medida). Pendiente:
+calibración y 5 % en la validación de 1536 px (dos puntos con pico; SwinV2-T no cabe, como en la medida) y
+9 de 10 OOM bien clasificados en la 3060 Ti. Pendiente:
 gradient checkpointing (la sonda da tres puntos, pocos para ajustarlo y validarlo).
 
 **Reunión del 24/11:** el tutor propone mirar el entrenamiento elástico y se ocupa de lo del
@@ -577,6 +578,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Memoria con los bytes guardados medidos (29/11/2026): pico = estáticos + K·saved·lote,
     calibrada con 150 medidas a 224-512 px y validada con la sonda de 1536 px de la V100
     (`performance_model.md` §3.1). Pendiente: gradient checkpointing (sin datos para validarlo).
+  - [ ] Pasar las capacidades de `GPU_TABLE` (32/16/8 GB nominales) a las medidas (V100 34,08 GB,
+    T4 15,64, 3060 Ti 8,2): la frontera «cabe / no cabe» depende de ello (otro PR).
   - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE), el factor común de la T4 (reloj
     sostenido) y el término de tres partes en fp32.
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más

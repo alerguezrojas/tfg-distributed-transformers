@@ -179,31 +179,117 @@ sí crecen con los píxeles y con la arquitectura.
 
 ```
 pico = 16·P (+ 2·P con AMP)  +  K · saved_gb_per_img · lote        [GB, P en parámetros]
-K    = 0,97 (fp32/tf32) · 0,52 (AMP/bf16) · 0,64 (AMP, familia Swin)
+K    = 0,99 (fp32/tf32) · 0,52 (AMP/bf16) · 0,64 (AMP, familia Swin)
 ```
 
-Sin término constante: el ajuste libre dio un intercepto de −0,02 GB. El pico que se ajusta es
-el de `torch.cuda.max_memory_allocated`, así que **no suma** los 0,6 GB de `CUDA_OVERHEAD_GB`
-(el contexto de CUDA, 0,3-0,5 GB, queda cubierto por el 8 % que `USABLE_VRAM_FRACTION` deja
-libre). Sin `saved_gb_per_img` se usa la fórmula de siempre.
+Cada `K` es el ajuste de mínimos cuadrados sobre el error relativo con **todos los puntos de su
+grupo** (misma regla en las dos precisiones: fp32 0,9917 con 39 puntos; AMP 0,5242 con los 93 de
+modelos sin ventanas, maxvit incluido; AMP con ventanas 0,6421 con los 18 de Swin y SwinV2). Sin
+término constante: el ajuste libre dio un intercepto de −0,02 GB. El pico que se ajusta es el de
+`torch.cuda.max_memory_allocated`, así que **no suma** los 0,6 GB de `CUDA_OVERHEAD_GB` (el
+contexto de CUDA, 0,3-0,5 GB, queda cubierto por el margen de `USABLE_VRAM_FRACTION`). Sin
+`saved_gb_per_img` se usa la fórmula de siempre.
+
+*Alternativa descartada: la media de los ajustes por modelo* (fp32 0,975; da el mismo peso a cada
+modelo en vez de a cada punto, y los ResNet y EfficientNet, con más puntos, tiran de la
+otra). Se fijó la regla por puntos en las dos precisiones antes de mirar qué cambiaba. La
+diferencia práctica: con 0,99, vit_large con lote 32 en la T4 (13,78 GB medidos, cabe) se predice
+con 14,74 GB frente a 14,72 utilizables, es decir, OOM (un fallo del 0,1 %, con el 7 % de
+sobreestimación); con 0,975 cabría. Y resnet50 a 512 px con lote 16 en la 3060 Ti (OOM medido)
+sale OOM con 0,99 (7,49 GB) y por poco también con 0,975.
+
+**Qué familia lleva el 0,64.** Los nombres base que empiezan por `swin_` o `swinv2` (se excluye
+`hiera_*_abswin_*`, que contiene «swin»). Solo están calibrados `swin_tiny_patch4_window7_224` y
+`swinv2_tiny_window8_256`: `swinv2_cr_*` y `swin_s3_*` casan con el prefijo y reciben el 0,64 sin
+haberse medido. maxvit (K medido 0,44, 2 puntos a 512 px) no es de esta familia y va con el 0,52
+general, así que se sobrepredice (+23 %). Bajo AMP las ventanas guardan más porque las copias de
+las particiones y su LayerNorm/softmax siguen en fp32; en fp32 Swin sigue el `K` común.
 
 **Qué mide cada fuente.** Los CSV de `throughput_*.csv` y `logs/*/benchmark/*.csv` guardan
 `peak_vram_gb` = `torch.cuda.max_memory_allocated / 1e9` (**GB decimales**, sin contexto de CUDA
-ni caché; el benchmark usa AdamW y 19 clases). La sonda de 1536 px da el mismo contador pero en
-**GiB** (×1,0737 para pasarla a GB); aquí se convierte antes de comparar. Ninguna fuente usa
-`nvidia-smi`.
+ni caché; el benchmark usa AdamW y 19 clases). La sonda de 1536 px
+(`cluster/benchmark/probe_memoria.py`, salida en `docs/research/datos/sonda_memoria_1536_v100.csv`)
+da el mismo contador pero en **GiB** (×1,0737 para pasarla a GB); se convierte antes de comparar.
+Ninguna fuente usa `nvidia-smi`.
 
 **Calibración (in-sample).** 150 medidas (`docs/research/datos/memoria_bytes_guardados.csv`, con
-los parámetros y los bytes guardados de cada modelo a su resolución): 111 en AMP (3060 Ti, T4 y
-V100; 13 modelos; 224, 384 y 512 px; lotes 8-64) y 39 en fp32 (3060 Ti, T4 y V100; 224 y
-512 px). `K` sale de ajustar por mínimos cuadrados sobre el error relativo (fp32: la media de los
-ajustes por modelo, 0,89-1,03; AMP: 0,52 con 93 puntos de modelos sin ventanas y 0,64 con los
-18 de Swin y SwinV2, que dan 0,642 y 0,642 por separado: bajo AMP guardan más porque las copias de
-las particiones de ventana y su LayerNorm/softmax siguen en fp32; en fp32 Swin sigue el `K`
-común). Error absoluto medio / máximo:
+los parámetros y los bytes guardados de cada modelo a su resolución y el fichero de origen de cada
+una): 111 en AMP (3060 Ti, T4 y V100; 13 modelos; 224, 384 y 512 px; lotes 8-64) y 39 en fp32 (las
+tres GPU; 224 y 512 px; lotes 8-128). Error absoluto medio / máximo:
 
 | Medidas | Modelo de siempre | Con los bytes guardados |
 |---|---|---|
+| AMP, 111 puntos | 45 % / 123 % | **3,9 % / 17,5 %** (maxvit a 512 px) |
+| fp32, 39 puntos | 24 % / 85 % | **2,3 % / 7,5 %** |
+| AMP en 3060 Ti / T4 / V100 | 42 / 48 / 48 % | 4,0 / 3,7 / 4,1 % |
+| AMP a 224 / 384 / 512 px | 46 / 30 / 49 % | 3,2 / 4,7 / 5,1 % |
+
+El modelo de siempre pierde sobre todo con CNN y Swin a 512 px (EfficientNet-B3 y SwinV2 salían
+con 1,9 y 2,3 GB frente a 7,4 y 8,0 medidos) y por el 0,6 GB fijo en los modelos pequeños a 224 px.
+Dejando fuera una resolución, el ajuste de `K` (AMP, sin Swin) sin ella predice esos puntos con un
+error medio del 3,6 % (224 px), 5,0 % (384) y 5,6 % (512, máximo 18 %).
+
+**Validación 1 (out-of-sample): sonda de 1536 px, lote 8, AMP, V100 de 32 GB**, sin tocarla al
+calibrar (lo más grande de la calibración está a 512 px). `saved_gb_per_img` a 1536 px es el de
+512 px ×9. Son **dos puntos con pico más el de OOM**:
+
+| Modelo | `saved` (GB/img) | Medido | Modelo de siempre | Con los bytes guardados |
+|---|---|---|---|---|
+| ConvNeXt-T | 5,132 | 22,4 GiB (24,05 GB) | 8,7 GB (−64 %) | **21,9 GB (−9 %)** |
+| EfficientNet-B0 | 4,147 | 15,9 GiB (17,07 GB) | 1,7 GB (−90 %) | **17,3 GB (+1,5 %)** |
+| SwinV2-T | 6,543 | OOM en 31,7 GiB | 4,8 GB: cabe | **34,0 GB: no cabe** |
+| Error medio de los dos con pico | | | 77 % | **5,3 %** |
+
+Los picos medidos pasan de infrapredecirse por un factor de 3 a 10 a quedar a menos del 10 %. El
+cociente pico/(8·saved) crece algo con la resolución (0,59 en ConvNeXt-T a 1536 px frente a 0,545
+de media en 224-512 px), de ahí el −9 %.
+
+**SwinV2-T está en el borde.** Físicamente el pico predicho (34,0 GB) apenas supera lo que mide
+`total_vram_gb` de la tarjeta (34,08 GB), así que no es una predicción holgada. El predictor lo
+rechaza con margen porque `GPU_TABLE` guarda la V100 con **32 GB nominales** (34,0 > 29,4
+utilizables, y también > 32). Un solo punto no valida el factor de Swin, que sale de 18 medidas a
+224-512 px. Nota general: las capacidades de `GPU_TABLE` (32/16/8 GB) son nominales, no los GB
+decimales que miden `total_vram_gb` o `nvidia-smi` (V100 34,08; T4 15,64; 3060 Ti 8,2), y la
+frontera de «cabe / no cabe» depende de ello; pasarlas a medidas queda pendiente (roadmap).
+
+**Validación 2: la frontera con los 10 OOM medidos** de `throughput_fp32_3060ti.csv` (fp32, 3060 Ti,
+8 GB nominales = 7,36 utilizables; no estaban en la calibración, que usa solo picos de ejecuciones
+que cabían; `docs/research/datos/memoria_oom_fp32_3060ti.csv`):
+
+| Modelo | px | Lote | Predicho (GB) | Antes (GB) | Nuevo | Antes |
+|---|---|---|---|---|---|---|
+| eva02_small | 512 | 16 | 8,62 | 3,38 | OOM, acierto | cabe, fallo |
+| swin_tiny | 512 | 16 | 9,81 | 2,92 | OOM, acierto | cabe, fallo |
+| convnext_tiny | 512 | 16 | 9,48 | 5,21 | OOM, acierto | cabe, fallo |
+| resnet50 | 512 | 16 | 7,49 | 4,86 | OOM, acierto | cabe, fallo |
+| efficientnet_b0 | 512 | 16 | 7,36 | 1,78 | OOM, acierto (en el límite) | cabe, fallo |
+| tf_efficientnetv2_s | 512 | 16 | 13,08 | 3,97 | OOM, acierto | cabe, fallo |
+| vit_base | 512 | 16 | 11,11 | 7,74 | OOM, acierto | OOM, acierto |
+| efficientnet_b3 | 512 | 16 | 14,28 | 2,54 | OOM, acierto | cabe, fallo |
+| convnext_tiny | 224 | 64 | 7,36 | 7,72 | OOM, acierto (en el límite) | OOM, acierto |
+| swin_tiny | 224 | 64 | 7,23 | 4,05 | **cabe, fallo** | cabe, fallo |
+
+El modelo nuevo clasifica bien **9 de 10** (el antiguo, 2 de 10). Falla `swin_tiny` a 224 px con
+lote 64 (predicho 7,23 GB frente a 7,36 utilizables) y dos aciertos están pegados al umbral
+(efficientnet_b0 a 512 px y convnext_tiny a 224 px con lote 64). El único fallo es decir que cabe
+cuando no cabe. No hay medidas de configuraciones que quepan justo debajo del umbral en esta
+tabla, así que valida el lado «no cabe» y no estima la tasa de falsos OOM.
+
+**Modelos de `MODEL_TABLE` a 224 px.** También usan la fórmula nueva: sus cifras por imagen se
+ajustaron a mano con un 0,6 GB de contexto y un 0,6 de AMP que no salen de ninguna medida, y
+sobrepredecían (AMP: +58 % de media sobre las 37 medidas de la tabla a 224 px; fp32: +23 %). Con
+los bytes guardados el error medio es 5,2 % (AMP) y 2,5 % (fp32). Los dos puntos de partida:
+`vit_large` fp32 lote 32 en la T4 pasa a predecirse OOM (ver arriba) y `resnet50` fp32 lote 96 en
+la T4 da 8,61 GB frente a 8,64 medidos (antes 10,61). Cambian por ello las cifras de VRAM fijadas
+en `test_model_profile.py`; el tiempo y la energía no se mueven.
+
+**Gradient checkpointing: pendiente.** La sonda da 6,3 / 5,3 / 9,7 GiB con checkpointing
+(ConvNeXt-T, EfficientNet-B0, SwinV2-T; 0,68 / 0,43 / 1,19 s por paso frente a 0,56 / 0,33 / OOM),
+pero con tres puntos y sin saber qué parte del grafo se recomputa por modelo no hay con qué ajustar
+ni validar un factor sin sobreajustar. El predictor no lo modela (un entrenamiento con
+`training.grad_checkpointing: true` se predice con la memoria de sin él, que es una cota segura).
+
+---|---|---|
 | AMP, 111 puntos | 45 % / 123 % | **3,9 % / 17,5 %** (maxvit a 512 px) |
 | fp32, 39 puntos | 24 % / 85 % | **3,0 % / 6,3 %** |
 | AMP en 3060 Ti / T4 / V100 | 42 / 48 / 48 % | 4,0 / 3,7 / 4,1 % |

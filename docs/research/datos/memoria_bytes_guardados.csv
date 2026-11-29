@@ -125,27 +125,27 @@ RTX 3060 Ti,resnet50,224,64,fp32,5.87,23.547,0.0863,docs/research/datos/throughp
 RTX 3060 Ti,swin_tiny_patch4_window7_224,224,8,fp32,1.24,27.534,0.1072,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,swin_tiny_patch4_window7_224,224,16,fp32,2.09,27.534,0.1072,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,swin_tiny_patch4_window7_224,224,32,fp32,3.81,27.534,0.1072,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,vit_base_patch16_224,224,32,fp32,4.94,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
+RTX 3060 Ti,vit_base_patch16_224,224,32,fp32,4.94,85.813,0.1182,logs/local/benchmark/benchmark_18062026_171804.csv
 RTX 3060 Ti,vit_small_patch16_224,224,8,fp32,0.76,21.673,0.0594,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_small_patch16_224,224,16,fp32,1.25,21.673,0.0594,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_small_patch16_224,224,32,fp32,2.22,21.673,0.0594,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_small_patch16_224,224,64,fp32,4.17,21.673,0.0594,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_small_patch16_224,512,16,fp32,5.32,21.673,0.3091,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,vit_tiny_patch16_224,224,16,fp32,0.58,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-RTX 3060 Ti,vit_tiny_patch16_224,224,32,fp32,1.07,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,resnet50,224,48,fp32,4.65,23.547,0.0863,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,resnet50,224,96,fp32,8.64,23.547,0.0863,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_base_patch16_224,224,32,fp32,4.93,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_base_patch16_224,224,48,fp32,6.89,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_base_patch16_224,224,64,fp32,8.77,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_base_patch16_224,224,96,fp32,12.67,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_large_patch16_224,224,32,fp32,13.78,303.321,0.3124,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_tiny_patch16_224,224,48,fp32,1.57,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla T4,vit_tiny_patch16_224,224,96,fp32,3.06,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_base_patch16_224,224,32,fp32,4.95,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_base_patch16_224,224,64,fp32,8.82,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_base_patch16_224,224,128,fp32,16.53,85.813,0.1182,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,32,fp32,1.07,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,48,fp32,1.57,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,64,fp32,2.06,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
-Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,96,fp32,3.07,5.528,0.03,logs/*/benchmark/benchmark_*062026_*.csv
+RTX 3060 Ti,vit_tiny_patch16_224,224,16,fp32,0.58,5.528,0.03,logs/local/benchmark/benchmark_02062026_201001.csv
+RTX 3060 Ti,vit_tiny_patch16_224,224,32,fp32,1.07,5.528,0.03,logs/local/benchmark/benchmark_18062026_171628.csv
+Tesla T4,resnet50,224,48,fp32,4.65,23.547,0.0863,logs/kaggle/benchmark/benchmark_24062026_220430.csv
+Tesla T4,resnet50,224,96,fp32,8.64,23.547,0.0863,logs/kaggle/benchmark/benchmark_24062026_220430.csv
+Tesla T4,vit_base_patch16_224,224,32,fp32,4.93,85.813,0.1182,logs/kaggle/benchmark/benchmark_04062026_173251.csv
+Tesla T4,vit_base_patch16_224,224,48,fp32,6.89,85.813,0.1182,logs/kaggle/benchmark/benchmark_24062026_175820.csv
+Tesla T4,vit_base_patch16_224,224,64,fp32,8.77,85.813,0.1182,logs/kaggle/benchmark/benchmark_04062026_173251.csv
+Tesla T4,vit_base_patch16_224,224,96,fp32,12.67,85.813,0.1182,logs/kaggle/benchmark/benchmark_24062026_175820.csv
+Tesla T4,vit_large_patch16_224,224,32,fp32,13.78,303.321,0.3124,logs/kaggle/benchmark/benchmark_24062026_210016.csv
+Tesla T4,vit_tiny_patch16_224,224,48,fp32,1.57,5.528,0.03,logs/kaggle/benchmark/benchmark_04062026_173115.csv
+Tesla T4,vit_tiny_patch16_224,224,96,fp32,3.06,5.528,0.03,logs/kaggle/benchmark/benchmark_04062026_173115.csv
+Tesla V100-PCIE-32GB,vit_base_patch16_224,224,32,fp32,4.95,85.813,0.1182,logs/verode/benchmark/benchmark_03062026_152124.csv
+Tesla V100-PCIE-32GB,vit_base_patch16_224,224,64,fp32,8.82,85.813,0.1182,logs/verode/benchmark/benchmark_03062026_152124.csv
+Tesla V100-PCIE-32GB,vit_base_patch16_224,224,128,fp32,16.53,85.813,0.1182,logs/verode/benchmark/benchmark_03062026_152124.csv
+Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,32,fp32,1.07,5.528,0.03,logs/verode/benchmark/benchmark_03062026_222405.csv
+Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,48,fp32,1.57,5.528,0.03,logs/verode/benchmark/benchmark_04062026_165430.csv
+Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,64,fp32,2.06,5.528,0.03,logs/verode/benchmark/benchmark_03062026_222405.csv
+Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,96,fp32,3.07,5.528,0.03,logs/verode/benchmark/benchmark_04062026_165430.csv

@@ -105,13 +105,13 @@ def test_table_models_resolve_to_table_entry(name):
 # The VRAM column changed on 29/11/2026 (memory from the measured saved bytes, section "Memoria
 # con los bytes guardados" of docs/performance_model.md): was 4.8228, 10.6096, 15.504, 2.9952
 # and 3.5648 GB. Time and energy did not move. The new figures are closer to what was measured
-# (resnet50 fp32 b96 on a T4: 8.64 GB measured, 10.61 before, 8.45 now).
+# (resnet50 fp32 b96 on a T4: 8.64 GB measured, 10.61 before, 8.61 now).
 _PINNED = [
     (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.4947, 2.1549)),
-    (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.4459, 2.5748)),
-    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 16.9693, 23.6915)),
-    (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.8848, 2.8058)),
-    (("efficientnet_b0", "Tesla V100", "heterogeneous", 2, "fp32"), (112.8783, 4.2054, 6.3163)),
+    (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.6116, 2.5748)),
+    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 17.2692, 23.6915)),
+    (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9424, 2.8058)),
+    (("efficientnet_b0", "Tesla V100", "heterogeneous", 2, "fp32"), (112.8783, 4.2903, 6.3163)),
 ]
 
 

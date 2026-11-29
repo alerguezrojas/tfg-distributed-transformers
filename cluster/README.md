@@ -8,6 +8,7 @@ ejemplo son los del clúster VERODE (ULL); ver [`docs/infraestructura.md`](../do
 | `slurm/single.sbatch` | Una GPU en un nodo (`--strategy single`) |
 | `slurm/ddp_multinode.sbatch` | DDP en varios nodos con `--launcher slurm` |
 | `apptainer/paravit.def` | Imagen con PyTorch cu118 y el proyecto |
+| `benchmark/probe_memoria.py` | Sonda de memoria y tiempo por paso a alta resolución (con y sin *checkpointing*) |
 | `benchmark/throughput_sweep.py` | Barrido de throughput del predictor en la GPU del nodo (las campañas de la T4) |
 | `experiments/v100_panda.sh` | Entrenamientos de PANDA en la V100 para validar el predictor |
 | `experiments/v100_panda36.sh`, `experiments/v100_panda36_cola.sh` | Mosaicos de 36/64 tiles en la V100 y la cola nocturna que los siguió (TTA, 1024 px, otras arquitecturas) |

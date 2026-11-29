@@ -39,9 +39,11 @@ USABLE_VRAM_FRACTION: float = 0.92
 # Activation memory is per-model (GB per image), NOT a single per-parameter
 # constant: it scales with tokens × hidden_dim × layers, which is not the
 # parameter count (a vit_base "weighs" proportionally more in activations than a
-# vit_large). Calibrated from two real points — vit_base = 4.95 GB @ batch 32 on
-# an RTX 3060 Ti, and vit_large = 13.78 GB @ batch 32 on a T4 — and extended to
-# the rest by hidden_dim×layers. See ModelSpec.act_gb_per_img.
+# vit_large). The per-image figure (ModelSpec.act_gb_per_img) comes from two real points —
+# vit_base = 4.95 GB @ batch 32 on an RTX 3060 Ti, and vit_large = 13.78 GB @ batch 32 on
+# a T4 — extended by hidden_dim×layers. Since 29/11/2026 it is only the ANCHOR of the
+# by-rule estimate for models without measured saved bytes; the memory of every model that
+# has them comes from the saved-bytes fit below (estimate_vram_gb).
 
 # ── Energy calibration ────────────────────────────────────────────────────────────
 # Energy is just power × the time we already predict. The only missing term is the
@@ -180,11 +182,12 @@ class ModelSpec:
     params_m: float          # millions of parameters
     gflops_fwd: float        # forward GFLOPs per 224×224 image (multiply-add = 1, see below)
     act_gb_per_img: float    # training activation memory (GB) per image
-    calibrated: bool = True  # False = profiled automatically, activations by rule
+    calibrated: bool = True  # False = profiled automatically (its time is not calibrated on its own runs)
     # GB that autograd saves for the backward pass of one image (fp32, parameters excluded;
-    # src/model_profile.saved_activation_gb). It is the memory-TRAFFIC feature of the
-    # three-term throughput model, not a VRAM figure (that is act_gb_per_img). None = not
-    # measured: the throughput falls back to the FLOPs-only MFU estimate.
+    # src/model_profile.saved_activation_gb). Two uses: the memory-TRAFFIC feature of the
+    # three-term throughput model and, times K, the activation term of the VRAM estimate
+    # (estimate_vram_gb). None = not measured: the throughput falls back to the FLOPs-only MFU
+    # estimate and the VRAM to ``act_gb_per_img``.
     saved_gb_per_img: float | None = None
 
 
@@ -193,7 +196,8 @@ class ModelSpec:
 # operation; vit_base = 17.6). torch's FlopCounterMode counts a multiply-add as TWO
 # (vit_base = 35.1), so src/model_profile.py halves its count to stay in this unit.
 # MFU was calibrated against these numbers, so it absorbs the factor 2.
-# act_gb_per_img: ViT family calibrated/scaled from the two measured points
+# act_gb_per_img (anchor of the by-rule estimate; the VRAM of these models uses saved_gb_per_img
+# since 29/11/2026): ViT family calibrated/scaled from the two measured points
 # (base 0.093 from 4.95 GB @ b32 on 3060 Ti; large 0.260 from 13.78 GB @ b32 on
 # T4), the others scaled by hidden_dim×layers; resnet/effnet are estimates.
 # saved_gb_per_img: measured with src/model_profile.saved_activation_gb(name, 3, 19, 224)
@@ -513,24 +517,31 @@ def estimate_eval_time_s(model: ModelSpec, gpu: GpuSpec, n_val: int, strategy: s
 
 # Memory from the bytes autograd saves (docs/performance_model.md, "Memoria con los bytes
 # guardados"). Peak = weights+grad+optimizer + K · saved_gb_per_img · batch, where ``K`` is the
-# share of the fp32 saved bytes that is really alive at the peak. Fitted by least squares on the
-# relative error (c = 0 within noise: the intercept came out at -0.02 GB) over the PEAKS OF
-# ``torch.cuda.max_memory_allocated`` (GB = 1e9 B) of docs/research/datos/throughput_*.csv and
-# the June-2026 logs/*/benchmark CSVs: 3060 Ti, T4 and V100 at 224/384/512 px, batch 8-64.
-K_SAVED_FP32: float = 0.97      # 39 fp32 points, mean of the 9 per-model fits (0.89-1.03): the fp32 bytes ARE the peak
+# share of the fp32 saved bytes that is really alive at the peak. Each K is the least-squares fit
+# on the RELATIVE error over the points of its group (same rule for every precision), with no
+# constant term (the free intercept came out at -0.02 GB). The points are PEAKS OF
+# ``torch.cuda.max_memory_allocated`` (GB = 1e9 B), docs/research/datos/memoria_bytes_guardados.csv
+# (from throughput_*.csv and the June-2026 logs/*/benchmark CSVs): 3060 Ti, T4 and V100 at
+# 224/384/512 px, batches 8-128.
+K_SAVED_FP32: float = 0.99      # 39 fp32 points, least squares on the relative error (0.9917)
 K_SAVED_AMP: float = 0.52       # 93 AMP points of non-window models (mean |error| 5 %)
 # Swin and SwinV2 keep ~23 % more under AMP (window partition/roll copies and the LayerNorm/
 # softmax of the windows stay fp32); swin_tiny (16 points, 224-512 px) and swinv2_tiny (2 points,
-# 512 px) give 0.642 and 0.642 independently. In fp32 they follow the common K (0.96).
+# 512 px) give 0.642 and 0.642 independently (pooled fit of the 18 points: 0.6421). In fp32 they
+# follow the common K. maxvit (measured K 0.44, 2 points) is not in this family: it takes the
+# common AMP K and is over-predicted by ~23 %.
 K_SAVED_AMP_WINDOWED: float = 0.64
-WINDOWED_FAMILIES: tuple[str, ...] = ("swin",)   # matched in the model name
+# Calibrated on swin_tiny and swinv2_tiny only. swinv2_cr_* and swin_s3_* match the prefixes and
+# get this K but were NOT measured; other windowed architectures take the common K.
+# hiera_*_abswin_* (and maxvit) are excluded on purpose.
+WINDOWED_PREFIXES: tuple[str, ...] = ("swin_", "swinv2")
 
 
 def saved_bytes_factor(model: ModelSpec, precision: str) -> float:
     """K of the memory model: fraction of ``saved_gb_per_img`` alive at the peak."""
     if precision not in ("amp", "bf16"):
         return K_SAVED_FP32
-    windowed = any(f in model.name.lower() for f in WINDOWED_FAMILIES)
+    windowed = model.name.lower().split(".", 1)[0].startswith(WINDOWED_PREFIXES)
     return K_SAVED_AMP_WINDOWED if windowed else K_SAVED_AMP
 
 
