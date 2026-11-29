@@ -34,6 +34,7 @@ from src.training.fn_decorators import timed, measure_energy
 from src.run_manifest import command_line, manifest_path
 from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
+from src.training.architecture_monitor import ArchitectureMonitor
 from src.training.monitor import LayerStatsMonitor, PredictionMonitor, monitor_config
 from src.training.system_sampler import SystemSampler, visible_gpu_uuids
 from src.training.decorators import (
@@ -527,6 +528,14 @@ class TrainingSessionBuilder:
                 log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 50))
             trainer.add_listener(layers)
             base.register_batch_hook(layers.on_batch)
+        if mon["architecture"]:
+            # The live architecture diagram (Inspector → Architecture): activations,
+            # activation gradients and attention entropy of one batch every N batches.
+            arch = ArchitectureMonitor(
+                base, sink, attention=bool(mon["attention"]),
+                log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 50))
+            trainer.add_listener(arch)
+            base.register_batch_hook(arch.on_batch)
 
     def _attach_alerts(self, trainer, base, sink, cfg) -> None:
         """Alert rules over the event stream (``monitor.alerts``, on by default).

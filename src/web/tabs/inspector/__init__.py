@@ -21,7 +21,7 @@ from src.web.inspector_data import (
     InspectorRun, discover_inspector_runs, resolve_inspect_dir,
 )
 from src.web.tabs.inspector import (
-    alerts, calibration, clinical, curves, dynamics, embeddings, errors, explain, layers,
+    alerts, architecture, calibration, clinical, curves, dynamics, embeddings, errors, explain, layers,
     performance, predictions, subgroups, system,
 )
 from src.web.tabs.inspector._common import (
@@ -42,6 +42,7 @@ VIEWS = {
     "Clinical": clinical.render, "Calibration": calibration.render,
     "Subgroups": subgroups.render, "Dynamics": dynamics.render,
     "Embeddings": embeddings.render, "Explain": explain.render, "Layers": layers.render,
+    "Architecture": architecture.render,
     "Alerts": alerts.render,
 }
 VAL_SOURCE, TEST_SOURCE = "Validation (monitor)", "Test (eval)"

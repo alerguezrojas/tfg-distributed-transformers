@@ -332,7 +332,7 @@ def _raise(errors: list) -> None:
 # monitor.* (docs/inspeccion.md): key → (type, minimum)
 _MONITOR_KEYS: dict[str, tuple[type, float | None]] = {
     "enabled": (bool, None), "embeddings": (bool, None), "layers": (bool, None),
-    "samples": (int, 1), "every": (int, 1), "seed": (int, 0), "thumbnail": (int, 8),
+    "architecture": (bool, None), "attention": (bool, None), "samples": (int, 1), "every": (int, 1), "seed": (int, 0), "thumbnail": (int, 8),
     "gradcam": (int, 0), "full_val_max": (int, 0), "system_interval_s": (float, 0),
 }
 

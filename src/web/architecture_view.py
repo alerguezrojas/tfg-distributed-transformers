@@ -1,0 +1,218 @@
+"""Architecture view — the model as a diagram coloured by what each part is doing.
+
+Pure helpers (no Streamlit, no torch) for the Inspector's "Architecture" sub-view. They read
+the ``architecture`` event (the model as a chain of nodes with parts), the ``activations``
+events (activation RMS, activation-gradient RMS, relative update and attention entropy of one
+batch every N) and the ``layers`` events (weight-gradient norm and update ratio per node), all
+written by the trainer (docs/inspeccion.md).
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+import numpy as np
+
+#: Metrics a node can be coloured by: key → (label, source event, log scale).
+NODE_METRICS: dict[str, tuple[str, str, bool]] = {
+    "act_rms": ("Activation RMS", "activations", True),
+    "grad_rms": ("Activation-gradient RMS", "activations", True),
+    "rel_update": ("Residual update ‖out − in‖ / ‖in‖", "activations", True),
+    "entropy": ("Attention entropy (mean of heads, 0-1)", "activations", False),
+    "update_ratio": ("Weight update / weight", "layers", True),
+    "grad_norm": ("Weight-gradient norm", "layers", True),
+}
+KIND_LABEL = {"embed": "Embedding", "block": "Block", "stage": "Stage", "norm": "Norm",
+              "head": "Head", "token": "Token"}
+
+# Thresholds of the automatic reading (diagnose).
+ENTROPY_COLLAPSE = 0.15       # mean normalised entropy below: heads look at ~one token
+ENTROPY_UNIFORM = 0.97        # above in every block: attention not yet selective
+VANISHING_RATIO = 100.0       # activation-gradient RMS first-vs-last block
+DEAD_UPDATE = 1e-3            # relative update below: the block barely changes its input
+
+
+def _num(v: Any) -> float:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else math.nan
+
+
+def short(node_id: str) -> str:
+    """``backbone.blocks.3`` → ``blocks.3`` (the backbone prefix carries no information)."""
+    return node_id[len("backbone."):] if node_id.startswith("backbone.") else node_id
+
+
+def _dicts(items: Any) -> list[dict[str, Any]]:
+    """The dict items of a list field of an event (anything else is ignored: events written by
+    another version, or damaged, must not break the page)."""
+    return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+
+
+def _with_id(items: Any) -> list[dict[str, Any]]:
+    return [x for x in _dicts(items) if isinstance(x.get("id"), str) and x["id"]]
+
+
+def drawable_nodes(arch: dict[str, Any]) -> list[dict[str, Any]]:
+    """The nodes to draw, in order. Bare parameters (cls token, position embedding) are not
+    boxes of their own: they are listed on the first embedding node (``tokens``)."""
+    nodes = _with_id(arch.get("nodes") if isinstance(arch, dict) else None)
+    tokens = [short(n["id"]) for n in nodes if n.get("kind") == "token"]
+    out = [{**n, "parts": _with_id(n.get("parts"))} for n in nodes if n.get("kind") != "token"]
+    for n in out:
+        if n.get("kind") == "embed":
+            n["tokens"] = tokens
+            break
+    return out
+
+
+def layout(n_nodes: int, per_row: int = 10) -> list[tuple[float, float]]:
+    """Centre of each node box: left to right, then the next row right to left (a snake),
+    so long models (ResNet-50, ViT-L) fit the width and the flow stays continuous."""
+    pos = []
+    for i in range(n_nodes):
+        row, col = divmod(i, per_row)
+        x = col if row % 2 == 0 else per_row - 1 - col
+        pos.append((float(x), -float(row)))
+    return pos
+
+
+def samples(activations: Sequence[dict[str, Any]]) -> list[tuple[int, int]]:
+    """``(epoch, batch)`` of each ``activations`` event, in order."""
+    return [(int(_num(e.get("epoch"))) if math.isfinite(_num(e.get("epoch"))) else 0,
+             int(_num(e.get("batch"))) if math.isfinite(_num(e.get("batch"))) else 0)
+            for e in activations]
+
+
+def nearest_layers(layers: Iterable[dict[str, Any]], epoch: int, batch: int
+                   ) -> dict[str, Any] | None:
+    """The latest ``layers`` event at or before ``(epoch, batch)`` (they are emitted every
+    ``log_every`` batches; the activations of the next batch follow each of them)."""
+    best = None
+    for e in layers:
+        key = (_num(e.get("epoch")), _num(e.get("batch")))
+        if key <= (epoch, batch) and (best is None or key >= best[0]):
+            best = (key, e)
+    return best[1] if best else None
+
+
+def values(metric: str, act: dict[str, Any] | None, layers_ev: dict[str, Any] | None
+           ) -> dict[str, float]:
+    """``id → value`` of ``metric`` for nodes and parts at one sample. ``entropy`` is the mean
+    over heads; the weight statistics come from the ``layers`` event (nodes only)."""
+    out: dict[str, float] = {}
+    act = act if isinstance(act, dict) else {}
+    layers_ev = layers_ev if isinstance(layers_ev, dict) else {}
+    if metric == "entropy":
+        for a in _with_id(act.get("attention")):
+            raw = a.get("entropy")
+            ent = [_num(v) for v in raw] if isinstance(raw, list) else []
+            ent = [v for v in ent if math.isfinite(v)]
+            if ent:
+                out[a["id"]] = float(np.mean(ent))
+    elif NODE_METRICS.get(metric, ("", ""))[1] == "layers":
+        for g in _dicts(layers_ev.get("groups")):
+            v = _num(g.get(metric))
+            if isinstance(g.get("name"), str) and math.isfinite(v):
+                out[g["name"]] = v
+    else:
+        for m in _with_id(act.get("modules")):
+            v = _num(m.get(metric))
+            if math.isfinite(v):
+                out[m["id"]] = v
+    return out
+
+
+def color_range(vals: Iterable[float], log: bool) -> tuple[float, float]:
+    """(lo, hi) of the colour scale on the (log10) values; a flat series gets a unit span."""
+    v = np.array([x for x in vals if math.isfinite(x) and (x > 0 or not log)], float)
+    if v.size == 0:
+        return (0.0, 1.0)
+    v = np.log10(v) if log else v
+    lo, hi = float(v.min()), float(v.max())
+    return (lo - 0.5, hi + 0.5) if hi - lo < 1e-9 else (lo, hi)
+
+
+def scaled(value: float, log: bool, lo: float, hi: float) -> float | None:
+    """Position of ``value`` in [0, 1] on the colour scale (None: no value)."""
+    if not math.isfinite(value) or (log and value <= 0):
+        return None
+    v = math.log10(value) if log else value
+    return min(max((v - lo) / (hi - lo), 0.0), 1.0)
+
+
+def as_layer_events(activations: Iterable[dict[str, Any]], metric: str,
+                    nodes_only: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    """``activations`` events in the shape of ``layers`` events (``groups`` of
+    ``{name, metric}``), so the group × time heatmap (``layer_matrix``) draws them too."""
+    keep = set(nodes_only) if nodes_only is not None else None
+    out = []
+    for e in activations:
+        groups = [{"name": n, metric: v} for n, v in values(metric, e, None).items()
+                  if keep is None or n in keep]
+        out.append({"epoch": e.get("epoch"), "batch": e.get("batch"), "groups": groups})
+    return out
+
+
+def entropy_matrix(act: dict[str, Any] | None) -> tuple[list[str], np.ndarray]:
+    """Blocks × heads attention entropy at one sample (NaN-padded)."""
+    act = act if isinstance(act, dict) else {}
+    rows = [(a["id"], [_num(v) for v in a["entropy"]])
+            for a in _with_id(act.get("attention")) if isinstance(a.get("entropy"), list)
+            and a["entropy"]]
+    if not rows:
+        return [], np.empty((0, 0))
+    width = max(len(r) for _, r in rows)
+    z = np.full((len(rows), width), np.nan)
+    for i, (_, r) in enumerate(rows):
+        z[i, :len(r)] = r
+    return [short(i) for i, _ in rows], z
+
+
+def diagnose(arch: dict[str, Any] | None, act: dict[str, Any] | None,
+             layers_ev: dict[str, Any] | None = None) -> list[tuple[str, str]]:
+    """Plain-language reading of one sample: ``(level, message)`` with level ``ok``,
+    ``info`` or ``warn``. Rules of thumb, not proofs (thresholds above)."""
+    if not arch or not act:
+        return []
+    order = [n["id"] for n in drawable_nodes(arch) if n.get("kind") in ("block", "stage")]
+    found: list[tuple[str, str]] = []
+    grad = values("grad_rms", act, None)
+    g = [grad[i] for i in order if grad.get(i, 0) > 0]
+    if len(g) >= 2:
+        ratio = g[-1] / g[0]
+        if ratio > VANISHING_RATIO:
+            found.append(("warn", f"The gradient reaching the first block is {ratio:.0f}× "
+                                  "smaller than at the last one: early blocks learn slowly "
+                                  "(vanishing gradient)."))
+        elif ratio < 1 / VANISHING_RATIO:
+            found.append(("warn", f"The gradient grows {1 / ratio:.0f}× from the last block to "
+                                  "the first: check the learning rate and normalisation."))
+        else:
+            found.append(("ok", "The gradient reaches every block with a similar size "
+                                f"(last/first = {ratio:.2g})."))
+    upd = values("rel_update", act, None)
+    idle = [short(i) for i in order if i in upd and upd[i] < DEAD_UPDATE]
+    if idle:
+        found.append(("info", f"{len(idle)} block(s) barely change their input "
+                              f"(‖Δx‖/‖x‖ < {DEAD_UPDATE:g}): {', '.join(idle[:6])}"
+                              + ("…" if len(idle) > 6 else "") + ". Normal right after a "
+                              "zero-initialised residual branch; suspicious late in training."))
+    ent = values("entropy", act, None)
+    if ent:
+        low = [short(i) for i, v in ent.items() if v < ENTROPY_COLLAPSE]
+        if low:
+            found.append(("warn", f"Attention collapse in {', '.join(low[:6])}: the heads "
+                                  "attend to almost a single token."))
+        if all(v > ENTROPY_UNIFORM for v in ent.values()):
+            found.append(("info", "Attention is still almost uniform in every block "
+                                  "(not yet selective)."))
+        elif not low:
+            lo_id = min(ent, key=ent.get)
+            found.append(("ok", f"Attention is selective without collapsing (lowest mean "
+                                f"entropy {ent[lo_id]:.2f} in {short(lo_id)})."))
+    ratios = values("update_ratio", None, layers_ev)
+    off = [short(i) for i, v in ratios.items() if v > 0.1 or v < 1e-7]
+    if off:
+        found.append(("warn", "Weight update ratio outside [1e-7, 0.1] in "
+                              f"{', '.join(off[:6])}."))
+    return found

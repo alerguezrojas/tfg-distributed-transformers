@@ -32,6 +32,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
   presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras
   priorizadas.
+- **Arquitectura en vivo** (Inspector → *Architecture*): el modelo dibujado como un diagrama de
+  nodos (embedding, bloques o etapas, norma, cabeza) con sus partes (atención y MLP de un bloque
+  ViT, bloques de una etapa Swin, convoluciones de un bloque ResNet), coloreado por el RMS de las
+  activaciones, el de su gradiente, la actualización residual, la entropía de la atención por
+  cabeza o las estadísticas de pesos de `layers`; con deslizador para volver atrás en el tiempo,
+  mapa nodos × tiempo y una lectura automática (gradiente que se desvanece, bloques inactivos,
+  colapso de la atención). Eventos nuevos `architecture` y `activations` del
+  `ArchitectureMonitor` (`monitor.architecture`, activo con el monitor), que no cambia el
+  entrenamiento y hace la copia a CPU fuera del tiempo medido (`docs/inspeccion.md`).
 - PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
   ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
   tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el
