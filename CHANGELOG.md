@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
+  solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre frente
+  al modelo de tres términos, con los protocolos modelo fuera y GPU fuera sobre las 36 medidas de
+  3060 Ti, T4 y V100. Los tres términos ganan en todas las celdas (error medio 15 % con el modelo
+  fuera y 27 % con la GPU fuera, frente a 170-191 % de solo FLOPs); el roofline con una eficiencia
+  común queda a 8 puntos en la 3060 Ti. Tabla y lectura en `docs/performance_model.md`.
 - PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
   ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
   tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el

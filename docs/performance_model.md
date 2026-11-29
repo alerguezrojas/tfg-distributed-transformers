@@ -715,3 +715,67 @@ pararon antes por *early stopping*) de PANDA en la misma V100, que no interviene
 **Pendiente.** Un modelo de tres términos propio de fp32 (la V100 tiene ya las medidas a 512 px que
 en 8 GB no cabían), un término de I/O que distinga disco, caché y decodificación en CPU, y entender
 por qué el coste por paso del barrido sintético no se ve entero en los entrenamientos.
+
+### Comparación con modelos de referencia (29/11/2026)
+
+Lo que pediría un revisor: ¿gana el modelo de tres términos a modelos más simples con los mismos
+datos? Se comparan sobre las 36 medidas del barrido a 512 px, AMP y lote 16 (10 modelos en la 3060 Ti y
+13 en la T4 y en la V100; `throughput_arquitecturas_amp.csv`), con calibración y validación
+separadas (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
+
+- `flops`: `t = a·F`.
+- `roofline_peak`: `t = máx(3·2·F / P, A / BW)` con los picos de la hoja técnica (`P` = TFLOPS·π,
+  `BW` = ancho de banda de DRAM), sin ajustar nada.
+- `roofline_fit`: el mismo roofline dividido por una eficiencia común `η` ajustada (media geométrica
+  de lo que todos los modelos pierden respecto al pico).
+- `params`: `t = c·parámetros`.
+- `free_ols`: `t = a·F + b·A + c₀` por mínimos cuadrados, sin física ni hoja técnica.
+- `three_term`: el modelo del predictor, `t = a·F + b·A + d/B`.
+
+Dos protocolos; en los dos, el modelo o la GPU evaluados no intervienen en el ajuste:
+
+- **Modelo fuera:** cada medida se predice con un ajuste de los demás modelos de su misma GPU.
+- **GPU fuera:** se calibra con las otras dos GPU y se traslada a la tercera solo con las hojas
+  técnicas (`a` por el cociente de TFLOPS·π; `b` y `c` por el de ancho de banda; `η` y `d` sin
+  cambio), promediando geométricamente las dos trasladadas. `free_ols` no tiene física con la que
+  trasladar: se ajusta con los puntos de las otras dos GPU juntos, sin saber de cuál vienen.
+
+Error medio absoluto / percentil 90 del throughput (img/s):
+
+| Modelo fuera | 3060 Ti | T4 | V100 | Global |
+|---|---|---|---|---|
+| `flops` | 194 % / 648 % | 159 % / 493 % | 162 % / 492 % | 170 % / 599 % |
+| `roofline_peak` | 300 % / 520 % | 552 % / 862 % | 347 % / 786 % | 408 % / 859 % |
+| `roofline_fit` | 42 % / 79 % | 46 % / 70 % | 59 % / 152 % | 49 % / 81 % |
+| `params` | 61 % / 146 % | 58 % / 157 % | 66 % / 139 % | 62 % / 153 % |
+| `free_ols` | 13 % / 21 % | 14 % / 24 % | 16 % / 27 % | 15 % / 26 % |
+| **`three_term`** | **13 % / 21 %** | **14 % / 24 %** | **16 % / 27 %** | **15 % / 26 %** |
+
+| GPU fuera | 3060 Ti | T4 | V100 | Global |
+|---|---|---|---|---|
+| `flops` | 135 % / 468 % | 317 % / 907 % | 110 % / 342 % | 191 % / 541 % |
+| `roofline_peak` | 300 % / 520 % | 552 % / 862 % | 347 % / 786 % | 408 % / 859 % |
+| `roofline_fit` | 33 % / 52 % | 83 % / 157 % | 47 % / 99 % | 56 % / 147 % |
+| `params` | 35 % / 53 % | 84 % / 199 % | 93 % / 191 % | 74 % / 189 % |
+| `free_ols` | 29 % / 41 % | 141 % / 205 % | 52 % / 65 % | 78 % / 152 % |
+| **`three_term`** | **25 % / 40 %** | **43 % / 72 %** | **13 % / 21 %** | **27 % / 48 %** |
+
+Lectura:
+
+- **Ningún modelo de referencia supera al de tres términos** en ninguna celda de ningún protocolo.
+  Con el modelo fuera, `free_ols` lo iguala porque es la misma regresión: con un solo tamaño de
+  lote, `d/B` es el término independiente. No es una victoria del tres términos sobre la
+  estadística libre; es lo que cabía esperar cuando las variables `F` y `A` ya traen la información.
+- **La hoja técnica se nota al cambiar de GPU:** trasladar con ella baja el error global de 78 % (ajuste
+  libre con los puntos de las otras GPU) a 27 %, y en la T4 de 141 % a 43 %.
+- **Solo FLOPs falla por la falta del término de memoria, no por el ajuste:** 170 % de error medio con
+  la constante ya ajustada, porque EfficientNet, Swin y MaxViT no cuestan lo que dicen sus FLOPs.
+- **El roofline sin ajustar es inútil en absoluto** (408 %): ningún modelo se acerca al pico. Con una
+  sola eficiencia común sí es una referencia decente (49 % y 56 %), y **en la 3060 Ti dejando la GPU
+  fuera se queda a 8 puntos** del de tres términos (33 % frente a 25 %): una constante común capta
+  casi todo cuando la GPU se parece a la de calibración.
+- **Parámetros** (62-74 %) mejora a solo FLOPs, pero no ve ni la resolución ni la arquitectura.
+- **Límites.** Son 36 medidas con un único lote (16) y una única resolución (512 px): `d` no se
+  identifica por separado de la constante. Con solo dos GPU de calibración el traslado a la
+  tercera es una estimación ruidosa (T4: 43 %, con el factor común ×1,5 ya conocido). Los
+  parámetros salen de timm con 1000 clases.
