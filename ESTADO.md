@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: TERMINADO** — actualizado el 29/11/2026 a las 10:29 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 11:43 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,17 +9,11 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-ninguno
+13311 v100q1536 RUNNING 0:20 verode21
 ```
 ## queue_1536_29112026.out
 ```
-=== convnext36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:09
-FALLO entrenamiento convnext36_1536_s42
-=== effb0_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:10
-FALLO entrenamiento effb0_36_1536_s42
-=== swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536) 29/11 10:12
-FALLO entrenamiento swinv2_36_1536_s42
-=== fin 29/11 10:13
+=== convnext36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2) 29/11 11:42
 ```
 ## Último entrenamiento
 `/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_101216.csv` (modificado: 29/11 10:12)
