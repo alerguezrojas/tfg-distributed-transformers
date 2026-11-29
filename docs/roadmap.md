@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 28/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 29/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
@@ -18,6 +18,13 @@ estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (P
 (PR #282: coste fijo una vez por paso más 3,4 ms por micro-lote extra y potencia que crece con la
 fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
 del entrenamiento elástico (PR #280).
+
+**Memoria del predictor (29/11/2026).** La sonda de 1536 px en la V100 mostró que la memoria por
+regla de FLOPs se quedaba 3-10 veces corta en CNN y a alta resolución. Ahora el pico sale de los
+bytes guardados medidos (`performance_model.md` §3.1): error medio 4 % en las 150 medidas de
+calibración y 5 % en la validación de 1536 px (dos puntos con pico; SwinV2-T no cabe, como en la medida) y
+9 de 10 OOM bien clasificados en la 3060 Ti. Pendiente:
+gradient checkpointing (la sonda da tres puntos, pocos para ajustarlo y validarlo).
 
 **Reunión del 24/11:** el tutor propone mirar el entrenamiento elástico y se ocupa de lo del
 dataset y de conseguir más máquinas. El estudio
@@ -50,18 +57,35 @@ QWK +0,028 y +0,024 (significativos) frente a 16 tiles; el conjunto de dos model
 independientes da 0,870 y 0,860, al nivel del de 8 modelos en QWK y mejor en exactitud y AUC.
 ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 
-**En marcha en VERODE (desde el 28/11, 18:38; unas 17 h):** cola `v100_panda36_1024.sh` (sesión
-`v100q1024`): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T a 1024 px. Estado sin
-VPN en la rama `verode-estado`. Al volver: conjunto ViT-B 1024 + Swin-T 1024 con tres semillas.
+**29/11/2026.**
+- **PANDA, conjunto de tres modelos:** ViT-B con 36 tiles a 1024 px y tres semillas da 0,857 ± 0,008
+  (+0,005 frente a 768 px, no significativo; AUC sí). El conjunto elegido en validación ViT-B 768 +
+  ViT-B 1024 + Swin-T 1024 (TTA) da **QWK 0,887 / 0,883 / 0,879** con tres semillas, +0,013 a
+  +0,019 sobre el par anterior; con las nueve redes, 0,891. El hueco honesto con los ganadores del
+  concurso es de unas 0,02-0,04 (su test tenía etiquetas de expertos;
+  [estudio](research/panda_soluciones_y_datasets.md), PR #294).
+- **Predictor:** comparación con modelos de referencia (PR #292): el de tres términos no pierde con
+  ninguno (15 % con el modelo fuera, 27 % con la GPU fuera). Hueco nuevo: la **memoria** a alta
+  resolución en CNN (ConvNeXt-T y EfficientNet-B0 a 1536 px: 22,4 y 15,9 GiB medidos frente a 8,7 y
+  1,7 GB estimados).
+- **Web:** vista *Architecture* del Inspector (PR #296): el modelo como diagrama coloreado en vivo
+  por activaciones, gradientes, actualización residual y entropía de la atención; ninguna
+  herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
+- **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
+- **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
+  dos con licencia abierta (`/media/alejandro/SSD/datasets/{sicapv2,arvaniti_tma}`).
 
 **Validación externa (29/11/2026, PR a `develop`):** SICAPv2 y Arvaniti preparados en el SSD
 (`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347);
 falta repetirlo con los modelos de 36 tiles y varias semillas.
 
-**Siguiente:** resultados de la cola de 1024 px; modelo de tres términos para fp32 con las medidas de
-la V100; término de I/O con caché y decodificación en CPU; el paso 1 del entrenamiento elástico;
-FSDP2/ZeRO-1 y la vista de conjuntos en la web. Pendiente del autor o del tutor: si el
-entrenamiento elástico pasa a ser una línea de trabajo, el dataset nuevo y las máquinas.
+**En marcha en VERODE (desde el 29/11, 11:42; unas 10 h):** cola `v100_panda36_1536.sh` (sesión
+`v100q1536`, job 13311): ConvNeXt-T, EfficientNet-B0 y SwinV2-T con 36 tiles a 1536 px. Estado sin
+VPN en la rama `verode-estado`.
+
+**Siguiente:** resultados de 1536 px; entrenar la cabeza de Gleason (tres semillas); validación externa con los modelos de 36 tiles y el conjunto; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
+Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
+dataset nuevo y las máquinas.
 
 **Último bloque (23/11/2026, noche):** fase 3 de la web (primer bloque) y fase 4 de clúster
 (Slurm + Apptainer), el predictor de tres términos integrado y validado con entrenamientos reales,
@@ -487,6 +511,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Mosaicos y `splits.csv` del dataset completo y línea base a 512 px (QWK 0,781 en test).
   - [x] `groups.npz` con `data_provider` (vista *Subgroups*) y pérdida ordinal (sin mejora clara con 3 semillas).
   - [x] Aumentos de color y entrenamiento por hospital (generalización entre centros).
+  - [x] Cabeza auxiliar de Gleason opt-in (`data.aux_gleason`, `training.aux_weight`; sin resultados).
+  - [ ] Entrenar `train_panda_36_gleason.yaml` y compararlo con `train_panda_36.yaml` (3 semillas).
   - [x] Tres semillas de base y ordinal; ordinal y color entrenando en un solo hospital.
   - [x] Herramienta de comparación estadística de grupos de runs (`paravit compare-preds`, `docs/guia_de_uso.md`): media ± std, conjunto y *bootstrap* emparejado desde `test_preds.npz`.
   - [x] Selección de conjuntos en validación (`paravit select-ensemble`, `docs/guia_de_uso.md`): `per-group` y `greedy`, una sola evaluación en test.
@@ -550,6 +576,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         (`src/training/alerts.py`); lado web hecho (banner en Live e Inspector, vista
         *Alerts*).
   - [x] Histogramas de gradientes (evento `histograms` con `kind`; la web los muestra).
+  - [x] Arquitectura en vivo (29/11/2026): diagrama del modelo coloreado por activaciones,
+        gradientes, actualización residual y entropía de la atención (ViT y Swin), con lectura
+        automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
+        herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
+  - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
   - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
@@ -576,6 +607,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     GPU (T4) y con modelos fuera de la calibración (23/11/2026; `performance_model.md`, sección 8).
   - [x] Integrar el término de memoria en `performance_model.py`: ancho de banda en `GPU_TABLE`,
     coeficientes por GPU y coste fijo por paso medido con barrido de lotes (PR #263, solo AMP).
+  - [x] Memoria con los bytes guardados medidos (29/11/2026): pico = estáticos + K·saved·lote,
+    calibrada con 150 medidas a 224-512 px y validada con la sonda de 1536 px de la V100
+    (`performance_model.md` §3.1). Pendiente: gradient checkpointing (sin datos para validarlo).
+  - [ ] Pasar las capacidades de `GPU_TABLE` (32/16/8 GB nominales) a las medidas (V100 34,08 GB,
+    T4 15,64, 3060 Ti 8,2): la frontera «cabe / no cabe» depende de ello (otro PR).
   - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE), el factor común de la T4 (reloj
     sostenido) y el término de tres partes en fp32.
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más

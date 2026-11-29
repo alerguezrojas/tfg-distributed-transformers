@@ -13,7 +13,7 @@ from src.performance_model import (
     GPU_TABLE, MODEL_TABLE, ModelSpec, predict, predict_quality, gpu_spec,
     DEFAULT_MICRO_BATCHES, MFU, STRATEGIES, SYNC_FORMULA, THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, estimate_rio, precision_factor,
     BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, N_FULL_TRAIN, N_SUBSET_TRAIN,
-    EVAL_POWER_FRACTION,
+    EVAL_POWER_FRACTION, saved_bytes_factor, uses_saved_memory_model,
 )
 from src.web.run_estimate import DEFAULT_IMG_SIZE
 from src.web.ui.charts import COLORS, _show, _base_layout, _dl_csv
@@ -162,15 +162,23 @@ def _analytic_predictor() -> None:
     if ms and gs:
         amp = precision in ("amp", "bf16")
         wo = BYTES_PER_PARAM_GRAD_OPT * ms.params_m * 1e6 / 1e9 + (2 * ms.params_m * 1e6 / 1e9 if amp else 0)
-        act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
+        saved = uses_saved_memory_model(ms)
+        if saved:
+            k = saved_bytes_factor(ms, precision)
+            act = k * ms.saved_gb_per_img * p.batch_per_gpu
+            act_formula = f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)"
+            overhead = {"Term": "CUDA overhead", "Value": "—", "Formula": "none: fitted on the allocator peak"}
+        else:
+            act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
+            act_formula = (f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
+                           + ("" if ms.calibrated else " (estimated by rule)"))
+            overhead = {"Term": "CUDA overhead", "Value": f"{CUDA_OVERHEAD_GB:.2f} GB", "Formula": "context + cudnn"}
         st.markdown("#### VRAM / GPU = weights+grad+optimizer + activations + overhead")
         mem_tbl = pd.DataFrame([
             {"Term": "Weights+grad+Adam", "Value": f"{wo:.2f} GB",
              "Formula": f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")},
-            {"Term": "Activations", "Value": f"{act:.2f} GB",
-             "Formula": f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
-                        + ("" if ms.calibrated else " (estimated by rule)")},
-            {"Term": "CUDA overhead", "Value": f"{CUDA_OVERHEAD_GB:.2f} GB", "Formula": "context + cudnn"},
+            {"Term": "Activations", "Value": f"{act:.2f} GB", "Formula": act_formula},
+            overhead,
             {"Term": "Total", "Value": f"{p.vram_per_gpu_gb:.1f} GB",
              "Formula": f"vs {gs.vram_gb:.0f} GB → {'fits' if p.fits_in_memory else 'OOM'} · "
                         f"max batch {p.recommended_batch}"},

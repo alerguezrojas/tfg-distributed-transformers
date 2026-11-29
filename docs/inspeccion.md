@@ -41,6 +41,8 @@ monitor:
   gradcam: 16             # nº de muestras del panel con mapa Grad-CAM (0 = desactivado)
   full_val_max: 4000000   # guarda probabilidades de toda la validación si N×C ≤ este valor
   layers: true            # estadísticas por grupo de capas (cada log_batch_every batches)
+  architecture: true      # diagrama de la arquitectura en vivo (eventos architecture/activations)
+  attention: true         # entropía de la atención por cabeza (ViT y Swin)
   system_interval_s: 5    # muestreo de sistema (también sin monitor; 0 = desactivado)
   alerts:                 # alertas (también sin monitor); todas las claves son opcionales
     enabled: true
@@ -69,6 +71,8 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
+| `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}` | Una vez, tras el primer batch capturado, si `monitor.architecture` |
+| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
 | `alert` | `level` (`"warning"` o `"critical"`), `code`, `message` (inglés), `epoch`, `batch`, `value`, `threshold`, `group` (ver [Alertas](#alertas)) | Cuando una regla salta por primera vez, o de nuevo tras dejar de cumplirse |
 
 **`batch`** añade a `metrics`: `data_time_s` (espera del DataLoader en ese batch), `step_time_s`
@@ -118,6 +122,46 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
     el hilo sigue. Escribir eventos nunca detiene el entrenamiento.
   - Solo rank 0 y solo si hay flujo de eventos (`--trace` distinto de `off`). En DDP/heterogéneo se
     muestrean todas las GPU visibles para ese proceso, no solo la del rank 0.
+
+### Arquitectura en vivo (`src/training/architecture_monitor.py`)
+
+La vista **Inspector → Architecture** dibuja el modelo como una cadena de nodos (los mismos grupos
+que `layers`: embedding, bloques o etapas, norma final y cabeza) con sus partes (la atención y el
+MLP de un bloque ViT, los bloques de una etapa Swin, las convoluciones de un bloque ResNet) y los
+colorea con la métrica elegida en la muestra elegida (por defecto, la última). Debajo, la misma
+métrica a lo largo del entrenamiento, la entropía de cada cabeza de atención y una lectura
+automática (gradiente que se desvanece, bloques que apenas cambian su entrada, colapso de la
+atención, ratio de actualización fuera de rango).
+
+- **Qué mide**, sobre las dos primeras imágenes del batch capturado: el RMS de la salida de cada
+  nodo y parte, el RMS del gradiente que le llega en el *backward* (dividido por la escala de
+  pérdida de AMP) y, en los nodos residuales, `‖salida − entrada‖ / ‖entrada‖`.
+- **Entropía de la atención:** timm usa atención fusionada (la matriz no se construye), así que se
+  recalcula desde la proyección `qkv` de una imagen y 64 *queries* repartidas de forma uniforme,
+  con el `q_norm`, `k_norm` y `scale` del propio módulo; un test la compara con la matriz
+  materializada (`fused_attn = False`). Solo la `Attention` estándar de la familia ViT (`qkv` de
+  ancho 3·C, sin sesgos aprendidos; EfficientFormer o TinyViT se dejan fuera). En Swin y Swin V2
+  la atención de ventana sí construye su softmax (con el sesgo de posición relativa y la máscara
+  del desplazamiento) y se lee tal cual, para las 16 primeras ventanas del batch, por bloque.
+- **Con qué escala:** el gradiente se divide por la escala de pérdida de AMP solo si ese backward
+  pasó por el `GradScaler` del `Trainer` (`Trainer.last_backward_scaled`); los bucles propios de
+  `--trace deep` y del heterogéneo no escalan. La escala se lee al armar el batch, fuera del paso.
+- **Con acumulación de gradientes** se captura el micro-lote siguiente al armado, y su gradiente
+  incluye el factor `1/grad_accum_steps`. Con *pipeline* de varios micro-lotes, cada parte guarda
+  el último micro-lote. `rel_update` solo se calcula en bloques y etapas (donde hay residual).
+- **Robustez:** cualquier error dentro de un *hook* desactiva el monitor con un aviso (los *hooks*
+  se quitan en el siguiente batch); nunca para el entrenamiento.
+- **Coste:** los *hooks* están siempre registrados pero vuelven en seguida salvo en el batch
+  capturado; allí guardan reducciones pequeñas en la GPU, y la copia a CPU y la entropía se hacen
+  en el *batch hook*, fuera del tiempo medido. No usan números aleatorios ni modifican tensores:
+  un test comprueba que los pesos tras entrenar son idénticos con el monitor y sin él. Medido
+  (29/11/2026, RTX 3060 Ti, ViT-Ti en PathMNIST, una época de 703 batches, captura cada 10
+  batches y el resto del monitor activo en los dos casos): 172 y 161 s por época sin la vista de
+  arquitectura, 166 y 160 s con ella; la diferencia queda por debajo de la variación entre
+  repeticiones (~7 %), es decir, no se detecta.
+- **Lectura inicial normal:** con pesos aleatorios la atención es casi uniforme (entropía ≈ 1) y,
+  en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
+  esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
 ## Alertas
 

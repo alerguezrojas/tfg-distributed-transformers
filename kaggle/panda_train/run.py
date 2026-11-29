@@ -151,8 +151,19 @@ BATCHES = {
     ],
     # Result (24/11/2026): 287 s/epoch with 16 micro-batches (slower than 282 s with 8) and 306 s
     # with 8 at batch 8; ~132 W. Each micro-batch costs ~3.4 ms on top of the step's fixed cost.
+    # 29/11/2026: auxiliary Gleason head (data.aux_gleason, PR #295; one of the ingredients of the
+    # PANDA top solutions) on the two best Kaggle models at 512 px, the same three seeds as
+    # their references without it (models_512 / seeds_512): ViT-B 0.823 / 0.819 / 0.825 and
+    # SwinV2-T 0.835 / 0.824 / 0.802. ~1 h per run.
+    "gleason_aux_512": [
+        *((f"panda_ddp_vitb_gleason_s{s}", "configs/train_panda.yaml",
+           deep_update(model(VIT_B, s), {"data": {"aux_gleason": True}})) for s in (42, 43, 44)),
+        *((f"panda_ddp_swinv2_t_gleason_s{s}", "configs/train_panda.yaml",
+           deep_update(model("swinv2_tiny_window8_256", s), {"data": {"aux_gleason": True}}))
+          for s in (42, 43, 44)),
+    ],
 }
-BATCH = "pipeline_micro1"
+BATCH = "gleason_aux_512"
 EXPERIMENTS = BATCHES[BATCH]
 COMMON = {
     "data": {"num_workers": 4},

@@ -231,6 +231,27 @@ def test_layers_histogram_kind(web_root):
     assert any("Gradient histograms" in m.value for m in at.markdown)
 
 
+@pytest.mark.parametrize("metric", ["act_rms", "grad_rms", "rel_update", "entropy",
+                                    "update_ratio", "grad_norm"])
+def test_architecture_view_renders_every_metric(web_root, metric):
+    make_inspector_run(web_root, architecture=True)
+    at = _open("Architecture")
+    assert not at.exception, [e.value for e in at.exception]
+    at.selectbox(key="insp_arch_metric").set_value(metric).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Vision Transformer" in c.value for c in at.caption)
+    slider = at.select_slider(key="insp_arch_sample")
+    slider.set_value(0).run()
+    assert not at.exception
+
+
+def test_architecture_view_without_events_explains_how(web_root):
+    make_inspector_run(web_root)
+    at = _open("Architecture")
+    assert not at.exception
+    assert any("monitor.architecture" in i.value for i in at.info)
+
+
 def test_layers_without_gradient_histograms_has_no_selector(web_root):
     make_inspector_run(web_root)
     at = _open("Layers")

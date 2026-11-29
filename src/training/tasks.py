@@ -38,6 +38,21 @@ class Task(ABC):
     #: Whether an optimal decision threshold can be searched on validation.
     searches_threshold: ClassVar[bool]
     default_loss: ClassVar[str]
+    #: Trailing output/target columns that are auxiliary heads (0 = none). Only the
+    #: leading "main" columns are the task's prediction: probabilities, hard targets,
+    #: metrics and saved predictions never see the rest.
+    aux_columns: int = 0
+    #: Number of main columns; only meaningful with auxiliary heads (``aux_columns`` > 0).
+    num_main: int = 0
+
+    def main_logits(self, logits: torch.Tensor) -> torch.Tensor:
+        """The main (non-auxiliary) columns of the model output. Idempotent: an already
+        trimmed tensor comes back unchanged."""
+        return logits[:, :self.num_main] if self.aux_columns else logits
+
+    def main_targets(self, targets: torch.Tensor) -> torch.Tensor:
+        """The main (non-auxiliary) columns of the targets (idempotent, like main_logits)."""
+        return targets[:, :self.num_main] if self.aux_columns else targets
 
     # ── Loss ──────────────────────────────────────────────────────────────────
 
@@ -174,8 +189,22 @@ class MultiClassTask(Task):
     _CE_ALIASES = ("ce", "cross_entropy", "crossentropy")
     _ORDINAL_LOSSES = ("ce_emd",)
 
-    def __init__(self, ordinal: bool = False):
+    def __init__(self, ordinal: bool = False, aux_sizes: tuple[int, ...] = (),
+                 aux_weight: float = 0.5, num_main: int = 0):
+        """``num_main``: classes of the main head (required with ``aux_sizes``).
+        ``aux_sizes``: classes of each auxiliary softmax head (e.g. the Gleason
+        patterns of PANDA), stacked after the main classes in both the logits and the
+        targets. The loss adds ``aux_weight`` x the cross-entropy of each of them; every
+        other method only looks at the main columns."""
+        if aux_weight < 0:
+            raise ValueError(f"aux_weight must be >= 0, got {aux_weight}")
         self.ordinal = ordinal
+        self.aux_sizes = tuple(int(n) for n in aux_sizes)
+        self.aux_weight = float(aux_weight)
+        self.aux_columns = sum(self.aux_sizes)
+        if self.aux_columns and num_main < 2:
+            raise ValueError("num_main (classes of the main head) is required with aux_sizes")
+        self.num_main = int(num_main)
 
     def metrics(self, preds, hard):
         result = super().metrics(preds, hard)
@@ -198,21 +227,31 @@ class MultiClassTask(Task):
                              "tasks only")
         if kind == "ce_emd":
             from src.training.losses import CrossEntropyEMDLoss
-            return CrossEntropyEMDLoss(emd_weight=emd_weight)
-        # Soft (one-hot / mixed / smoothed) probability targets are supported.
-        return nn.CrossEntropyLoss()
+            base = CrossEntropyEMDLoss(emd_weight=emd_weight)
+        else:
+            # Soft (one-hot / mixed / smoothed) probability targets are supported.
+            base = nn.CrossEntropyLoss()
+        if self.aux_columns:
+            from src.training.losses import AuxHeadsLoss
+            return AuxHeadsLoss(base, self.aux_sizes, self.aux_weight)
+        return base
 
     def smooth_targets(self, targets, eps):
-        # Spread eps uniformly over the C classes (standard multi-class smoothing).
-        return targets * (1.0 - eps) + eps / targets.shape[1]
+        # Spread eps uniformly over the C main classes (standard multi-class smoothing);
+        # the auxiliary targets are left as they are.
+        main = self.main_targets(targets)
+        smoothed = main * (1.0 - eps) + eps / main.shape[1]
+        return torch.cat([smoothed, targets[:, main.shape[1]:]], dim=1) if self.aux_columns \
+            else smoothed
 
     def probabilities(self, logits):
-        return torch.softmax(logits, dim=1)
+        return torch.softmax(self.main_logits(logits), dim=1)
 
     def predict(self, probs, threshold=_DEFAULT_THRESHOLD):
         return F.one_hot(probs.argmax(dim=1), probs.shape[1]).long()
 
     def hard_targets(self, targets):
+        targets = self.main_targets(targets)
         return F.one_hot(targets.argmax(dim=1), targets.shape[1]).long()
 
     def accuracy(self, preds, hard):
@@ -227,16 +266,23 @@ TASKS: dict[str, type[Task]] = {
 }
 
 
-def get_task(name: str, ordinal: bool = False) -> Task:
+def get_task(name: str, ordinal: bool = False, aux_sizes: tuple[int, ...] = (),
+             aux_weight: float = 0.5, num_main: int = 0) -> Task:
     """Task instance by name ('multilabel' | 'binary' | 'multiclass');
-    ``ordinal`` (ordered classes) only applies to 'multiclass'."""
+    ``ordinal`` (ordered classes) and ``aux_sizes``/``aux_weight`` (auxiliary softmax
+    heads) only apply to 'multiclass'."""
     try:
         cls = TASKS[name]
     except KeyError:
         raise ValueError(f"unknown task {name!r}; available: {sorted(TASKS)}") from None
+    if aux_sizes and cls is not MultiClassTask:
+        raise ValueError(f"auxiliary heads are only supported for the multiclass "
+                         f"task, not {name!r}")
     if ordinal:
         if cls is not MultiClassTask:
             raise ValueError(f"ordinal classes are only supported for the multiclass "
                              f"task, not {name!r}")
-        return MultiClassTask(ordinal=True)
+    if cls is MultiClassTask and (ordinal or aux_sizes):
+        return MultiClassTask(ordinal=ordinal, aux_sizes=aux_sizes, aux_weight=aux_weight,
+                              num_main=num_main)
     return cls()

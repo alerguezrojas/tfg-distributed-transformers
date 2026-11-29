@@ -17,6 +17,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   PANDA de 16 tiles: QWK 0,862 en SICAPv2 y 0,347 en Arvaniti. `prepare_arvaniti.py --fill repeat`
   rellena el mosaico con copias D4 de los tiles del cilindro (QWK 0,419 en Arvaniti y 0,310 en el
   TMA 80) y la ficha da el techo entre patólogos (QWK 0,658 en el TMA 80; 0,71 en el artículo).
+- PANDA, cabeza auxiliar de Gleason opt-in (`data.aux_gleason: true`, `training.aux_weight`, 0,5 por
+  defecto): el Dataset añade al objetivo el patrón primario y el secundario (4 clases cada uno), el
+  modelo tiene 6 + 8 salidas y la `Task` suma `aux_weight` x la CE de cada patrón a la pérdida ISUP
+  (`AuxHeadsLoss`). Probabilidades, métricas, umbral, predicciones guardadas, `eval` y `predict` solo ven
+  el ISUP; con la opción desactivada nada cambia. Config `configs/train_panda_36_gleason.yaml`.
+  Sin resultados todavía (`docs/datasets/panda.md`).
+- PANDA, tres semillas a 1024 px y conjunto de tres modelos (28-29/11/2026, V100): ViT-B con 36
+  tiles a 1024 px da 0,857 ± 0,008 con TTA (+0,005 frente a 768 px, no significativo; AUC +0,008,
+  sí); SwinV2-T a 1024 px, 0,855. El conjunto elegido en validación ViT-B 768 + ViT-B 1024 + Swin-T
+  1024 da QWK 0,887, 0,883 y 0,879 con tres semillas (+0,013 a +0,019 sobre el par anterior) y
+  0,891 con las nueve redes (`docs/datasets/panda.md`). Cola de 36 tiles a 1536 px en marcha
+  (`cluster/experiments/v100_panda36_1536.sh`; lote 8 con acumulación, que a 1536 px el de 16 no
+  cabe en 32 GB).
 - Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
   solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre (con y sin hoja
   técnica) frente
@@ -30,6 +43,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
   presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras
   priorizadas.
+- **Arquitectura en vivo** (Inspector → *Architecture*): el modelo dibujado como un diagrama de
+  nodos (embedding, bloques o etapas, norma, cabeza) con sus partes (atención y MLP de un bloque
+  ViT, bloques de una etapa Swin, convoluciones de un bloque ResNet), coloreado por el RMS de las
+  activaciones, el de su gradiente, la actualización residual, la entropía de la atención por
+  cabeza o las estadísticas de pesos de `layers`; con deslizador para volver atrás en el tiempo,
+  mapa nodos × tiempo y una lectura automática (gradiente que se desvanece, bloques inactivos,
+  colapso de la atención). Eventos nuevos `architecture` y `activations` del
+  `ArchitectureMonitor` (`monitor.architecture`, activo con el monitor), que no cambia el
+  entrenamiento y hace la copia a CPU fuera del tiempo medido (`docs/inspeccion.md`).
 - PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
   ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
   tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el
@@ -60,6 +82,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Predictor, memoria con los bytes guardados medidos (`estimate_vram_gb`): cuando el modelo tiene
+  `saved_gb_per_img`, pico = 16·P (+2·P con AMP) + K · saved · lote, con K = 0,99 en fp32, 0,52 en
+  AMP y 0,64 en AMP para Swin (sin término constante: el ajuste da pico de `max_memory_allocated`).
+  Calibrado con 150 medidas de 3060 Ti, T4 y V100 a 224-512 px (`memoria_bytes_guardados.csv`;
+  error medio 3,9 % en AMP y 2,3 % en fp32, antes 45 % y 24 %) y validado fuera de la muestra con la
+  sonda de 1536 px de la V100 (dos puntos con pico: ConvNeXt-T −9 %, EfficientNet-B0 +1,5 %, antes
+  −64 % y −90 %; SwinV2-T no cabe) y con los 10 OOM medidos de la 3060 Ti en fp32 (9 bien
+  clasificados, antes 2). También lo usan los modelos de `MODEL_TABLE`: cambia su VRAM (p. ej. resnet50
+  fp32 lote 96 en la T4: 8,61 GB frente a 8,64 medidos, antes 10,61) pero no el tiempo ni la
+  energía; se actualizan las cifras fijadas de `test_model_profile.py` y `test_performance_model.py`.
+  `paravit estimate` y la web dicen de dónde sale la memoria. Gradient checkpointing queda
+  pendiente (tres puntos, sin validación posible). Coste conocido: vit_large con lote 32 en la T4
+  (cabe, 13,78 GB) se predice OOM por 0,1 %. Sonda en `cluster/benchmark/probe_memoria.py`. Sección 3.1 de `docs/performance_model.md`.
 - Predictor, validación con 12 runs largos en la V100: potencia de entrenamiento 191 W medidos
   frente a 181 W predichos y 22 % de error en el tiempo a 768-1024 px, siempre por debajo; la
   potencia de evaluación depende del modelo (0,58-0,69 los ligeros, 0,86-0,93 Swin-T y ViT-B) y se

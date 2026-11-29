@@ -8,7 +8,8 @@ Streamlit, no torch, no GPU — the web only reads.
 Schema v1 (every line carries ``v``, ``type`` and ``time``): ``run_start``,
 ``epoch_start``, ``batch``, ``epoch_end``, ``early_stop``, ``heartbeat``, ``run_end``
 (docs/eventos.md) and the inspection events ``system``, ``monitor_start``, ``inspection``,
-``layers`` and ``histograms`` (docs/inspeccion.md), which the "Inspector" page reads, and the
+``layers``, ``histograms``, ``architecture`` and ``activations`` (docs/inspeccion.md), which the
+"Inspector" page reads, and the
 ``alert`` events of the trainer's health rules (level, code, message; docs/eventos.md). Unknown
 types, and lines from a newer schema version, are ignored so an older dashboard
 keeps working with a newer trainer.
@@ -32,6 +33,7 @@ DEFAULT_STALLED_AFTER_S = 180.0     # no run_end and no writes for this long →
                                     # (a live trainer writes a heartbeat every 30 s)
 MAX_SYSTEM = 5000                   # ``system`` samples kept (every few seconds → hours)
 MAX_LAYERS = 4000                   # ``layers`` events kept (most recent)
+MAX_ACTIVATIONS = 2000              # ``activations`` events kept (most recent)
 MAX_HISTOGRAMS = 200                # epochs with weight histograms kept (most recent)
 MAX_INSPECTIONS = 1000
 MAX_ALERTS = 500                    # ``alert`` events kept (most recent)
@@ -70,6 +72,8 @@ class RunState:
     # Inspection events (docs/inspeccion.md): bounded, most recent kept.
     systems: deque = field(default_factory=lambda: deque(maxlen=MAX_SYSTEM))
     layers: deque = field(default_factory=lambda: deque(maxlen=MAX_LAYERS))
+    architecture: dict[str, Any] | None = None      # the model as a chain of nodes
+    activations: deque = field(default_factory=lambda: deque(maxlen=MAX_ACTIVATIONS))
     histograms: dict[int, dict[str, Any]] = field(default_factory=dict)   # epoch → event (weights)
     grad_histograms: dict[int, dict[str, Any]] = field(default_factory=dict)   # kind "gradients"
     alerts: deque = field(default_factory=lambda: deque(maxlen=MAX_ALERTS))
@@ -142,6 +146,8 @@ class RunState:
         "batch": _appender("batches"),
         "system": _appender("systems"),
         "layers": _appender("layers"),
+        "architecture": _setter("architecture"),
+        "activations": _appender("activations"),
         "alert": _appender("alerts"),
         "inspection": _appender("inspections"),
         "early_stop": _setter("early_stop"),
