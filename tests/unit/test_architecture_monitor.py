@@ -1,0 +1,214 @@
+"""ArchitectureMonitor: the description of the model, what it measures and that it changes nothing."""
+import copy
+import math
+
+import pytest
+import torch
+import torch.nn as nn
+
+from src.models.vit import TimmClassifier
+from src.training.architecture_monitor import (
+    ArchitectureMonitor, attention_entropy, describe, query_subset,
+)
+
+
+class Sink:
+    def __init__(self):
+        self.events = []
+
+    def emit(self, event_type, **fields):
+        self.events.append((event_type, fields))
+
+    def of(self, kind):
+        return [f for t, f in self.events if t == kind]
+
+
+class Holder:
+    def __init__(self, model, scaler=None):
+        self.model = model
+        self._scaler = scaler
+
+
+class FakeScaler:
+    def __init__(self, scale):
+        self.scale = scale
+
+    def is_enabled(self):
+        return True
+
+    def get_scale(self):
+        return self.scale
+
+
+def _vit(**kw):
+    torch.manual_seed(0)
+    return TimmClassifier("vit_tiny_patch16_224", num_classes=3, pretrained=False,
+                          img_size=32, **kw)
+
+
+def _run(model, mon, n_batches=3, seed=0):
+    """A minimal SGD loop calling the monitor like the Trainer does."""
+    g = torch.Generator().manual_seed(seed)
+    torch.manual_seed(seed)                      # dropout draws from the global generator
+    opt = torch.optim.SGD(model.parameters(), lr=0.01)
+    model.train()
+    if mon:
+        mon.on_fit_start(1)
+        mon.on_epoch_start(1, 1)
+    for b in range(1, n_batches + 1):
+        x = torch.randn(4, 3, 32, 32, generator=g)
+        opt.zero_grad()
+        model(x).pow(2).mean().backward()
+        opt.step()
+        if mon:
+            mon.on_batch(1, b, n_batches, {})
+    if mon:
+        mon.on_fit_end(0.0, 1, False)
+
+
+def test_describe_vit_nodes_kinds_parts_and_heads():
+    arch = describe(_vit())
+    kinds = [(n["id"], n["kind"]) for n in arch["nodes"]]
+    assert arch["family"] == "vit"
+    assert kinds[:4] == [("backbone.cls_token", "token"), ("backbone.pos_embed", "token"),
+                         ("backbone.patch_embed", "embed"), ("backbone.blocks.0", "block")]
+    assert kinds[-2:] == [("backbone.norm", "norm"), ("head.1", "head")]
+    block = arch["nodes"][3]
+    assert [p["label"] for p in block["parts"]] == ["attn", "mlp"]       # norms left out
+    assert block["heads"] == 3
+    assert sum(n["params"] for n in arch["nodes"]) == sum(
+        p.numel() for p in _vit().parameters())
+
+
+def test_describe_resnet_blocks_are_not_stages():
+    torch.manual_seed(0)
+    model = TimmClassifier("resnet18", num_classes=3, pretrained=False)
+    kinds = {n["id"]: n["kind"] for n in describe(model)["nodes"]}
+    assert kinds["backbone.conv1"] == "embed"
+    assert kinds["backbone.layer2.0"] == "block"            # has a `downsample` Sequential
+    assert kinds["head.1"] == "head"
+
+
+def test_query_subset_keeps_first_and_last():
+    idx = query_subset(4097, 64)
+    assert idx[0] == 0 and idx[-1] == 4096 and len(idx) == 64
+    assert torch.equal(query_subset(10, 64), torch.arange(10))
+
+
+def test_attention_entropy_bounds():
+    k = torch.randn(2, 50, 8)
+    uniform = attention_entropy(torch.zeros(2, 5, 8), k, 1.0)
+    assert uniform == pytest.approx([1.0, 1.0])
+    peaked = attention_entropy(k[:, :5] * 100, k * 100, 1.0)  # each query matches its own key
+    assert max(peaked) < 0.05
+
+
+def test_entropy_matches_the_materialised_attention_matrix():
+    model = _vit()
+    attn = model.backbone.blocks[0].attn
+    attn.fused_attn = False                      # timm then builds the softmax matrix
+    seen = {}
+    attn.attn_drop.register_forward_hook(lambda m, i, o: seen.setdefault("p", o.detach()))
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+    _run(model, mon, n_batches=1)
+    p = seen["p"][0]                             # (H, N, N) of the first image
+    idx = query_subset(p.shape[-1])
+    ref = (-(p[:, idx] * p[:, idx].clamp_min(1e-30).log()).sum(-1).mean(-1)
+           / math.log(p.shape[-1]))
+    got = next(a["entropy"] for a in sink.of("activations")[0]["attention"]
+               if a["id"] == "backbone.blocks.0")
+    assert got == pytest.approx(ref.tolist(), abs=1e-5)
+
+
+def test_captures_only_armed_batches_and_emits_architecture_once():
+    model = _vit()
+    sink = Sink()
+    _run(model, ArchitectureMonitor(Holder(model), sink, log_every=2), n_batches=5)
+    # Armed: batch 1 (epoch start), then after batches 2 and 4 → captured 3 and 5.
+    assert [f["batch"] for f in sink.of("activations")] == [1, 3, 5]
+    assert len(sink.of("architecture")) == 1
+    arch = sink.of("architecture")[0]
+    assert arch["nodes"][3]["shape"] == [5, 192]            # tokens × dim (4 patches + cls)
+    mods = {m["id"]: m for m in sink.of("activations")[0]["modules"]}
+    block = mods["backbone.blocks.0"]
+    assert block["act_rms"] > 0 and block["grad_rms"] > 0 and block["rel_update"] > 0
+    assert "rel_update" not in mods["backbone.blocks.0.mlp"]   # parts: no residual ratio
+
+
+def test_eval_forward_does_not_consume_the_armed_batch():
+    model = _vit()
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+    mon.on_fit_start(1)
+    mon.on_epoch_start(1, 1)
+    model.eval()
+    with torch.no_grad():
+        model(torch.randn(2, 3, 32, 32))
+    assert mon._armed and not mon._pending
+    mon.on_fit_end(0.0, 1, False)
+
+
+def test_gradients_are_unscaled_by_the_amp_loss_scale():
+    rms = {}
+    for scale in (1.0, 1024.0):
+        model = _vit()
+        sink = Sink()
+        holder = Holder(model, FakeScaler(scale))
+        mon = ArchitectureMonitor(holder, sink, log_every=10)
+        mon.on_fit_start(1)
+        mon.on_epoch_start(1, 1)
+        model.train()
+        loss = model(torch.randn(4, 3, 32, 32, generator=torch.Generator().manual_seed(1)))
+        (loss.pow(2).mean() * scale).backward()          # what GradScaler.scale() does
+        mon.on_batch(1, 1, 2, {})
+        rms[scale] = {m["id"]: m.get("grad_rms") for m in sink.of("activations")[0]["modules"]}
+        mon.on_fit_end(0.0, 1, False)
+    for key, value in rms[1.0].items():
+        assert rms[1024.0][key] == pytest.approx(value, rel=1e-4)
+
+
+def test_monitor_does_not_change_the_training():
+    base = _vit()
+    a, b = copy.deepcopy(base), copy.deepcopy(base)
+    _run(a, None, n_batches=4)
+    _run(b, ArchitectureMonitor(Holder(b), Sink(), log_every=1), n_batches=4)
+    for pa, pb in zip(a.parameters(), b.parameters()):
+        assert torch.equal(pa, pb)
+    assert not any(m._forward_hooks for m in b.modules())        # hooks removed at the end
+
+
+def test_a_broken_model_disables_the_monitor_without_raising():
+    class Odd(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.lin = nn.Linear(2, 2)
+
+        def forward(self, x):
+            return self.lin(x)
+
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(Odd()), sink, log_every=1)
+    mon.on_fit_start(1)
+    mon.on_epoch_start(1, 1)
+    mon.model = None
+    mon.on_batch(1, 1, 1, {})
+    mon.on_fit_end(0.0, 1, False)
+
+
+def test_swin_entropy_per_block_from_the_window_softmax():
+    torch.manual_seed(0)
+    model = TimmClassifier("swin_tiny_patch4_window7_224", num_classes=3, pretrained=False)
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+    mon.on_fit_start(1)
+    mon.on_epoch_start(1, 1)
+    model.train()
+    model(torch.randn(2, 3, 224, 224)).sum().backward()
+    mon.on_batch(1, 1, 2, {})
+    mon.on_fit_end(0.0, 1, False)
+    att = {a["id"]: a["entropy"] for a in sink.of("activations")[0]["attention"]}
+    assert len(att) == 12                                    # 2 + 2 + 6 + 2 blocks
+    assert len(att["backbone.layers.0.blocks.0"]) == 3       # heads of the first stage
+    assert len(att["backbone.layers.3.blocks.1"]) == 24
+    assert all(0.0 <= v <= 1.0 + 1e-6 for e in att.values() for v in e)

@@ -38,7 +38,7 @@ from src.training.events import TrainingListener
 MONITOR_DEFAULTS: dict = {
     "enabled": False, "samples": 512, "every": 1, "seed": 0, "thumbnail": 64,
     "embeddings": True, "gradcam": 16, "full_val_max": 4_000_000, "layers": True,
-    "system_interval_s": 5,
+    "architecture": True, "attention": True, "system_interval_s": 5,
 }
 
 

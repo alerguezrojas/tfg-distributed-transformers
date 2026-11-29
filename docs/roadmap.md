@@ -542,6 +542,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         (`src/training/alerts.py`); lado web hecho (banner en Live e Inspector, vista
         *Alerts*).
   - [x] Histogramas de gradientes (evento `histograms` con `kind`; la web los muestra).
+  - [x] Arquitectura en vivo (29/11/2026): diagrama del modelo coloreado por activaciones,
+        gradientes, actualización residual y entropía de la atención (ViT y Swin), con lectura
+        automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
+        herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
+  - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
   - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
