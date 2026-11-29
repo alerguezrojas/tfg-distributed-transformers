@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | runs | report | dashboard | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | dashboard | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run streamlit run src/web/app.py      # panel web (solo lectura de logs/)
@@ -33,7 +33,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | Ruta | Responsabilidad |
 |---|---|
 | `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
-| `src/models/` | `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
+| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/web/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/strategies.py`, `launch.py` | Registro de estrategias (`StrategySpec`: lanzamiento, entorno, loaders, `with_*`, línea `Configuración:`) y lanzador común (`build_parser`, `main`) que usan los `scripts/train_*.py` y la CLI |
 | `src/training/decorators/` | Decoradores GoF: controladores (`EpochController` → tracing/deep) y aspectos (plot, hooks, confusion, batch-monitor, reporters) |

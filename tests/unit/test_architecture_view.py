@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from src.web.architecture_view import (
-    as_layer_events, color_range, diagnose, drawable_nodes, entropy_matrix, layout,
-    nearest_layers, samples, scaled, short, values,
+    as_layer_events, color_range, diagnose, drawable_nodes, entropy_matrix, fmt_params,
+    generic_rows, block_count, nearest_layers, samples, scaled, short, spec_of, stage_rows, values,
 )
 
 ARCH = {"family": "vit", "nodes": [
@@ -36,9 +36,28 @@ def test_tokens_are_folded_into_the_embedding():
     assert short("backbone.blocks.3") == "blocks.3" and short("head.1") == "head.1"
 
 
-def test_layout_snakes_rows():
-    pos = layout(5, per_row=3)
-    assert pos == [(0, 0), (1, 0), (2, 0), (2, -1), (1, -1)]
+def test_spec_of_accepts_only_a_well_formed_spec():
+    spec = {"family": "vit", "table": [{"stage": "Head", "operator": "Linear 192 → 5",
+                                        "shape": "5", "blocks": None, "params": 965}]}
+    assert spec_of({**ARCH, "spec": spec}) is spec
+    assert spec_of(ARCH) is None                                 # run of an older version
+    assert spec_of({"spec": {"family": "vit"}}) is None          # no table
+    assert spec_of({"spec": "damaged"}) is None
+    assert spec_of(None) is None
+
+
+def test_stage_and_generic_tables():
+    spec = {"family": "vit", "table": [{"stage": "Head", "operator": "Linear 192 → 5",
+                                        "shape": "5", "blocks": None, "params": 965}, "junk"]}
+    assert stage_rows(spec) == [{"Stage": "Head", "Operator": "Linear 192 → 5",
+                                 "Output shape": "5", "Blocks": "", "Parameters": "965"}]
+    rows = generic_rows({"nodes": [*ARCH["nodes"][:2], {**ARCH["nodes"][2], "shape": [197, 192]}]})
+    assert [r["Module"] for r in rows] == ["patch_embed", "blocks.0"]
+    assert rows[1]["Output shape"] == "197 × 192"
+    assert rows[0]["Output shape"] == "-"
+    assert generic_rows(None) == []
+    assert fmt_params(9000) == "9.0 k"
+    assert fmt_params(2.5e6) == "2.50 M"
 
 
 def test_values_by_source():
@@ -120,3 +139,10 @@ def test_malformed_events_never_raise():
         assert values(metric, bad_act, {"groups": "nope"}) == {}
     assert entropy_matrix(bad_act)[0] == []
     assert diagnose(bad_arch, bad_act) == [] or isinstance(diagnose(bad_arch, bad_act), list)
+
+
+def test_block_count_is_the_per_block_values_of_the_detail():
+    spec = {"detail": {"columns": [{"ops": [{"ids": []}, {"ids": ["a.0", "a.1", "a.2"]}]}]}}
+    assert block_count(spec) == 3
+    assert block_count({"detail": None}) == 0
+    assert block_count({}) == 0

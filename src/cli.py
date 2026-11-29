@@ -717,6 +717,38 @@ def select_ensemble(
     _run(cmd, dry_run)
 
 
+@app.command("arch")
+def arch(
+    model: str = typer.Option(..., "--model", help="timm model name, e.g. swin_tiny_patch4_window7_224."),
+    img_size: Optional[int] = typer.Option(None, "--img-size", help="Input side (default: the model's own)."),
+    out: Optional[Path] = typer.Option(None, "--out", help="Save the figure here (SVG)."),
+    num_classes: int = typer.Option(1000, "--num-classes", help="Outputs of the head."),
+) -> None:
+    """Formal description of a network: the table by stage (output shapes measured with one CPU
+    forward pass of a zero image) and, with --out, the figure of the paper of its family (ViT,
+    Swin, ConvNeXt, ResNet, EfficientNet). Weights are not loaded; no GPU."""
+    from src.models.arch_spec import spec_for_model
+    from src.web.arch_figure import render_svg
+
+    spec = spec_for_model(model, img_size, num_classes)
+    table = Table(title=f"{spec['model']} - {spec['family']}, input {spec['img_size']} px, "
+                        f"{spec['params'] / 1e6:.2f} M parameters")
+    for col in ("Stage", "Operator", "Output shape", "Blocks", "Parameters"):
+        table.add_column(col)
+    for r in spec["table"]:
+        table.add_row(str(r["stage"]), str(r["operator"]), r["shape"],
+                      "" if r["blocks"] is None else str(r["blocks"]), f"{r['params']:,}")
+    console.print(table)
+    if spec["family"] == "other":
+        console.print("[yellow]No formal diagram for this family: only the module table.[/]")
+    if not spec.get("measured"):
+        console.print("[yellow]The forward pass failed: output shapes are missing.[/]")
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render_svg(spec), encoding="utf-8")
+        console.print(f"Figure saved to {out}")
+
+
 @app.command()
 def doctor(
     config: Optional[str] = typer.Option(

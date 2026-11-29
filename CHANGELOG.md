@@ -48,6 +48,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Diagrama formal de arquitectura (29/11/2026): `src/models/arch_spec.py` extrae del modelo real
+  (ViT/DeiT/BEiT, Swin y SwinV2, ConvNeXt, ResNet, EfficientNet) su descripción con los números
+  instanciados y las formas de salida medidas, y `src/web/arch_figure.py` la dibuja en SVG como
+  la figura del artículo de cada familia (Dosovitskiy 2021, Liu 2021 y 2022, He 2016, Tan y Le 2019),
+  con el detalle del bloque y, en modo en vivo, color por métrica y una franja de celdas por
+  bloque. El evento `architecture` lleva la clave `spec` (sin *forward* propio). La vista
+  Architecture del Inspector sustituye la "serpiente" de cajas por la figura y la tabla por etapas;
+  los runs antiguos muestran la tabla genérica. Nuevo comando `paravit arch`
+  y catálogo de figuras en `docs/modelos/figuras/`.
 - Resultado de la cabeza auxiliar de Gleason (29/11/2026): tres semillas de ViT-B y SwinV2-T con
   16 tiles a 512 px en Kaggle; no mejora el QWK de test (0,824 y 0,806 frente a 0,822 y 0,820 sin
   ella). Logs en `logs/kaggle/panda/ddp/` y detalle en `docs/datasets/panda.md`.

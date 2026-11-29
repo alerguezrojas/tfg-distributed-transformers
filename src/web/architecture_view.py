@@ -1,7 +1,8 @@
-"""Architecture view — the model as a diagram coloured by what each part is doing.
+"""Architecture view — the formal figure of the network, coloured by what each part is doing.
 
 Pure helpers (no Streamlit, no torch) for the Inspector's "Architecture" sub-view. They read
-the ``architecture`` event (the model as a chain of nodes with parts), the ``activations``
+the ``architecture`` event (the formal ``spec`` of the network and the chain of nodes with
+parts; the figure itself is ``arch_figure.py``), the ``activations``
 events (activation RMS, activation-gradient RMS, relative update and attention entropy of one
 batch every N) and the ``layers`` events (weight-gradient norm and update ratio per node), all
 written by the trainer (docs/inspeccion.md).
@@ -27,6 +28,8 @@ NODE_METRICS: dict[str, tuple[str, str, bool]] = {
 }
 KIND_LABEL = {"embed": "Embedding", "block": "Block", "stage": "Stage", "norm": "Norm",
               "head": "Head", "token": "Token"}
+#: Metrics whose colour scale is fixed to [0, 1] (the others use the range of the sample).
+UNIT_METRICS = ("entropy", "eff_rank_frac")
 
 # Thresholds of the automatic reading (diagnose).
 ENTROPY_COLLAPSE = 0.15       # mean normalised entropy below: heads look at ~one token
@@ -68,15 +71,53 @@ def drawable_nodes(arch: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def layout(n_nodes: int, per_row: int = 10) -> list[tuple[float, float]]:
-    """Centre of each node box: left to right, then the next row right to left (a snake),
-    so long models (ResNet-50, ViT-L) fit the width and the flow stays continuous."""
-    pos = []
-    for i in range(n_nodes):
-        row, col = divmod(i, per_row)
-        x = col if row % 2 == 0 else per_row - 1 - col
-        pos.append((float(x), -float(row)))
-    return pos
+def fmt_params(n: Any) -> str:
+    n = int(_num(n)) if math.isfinite(_num(n)) else 0
+    if n >= 1e6:
+        return f"{n / 1e6:.2f} M"
+    if n >= 1e3:
+        return f"{n / 1e3:.1f} k"
+    return str(n)
+
+
+def spec_of(arch: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The formal specification of an ``architecture`` event, or None when the run predates it
+    (or building it failed): a dict with a family and a list of table rows."""
+    spec = arch.get("spec") if isinstance(arch, dict) else None
+    ok = isinstance(spec, dict) and isinstance(spec.get("family"), str) \
+        and isinstance(spec.get("table"), list)
+    return spec if ok else None
+
+
+def block_count(spec: dict[str, Any]) -> int:
+    """Blocks of the stack whose parts colour the block detail (ViT: one attention and one MLP
+    per block); 0 when the detail has no per-block values."""
+    detail = spec.get("detail") if isinstance(spec, dict) else None
+    cols = _dicts(detail.get("columns")) if isinstance(detail, dict) else []
+    return max((len(o.get("ids") or []) for c in cols for o in _dicts(c.get("ops"))), default=0)
+
+
+def stage_rows(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The by-stage table under the figure: stage, operator, measured output shape, blocks,
+    parameters (``Stage`` is the row label of the spec)."""
+    return [{"Stage": r.get("stage"), "Operator": r.get("operator"),
+             "Output shape": r.get("shape") or "-", "Blocks": "" if r.get("blocks") is None else str(r["blocks"]),
+             "Parameters": fmt_params(r.get("params"))}
+            for r in _dicts(spec.get("table"))]
+
+
+def generic_rows(arch: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The generic table of the ``nodes`` (runs without ``spec``): module, class, kind, output
+    shape per image and parameters."""
+    rows = []
+    for n in drawable_nodes(arch if isinstance(arch, dict) else {}):
+        shape = n.get("shape")
+        rows.append({"Module": short(n["id"]), "Class": n.get("cls"),
+                     "Kind": KIND_LABEL.get(n.get("kind"), n.get("kind")),
+                     "Output shape": " × ".join(str(v) for v in shape)
+                     if isinstance(shape, list) and shape else "-",
+                     "Parameters": fmt_params(n.get("params"))})
+    return rows
 
 
 def samples(activations: Sequence[dict[str, Any]]) -> list[tuple[int, int]]:
