@@ -234,12 +234,16 @@ def test_active_alerts_are_per_code_and_group():
            _alert(3.0, "warning", "grad_explosion", epoch=2, group="blocks.0")]
     act = d.active_alerts(evs, current_epoch=2)
     assert sorted(a["group"] for a in act) == ["blocks.0", "blocks.1"]
-    assert d.alert_line(act[0]).startswith("epoch 2 · grad_explosion [blocks.")
+    assert d.alert_title(act[0]) == "Grad explosion"
+    assert d.alert_detail(act[0]).startswith("Epoch 2, blocks.")
     assert d.alert_frame(evs)["group"].tolist() == ["blocks.0", "blocks.1", "blocks.0"]
     assert d.alert_frame([_alert(1.0, "warning", "x", value=None)])["group"].tolist() == [""]
 
 
 def test_alert_line():
     assert d.alert_line(_alert(1.0, "critical", "nan_loss", epoch=3)) == \
-        "epoch 3 · nan_loss · msg nan_loss"
-    assert d.alert_line({"code": "gpu_temp_high"}) == "gpu_temp_high"
+        "NaN loss: Epoch 3. msg nan_loss"
+    assert d.alert_line({"code": "gpu_temp_high"}) == "GPU temp high"
+    assert d.alert_title({"code": "gpu_memory_high"}) == "GPU memory high"
+    assert d.alert_detail({"epoch": 2, "group": "gpu0", "message": "92% used"}) == \
+        "Epoch 2, gpu0. 92% used"

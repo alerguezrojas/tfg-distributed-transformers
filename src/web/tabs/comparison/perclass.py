@@ -1,4 +1,4 @@
-"""Compare — perclass."""
+"""Compare: per-class heatmap."""
 from __future__ import annotations
 
 import re
@@ -23,9 +23,7 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
                if r.perclass_csv_path and Path(r.perclass_csv_path).exists()]
     if len(with_pc) < 2:
         return
-    st.caption("F1 of every class (rows) for each selected run (columns), at each "
-               "run's last epoch. Red = the model barely detects that class, green = "
-               "strong. The rare classes that stay red across runs are the F1-macro ceiling.")
+    st.caption("F1 per class at the last epoch of each run. Red is a class the model barely detects.")
 
     def _last_f1(r: RunInfo) -> pd.Series:
         df = _load_perclass(str(r.perclass_csv_path))
@@ -35,7 +33,7 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
     def _short(lbl: str) -> str:
         # Drop the date, then wrap onto several lines so the (horizontal) column
         # labels stay readable in full even with many long run names.
-        s = re.sub(r"^\d{2}/\d{2}/\d{4}\s+", "", lbl)
+        s = re.sub(r"^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}(:\d{2})?\s+", "", lbl)
         return "<br>".join(textwrap.wrap(s, 16)) or s
 
     series = {_short(lbl): _last_f1(r) for lbl, r in with_pc}
@@ -55,7 +53,7 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
         hovertemplate="%{y}<br>%{x}<br>F1=%{z:.3f}<extra></extra>",
     ))
     fig.update_layout(
-        title={"text": "Per-class F1 across runs"},
+        title={"text": "Per-class F1"},
         height=max(420, 24 * len(mat) + 170),
         margin={"l": 240, "b": 40, "t": 95},
         xaxis={"tickangle": 0, "side": "top", "tickfont": {"size": 10}},
@@ -64,6 +62,5 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
     zeros = (mat <= 0.01).all(axis=1)
     if zeros.any():
         names = ", ".join(mat.index[zeros])
-        st.caption(f"**Never detected by any selected run** ({int(zeros.sum())}): {names}. "
-                   "These are the classes a loss like focal aims to rescue.")
+        st.caption(f"Never detected by any selected run ({int(zeros.sum())}): {names}.")
 

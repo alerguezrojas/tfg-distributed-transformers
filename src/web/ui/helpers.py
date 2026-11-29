@@ -73,7 +73,7 @@ def _get_benchmark_csvs() -> list[Path]:
 
 @st.cache_data(ttl=60)
 def _bench_label(path_str: str) -> str:
-    """Readable label for a benchmark CSV: 'env · model · DD/MM HH:MM'
+    """Readable label for a benchmark CSV: 'env model DD/MM HH:MM'
     instead of the raw date-based filename."""
     import re
     p = Path(path_str)
@@ -85,7 +85,7 @@ def _bench_label(path_str: str) -> str:
         model = "?"
     mt = re.search(r"(\d{2})(\d{2})\d{4}_(\d{2})(\d{2})", p.name)
     when = f"{mt.group(1)}/{mt.group(2)} {mt.group(3)}:{mt.group(4)}" if mt else p.stem
-    return f"{env} · {model} · {when}"
+    return f"{env} {model} {when}"
 
 
 @st.cache_data(ttl=30)
@@ -362,10 +362,10 @@ def _gpu_usage() -> dict | None:
 
 
 def _color_f1_cell(v: float) -> str:
-    # Muted, paper-grade tints (no bright fills).
+    # Text colour only, so it reads in both light and dark mode.
     if v >= 0.6:
-        return "background-color: #eaf1ec; color: #3a5a45"
+        return "color: #2E8B57; font-weight: 500"
     if v >= 0.3:
-        return "background-color: #f4efe1; color: #6b5320"
-    return "background-color: #f3e7e3; color: #6b3a30"
+        return "color: #C57B27; font-weight: 500"
+    return "color: #B0413E; font-weight: 500"
 

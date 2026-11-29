@@ -4,6 +4,23 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
+  Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
+  (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
+  modo oscuro (el modo sigue al sistema); CSS propio mínimo y único en `src/web/ui/theme.py`. Colores
+  con significado: train, val y test fijos en todas las gráficas, `run_color(run_id)` estable para
+  los runs de las vistas de comparación, paleta categórica coincidente con el TOML (test) y estado
+  del run (`run_status.py`) como punto de color y texto en todas las páginas. Gráficas: eje de
+  épocas entero, métricas acotadas en [0, 1] sin pasar de 1, marcadores en series cortas. Barra
+  lateral de ~300 px con filtros en un desplegable que da el recuento de runs. Compare sustituye el
+  radar por una tabla de métricas (mejor valor en negrita, diferencias frente a una referencia) y un
+  gráfico de puntos, y añade *Hide identical columns* a los ajustes. Alertas con título y una línea de
+  detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
+  `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
+  `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
+
 ### Seguridad
 
 - Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se

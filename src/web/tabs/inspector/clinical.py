@@ -65,8 +65,7 @@ def _controls(c: InspectorCtx, targets, names: list[str]):
     a, b, e = st.columns([1.2, 1.2, 1.2], vertical_alignment="bottom")
     own = a.toggle("Set the prevalence", value=False, key="insp_clin_prev_on",
                    help="PPV and NPV depend on how common the condition is. By default they use "
-                        "the prevalence of this data; set the one of the population you "
-                        "will deploy on.")
+                        "the prevalence of this data. Set the one of the target population.")
     prev = None
     if own:
         pct = b.number_input("Prevalence (%)", 0.1, 99.9, min(max(100 * observed, 0.1), 99.9),
@@ -81,12 +80,11 @@ def _ordinal_cutoffs(c: InspectorCtx) -> None:
     """«grade >= k» table of an ordinal task (test predictions only: it needs ordered classes)."""
     if not (c.is_test and c.ordinal and c.n_classes > 1):
         return
-    st.markdown("##### Cut-offs «grade ≥ k»")
+    st.markdown("##### Cut-offs by grade")
     rows = clinical_cutoffs(c.test.probs, c.test.targets, c.classes)
     st.dataframe(cutoffs_frame(rows), hide_index=True, width="stretch")
-    st.caption("Each cut turns the ordered classes into one binary question: the rule is "
-               "`argmax ≥ k` and the score for the AUC is P(grade ≥ k). Sensitivity, specificity, "
-               "PPV and NPV use the prevalence of this data.")
+    st.caption("Each cut-off k turns the ordered classes into a binary question: the rule is "
+               "`argmax >= k` and the AUC score is P(grade >= k).")
 
 
 def render(c: InspectorCtx) -> None:
@@ -126,13 +124,13 @@ def render(c: InspectorCtx) -> None:
 
     left, right = st.columns([1, 1])
     with left:
-        st.markdown("**2×2 table**")
+        st.markdown("**2x2 table**")
         st.dataframe(confusion_2x2(r["counts"]), width="stretch")
         st.dataframe(point_frame(r), hide_index=True, width="stretch")
         if criterion == "sensitivity":
             got = r["metrics"]["sensitivity"]["estimate"]
-            st.caption(f"Asked for sensitivity ≥ {target:.2f}; the highest threshold that "
-                       f"reaches it gives {got:.3f} on these data.")
+            st.caption(f"Sensitivity target {target:.2f}. The highest threshold that reaches "
+                       f"it gives {got:.3f} on these data.")
     with right:
         roc = r["roc"]
         fig = go.Figure()
@@ -144,7 +142,7 @@ def render(c: InspectorCtx) -> None:
                                  name=f"threshold {r['threshold']:.3f}",
                                  marker={"size": 12, "symbol": "diamond", "color": "#D62728",
                                          "line": {"width": 1, "color": "white"}}))
-        fig.update_layout(height=380, title={"text": f"ROC · {names[cls]}"},
+        fig.update_layout(height=380, title={"text": f"ROC, {names[cls]}"},
                           xaxis_title="1 - specificity", yaxis_title="Sensitivity")
         _show(fig, "insp_clin_roc")
     st.caption("Fix the threshold on validation data and apply it unchanged to test: choosing it "

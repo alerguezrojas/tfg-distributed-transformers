@@ -20,9 +20,8 @@ def _batch(ctx: DashboardContext) -> None:
         st.info("Select a run in the sidebar.")
     elif not run.batch_csv_path:
         st.info(
-            "No batch-level CSV for this run. "
-            "Use `--layers batch-monitor` to generate it. "
-            "With `--batch-log-every 1` you get one record per individual batch."
+            "No batch CSV for this run. Generate it with `--layers batch-monitor`. "
+            "`--batch-log-every 1` records every batch."
         )
     else:
         # Short TTL so a re-render picks up new rows of a run in progress (this tab
@@ -57,20 +56,14 @@ def _batch(ctx: DashboardContext) -> None:
             st.warning("The batch CSV is empty.")
         else:
             epochs_available_b = sorted(bdf["epoch"].unique())
-            n_batches_total = int(bdf["n_batches"].iloc[0]) if not bdf.empty else "—"
+            n_batches_total = int(bdf["n_batches"].iloc[0]) if not bdf.empty else "-"
 
-            st.caption(
-                "Training feeds the images in small **batches** (an *epoch* = all "
-                "batches once). The **Curves** tab plots one point per epoch; this tab "
-                "plots one point per **batch** — much finer — to spot loss spikes / "
-                "instability and to check the learning-rate schedule."
-            )
 
             # Quick summary
             bc1, bc2, bc3, bc4 = st.columns(4)
-            bc1.metric("Epochs recorded", len(epochs_available_b))
+            bc1.metric("Epochs", len(epochs_available_b))
             bc2.metric("Batches per epoch", n_batches_total)
-            bc3.metric("Total records", len(bdf))
+            bc3.metric("Records", len(bdf))
             if has_lr:
                 bc4.metric("Initial LR", f"{bdf['lr'].iloc[0]:.2e}")
 
@@ -81,10 +74,6 @@ def _batch(ctx: DashboardContext) -> None:
 
             # ── View: compare epochs ───────────────────────────────────────────
             if view == "Compare epochs":
-                st.caption("Each selected epoch as its own line, x = batch number "
-                           "*within* the epoch — to compare the shape of one epoch vs "
-                           "another (e.g. does the loss settle as training advances?). "
-                           "Red ✕ = loss spikes.")
                 col_ep, col_met, col_ma = st.columns([2, 2, 2])
                 with col_ep:
                     selected_epochs_b = st.multiselect(
@@ -95,9 +84,8 @@ def _batch(ctx: DashboardContext) -> None:
                     batch_metric = st.selectbox(
                         "Metric", _available_batch_metrics(),
                         format_func=lambda m: _BATCH_METRIC_LABELS.get(m, m),
-                        help="Running mean loss = smoothed average so far · "
-                             "Instantaneous batch loss = the loss of that single batch "
-                             "(noisier).",
+                        help="Running mean loss is the average so far. Batch loss is the "
+                             "loss of a single batch and is noisier.",
                     )
                 with col_ma:
                     ma_window = st.slider("Moving average (batches)", 0, 200, 10,
@@ -157,19 +145,15 @@ def _batch(ctx: DashboardContext) -> None:
 
             # ── View: whole training (x axis = global batch) ───────────────────
             elif view == "Whole training":
-                st.caption("The entire training as one line, x = batch number from "
-                           "start to finish (all epochs in a row). Dotted vertical "
-                           "lines mark where each epoch ends. The natural training "
-                           "curve, at batch resolution.")
+                st.caption("Dotted lines mark the end of each epoch.")
                 col_gm, col_gma = st.columns([2, 2])
                 with col_gm:
                     global_metric = st.selectbox(
                         "Global metric", _available_batch_metrics(),
                         format_func=lambda m: _BATCH_METRIC_LABELS.get(m, m),
                         key="global_metric_sel",
-                        help="Running mean loss = smoothed average so far · "
-                             "Instantaneous batch loss = the loss of that single batch "
-                             "(noisier).",
+                        help="Running mean loss is the average so far. Batch loss is the "
+                             "loss of a single batch and is noisier.",
                     )
                 with col_gma:
                     gma_window = st.slider("Moving average (global batches)", 0, 500, 50,
@@ -205,7 +189,7 @@ def _batch(ctx: DashboardContext) -> None:
 
                     y_label_g = _BATCH_METRIC_LABELS.get(global_metric, global_metric)
                     fig_g.update_layout(
-                        **_base_layout(420, f"{y_label_g} — full history"),
+                        **_base_layout(420, f"{y_label_g}, full history"),
                         xaxis_title="Global batch",
                         yaxis_title=y_label_g,
                     )
@@ -218,13 +202,10 @@ def _batch(ctx: DashboardContext) -> None:
             elif view == _LR_LABEL:
                 if not has_lr:
                     st.info(
-                        "No learning-rate data. "
-                        "Requires `--layers batch-monitor` with the current version of BatchMonitorDecorator."
+                        "No learning-rate data. It needs `--layers batch-monitor` from a "
+                        "recent version."
                     )
                 else:
-                    st.caption("The learning rate over training: the linear **warmup** "
-                               "(ramp up) followed by the **cosine** decay (ramp down). "
-                               "Confirms the schedule ran as configured.")
                     lr_sorted = bdf.sort_values("global_batch").dropna(subset=["lr"])
                     fig_lr = go.Figure()
                     fig_lr.add_trace(go.Scatter(
@@ -243,7 +224,7 @@ def _batch(ctx: DashboardContext) -> None:
                         )
 
                     fig_lr.update_layout(
-                        **_base_layout(380, "Learning-rate evolution"),
+                        **_base_layout(380, "Learning rate"),
                         xaxis_title="Global batch",
                         yaxis_title=_LR_LABEL,
                     )

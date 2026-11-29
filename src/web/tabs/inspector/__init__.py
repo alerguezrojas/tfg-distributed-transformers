@@ -1,4 +1,4 @@
-"""Inspector page — analyse a run while it trains and afterwards.
+"""Inspector page: analyse a run while it trains and afterwards.
 
 Reads two things the trainer writes and never touches the GPU: the event stream
 (``events_*.jsonl``: system, throughput, layer statistics) and the inspection directory
@@ -27,8 +27,8 @@ from src.web.tabs.inspector import (
 from src.web.tabs.inspector._common import (
     InspectorCtx, load_groups_cached, load_monitor, load_test_cached,
 )
-from src.web.tabs.live import _FOLLOWERS_KEY, _STATUS_STYLE, _fmt_duration
-from src.web.ui import helpers
+from src.web.tabs.live import _FOLLOWERS_KEY, _fmt_duration
+from src.web.ui import helpers, theme
 from src.web.ui.alert_banner import render_alert_banner
 from src.web.ui.context import DashboardContext
 
@@ -70,21 +70,20 @@ def _follower(path: Path) -> EventsFollower:
 def _status_line(run: InspectorRun, state, status: str | None, c: InspectorCtx) -> None:
     parts = []
     if status is not None:
-        color, text = _STATUS_STYLE[status]
-        parts.append(f":{color}[**{text}**]")
+        parts.append(f"**{theme.status_html(status)}**")
     start = (state.run_start if state else None) or {}
     parts += [str(p) for p in (start.get("dataset"), start.get("model"), start.get("mode")) if p]
     if state is not None and state.planned_epochs:
         parts.append(f"epoch {state.epochs_done}/{state.planned_epochs}")
         eta = state.eta_s()
         if eta is not None:
-            parts.append(f"ETA ≤ {_fmt_duration(eta)}")
+            parts.append(f"ETA up to {_fmt_duration(eta)}")
     if c.is_test:
-        parts.append(f"test set: {len(c.test.probs):,} samples")
+        parts.append(f"test set, {len(c.test.probs):,} samples")
     else:
         n_epochs = len(c.epochs)
-        parts.append(f"{n_epochs} inspected epoch(s)" if n_epochs else "no inspection data")
-    st.markdown(" · ".join(parts))
+        parts.append(f"{n_epochs} inspected epochs" if n_epochs else "no inspection data")
+    st.markdown(", ".join(parts), unsafe_allow_html=True)
 
 
 def _context(run: InspectorRun, state, source: str = VAL_SOURCE) -> InspectorCtx:
@@ -121,13 +120,12 @@ def _view(run: InspectorRun, stalled_s: float, armed: bool) -> None:
         options = [VAL_SOURCE, TEST_SOURCE]
         source = st.radio("Data source", options, horizontal=True, key=f"insp_src_{run.timestamp}",
                           index=0 if run.inspect_dir is not None else 1,
-                          help="Validation: the monitor's fixed panel and full validation set, "
-                               "per epoch. Test: the predictions saved by `eval "
-                               "--save-predictions`, one evaluation.")
+                          help="Validation is the monitor's panel, per epoch. Test is the single "
+                               "evaluation saved by `eval --save-predictions`.")
     c = _context(run, state, source)
     if source == TEST_SOURCE and not c.is_test:
-        st.warning("The test predictions could not be read (they must be a valid `.npz` inside "
-                   "`logs/`).")
+        st.warning("The test predictions could not be read. They must be a valid `.npz` "
+                   "inside `logs/`.")
     _status_line(run, state, status, c)
     render_alert_banner(state, status)
 
@@ -139,33 +137,27 @@ def _view(run: InspectorRun, stalled_s: float, armed: bool) -> None:
     if view not in names:               # e.g. Subgroups of a previous run
         view = default
     if c.is_test:
-        st.caption("Test predictions saved by `eval`: curves, clinical operating point, "
-                   "calibration and subgroups. Images, errors and per-epoch views need the "
+        st.caption("Test predictions from `eval`. Images, errors and per-epoch views need the "
                    "validation monitor.")
     elif view in _EPOCH_VIEWS and len(c.epochs) > 1:
         a, b = st.columns([1, 4], vertical_alignment="center")
         follow = a.toggle("Latest epoch", value=True, key=f"insp_follow_{run.timestamp}")
         if follow:
-            b.caption(f"Showing epoch {c.epochs[-1]} (follows new epochs as they arrive).")
+            b.caption(f"Epoch {c.epochs[-1]}, following new epochs.")
         else:
             c.epoch = b.select_slider("Epoch", c.epochs, value=c.epochs[-1],
                                       key=f"insp_epoch_{run.timestamp}")
     elif view in _EPOCH_VIEWS and c.epochs:
-        st.caption(f"Epoch {c.epochs[0]} (the only one inspected so far).")
+        st.caption(f"Epoch {c.epochs[0]}, the only one inspected.")
     VIEWS[view](c)
 
 
 def render(ctx: DashboardContext) -> None:
     st.markdown("## Inspector")
-    st.caption("Analyse a run live and afterwards: system, throughput, predictions, errors, "
-               "curves with confidence intervals, clinical operating point, calibration, "
-               "subgroups, training dynamics, embeddings, Grad-CAM, per-layer statistics and "
-               "alerts. Read-only: it only reads the run's event stream and `inspect_*` "
-               "directory.")
     runs = discover_inspector_runs(helpers.ROOT)
     if not runs:
-        st.info("No runs with an event stream or inspection data under `logs/`. Train with the "
-                "prediction monitor: `--monitor` (see docs/inspeccion.md).")
+        st.info("No runs with an event stream or inspection data in `logs/`. "
+                "Train with `--monitor` (see docs/inspeccion.md).")
         return
 
     by_key = {f"{r.timestamp}|{r.events_path or r.inspect_dir}": r for r in runs}
@@ -176,10 +168,10 @@ def render(ctx: DashboardContext) -> None:
                                                        vertical_alignment="bottom")
     chosen = c_run.selectbox(
         "Run", keys, index=index, key="insp_run",
-        format_func=lambda k: ("● " if by_key[k].active else "") + by_key[k].label
-        + ("" if by_key[k].inspect_dir else "  (test predictions only)"
-           if by_key[k].test_preds else "  (no inspection data)"),
-        help="Active runs first (● = being written now).")
+        format_func=lambda k: ("(live) " if by_key[k].active else "") + by_key[k].label
+        + ("" if by_key[k].inspect_dir else " (test predictions only)"
+           if by_key[k].test_preds else " (no inspection data)"),
+        help="Runs being written now come first and are marked live.")
     run = by_key[chosen]
     live = c_live.toggle("Live", value=True, key="insp_live", help="Off pauses the refresh.")
     interval = c_int.selectbox("Refresh every", _INTERVALS_S,

@@ -6,6 +6,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.web.benchmark_parser import (parse_ddp_scenarios)
+from src.web.ui import theme
 from src.web.ui.charts import (COLORS, _base_layout, _dl_csv, _show)
 
 
@@ -18,25 +19,20 @@ def render_ddp_analysis(meta, benchmark_csvs) -> None:
         st.caption("No distributed-scaling prediction in this report.")
         return
 
-    st.caption("Predicted speedup, efficiency and bottleneck from 1 to 8 GPUs "
-               "(data parallel). The I/O total is fixed across GPUs, so efficiency "
-               "drops once it dominates the per-GPU compute.")
+    st.caption("Data-parallel prediction from 1 to 8 GPUs. Total I/O is fixed, so efficiency "
+               "drops once it dominates per-GPU compute.")
 
     # ── Scenario table (bottleneck colour + speedup gradient) ───────────────────
     def _color_bottleneck(val: str) -> str:
         if val == "io":
-            return "background-color: #fee2e2; color: #991b1b"
+            return f"color: {theme.BAD}; font-weight: 500"
         if val == "sync":
-            return "background-color: #fef3c7; color: #92400e"
-        return "background-color: #d1fae5; color: #065f46"
+            return f"color: {theme.WARN}; font-weight: 500"
+        return f"color: {theme.GOOD}; font-weight: 500"
 
     styled = ddp_df.style
     if "bottleneck" in ddp_df.columns:
         styled = styled.map(_color_bottleneck, subset=["bottleneck"])
-    if "speedup" in ddp_df.columns:
-        styled = styled.background_gradient(
-            subset=["speedup"], cmap="Greens",
-            vmin=1.0, vmax=float(ddp_df["n_gpus"].max() or 8))
     st.dataframe(styled, width="stretch", hide_index=True)
     _dl_csv(ddp_df, "ddp_scenarios.csv", "Download DDP scenarios")
 
@@ -56,7 +52,7 @@ def render_ddp_analysis(meta, benchmark_csvs) -> None:
                                      mode="lines+markers",
                                      line={"color": COLORS[2], "width": 3}, marker={"size": 9}))
             fig.update_layout(**_base_layout(300, "Speedup vs number of GPUs"),
-                              xaxis_title="GPUs", yaxis_title="Speedup ×")
+                              xaxis_title="GPUs", yaxis_title="Speedup")
             fig.update_xaxes(tickvals=ns)
             _show(fig, "ddp_speedup")
         with g2:

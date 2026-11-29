@@ -23,8 +23,8 @@ from src.web.ui.charts import _show
 
 MONITOR_HINT = ("Enable the prediction monitor to record this: `--monitor` in the training "
                 "script (or `monitor.enabled: true` in the config).")
-LAYERS_HINT = ("Enable the per-layer statistics with `monitor.layers: true` (together with "
-               "`--monitor`); they are logged every `log_batch_every` batches.")
+LAYERS_HINT = ("Enable the per-layer statistics with `monitor.layers: true` together with "
+               "`--monitor`. They are logged every `log_batch_every` batches.")
 SYSTEM_HINT = ("The trainer emits `system` events every `monitor.system_interval_s` seconds "
                "(set it above 0 and use a `--trace` other than `off`).")
 BATCH_HINT = ("Per-batch events need the batch monitor: `--layers batch-monitor` "
@@ -238,9 +238,9 @@ def sample_cards(c: InspectorCtx, table: pd.DataFrame, extra: str | None = None
     """Gallery cards (green/red frame) for the rows of a prediction table."""
     cards = []
     for r in table.itertuples():
-        cap = f"#{r.pos} · true: {r.true} · pred: {r.pred} · conf {r.confidence:.2f}"
+        cap = f"#{r.pos} true: {r.true}. Pred: {r.pred}. Conf {r.confidence:.2f}"
         if extra:
-            cap += f" · {extra}: {getattr(r, extra):.3f}"
+            cap += f". {extra.capitalize()} {getattr(r, extra):.3f}"
         cards.append((outcome_card(thumb_of(c, r.pos), bool(r.correct)), cap))
     return cards
 
@@ -262,4 +262,4 @@ def lines(df: pd.DataFrame, x: str, y: str, color: str | None, title: str, ytitl
 
 
 def fmt(v: Any, pattern: str = "{:.3f}") -> str:
-    return pattern.format(v) if isinstance(v, (int, float)) and not math.isnan(v) else "—"
+    return pattern.format(v) if isinstance(v, (int, float)) and not math.isnan(v) else "-"

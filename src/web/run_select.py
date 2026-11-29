@@ -65,7 +65,7 @@ def filter_runs_by(runs: Iterable, query: str = "", *, dataset: str | None = Non
 
 def run_rows(runs: Sequence) -> list[dict]:
     """One table row per run for the picker (same order as ``runs``)."""
-    return [{"Run": r.label, "Dataset": r.dataset, "Model": r.model or "—",
+    return [{"Run": r.label, "Dataset": r.dataset, "Model": r.model or "-",
              "Strategy": r.mode, "Env": r.env} for r in runs]
 
 
@@ -124,7 +124,7 @@ def best_test_by_dataset(runs: Iterable,
             if cur is None or value > cur["Test"]:
                 best[r.dataset] = {"Dataset": r.dataset, "Metric": metric.name,
                                    "Test": round(value, 4), "Run": r.label,
-                                   "Model": r.model or "—"}
+                                   "Model": r.model or "-"}
     return [{**row, "Evaluated": len(evaluated[ds])} for ds, row in sorted(best.items())]
 
 

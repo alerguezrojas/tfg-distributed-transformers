@@ -12,7 +12,7 @@ from src.web.tabs.inspector.predictions import epoch_table
 from src.web.ui import theme
 from src.web.ui.charts import _show
 
-_TO_WRONG, _TO_RIGHT = "right → wrong", "wrong → right"
+_TO_WRONG, _TO_RIGHT = "right to wrong", "wrong to right"
 
 _REGION_COLORS = {"easy": theme.GOOD, "ambiguous": theme.WARN, "hard": theme.BAD}
 _MAX_REGION_IMAGES = 24
@@ -23,8 +23,8 @@ def render(c: InspectorCtx) -> None:
         return
     eps, probs = c.stack("probs")
     if len(eps) < 2:
-        st.info("Cartography needs at least two inspected epochs (it measures how each sample "
-                "behaves *during* training). Keep `monitor.every` low and train a few epochs.")
+        st.info("Cartography needs at least two inspected epochs. Keep `monitor.every` low "
+                "and train a few epochs.")
         return
     targets = c.monitor.targets
     d = c.epoch_data()
@@ -36,10 +36,10 @@ def render(c: InspectorCtx) -> None:
     table = table.assign(confidence_mean=carto["confidence"], variability=carto["variability"],
                          correctness=carto["correctness"], region=carto["region"])
 
-    st.caption(f"Epochs 1–{eps[-1]} ({len(eps)} inspected). **Confidence** = mean probability of the "
-               "true label across epochs; **variability** = its standard deviation. "
-               "*Hard*: low confidence, stable (often mislabelled or ambiguous); *easy*: high "
-               "confidence, stable; *ambiguous*: the most variable third.")
+    st.caption(f"Epochs 1 to {eps[-1]} ({len(eps)} inspected). Confidence is the mean "
+               "probability of the true label across epochs and variability its standard "
+               "deviation. Hard is low and stable, easy is high and stable, ambiguous is the "
+               "most variable third.")
     colour = st.radio("Colour by", ["Region", "Correctness"], horizontal=True, key="insp_dyn_color")
     fig = go.Figure()
     if colour == "Region":
@@ -60,8 +60,8 @@ def render(c: InspectorCtx) -> None:
                       key="insp_dyn_region")
     part = table[table["region"] == region].sort_values("confidence_mean")
     if region == "hard":
-        st.caption("Candidates for a wrong label: consistently low probability for the given "
-                   "label. Worth checking by hand.")
+        st.caption("Candidates for a wrong label: consistently low probability for the "
+                   "given label.")
     if part.empty:
         st.caption("No sample in this region.")
     else:

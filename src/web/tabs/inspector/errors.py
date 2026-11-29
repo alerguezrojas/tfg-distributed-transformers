@@ -21,8 +21,7 @@ def render(c: InspectorCtx) -> None:
     thr = d.threshold if d.threshold is not None else 0.5
 
     st.markdown("##### Worst errors")
-    st.caption("Samples of the monitored subset with the highest loss at the selected epoch. "
-               "Unusually high loss on a confident wrong prediction is a candidate label error.")
+    st.caption("Highest-loss samples of the monitored subset at the selected epoch.")
     k = st.slider("How many", 4, min(48, max(4, len(table))), min(12, len(table)),
                   key="insp_err_k")
     worst = worst_errors(d.probs, c.monitor.targets, d.loss, c.task, k, thr)
@@ -47,7 +46,7 @@ def render(c: InspectorCtx) -> None:
         fig = go.Figure(go.Heatmap(
             z=z, x=c.classes, y=c.classes, colorscale="Blues",
             text=[[f"{v:.2f}" if mode != "Counts" else str(int(v)) for v in row] for row in z],
-            texttemplate="%{text}", hovertemplate="true %{y} → predicted %{x}: %{text}<extra></extra>"))
+            texttemplate="%{text}", hovertemplate="true %{y}, predicted %{x}: %{text}<extra></extra>"))
         fig.update_layout(template="tfg", height=max(320, 28 * c.n_classes + 120),
                           xaxis_title="Predicted", yaxis_title="True", yaxis_autorange="reversed")
         event = st.plotly_chart(fig, width="stretch", on_select="rerun", selection_mode="points",
@@ -61,15 +60,15 @@ def render(c: InspectorCtx) -> None:
     i, j = c.classes.index(ti), c.classes.index(pj)
     idx = conf["cells"][(i, j)]
     if c.task == "multilabel" or c.task == "binary":
-        st.caption("Multi-label cell (i, j): samples labelled i **and** predicted j "
-                   "(a sample counts in several cells).")
-    st.markdown(f"**{ti} → {pj}: {len(idx)} sample(s)**"
+        st.caption("Multi-label cell (i, j): samples labelled i and predicted j. A sample "
+                   "counts in several cells.")
+    st.markdown(f"**{ti} to {pj}: {len(idx)} samples**"
                 + (f" (showing {_MAX_CELL_IMAGES})" if len(idx) > _MAX_CELL_IMAGES else ""))
     if len(idx):
         card_grid(sample_cards(c, table.loc[idx[:_MAX_CELL_IMAGES]]))
 
     st.markdown("---")
-    st.markdown("##### Per class: TP / FP / FN")
+    st.markdown("##### Per class: TP, FP and FN")
     rows = [{"Class": c.classes[n], "TP": p["tp"], "FP": p["fp"], "FN": p["fn"], "TN": p["tn"]}
             for n, p in enumerate(conf["per_class"])]
     st.dataframe(rows, hide_index=True, width="stretch")

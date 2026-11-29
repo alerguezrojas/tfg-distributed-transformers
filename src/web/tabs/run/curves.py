@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 
+import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from src.web.eval_parser import parse_eval_csv
 from src.web.ui.charts import (COLORS, _base_layout, _dl_csv, _metric_fig, _show)
+from src.web.ui import theme
 from src.web.ui.context import DashboardContext
 from src.web.run_meta import AUC, F1, QWK, MetricInfo, has_values
 from src.web.ui.helpers import (_best_metric, _dur_str, _load_df, _loss_label, _run_metric,
@@ -29,17 +32,12 @@ def _test_callout(ctx: DashboardContext) -> None:
     unassigned = getattr(run, "unassigned_test_csv_paths", [])
     if not getattr(run, "test_csv_paths", None):
         if unassigned:
-            st.caption(f"{len(unassigned)} test CSV(s) in this folder match no run's stamp "
-                       "and are not attributed to this one: "
-                       + ", ".join(p.name for p in unassigned[:4]))
+            st.caption(f"{len(unassigned)} test CSVs in this folder match no run stamp and are "
+                       "not attributed to this run: " + ", ".join(p.name for p in unassigned[:4]))
         return
     with st.container(border=True):
         st.markdown("#### Held-out test set")
-        st.caption(
-            "Evaluated on the **test** split (never seen in training) with "
-            "`scripts/eval.py`. Every other figure here is validation — this is "
-            "the final generalization number."
-        )
+        st.caption("Test split, evaluated with `scripts/eval.py`. All other figures are validation.")
         for p in run.test_csv_paths:
             pcdf, agg = parse_eval_csv(p)
             if not agg and pcdf.empty:
@@ -47,28 +45,28 @@ def _test_callout(ctx: DashboardContext) -> None:
             st.markdown(f"**{p.name}**")
             cols = st.columns(5)
             if "f1_t05" in agg:
-                cols[0].metric("Macro F1 (t=0.50)", f"{float(agg['f1_t05']):.4f}")
+                cols[0].metric("Macro F1 (t=0.50)", f"{float(agg['f1_t05']):.3f}")
             if "f1_opt" in agg:
                 _t = agg.get("threshold")
                 # Older eval CSVs carry no source: their threshold was tuned on test.
                 _tuned_on_val = agg.get("threshold_source") in ("checkpoint", "val")
                 cols[1].metric("Macro F1 (val-tuned t)" if _tuned_on_val
                                else "Macro F1 (test-tuned t)",
-                               f"{float(agg['f1_opt']):.4f}",
+                               f"{float(agg['f1_opt']):.3f}",
                                delta=f"t={float(_t):.2f}" if _t is not None else None,
                                delta_color="off",
                                help=None if _tuned_on_val else
-                               "Threshold tuned on the test set itself: optimistic.")
+                               "Threshold tuned on the test set itself, so the value is optimistic.")
             if "accuracy" in agg:
-                cols[2].metric("Accuracy", f"{float(agg['accuracy']):.4f}")
+                cols[2].metric("Accuracy", f"{float(agg['accuracy']):.3f}")
             if "auc" in agg:
-                cols[3].metric("AUC (macro)", f"{float(agg['auc']):.4f}")
+                cols[3].metric("AUC (macro)", f"{float(agg['auc']):.3f}")
             if "loss" in agg:
-                cols[4].metric("Loss", f"{float(agg['loss']):.4f}")
+                cols[4].metric("Loss", f"{float(agg['loss']):.3f}")
             if not pcdf.empty and "class_name" in pcdf.columns:
                 zeros = pcdf[pcdf["f1"] == 0]["class_name"].tolist()
                 if zeros:
-                    st.caption(f"Classes with F1=0 on test ({len(zeros)}): "
+                    st.caption(f"Classes with F1 of 0 on test ({len(zeros)}): "
                                + ", ".join(zeros[:6]) + ("…" if len(zeros) > 6 else ""))
                 with st.expander("Per-class test metrics"):
                     st.dataframe(pcdf, width="stretch", hide_index=True)
@@ -81,7 +79,7 @@ def _metric_curve(df: pd.DataFrame, metric: MetricInfo, best: tuple[float, int] 
     extra: list = []
     if metric.key == "f1" and "f1_at_threshold" in df.columns and df["f1_at_threshold"].notna().any():
         extra.append(go.Scatter(
-            x=df["epoch"], y=df["f1_at_threshold"], name="F1 @ optimal threshold",
+            x=df["epoch"], y=df["f1_at_threshold"], name="F1 at optimal threshold",
             mode="lines", line={"color": COLORS[2], "width": 2, "dash": "dot"}))
     if best:
         extra.append(go.Scatter(
@@ -103,7 +101,7 @@ def _curves(ctx: DashboardContext) -> None:
         str(run.epoch_csv_path) if run.epoch_csv_path else None,
     )
     if df.empty:
-        st.error("Could not parse any epoch from the selected run.")
+        st.error("No epoch could be read from this run.")
         return
 
     # The run's own main metric (QWK for PANDA, AUC for MedMNIST, F1 for BigEarthNet) leads;
@@ -118,40 +116,41 @@ def _curves(ctx: DashboardContext) -> None:
 
     cards: list[tuple[str, str, str | None]] = [
         ("Epochs", str(len(df)), None),
-        (f"Best Val {metric.name}", f"{main_best[0]:.4f}" if main_best else "—", None),
-        ("Best epoch", str(main_best[1]) if main_best else "—", None),
+        (f"Best val {metric.name}", f"{main_best[0]:.3f}" if main_best else "-", None),
+        ("Best epoch", str(main_best[1]) if main_best else "-", None),
     ]
     if metric.key != "f1" and f1_best:
-        cards.append(("Best Val F1", f"{f1_best[0]:.4f}", f"epoch {f1_best[1]}"))
+        cards.append(("Best val F1", f"{f1_best[0]:.3f}", f"epoch {f1_best[1]}"))
     if metric.key != "auc" and auc_best:
-        cards.append(("Best Val AUC", f"{auc_best[0]:.4f}", f"epoch {auc_best[1]}"))
+        cards.append(("Best val AUC", f"{auc_best[0]:.3f}", f"epoch {auc_best[1]}"))
     if metric.key == "f1" and best_thresh_f1 is not None:
-        cards.append(("F1 @ optimal threshold", f"{best_thresh_f1:.4f}", None))
+        cards.append(("F1 at optimal threshold", f"{best_thresh_f1:.3f}", None))
     if "epoch_time" in df.columns and df["epoch_time"].notna().any():
-        cards.append(("Total duration", _dur_str(df["epoch_time"].sum()), None))
+        cards.append(("Duration", _dur_str(df["epoch_time"].sum()), None))
     for col, (label, value, delta) in zip(st.columns(len(cards)), cards):
         col.metric(label, value, delta=delta, delta_color="off")
 
-    src = "epoch_metrics CSV" if (run.epoch_csv_path and run.epoch_csv_path.exists()) else "log file"
-    st.caption(f"Source: {src} · {run.dataset} · main metric: {metric.long_name} "
-               f"· loss: {_loss_label(run)}")
+    st.markdown(
+        f"<div class='pv-meta'><span>Dataset</span> {html.escape(run.dataset)}"
+        f"<span>Main metric</span> {html.escape(metric.long_name)}"
+        f"<span>Loss</span> {html.escape(_loss_label(run))}</div>", unsafe_allow_html=True)
 
-    # One-line verdict: best epoch, overfitting gap (F1, the only train-side metric),
+    # One-line summary: best epoch, overfitting gap (F1, the only train-side metric),
     # val-loss divergence.
     if main_best:
-        bits = [f"Best Val {metric.name} **{main_best[0]:.3f}** at epoch {main_best[1]}"]
+        bits = [f"Best val {metric.name} **{main_best[0]:.3f}** at epoch {main_best[1]}"]
         if f1_best and "train_f1" in df.columns:
             _tr = df.loc[df["epoch"] == f1_best[1], "train_f1"]
             if not _tr.empty:
                 gap = float(_tr.iloc[0]) - f1_best[0]
-                bits.append(f"train–val F1 gap {gap:+.2f}" + (" → overfitting" if gap > 0.1 else ""))
+                bits.append(f"Train-val F1 gap {gap:+.2f}" + (" (overfitting)" if gap > 0.1 else ""))
         if "val_loss" in df.columns and df["val_loss"].notna().sum() > 2:
             vl = df.sort_values("epoch")["val_loss"].dropna()
             if len(vl) > 2 and vl.iloc[-1] > vl.min() * 1.15:
                 bits.append("val loss diverges after the best epoch")
         # Yellow when the message flags a problem (overfitting gap OR a
         # diverging val loss); blue otherwise. Keeps colour and text in sync.
-        _text = " · ".join(bits)
+        _text = ". ".join(bits) + "."
         _warn = "overfitting" in _text or "diverges" in _text
         (st.warning if _warn else st.info)(_text)
 
@@ -163,10 +162,9 @@ def _curves(ctx: DashboardContext) -> None:
     if metric.key != "f1":
         figs.append((_metric_curve(df, F1, f1_best), "f1"))
     figs += [
-        (_metric_fig(df, "train_acc", "val_acc", "Accuracy", "Accuracy",
-                     color_train=COLORS[4], color_val=COLORS[5]), "accuracy"),
+        (_metric_fig(df, "train_acc", "val_acc", "Accuracy", "Accuracy"), "accuracy"),
         (_metric_fig(df, "val_prec", "val_rec", "Precision & Recall (val)",
-                     "Score", color_train=COLORS[2], color_val=COLORS[3],
+                     "Score", color_train=COLORS[2], color_val=COLORS[4],
                      name_train="Precision", name_val="Recall"), "prec_rec"),
     ]
     for other in (AUC, QWK):
@@ -175,7 +173,7 @@ def _curves(ctx: DashboardContext) -> None:
     if "epoch_time" in df.columns and df["epoch_time"].notna().any():
         et = df[["epoch", "epoch_time"]].dropna()
         fig_et = go.Figure(go.Bar(x=et["epoch"], y=et["epoch_time"] / 60,
-                                  marker_color=COLORS[0], opacity=0.8))
+                                  marker_color=COLORS[0]))
         fig_et.update_layout(**_base_layout(320, "Time per epoch (min)"),
                              xaxis_title="Epoch", yaxis_title="Minutes")
         figs.append((fig_et, "epoch_time"))
@@ -201,18 +199,18 @@ def _curves(ctx: DashboardContext) -> None:
                 fig_e = go.Figure()
                 if _TRAIN_WH in df_e.columns:
                     fig_e.add_trace(go.Bar(x=df_e["epoch"], y=df_e[_TRAIN_WH],
-                                           name="Train", marker_color=COLORS[0], opacity=0.85))
+                                           name="Train"))
                 fig_e.add_trace(go.Bar(x=df_e["epoch"], y=df_e["Eval (Wh)"],
-                                       name="Eval", marker_color=COLORS[1], opacity=0.85))
+                                       name="Eval", marker_color=COLORS[2]))
                 fig_e.update_layout(**_base_layout(260, "Energy per epoch (Wh)"),
                                     barmode="group", xaxis_title="Epoch", yaxis_title="Wh")
                 _show(fig_e, "energy")
         with e2:
             power_cols = []
             if "power_eval_w" in df.columns and df["power_eval_w"].notna().any():
-                power_cols.append(("Eval power (W)", "power_eval_w", COLORS[1]))
+                power_cols.append(("Eval power (W)", "power_eval_w", COLORS[2]))
             if "power_train_w" in df.columns and df["power_train_w"].notna().any():
-                power_cols.append(("Train power (W)", "power_train_w", COLORS[0]))
+                power_cols.append(("Train power (W)", "power_train_w", theme.SPLIT_COLORS["train"]))
             if power_cols:
                 fig_p = go.Figure()
                 for name_p, col_p, color_p in power_cols:
@@ -227,12 +225,12 @@ def _curves(ctx: DashboardContext) -> None:
         total_train_wh = (df["energy_train_j"].sum() / 3600
                           if "energy_train_j" in df.columns and df["energy_train_j"].notna().any() else 0)
         ec1, ec2, ec3 = st.columns(3)
-        ec1.metric("Total eval energy", f"{total_eval_wh:.1f} Wh")
+        ec1.metric("Eval energy", f"{total_eval_wh:.1f} Wh")
         if total_train_wh > 0:
-            ec2.metric("Total train energy", f"{total_train_wh:.1f} Wh")
+            ec2.metric("Train energy", f"{total_train_wh:.1f} Wh")
             ec3.metric("Total energy", f"{total_eval_wh + total_train_wh:.1f} Wh")
 
-    _dl_csv(df, "epoch_metrics.csv", "Download epoch_metrics.csv")
+    _dl_csv(df, "epoch_metrics.csv", "Download epoch metrics")
 
     with st.expander("Full epochs table"):
         st.dataframe(df.set_index("epoch"), width="stretch")
