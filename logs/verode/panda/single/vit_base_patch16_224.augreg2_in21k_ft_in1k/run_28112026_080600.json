@@ -65,5 +65,5 @@
     ]
   },
   "epochs": 15,
-  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model vit_base_patch16_224.augreg2_in21k_ft_in1k --seed 42 --precision amp --set data.num_workers=24 --set checkpoint.dir=<abs>/ckpt --set data.image_size=1024 --set model.img_size=1024 --trace simple --fn energy"
+  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model vit_base_patch16_224.augreg2_in21k_ft_in1k --seed 42 --precision amp --set data.num_workers=24 --set 'checkpoint.dir=<abs>/ckpt' --set data.image_size=1024 --set model.img_size=1024 --trace simple --fn energy"
 }

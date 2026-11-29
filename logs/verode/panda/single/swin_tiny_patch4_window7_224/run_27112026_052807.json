@@ -65,5 +65,5 @@
     ]
   },
   "epochs": 15,
-  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model swin_tiny_patch4_window7_224 --seed 44 --precision amp --set data.num_workers=24 --set checkpoint.dir=<abs>/ckpt --set data.mosaics=mosaics_l1_64x192 --trace simple --fn energy"
+  "command": "train_single_gpu.py --config configs/train_panda_36.yaml --model swin_tiny_patch4_window7_224 --seed 44 --precision amp --set data.num_workers=24 --set 'checkpoint.dir=<abs>/ckpt' --set data.mosaics=mosaics_l1_64x192 --trace simple --fn energy"
 }

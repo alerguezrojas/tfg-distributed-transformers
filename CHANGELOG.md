@@ -19,6 +19,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
   licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
   absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
+  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
+  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
+  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
+  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
+  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
+  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
+  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
+  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
 
 ### Añadido
 

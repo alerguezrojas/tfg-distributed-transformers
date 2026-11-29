@@ -11,6 +11,7 @@ the hostname > none. The name ``none`` (flag or variable) disables profiles, eve
 from __future__ import annotations
 
 import fnmatch
+import getpass
 import os
 import re
 import socket
@@ -52,6 +53,37 @@ def available_profiles(machines_dir: Path | None = None) -> list[str]:
     return sorted(p.stem for p in d.glob("*.yaml")) if d.is_dir() else []
 
 
+def _expand(value):
+    """``~`` and ``$VAR`` of a profile path (so a profile can say ``~/datasets`` or
+    ``/media/$USER/SSD`` instead of the user of whoever wrote it); anything that is not a string
+    is returned as is. ``$USER`` falls back to the current user when the variable is not set."""
+    if not isinstance(value, str):
+        return value
+    if "USER" not in os.environ and ("$USER" in value or "${USER}" in value):
+        try:
+            user = getpass.getuser()
+        except (KeyError, OSError):
+            user = None
+        if user:
+            value = value.replace("${USER}", user).replace("$USER", user)
+    return os.path.expandvars(os.path.expanduser(value))
+
+
+def _expanded_path(name: str, label: str, value, *, absolute: bool):
+    """``_expand`` plus a clear failure if a variable stayed undefined or the path is not
+    absolute (``absolute=True``)."""
+    out = _expand(value)
+    if not isinstance(out, str):
+        return out
+    if "$" in out:
+        raise SystemExit(f"ERROR: perfil '{name}': {label}: variable de entorno sin definir en "
+                         f"{value!r}")
+    if absolute and not os.path.isabs(out):
+        raise SystemExit(f"ERROR: perfil '{name}': {label} debe ser una ruta absoluta (tras "
+                         f"expandir ~ y $VAR), no {value!r}")
+    return out
+
+
 def parse_profile(name: str, raw: Mapping) -> MachineProfile:
     """Validate the contents of a profile (a typo in a key fails instead of being ignored)."""
     unknown = set(raw) - _PROFILE_KEYS
@@ -61,10 +93,19 @@ def parse_profile(name: str, raw: Mapping) -> MachineProfile:
     roots = raw.get("data_roots") or {}
     if not isinstance(roots, dict):
         raise SystemExit(f"ERROR: perfil '{name}': data_roots debe ser un diccionario")
+    expanded_roots = {}
     for key, val in roots.items():
         if not isinstance(val, (str, dict)):
             raise SystemExit(f"ERROR: perfil '{name}': data_roots.{key} debe ser una ruta o un "
                              f"diccionario de claves de data")
+        label = f"data_roots.{key}"
+        if isinstance(val, str):
+            expanded_roots[key] = _expanded_path(name, label, val, absolute=True)
+        else:     # ``root`` and ``*_dir`` are folders (absolute); the rest is copied to data.<key>
+            expanded_roots[key] = {
+                k: _expanded_path(name, f"{label}.{k}", v,
+                                  absolute=k == "root" or k.endswith("_dir"))
+                for k, v in val.items()}
     hosts = raw.get("hosts") or []
     if not isinstance(hosts, list):
         raise SystemExit(f"ERROR: perfil '{name}': hosts debe ser una lista de patrones")
@@ -73,8 +114,9 @@ def parse_profile(name: str, raw: Mapping) -> MachineProfile:
                                 or workers < 0):
         raise SystemExit(f"ERROR: perfil '{name}': num_workers debe ser un entero >= 0")
     return MachineProfile(
-        name=name, env=raw.get("env"), data_roots=dict(roots),
-        checkpoint_dir=raw.get("checkpoint_dir"), num_workers=workers,
+        name=name, env=raw.get("env"), data_roots=expanded_roots,
+        checkpoint_dir=_expanded_path(name, "checkpoint_dir", raw.get("checkpoint_dir"),
+                                      absolute=False), num_workers=workers,
         hosts=tuple(str(h) for h in hosts))
 
 
@@ -120,12 +162,6 @@ def _dataset_entry(profile: MachineProfile, dataset: str):
     if dataset.startswith(_FAMILY_KEY + "_"):
         return profile.data_roots.get(_FAMILY_KEY)
     return None
-
-
-def _expand(value):
-    """``~`` and ``$VAR`` of a profile path (so a profile can say ``~/datasets`` instead of the
-    home of whoever wrote it); anything that is not a string is returned as is."""
-    return os.path.expandvars(os.path.expanduser(value)) if isinstance(value, str) else value
 
 
 def data_root_paths(machines_dir: Path | None = None) -> dict[str, list[str]]:

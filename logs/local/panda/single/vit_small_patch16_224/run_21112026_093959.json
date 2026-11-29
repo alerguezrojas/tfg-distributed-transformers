@@ -65,5 +65,5 @@
     ]
   },
   "epochs": 15,
-  "command": "train_single_gpu.py --config <abs>/train_fold0.yaml --seed 42 --trace simple --monitor --precision amp"
+  "command": "train_single_gpu.py --config '<abs>/train_fold0.yaml' --seed 42 --trace simple --monitor --precision amp"
 }

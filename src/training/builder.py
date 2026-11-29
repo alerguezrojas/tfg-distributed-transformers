@@ -31,7 +31,7 @@ from src.training.checkpoints import DEFAULT_KEEP
 from src.training.trainer import Trainer
 from src.training.logger_setup import setup_logger
 from src.training.fn_decorators import timed, measure_energy
-from src.run_manifest import anonymize_run_start, command_line, manifest_path
+from src.run_manifest import anonymize_argv, anonymize_run_start, command_line, manifest_path
 from src.machine import data_root_paths
 from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
@@ -472,7 +472,7 @@ class TrainingSessionBuilder:
                 # configuración efectiva: con --model, el de la YAML ya no manda
                 "config": {**cfg, "model": {**cfg["model"], "name": model_name}},
                 "env": environment_fingerprint(host=(cfg.get("output") or {}).get("env")),
-                "command": command_line(sys.argv),
+                "command": command_line(anonymize_argv(sys.argv, roots)),
             }, roots)
             sink = JsonlEventSink(
                 log_dir / f"events_{self._timestamp}.jsonl",

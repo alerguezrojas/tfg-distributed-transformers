@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -52,8 +53,9 @@ def _anonymize_str(value: str, pairs: list[tuple[str, str]], home: str) -> str:
     for prefix, label in pairs:
         if value == prefix or value.startswith(prefix + "/"):
             return f"<data_root:{label}>{value[len(prefix):]}"
-    if value.startswith(_PERSONAL_PREFIXES) or (home and (value == home or
-                                                           value.startswith(home + "/"))):
+    if home and (value == home or value.startswith(home + "/")):
+        return "~" + value[len(home):]          # keeps which folder under $HOME it was
+    if value.startswith(_PERSONAL_PREFIXES):
         return f"<abs>/{os.path.basename(value.rstrip('/'))}"
     return value
 
@@ -64,8 +66,8 @@ def anonymize_paths(cfg: Any, roots: Mapping[str, str | Iterable[str]] | None = 
 
     A string under one of the ``roots`` (label -> folder or folders, e.g. the ``data_roots`` of
     the machine profiles) becomes ``<data_root:LABEL>/rest``; any other string that starts with
-    ``/home/``, ``/media/``, ``/mnt/``, ``/Users/`` or ``home`` (default: ``$HOME``) becomes
-    ``<abs>/<basename>``. Relative paths and the rest of the values are left as they are.
+    ``/media/``, ``/mnt/``, ``/Users/`` or ``/home/`` becomes ``<abs>/<basename>``, except under
+    ``home`` (default: ``$HOME``), which becomes ``~/rest`` (the folder is kept). Relative paths and the rest of the values are left as they are.
     """
     pairs = _norm_roots(roots)
     home = (os.path.expanduser("~") if home is None else home).rstrip("/")
@@ -82,16 +84,29 @@ def anonymize_paths(cfg: Any, roots: Mapping[str, str | Iterable[str]] | None = 
     return walk(cfg)
 
 
-def anonymize_command(command: str, roots: Mapping[str, str | Iterable[str]] | None = None,
-                      home: str | None = None) -> str:
-    """The command line with each absolute-path token (or ``key=/path``) anonymised as in ``anonymize_paths``."""
-    def token(t: str) -> str:
-        head, eq, tail = t.partition("=")          # ``--set checkpoint.dir=/abs/path``
+def anonymize_argv(argv: Iterable[str], roots: Mapping[str, str | Iterable[str]] | None = None,
+                   home: str | None = None) -> list[str]:
+    """Each argument anonymised as in ``anonymize_paths``; ``key=/path`` (``--set
+    checkpoint.dir=/abs/ck``) anonymises the path part. Done on the arguments, before they are
+    quoted into a line, so a path with spaces or parentheses is one piece."""
+    def arg(a: str) -> str:
+        head, eq, tail = a.partition("=")
         if eq and tail.startswith("/"):
             return head + eq + anonymize_paths(tail, roots, home)
-        return anonymize_paths(t, roots, home)
+        return anonymize_paths(a, roots, home)
 
-    return " ".join(token(t) for t in command.split(" "))
+    return [arg(a) for a in argv]
+
+
+def anonymize_command(command: str, roots: Mapping[str, str | Iterable[str]] | None = None,
+                      home: str | None = None) -> str:
+    """A ``command_line`` text with its arguments anonymised (quoted ones too: it is split
+    POSIX-style and quoted again). For commands already written, e.g. by ``anonymize_logs``."""
+    try:
+        argv = shlex.split(command)
+    except ValueError:                              # unbalanced quotes: plain words
+        argv = command.split()
+    return command_line(anonymize_argv(argv, roots, home))
 
 
 def anonymize_run_start(run_start: Mapping, roots: Mapping[str, str | Iterable[str]] | None = None,
@@ -275,7 +290,7 @@ def _training_from_config_line(cfg: Mapping[str, str], select_metric: str | None
     return train
 
 
-_SAFE_ARG = re.compile(r"[\w@%+=:,./-]+")
+_SAFE_ARG = re.compile(r"[\w@%+=:,./~-]+")
 
 
 def command_line(argv: list[str]) -> str:

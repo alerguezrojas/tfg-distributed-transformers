@@ -216,7 +216,7 @@ def test_anonymize_paths_personal_prefixes_and_home():
            "e": "/opt/data/f", "f": "relative/dir", "g": 3, "h": None, "i": ["/mnt/q"]}
     out = anonymize_paths(cfg, None, home="/opt")
     assert out == {"a": "<abs>/best.pt", "b": "<abs>/x", "c": "<abs>/y", "d": "/srv/keep/z",
-                   "e": "<abs>/f", "f": "relative/dir", "g": 3, "h": None, "i": ["<abs>/q"]}
+                   "e": "~/data/f", "f": "relative/dir", "g": 3, "h": None, "i": ["<abs>/q"]}
 
 
 def test_anonymize_paths_is_pure_and_idempotent():
@@ -229,7 +229,7 @@ def test_anonymize_paths_is_pure_and_idempotent():
 def test_anonymize_command_tokens():
     cmd = "train.py --config /home/u/c.yaml --set checkpoint.dir=/home/u/ck --seed 42"
     assert anonymize_command(cmd, None, home="/h") == \
-        "train.py --config <abs>/c.yaml --set checkpoint.dir=<abs>/ck --seed 42"
+        "train.py --config '<abs>/c.yaml' --set 'checkpoint.dir=<abs>/ck' --seed 42"
 
 
 def test_anonymize_run_start_replaces_host_by_env_label():
@@ -237,7 +237,7 @@ def test_anonymize_run_start_replaces_host_by_env_label():
           "env": {"host": "verode21", "python": "3.12"}, "command": "a.py --config /home/u/c.yaml"}
     out = anonymize_run_start(rs, None, home="/h")
     assert out["env"] == {"host": "verode", "python": "3.12"}
-    assert out["config"]["data"]["root"] == "<abs>/d" and out["command"].endswith("<abs>/c.yaml")
+    assert out["config"]["data"]["root"] == "<abs>/d" and out["command"].endswith("'<abs>/c.yaml'")
     assert rs["env"]["host"] == "verode21"                # the input is not touched
     assert anonymize_run_start(out, None, home="/h") == out
 
@@ -245,3 +245,27 @@ def test_anonymize_run_start_replaces_host_by_env_label():
 def test_anonymize_run_start_without_env_label_does_not_leak_the_host():
     out = anonymize_run_start({"env": {"host": "mi-pc"}, "config": {}}, None, home="/h")
     assert out["env"]["host"] == "unknown"
+
+
+def test_home_prefix_keeps_the_folder_and_the_rest_is_basename():
+    out = anonymize_paths(["/home/u/paravit_runs/r1/ckpt", "/home/u", "/home/other/x/y"],
+                          None, home="/home/u")
+    assert out == ["~/paravit_runs/r1/ckpt", "~", "<abs>/y"]
+
+
+def test_anonymize_argv_paths_with_spaces_and_parentheses():
+    from src.run_manifest import anonymize_argv, command_line
+    argv = ["/x/train.py", "--config", "/home/alice/My Data (v2)/c.yaml",
+            "--set", "checkpoint.dir=/home/u/a b/ckpt", "--seed", "42"]
+    out = anonymize_argv(argv, None, home="/home/u")
+    assert out == ["/x/train.py", "--config", "<abs>/c.yaml", "--set",
+                   "checkpoint.dir=~/a b/ckpt", "--seed", "42"]
+    line = command_line(out)
+    assert "alice" not in line and "My Data" not in line and "a b" in line  # '~/a b/ckpt' quoted
+
+
+def test_anonymize_command_handles_quoted_arguments_and_is_idempotent():
+    cmd = "t.py --config '/home/alice/My Data/c.yaml' --set 'checkpoint.dir=/home/alice/a (1)/ck'"
+    once = anonymize_command(cmd, None, home="/home/bob")
+    assert "alice" not in once and "My Data" not in once and "(1)" not in once
+    assert anonymize_command(once, None, home="/home/bob") == once

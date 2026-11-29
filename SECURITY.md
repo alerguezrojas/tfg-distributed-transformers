@@ -39,8 +39,8 @@ pensado para uso local y de solo lectura).
 
 Los `logs/` se commitean, así que no deben llevar rutas con el nombre de usuario ni el nombre de la
 máquina. El entrenamiento anonimiza lo que escribe en `run_*.json` y `events_*.jsonl`: las rutas
-bajo un `data_roots` de `configs/machines/` pasan a `<data_root:NOMBRE>/resto`, cualquier otra ruta
-absoluta personal (`/home/`, `/media/`, `/mnt/`, `/Users/` o el `$HOME`) a `<abs>/<nombre>`, y el
+bajo un `data_roots` de `configs/machines/` pasan a `<data_root:NOMBRE>/resto`, lo que cuelga del `$HOME` a `~/resto`, cualquier otra ruta
+absoluta personal (`/home/`, `/media/`, `/mnt/`, `/Users/`) a `<abs>/<nombre>`, y el
 campo `env.host` guarda la etiqueta del entorno (`output.env`) en vez del nombre de la máquina
 (`src/run_manifest.py`, `anonymize_paths`). Para limpiar runs antiguos o traídos de otra máquina:
 `python scripts/anonymize_logs.py --dry-run` y, si todo cuadra, sin `--dry-run` (es idempotente;

@@ -9,7 +9,7 @@
 
 data:
   name: sicapv2
-  root: "/ruta/a/datasets/sicapv2"   # train.csv, splits.csv y mosaics_36x256/
+  # root: lo pone el perfil de máquina (configs/machines/); carpeta con train.csv, splits.csv y mosaics_36x256/
   mosaics: mosaics_36x256
   image_size: 768
   num_workers: 4

@@ -36,7 +36,7 @@ def test_rewrites_both_files_and_is_idempotent(tmp_path, capsys):
     anonymize_logs.main(args)
     run = json.loads((d / "run_r.json").read_text())
     assert run["config"]["data"]["root"] == "<data_root:panda>"
-    assert run["env"]["host"] == "verode" and run["command"] == "t.py --config <abs>/c.yaml"
+    assert run["env"]["host"] == "verode" and run["command"] == "t.py --config ~/c.yaml"
     lines = (d / "events_r.jsonl").read_text().splitlines()
     assert json.loads(lines[0])["env"]["host"] == "verode"
     assert lines[1] == '{"type": "epoch", "n": 1}'          # the rest of the stream is untouched

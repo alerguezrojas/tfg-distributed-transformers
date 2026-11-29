@@ -4,6 +4,7 @@ Reads the RGB proxy bands (B04/B03/B02) of each patch and the labels/splits from
 ``metadata.parquet``. Registered in the dataset registry as ``bigearthnet`` (the
 default when a config has no ``data.name``). Details: docs/datasets/bigearthnet.md.
 """
+import os
 import random
 from pathlib import Path
 
@@ -128,12 +129,25 @@ def get_transforms(split: str) -> transforms.Compose:
         ])
 
 
+def _metadata_file(data_cfg: dict) -> str:
+    """``data.metadata`` if it is a file; otherwise an explicit error (a bare name such as
+    ``metadata.parquet`` is resolved against ``data.root`` by ``prepare_config``, so reaching
+    here with it means it was not found next to the dataset)."""
+    meta = data_cfg["metadata"]
+    if not os.path.isfile(meta):
+        raise FileNotFoundError(
+            f"data.metadata={meta!r} no existe (data.root={data_cfg.get('root')!r}): dé la ruta "
+            "completa del parquet (--set data.metadata=...) o déjelo junto a data.root o en su "
+            "carpeta padre")
+    return meta
+
+
 def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, int]:
     """Positives per class (in ``CLASSES`` order) and number of patches of a split.
 
     Reads only ``metadata.parquet`` — no image is opened.
     """
-    df = pd.read_parquet(data_cfg["metadata"])
+    df = pd.read_parquet(_metadata_file(data_cfg))
     df = df[df["split"] == SPLIT_MAP.get(split, split)]
     pos = torch.zeros(len(CLASSES))
     for labels in df["labels"]:
@@ -145,7 +159,7 @@ def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, in
 
 
 def _build(data_cfg: dict, split: str, transform) -> BigEarthNetDataset:
-    return BigEarthNetDataset(data_cfg["root"], data_cfg["metadata"], split=split,
+    return BigEarthNetDataset(data_cfg["root"], _metadata_file(data_cfg), split=split,
                               transform=transform)
 
 
