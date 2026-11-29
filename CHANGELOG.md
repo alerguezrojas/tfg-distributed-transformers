@@ -48,6 +48,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Resultado de la cabeza auxiliar de Gleason (29/11/2026): tres semillas de ViT-B y SwinV2-T con
+  16 tiles a 512 px en Kaggle; no mejora el QWK de test (0,824 y 0,806 frente a 0,822 y 0,820 sin
+  ella). Logs en `logs/kaggle/panda/ddp/` y detalle en `docs/datasets/panda.md`.
 - Validación externa con los modelos de 36 tiles (29/11/2026): ViT-B 768 px, ViT-B 1024 px, Swin-T
   1024 px y su conjunto (semilla 42, TTA × 8) en SICAPv2 (QWK del conjunto 0,916) y Arvaniti (0,476
   en blanco, 0,627 con relleno repetido; TMA 80 con cada patólogo). Mejoran de forma significativa al
