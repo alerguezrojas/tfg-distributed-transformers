@@ -28,16 +28,17 @@ DATA = ROOT / "docs/research/datos/throughput_arquitecturas_amp.csv"
 PROTOCOLS = {"modelo fuera": leave_one_model_out, "GPU fuera": leave_one_gpu_out}
 
 
-def datasheets(names) -> dict[str, Datasheet]:
+def datasheets(names, common_pi: float | None = None) -> dict[str, Datasheet]:
     out = {}
     for n in names:
         g = gpu_spec(n)
-        out[n] = Datasheet(g.fp32_tflops * g.tensor_speedup * 1e3, g.mem_bw_gbs)
+        pi = g.tensor_speedup if common_pi is None else common_pi
+        out[n] = Datasheet(g.fp32_tflops * pi * 1e3, g.mem_bw_gbs)
     return out
 
 
-def compute(points):
-    ds = datasheets(sorted({p.gpu for p in points}))
+def compute(points, common_pi: float | None = None):
+    ds = datasheets(sorted({p.gpu for p in points}), common_pi)
     gpus = sorted(ds)
     rows = []
     for proto, fn in PROTOCOLS.items():
@@ -65,9 +66,11 @@ def markdown(gpus, rows) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--csv", type=Path, help="escribe también los resultados en este CSV")
+    ap.add_argument("--common-pi", type=float, help="mismo π en todas las GPU (1 = solo TFLOPS fp32 de la hoja); "
+                    "por defecto, el π medido de cada GPU")
     args = ap.parse_args()
     points = load_sweep(DATA)
-    gpus, rows = compute(points)
+    gpus, rows = compute(points, args.common_pi)
     print(markdown(gpus, rows))
     if args.csv:
         with open(args.csv, "w", newline="") as f:

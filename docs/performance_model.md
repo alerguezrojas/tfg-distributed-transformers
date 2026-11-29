@@ -724,21 +724,25 @@ datos? Se comparan sobre las 36 medidas del barrido a 512 px, AMP y lote 16 (10 
 separadas (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
 
 - `flops`: `t = a·F`.
-- `roofline_peak`: `t = máx(3·2·F / P, A / BW)` con los picos de la hoja técnica (`P` = TFLOPS·π,
-  `BW` = ancho de banda de DRAM), sin ajustar nada.
+- `roofline_peak`: `t = máx(3·2·F / P, A / BW)` con los picos de la GPU (`P` = TFLOPS fp32 de la hoja × π,
+  con π medido en cada GPU sobre otra carga: 2,54 en la 3060 Ti, 3,8 de BigEarthNet en la T4 y 3,5
+  típico en la V100; `BW` = ancho de banda de DRAM de la hoja), sin ajustar nada.
 - `roofline_fit`: el mismo roofline dividido por una eficiencia común `η` ajustada (media geométrica
   de lo que todos los modelos pierden respecto al pico).
 - `params`: `t = c·parámetros`.
 - `free_ols`: `t = a·F + b·A + c₀` por mínimos cuadrados, sin física ni hoja técnica.
+- `free_ols_spec`: `t = a·F/P + b·A/BW + c₀` por mínimos cuadrados con los puntos de varias GPU
+  juntos: la hoja técnica entra en las variables, pero no hay constantes por GPU que trasladar.
 - `three_term`: el modelo del predictor, `t = a·F + b·A + d/B`.
 
 Dos protocolos; en los dos, el modelo o la GPU evaluados no intervienen en el ajuste:
 
 - **Modelo fuera:** cada medida se predice con un ajuste de los demás modelos de su misma GPU.
 - **GPU fuera:** se calibra con las otras dos GPU y se traslada a la tercera solo con las hojas
-  técnicas (`a` por el cociente de TFLOPS·π; `b` y `c` por el de ancho de banda; `η` y `d` sin
+  técnicas (`a` por el cociente de TFLOPS·π, con π medido en cada GPU; `b` y `c` por el de ancho de banda; `η` y `d` sin
   cambio), promediando geométricamente las dos trasladadas. `free_ols` no tiene física con la que
-  trasladar: se ajusta con los puntos de las otras dos GPU juntos, sin saber de cuál vienen.
+  trasladar: se ajusta con los puntos de las otras dos GPU juntos, sin saber de cuál vienen;
+  `free_ols_spec` también los junta, pero tras dividir por `P` y `BW`.
 
 Error medio absoluto / percentil 90 del throughput (img/s):
 
@@ -749,6 +753,7 @@ Error medio absoluto / percentil 90 del throughput (img/s):
 | `roofline_fit` | 42 % / 79 % | 46 % / 70 % | 59 % / 152 % | 49 % / 81 % |
 | `params` | 61 % / 146 % | 58 % / 157 % | 66 % / 139 % | 62 % / 153 % |
 | `free_ols` | 13 % / 21 % | 14 % / 24 % | 16 % / 27 % | 15 % / 26 % |
+| `free_ols_spec` | 13 % / 21 % | 14 % / 24 % | 16 % / 27 % | 15 % / 26 % |
 | **`three_term`** | **13 % / 21 %** | **14 % / 24 %** | **16 % / 27 %** | **15 % / 26 %** |
 
 | GPU fuera | 3060 Ti | T4 | V100 | Global |
@@ -758,24 +763,44 @@ Error medio absoluto / percentil 90 del throughput (img/s):
 | `roofline_fit` | 33 % / 52 % | 83 % / 157 % | 47 % / 99 % | 56 % / 147 % |
 | `params` | 35 % / 53 % | 84 % / 199 % | 93 % / 191 % | 74 % / 189 % |
 | `free_ols` | 29 % / 41 % | 141 % / 205 % | 52 % / 65 % | 78 % / 152 % |
+| `free_ols_spec` | 27 % / 42 % | 48 % / 77 % | 34 % / 44 % | 37 % / 61 % |
 | **`three_term`** | **25 % / 40 %** | **43 % / 72 %** | **13 % / 21 %** | **27 % / 48 %** |
 
 Lectura:
 
-- **Ningún modelo de referencia supera al de tres términos** en ninguna celda de ningún protocolo.
-  Con el modelo fuera, `free_ols` lo iguala porque es la misma regresión: con un solo tamaño de
-  lote, `d/B` es el término independiente. No es una victoria del tres términos sobre la
-  estadística libre; es lo que cabía esperar cuando las variables `F` y `A` ya traen la información.
-- **La hoja técnica se nota al cambiar de GPU:** trasladar con ella baja el error global de 78 % (ajuste
-  libre con los puntos de las otras GPU) a 27 %, y en la T4 de 141 % a 43 %.
+- **Ningún baseline supera a los tres términos** con el protocolo principal; con el modelo fuera,
+  `free_ols` (y `free_ols_spec`) empatan porque es la misma regresión: con un solo tamaño de lote,
+  `d/B` es el término independiente. No es una victoria sobre la estadística libre; es lo que cabe
+  esperar cuando `F` y `A` ya traen la información.
+- **La hoja técnica y el ajuste por GPU aportan cosas distintas** al cambiar de GPU. Meter la hoja
+  en las variables (`free_ols_spec`) baja el error global de 78 % a 37 % (en la T4, de 141 % a
+  48 %); ajustar además `a`, `b` y `d` por GPU y trasladarlos baja de 37 % a 27 %.
 - **Solo FLOPs falla por la falta del término de memoria, no por el ajuste:** 170 % de error medio con
   la constante ya ajustada, porque EfficientNet, Swin y MaxViT no cuestan lo que dicen sus FLOPs.
 - **El roofline sin ajustar es inútil en absoluto** (408 %): ningún modelo se acerca al pico. Con una
-  sola eficiencia común sí es una referencia decente (49 % y 56 %), y **en la 3060 Ti dejando la GPU
-  fuera se queda a 8 puntos** del de tres términos (33 % frente a 25 %): una constante común capta
-  casi todo cuando la GPU se parece a la de calibración.
-- **Parámetros** (62-74 %) mejora a solo FLOPs, pero no ve ni la resolución ni la arquitectura.
+  sola eficiencia común es una referencia decente (49 % y 56 %). En la 3060 Ti con la GPU fuera, la
+  referencia más cercana a los tres términos (25 % / 40 %) es `free_ols_spec` (27 % / 42 %), luego
+  `free_ols` (29 % / 41 %) y `roofline_fit` queda en 33 % / 52 %.
+- **Parámetros** (62-74 %) mejora a solo FLOPs, pero no ve el tráfico de activaciones ni la
+  resolución.
+- **π es una elección, y pesa.** El π de cada GPU está medido sobre otra carga (no es de la hoja).
+  Con un π común (`scripts/predictor_baselines.py --common-pi`), de modo que solo cuente el cociente
+  de TFLOPS fp32 de la hoja, el modelo fuera no cambia para los tres términos ni las regresiones, pero con la GPU
+  fuera:
+
+  | GPU fuera, π común | 3060 Ti | T4 | V100 | Global |
+  |---|---|---|---|---|
+  | `three_term` (π = 1) | 19 % / 39 % | 31 % / 56 % | 15 % / 25 % | **22 % / 40 %** |
+  | `free_ols_spec` (π = 1) | 18 % / 39 % | 33 % / 59 % | 20 % / 32 % | 24 % / 43 % |
+  | `roofline_fit` (π = 3,5) | 30 % / 44 % | 61 % / 121 % | 45 % / 86 % | 47 % / 113 % |
+  | `roofline_fit` (π = 1) | 87 % / 317 % | 104 % / 329 % | 70 % / 133 % | 87 % / 289 % |
+
+  Los tres términos mejoran (27 → 22 %): con π = 1 la traslación es solo por TFLOPS fp32 y no
+  arrastra un π mal medido. Pero es un caso en el que un baseline gana: **en la 3060 Ti,
+  `free_ols_spec` (18 %) queda por debajo de los tres términos (19 %)**, y en general los dos están
+  a 2 puntos globales. El roofline depende mucho de π (87 % con π = 1, 47 % con 3,5).
 - **Límites.** Son 36 medidas con un único lote (16) y una única resolución (512 px): `d` no se
   identifica por separado de la constante. Con solo dos GPU de calibración el traslado a la
-  tercera es una estimación ruidosa (T4: 43 %, con el factor común ×1,5 ya conocido). Los
+  tercera es una estimación ruidosa (T4: 43 %, con un factor común de ×1,42 en este protocolo; el ×1,5 de la sección anterior era
+  trasladando solo desde la 3060 Ti). Los
   parámetros salen de timm con 1000 clases.

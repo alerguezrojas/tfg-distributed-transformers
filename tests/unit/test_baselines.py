@@ -84,16 +84,36 @@ def test_free_regression_pools_the_other_gpus_without_datasheets():
     assert np.abs(_errors(scaled, leave_one_gpu_out, "flops")).max() > 0.01   # not exact either
 
 
-def test_calibration_never_sees_the_held_out_point():
-    """Corrupting only one measurement must not change its own leave-one-model-out error source:
-    its prediction is made without it, so the error is large but the others stay exact."""
+def test_leave_one_model_out_predicts_without_the_held_out_point():
+    """With time proportional to FLOPs, tripling the throughput of one point leaves the others
+    exact and its own error at 1/3 − 1: it was predicted by a fit that never saw it."""
     pts = _synthetic(lambda f, a, m, ds: 1e6 * f / ds.peak_gflops)
     bad = Point(pts[0].gpu, pts[0].model, pts[0].flops, pts[0].saved_gb, pts[0].params_m,
                 pts[0].ips * 3.0)
-    pts_bad = [bad, *pts[1:]]
-    errs = leave_one_model_out(pts_bad, SHEETS, BY_NAME["flops"])
+    errs = leave_one_model_out([bad, *pts[1:]], SHEETS, BY_NAME["flops"])
     first = next(e for e in errs if e.gpu == bad.gpu and e.model == bad.model)
     assert first.rel == pytest.approx(1 / 3 - 1, rel=0.05)       # predicted without the outlier
+
+
+@pytest.mark.parametrize("name", [b.name for b in BASELINES])
+def test_leave_one_gpu_out_never_uses_the_validated_gpus_throughput(name):
+    """Tripling every measured throughput of the held-out GPU leaves its predictions unchanged
+    (so each error becomes (1 + e)/3 − 1): calibration only sees the other GPUs."""
+    pts = _synthetic(lambda f, a, m, ds: 1e-4 * f + 1e-3 * a + 0.01 + 1e-9 * ds.peak_gflops)
+    held = "mid"
+    tripled = [Point(p.gpu, p.model, p.flops, p.saved_gb, p.params_m,
+                     p.ips * 3.0 if p.gpu == held else p.ips) for p in pts]
+    before = [e.rel for e in leave_one_gpu_out(pts, SHEETS, BY_NAME[name]) if e.gpu == held]
+    after = [e.rel for e in leave_one_gpu_out(tripled, SHEETS, BY_NAME[name]) if e.gpu == held]
+    assert after == pytest.approx([(1 + e) / 3 - 1 for e in before])
+
+
+def test_free_regression_on_datasheet_features_transfers_across_gpus():
+    """t = a·F/P + b·A/BW + c0 with the same constants everywhere: pooling after dividing by
+    the peaks is exact on a GPU never seen, where the plain pooled regression is not."""
+    pts = _synthetic(lambda f, a, m, ds: 1e6 * f / ds.peak_gflops + 1e3 * a / ds.bw_gbs + 0.01)
+    assert np.abs(_errors(pts, leave_one_gpu_out, "free_ols_spec")).max() < 1e-6
+    assert np.abs(_errors(pts, leave_one_gpu_out, "free_ols")).max() > 0.05
 
 
 def test_summary_mean_and_percentile():

@@ -5,21 +5,24 @@ what a simple model gives with the same inputs? Six models, all in seconds per t
 image on one GPU, each with a fit and a prediction:
 
 * ``flops``         t = a·F                        (the predictor's former form)
-* ``roofline_peak`` t = max(k·F / P, A / BW)       (datasheet peaks, nothing fitted)
+* ``roofline_peak`` t = max(k·F / P, A / BW)       (peaks of the GPU, nothing fitted)
 * ``roofline_fit``  t = max(k·F / P, A / BW) / η   (one common efficiency η fitted)
 * ``params``        t = c·params
 * ``free_ols``      t = a·F + b·A + c0             (ordinary least squares, no physics)
+* ``free_ols_spec`` t = a·F/P + b·A/BW + c0       (pooled OLS on the datasheet-normalised features)
 * ``three_term``    t = a·F + b·A + d/B            (the predictor's model)
 
 with ``F`` the forward GFLOPs, ``A`` the GB autograd saves per image and ``P``/``BW`` the
-GPU's datasheet peak compute (GFLOP/s, TFLOPS·π) and DRAM bandwidth (GB/s). Calibration and
+GPU's peak compute (GFLOP/s: datasheet FP32 TFLOPS × π, with π the tensor-core speedup measured
+on each GPU under another workload) and datasheet DRAM bandwidth (GB/s). Calibration and
 validation never share data (two protocols):
 
 * leave one model out, per GPU: fit on the other models of that GPU;
 * leave one GPU out: fit on the other GPUs and move the constants to the held-out one by the
-  datasheets alone (``a`` by the compute ratio, ``b`` and ``c`` by the bandwidth ratio, ``η``
+  peaks alone (``a`` by the compute ratio, ``b`` and ``c`` by the bandwidth ratio, ``η``
   and ``d`` unchanged). ``free_ols`` has no physics to transfer with, so it is fitted on the
-  pooled points of the other GPUs, blind to which GPU they came from.
+  pooled points of the other GPUs, blind to which GPU they came from; ``free_ols_spec`` pools
+  them too but after dividing F by P and A by BW (the datasheet without the per-GPU transfer).
 
 At a single batch size ``three_term`` and ``free_ols`` are the same regression (``d/B`` is the
 intercept): they differ only in how they cross to another GPU.
@@ -77,7 +80,7 @@ class Point:
 @dataclass(frozen=True)
 class Datasheet:
     """What the spec sheet says about a GPU."""
-    peak_gflops: float   # dense FP32 TFLOPS × tensor speedup π × 1000
+    peak_gflops: float   # dense FP32 TFLOPS × π (measured on each GPU, other workload) × 1000
     bw_gbs: float        # DRAM bandwidth
 
 
@@ -101,7 +104,7 @@ def _arrays(points):
 
 
 def roofline_seconds(flops, saved_gb, ds: Datasheet) -> np.ndarray:
-    """Seconds per image at the datasheet peaks: ``max(compute time, memory time)``."""
+    """Seconds per image at the peaks: ``max(compute time, memory time)``."""
     f, s = np.asarray(flops, float), np.asarray(saved_gb, float)
     t_c = TRAIN_FLOPS_FACTOR * FLOP_PER_MADD * f / ds.peak_gflops
     return np.maximum(t_c, s / ds.bw_gbs)
@@ -112,8 +115,9 @@ class Baseline:
     name: str
     fit: Callable[[list[Point], Datasheet], tuple]
     predict: Callable[[tuple, list[Point], Datasheet], np.ndarray]    # images per second
-    # constants on another GPU from the datasheets alone; None = no physics: pool the points
+    # constants on another GPU from the peaks alone; None = no physics: pool the points
     transfer: Callable[[tuple, Datasheet, Datasheet], tuple] | None = None
+    normalize: bool = False    # features divided by the GPU's peaks (F/P, A/BW) before fitting
 
 
 def _ratios(src: Datasheet, dst: Datasheet) -> tuple[float, float]:
@@ -211,8 +215,16 @@ BASELINES: tuple[Baseline, ...] = (
     Baseline("roofline_fit", _fit_eta, _pred_roof_fit, _tr_same),
     Baseline("params", _fit_params, _pred_params, _tr_params),
     Baseline("free_ols", _fit_free, _pred_free, None),
+    Baseline("free_ols_spec", _fit_free, _pred_free, None, normalize=True),
     Baseline("three_term", _fit_three, _pred_three, _tr_three),
 )
+
+
+def _normalised(points: list[Point], datasheets: dict[str, Datasheet]) -> list[Point]:
+    """Points whose features are F/P and A/BW (×1000, for conditioning): time on any GPU is then
+    ``a·F/P + b·A/BW + c0`` with GPU-independent constants."""
+    return [Point(p.gpu, p.model, 1e3 * p.flops / datasheets[p.gpu].peak_gflops,
+                  1e3 * p.saved_gb / datasheets[p.gpu].bw_gbs, p.params_m, p.ips) for p in points]
 
 
 # ── Protocols ────────────────────────────────────────────────────────────────────────
@@ -228,6 +240,7 @@ def leave_one_model_out(points: list[Point], datasheets: dict[str, Datasheet],
                         base: Baseline) -> list[Err]:
     """Each point predicted by a fit of the other models of its own GPU."""
     out = []
+    points = _normalised(points, datasheets) if base.normalize else points
     for gpu in sorted({p.gpu for p in points}):
         own = [p for p in points if p.gpu == gpu]
         for i, held in enumerate(own):
@@ -243,6 +256,7 @@ def leave_one_gpu_out(points: list[Point], datasheets: dict[str, Datasheet],
     calibration GPU's fit is moved to the target by the datasheets and the predictions are
     averaged geometrically; without it (``transfer is None``) the other GPUs' points are pooled."""
     out = []
+    points = _normalised(points, datasheets) if base.normalize else points
     gpus = sorted({p.gpu for p in points})
     for gpu in gpus:
         target = [p for p in points if p.gpu == gpu]
