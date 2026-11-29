@@ -8,6 +8,7 @@ in its own module — single responsibility instead of one 3000-line file.
 """
 from __future__ import annotations
 
+import html
 import sys
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from streamlit_option_menu import option_menu
 
 from src.web.ui import theme
 from src.web.ui.context import DashboardContext
-from src.web import run_select
+from src.web import run_select, run_status
 from src.web.ui.helpers import _get_runs
 from src.web.tabs import (
     home,
@@ -39,27 +40,24 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Design system: one global Plotly template + the typography/layout CSS.
-# The theme mode (light/dark) is chosen with the sidebar toggle and applied here
-# on the next run (Streamlit reruns when the toggle changes).
-_mode = st.session_state.get("theme_mode", "light")
+# Design system: the Plotly template follows the native Streamlit theme (light or dark, from
+# the OS or the Settings menu) and the CSS is the single block of theme.py.
+_mode = theme.current_mode()
 _dark = _mode == "dark"
 theme.register_plotly_template(_mode)
-theme.inject_css(_mode)
+theme.inject_css()
 
 
 # ── Sidebar ────────────────────────────────────────────────────────────────────
 
 runs = _get_runs()
 
-# Single-level sidebar navigation (icon menu). Each entry renders one page
-# module full-width. Pages keep at most ONE row of tabs inside — never 3 levels.
-# System was removed: the live hardware monitor was not useful with the Kaggle
-# workflow, and "Import runs" now lives under "Data & runs". "Live" follows a
-# training in progress from its events_*.jsonl stream (it refreshes only its own
-# fragment; every other page is a snapshot of logs/ taken when it renders).
+# Single-level sidebar navigation. Each entry renders one page module full-width. Pages keep
+# at most ONE row of tabs inside, never 3 levels. "Live" follows a training in progress from its
+# events_*.jsonl stream (it refreshes only its own fragment; every other page is a snapshot of
+# logs/ taken when it renders). The keys are the values of ``?tab=``: do not rename them.
 _NAV_KEYS = ["overview", "live", "inspector", "run", "compare", "benchmark", "data"]
-_NAV_LABELS = ["Overview", "Live", "Inspector", "Run results", "Compare", "Estimate/Benchmark", "Dataset"]
+_NAV_LABELS = ["Overview", "Live", "Inspector", "Run results", "Compare", "Cost model", "Dataset"]
 _NAV_ICONS = ["house", "broadcast", "search", "graph-up", "bar-chart-line", "speedometer2", "database"]
 _PAGES = {
     "overview": home.render,
@@ -84,28 +82,27 @@ if not st.session_state.get("_deeplink_done"):
 with st.sidebar:
     st.markdown("### ParaViT-Lab")
 
-    # ── Navigation (icon menu, single level) ──────────────────────────────────
+    # Navigation (icon menu, single level). A page can request a jump via "_nav_jump":
+    # option_menu's manual_select forces the menu to that entry on the next run.
     if "nav" not in st.session_state:
         st.session_state["nav"] = "overview"
-    # A hub card (or any page) can request a jump via "_nav_jump"; option_menu's
-    # manual_select forces the menu to that entry on the next run.
     _manual = None
     if st.session_state.get("_nav_jump"):
         _manual = _NAV_KEYS.index(st.session_state.pop("_nav_jump"))
     _chosen = option_menu(
         menu_title=None, options=_NAV_LABELS, icons=_NAV_ICONS,
         default_index=_NAV_KEYS.index(st.session_state["nav"]),
-        manual_select=_manual, key=f"navmenu_{_mode}",  # key depends on mode so the
-        # option_menu re-renders with the dark/light styles (it's cached per key)
+        manual_select=_manual, key=f"navmenu_{_mode}",  # the key depends on the mode: the
+        # option_menu is cached per key and must re-render with the other colours
         styles={
-            "container": {"padding": "0",
-                          "background-color": "#14181F" if _dark else "transparent"},
+            "container": {"padding": "0", "background-color": "transparent"},
             "icon": {"display": "none"},
-            "nav-link": {"font-size": "0.88rem", "font-weight": "500",
-                         "color": "#C9CDD2" if _dark else "#2B2F35",
-                         "padding": "0.4rem 0.7rem", "margin": "0.05rem 0", "border-radius": "6px"},
-            "nav-link-selected": {"background-color": "#1E3A52" if _dark else "#E8F1F8",
-                                  "color": "#7FB2E0" if _dark else "#2272B4",
+            "nav-link": {"font-size": "0.875rem", "font-weight": "400",
+                         "color": "#C9D1D9" if _dark else "#1F2328",
+                         "padding": "0.35rem 0.7rem", "margin": "0.05rem 0",
+                         "border-radius": "4px", "--hover-color": "#21262D" if _dark else "#EAEEF2"},
+            "nav-link-selected": {"background-color": "#1C2D3F" if _dark else "#E8F1F8",
+                                  "color": "#4A9BD9" if _dark else "#2272B4",
                                   "font-weight": "600"},
         },
     )
@@ -113,9 +110,8 @@ with st.sidebar:
     st.session_state["nav"] = _page
 
     st.markdown("---")
-    # ── Active run (shared across pages) ──────────────────────────────────────
-    # Source of truth: st.session_state["run_label"]. It is set here OR by
-    # clicking a row in the Overview "All runs" table (wandb-style selection).
+    # Active run, shared across pages. Source of truth: st.session_state["run_label"], set
+    # here, by a row of the Overview table or by a direct link.
     if not runs:
         st.warning("No runs found in logs/.")
         selected_run = None
@@ -128,50 +124,46 @@ with st.sidebar:
         run = _by_label[_active]
         selected_run = run
 
-        st.caption("**Active run**")
-        st.markdown(f"<div class='active-run'>{_active}</div>", unsafe_allow_html=True)
+        st.caption("Active run")
+        st.markdown(f"<div class='pv-active'>{html.escape(_active)}<br>"
+                    f"{theme.status_html(run_status.run_state(run))}</div>",
+                    unsafe_allow_html=True)
 
-        # Search + filters narrow the picker below (hundreds of runs). They only filter
-        # the list: the active run stays. The dataset filter also scopes the Overview.
-        _q = st.text_input("Search runs", key="run_search", placeholder="model, env, date…")
-        _env = st.selectbox("Environment", run_select.filter_options(runs, "env"),
-                            key="run_env_filter")
-        _ds = st.selectbox("Dataset", run_select.filter_options(runs, "dataset"),
-                           key="run_dataset_filter")
-        _model = st.selectbox("Model", run_select.filter_options(runs, "model"),
-                              key="run_model_filter")
-        _strategy = st.selectbox("Strategy", run_select.filter_options(runs, "mode"),
-                             key="run_mode_filter")
-        _shown = run_select.filter_runs_by(runs, _q, dataset=_ds, model=_model,
-                                           mode=_strategy, env=_env)
+        # The filters only narrow the picker (the active run always stays). The dataset
+        # filter also scopes the Overview.
+        _q = st.text_input("Search runs", key="run_search", placeholder="Model, environment, date")
+        _f = {k: st.session_state.get(k, run_select.ALL) for k in
+              ("run_env_filter", "run_dataset_filter", "run_model_filter", "run_mode_filter")}
+        _shown = run_select.filter_runs_by(runs, _q, dataset=_f["run_dataset_filter"],
+                                           model=_f["run_model_filter"],
+                                           mode=_f["run_mode_filter"], env=_f["run_env_filter"])
+        with st.expander(f"Filters ({len(_shown)} of {len(runs)} runs)"):
+            st.selectbox("Environment", run_select.filter_options(runs, "env"),
+                         key="run_env_filter")
+            st.selectbox("Dataset", run_select.filter_options(runs, "dataset"),
+                         key="run_dataset_filter")
+            st.selectbox("Model", run_select.filter_options(runs, "model"),
+                         key="run_model_filter")
+            st.selectbox("Strategy", run_select.filter_options(runs, "mode"),
+                         key="run_mode_filter")
 
-        # A searchable dropdown over the filtered runs (type to narrow it further): it
-        # scales to hundreds of runs. Labels are the SAME as the Overview "All runs" table
+        # A searchable dropdown over the filtered runs. Labels are those of the Overview table
         # (RunInfo.label). The active run is always an option, so filters never unselect it.
         _labels = [r.label for r in _shown]
         if _active not in _labels:
             _labels.insert(0, _active)
-        st.caption(f"{len(_shown)} of {len(runs)} runs match")
         # The active run can also change outside this widget (an Overview row, a direct
         # link). When it did, sync the widget's state first, or its stale value would
         # switch the run back; when it did not, leave it (it may hold the user's new pick).
         if st.session_state.get("_picker_active") != _active:
             st.session_state["_picker_active"] = _active
             st.session_state["run_picker"] = _active
-        _picked = st.selectbox("Select a run", _labels, key="run_picker")
+        _picked = st.selectbox("Run", _labels, key="run_picker",
+                               help="Also selectable from a row of the Overview table.")
         if _picked != _active:
             st.session_state["run_label"] = _picked
             st.session_state["_picker_active"] = _picked
             st.rerun()
-        st.caption("Pick a run here, or click a row in Overview.")
-
-    # ── Appearance (least-used control — keep it at the bottom) ───────────────
-    st.markdown("---")
-    _dark_on = st.toggle("Dark mode", value=_dark,
-                         help="Switch the whole dashboard between light and dark.")
-    if ("dark" if _dark_on else "light") != _mode:
-        st.session_state["theme_mode"] = "dark" if _dark_on else "light"
-        st.rerun()
 
 # ── Build shared context and render the selected page ───────────────────────────
 # Keep the URL pointing at what is on screen, so it can be copied as a direct link.
