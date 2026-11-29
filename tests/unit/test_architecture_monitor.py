@@ -24,9 +24,12 @@ class Sink:
 
 
 class Holder:
-    def __init__(self, model, scaler=None):
+    def __init__(self, model, scaler=None, scaled_backward=None):
         self.model = model
         self._scaler = scaler
+        # What Trainer.train_epoch sets before its (scaled) backward.
+        self.last_backward_scaled = scaler is not None if scaled_backward is None \
+            else scaled_backward
 
 
 class FakeScaler:
@@ -212,3 +215,83 @@ def test_swin_entropy_per_block_from_the_window_softmax():
     assert len(att["backbone.layers.0.blocks.0"]) == 3       # heads of the first stage
     assert len(att["backbone.layers.3.blocks.1"]) == 24
     assert all(0.0 <= v <= 1.0 + 1e-6 for e in att.values() for v in e)
+
+
+def test_unscaled_loops_are_not_divided_by_the_loss_scale():
+    """--trace deep and the heterogeneous trainer do their own (unscaled) backward."""
+    rms = {}
+    for scaled in (False, None):
+        model = _vit()
+        sink = Sink()
+        holder = Holder(model, FakeScaler(65536.0), scaled_backward=scaled) if scaled is False \
+            else Holder(model)
+        mon = ArchitectureMonitor(holder, sink, log_every=10)
+        mon.on_fit_start(1)
+        mon.on_epoch_start(1, 1)
+        model.train()
+        model(torch.randn(4, 3, 32, 32, generator=torch.Generator().manual_seed(1))
+              ).pow(2).mean().backward()
+        mon.on_batch(1, 1, 2, {})
+        rms[scaled] = [m.get("grad_rms") for m in sink.of("activations")[0]["modules"]]
+        mon.on_fit_end(0.0, 1, False)
+    assert rms[False] == pytest.approx(rms[None], rel=1e-6)
+
+
+@pytest.mark.parametrize("name", ["tiny_vit_5m_224", "efficientformer_l1"])
+def test_other_attention_classes_are_skipped_and_never_break_training(name):
+    torch.manual_seed(0)
+    model = TimmClassifier(name, num_classes=3, pretrained=False)
+    sink = Sink()
+    with __import__("warnings").catch_warnings():
+        __import__("warnings").simplefilter("error")        # no "monitor disabled" either
+        mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+        mon.on_fit_start(1)
+        mon.on_epoch_start(1, 1)
+        model.train()
+        model(torch.randn(2, 3, 224, 224)).sum().backward()
+        mon.on_batch(1, 1, 2, {})
+        mon.on_fit_end(0.0, 1, False)
+    act = sink.of("activations")[0]
+    assert act["attention"] == [] and act["modules"]
+
+
+def test_a_failing_hook_disables_the_monitor_without_stopping_the_forward():
+    model = _vit()
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(model), sink, log_every=1)
+    mon.on_fit_start(1)
+    mon.on_epoch_start(1, 1)
+    def boom(_t):
+        raise RuntimeError("boom")
+    mon._slice = boom                   # every node hook of the armed batch will raise
+    model.train()
+    with pytest.warns(RuntimeWarning, match="disabled"):
+        model(torch.randn(2, 3, 32, 32)).sum().backward()      # must not raise
+    mon.on_batch(1, 1, 2, {})
+    assert not any(m._forward_hooks for m in model.modules())
+    mon.on_fit_end(0.0, 1, False)
+
+
+def test_model_parallel_wrapper_is_captured():
+    from src.models.model_parallel import build_model_parallel_vit
+    torch.manual_seed(0)
+    model = build_model_parallel_vit("vit_tiny_patch16_224", num_classes=3, pretrained=False,
+                                     devices=["cpu", "cpu"], img_size=32)
+    sink = Sink()
+    mon = ArchitectureMonitor(Holder(model), sink, log_every=10)
+    mon.on_fit_start(1)
+    mon.on_epoch_start(1, 1)
+    model.train()
+    model(torch.randn(2, 3, 32, 32)).sum().backward()
+    mon.on_batch(1, 1, 2, {})
+    mon.on_fit_end(0.0, 1, False)
+    assert sink.of("architecture") and sink.of("activations")[0]["modules"]
+
+
+def test_relative_update_only_on_blocks():
+    model = _vit()
+    sink = Sink()
+    _run(model, ArchitectureMonitor(Holder(model), sink, log_every=10), n_batches=1)
+    mods = {m["id"]: m for m in sink.of("activations")[0]["modules"]}
+    assert "rel_update" in mods["backbone.blocks.0"]
+    assert "rel_update" not in mods["backbone.norm"]

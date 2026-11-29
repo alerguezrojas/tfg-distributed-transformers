@@ -42,7 +42,7 @@ monitor:
   full_val_max: 4000000   # guarda probabilidades de toda la validación si N×C ≤ este valor
   layers: true            # estadísticas por grupo de capas (cada log_batch_every batches)
   architecture: true      # diagrama de la arquitectura en vivo (eventos architecture/activations)
-  attention: true         # entropía de la atención por cabeza (familia ViT)
+  attention: true         # entropía de la atención por cabeza (ViT y Swin)
   system_interval_s: 5    # muestreo de sistema (también sin monitor; 0 = desactivado)
   alerts:                 # alertas (también sin monitor); todas las claves son opcionales
     enabled: true
@@ -139,8 +139,18 @@ atención, ratio de actualización fuera de rango).
 - **Entropía de la atención:** timm usa atención fusionada (la matriz no se construye), así que se
   recalcula desde la proyección `qkv` de una imagen y 64 *queries* repartidas de forma uniforme,
   con el `q_norm`, `k_norm` y `scale` del propio módulo; un test la compara con la matriz
-  materializada (`fused_attn = False`). Solo para la atención de la familia ViT (`Attention` de
-  timm): en Swin el sesgo de posición relativa y la máscara la harían aproximada.
+  materializada (`fused_attn = False`). Solo la `Attention` estándar de la familia ViT (`qkv` de
+  ancho 3·C, sin sesgos aprendidos; EfficientFormer o TinyViT se dejan fuera). En Swin y Swin V2
+  la atención de ventana sí construye su softmax (con el sesgo de posición relativa y la máscara
+  del desplazamiento) y se lee tal cual, para las 16 primeras ventanas del batch, por bloque.
+- **Con qué escala:** el gradiente se divide por la escala de pérdida de AMP solo si ese backward
+  pasó por el `GradScaler` del `Trainer` (`Trainer.last_backward_scaled`); los bucles propios de
+  `--trace deep` y del heterogéneo no escalan. La escala se lee al armar el batch, fuera del paso.
+- **Con acumulación de gradientes** se captura el micro-lote siguiente al armado, y su gradiente
+  incluye el factor `1/grad_accum_steps`. Con *pipeline* de varios micro-lotes, cada parte guarda
+  el último micro-lote. `rel_update` solo se calcula en bloques y etapas (donde hay residual).
+- **Robustez:** cualquier error dentro de un *hook* desactiva el monitor con un aviso (los *hooks*
+  se quitan en el siguiente batch); nunca para el entrenamiento.
 - **Coste:** los *hooks* están siempre registrados pero vuelven en seguida salvo en el batch
   capturado; allí guardan reducciones pequeñas en la GPU, y la copia a CPU y la entropía se hacen
   en el *batch hook*, fuera del tiempo medido. No usan números aleatorios ni modifican tensores:

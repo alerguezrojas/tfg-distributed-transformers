@@ -42,12 +42,22 @@ def short(node_id: str) -> str:
     return node_id[len("backbone."):] if node_id.startswith("backbone.") else node_id
 
 
+def _dicts(items: Any) -> list[dict[str, Any]]:
+    """The dict items of a list field of an event (anything else is ignored: events written by
+    another version, or damaged, must not break the page)."""
+    return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+
+
+def _with_id(items: Any) -> list[dict[str, Any]]:
+    return [x for x in _dicts(items) if isinstance(x.get("id"), str) and x["id"]]
+
+
 def drawable_nodes(arch: dict[str, Any]) -> list[dict[str, Any]]:
     """The nodes to draw, in order. Bare parameters (cls token, position embedding) are not
     boxes of their own: they are listed on the first embedding node (``tokens``)."""
-    nodes = [n for n in arch.get("nodes") or [] if isinstance(n, dict) and n.get("id")]
+    nodes = _with_id(arch.get("nodes") if isinstance(arch, dict) else None)
     tokens = [short(n["id"]) for n in nodes if n.get("kind") == "token"]
-    out = [dict(n) for n in nodes if n.get("kind") != "token"]
+    out = [{**n, "parts": _with_id(n.get("parts"))} for n in nodes if n.get("kind") != "token"]
     for n in out:
         if n.get("kind") == "embed":
             n["tokens"] = tokens
@@ -90,21 +100,24 @@ def values(metric: str, act: dict[str, Any] | None, layers_ev: dict[str, Any] | 
     """``id → value`` of ``metric`` for nodes and parts at one sample. ``entropy`` is the mean
     over heads; the weight statistics come from the ``layers`` event (nodes only)."""
     out: dict[str, float] = {}
+    act = act if isinstance(act, dict) else {}
+    layers_ev = layers_ev if isinstance(layers_ev, dict) else {}
     if metric == "entropy":
-        for a in (act or {}).get("attention") or []:
-            ent = [_num(v) for v in a.get("entropy") or []]
+        for a in _with_id(act.get("attention")):
+            raw = a.get("entropy")
+            ent = [_num(v) for v in raw] if isinstance(raw, list) else []
             ent = [v for v in ent if math.isfinite(v)]
-            if a.get("id") and ent:
+            if ent:
                 out[a["id"]] = float(np.mean(ent))
     elif NODE_METRICS.get(metric, ("", ""))[1] == "layers":
-        for g in (layers_ev or {}).get("groups") or []:
+        for g in _dicts(layers_ev.get("groups")):
             v = _num(g.get(metric))
-            if g.get("name") and math.isfinite(v):
+            if isinstance(g.get("name"), str) and math.isfinite(v):
                 out[g["name"]] = v
     else:
-        for m in (act or {}).get("modules") or []:
+        for m in _with_id(act.get("modules")):
             v = _num(m.get(metric))
-            if m.get("id") and math.isfinite(v):
+            if math.isfinite(v):
                 out[m["id"]] = v
     return out
 
@@ -142,8 +155,10 @@ def as_layer_events(activations: Iterable[dict[str, Any]], metric: str,
 
 def entropy_matrix(act: dict[str, Any] | None) -> tuple[list[str], np.ndarray]:
     """Blocks × heads attention entropy at one sample (NaN-padded)."""
-    rows = [(a["id"], [_num(v) for v in a.get("entropy") or []])
-            for a in (act or {}).get("attention") or [] if a.get("id")]
+    act = act if isinstance(act, dict) else {}
+    rows = [(a["id"], [_num(v) for v in a["entropy"]])
+            for a in _with_id(act.get("attention")) if isinstance(a.get("entropy"), list)
+            and a["entropy"]]
     if not rows:
         return [], np.empty((0, 0))
     width = max(len(r) for _, r in rows)

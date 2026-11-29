@@ -93,3 +93,16 @@ def test_diagnose_healthy_sample():
                                                 "update_ratio": 1e-3}]})
     assert [level for level, _ in found] == ["ok", "ok"]
     assert diagnose(None, _act()) == []
+
+
+def test_malformed_events_never_raise():
+    bad_arch = {"nodes": [{"id": 3}, "x", {"id": "backbone.blocks.0", "kind": "block",
+                                            "parts": [{"label": "no id"}, 5]}]}
+    nodes = drawable_nodes(bad_arch)
+    assert [n["id"] for n in nodes] == ["backbone.blocks.0"] and nodes[0]["parts"] == []
+    bad_act = {"modules": ["x", {"id": None}, {"id": "a", "act_rms": "?"}],
+               "attention": [{"id": "a", "entropy": 0.5}, 7, {"id": "b", "entropy": []}]}
+    for metric in ("act_rms", "entropy", "update_ratio"):
+        assert values(metric, bad_act, {"groups": "nope"}) == {}
+    assert entropy_matrix(bad_act)[0] == []
+    assert diagnose(bad_arch, bad_act) == [] or isinstance(diagnose(bad_arch, bad_act), list)

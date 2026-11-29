@@ -29,6 +29,7 @@ HINT = ("The architecture view needs the monitor (`--monitor` or `monitor.enable
 _SCALE = "Viridis"
 _BOX_W, _BOX_H, _PART_H, _GAP = 0.80, 0.34, 0.15, 0.03
 _PER_ROW = 10
+_MAX_DRAWN_PARTS = 12           # parts drawn per node (a deep stage lists more: "+k more")
 _ICON = {"ok": "✅", "info": "ℹ️", "warn": "⚠️"}
 _NO_DATA = "#C9CDD2"
 
@@ -76,7 +77,8 @@ def _diagram(nodes, vals, metric: str, log: bool, title: str) -> go.Figure:
         return _ink_on(fill)
 
     n_rows = max(int(-p[1]) for p in pos) + 1 if pos else 1
-    max_parts = max((len(n.get("parts") or []) for n in nodes), default=0)
+    max_parts = max((min(len(n.get("parts") or []), _MAX_DRAWN_PARTS + 1) for n in nodes),
+                    default=0)
     row_h = _BOX_H + max_parts * (_PART_H + _GAP) + 0.45
     for i, (node, (cx, cy)) in enumerate(zip(nodes, pos)):
         y_top = cy * row_h
@@ -100,7 +102,13 @@ def _diagram(nodes, vals, metric: str, log: bool, title: str) -> go.Figure:
             info.append(f"{title}: {_fmt(v)}")
         hx.append(cx), hy.append(y_top - _BOX_H / 2), htext.append("<br>".join(info))
         hcolor.append(v)
-        for j, part in enumerate(node.get("parts") or []):
+        parts = node.get("parts") or []
+        if len(parts) > _MAX_DRAWN_PARTS:
+            p_top = y_top - _BOX_H - _GAP - _MAX_DRAWN_PARTS * (_PART_H + _GAP)
+            fig.add_annotation(x=cx, y=p_top - _PART_H / 2, showarrow=False,
+                               text=f"+{len(parts) - _MAX_DRAWN_PARTS} more",
+                               font={"size": 8, "color": theme.MUTED})
+        for j, part in enumerate(parts[:_MAX_DRAWN_PARTS]):
             p_top = y_top - _BOX_H - _GAP - j * (_PART_H + _GAP)
             pv = vals.get(part["id"])
             ink = box(cx - _BOX_W / 2 + 0.06, p_top - _PART_H, cx + _BOX_W / 2 - 0.06, p_top, pv)

@@ -46,7 +46,7 @@ from src.training.monitor import core_classifier, layer_group
 _SAMPLES = 2          # images of the armed batch the statistics are taken on
 _QUERIES = 64         # query tokens per head for the attention entropy (ViT)
 _WINDOWS = 16         # windows of the first image for the attention entropy (Swin)
-_MAX_PARTS = 16       # parts listed per node
+_MAX_PARTS = 64       # parts listed per node (a stage keeps all its blocks; the web draws 12)
 _NORM_TYPES = (nn.LayerNorm, nn.GroupNorm, nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
 _CONTAINERS = (nn.Sequential, nn.ModuleList)
 _INDEXED = re.compile(r"\.\d+$")
@@ -169,9 +169,17 @@ def _param(core: nn.Module, name: str):
 
 def _is_vit_attention(m: nn.Module) -> bool:
     """timm's ViT-family attention (``vision_transformer.Attention`` and look-alikes):
-    a ``qkv`` Linear over ``(B, N, C)`` tokens and the scaled dot-product softmax."""
-    return (type(m).__name__ == "Attention" and isinstance(getattr(m, "qkv", None), nn.Linear)
-            and hasattr(m, "num_heads") and hasattr(m, "scale"))
+    a ``qkv`` Linear of width 3·C over ``(B, N, C)`` tokens and the plain scaled dot-product
+    softmax. Other classes also called ``Attention`` (EfficientFormer, TinyViT) have other
+    ``qkv`` widths or add learned attention biases: the recomputed entropy would be wrong,
+    so they are left out."""
+    qkv = getattr(m, "qkv", None)
+    heads = getattr(m, "num_heads", None)
+    return (type(m).__name__ == "Attention" and isinstance(qkv, nn.Linear)
+            and isinstance(heads, int) and heads > 0 and hasattr(m, "scale")
+            and qkv.out_features == 3 * qkv.in_features
+            and qkv.out_features % (3 * heads) == 0
+            and not hasattr(m, "attention_biases"))
 
 
 # ── Attention entropy (pure torch) ────────────────────────────────────────────
@@ -238,7 +246,8 @@ class ArchitectureMonitor(TrainingListener):
         self._capturing = False
         self._pending = False
         self._batch_size = 0
-        self._scale: float = 1.0
+        self._armed_scale: float = 1.0    # AMP loss scale of the next (armed) backward
+        self._disabled = False            # a hook failed: stop capturing, remove the hooks
         self._stats: dict[str, dict] = {}
         self._qk: dict[str, tuple] = {}
         self._probs: dict[str, torch.Tensor] = {}
@@ -249,17 +258,34 @@ class ArchitectureMonitor(TrainingListener):
 
     # ── hooks ────────────────────────────────────────────────────────────────
 
+    def _guarded(self, fn):
+        """A hook that can never stop the training: any error disables the monitor (warned
+        once; the hooks are removed at the next batch hook, outside the forward)."""
+        def safe(*args):
+            if self._disabled:
+                return None
+            try:
+                return fn(*args)
+            except Exception as exc:  # noqa: BLE001
+                self._disabled, self._capturing, self._armed = True, False, False
+                self._warn_once(f"architecture monitor disabled ({exc!r})")
+                return None
+        return safe
+
     def _register(self) -> None:
         core = core_classifier(self._trainer.model)
-        self._handles.append(core.register_forward_pre_hook(self._start))
-        self._handles.append(core.register_forward_hook(self._stop))
+        # Start/stop on the OUTER model (DDP, ModelParallelViT, pipeline): a model-parallel
+        # forward never calls the wrapped classifier's own forward.
+        outer = self._trainer.model
+        self._handles.append(outer.register_forward_pre_hook(self._guarded(self._start)))
+        self._handles.append(outer.register_forward_hook(self._guarded(self._stop)))
         for node in describe(self._trainer.model)["nodes"]:
             if node["kind"] == "token":
                 continue
             module = core.get_submodule(node["id"])
-            self._hook(node["id"], module, node=True)
+            self._hook(node["id"], module, residual=node["kind"] in ("block", "stage"))
             for part in node["parts"]:
-                self._hook(part["id"], core.get_submodule(part["id"]), node=False)
+                self._hook(part["id"], core.get_submodule(part["id"]), residual=False)
             if self._attention:
                 self._attention_hooks(node, module)
 
@@ -272,13 +298,14 @@ class ArchitectureMonitor(TrainingListener):
             full = f"{node['id']}.{sub_name}" if sub_name else node["id"]
             if _is_vit_attention(sub):
                 self._handles.append(sub.qkv.register_forward_hook(
-                    self._qkv_hook(node["id"], sub)))
+                    self._guarded(self._qkv_hook(node["id"], sub))))
                 return                              # one attention per node (a ViT block)
             if _is_window_attention(sub):
                 key = next((p for p in parts if full.startswith(p + ".")), node["id"])
-                self._handles.append(sub.softmax.register_forward_hook(self._softmax_hook(key)))
+                self._handles.append(sub.softmax.register_forward_hook(
+                    self._guarded(self._softmax_hook(key))))
 
-    def _hook(self, key: str, module: nn.Module, node: bool) -> None:
+    def _hook(self, key: str, module: nn.Module, residual: bool) -> None:
         self._ids.append(key)
 
         def hook(_m, inputs, output):
@@ -291,17 +318,19 @@ class ArchitectureMonitor(TrainingListener):
             row = {"act2": s.float().pow(2).mean()}
             self._shapes.setdefault(key, list(out.shape[1:]))
             inp = _first_tensor(inputs)
-            if node and inp is not None and inp.shape == out.shape:
+            # Only blocks and stages: a norm or a stem layer also keeps the shape, but
+            # ‖out − in‖/‖in‖ is a residual update only where there is a residual.
+            if residual and inp is not None and inp.shape == out.shape:
                 d = self._slice(inp.detach()).float()
                 row["upd2"] = (s.float() - d).pow(2).sum()
                 row["in2"] = d.pow(2).sum()
             if out.requires_grad:
                 def grad_hook(g, row=row):
                     row["grad2"] = self._slice(g.detach()).float().pow(2).mean()
-                out.register_hook(grad_hook)
+                out.register_hook(self._guarded(grad_hook))
             self._stats[key] = row
 
-        self._handles.append(module.register_forward_hook(hook))
+        self._handles.append(module.register_forward_hook(self._guarded(hook)))
 
     def _qkv_hook(self, key: str, attn: nn.Module):
         def hook(_m, _inputs, output):
@@ -312,7 +341,8 @@ class ArchitectureMonitor(TrainingListener):
             qkv = output[0].detach().reshape(n, 3, h, c3 // (3 * h)).permute(1, 2, 0, 3)
             q, k = qkv[0], qkv[1]
             with torch.no_grad():
-                q, k = attn.q_norm(q), attn.k_norm(k)
+                q = getattr(attn, "q_norm", nn.Identity())(q)
+                k = getattr(attn, "k_norm", nn.Identity())(k)
             idx = query_subset(n).to(q.device)
             self._qk[key] = (q[:, idx].clone(), k.clone(), float(attn.scale))
         return hook
@@ -320,7 +350,9 @@ class ArchitectureMonitor(TrainingListener):
     def _softmax_hook(self, key: str):
         def hook(_m, _inputs, output):
             if self._capturing and output.dim() == 4:
-                # (windows of the batch, heads, N, N): the first windows of the first image.
+                # (windows of the batch, heads, N, N): the first _WINDOWS windows of the batch
+                # (of the first image in early stages; of several images in the last one,
+                # which has one window per image).
                 self._probs[key] = output[:_WINDOWS].detach().clone()
         return hook
 
@@ -355,19 +387,32 @@ class ArchitectureMonitor(TrainingListener):
             self._remove()
             self._warn_once(f"architecture monitor disabled ({exc!r})")
 
+    def _arm(self) -> None:
+        """Arm the next training batch. The loss scale is read here, outside the measured
+        step: GradScaler only changes it in ``update()``, after the previous step, so this
+        is the scale the armed batch's backward will use."""
+        if not self._handles or self._disabled:
+            return
+        self._armed_scale = self._loss_scale()
+        self._armed = True
+
     def on_epoch_start(self, epoch, epochs):
         self._epoch = epoch
-        self._armed = bool(self._handles)
+        self._arm()
 
     def on_batch(self, epoch: int, batch_idx: int, n_batches: int, metrics: dict) -> None:
+        if self._disabled:
+            self._remove()
+            self._pending = False
+            return
         if self._pending:
             self._pending = False
             try:
                 self._emit(epoch, batch_idx)
             except Exception as exc:  # noqa: BLE001
                 self._warn_once(f"architecture monitor failed ({exc!r})")
-        if self._handles and batch_idx % self._log_every == 0 and batch_idx < n_batches:
-            self._armed = True
+        if batch_idx % self._log_every == 0 and batch_idx < n_batches:
+            self._arm()
 
     def on_fit_end(self, best, epochs_run, early_stopped):
         self._remove()
@@ -391,9 +436,10 @@ class ArchitectureMonitor(TrainingListener):
         if not self._described:
             self._sink.emit("architecture", **describe(self._trainer.model, self._shapes))
             self._described = True
-        # The scale of the backward that just ran; GradScaler.update() only changes it
-        # after an overflow (the step was skipped) or every growth_interval steps.
-        scale = self._loss_scale()
+        # Unscale only when that backward really went through the Trainer's GradScaler: the
+        # loops of --trace deep and of the heterogeneous trainer do not scale the loss.
+        scaled = getattr(self._trainer, "last_backward_scaled", False)
+        scale = self._armed_scale if scaled else 1.0
         modules = []
         for key in self._ids:
             row = self._stats.get(key)
