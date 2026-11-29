@@ -22,6 +22,7 @@ from src.web.architecture_view import (
 )
 from src.web.inspector_data import layer_matrix
 from src.web.tabs.inspector._common import InspectorCtx
+from src.web.ui import theme
 from src.web.ui.charts import _show, epoch_axis
 
 HINT = ("The architecture view needs the monitor (`--monitor` or `monitor.enabled: true`) with "
@@ -36,7 +37,7 @@ _TAG = {"ok": ":green[**OK**]", "info": ":blue[**Note**]", "warn": ":orange[**Wa
 
 def _figure(spec: dict, vals: dict | None, metric: str, log: bool, label: str,
             block: int | None = None) -> None:
-    mode = st.session_state.get("theme_mode", "light")
+    mode = theme.current_mode()
     unit = metric in UNIT_METRICS
     svg = render_svg(spec, vals or None, log=log, label=label, theme=mode, block=block,
                      vmin=0.0 if unit else None, vmax=1.0 if unit else None)
