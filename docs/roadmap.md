@@ -95,7 +95,7 @@ todos los casos; en el TMA 80, 0,529 y 0,385 con cada patólogo frente a un tech
 de 0,658. Falta repetirlo con otras semillas.
 
 **En marcha en VERODE (desde el 29/11, 11:42):** cola `v100_panda36_1536.sh` (sesión `v100q1536`,
-job 13311) con 36 tiles a 1536 px. ConvNeXt-T terminado (QWK de test 0,851 con TTA) y
+job 13311) con 36 tiles a 1536 px. ConvNeXt-T terminado (QWK de test 0,851, 0,854 con TTA) y
 EfficientNet-B0 terminado (QWK de validación 0,840); SwinV2-T empezó a las 16:44 (unas 5 h). La VPN
 se cayó por la tarde: al volver, recoger predicciones y logs, compararlos y repetir la selección del
 conjunto. Estado sin VPN en la rama `verode-estado`.
