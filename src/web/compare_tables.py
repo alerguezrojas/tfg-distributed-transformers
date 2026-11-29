@@ -35,7 +35,7 @@ def _value_at_best(df: pd.DataFrame, column: str, best_col: str) -> float:
     if valid.empty:
         return float("nan")
     v = valid.loc[valid[best_col].idxmax(), column]
-    return float(v) if v == v else float("nan")
+    return float("nan") if pd.isna(v) else float(v)
 
 
 def metric_matrix(series: Sequence[Series], metric: MetricInfo) -> pd.DataFrame:

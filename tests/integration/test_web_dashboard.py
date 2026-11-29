@@ -292,8 +292,10 @@ def test_run_info_label_format():
     )
     label = info.label
     assert label == "27 May 21:02 vit_base"                     # short date and short name
-    assert info.started == "27 May 21:02" and info.short_name() == "vit_base"
-    assert "[" not in label and "_patch16_224" not in label
+    assert info.started == "27 May 21:02"
+    assert info.short_name() == "vit_base"
+    assert "[" not in label
+    assert "_patch16_224" not in label
 
     # Non-default runs get tags: mode, precision (Tensor cores) and deep trace.
     tagged = RunInfo(

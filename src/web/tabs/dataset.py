@@ -38,6 +38,25 @@ def render(ctx: DashboardContext) -> None:
     data_models.render(ctx)          # run-import utility (keeps its own header)
 
 
+def _facts_card(meta, run, classes: list, n_runs: int) -> None:
+    """Sizes, task, metric, loss and providers of the run's dataset."""
+    with st.container(border=True):
+        s1, s2, s3 = st.columns(3)
+        s1.metric("Train", f"{meta.n_train:,}" if meta.n_train else "-")
+        s2.metric("Val", f"{meta.n_val:,}" if meta.n_val else "-")
+        s3.metric("Classes", str(len(classes)) if classes else "-")
+        facts = [f"task: **{meta.task or 'unknown'}**"
+                 + (" (ordered classes)" if meta.ordinal else ""),
+                 f"main metric: **{meta.metric.long_name}**",
+                 f"loss: **{meta.loss_label}**"]
+        st.caption(", ".join(facts))
+        st.caption(f"Sizes of {run.label}. {n_runs} runs of this dataset in `logs/`.")
+        provs = [f"{split}: {'+'.join(getattr(meta, f'providers_{split}'))}"
+                 for split in ("train", "val", "test") if getattr(meta, f"providers_{split}")]
+        if provs:
+            st.caption("Providers: " + ", ".join(provs))
+
+
 def _generic_story(runs, run, dataset: str) -> None:
     """Dataset page for any dataset but BigEarthNet: only what the run's manifest, log and
     inspection files say — nothing is invented."""
@@ -49,22 +68,7 @@ def _generic_story(runs, run, dataset: str) -> None:
     n_runs = sum(1 for r in runs if r.dataset == dataset)
     left, right = st.columns([1, 1.3])
     with left:
-        with st.container(border=True):
-            s1, s2, s3 = st.columns(3)
-            s1.metric("Train", f"{meta.n_train:,}" if meta.n_train else "-")
-            s2.metric("Val", f"{meta.n_val:,}" if meta.n_val else "-")
-            s3.metric("Classes", str(len(classes)) if classes else "-")
-            facts = [f"task: **{meta.task or 'unknown'}**"
-                     + (" (ordered classes)" if meta.ordinal else ""),
-                     f"main metric: **{meta.metric.long_name}**",
-                     f"loss: **{meta.loss_label}**"]
-            st.caption(", ".join(facts))
-            st.caption(f"Sizes of {run.label}. {n_runs} runs of this dataset in `logs/`.")
-            provs = [f"{split}: {'+'.join(getattr(meta, f'providers_{split}'))}"
-                     for split in ("train", "val", "test")
-                     if getattr(meta, f"providers_{split}")]
-            if provs:
-                st.caption("Providers: " + ", ".join(provs))
+        _facts_card(meta, run, classes, n_runs)
     with right:
         if dataset_panels.has_class_mix(run):
             with st.container(border=True):

@@ -83,10 +83,12 @@ def test_summary_frame_puts_the_metric_first_and_shows_mean_std_for_seed_groups(
     assert list(frame.columns)[:8] == ["Run", "Status", "Started", "Env", "Dataset", "Best val QWK",
                                        "Best epoch", "Final QWK"]
     row = frame.iloc[0]
-    assert row["Best val QWK"] == "0.750 ± 0.071" and row["Seeds"] == "42, 43"
+    assert row["Best val QWK"] == "0.750 ± 0.071"
+    assert row["Seeds"] == "42, 43"
     assert row["Best epoch"] == "2.0 ± 0.0" and row["Loss"] == "ce"
     single = frame.iloc[1]
-    assert single["Best val QWK"] == "0.500" and single["Best epoch"] == "2"
+    assert single["Best val QWK"] == "0.500"
+    assert single["Best epoch"] == "2"
     assert single["Loss"] == "ce_emd"
     # every column is text: one dtype for Arrow
     assert all(frame[c].map(type).nunique() == 1 for c in frame.columns)

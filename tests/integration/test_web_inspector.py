@@ -218,7 +218,8 @@ def test_alerts_banner_and_view(web_root):
 def test_alerts_view_without_alerts(web_root):
     make_inspector_run(web_root)
     at = _open("Alerts")
-    assert not at.exception and any("No alerts" in s.value for s in at.caption)
+    assert not at.exception
+    assert any("No alerts" in s.value for s in at.caption)
     assert not at.error
 
 

@@ -194,7 +194,8 @@ def test_identical_labels_get_their_seconds(tmp_path):
     for ts in ("17102026_100001", "17102026_100045"):         # same minute
         (d / f"train_{ts}.log").write_text("x\n")
     a, b = discover_runs(tmp_path)
-    assert a.label != b.label and a.label.split()[2].count(":") == 2
+    assert a.label != b.label
+    assert a.label.split()[2].count(":") == 2
 
 
 def test_fmt_span_switches_from_seconds_to_minutes():

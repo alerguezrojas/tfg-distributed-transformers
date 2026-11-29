@@ -44,7 +44,7 @@ _MAX_MARKED_POINTS = 30
 def epoch_axis(epochs) -> dict:
     """Layout of an integer epoch axis: one tick per epoch (a step when there are many) and half
     a unit of padding, so a curve of one or two points is not stuck to the frame."""
-    vals = sorted({int(round(e)) for e in epochs if e is not None and e == e})
+    vals = sorted({int(round(e)) for e in epochs if not pd.isna(e)})
     if not vals:
         return {}
     step = max(1, math.ceil(len(vals) / 12))
@@ -55,7 +55,7 @@ def epoch_axis(epochs) -> dict:
 def bounded_range(values, lo_bound: float = 0.0, hi_bound: float = 1.0) -> list[float] | None:
     """Y range for a metric bounded in [lo_bound, hi_bound]: the data span plus a margin,
     never beyond the bounds and without forcing zero when that would flatten the curve."""
-    vals = [float(v) for v in values if v is not None and v == v]
+    vals = [float(v) for v in values if not pd.isna(v)]
     if not vals:
         return None
     lo, hi = min(vals), max(vals)
@@ -75,37 +75,63 @@ def _trace_values(fig: go.Figure, axis: str) -> list[float]:
     return out
 
 
+def _axis_title(axis) -> str:
+    return (axis.title.text or "") if axis.title else ""
+
+
+def _style_scatter(tr) -> None:
+    """Split colour by name and markers on short line series (not on bands or helpers)."""
+    color = theme.split_color(tr.name or "")
+    if color:
+        tr.update(line={"color": color})
+    mode = tr.mode or "lines"
+    n = len(tr.x) if tr.x is not None else 0
+    helper = tr.hoverinfo == "skip" or tr.showlegend is False
+    if "lines" in mode and "markers" not in mode and 0 < n <= _MAX_MARKED_POINTS and not helper:
+        tr.update(mode=mode + "+markers")
+
+
+def _style_traces(fig: go.Figure) -> None:
+    for tr in fig.data:
+        color = theme.split_color(tr.name or "") if tr.type == "bar" else None
+        if tr.type == "scatter":
+            _style_scatter(tr)
+        elif color:
+            tr.update(marker={"color": color})
+
+
+def _style_epoch_axis(fig: go.Figure) -> None:
+    """Integer ticks when the x axis is the epoch."""
+    if _axis_title(fig.layout.xaxis).strip().lower() not in ("epoch", "epochs"):
+        return
+    if fig.layout.xaxis.type == "log":
+        return
+    xs = _trace_values(fig, "x")
+    if xs and all(x.is_integer() for x in xs):
+        fig.update_xaxes(**epoch_axis(xs))
+
+
+def _style_bounded_axis(fig: go.Figure) -> None:
+    """Range of a [0, 1] metric (or [-1, 1] when it goes negative), capped at the bounds."""
+    title = _axis_title(fig.layout.yaxis)
+    if not (title and _BOUNDED_TITLE.search(title)) or fig.layout.yaxis.range is not None:
+        return
+    if any(tr.type != "scatter" for tr in fig.data):        # bars must start at zero
+        return
+    ys = _trace_values(fig, "y")
+    if not ys or min(ys) < -1.0 or max(ys) > 1.0:
+        return
+    rng = bounded_range(ys, lo_bound=-1.0 if min(ys) < 0 else 0.0)
+    if rng:
+        fig.update_yaxes(range=rng)
+
+
 def style_figure(fig: go.Figure) -> go.Figure:
     """Rules shared by every chart: split colours by trace name, integer epoch axis, bounded
     metrics capped at 1 and markers on short line series."""
-    for tr in fig.data:
-        if tr.type == "scatter":
-            color = theme.split_color(tr.name or "")
-            if color:
-                tr.update(line={"color": color})
-            mode = tr.mode or "lines"
-            n = len(tr.x) if tr.x is not None else 0
-            skip = tr.hoverinfo == "skip" or tr.showlegend is False
-            if "lines" in mode and "markers" not in mode and 0 < n <= _MAX_MARKED_POINTS and not skip:
-                tr.update(mode=mode + "+markers")
-        elif tr.type == "bar" and tr.name:
-            color = theme.split_color(tr.name)
-            if color:
-                tr.update(marker={"color": color})
-    xtitle = (fig.layout.xaxis.title.text or "") if fig.layout.xaxis.title else ""
-    if xtitle.strip().lower() in ("epoch", "epochs") and fig.layout.xaxis.type != "log":
-        xs = _trace_values(fig, "x")
-        if xs and all(float(x).is_integer() for x in xs):
-            fig.update_xaxes(**epoch_axis(xs))
-    ytitle = (fig.layout.yaxis.title.text or "") if fig.layout.yaxis.title else ""
-    if (ytitle and _BOUNDED_TITLE.search(ytitle) and fig.layout.yaxis.range is None
-            and all(tr.type == "scatter" for tr in fig.data)):
-        ys = _trace_values(fig, "y")
-        if ys and min(ys) >= -1.0 and max(ys) <= 1.0:
-            lo_bound = -1.0 if min(ys) < 0 else 0.0
-            rng = bounded_range(ys, lo_bound=lo_bound)
-            if rng:
-                fig.update_yaxes(range=rng)
+    _style_traces(fig)
+    _style_epoch_axis(fig)
+    _style_bounded_axis(fig)
     return fig
 
 

@@ -11,6 +11,8 @@ from src.web.dataset_stats import (
 
 _BEST = "Best val"
 _CURVE = "Val curve"
+_BEST_EPOCH = "Best epoch"
+_EVAL_ENERGY = "Eval energy (Wh)"
 _NO_VALUE = "-"
 
 from src.web.ui.charts import (
@@ -340,7 +342,7 @@ def _run_highlight(df: pd.DataFrame, run) -> None:
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Epochs", len(df))
     m2.metric(f"Best val {metric.name}", f"{best:.3f}" if not pd.isna(best) else _NO_VALUE)
-    m3.metric("Best epoch", int(best_ep) if best_ep is not None else _NO_VALUE)
+    m3.metric(_BEST_EPOCH, int(best_ep) if best_ep is not None else _NO_VALUE)
     m4.metric("Duration", dur)
     if thr is not None and metric.key == "f1":
         st.caption(f"F1 at the optimal threshold: {thr:.3f}")
@@ -406,9 +408,9 @@ def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
                 _CURVE: curve_by_label.get(r.label, []),
                 _BEST: round(best, 4),
                 "Epochs": len(df_r),
-                "Best epoch": int(best_ep) if best_ep is not None else None,
+                _BEST_EPOCH: int(best_ep) if best_ep is not None else None,
                 "Duration": _dur_str(dur_s) if not pd.isna(dur_s) else _NO_VALUE,
-                "Eval energy (Wh)": round(energy_wh) if energy_wh else None,
+                _EVAL_ENERGY: round(energy_wh) if energy_wh else None,
             })
             labels.append(r.label)
         except Exception:
@@ -437,8 +439,8 @@ def _all_runs_table(runs, curve_by_label: dict[str, list[float]]) -> None:
                 _CURVE, y_min=0.0, y_max=1.0, width="small"),
             _BEST: st.column_config.NumberColumn(_BEST, format="%.3f", width="small"),
             "Epochs": st.column_config.NumberColumn("Epochs", format="%d", width="small"),
-            "Best epoch": st.column_config.NumberColumn("Best epoch", format="%d", width="small"),
-            "Eval energy (Wh)": st.column_config.NumberColumn("Eval energy (Wh)", format="%d"),
+            _BEST_EPOCH: st.column_config.NumberColumn(_BEST_EPOCH, format="%d", width="small"),
+            _EVAL_ENERGY: st.column_config.NumberColumn(_EVAL_ENERGY, format="%d"),
         },
     )
     # Clicking a row makes that run active across the whole dashboard. We act

@@ -14,6 +14,7 @@ from src.web.ui.helpers import (_get_benchmark_csvs)
 from src.web.tabs.comparison._common import (_has, _prec)
 
 
+_MEAN_EPOCH_COL = "Mean epoch (min)"
 def _predicted_2gpu_speedup(env: str, model: str) -> float | None:
     """The benchmark's predicted 2-GPU speedup for this env/model, if any."""
     for p in _get_benchmark_csvs():
@@ -87,7 +88,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
             notes.append("deep trace, about 20% overhead")
         rows.append({
             "Run": lbl, "Strategy": r.mode, "Precision": _prec(r),
-            "Mean epoch (min)": round(t / 60, 2),
+            _MEAN_EPOCH_COL: round(t / 60, 2),
             "Speedup": "baseline" if lbl == base_lbl else f"{sp:.2f}x",
             "Notes": ", ".join(notes) if lbl != base_lbl and notes else "",
         })
@@ -97,7 +98,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
 
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, column_config={
         "Run": st.column_config.TextColumn("Run", width="large", pinned=True),
-        "Mean epoch (min)": st.column_config.NumberColumn("Mean epoch (min)", format="%.2f"),
+        _MEAN_EPOCH_COL: st.column_config.NumberColumn(_MEAN_EPOCH_COL, format="%.2f"),
         "Notes": st.column_config.TextColumn("Notes", width="large"),
     })
 

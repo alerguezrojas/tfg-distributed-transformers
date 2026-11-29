@@ -20,6 +20,7 @@ from src.web.ui import theme
 from src.web.ui.charts import COLORS, _show, _base_layout, _dl_csv
 
 
+_COST_COL = "Cost ($)"
 _OTHER_MODEL = "Other timm model"
 
 
@@ -281,10 +282,10 @@ def _analytic_predictor() -> None:
     if rows:
         st.markdown(f"##### Cloud cost for {total_h:.1f} GPU-hours")
         cdf = pd.DataFrame([{"Provider": r["provider"], "GPU": r["gpu"],
-                             "$/h": r["usd_per_hour"], "Cost ($)": r["cost_usd"]} for r in rows])
+                             "$/h": r["usd_per_hour"], _COST_COL: r["cost_usd"]} for r in rows])
         st.dataframe(cdf, hide_index=True, width="stretch", column_config={
             "$/h": st.column_config.NumberColumn("Price ($/h)", format="%.2f"),
-            "Cost ($)": st.column_config.NumberColumn("Cost ($)", format="%.2f")})
+            _COST_COL: st.column_config.NumberColumn(_COST_COL, format="%.2f")})
         _dl_csv(cdf, "predicted_cost.csv", "Download cost table")
 
     # ── Assumptions ──────────────────────────────────────────────────────────────
