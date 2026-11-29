@@ -97,8 +97,19 @@ de 0,658. Falta repetirlo con otras semillas.
 **En marcha en VERODE (desde el 29/11, 11:42):** cola `v100_panda36_1536.sh` (sesión `v100q1536`,
 job 13311) con 36 tiles a 1536 px. ConvNeXt-T terminado (QWK de test 0,851, 0,854 con TTA) y
 EfficientNet-B0 terminado (QWK de validación 0,840); SwinV2-T empezó a las 16:44 (unas 5 h). La VPN
-se cayó por la tarde: al volver, recoger predicciones y logs, compararlos y repetir la selección del
-conjunto. Estado sin VPN en la rama `verode-estado`.
+se cayó por la tarde y se recuperó a las 21:10 (SwinV2-T en la época 13, QWK de validación 0,857;
+fin hacia las 22:30). Al terminar: recoger predicciones y logs, compararlos y repetir la selección
+del conjunto. Estado sin VPN en la rama `verode-estado`.
+
+**Cola de diagramas en VERODE (programada el 29/11 a las 21:20, arranca al acabar la de 1536 px;
+unas 4 h):** `~/paravit_runs/queue_diag.sh` (lanzador en la sesión `tmux` `v100diag_lanza`, job
+`v100diag`), con código del worktree `~/paravit_diag` (develop 4f8f5eb). Una red de cada familia
+con `--monitor` (ViT-B, Swin-T, SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0; PANDA 16 tiles
+a 512 px, semilla 42, AMP) y su evaluación de test, para ver la figura formal en vivo en la web.
+Salida en `~/paravit_runs/diag/` y `~/paravit_diag/logs/verode/`; el vigilante `vigia_diag.sh`
+(sesión `v100vigiadiag`) publica el progreso en `verode-estado` cuando termina el de 1536 px. Al
+acabar: traer los `events_*.jsonl`, los `inspect_*` y los logs a la máquina local (los dos primeros
+no se commitean).
 
 **Siguiente:** resultados de 1536 px; validación externa de las semillas 43 y 44; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
