@@ -9,7 +9,8 @@ ordered classes (``ordinal=True``: the ISUP grade), so the QWK metric is compute
 Config keys: ``data.root`` (folder with ``train.csv``; required) and optional
 ``data.mosaics`` (default ``<root>/mosaics_l1_16x256``; a relative path is taken under
 ``data.root``, e.g. ``mosaics_l1_36x256``), ``data.splits`` (default
-``<root>/splits.csv``) and ``data.image_size`` (default 512: the mosaic is resized
+``<root>/splits.csv``; a relative path is taken under ``data.root``, like ``data.mosaics``)
+and ``data.image_size`` (default 512: the mosaic is resized
 inside the Dataset, since the transform factory only receives the split),
 ``data.color_jitter`` (float >= 0, default 0 = off: train-only brightness/contrast/
 saturation jitter of that strength, hue = s/4, to cope with the H&E stain varying between
@@ -186,10 +187,18 @@ def mosaic_dir(root: str | Path, mosaics: str | Path | None = None) -> Path:
 
 def _read_meta(root: Path, splits: str | Path | None) -> pd.DataFrame:
     """``train.csv`` joined with the split of each biopsy."""
-    splits_path = Path(splits).expanduser() if splits else root / "splits.csv"
-    if not splits_path.is_absolute():       # a bare name ("splits_tma80.csv") lives under root
-        splits_path = root / splits_path
-    return pd.read_csv(root / "train.csv").merge(pd.read_csv(splits_path), on="image_id")
+    return pd.read_csv(root / "train.csv").merge(pd.read_csv(splits_path(root, splits)),
+                                                 on="image_id")
+
+
+def splits_path(root: str | Path, splits: str | Path | None = None) -> Path:
+    """The splits CSV: ``data.splits`` if absolute, under ``root`` if relative (a bare name such
+    as ``splits_tma80.csv``, like ``data.mosaics``), ``<root>/splits.csv`` by default."""
+    root = Path(root).expanduser()
+    if not splits:
+        return root / "splits.csv"
+    path = Path(splits).expanduser()
+    return path if path.is_absolute() else root / path
 
 
 def _grades(meta: pd.DataFrame, column: str = GRADE_COLUMN) -> np.ndarray:

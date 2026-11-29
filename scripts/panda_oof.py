@@ -31,13 +31,13 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.data.panda import splits_path  # noqa: E402
 from src.data.label_noise import cleaned_splits, fold_splits, oof_scores  # noqa: E402
 
 
 def _paths(cfg: dict) -> tuple[Path, Path]:
     root = Path(cfg["data"]["root"]).expanduser()
-    splits = Path(cfg["data"].get("splits") or root / "splits.csv").expanduser()
-    return root / "train.csv", splits
+    return root / "train.csv", splits_path(root, cfg["data"].get("splits"))
 
 
 def _write_config(base: dict, splits: Path, path: Path) -> None:
@@ -49,7 +49,7 @@ def _write_config(base: dict, splits: Path, path: Path) -> None:
 def cmd_folds(args) -> None:
     base = yaml.safe_load(Path(args.config).read_text())
     labels_csv, splits_csv = _paths(base)
-    out = Path(args.out)
+    out = Path(args.out).expanduser().resolve()    # absolute: the configs point to these CSVs
     out.mkdir(parents=True, exist_ok=True)
     folds = fold_splits(pd.read_csv(splits_csv), pd.read_csv(labels_csv), args.n_folds, args.seed)
     for k, table in enumerate(folds):
@@ -89,7 +89,7 @@ def collect_oof(out: Path, n_folds: int, labels: pd.DataFrame) -> pd.DataFrame:
 
 
 def cmd_clean(args) -> None:
-    out = Path(args.out)
+    out = Path(args.out).expanduser().resolve()
     base = yaml.safe_load((out / "base_config.yaml").read_text())
     labels_csv, splits_csv = _paths(base)
     oof = collect_oof(out, args.n_folds, pd.read_csv(labels_csv))

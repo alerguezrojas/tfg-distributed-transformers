@@ -20,7 +20,7 @@ from PIL import Image
 # real TIFFs, docs/research/panda.md); level 1 is 4x reduced → mean ~0.47 * 4.
 PANDA_UM_PER_PX = 1.88
 # NanoZoomer-XR (Arvaniti) and Ventana iScan Coreo (SICAPv2) at 40x: 0.23 µm/px (Arvaniti et al.
-# 2018 for the first; the second is the manufacturer's spec, the SICAPv2 paper gives no pixel size).
+# 2018 for the first; for the second, paper not checked: manufacturer's spec, unverified).
 NATIVE_40X_UM_PER_PX = 0.23
 ARVANITI_UM_PER_PX = NATIVE_40X_UM_PER_PX
 # SICAPv2 patches are "at 10X": 4x reduction of the 40x scan.
@@ -74,7 +74,8 @@ def gleason_label(primary: int, secondary: int) -> str:
 MASK_BENIGN, MASK_BACKGROUND = 0, 4
 MASK_PATTERN = {1: 3, 2: 4, 3: 5}       # mask value → Gleason pattern
 MIN_CANCER_FRACTION = 0.01   # a spot is cancer if ≥ 1 % of its tissue pixels are GP3-5 (our choice)
-MIN_PATTERN_FRACTION = 0.05  # a pattern counts if ≥ 5 % of the cancer area (ISUP 2014 convention)
+MIN_PATTERN_FRACTION = 0.05  # a pattern counts as secondary if ≥ 5 % of the cancer area. Our own choice,
+                             # inspired by the ISUP 2014 5 % rule but NOT the biopsy rule (docs/datasets/arvaniti.md)
 
 
 def mask_to_gleason(mask: np.ndarray) -> tuple[int, int] | None:

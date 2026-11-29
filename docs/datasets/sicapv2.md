@@ -93,5 +93,8 @@ mosaics_16x256 --set data.image_size=512 --set model.img_size=512`). Los 155 por
 |---|---|---|---|---|---|
 | **0,862** | 0,574 | 0,856 | 0,999 | 0,938 | 0,928 |
 
+Predicciones (fuera del repo, en el SSD local):
+`/media/alejandro/SSD/paravit-checkpoints/external/sicapv2/swin_t16_blank_all.npz`.
+
 Una sola semilla y un solo modelo: es una primera comprobación del *pipeline*, no una cifra para
 publicar. Los grados intermedios (2-4) son los peor clasificados (F1 0,16-0,32).

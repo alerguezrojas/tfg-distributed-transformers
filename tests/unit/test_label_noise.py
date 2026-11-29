@@ -185,3 +185,24 @@ def test_script_detects_swapped_centres(tmp_path):
                  targets=np.eye(6)[meta["isup_grade"]], group__data_provider=flipped)
     with pytest.raises(ValueError, match="centres"):
         mod.main(["clean", "--out", str(out), "--n-folds", "2"])
+
+
+def test_script_relative_out_gives_loadable_configs(tmp_path, monkeypatch):
+    """With a relative ``--out`` the written configs must point to CSVs the reader can find
+    (a relative ``data.splits`` is taken under ``data.root``, so the paths are made absolute)."""
+    from src.data import panda
+    splits, labels = _toy(n=60)
+    root = tmp_path / "panda"
+    root.mkdir()
+    splits.to_csv(root / "splits.csv", index=False)
+    labels.to_csv(root / "train.csv", index=False)
+    base = tmp_path / "base.yaml"
+    base.write_text(yaml.safe_dump({"data": {"name": "panda", "root": str(root)}}))
+    monkeypatch.chdir(tmp_path)
+    _script().main(["folds", "--config", str(base), "--out", "oof", "--n-folds", "3"])
+    cfg = yaml.safe_load((tmp_path / "oof" / "train_fold0.yaml").read_text())
+    assert Path(cfg["data"]["splits"]).is_absolute()
+    meta = panda._read_meta(root, cfg["data"]["splits"])
+    assert set(meta["split"]) >= {"train", "val"}
+    assert panda.splits_path(root, "x.csv") == root / "x.csv"
+    assert panda.splits_path(root) == root / "splits.csv"

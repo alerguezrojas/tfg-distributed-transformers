@@ -14,9 +14,11 @@ de patrón de Gleason a nivel de píxel. No se entrena con él: valida los model
 
 ## Formato original
 
-12 carpetas `ZT<tma>_<n>_<A|B|C>/` con 886 JPG de **3100 × 3100 px**, `Gleason_masks_train/` (645
-máscaras de los TMA 76, 111, 199 y 204), `Gleason_masks_test_pathologist1/` y `..._pathologist2/`
-(247 y 245 máscaras del TMA 80, anotadas por dos uropatólogos). Descarga: `download.sh` junto a los
+12 carpetas `ZT<tma>_<n>_<A|B|C>/` con 886 JPG de **3100 × 3100 px**, `Gleason_masks_train/` (641
+máscaras PNG de los TMA 76, 111, 199 y 204), `Gleason_masks_test_pathologist1/` y `..._pathologist2/`
+(245 máscaras cada una, del TMA 80, anotadas por dos uropatólogos). Los tar traen además ficheros
+`._mask_*` de macOS (4 + 2 + 2) que no son máscaras; el script lee cada máscara por el nombre exacto
+del cilindro, así que nunca los toca. Descarga: `download.sh` junto a los
 datos (15 ficheros, 2,6 GB). Las 886 imágenes tienen máscara. El artículo usa los TMA 111, 199 y 204
 para entrenar, el 76 para validar y el 80 (245 pacientes) para test.
 
@@ -51,8 +53,13 @@ modelos de 16 tiles (`mosaics_16x256/`). 886 mosaicos en 1 min.
 - Cáncer si GP3+GP4+GP5 ≥ 1 % del área de tejido (índices ≠ 4); si no, benigno (ISUP 0). Umbral
   nuestro, sin referencia: evita que unos píxeles sueltos conviertan un benigno en 3+3.
 - Patrón primario = el de más área (a igualdad, el mayor); secundario = el siguiente si tiene ≥ 5 %
-  del área de cáncer (convención ISUP 2014: un patrón menor del 5 % no se informa) y, si no, el
-  primario otra vez (3+3, 4+4). El terciario se ignora.
+  del área de cáncer y, si no, el primario otra vez (3+3, 4+4). El terciario se ignora. Es una
+  **elección nuestra, inspirada en la regla del 5 % del ISUP 2014 pero distinta de la regla de
+  biopsia** (que cuenta cualquier cantidad de un patrón *más alto* como secundario y, con tres
+  patrones, toma el primario y el más alto; el 5 % solo se aplica al patrón más bajo). Con esa
+  regla de biopsia cambiaría el ISUP de 10 de los 886 cilindros (1 con tres patrones), medido con
+  las etiquetas del patólogo 1 (una cifra aproximada: mi implementación de la regla puede diferir
+  de otras en los casos límite).
 - ISUP con la tabla estándar (`gleason_to_isup`): benigno = 0; ≤ 6 = 1; 3+4 = 2; 4+3 = 3; suma 8 = 4;
   ≥ 9 = 5. El artículo da un Gleason 6-10 por cilindro como suma de los dos patrones dominantes,
   pero no sus umbrales; los nuestros pueden diferir.
@@ -92,7 +99,8 @@ uv run python scripts/eval.py --checkpoint <run de PANDA>/best.pt --config confi
 - El Gleason por cilindro sale de nuestras reglas sobre las máscaras; no hay ISUP oficial.
 - Un solo centro (Zúrich) y varios cilindros por paciente.
 - `data_provider` (TMA y bloque) permite ver la variación entre TMA con la vista *Subgroups*.
-- Los patólogos discrepan: el techo de QWK entre ellos es ~0,7.
+- Los patólogos discrepan: el QWK entre ellos es 0,658 con nuestras reglas (ISUP) y 0,71 en el artículo (Gleason de 6
+categorías; ver "Techo de referencia").
 
 ## Resultados propios (29/11/2026)
 
@@ -146,3 +154,8 @@ El relleno mejora QWK y exactitud en los tres casos (el AUC de cáncer, en el TM
 de la caída era el formato del mosaico; aun así, sigue lejos del techo de 0,66. Una semilla, un
 modelo y 245 cilindros en el TMA 80: no se ha medido la significación. Copiar tiles no añade
 información (repite tejido del mismo cilindro).
+
+Predicciones de todas estas evaluaciones (fuera del repo, en el SSD local):
+`/media/alejandro/SSD/paravit-checkpoints/external/arvaniti_tma/swin_t16_{blank,repeat}_{all_p1,tma80_p1,tma80_p2}.npz`
+(Swin-T `23112026_153627`, TTA × 8; se repitieron para guardarlas y son las que dan las cifras de
+arriba).
