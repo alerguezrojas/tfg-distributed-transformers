@@ -9,7 +9,8 @@ ordered classes (``ordinal=True``: the ISUP grade), so the QWK metric is compute
 Config keys: ``data.root`` (folder with ``train.csv``; required) and optional
 ``data.mosaics`` (default ``<root>/mosaics_l1_16x256``; a relative path is taken under
 ``data.root``, e.g. ``mosaics_l1_36x256``), ``data.splits`` (default
-``<root>/splits.csv``) and ``data.image_size`` (default 512: the mosaic is resized
+``<root>/splits.csv``; a relative path is taken under ``data.root``, like ``data.mosaics``)
+and ``data.image_size`` (default 512: the mosaic is resized
 inside the Dataset, since the transform factory only receives the split),
 ``data.color_jitter`` (float >= 0, default 0 = off: train-only brightness/contrast/
 saturation jitter of that strength, hue = s/4, to cope with the H&E stain varying between
@@ -52,6 +53,7 @@ DEFAULT_MOSAIC_DIR = "mosaics_l1_16x256"
 MOSAIC_EXT = ".jpg"
 DEFAULT_IMAGE_SIZE = 512
 PROVIDERS = ("karolinska", "radboud")
+GRADE_COLUMN = "isup_grade"
 #: Gleason patterns an auxiliary head tells apart: 0 = no cancer, then patterns 3, 4, 5.
 GLEASON_PATTERNS = (0, 3, 4, 5)
 #: Classes of the primary and the secondary pattern heads (``data.aux_gleason``).
@@ -124,7 +126,7 @@ class PandaDataset(Dataset):
                  image_size: int = DEFAULT_IMAGE_SIZE, mosaics: str | Path | None = None,
                  splits: str | Path | None = None,
                  providers: list[str] | tuple[str, ...] | None = None,
-                 aux_gleason: bool = False):
+                 grade_column: str = GRADE_COLUMN, aux_gleason: bool = False):
         if split not in SPLITS:
             raise ValueError(f"split must be one of {SPLITS}, got {split!r}")
         root = Path(root).expanduser()
@@ -143,7 +145,7 @@ class PandaDataset(Dataset):
         self.image_ids: list[str] = meta["image_id"].tolist()
         #: Centre of each sample ('karolinska' | 'radboud'), aligned with the samples.
         self.data_provider: list[str] = meta["data_provider"].tolist()
-        grades = torch.as_tensor(meta["isup_grade"].to_numpy().copy(), dtype=torch.long)
+        grades = torch.as_tensor(_grades(meta, grade_column), dtype=torch.long)
         self.targets = torch.nn.functional.one_hot(grades, len(CLASSES)).float()
         self.aux_targets: torch.Tensor | None = None
         if aux_gleason:
@@ -225,8 +227,28 @@ def mosaic_dir(root: str | Path, mosaics: str | Path | None = None) -> Path:
 
 def _read_meta(root: Path, splits: str | Path | None) -> pd.DataFrame:
     """``train.csv`` joined with the split of each biopsy."""
-    splits_path = Path(splits).expanduser() if splits else root / "splits.csv"
-    return pd.read_csv(root / "train.csv").merge(pd.read_csv(splits_path), on="image_id")
+    return pd.read_csv(root / "train.csv").merge(pd.read_csv(splits_path(root, splits)),
+                                                 on="image_id")
+
+
+def splits_path(root: str | Path, splits: str | Path | None = None) -> Path:
+    """The splits CSV: ``data.splits`` if absolute, under ``root`` if relative (a bare name such
+    as ``splits_tma80.csv``, like ``data.mosaics``), ``<root>/splits.csv`` by default."""
+    root = Path(root).expanduser()
+    if not splits:
+        return root / "splits.csv"
+    path = Path(splits).expanduser()
+    return path if path.is_absolute() else root / path
+
+
+def _grades(meta: pd.DataFrame, column: str = GRADE_COLUMN) -> np.ndarray:
+    """ISUP grades of ``meta`` as ints. ``column`` may be an alternative annotator
+    (external sets with two pathologists); an empty cell falls back to ``isup_grade``."""
+    if column not in meta.columns:
+        raise ValueError(f"data.grade_column {column!r} is not a column of the labels CSV "
+                         f"(have {list(meta.columns)})")
+    grades = meta[column].fillna(meta[GRADE_COLUMN]) if column != GRADE_COLUMN else meta[column]
+    return grades.to_numpy().astype(int)
 
 
 def _color_jitter(data_cfg: dict) -> float:
@@ -280,6 +302,7 @@ def _build(data_cfg: dict, split: str, transform) -> PandaDataset:
                         image_size=int(data_cfg.get("image_size", DEFAULT_IMAGE_SIZE)),
                         mosaics=data_cfg.get("mosaics"), splits=data_cfg.get("splits"),
                         providers=_providers(data_cfg, split),
+                        grade_column=data_cfg.get("grade_column", GRADE_COLUMN),
                         aux_gleason=_aux_gleason(data_cfg))
 
 
@@ -290,7 +313,7 @@ def class_counts(data_cfg: dict, split: str = "train") -> tuple[torch.Tensor, in
     providers = _providers(data_cfg, split)
     if providers is not None:
         meta = meta[meta["data_provider"].isin(providers)]
-    grades = meta["isup_grade"].to_numpy()
+    grades = _grades(meta, data_cfg.get("grade_column", GRADE_COLUMN))
     counts = np.bincount(grades, minlength=len(CLASSES))
     return torch.as_tensor(counts, dtype=torch.float32), int(len(grades))
 
@@ -309,3 +332,19 @@ PANDA = register_dataset(DatasetSpec(
     image_reader=_image_reader,
     aux_heads=_aux_heads,
 ))
+
+
+def external_spec(name: str, description: str, default_mosaics: str) -> DatasetSpec:
+    """Ficha de un conjunto externo con el formato de PANDA (``train.csv`` + ``splits.csv`` +
+    mosaicos): misma tarea ordinal de 6 clases ISUP, mismo lector y normalización; solo cambian
+    el nombre y la carpeta de mosaicos por defecto. Se usa para validar un modelo entrenado en
+    PANDA en otro dataset (``scripts/eval.py``); ``data.grade_column`` elige el anotador."""
+    def build(data_cfg: dict, split: str, transform) -> PandaDataset:
+        cfg = {"mosaics": default_mosaics, **data_cfg}
+        return _build(cfg, split, transform)
+
+    return register_dataset(DatasetSpec(
+        name=name, description=description, classes=CLASSES, task="multiclass",
+        in_channels=3, required_keys=("root",), build=build, transforms=get_transforms,
+        class_counts=class_counts, ordinal=True, image_reader=_image_reader,
+        aux_heads=_aux_heads))

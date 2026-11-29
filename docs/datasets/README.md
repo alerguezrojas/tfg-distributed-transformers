@@ -13,6 +13,12 @@ anteriores siguen funcionando sin cambios.
 | `medmnist_path` | multiclase | 9 | 3 | [medmnist.md](medmnist.md) |
 | `medmnist_chest` | multi-etiqueta | 14 | 1 | [medmnist.md](medmnist.md) |
 | `panda` | multiclase | 6 | 3 | [panda.md](panda.md) |
+| `sicapv2` (solo evaluación) | multiclase | 6 | 3 | [sicapv2.md](sicapv2.md) |
+| `arvaniti_tma` (solo evaluación) | multiclase | 6 | 3 | [arvaniti.md](arvaniti.md) |
+
+`sicapv2` y `arvaniti_tma` son conjuntos de **validación externa** de los modelos de PANDA:
+reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con una partición solo
+`test` y mosaicos a la escala física de PANDA; no se entrenan.
 
 ## Qué decide la ficha y qué decide la tarea
 

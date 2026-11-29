@@ -75,13 +75,15 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 - **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
   dos con licencia abierta (`/media/alejandro/SSD/datasets/{sicapv2,arvaniti_tma}`).
 
+**Validación externa (29/11/2026, PR a `develop`):** SICAPv2 y Arvaniti preparados en el SSD
+(`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347);
+falta repetirlo con los modelos de 36 tiles y varias semillas.
+
 **En marcha en VERODE (desde el 29/11, 11:42; unas 10 h):** cola `v100_panda36_1536.sh` (sesión
 `v100q1536`, job 13311): ConvNeXt-T, EfficientNet-B0 y SwinV2-T con 36 tiles a 1536 px. Estado sin
 VPN en la rama `verode-estado`.
 
-**Siguiente:** resultados de 1536 px; entrenar la cabeza de Gleason (tres semillas); fichas de
-SICAPv2 y Arvaniti y validación externa del conjunto; modelo de memoria del predictor a alta
-resolución; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
+**Siguiente:** resultados de 1536 px; entrenar la cabeza de Gleason (tres semillas); validación externa con los modelos de 36 tiles y el conjunto; modelo de tres términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
 dataset nuevo y las máquinas.
 
@@ -518,6 +520,10 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     forma significativa.
   - [x] Etiquetas ruidosas con OUSM (21/11/2026): no mejora el QWK.
   - [x] Limpieza de etiquetas fuera de pliegue (21/11/2026): empeora el QWK (−0,015).
+  - [x] Validación externa: SICAPv2 y Arvaniti/TMA de Zúrich con mosaicos a la escala de PANDA y
+    `eval.py` (29/11/2026; [sicapv2](datasets/sicapv2.md), [arvaniti](datasets/arvaniti.md)). Primera cifra con un
+    Swin-T de 16 tiles: QWK 0,862 y 0,347.
+  - [ ] Validación externa con los modelos de 36 tiles (ViT-B, Swin-T a 1024 px) y varias semillas.
   - [x] Criba de modelos a 512 px (22/11/2026): Swin-T mejora el QWK de forma significativa
     (0,821 ± 0,011, tres semillas); ConvNeXt-T, DeiT-III, EVA-02 y EfficientNet empatan.
   - [x] Modelos grandes en Kaggle (ViT-B, ConvNeXt-S, SwinV2-T, EfficientNet-B3, MaxViT-T):

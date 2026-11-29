@@ -6,6 +6,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Validación externa de los modelos de PANDA (29/11/2026): datasets `sicapv2` y `arvaniti_tma`
+  (`src/data/sicapv2.py`, `arvaniti.py`, `external_prostate.py`), con el lector y la tarea ordinal de
+  PANDA (`external_spec`), partición solo `test` y las opciones `data.grade_column` (segundo
+  patólogo) y `data.splits` relativo a `data.root`. `scripts/prepare_sicapv2.py` y
+  `prepare_arvaniti.py` construyen mosaicos de 36 (o 16) tiles de 256 px a la escala física de PANDA
+  (~1,88 µm/px) y el CSV de etiquetas con el ISUP derivado del Gleason (portaobjetos en SICAPv2,
+  máscaras en Arvaniti). Configs `eval_sicapv2.yaml` y `eval_arvaniti.yaml`, fichas
+  `docs/datasets/sicapv2.md` y `arvaniti.md` y 37 tests. Primera comprobación con un Swin-T de
+  PANDA de 16 tiles: QWK 0,862 en SICAPv2 y 0,347 en Arvaniti. `prepare_arvaniti.py --fill repeat`
+  rellena el mosaico con copias D4 de los tiles del cilindro (QWK 0,419 en Arvaniti y 0,310 en el
+  TMA 80) y la ficha da el techo entre patólogos (QWK 0,658 en el TMA 80; 0,71 en el artículo).
 - PANDA, cabeza auxiliar de Gleason opt-in (`data.aux_gleason: true`, `training.aux_weight`, 0,5 por
   defecto): el Dataset añade al objetivo el patrón primario y el secundario (4 clases cada uno), el
   modelo tiene 6 + 8 salidas y la `Task` suma `aux_weight` x la CE de cada patrón a la pérdida ISUP
