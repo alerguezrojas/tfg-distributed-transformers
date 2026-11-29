@@ -35,7 +35,20 @@ pensado para uso local y de solo lectura).
 - Si se filtra una credencial, se revoca de inmediato en el servicio de origen; borrarla del
   historial de git no basta.
 
+## Datos personales en logs
+
+Los `logs/` se commitean, así que no deben llevar rutas con el nombre de usuario ni el nombre de la
+máquina. El entrenamiento anonimiza lo que escribe en `run_*.json` y `events_*.jsonl`: las rutas
+bajo un `data_roots` de `configs/machines/` pasan a `<data_root:NOMBRE>/resto`, cualquier otra ruta
+absoluta personal (`/home/`, `/media/`, `/mnt/`, `/Users/` o el `$HOME`) a `<abs>/<nombre>`, y el
+campo `env.host` guarda la etiqueta del entorno (`output.env`) en vez del nombre de la máquina
+(`src/run_manifest.py`, `anonymize_paths`). Para limpiar runs antiguos o traídos de otra máquina:
+`python scripts/anonymize_logs.py --dry-run` y, si todo cuadra, sin `--dry-run` (es idempotente;
+`--root NOMBRE=RUTA` añade raíces de otras máquinas). Las rutas de la máquina van solo en
+`configs/machines/`, no en las configs de experimento.
+
 ## Medidas automáticas
 
 CodeQL (análisis estático), Dependabot (actualizaciones semanales), auditoría de dependencias con
-`pip-audit` en CI y gitleaks en `pre-commit`.
+`pip-audit` en CI, gitleaks en `pre-commit` y un job de gitleaks sobre todo el historial
+(`.github/workflows/gitleaks.yml`).

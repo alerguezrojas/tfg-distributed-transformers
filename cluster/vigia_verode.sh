@@ -1,7 +1,8 @@
 #!/bin/bash
 # Vigilante de VERODE (26/11/2026): cada 20 minutos escribe ESTADO.md con el progreso de las colas
-# de ~/paravit_runs y lo sube a la rama `verode-estado` del repositorio (rama huérfana con un solo
-# fichero: no dispara la CI, que solo corre en main y develop). Se ve sin VPN en
+# de ~/paravit_runs y lo sube a la rama `verode-estado` del repositorio (rama huérfana que solo
+# lleva ESTADO.md; cada pasada añade un commit, así que acumula historial; no dispara la CI, que
+# solo corre en main y develop). Se ve sin VPN en
 # https://github.com/alerguezrojas/tfg-distributed-transformers/blob/verode-estado/ESTADO.md
 #
 #   bash vigia_verode.sh           # bucle (en tmux); termina solo cuando la cola acaba
@@ -70,7 +71,7 @@ write_status() {
         newest=$(ls -t "$REPO"/logs/verode/panda/single/*/epoch_metrics_* "$WT"/logs/verode/panda/single/*/epoch_metrics_* 2>/dev/null | head -1)
         echo "## Último entrenamiento"
         if [ -n "$newest" ]; then
-            echo "\`$newest\` (modificado: $(date -r "$newest" '+%d/%m %H:%M'))"
+            echo "\`$(basename "$newest")\` (modificado: $(date -r "$newest" '+%d/%m %H:%M'))"
             echo '```'
             echo "época, s/época, QWK val"
             tail -n 3 "$newest" | tr -d '\r' | awk -F, '{print $1", "$10", "$NF}'
