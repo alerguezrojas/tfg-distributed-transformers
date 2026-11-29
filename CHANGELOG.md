@@ -6,6 +6,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- PANDA, tres semillas a 1024 px y conjunto de tres modelos (28-29/11/2026, V100): ViT-B con 36
+  tiles a 1024 px da 0,857 ± 0,008 con TTA (+0,005 frente a 768 px, no significativo; AUC +0,008,
+  sí); SwinV2-T a 1024 px, 0,855. El conjunto elegido en validación ViT-B 768 + ViT-B 1024 + Swin-T
+  1024 da QWK 0,887, 0,883 y 0,879 con tres semillas (+0,013 a +0,019 sobre el par anterior) y
+  0,891 con las nueve redes (`docs/datasets/panda.md`). Cola de 36 tiles a 1536 px en marcha
+  (`cluster/experiments/v100_panda36_1536.sh`; lote 8 con acumulación, que a 1536 px el de 16 no
+  cabe en 32 GB).
 - Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
   solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre (con y sin hoja
   técnica) frente
