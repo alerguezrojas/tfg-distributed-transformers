@@ -72,6 +72,9 @@ ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
   por activaciones, gradientes, actualización residual, entropía de la atención y rango efectivo
   (detector de *rank collapse*, Dong et al. 2021); ninguna
   herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
+- **Web:** rediseño profesional (rama `feat/web-diseno-profesional`): tema nativo claro y oscuro,
+  colores fijos por split y por run, estados con punto de color, barra lateral de 300 px, Compare sin
+  radar y textos sobrios ([guía](research/frontend_referencias.md)). Pendiente de la revisión visual del autor.
 - **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295), pendiente de entrenar con tres semillas.
 - **Datasets de validación externa** descargándose al SSD: SICAPv2 y Arvaniti (TMA de Zúrich), los
   dos con licencia abierta (`/media/alejandro/SSD/datasets/{sicapv2,arvaniti_tma}`).
@@ -547,6 +550,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Flujo de eventos `events_*.jsonl` (esquema v1 en [eventos.md](eventos.md)): inicio con
       configuración y huella del entorno, épocas, batches, parada temprana y fin (también si falla).
 - [x] Web: pestaña *Live* que sigue un run en curso con lectura incremental del flujo.
+- [x] Web: rediseño profesional (tema nativo, paleta y estados coherentes, textos sobrios).
 - [x] Limpieza de la deuda de las trazas (docstrings, `LayerHooksDecorator`, *batch hooks* con
       `batch-table`, dependencias).
 - [x] Muestreo de sistema (evento `system`: GPU por NVML, CPU y RAM) y rendimiento por batch

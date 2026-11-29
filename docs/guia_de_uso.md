@@ -112,7 +112,7 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 ```
 
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
-`logs/<entorno>/benchmark/`, que el panel web muestra en *Estimate/Benchmark → Benchmark*. Con
+`logs/<entorno>/benchmark/`, que el panel web muestra en *Cost model → Benchmark*. Con
 `--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
@@ -552,27 +552,27 @@ Interfaz de solo lectura (el terminal ejecuta, la web analiza), con siete seccio
 (indicadores globales, run activo, tabla de runs), **Live** (seguimiento de un entrenamiento en
 curso, ver más abajo), **Inspector** (análisis a fondo de un run, ver más abajo), **Run results** (curvas, métricas por clase,
 confusiones, lotes y detalles del run activo), **Compare** (hasta 12 runs de un mismo dataset:
-aceleración frente a una referencia, radar, energía, curvas superpuestas), **Estimate/Benchmark** (el estimador analítico, los
-informes del benchmark y la comparación estimación-vs-benchmark-vs-real) y **Dataset** (composición
-del conjunto e importación de runs). Interfaz en inglés, con modo claro y oscuro.
+tabla de resultados y de ajustes con el interruptor *Hide identical columns*, métricas en la mejor época con diferencias frente a un run de referencia, aceleración frente a una referencia, energía y curvas superpuestas), **Cost model** (el estimador analítico, los
+informes del benchmark y la comparación con los runs) y **Dataset** (composición
+del conjunto e importación de runs). Interfaz en inglés. El modo claro u oscuro sigue el del sistema o el menú *Settings* de Streamlit (tema nativo en `.streamlit/config.toml`). Cada run tiene un color fijo en todas las gráficas de comparación y train, val y test tienen un color fijo en toda la web; el estado del run (Running, Finished, Failed, Stalled) se muestra como un punto de color con su nombre.
 
-**Elegir un run y enlazarlo.** La barra lateral tiene un buscador de texto (cada palabra debe
-aparecer en la etiqueta, el modelo, el dataset, el entorno o la estrategia) y filtros por entorno,
-dataset, modelo y estrategia; los runs que quedan se listan en una tabla con selección de fila, que
-aguanta cientos de runs. La URL refleja siempre lo que se ve: `?run=<sello>&tab=<sección>` (por
+**Elegir un run y enlazarlo.** La barra lateral (unos 300 px) tiene el run activo, un buscador de texto (cada palabra debe
+aparecer en la etiqueta, el modelo, el dataset, el entorno o la estrategia), el selector de run y
+un desplegable *Filters* con los filtros por entorno, dataset, modelo y estrategia y el recuento de
+runs que coinciden. La URL refleja siempre lo que se ve: `?run=<sello>&tab=<sección>` (por
 ejemplo `?run=17102026_110000&tab=compare`). Abrir un enlace así lleva directamente a ese run y a
 esa sección (`overview`, `live`, `inspector`, `run`, `compare`, `benchmark`, `data`); un enlace con
 un run o sección que no existen cae en los valores por defecto. En el Overview, la tabla *Test
-results by dataset* da el mejor resultado en test de cada dataset (con `paravit eval`) con la
+results* da el mejor resultado en test de cada dataset (con `paravit eval`) con la
 métrica principal de ese dataset, sin mezclar datasets. El indicador *GPU time* multiplica el
 tiempo de reloj por las GPU del run (manifiesto o línea `Configuración:`) y avisa de los runs que
 no lo registran, que cuenta con una.
 
-**Estimación frente a medida.** En *Estimate/Benchmark → Estimate vs Benchmark vs Run*, el
+**Estimación frente a medida.** En *Cost model → Compare with runs*, el
 predictor analítico recibe de cada run su propia configuración, leída de su manifiesto (o de la
 línea `Configuración:`): modelo, resolución, canales, clases, tamaños de train y val, lote,
 precisión, estrategia, número de GPU y nombre de la GPU. Así PANDA a 512 px se estima con los
-FLOPs de 512 y no con los de 224. La tabla *Analytic estimate vs measured epoch time* compara el
+FLOPs de 512 y no con los de 224. La tabla *Analytic estimate and measured epoch time* compara el
 tiempo por época predicho (train + val) con el medido (mediana sin la primera época) y muestra el
 error, el origen del throughput (tres términos con AMP, solo FLOPs en fp32) y las notas del
 predictor. La GPU es la que dejó el run en su manifiesto (`env.devices`); si no la registra, se
@@ -710,7 +710,7 @@ experimentos del TFG es el siguiente.
 3. **Entrenar.** `paravit train` lanza el entrenamiento con la estrategia y la instrumentación
    elegidas. En una máquina remota, `--dry-run` proporciona el comando exacto que hay que ejecutar.
 4. **Analizar.** Los artefactos del entrenamiento se importan en el cuadro de mandos si vienen de otra
-   máquina, y las secciones Run results, Compare y Estimate/Benchmark permiten estudiar el run,
+   máquina, y las secciones Run results, Compare y Cost model permiten estudiar el run,
    compararlo con los demás y contrastar lo predicho con lo medido.
 
 ## 9. Las pruebas
