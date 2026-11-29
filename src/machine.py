@@ -11,6 +11,7 @@ the hostname > none. The name ``none`` (flag or variable) disables profiles, eve
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import socket
 import sys
@@ -121,22 +122,58 @@ def _dataset_entry(profile: MachineProfile, dataset: str):
     return None
 
 
+def _expand(value):
+    """``~`` and ``$VAR`` of a profile path (so a profile can say ``~/datasets`` instead of the
+    home of whoever wrote it); anything that is not a string is returned as is."""
+    return os.path.expandvars(os.path.expanduser(value)) if isinstance(value, str) else value
+
+
+def data_root_paths(machines_dir: Path | None = None) -> dict[str, list[str]]:
+    """Label -> folders of every ``data_roots`` entry of every profile, for anonymising paths.
+
+    ``panda: /x`` gives ``panda``; ``bigearthnet: {root: /x, metadata_dir: /y}`` gives
+    ``bigearthnet`` and ``bigearthnet.metadata``. All profiles count, not only the active one:
+    a run translated from another machine's config can still carry that machine's paths.
+    """
+    out: dict[str, list[str]] = {}
+    for name in available_profiles(machines_dir):
+        try:
+            profile = load_profile(name, machines_dir)
+        except SystemExit:
+            continue
+        for dataset, entry in profile.data_roots.items():
+            items = {"root": entry} if isinstance(entry, str) else dict(entry)
+            for key, value in items.items():
+                value = _expand(value)
+                if not isinstance(value, str) or not os.path.isabs(value):
+                    continue
+                if key == "root":
+                    label = dataset
+                else:
+                    label = f"{dataset}.{key[:-4] if key.endswith('_dir') else key}"
+                out.setdefault(label, []).append(value)
+    return out
+
+
 def apply_profile(cfg: dict, profile: MachineProfile) -> list[str]:
     """Rewrite in place the machine-dependent keys of ``cfg``; return a line per change.
 
     A config whose ``output.env`` already is the profile's ``env`` belongs to this machine and
-    is left untouched. Otherwise the profile translates what is machine-specific (data paths,
-    ``checkpoint.dir``, ``env``) and only FILLS ``data.num_workers`` when the config has none.
+    keeps what it says; the profile only FILLS what it leaves out (a ``data`` key that is
+    missing, or a bare file name such as ``metadata.parquet`` that ``<key>_dir`` places), so a
+    config can omit the paths of the machine. Otherwise the profile translates what is
+    machine-specific (data paths, ``checkpoint.dir``, ``env``) and only FILLS ``data.num_workers``
+    when the config has none. Profile paths accept ``~`` and ``$VAR``.
 
     ``data_roots`` entry: a string sets ``data.root``; a mapping sets each ``data.<key>``
     verbatim, except ``<key>_dir``, which moves ``data.<key>`` to that folder keeping its file
     name (so ``metadata_dir`` serves both ``metadata.parquet`` and ``metadata_demo.parquet``).
     """
     changes: list[str] = []
-    if profile.env and (cfg.get("output") or {}).get("env") == profile.env:
-        return changes          # already this machine's config: nothing to translate or change
+    owned = bool(profile.env) and (cfg.get("output") or {}).get("env") == profile.env
 
     def put(section: str, key: str, value) -> None:
+        value = _expand(value)
         sec = cfg.setdefault(section, {})
         old = sec.get(key)
         if old != value:
@@ -150,10 +187,12 @@ def apply_profile(cfg: dict, profile: MachineProfile) -> list[str]:
     for key, value in (entry or {}).items():
         if key.endswith("_dir") and len(key) > 4:
             current = (cfg.get("data") or {}).get(key[:-4])
-            if current:
-                put("data", key[:-4], str(Path(str(value)) / Path(str(current)).name))
-        else:
+            if current and not (owned and Path(str(current)).parent != Path(".")):
+                put("data", key[:-4], str(Path(_expand(str(value))) / Path(str(current)).name))
+        elif not (owned and key in (cfg.get("data") or {})):
             put("data", key, value)
+    if owned:
+        return changes          # this machine's config: nothing else to translate or change
     if profile.num_workers is not None and "num_workers" not in (cfg.get("data") or {}):
         put("data", "num_workers", profile.num_workers)    # fills a gap, never overrides
     if profile.checkpoint_dir:

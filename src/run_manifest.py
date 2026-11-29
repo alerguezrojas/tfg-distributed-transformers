@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,87 @@ _RUN_START_KEYS = ("run_id", "dataset", "task", "classes", "model", "mode", "wor
                    "select_metric", "ordinal", "config", "env", "epochs")
 
 _CONFIG_LINE = "Configuración:"
+
+
+# ── Anonymised paths (SECURITY.md, "Datos personales en logs") ───────────────
+
+#: Folders under which a path is a personal one (user name in it) even if no profile knows it.
+_PERSONAL_PREFIXES = ("/home/", "/media/", "/mnt/", "/Users/")
+
+
+def _norm_roots(roots: Mapping[str, str | Iterable[str]] | None) -> list[tuple[str, str]]:
+    """``(prefix, label)`` pairs, longest prefix first (the most specific root wins)."""
+    pairs = []
+    for label, paths in (roots or {}).items():
+        for p in ([paths] if isinstance(paths, str) else paths):
+            if isinstance(p, str) and p.startswith("/") and p.rstrip("/"):
+                pairs.append((p.rstrip("/"), label))
+    return sorted(pairs, key=lambda pl: -len(pl[0]))
+
+
+def _anonymize_str(value: str, pairs: list[tuple[str, str]], home: str) -> str:
+    if not value.startswith("/"):
+        return value
+    for prefix, label in pairs:
+        if value == prefix or value.startswith(prefix + "/"):
+            return f"<data_root:{label}>{value[len(prefix):]}"
+    if value.startswith(_PERSONAL_PREFIXES) or (home and (value == home or
+                                                           value.startswith(home + "/"))):
+        return f"<abs>/{os.path.basename(value.rstrip('/'))}"
+    return value
+
+
+def anonymize_paths(cfg: Any, roots: Mapping[str, str | Iterable[str]] | None = None,
+                    home: str | None = None) -> Any:
+    """Copy of ``cfg`` with absolute paths made anonymous (pure; idempotent).
+
+    A string under one of the ``roots`` (label -> folder or folders, e.g. the ``data_roots`` of
+    the machine profiles) becomes ``<data_root:LABEL>/rest``; any other string that starts with
+    ``/home/``, ``/media/``, ``/mnt/``, ``/Users/`` or ``home`` (default: ``$HOME``) becomes
+    ``<abs>/<basename>``. Relative paths and the rest of the values are left as they are.
+    """
+    pairs = _norm_roots(roots)
+    home = (os.path.expanduser("~") if home is None else home).rstrip("/")
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, str):
+            return _anonymize_str(node, pairs, home)
+        if isinstance(node, Mapping):
+            return {k: walk(v) for k, v in node.items()}
+        if isinstance(node, (list, tuple)):
+            return [walk(v) for v in node]
+        return node
+
+    return walk(cfg)
+
+
+def anonymize_command(command: str, roots: Mapping[str, str | Iterable[str]] | None = None,
+                      home: str | None = None) -> str:
+    """The command line with each absolute-path token (or ``key=/path``) anonymised as in ``anonymize_paths``."""
+    def token(t: str) -> str:
+        head, eq, tail = t.partition("=")          # ``--set checkpoint.dir=/abs/path``
+        if eq and tail.startswith("/"):
+            return head + eq + anonymize_paths(tail, roots, home)
+        return anonymize_paths(t, roots, home)
+
+    return " ".join(token(t) for t in command.split(" "))
+
+
+def anonymize_run_start(run_start: Mapping, roots: Mapping[str, str | Iterable[str]] | None = None,
+                        home: str | None = None) -> dict:
+    """``run_start``/manifest fields without personal data: config and command with anonymous
+    paths and ``env.host`` set to the environment label (``config.output.env``) instead of the
+    machine name. Idempotent."""
+    out = dict(run_start)
+    if "config" in out:
+        out["config"] = anonymize_paths(out["config"], roots, home)
+    if isinstance(out.get("command"), str):
+        out["command"] = anonymize_command(out["command"], roots, home)
+    env = out.get("env")
+    if isinstance(env, Mapping) and "host" in env:
+        label = ((out.get("config") or {}).get("output") or {}).get("env")
+        out["env"] = {**env, "host": label or "unknown"}
+    return out
 
 
 def manifest_path(directory: str | Path, run_id: str) -> Path:

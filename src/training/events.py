@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import math
 import platform
-import socket
 import subprocess
 import threading
 import time
@@ -103,8 +102,12 @@ def _git_commit() -> str | None:
         return None
 
 
-def environment_fingerprint() -> dict:
-    """Host, library versions, code version and devices of this process."""
+def environment_fingerprint(host: str | None = None) -> dict:
+    """Environment label, library versions, code version and devices of this process.
+
+    ``host`` is the ``output.env`` label of the run, not the machine name: the event stream and
+    the manifest are committed and must not carry the hostname (SECURITY.md).
+    """
     import torch
     try:
         import timm
@@ -116,7 +119,7 @@ def environment_fingerprint() -> dict:
     else:
         devices = ["cpu"]
     return {
-        "host": socket.gethostname(),
+        "host": host or "unknown",
         "python": platform.python_version(),
         "torch": torch.__version__,
         "timm": timm_version,
