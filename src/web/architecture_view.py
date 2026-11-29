@@ -85,11 +85,19 @@ def spec_of(arch: dict[str, Any] | None) -> dict[str, Any] | None:
     return spec if ok else None
 
 
+def block_count(spec: dict[str, Any]) -> int:
+    """Blocks of the stack whose parts colour the block detail (ViT: one attention and one MLP
+    per block); 0 when the detail has no per-block values."""
+    detail = spec.get("detail") if isinstance(spec, dict) else None
+    cols = _dicts(detail.get("columns")) if isinstance(detail, dict) else []
+    return max((len(o.get("ids") or []) for c in cols for o in _dicts(c.get("ops"))), default=0)
+
+
 def stage_rows(spec: dict[str, Any]) -> list[dict[str, Any]]:
     """The by-stage table under the figure: stage, operator, measured output shape, blocks,
     parameters (``Stage`` is the row label of the spec)."""
     return [{"Stage": r.get("stage"), "Operator": r.get("operator"),
-             "Output shape": r.get("shape") or "-", "Blocks": r.get("blocks"),
+             "Output shape": r.get("shape") or "-", "Blocks": "" if r.get("blocks") is None else str(r["blocks"]),
              "Parameters": fmt_params(r.get("params"))}
             for r in _dicts(spec.get("table"))]
 

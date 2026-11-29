@@ -6,7 +6,7 @@ import pytest
 
 from src.web.architecture_view import (
     as_layer_events, color_range, diagnose, drawable_nodes, entropy_matrix, fmt_params,
-    generic_rows, nearest_layers, samples, scaled, short, spec_of, stage_rows, values,
+    generic_rows, block_count, nearest_layers, samples, scaled, short, spec_of, stage_rows, values,
 )
 
 ARCH = {"family": "vit", "nodes": [
@@ -49,7 +49,7 @@ def test_stage_and_generic_tables():
     spec = {"family": "vit", "table": [{"stage": "Head", "operator": "Linear 192 → 5",
                                         "shape": "5", "blocks": None, "params": 965}, "junk"]}
     assert stage_rows(spec) == [{"Stage": "Head", "Operator": "Linear 192 → 5",
-                                 "Output shape": "5", "Blocks": None, "Parameters": "965"}]
+                                 "Output shape": "5", "Blocks": "", "Parameters": "965"}]
     rows = generic_rows({"nodes": [*ARCH["nodes"][:2], {**ARCH["nodes"][2], "shape": [197, 192]}]})
     assert [r["Module"] for r in rows] == ["patch_embed", "blocks.0"]
     assert rows[1]["Output shape"] == "197 × 192" and rows[0]["Output shape"] == "-"
@@ -135,3 +135,8 @@ def test_malformed_events_never_raise():
         assert values(metric, bad_act, {"groups": "nope"}) == {}
     assert entropy_matrix(bad_act)[0] == []
     assert diagnose(bad_arch, bad_act) == [] or isinstance(diagnose(bad_arch, bad_act), list)
+
+
+def test_block_count_is_the_per_block_values_of_the_detail():
+    spec = {"detail": {"columns": [{"ops": [{"ids": []}, {"ids": ["a.0", "a.1", "a.2"]}]}]}}
+    assert block_count(spec) == 3 and block_count({"detail": None}) == 0 and block_count({}) == 0

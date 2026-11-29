@@ -400,12 +400,12 @@ def _convnext(ctx: _Ctx) -> dict:
         ch = blk.conv_dw.out_channels
         down = next((m for m in stage.downsample.modules() if isinstance(m, nn.Conv2d)), None) \
             if not _is_identity(stage.downsample) else None
-        down_txt = f"LayerNorm, {_conv_label(down, False)}" if down else None
         out = ctx.shape(f"stages.{i}", "nchw")
         k = _pair(blk.conv_dw.kernel_size)
         cells = [f"{pre}stages.{i}.blocks.{j}" for j in range(len(blocks))]
         nodes.append(_node(f"stage{i + 1}", "stage", f"Stage {i + 1}",
-                           [down_txt, f"ConvNeXt Block × {len(blocks)}", f"{ch} channels"], ctx, stage,
+                           [*(["LayerNorm", _conv_label(down, False)] if down else []),
+                            f"ConvNeXt Block × {len(blocks)}", f"{ch} channels"], ctx, stage,
                            f"stages.{i}", out, repeat=len(blocks), cells=cells, dim=ch, kernel=k))
         rows.append(_row(f"Stage {i + 1}", (f"{_conv_label(down, False)} + " if down else "")
                          + f"{len(blocks)} × ConvNeXt block (depthwise {k}×{k}, {ch} channels)",
@@ -478,12 +478,13 @@ def _resnet(ctx: _Ctx) -> dict:
         block_kind = "Bottleneck" if bottleneck else "BasicBlock"
         names = ["conv1", "conv2", "conv3"] if bottleneck else ["conv1", "conv2"]
         cs = [getattr(blk, n) for n in names]
-        spec = ", ".join(f"[{_pair(c.kernel_size)}×{_pair(c.kernel_size)}, {c.out_channels}"
-                         + (f", g={c.groups}" if c.groups > 1 else "") + "]" for c in cs)
+        conv_lines = [f"{_pair(c.kernel_size)}×{_pair(c.kernel_size)}, {c.out_channels}"
+                      + (f", g={c.groups}" if c.groups > 1 else "") for c in cs]
+        spec = ", ".join(f"[{ln}]" for ln in conv_lines)
         out = ctx.shape(f"layer{i + 1}.{len(blocks) - 1}", "nchw")
         ids = [f"{pre}layer{i + 1}.{j}" for j in range(len(blocks))]
         nodes.append(_node(f"stage{i + 1}", "stage", f"conv{i + 2}_x",
-                           [f"{block_kind} × {len(blocks)}", spec], ctx, stage,
+                           [f"{block_kind} × {len(blocks)}", *conv_lines], ctx, stage,
                            f"layer{i + 1}", out, ids=ids, repeat=len(blocks), cells=ids,
                            block=block_kind, out_channels=cs[-1].out_channels))
         rows.append(_row(f"conv{i + 2}_x", f"{spec} × {len(blocks)}  ({block_kind})", out,

@@ -68,7 +68,7 @@ def test_theme_sets_the_text_colour_only_when_asked(specs):
 
 def test_figure_shows_the_numbers_of_the_spec(specs):
     t = " | ".join(_texts(render_svg(specs["vit"])))
-    for needle in ("Transformer Encoder × 3", "6 heads", "d_h = 16", "96 to 384 to 96", "pre-norm",
+    for needle in ("Transformer Encoder × 3", "6 heads", "d_h = 16", "96 → 384 → 96", "pre-norm",
                    "17 × 96", "16 patches of 16×16", "class", "7 classes", "Dosovitskiy"):
         assert needle in t, needle
     t = " | ".join(_texts(render_svg(specs["swin"])))
@@ -76,7 +76,7 @@ def test_figure_shows_the_numbers_of_the_spec(specs):
                    "W-MSA", "SW-MSA", "shift 3", "window 7×7", "Liu et al."):
         assert needle in t.replace(" ", " "), needle
     t = " | ".join(_texts(render_svg(specs["resnet50"]))).replace(" ", " ")
-    for needle in ("conv2_x", "conv5_x", "Bottleneck × 2", "[1×1, 32], [3×3, 32], [1×1, 128]",
+    for needle in ("conv2_x", "conv5_x", "Bottleneck × 2", "1×1, 32", "3×3, 32", "1×1, 128",
                    "1×1 conv, 32", "He et al."):
         assert needle in t, needle
     t = " | ".join(_texts(render_svg(specs["efficientnet"]))).replace(" ", " ")
@@ -142,3 +142,44 @@ def test_log_scale_ignores_non_positive_values_and_fixed_range_is_honoured(specs
 def test_viridis_endpoints_and_clamping():
     assert viridis(0.0) == "#440154" and viridis(1.0) == "#FDE725"
     assert viridis(-5) == viridis(0.0) and viridis(7) == viridis(1.0)
+
+
+def test_arrows_are_the_glyph_and_notations_are_not_split(specs):
+    for key in ("vit", "swin", "resnet50"):
+        t = _texts(render_svg(specs[key]))
+        assert not any(re.search(r"\d to \d", x) for x in t), key
+    assert any("→" in x for x in _texts(render_svg(specs["swin"])))
+    # No line break inside a notation: a stage box gets one text per convolution.
+    texts = _texts(render_svg(specs["resnet50"]))
+    assert "1×1, 32" in texts and "3×3, 32" in texts and "Bottleneck × 2" in texts
+    for spec in specs.values():
+        for x in _texts(render_svg(spec)):
+            assert x.count("[") == x.count("]") and x.count("(") == x.count(")"), x
+
+
+def test_swin_detail_has_the_z_labels_and_no_long_connector(specs):
+    svg = render_svg(specs["swin"])
+    root = ET.fromstring(svg)
+    zs = [("".join(t.itertext())) for t in root.iter(f"{_NS}text") if t.get("font-style") == "italic"]
+    assert zs == ["zl-1", "zl", "zl", "zl+1"]                  # z^(l-1), z^l (twice), z^(l+1)
+
+
+def test_live_cells_and_boxes_carry_tooltips(specs):
+    vit = specs["vit"]
+    root = ET.fromstring(render_svg(vit, _values(vit)))
+    cells = [r for r in root.iter(f"{_NS}rect") if r.get("class") == "av-cell"]
+    tips = [c.find(f"{_NS}title").text for c in cells]
+    assert len(cells) == 3 and tips[0].startswith("blocks.0:")
+    coloured = [r for r in root.iter(f"{_NS}rect") if r.find(f"{_NS}title") is not None]
+    assert len(coloured) > len(cells)                            # the stack and stage boxes too
+    t = _texts(render_svg(vit, _values(vit)))
+    assert "1" in t and "3" in t                                  # first and last block index
+
+
+def test_block_detail_says_which_block_its_values_are(specs):
+    vit = specs["vit"]
+    vals = _values(vit)
+    assert "Values of block 3 of 3" in _texts(render_svg(vit, vals))
+    first = render_svg(vit, vals, block=0)
+    assert "Values of block 1 of 3" in _texts(first) and first != render_svg(vit, vals)
+    assert not any(t.startswith("Values of block") for t in _texts(render_svg(vit)))

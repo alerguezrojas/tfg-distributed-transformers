@@ -17,7 +17,7 @@ import streamlit as st
 
 from src.web.arch_figure import FAMILY_LABEL, render_svg
 from src.web.architecture_view import (
-    NODE_METRICS, UNIT_METRICS, as_layer_events, diagnose, drawable_nodes, entropy_matrix,
+    NODE_METRICS, UNIT_METRICS, as_layer_events, block_count, diagnose, drawable_nodes, entropy_matrix,
     fmt_params, generic_rows, nearest_layers, samples, short, spec_of, stage_rows, values,
 )
 from src.web.inspector_data import layer_matrix
@@ -34,20 +34,22 @@ _SCALE = "Viridis"
 _LEVEL = {"ok": "OK", "info": "Note", "warn": "Warning"}
 
 
-def _figure(spec: dict, vals: dict | None, metric: str, log: bool, label: str) -> None:
+def _figure(spec: dict, vals: dict | None, metric: str, log: bool, label: str,
+            block: int | None = None) -> None:
     mode = st.session_state.get("theme_mode", "light")
     unit = metric in UNIT_METRICS
-    svg = render_svg(spec, vals or None, log=log, label=label, theme=mode,
+    svg = render_svg(spec, vals or None, log=log, label=label, theme=mode, block=block,
                      vmin=0.0 if unit else None, vmax=1.0 if unit else None)
     st.image(svg, width="stretch")
 
 
 def _show_architecture(spec: dict | None, arch: dict, vals: dict | None = None,
-                       metric: str = "", log: bool = False, label: str = "") -> None:
+                       metric: str = "", log: bool = False, label: str = "",
+                       block: int | None = None) -> None:
     """The figure (static or coloured) and the table below it; a run without ``spec`` only gets
     the generic table of its nodes."""
     if spec is not None:
-        _figure(spec, vals, metric, log, label)
+        _figure(spec, vals, metric, log, label, block)
         rows = stage_rows(spec)
     else:
         rows = generic_rows(arch)
@@ -68,12 +70,12 @@ def render(c: InspectorCtx) -> None:
     st.caption(f"**{arch.get('model') or 'Model'}**, {fam}, {fmt_params(total)} trainable "
                "parameters" + (f", input {arch['img_size']} px" if arch.get("img_size") else "")
                + (". The figure follows the paper of the family and is read off the real model. "
-                  "the colour is the metric at the chosen sample." if spec else "."))
+                  "The colour is the metric at the chosen sample." if spec else "."))
     if spec is None:
         st.info(NO_SPEC)
 
     metrics = [m for m in NODE_METRICS if m != "entropy" or arch.get("family") in ("vit", "swin")]
-    col_m, col_s = st.columns([2, 3])
+    col_m, col_s, col_b = st.columns([2, 3, 2])
     metric = col_m.selectbox("Colour by", metrics, key="insp_arch_metric",
                              format_func=lambda m: NODE_METRICS[m][0])
     label, source, log = NODE_METRICS[metric]
@@ -96,7 +98,14 @@ def render(c: InspectorCtx) -> None:
     vals = values(metric, act, lay)
     if source == "layers" and not vals:
         st.caption("No `layers` event for this sample (needs `monitor.layers: true`).")
-    _show_architecture(spec, arch, vals, metric, log, label)
+    n_blocks = block_count(spec) if spec else 0
+    block = None
+    if n_blocks > 1:
+        block = col_b.select_slider(
+            "Block", options=list(range(1, n_blocks + 1)), value=n_blocks, key="insp_arch_block",
+            help="Block whose values colour the detail of the block (norm, attention, MLP). "
+                 "The stack shows every block.") - 1
+    _show_architecture(spec, arch, vals, metric, log, label, block)
 
     findings = diagnose(arch, act, lay)
     if findings:
