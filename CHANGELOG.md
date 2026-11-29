@@ -49,6 +49,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Predictor, memoria con los bytes guardados medidos (`estimate_vram_gb`): cuando el modelo tiene
+  `saved_gb_per_img`, pico = 16·P (+2·P con AMP) + K · saved · lote, con K = 0,97 en fp32, 0,52 en
+  AMP y 0,64 en AMP para Swin (sin término constante: el ajuste da pico de `max_memory_allocated`).
+  Calibrado con 150 medidas de 3060 Ti, T4 y V100 a 224-512 px (`memoria_bytes_guardados.csv`;
+  error medio 3,9 % en AMP y 3,0 % en fp32, antes 45 % y 24 %) y validado fuera de la muestra con la
+  sonda de 1536 px de la V100 (ConvNeXt-T −9 %, EfficientNet-B0 +1,5 %, antes −64 % y −90 %;
+  SwinV2-T no cabe). También lo usan los modelos de `MODEL_TABLE`: cambia su VRAM (p. ej. resnet50
+  fp32 lote 96 en la T4: 8,45 GB frente a 8,64 medidos, antes 10,61) pero no el tiempo ni la
+  energía; se actualizan las cifras fijadas de `test_model_profile.py` y `test_performance_model.py`.
+  `paravit estimate` y la web dicen de dónde sale la memoria. Gradient checkpointing queda
+  pendiente (tres puntos, sin validación posible). Sección 3.1 de `docs/performance_model.md`.
 - Predictor, validación con 12 runs largos en la V100: potencia de entrenamiento 191 W medidos
   frente a 181 W predichos y 22 % de error en el tiempo a 768-1024 px, siempre por debajo; la
   potencia de evaluación depende del modelo (0,58-0,69 los ligeros, 0,86-0,93 Swin-T y ViT-B) y se

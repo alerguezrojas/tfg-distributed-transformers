@@ -511,13 +511,44 @@ def estimate_eval_time_s(model: ModelSpec, gpu: GpuSpec, n_val: int, strategy: s
 
 # ── Memory model ─────────────────────────────────────────────────────────────────
 
+# Memory from the bytes autograd saves (docs/performance_model.md, "Memoria con los bytes
+# guardados"). Peak = weights+grad+optimizer + K · saved_gb_per_img · batch, where ``K`` is the
+# share of the fp32 saved bytes that is really alive at the peak. Fitted by least squares on the
+# relative error (c = 0 within noise: the intercept came out at -0.02 GB) over the PEAKS OF
+# ``torch.cuda.max_memory_allocated`` (GB = 1e9 B) of docs/research/datos/throughput_*.csv and
+# the June-2026 logs/*/benchmark CSVs: 3060 Ti, T4 and V100 at 224/384/512 px, batch 8-64.
+K_SAVED_FP32: float = 0.97      # 39 fp32 points, mean of the 9 per-model fits (0.89-1.03): the fp32 bytes ARE the peak
+K_SAVED_AMP: float = 0.52       # 93 AMP points of non-window models (mean |error| 5 %)
+# Swin and SwinV2 keep ~23 % more under AMP (window partition/roll copies and the LayerNorm/
+# softmax of the windows stay fp32); swin_tiny (16 points, 224-512 px) and swinv2_tiny (2 points,
+# 512 px) give 0.642 and 0.642 independently. In fp32 they follow the common K (0.96).
+K_SAVED_AMP_WINDOWED: float = 0.64
+WINDOWED_FAMILIES: tuple[str, ...] = ("swin",)   # matched in the model name
+
+
+def saved_bytes_factor(model: ModelSpec, precision: str) -> float:
+    """K of the memory model: fraction of ``saved_gb_per_img`` alive at the peak."""
+    if precision not in ("amp", "bf16"):
+        return K_SAVED_FP32
+    windowed = any(f in model.name.lower() for f in WINDOWED_FAMILIES)
+    return K_SAVED_AMP_WINDOWED if windowed else K_SAVED_AMP
+
+
+def uses_saved_memory_model(model: ModelSpec) -> bool:
+    """True when :func:`estimate_vram_gb` takes the activations from the measured saved bytes."""
+    return model.saved_gb_per_img is not None and model.saved_gb_per_img > 0
+
+
 def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
                      stages: int = 1) -> float:
-    """Peak VRAM (GB) for training: weights+grad+optimizer + activations + overhead.
+    """Peak VRAM (GB) for training: weights+grad+optimizer + activations (+ overhead).
 
-    Activations use the model's per-image figure (``act_gb_per_img``), not a
-    single per-parameter constant — that is what makes the per-model max batch
-    realistic (e.g. vit_base on an 8 GB card tops out at batch 32, not 64).
+    With a measured ``saved_gb_per_img`` the activations are ``K · saved · batch`` (see
+    :func:`saved_bytes_factor`): that figure grows with the resolution and the architecture, so
+    the estimate holds at 1536 px and for CNNs. Without it, the model's per-image figure
+    (``act_gb_per_img``, by rule for unmeasured models) × 0.6 under AMP, plus CUDA_OVERHEAD_GB.
+    The saved-bytes fit already is the ``max_memory_allocated`` peak, so it adds no overhead
+    (the CUDA context, 0.3-0.5 GB, is left to USABLE_VRAM_FRACTION).
     ``stages > 1`` (model parallel / pipeline): each GPU holds ~1/stages of the blocks,
     so of the weights, optimizer state and the activations of the batch (GPipe keeps those
     of every micro-batch until the backward); the CUDA overhead is per GPU."""
@@ -525,6 +556,9 @@ def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
     weights_opt_gb = BYTES_PER_PARAM_GRAD_OPT * p / 1e9
     if precision in ("amp", "bf16"):
         weights_opt_gb += 2 * p / 1e9          # extra fp16 copy of weights+grad
+    if uses_saved_memory_model(model):
+        act_gb = saved_bytes_factor(model, precision) * model.saved_gb_per_img * batch
+        return (weights_opt_gb + act_gb) / max(1, stages)
     act_gb = model.act_gb_per_img * batch
     if precision in ("amp", "bf16"):
         act_gb *= 0.6                          # half-precision activations
@@ -837,9 +871,14 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                      f"{gpu.vram_gb:.0f} GB is usable (PyTorch reserves ~8%). "
                      f"Largest batch that fits: {rec_b}.")
     if not model.calibrated:
+        if uses_saved_memory_model(model):
+            mem_src = ("not calibrated on its own runs; activation memory from the measured "
+                       "saved bytes (fitted on 3 GPUs, 224-512 px: error ≈ 5 % there, ≈ 10 % "
+                       "at 1536 px)")
+        else:
+            mem_src = "activation memory estimated, not calibrated — treat VRAM/OOM as a rough estimate"
         notes.append(f"Model profiled automatically ({model.params_m:.1f}M params, "
-                     f"{model.gflops_fwd:.2f} GFLOPs measured); activation memory "
-                     f"estimated, not calibrated — treat VRAM/OOM as a rough estimate.")
+                     f"{model.gflops_fwd:.2f} GFLOPs measured); {mem_src}.")
     if tp_model == THROUGHPUT_MFU and (not model.calibrated or precision in MIXED_PRECISIONS):
         notes.append(f"Compute throughput from FLOPs only (MFU {MFU}, calibrated on vit_base): "
                      f"architectures that move much memory per FLOP (Swin, CNNs, "

@@ -382,8 +382,8 @@ def test_split_strategies_hold_half_the_model_per_gpu():
     for strategy in ("model_parallel", "pipeline"):
         p = _vit_large_t4(strategy)
         assert p.fits_in_memory
-        assert p.vram_per_gpu_gb == pytest.approx(
-            (single.vram_per_gpu_gb - 0.6) / 2 + 0.6, rel=1e-6)
+        # the saved-bytes memory model is the allocator peak: no per-GPU context overhead
+        assert p.vram_per_gpu_gb == pytest.approx(single.vram_per_gpu_gb / 2, rel=1e-6)
 
 
 def test_pipeline_speedup_follows_the_gpipe_bubble():

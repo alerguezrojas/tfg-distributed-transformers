@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 28/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 29/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
@@ -18,6 +18,12 @@ estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (P
 (PR #282: coste fijo una vez por paso más 3,4 ms por micro-lote extra y potencia que crece con la
 fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
 del entrenamiento elástico (PR #280).
+
+**Memoria del predictor (29/11/2026).** La sonda de 1536 px en la V100 mostró que la memoria por
+regla de FLOPs se quedaba 3-10 veces corta en CNN y a alta resolución. Ahora el pico sale de los
+bytes guardados medidos (`performance_model.md` §3.1): error medio 4 % en las 150 medidas de
+calibración y 5 % en la validación de 1536 px (SwinV2-T no cabe, como en la medida). Pendiente:
+gradient checkpointing (la sonda da tres puntos, pocos para ajustarlo y validarlo).
 
 **Reunión del 24/11:** el tutor propone mirar el entrenamiento elástico y se ocupa de lo del
 dataset y de conseguir más máquinas. El estudio
@@ -568,6 +574,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     GPU (T4) y con modelos fuera de la calibración (23/11/2026; `performance_model.md`, sección 8).
   - [x] Integrar el término de memoria en `performance_model.py`: ancho de banda en `GPU_TABLE`,
     coeficientes por GPU y coste fijo por paso medido con barrido de lotes (PR #263, solo AMP).
+  - [x] Memoria con los bytes guardados medidos (29/11/2026): pico = estáticos + K·saved·lote,
+    calibrada con 150 medidas a 224-512 px y validada con la sonda de 1536 px de la V100
+    (`performance_model.md` §3.1). Pendiente: gradient checkpointing (sin datos para validarlo).
   - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE), el factor común de la T4 (reloj
     sostenido) y el término de tres partes en fp32.
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más

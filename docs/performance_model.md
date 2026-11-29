@@ -162,6 +162,91 @@ VRAM ≈ weights+grad+optimizer(P, precision) + activations(P, batch) + overhead
 `vit_large = 13.78 GB at batch 32 on a T4`. It predicts the largest batch that
 fits and flags OOM for any (model, GPU).
 
+> **29/11/2026:** la parte de activaciones de esta fórmula se sustituye, cuando el modelo tiene
+> los bytes guardados medidos, por la de [§3.1](#31-memoria-con-los-bytes-guardados-29112026).
+> Lo de arriba queda para los modelos sin esa medida.
+
+### 3.1 Memoria con los bytes guardados (29/11/2026)
+
+**Por qué.** La regla por FLOPs de `estimate_act_gb_per_img` (y la cifra por imagen de la tabla)
+no crece con la resolución ni distingue la arquitectura: en la V100 de VERODE, con 1536 px, lote 8
+y AMP, predecía 8,7 GB para ConvNeXt-T (medido 22,4 GiB) y 1,7 GB para EfficientNet-B0 (medido
+15,9 GiB), y SwinV2-T, que no cabe en 31,7 GiB, salía con 4,8 GB. Los bytes que autograd guarda
+por imagen (`ModelSpec.saved_gb_per_img`, ya medidos para el término de tráfico del throughput)
+sí crecen con los píxeles y con la arquitectura.
+
+**Fórmula** (`estimate_vram_gb`, cuando `saved_gb_per_img` existe):
+
+```
+pico = 16·P (+ 2·P con AMP)  +  K · saved_gb_per_img · lote        [GB, P en parámetros]
+K    = 0,97 (fp32/tf32) · 0,52 (AMP/bf16) · 0,64 (AMP, familia Swin)
+```
+
+Sin término constante: el ajuste libre dio un intercepto de −0,02 GB. El pico que se ajusta es
+el de `torch.cuda.max_memory_allocated`, así que **no suma** los 0,6 GB de `CUDA_OVERHEAD_GB`
+(el contexto de CUDA, 0,3-0,5 GB, queda cubierto por el 8 % que `USABLE_VRAM_FRACTION` deja
+libre). Sin `saved_gb_per_img` se usa la fórmula de siempre.
+
+**Qué mide cada fuente.** Los CSV de `throughput_*.csv` y `logs/*/benchmark/*.csv` guardan
+`peak_vram_gb` = `torch.cuda.max_memory_allocated / 1e9` (**GB decimales**, sin contexto de CUDA
+ni caché; el benchmark usa AdamW y 19 clases). La sonda de 1536 px da el mismo contador pero en
+**GiB** (×1,0737 para pasarla a GB); aquí se convierte antes de comparar. Ninguna fuente usa
+`nvidia-smi`.
+
+**Calibración (in-sample).** 150 medidas (`docs/research/datos/memoria_bytes_guardados.csv`, con
+los parámetros y los bytes guardados de cada modelo a su resolución): 111 en AMP (3060 Ti, T4 y
+V100; 13 modelos; 224, 384 y 512 px; lotes 8-64) y 39 en fp32 (3060 Ti, T4 y V100; 224 y
+512 px). `K` sale de ajustar por mínimos cuadrados sobre el error relativo (fp32: la media de los
+ajustes por modelo, 0,89-1,03; AMP: 0,52 con 93 puntos de modelos sin ventanas y 0,64 con los
+18 de Swin y SwinV2, que dan 0,642 y 0,642 por separado: bajo AMP guardan más porque las copias de
+las particiones de ventana y su LayerNorm/softmax siguen en fp32; en fp32 Swin sigue el `K`
+común). Error absoluto medio / máximo:
+
+| Medidas | Modelo de siempre | Con los bytes guardados |
+|---|---|---|
+| AMP, 111 puntos | 45 % / 123 % | **3,9 % / 17,5 %** (maxvit a 512 px) |
+| fp32, 39 puntos | 24 % / 85 % | **3,0 % / 6,3 %** |
+| AMP en 3060 Ti / T4 / V100 | 42 / 48 / 48 % | 4,0 / 3,7 / 4,1 % |
+| AMP a 224 / 384 / 512 px | 46 / 30 / 49 % | 3,2 / 4,7 / 5,1 % |
+
+El modelo de siempre pierde sobre todo con CNN y Swin a 512 px (EfficientNet-B3 y SwinV2 salían
+con 1,9 y 2,3 GB frente a 7,4 y 8,0 medidos) y por el 0,6 GB fijo en los modelos pequeños a 224 px.
+Dejando fuera una resolución, el ajuste de `K` sin ella predice esos puntos con un error medio del
+3,6 % (224 px), 5,0 % (384) y 5,6 % (512, máximo 18 %).
+
+**Validación (out-of-sample): sonda de 1536 px, lote 8, AMP, V100 de 32 GB**, sin tocarla al
+calibrar (las medidas más grandes de la calibración están a 512 px). `saved_gb_per_img` a 1536 px
+es el de 512 px ×9:
+
+| Modelo | `saved` (GB/img) | Medido | Modelo de siempre | Con los bytes guardados |
+|---|---|---|---|---|
+| ConvNeXt-T | 5,132 | 22,4 GiB (24,05 GB) | 8,7 GB (−64 %) | **21,9 GB (−9 %)** |
+| EfficientNet-B0 | 4,147 | 15,9 GiB (17,07 GB) | 1,7 GB (−90 %) | **17,3 GB (+1,5 %)** |
+| SwinV2-T | 6,543 | OOM en 31,7 GiB (34,0 GB) | 4,8 GB: cabe | **34,0 GB: no cabe** (justo en el límite; con el 92 % utilizable, `fits_in_memory` lo rechaza) |
+| Error medio | | | 77 % | **5,4 %** |
+
+Lectura: los picos medidos pasan de infrapredecirse por un factor de 3 a 10 a quedar a menos del
+10 %. El cociente pico/(8·saved) crece algo con la resolución (0,59 en ConvNeXt-T a 1536 px frente
+a 0,545 de media en 224-512 px), de ahí el −9 %. SwinV2-T es un caso en el borde: su 34,0 GB
+predicho coincide con los 34,04 GB de la tarjeta, así que la decisión de «no cabe» descansa en el
+margen del 8 % de `USABLE_VRAM_FRACTION`, no en que el pico sea mayor; un solo punto no valida el
+factor de Swin, que se calibró con 18 medidas a 224-512 px.
+
+**Modelos de `MODEL_TABLE` a 224 px.** También usan la fórmula nueva: sus cifras por imagen se
+ajustaron a mano con un 0,6 GB de contexto y un 0,6 de AMP que no salen de ninguna medida, y
+sobrepredecían (AMP: +58 % de media sobre las 37 medidas de la tabla a 224 px; fp32: +23 %). Con
+los bytes guardados el error medio es 5,2 % (AMP) y 3,0 % (fp32). Los dos puntos medidos de
+partida siguen bien: `vit_large` fp32 lote 32 en la T4, 14,6 GB frente a 13,78 medidos (+6 %), cabe
+con lote 32 y no con 48; `resnet50` fp32 lote 96 en la T4, 8,45 GB frente a 8,64 medidos (antes
+10,61). Cambian por ello las cifras de VRAM fijadas en `test_model_profile.py`; el tiempo y la
+energía no se mueven.
+
+**Gradient checkpointing: pendiente.** La sonda da 6,3 / 5,3 / 9,7 GiB con checkpointing
+(ConvNeXt-T, EfficientNet-B0, SwinV2-T), pero con tres puntos y sin saber qué parte del
+grafo se recomputa por modelo no hay con qué ajustar ni validar un factor sin sobreajustar. El
+predictor no lo modela (un entrenamiento con `training.grad_checkpointing: true` se predice con la
+memoria de sin él, que es una cota segura).
+
 ---
 
 ## 4. Calibration vs. validation (be honest about which is which)
@@ -425,8 +510,10 @@ mostrando un orden de magnitud, pero sin aparentar la confianza de un modelo med
 Estos modelos se marcan `calibrated=False`; `predict()` añade la nota *"Model profiled
 automatically …; activation memory estimated, not calibrated … Compute throughput (MFU)
 is calibrated on vit_base and not on this architecture"*, que muestran el CLI y la web.
-Para los seis modelos de la tabla no cambia nada: se sigue usando su entrada
-(comprobado con valores fijados de la versión anterior del predictor).
+Para los seis modelos de la tabla se sigue usando su entrada (tiempo y energía sin cambios,
+comprobado con valores fijados de la versión anterior del predictor); su VRAM cambió el 29/11/2026
+al pasar a la memoria con los bytes guardados ([§3.1](#31-memoria-con-los-bytes-guardados-29112026)),
+que también usan estos modelos perfilados: la memoria deja de ser una regla sin calibrar.
 
 ```bash
 uv run paravit.py estimate --model convnext_tiny --gpu "Tesla T4"
