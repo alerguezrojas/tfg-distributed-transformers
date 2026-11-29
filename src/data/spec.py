@@ -25,6 +25,9 @@ ClassCounter = Callable[[dict, str], "tuple[torch.Tensor, int]"]
 #: data_cfg → function that reads one image file as the array the dataset hands to its
 #: transform (uint8 HWC/HW). Enables ``paravit predict``; None = single files make no sense.
 ImageReaderFactory = Callable[[dict], Callable]
+#: data_cfg → classes of each auxiliary softmax head the dataset appends to its target
+#: (empty tuple when the option is off). The task adds their loss; see ``MultiClassTask``.
+AuxHeadsFactory = Callable[[dict], "tuple[int, ...]"]
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ class DatasetSpec:
     class_counts: ClassCounter | None = None   # enables training.pos_weight: auto
     ordinal: bool = False   # ordered classes (a grade): adds the QWK metric (multiclass)
     image_reader: ImageReaderFactory | None = None   # enables `paravit predict` on loose files
+    aux_heads: AuxHeadsFactory | None = None   # optional auxiliary targets (opt-in by data_cfg)
 
     def __post_init__(self):
         if not self.name or self.name != self.name.lower():
@@ -63,8 +67,22 @@ class DatasetSpec:
     def num_classes(self) -> int:
         return len(self.classes)
 
-    def make_task(self) -> Task:
-        return get_task(self.task, ordinal=self.ordinal)
+    def aux_sizes(self, data_cfg: dict | None = None) -> tuple[int, ...]:
+        """Classes of each auxiliary head requested by ``data_cfg`` (``()`` if none)."""
+        if self.aux_heads is None or data_cfg is None:
+            return ()
+        return tuple(self.aux_heads(data_cfg))
+
+    def head_outputs(self, data_cfg: dict | None = None) -> int:
+        """Outputs of the model's head: the classes plus the auxiliary ones."""
+        return self.num_classes + sum(self.aux_sizes(data_cfg))
+
+    def make_task(self, cfg: dict | None = None) -> Task:
+        """The task of this dataset. With the full config (``cfg``) it also includes the
+        auxiliary heads the data section asks for, weighted by ``training.aux_weight``."""
+        aux = self.aux_sizes((cfg or {}).get("data"))
+        weight = float(((cfg or {}).get("training") or {}).get("aux_weight", 0.5))
+        return get_task(self.task, ordinal=self.ordinal, aux_sizes=aux, aux_weight=weight)
 
     def dataset(self, data_cfg: dict, split: str) -> Dataset:
         """The ``split`` ('train' | 'val' | 'test') with its default transforms."""

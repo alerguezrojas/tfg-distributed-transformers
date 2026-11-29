@@ -377,7 +377,9 @@ class PredictionMonitor(TrainingListener):
                     logits = logits.float()
                     y = y.float().to(logits.device)
                     probs.append(self._task.probabilities(logits).cpu())
-                    losses.append(per_sample_loss(logits, y, self._task.sigmoid_outputs).cpu())
+                    losses.append(per_sample_loss(self._task.main_logits(logits),
+                                                  self._task.main_targets(y),
+                                                  self._task.sigmoid_outputs).cpu())
             arrays = {"probs": torch.cat(probs).numpy().astype(np.float16),
                       "loss": torch.cat(losses).numpy().astype(np.float32)}
             if feats:

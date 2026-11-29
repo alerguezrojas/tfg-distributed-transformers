@@ -122,7 +122,7 @@ def evaluate(model, loader, device, max_batches=None, task: Task | None = None, 
                 probs = probs + task.probabilities(model(view))
             probs = probs / tta
         all_probs.append(probs.cpu())
-        all_labels.append(labels.cpu())
+        all_labels.append(task.main_targets(labels).cpu())
         n_batches += 1
         if max_batches and n_batches >= max_batches:
             break
@@ -265,7 +265,7 @@ def build_eval_model(cfg: dict, model_name: str, spec):
     # affect the state_dict shape, so build_model need not take it.
     return build_model(
         model_name=model_name,
-        num_classes=spec.num_classes,
+        num_classes=spec.head_outputs(cfg.get("data") or {}),
         pretrained=False,
         in_chans=spec.in_channels,
         img_size=cfg["model"].get("img_size"),
@@ -378,7 +378,7 @@ def main():
     model_name = resolve_model_name(args.model, cfg, paths)
     batch_size = args.batch_size or cfg["training"].get("batch_size", 32)
     spec = dataset_spec_from_config(cfg)
-    task = spec.make_task()
+    task = spec.make_task(cfg)
 
     if is_ensemble:
         print(f"Conjunto   : {len(paths)} checkpoints (probabilidades promediadas): "

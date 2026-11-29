@@ -93,6 +93,33 @@ desconocido da un error claro. Experimento: entrenar en un hospital y evaluar en
 `configs/train_panda_karolinska.yaml` (al revés); la caída de QWK respecto al test mixto mide la
 sensibilidad al centro.
 
+### Cabeza auxiliar de Gleason (`data.aux_gleason`)
+
+Opción desactivada por defecto, tomada de las soluciones punteras del concurso (una segunda
+pérdida sobre el patrón de Gleason; `docs/research/panda_soluciones_y_datasets.md`). `train.csv`
+trae `gleason_score` (`3+4`, `4+3`, `negative`…, el patrón dominante y el segundo); con
+`data.aux_gleason: true` el modelo aprende también esos dos patrones:
+
+- **Codificación** (`encode_gleason`): cada patrón es una de 4 clases, `0` sin cáncer, `1` patrón 3,
+  `2` patrón 4 y `3` patrón 5. `0+0` y `negative` (la grafía de Radboud) dan `(0, 0)`; cualquier otro
+  valor (patrones 1-2, texto raro) es un `ValueError`, no una etiqueta inventada. Los 11 valores
+  reales del fichero están cubiertos.
+- **Objetivo y modelo:** el objetivo de cada muestra pasa a `[ISUP (6) | primario (4) | secundario (4)]`
+  y la cabeza del modelo tiene 6 + 8 salidas (`spec.head_outputs`). `PandaDataset.targets` sigue
+  siendo solo el ISUP, que es lo que leen las herramientas de inspección.
+- **Pérdida:** `loss_ISUP + aux_weight · (CE primario + CE secundario)`, con `training.aux_weight`
+  (0,5 por defecto) y `loss_ISUP` la que elija `training.loss` (`ce` o `ce_emd`). Se aplica a
+  `MultiClassTask(aux_sizes=…)`, sin tocar el `Trainer`; funciona con mixup y OUSM, y el suavizado de
+  etiquetas solo afecta a la parte ISUP.
+- **Solo ISUP fuera de la pérdida:** probabilidades, objetivos duros, métricas (QWK incluido), umbral,
+  predicciones guardadas, TTA, `eval`, `predict` y la web usan solo las 6 primeras columnas
+  (`Task.main_logits` / `main_targets`).
+- **`eval` y `predict`:** un checkpoint entrenado con la opción necesita la misma `data.aux_gleason`
+  al cargarlo (si no, los pesos de la cabeza no encajan y el error lo dice).
+
+Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). Sin resultados
+todavía; no se ha probado con el entrenamiento heterogéneo.
+
 ## Línea base (02/11/2026)
 
 Primer entrenamiento, sin ajustes: `configs/train_panda.yaml` (ViT-S/16 preentrenado, 512 px,
