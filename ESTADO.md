@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 19:05 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 29/11/2026 a las 19:25 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13311 v100q1536 RUNNING 7:22:06 verode21
+13311 v100q1536 RUNNING 7:42:11 verode21
 ```
 ## queue_1536_29112026.out
 ```
@@ -22,12 +22,12 @@ effb0_36_1536_s42 tta8:   QWK (cuadrático)  : 0.8314
 === swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2 --set training.grad_checkpointing=true) 29/11 16:43
 ```
 ## Último entrenamiento
-`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 18:49)
+`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 19:10)
 ```
 época, s/época, QWK val
-4, 1211.56, 0.808895
 5, 1210.48, 0.804939
 6, 1210.38, 0.806594
+7, 1209.47, 0.838587
 ```
 ## QWK de test por run (eval normal y TTA x8)
 ```
