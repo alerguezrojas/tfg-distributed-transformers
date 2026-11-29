@@ -10,6 +10,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   ganadoras de PANDA con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable
   con el test oculto de Kaggle, plan priorizado con costes y datasets externos de próstata
   (PAR, SICAPv2, Arvaniti, TCGA-PRAD, AGGC) con su descarga.
+- Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
+  solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre (con y sin hoja
+  técnica) frente
+  al modelo de tres términos, con los protocolos modelo fuera y GPU fuera sobre las 36 medidas de
+  3060 Ti, T4 y V100. Ningún baseline supera a los tres términos (error medio 15 % con el modelo
+  fuera, donde la regresión libre empata por ser la misma regresión, y 27 % con la GPU fuera,
+  frente a 170-191 % de solo FLOPs); con la GPU fuera, la 3060 Ti la sigue de cerca la regresión
+  libre con las variables normalizadas por la hoja (27 % frente a 25 %). Con π común gana
+  ligeramente esa regresión en la 3060 Ti (18 % frente a 19 %). Tabla y lectura en `docs/performance_model.md`.
 - Investigación `docs/research/herramientas_comparables.md` (29/11/2026): herramientas de visualización de
   la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
   presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras

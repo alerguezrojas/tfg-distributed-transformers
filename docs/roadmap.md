@@ -573,6 +573,12 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más
     lenta; con 2 × T4 manda la decodificación en CPU (4 vCPU al 100 %). Falta el término de CPU
     en el modelo de I/O (casilla de arriba).
+  - [x] Baselines con modelo fuera y GPU fuera (29/11/2026): solo FLOPs, roofline (pico y con η),
+    lineal en parámetros y regresión libre frente a los tres términos; ningún baseline los supera
+    (con el modelo fuera la regresión libre empata: es la misma regresión) y dejando una GPU fuera
+    dan 27 % frente a 37-191 %. Faltan Amdahl (escalado
+    multi-GPU) y dejar un dataset fuera (`performance_model.md`, "Comparación con modelos de
+    referencia").
 
 ### Fase 6 — Campaña en máquinas nuevas y publicación
 - [ ] Barridos con ≥3 repeticiones por configuración.
