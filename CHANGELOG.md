@@ -241,6 +241,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
   entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide
   también ese bucle, con el mismo nombre `Trainer.train_epoch` que lee la web (con test).
+- `eval --output` y `--save-predictions` sin ruta dejaban el fichero en la raíz de `logs/`
+  cuando el checkpoint estaba fuera de `checkpoints/` (entrenado con `--set checkpoint.dir=...`),
+  y la web no lo asociaba al run. Ahora se busca la carpeta del run por su sello
+  (`find_run_dir` en `src/analysis/io.py`, con tests).
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 
