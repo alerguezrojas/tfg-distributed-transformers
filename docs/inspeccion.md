@@ -280,7 +280,10 @@ pantalla con una conclusión. Los adaptadores de `src/web/verdict_adapters.py` c
 Alertas **graves**: `nan_loss`, `loss_divergence`, `overfitting` y `grad_explosion`. El resto
 (`update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`, `gpu_temp_high`,
 `throughput_drop`) son informativas: salen en `problems`, pero no cambian el estado. Las alertas
-repetidas del mismo tipo se agrupan en una sola frase.
+repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de importancia (`nan_loss`, `overfitting`,
+`loss_divergence`, `grad_explosion`). Si el run recorta el gradiente (`training.grad_clip`), los
+picos de gradiente pasan a informativos ("Gradient spikes ... (clipped to 1, so harmless)"):
+el recorte evita que dañen el entrenamiento.
 
 ## Directorio de inspección
 
