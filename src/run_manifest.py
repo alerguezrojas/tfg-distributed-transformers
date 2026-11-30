@@ -140,7 +140,7 @@ def build_manifest(run_start: Mapping, *, command: str | None = None,
     """
     out: dict[str, Any] = {"v": MANIFEST_VERSION, "type": "run_manifest", "source": source}
     out.update({k: run_start[k] for k in _RUN_START_KEYS if k in run_start})
-    for extra in ("n_train", "n_val"):          # only the log line knows the split sizes
+    for extra in ("n_train", "n_val", "job_id"):   # split sizes: only the log line; job_id: detached jobs
         if extra in run_start:
             out[extra] = run_start[extra]
     if command:

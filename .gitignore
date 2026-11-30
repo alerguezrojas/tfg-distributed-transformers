@@ -248,3 +248,5 @@ id_ed25519*
 .env
 .env.*
 .claude/settings.local.json
+
+/jobs/
