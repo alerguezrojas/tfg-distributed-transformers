@@ -271,6 +271,7 @@ pantalla con una conclusión. Los adaptadores de `src/web/verdict_adapters.py` c
 | `FINISHED` | Hay `run_end` correcto: tiempo total, mejor valor de la métrica principal y época (y test si se conoce) |
 | `FAILED` | `run_end` con error o `interrupted`; el fallo de memoria de la GPU se explica en llano |
 | `STALLED` | Sin `run_end` y sin eventos desde hace más de 180 s |
+| `STARTING` | Empezó (hay `run_start`) y aún no ha terminado la primera época |
 | `RUNNING_PROBLEM` | En marcha y con una alerta **grave** en las últimas 2 épocas |
 | `RUNNING_IMPROVING` | En marcha y las últimas 3 épocas superan a todas las anteriores |
 | `RUNNING_PLATEAU` | En marcha sin mejora reciente: dice desde qué época |

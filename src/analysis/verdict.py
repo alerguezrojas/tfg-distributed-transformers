@@ -33,6 +33,7 @@ _OOM_TEXT = "out of memory"
 
 
 class State(enum.Enum):
+    STARTING = "starting"
     RUNNING_IMPROVING = "running_improving"
     RUNNING_PLATEAU = "running_plateau"
     RUNNING_PROBLEM = "running_problem"
@@ -43,7 +44,7 @@ class State(enum.Enum):
 
 
 _TONE = {
-    State.RUNNING_IMPROVING: "ok", State.RUNNING_PLATEAU: "info", State.RUNNING_PROBLEM: "warn",
+    State.STARTING: "info", State.RUNNING_IMPROVING: "ok", State.RUNNING_PLATEAU: "info", State.RUNNING_PROBLEM: "warn",
     State.STALLED: "warn", State.FINISHED: "ok", State.FAILED: "error", State.NO_DATA: "info",
 }
 
@@ -296,7 +297,7 @@ def verdict(snapshot: RunSnapshot, now: datetime | float, *, stalled_after_s: fl
         started = _dt(snapshot.started_at)
         if started is None:
             return Verdict(State.NO_DATA, "info", "No data yet.")
-        return Verdict(State.RUNNING_IMPROVING, "info",
+        return Verdict(State.STARTING, "info",
                        f"Started at {_clock(started)}, first epoch not finished yet.", problems)
     return _running(snapshot, now_dt, problems, plateau_epochs)
 

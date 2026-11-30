@@ -40,6 +40,11 @@ def test_started_without_epochs():
     assert v.headline == "Started at 14:59, first epoch not finished yet."
 
 
+def test_started_without_epochs_has_its_own_state():
+    v = verdict(RunSnapshot(started_at=NOW - timedelta(seconds=30)), NOW)
+    assert v.state is State.STARTING
+
+
 def test_improving_with_eta():
     v = verdict(_snap([0.5, 0.6, 0.7, 0.72, 0.75, 0.78, 0.8]), NOW)
     assert v.state is State.RUNNING_IMPROVING
