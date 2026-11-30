@@ -928,17 +928,75 @@ frente al par anterior de la misma semilla):
   equipos punteros declaraban un QWK de validación cruzada de 0,86-0,90
   ([research/panda_soluciones_y_datasets.md](../research/panda_soluciones_y_datasets.md)).
 
-**Siguiente:** mosaicos de 36 tiles a su resolución completa (1536 px, sin reducir), como las
-soluciones punteras, con ConvNeXt-T, EfficientNet-B0 y SwinV2-T (cola
-`cluster/experiments/v100_panda36_1536.sh`, en marcha desde el 29/11). A 1536 px el lote de 16 no
-cabe en 32 GB: lote 8 con dos pasos de acumulación (y *gradient checkpointing* en SwinV2-T). El
-predictor se queda muy corto en memoria a esta resolución (estimó 8,7 GB para ConvNeXt-T y 1,7 GB
-para EfficientNet-B0 a lote 8; la sonda en la V100 da 22,4 y 15,9 GiB).
-
 Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/{vitb36_1024_s43,
 vitb36_1024_s44,swinv2_36_1024_s42}/`; logs en
 `logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/train_{28112026_183905,29112026_011107}.log`
 y `logs/verode/panda/single/swinv2_tiny_window8_256/train_29112026_074745.log`.
+
+### 36 tiles a resolución completa: 1536 px (29/11/2026)
+
+Cola `cluster/experiments/v100_panda36_1536.sh` en la V100 (29/11 05:00 → 22:34, sin fallos):
+mosaicos de 36 tiles a su tamaño real (1536 px, sin reducir), como las soluciones punteras del
+concurso, con ConvNeXt-T, EfficientNet-B0 y SwinV2-T (semilla 42). El lote de 16 no cabe en 32 GB:
+lote 8 con dos pasos de acumulación (mismo lote efectivo) y, en SwinV2-T, *gradient checkpointing*.
+
+| Modelo (semilla 42) | s/época | QWK val (TTA) | QWK test | QWK test (TTA) | Referencia |
+|---|---|---|---|---|---|
+| ConvNeXt-T | 605 | 0,863 | 0,851 | **0,854** | 16 tiles a 512 px: 0,796 ± 0,009 (sin TTA) |
+| EfficientNet-B0 | 375 | 0,838 | 0,817 | 0,831 | 16 tiles a 512 px: 0,781 (sin TTA, una semilla) |
+| SwinV2-T | 1.210 | 0,860 | 0,842 | 0,849 | 36 tiles: 0,849 ± 0,006 a 768 px, 0,855 a 1024 px (TTA) |
+
+- **Las CNN ganan mucho con la biopsia a resolución completa:** ConvNeXt-T pasa de 0,796 a 0,851
+  (sin TTA) y queda al nivel de los mejores transformers con 36 tiles. EfficientNet-B0, de 0,781 a
+  0,817. Son una semilla y el salto mezcla dos cambios (36 tiles en vez de 16 y 1536 px en vez de
+  512), así que no separa qué parte viene del tejido y qué parte del detalle.
+- **SwinV2-T no gana nada con 1536 px** frente a 768 o 1024 px y cuesta 1.210 s por época (con
+  *gradient checkpointing*), unas 5 h por run.
+
+**Conjunto, elegido solo con la validación** (`scripts/select_ensemble.py`, TTA, sobre los 19 runs
+de 36 tiles, los de 768, 1024 y 1536 px; *bootstrap* emparejado frente al conjunto de tres de la
+semilla 42 del apartado anterior, 0,887):
+
+| Selección | Miembros | QWK val | QWK test | Exact. | AUC ISUP ≥ 1 | QWK − 0,887 [IC 95 %] |
+|---|---|---|---|---|---|---|
+| Por grupos | ViT-B 768 + ConvNeXt-T 1536 + SwinV2-T 1536 | 0,888 | 0,878 | 0,767 | 0,985 | −0,010 [−0,025; +0,006] |
+| Voraz (hasta 6) | los mismos + ViT-B 1024 (s43), SwinV2-T 1536 dos veces | 0,893 | 0,880 | 0,774 | 0,987 | −0,008 [−0,023; +0,008] |
+
+- **No mejora al conjunto de tres de 768 y 1024 px.** La validación elige los runs nuevos (sube de
+  0,880 a 0,888-0,893), pero en test el QWK baja un poco (no significativo) y solo el AUC de
+  ISUP ≥ 1 sube (+0,003 y +0,004, significativo). Con 19 candidatos la elección empieza a ajustarse
+  a la validación: el conjunto de referencia sigue siendo el de 0,879-0,887.
+- **Conclusión:** a 1536 px las CNN se ponen al nivel de los transformers, lo que da diversidad
+  de arquitecturas, pero el resultado en test no sube y cada run cuesta 2-5 h en la V100. No
+  merece repetir semillas a esta resolución.
+- El predictor se quedaba muy corto en memoria a esta resolución (estimó 8,7 GB para ConvNeXt-T y
+  1,7 GB para EfficientNet-B0 a lote 8; la sonda en la V100 dio 22,4 y 15,9 GiB); de ahí salió el
+  modelo de memoria por bytes guardados (`docs/performance_model.md` §3.1).
+
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/{convnext36_1536_s42,
+effb0_36_1536_s42,swinv2_36_1536_s42}/`; logs en `logs/verode/panda/single/` (ConvNeXt-T
+`29112026_114300`, EfficientNet-B0 `29112026_145530`, SwinV2-T `29112026_164316`).
+
+### Runs con el monitor de arquitectura (29-30/11/2026)
+
+Para que la vista Architecture del Inspector muestre la figura formal de cada red con datos reales,
+se entrenaron en la V100 seis redes con la config base (`train_panda.yaml`, 16 tiles a 512 px,
+semilla 42, AMP) y `--monitor --trace simple --fn energy`: cada época guarda la actividad por
+bloque y etapa (norma, rango efectivo, gradientes) en `events_*.jsonl` e `inspect_*/`.
+
+| Modelo | s/época | QWK test | Misma red sin monitor (semilla 42, 16 tiles) | Sello |
+|---|---|---|---|---|
+| ViT-B | 194 | 0,826 | 0,822 ± 0,003 (tres semillas, Kaggle) | `29112026_223539` |
+| SwinV2-T | 126 | 0,824 | 0,820 ± 0,017 (tres semillas, Kaggle) | `30112026_004311` |
+| Swin-T | 111 | 0,821 | 0,830 (3060 Ti) | `30112026_000123` |
+| ConvNeXt-T | 84 | 0,790 | 0,798 (3060 Ti) | `30112026_012855` |
+| EfficientNet-B0 | 55 | 0,774 | 0,781 (3060 Ti) | `30112026_023926` |
+| ResNet-50 | 104 | 0,694 | 0,706 (3060 Ti) | `30112026_020049` |
+
+Los QWK quedan dentro de la variación entre semillas de los runs sin monitor y el orden de las
+arquitecturas se mantiene. ConvNeXt-T paró en la época 14 por *early stopping*. Los logs, métricas y
+manifiestos están en `logs/verode/panda/single/<modelo>/`. Los `events_*.jsonl` e `inspect_*/` no se
+commitean (`.gitignore`); quedan en la copia local y en `~/paravit_diag/logs/verode/` de VERODE.
 
 ### Aumento en test (TTA): giros y volteos (26/11/2026)
 
