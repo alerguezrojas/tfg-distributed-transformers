@@ -46,6 +46,11 @@ def _fmt_secs(s: float) -> str:
     return f"{s / 3600:.1f} h"
 
 
+def _row(term: str, value: str, formula: str) -> dict[str, str]:
+    """A row of the time, memory and energy tables."""
+    return {"Term": term, "Value": value, "Formula": formula}
+
+
 @dataclass
 class Setup:
     """The configuration chosen on the page."""
@@ -183,11 +188,10 @@ def plan_of(s: Setup, p) -> Plan:
 def _time_table(s: Setup, p) -> None:
     st.markdown("##### Time per epoch = max(compute, I/O) + sync")
     st.dataframe(pd.DataFrame([
-        {"Term": "Compute", "Value": f"{p.t_compute_s:.0f} s", "Formula": "N / (r_c(precision) x n_gpus)"},
-        {"Term": "Data I/O", "Value": f"{p.t_io_s:.0f} s", "Formula": "N / r_io  (fixed, shared disk)"},
-        {"Term": "Grad sync", "Value": f"{p.t_sync_s:.1f} s", "Formula": SYNC_FORMULA.get(s.strategy, "").replace("—", "-")},
-        {"Term": "Time per epoch", "Value": _fmt_secs(p.time_per_epoch_train_s),
-         "Formula": f"max({p.t_compute_s:.0f}, {p.t_io_s:.0f}) + {p.t_sync_s:.1f}, {p.bottleneck}-bound"},
+        _row("Compute", f"{p.t_compute_s:.0f} s", "N / (r_c(precision) x n_gpus)"),
+        _row("Data I/O", f"{p.t_io_s:.0f} s", "N / r_io  (fixed, shared disk)"),
+        _row("Grad sync", f"{p.t_sync_s:.1f} s", SYNC_FORMULA.get(s.strategy, "").replace("—", "-")),
+        _row("Time per epoch", _fmt_secs(p.time_per_epoch_train_s), f"max({p.t_compute_s:.0f}, {p.t_io_s:.0f}) + {p.t_sync_s:.1f}, {p.bottleneck}-bound"),
     ]), hide_index=True, width="stretch")
 
 
@@ -201,21 +205,19 @@ def _memory_table(s: Setup, p, gs) -> None:
         k = saved_bytes_factor(ms, s.precision)
         act = k * ms.saved_gb_per_img * p.batch_per_gpu
         act_formula = f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)"
-        overhead = {"Term": "CUDA overhead", "Value": "-", "Formula": "none, fitted on the allocator peak"}
+        overhead = _row("CUDA overhead", "-", "none, fitted on the allocator peak")
     else:
         act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
         act_formula = (f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
                        + ("" if ms.calibrated else " (estimated by rule)"))
-        overhead = {"Term": "CUDA overhead", "Value": f"{CUDA_OVERHEAD_GB:.2f} GB", "Formula": "context + cudnn"}
+        overhead = _row("CUDA overhead", f"{CUDA_OVERHEAD_GB:.2f} GB", "context + cudnn")
     st.markdown("##### VRAM per GPU = weights, gradients and optimizer + activations + overhead")
     st.dataframe(pd.DataFrame([
-        {"Term": "Weights+grad+Adam", "Value": f"{wo:.2f} GB",
-         "Formula": f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")},
-        {"Term": "Activations", "Value": f"{act:.2f} GB", "Formula": act_formula},
+        _row("Weights+grad+Adam", f"{wo:.2f} GB", f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")),
+        _row("Activations", f"{act:.2f} GB", act_formula),
         overhead,
-        {"Term": "Total", "Value": f"{p.vram_per_gpu_gb:.1f} GB",
-         "Formula": f"{gs.vram_gb:.0f} GB available, {'fits' if p.fits_in_memory else 'OOM'}, "
-                    f"max batch {p.recommended_batch}"},
+        _row("Total", f"{p.vram_per_gpu_gb:.1f} GB", f"{gs.vram_gb:.0f} GB available, {'fits' if p.fits_in_memory else 'OOM'}, "
+                    f"max batch {p.recommended_batch}"),
     ]), hide_index=True, width="stretch")
     if not p.fits_in_memory:
         st.error(f"Out of memory: needs about {p.vram_per_gpu_gb:.1f} GB and the GPU has "
@@ -249,17 +251,12 @@ def _energy_table(s: Setup, p) -> None:
     source = "measured calibration" if p.power_calibrated else "TDP fallback (not measured)"
     st.markdown("##### Energy per epoch = power x time")
     st.dataframe(pd.DataFrame([
-        {"Term": "Power / GPU", "Value": f"{p.avg_power_w:.0f} W", "Formula": source},
-        {"Term": "Total power", "Value": f"{p.power_total_w:.0f} W",
-         "Formula": f"{p.avg_power_w:.0f} W x {n_work} working GPUs"},
-        {"Term": "Energy train", "Value": f"{p.energy_train_wh:.2f} Wh",
-         "Formula": f"{p.power_total_w:.0f} W x {p.time_per_epoch_train_s:.0f} s / 3600"},
-        {"Term": "Energy eval", "Value": f"{p.energy_eval_wh:.2f} Wh",
-         "Formula": f"{EVAL_POWER_FRACTION:g} x {p.power_total_w:.0f} W x {p.time_per_epoch_eval_s:.0f} s / 3600"},
-        {"Term": "Energy per epoch", "Value": f"{p.energy_per_epoch_wh:.2f} Wh",
-         "Formula": "train + eval"},
-        {"Term": f"Energy total ({s.epochs} ep)", "Value": f"{p.energy_total_wh:.1f} Wh",
-         "Formula": "energy per epoch x epochs"},
+        _row("Power / GPU", f"{p.avg_power_w:.0f} W", source),
+        _row("Total power", f"{p.power_total_w:.0f} W", f"{p.avg_power_w:.0f} W x {n_work} working GPUs"),
+        _row("Energy train", f"{p.energy_train_wh:.2f} Wh", f"{p.power_total_w:.0f} W x {p.time_per_epoch_train_s:.0f} s / 3600"),
+        _row("Energy eval", f"{p.energy_eval_wh:.2f} Wh", f"{EVAL_POWER_FRACTION:g} x {p.power_total_w:.0f} W x {p.time_per_epoch_eval_s:.0f} s / 3600"),
+        _row("Energy per epoch", f"{p.energy_per_epoch_wh:.2f} Wh", "train + eval"),
+        _row(f"Energy total ({s.epochs} ep)", f"{p.energy_total_wh:.1f} Wh", "energy per epoch x epochs"),
     ]), hide_index=True, width="stretch")
     st.caption("Power does not depend on precision (AMP saves energy through time). It is "
                "calibrated per GPU from measured `--fn energy` runs, with a TDP fallback for "

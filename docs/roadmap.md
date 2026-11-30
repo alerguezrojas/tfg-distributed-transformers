@@ -605,7 +605,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Web, fases C y D del rediseño: navegación nativa (`st.navigation`, arriba), página *Runs*
       (runs en marcha, mejor test por dataset, filtros y tabla con el veredicto de cada run) y
       página *Run* única (resumen y cuatro pestañas) que sustituye a Live, Inspector y Run results.
-      Pendiente: la frase inicial de Comparar y Predictor (fase F).
+- [x] Web, fase F: *Compare* y *Predictor* abren con la conclusión (quién es mejor y si la
+      diferencia es real con el *bootstrap* emparejado; la respuesta para la configuración con el
+      error típico del predictor), la matriz de confusión de las tareas de una etiqueta con su
+      lectura, y la frase de comparación de *Run* dice de cuántos runs habla. Pendiente: la
+      revisión visual del autor.
 - [x] Web, fase E: página *Launch* (máquina, formulario, estimación, comprobaciones, comando,
       lanzar y seguir los jobs). Pendiente: probar un entrenamiento corto lanzado, seguido y parado
       desde el navegador en una GPU libre.

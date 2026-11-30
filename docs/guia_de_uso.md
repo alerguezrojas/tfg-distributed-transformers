@@ -541,7 +541,7 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `train_<fecha>.log` | Registro completo (config del run, época a época, energía, tiempos) |
 | `epoch_metrics_*.csv` | Métricas por época (F1, pérdida, exactitud, tiempos…) |
 | `perclass_metrics_*.csv` | Precisión/exhaustividad/F1 de cada clase por época |
-| `confusion_matrix_*.csv` | Matriz de co-activación 19×19 por época |
+| `confusion_matrix_*.csv` | Matriz por época normalizada por filas: de confusión en tareas de una etiqueta (multiclase, ordinal) y de co-activación (19×19) en BigEarthNet |
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
 | `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
@@ -577,10 +577,12 @@ La web lee `logs/` (no entrena en su propio proceso ni usa la GPU) y está organ
 preguntas, con la navegación nativa de Streamlit arriba. Seis páginas: **Runs** (¿qué está
 pasando y qué ha salido?: los runs en marcha, el mejor resultado en test de cada dataset y la tabla
 de todos los runs con su veredicto), **Run** (un run, del veredicto al detalle, ver más abajo),
-**Launch** (lanzar un entrenamiento, ver más abajo), **Compare** (hasta 12 runs de un mismo dataset: tabla de resultados y de ajustes con el interruptor
-*Hide identical columns*, métricas en la mejor época con diferencias frente a un run de referencia,
-aceleración frente a una referencia, energía y curvas superpuestas), **Predictor** (el estimador
-analítico, los informes del benchmark y la comparación con los runs) y **Dataset** (composición del
+**Launch** (lanzar un entrenamiento, ver más abajo), **Compare** (hasta 12 runs de un mismo dataset: abre con una frase sobre quién es mejor y si la
+diferencia es real, sigue la tabla de valores finales y detrás van las métricas en la mejor época
+con diferencias frente a un run de referencia, la aceleración, la energía y las curvas
+superpuestas), **Predictor** (abre con la respuesta para la configuración elegida y detrás, con un
+control segmentado, las fórmulas, la calidad esperada, el escalado y el coste, los informes del
+benchmark y la comparación con los runs) y **Dataset** (composición del
 conjunto e importación de runs). Interfaz en inglés. El modo claro u oscuro sigue el del sistema o el
 menú *Settings* de Streamlit (tema nativo en `.streamlit/config.toml`). Cada run tiene un color fijo
 en todas las gráficas de comparación y train, val y test tienen un color fijo en toda la web; el
@@ -602,7 +604,20 @@ en los valores por defecto. Encima de la tabla, una línea por dataset da el mej
 se cachean por ruta y fecha de modificación de los ficheros del run, así que 180 runs solo cuestan
 una lectura la primera vez.
 
-**Estimación frente a medida.** En *Predictor → Compare with runs*, el
+**Predictor: la respuesta primero.** La página abre con una línea para la configuración que se
+elige debajo (modelo, GPU, estrategia, precisión, dataset, lote y épocas), por ejemplo «vit_small on
+2 x T4 (ddp): 4 min per epoch, 1 h 02 min for 15 epochs, 3.1 GB per GPU, 0.21 kWh. Typical error
+15 %.», y una frase con el historial del predictor en esa GPU («Against 12 real runs on this GPU the
+median time error is 13 %»). El error es la mediana del error absoluto del tiempo por época de los
+runs reales de esa GPU (los que registran lo que el predictor necesita; se ignoran los de
+*freeze_backbone*), y si no hay ninguno la frase lo dice. Si la configuración no cabe en memoria,
+la línea empieza avisándolo. Debajo, un control segmentado con cinco vistas: *Formulas* (tiempo,
+memoria y energía con las fórmulas y sus valores), *Quality* (calidad esperada, solo con prior),
+*Scaling and cost* (escalado de 1 a 8 GPU y coste en la nube), *Benchmark* (un informe generado con
+`paravit benchmark`, con una línea que resume sus cifras) y *Against real runs* (lo siguiente).
+Solo se calcula la vista abierta.
+
+**Estimación frente a medida.** En *Predictor → Against real runs*, el
 predictor analítico recibe de cada run su propia configuración, leída de su manifiesto (o de la
 línea `Configuración:`): modelo, resolución, canales, clases, tamaños de train y val, lote,
 precisión, estrategia, número de GPU y nombre de la GPU. Así PANDA a 512 px se estima con los
@@ -644,6 +659,20 @@ los grupos de ecosistema de las confusiones son solo de BigEarthNet.
   del run, hospitales (`data.providers`), la distribución de clases de la validación y miniaturas
   del panel fijo del monitor (ambas salen de `inspect_<fecha>/`; si el run no lo tiene, la web lo
   dice y no inventa nada).
+- **Compare abre con una frase** antes de cualquier gráfica: quién es mejor en la métrica
+  principal, por cuánto y si la diferencia es real. Compara en test si todos los runs tienen
+  `paravit eval` y, si no, en validación (y lo dice). Si el mejor y el segundo guardaron
+  predicciones de test (`eval --save-predictions`, `test_preds_<sello>.npz` junto al log), usa el
+  *bootstrap* emparejado de `src/analysis/compare.py` (QWK en tareas ordinales, exactitud en las
+  demás; si son grupos de semillas, la media del grupo) y escribe «A beats B on test QWK by +0.021
+  (95% CI +0.004 to +0.038)» o «No significant difference». Sin predicciones emparejadas no
+  afirma significación: «No paired test predictions to tell whether the gap is real.» Con tres o
+  más runs compara los dos mejores. Después añade el coste del mejor frente al segundo («it used
+  half the energy and 12 % more time»). Los runs se nombran por lo que los distingue (se quita lo
+  que tienen todos en común). Sigue la tabla de **valores finales** (validación, test, duración y
+  energía) con el mejor de cada columna en verde y negrita y, con *Hide identical columns*
+  (activo), solo los ajustes que difieren entre los runs; las columnas de resultado sin ningún valor
+  se ocultan.
 - **Compare** trabaja con un dataset cada vez (selector arriba) y **agrupa los runs que solo
   difieren en la semilla**: una fila por configuración con *media ± desviación típica muestral*
   de la métrica principal, la época del mejor valor, el valor final, el AUC y las épocas; las
@@ -702,7 +731,7 @@ entrenamiento que la genera (`--monitor`, `--layers confusion`, `--layers batch-
 | Pestaña | Vistas |
 |---|---|
 | **Progress** | *Curves* (métrica principal con la época del mejor valor y su valor en test, y pérdida), *Pace* (segundos por época y, con `--layers batch-monitor`, rendimiento por lote: muestras/s, espera del DataLoader y tiempo de paso) y *System* (utilización, memoria, potencia, temperatura y reloj por GPU, CPU y RAM del proceso). |
-| **Errors** | *Confusion* y *Per class* (de `--layers confusion`), *ROC and PR* (con intervalos *bootstrap* al 95 %), *Calibration* (diagrama de fiabilidad, ECE, pendiente e intercepto), *Clinical* (punto de operación de una clase con sensibilidad, especificidad, VPP, VPN y matriz 2×2), *Subgroups* (solo con `groups.npz`), *Misclassified* (peores errores y matriz de confusión con imágenes) y *Samples* (galería con filtros y trayectoria por época). |
+| **Errors** | *Confusion* (de `--layers confusion`: en tareas de una etiqueta, la matriz de confusión con la clase verdadera en filas, el porcentaje por fila y las muestras en cada celda, la diagonal en azul y los errores en naranja, bajo una frase con el error más frecuente y, en ordinal, el porcentaje de errores a un grado; en multietiqueta, los pares de etiquetas con *lift*) y *Per class*, *ROC and PR* (con intervalos *bootstrap* al 95 %), *Calibration* (diagrama de fiabilidad, ECE, pendiente e intercepto), *Clinical* (punto de operación de una clase con sensibilidad, especificidad, VPP, VPN y matriz 2×2), *Subgroups* (solo con `groups.npz`), *Misclassified* (peores errores y matriz de confusión con imágenes) y *Samples* (galería con filtros y trayectoria por época). |
 | **Inside the model** | *Architecture* (la figura formal de la familia, coloreada por una métrica), *Layers* (mapas de calor por grupo de capas e histogramas), *Grad-CAM*, *Embeddings* (PCA o UMAP) y *Dynamics* (cartografía de datos y cambios de acierto entre épocas). |
 | **Details** | *Settings* (el comando para reproducir el run, tal como lo registró el manifiesto, y su configuración), *Test set* (resultados de `paravit eval`), *Alerts* (la lista completa y filtrable de alertas de salud) y *Log*. |
 
