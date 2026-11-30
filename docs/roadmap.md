@@ -9,20 +9,13 @@
 > Actualizado el 30/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
-estimación con el tiempo real de cada run usando su manifiesto (PR #272, punto C2); el coste fijo
-por paso de la T4 medido con un barrido de lotes en Kaggle (20 ms; error del 15 % frente a los
-entrenamientos reales en 2 × T4; PR #273); los literales repetidos de SonarCloud (PR #274); la
-estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (PR #279: ×1,38,
-×1,56 y ×1,64 frente a una T4 con 2, 4 y 8 micro-lotes, mismo QWK) y calibrada en el predictor
-(PR #282: coste fijo una vez por paso más 3,4 ms por micro-lote extra y potencia que crece con la
-fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
-del entrenamiento elástico (PR #280).
-
-**Lanzador de entrenamientos (30/11/2026), fase A del diseño de la web de producto.** Nueva
-biblioteca `src/jobs/` (sin Streamlit ni torch): `JobSpec` con validación por lista blanca, lanzador
-de procesos aparte con estado y parada, lectura de GPU con `nvidia-smi` y comprobaciones previas;
-`paravit train --detach` y `paravit jobs {list,status,stop,log}`. La web lo usará en una fase posterior.
+**Versión 1.6.0 (30/11/2026), en `main`.** Recoge lo hecho después de la 1.5.0 (26/11): la web
+como producto (seis páginas por pregunta, veredicto de una frase por run y lanzamiento de
+entrenamientos desde el navegador con `src/jobs/`, PR #311-#322), los resultados de PANDA en la
+V100 (36 tiles, 1024 y 1536 px, cabeza de Gleason, validación externa), el diagrama formal de
+arquitectura, la memoria del predictor con bytes guardados medidos, el ajuste de tres términos de
+la V100 y la privacidad de los logs. Detalle en `CHANGELOG.md`. El autor dio el visto bueno a la
+web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
 
 **Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
 eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
@@ -137,7 +130,8 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** revisión visual de la web por el autor y versión 1.6.0; validación externa de las semillas 43 y 44; modelo de tres
+**Siguiente:** ajustes de la web que pida el autor tras revisarla; nueva línea de
+activaciones por capa y modo deep (Fase 4, propuesta del autor el 30/11); validación externa de las semillas 43 y 44; modelo de tres
 términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
 dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
@@ -669,6 +663,25 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [ ] Script de barrido con sondas cortas (N pasos en régimen estable) para muchas configuraciones.
 - [x] Entorno portable para HPC (contenedor Apptainer) y plantillas Slurm multinodo (PR #261;
       la imagen está sin construir y falta probarlo en VERODE).
+
+### Línea: activaciones por capa y modo deep (propuesta del autor, 30/11/2026)
+
+Sacar partido a lo que ya mide el modo deep (`--trace deep`, `--inspect`, `LayerHooksDecorator` y el
+monitor de arquitectura con `act_rms`, `grad_rms`, `rel_update`, `eff_rank` y entropía de la
+atención por bloque, [inspeccion.md](inspeccion.md)) y convertirlo en análisis con conclusiones.
+Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/11 y los del 30/11).
+
+- [ ] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
+      (sobrecoste por época medido); dejarlo en `inspeccion.md`.
+- [ ] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
+      web (página *Run*), con su lectura.
+- [ ] Comparar arquitecturas (ViT, Swin, ConvNeXt) y resoluciones con los runs de PANDA: qué
+      bloques cambian y cuándo, y si el LLRD hace lo que se espera.
+- [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
+      umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
+- [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
+- [ ] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
+      validación; si no, decirlo.
 
 ### Fase 5 — Predictor v2 (caja gris)
 - [x] FLOPs y parámetros automáticos para cualquier modelo de timm (`torch.utils.flop_counter`):
