@@ -84,6 +84,11 @@ class TracingDecorator(EpochController):
             f"({train_m['time']:.0f}s/epoch, best_{self._best_label.lower()}={best_f1:.4f})"
             + thresh_note
         )
+        self._write_epoch_csv(epoch, train_m, val_m, epoch_times)
+
+    def _write_epoch_csv(self, epoch, train_m, val_m, epoch_times) -> None:
+        """One row of ``epoch_metrics_<ts>.csv`` (no-op without ``epoch_csv``); the deep tracer
+        calls it too, so a deep run has the same per-epoch table as a simple one."""
         if self._epoch_csv is not None:
             row = {
                 "epoch": epoch,

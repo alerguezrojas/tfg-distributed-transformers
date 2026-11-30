@@ -456,6 +456,7 @@ class TrainingSessionBuilder:
                 patience=patience,
                 features=features,
                 select_metric=select_metric,
+                epoch_csv=epoch_csv,
             )
             if "energy" in self._fn and trainer._needs_own_train_loop():
                 # batch-table trains in its own loop and never calls the measured

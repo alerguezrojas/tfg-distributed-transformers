@@ -248,6 +248,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- La traza deep (`--trace deep` o `--inspect`) no escribía `epoch_metrics_<ts>.csv`, así que la
+  web leía esos runs del log, sin QWK ni AUC de validación (Compare caía en el F1). Ahora la
+  escribe igual que la traza simple (`_write_epoch_csv`, con test).
 - Web, *Run → Errors → Confusion*: en las tareas de una sola etiqueta (PANDA, MedMNIST) se
   mostraba la vista de multietiqueta (pares con *lift*, «Left class present, right class also
   predicted»). Ahora muestra la matriz de confusión con el porcentaje por fila y las muestras de
