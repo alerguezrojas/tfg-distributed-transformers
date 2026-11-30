@@ -367,8 +367,15 @@ def train(
     machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
     set_: Optional[List[str]] = typer.Option(None, "--set", help=_SET_HELP),
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
+    detach: bool = typer.Option(False, "--detach", help="Run in the background as a job "
+                                "(see `paravit jobs`); it survives closing the terminal."),
+    gpus: Optional[str] = typer.Option(None, "--gpus", help="With --detach: comma-separated GPU "
+                                       "indices to use (sets CUDA_VISIBLE_DEVICES)."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
+    if detach:
+        _detach_train(locals())
+        return
     try:
         spec = get_strategy(strategy)
         if precision and precision != "fp32" and "precision" in spec.unsupported:
@@ -385,6 +392,119 @@ def train(
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
     _run(cmd, dry_run)
+
+
+# Options that only make sense for a foreground, hand-built command: a detached job is described
+# by a JobSpec (src/jobs/spec.py), which does not carry them.
+_NOT_DETACHABLE = {"data_root": None, "resume": None, "launcher": "local", "nnodes": 1,
+                   "node_rank": 0, "master_addr": "localhost", "master_port": 29500}
+
+
+def _detach_train(opts: Mapping) -> None:
+    """``train --detach``: validate, start the job in its own session and say how to follow it."""
+    from src.jobs import runner
+    from src.jobs.spec import JobSpec
+    used = [k for k, default in _NOT_DETACHABLE.items() if opts[k] != default]
+    if used:
+        raise typer.BadParameter("--detach does not support --" + ", --".join(
+            k.replace("_", "-") for k in used))
+    try:
+        gpu_ids = tuple(int(g) for g in _csv(opts["gpus"]) or ())
+    except ValueError:
+        raise typer.BadParameter("--gpus must be comma-separated integers") from None
+    spec = JobSpec(
+        strategy=opts["strategy"], config=opts["config"], model=opts["model"],
+        epochs=opts["epochs"], seed=opts["seed"], batch_size=opts["batch_size"],
+        precision=opts["precision"], trace=opts["trace"], layers=tuple(_csv(opts["layers"]) or ()),
+        fn=tuple(_csv(opts["fn"]) or ()), monitor=opts["monitor"],
+        inspect=tuple(_csv(opts["inspect"]) or ()), n_gpus=opts["n_gpus"],
+        micro_batches=opts["micro_batches"], gpus=gpu_ids, machine=opts["machine"],
+        overrides=tuple(opts["set_"] or ()))
+    try:
+        if opts["dry_run"]:
+            console.print(Panel(" ".join(spec.command()), title="command", border_style="cyan",
+                                expand=False))
+            console.print("[yellow]--dry-run: not executed.[/]")
+            return
+        record = runner.launch(spec)
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    console.print(f"[green]Job {record.id} started[/] (pid {record.pid}).")
+    console.print(f"  follow it:  paravit jobs log {record.id} --tail 50\n"
+                  f"  status:     paravit jobs status {record.id}\n"
+                  f"  stop it:    paravit jobs stop {record.id}")
+
+
+jobs_app = typer.Typer(no_args_is_help=True, help="Trainings launched with `train --detach`.")
+app.add_typer(jobs_app, name="jobs")
+
+
+@jobs_app.command("list")
+def jobs_list() -> None:
+    """List the jobs, newest first."""
+    from datetime import datetime
+    from src.jobs import runner
+    rows = runner.list_jobs()
+    if not rows:
+        console.print("No jobs yet. Start one with `paravit train --detach ...`.")
+        return
+    table = Table(show_header=True, header_style="bold")
+    for col in ("id", "status", "exit", "started", "gpus", "strategy", "model"):
+        table.add_column(col, no_wrap=(col == "id"))
+    for job in rows:
+        spec = job["spec"]
+        table.add_row(job["id"], job["status"], "" if job["exit_code"] is None else str(job["exit_code"]),
+                      datetime.fromtimestamp(job["started"]).strftime("%d/%m %H:%M:%S"),
+                      ",".join(map(str, job["gpus"])) or "all", spec.get("strategy", ""),
+                      spec.get("model") or "(config)")
+    console.print(table)
+
+
+@jobs_app.command("status")
+def jobs_status(job_id: str = typer.Argument(..., help="Job id (see `paravit jobs list`).")) -> None:
+    """Status of one job: running | finished | failed | unknown."""
+    from src.jobs import runner
+    try:
+        state = runner.status(job_id)
+        record = runner.load(job_id)
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    if record is None:
+        console.print(f"[red]No job {job_id}.[/]")
+        raise typer.Exit(1)
+    runner.attach_run(job_id)
+    record = runner.load(job_id)
+    done = runner.exit_info(job_id) or {}
+    console.print(f"{job_id}: [bold]{state}[/]  pid={record.pid}  exit={done.get('exit_code', '-')}"
+                  f"  run={record.run_stamp or '-'}")
+
+
+@jobs_app.command("stop")
+def jobs_stop(job_id: str = typer.Argument(..., help="Job id."),
+              timeout: float = typer.Option(10.0, help="Seconds between SIGTERM and SIGKILL.")) -> None:
+    """Stop a job (SIGTERM to its process group, SIGKILL if it does not end)."""
+    from src.jobs import runner
+    try:
+        state = runner.stop(job_id, timeout=timeout)
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    console.print(f"{job_id}: {state}")
+
+
+@jobs_app.command("log")
+def jobs_log(job_id: str = typer.Argument(..., help="Job id."),
+             tail: int = typer.Option(50, "--tail", min=0, help="Last N lines (0 = all).")) -> None:
+    """Show the output (stdout + stderr) of a job."""
+    from src.jobs import runner
+    try:
+        path = runner.job_dir(job_id) / runner.LOG_FILE
+    except ValueError as err:
+        raise typer.BadParameter(str(err)) from None
+    if not path.is_file():
+        console.print(f"[red]No log for job {job_id}.[/]")
+        raise typer.Exit(1)
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    print("\n".join(lines[-tail:] if tail else lines))
 
 
 @app.command(name="estimate")

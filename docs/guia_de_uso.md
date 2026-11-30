@@ -157,6 +157,7 @@ Opciones principales:
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
+| `--detach`, `--gpus` | | Lanza en segundo plano como un job (ver abajo) |
 
 Los scripts de `scripts/` (`train_single_gpu.py`, `train_ddp.py`, `train_model_parallel.py`,
 `train_heterogeneous_ddp.py`) pueden ejecutarse también directamente: son envoltorios del mismo
@@ -165,6 +166,25 @@ lanzador y aceptan las mismas opciones, más `--metrics` (reporteros individuale
 `model_parallel`).
 
 ![Listado de runs](img/term_runs.png)
+
+### Lanzar en segundo plano: `--detach` y `paravit jobs`
+
+```bash
+# El entrenamiento se lanza como proceso aparte y el terminal queda libre
+uv run paravit.py train --strategy single --config configs/train.yaml --detach --gpus 0
+
+uv run paravit.py jobs list              # id, estado, código de salida, GPU, estrategia
+uv run paravit.py jobs status <id>       # running | finished | failed | unknown (y el run asociado)
+uv run paravit.py jobs log <id> --tail 50
+uv run paravit.py jobs stop <id>         # SIGTERM al grupo de procesos y SIGKILL a los 10 s
+```
+
+Cada job vive en `jobs/<id>/` (no se commitea): `job.json` (comando, pid, GPU, hora, usuario,
+versión de git), `output.log` (salida y errores) y `exit.json` (código de salida, lo escribe un
+envoltorio al terminar, así el estado final no depende de quién lo lanzó). `--gpus 0,1` fija
+`CUDA_VISIBLE_DEVICES`. Con `--detach` los valores se validan contra una lista blanca (la config debe
+estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten `--data-root`,
+`--resume`, `--launcher` ni las opciones multinodo; para eso, sin `--detach`.
 
 ### `eval` — el número honesto final
 

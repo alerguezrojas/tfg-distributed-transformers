@@ -19,6 +19,11 @@ estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (P
 fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
 del entrenamiento elástico (PR #280).
 
+**Lanzador de entrenamientos (30/11/2026), fase A del diseño de la web de producto.** Nueva
+biblioteca `src/jobs/` (sin Streamlit ni torch): `JobSpec` con validación por lista blanca, lanzador
+de procesos aparte con estado y parada, lectura de GPU con `nvidia-smi` y comprobaciones previas;
+`paravit train --detach` y `paravit jobs {list,status,stop,log}`. La web lo usará en una fase posterior.
+
 **Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
 eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
 configs sin rutas (las pone el perfil de máquina), docs sin usuario del clúster y gitleaks en CI sobre

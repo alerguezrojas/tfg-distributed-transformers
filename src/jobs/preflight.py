@@ -1,0 +1,76 @@
+"""Checks before launching: config, dataset, chosen GPUs and clashes with running jobs."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from src.jobs import runner
+from src.jobs.hardware import GpuInfo
+from src.jobs.spec import JobSpec
+
+MAX_BUSY_MB = 500            # a GPU with more memory in use is taken by someone else
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    ok: bool
+    detail: str
+
+
+def _check_dataset(spec: JobSpec) -> Check:
+    name = "dataset"
+    path = spec.config_path()
+    if path is None:
+        return Check(name, False, "config not available")
+    from src.config_io import load_config
+    from src.machine import apply_profile, select_machine
+    try:
+        cfg = load_config(path)
+        selection = select_machine(spec.machine, environ=os.environ)
+        if selection is not None:
+            apply_profile(cfg, selection.profile)
+    except SystemExit as err:                       # the loaders exit with a message
+        return Check(name, False, str(err))
+    root = (cfg.get("data") or {}).get("root")
+    if not root:
+        return Check(name, True, "the config has no data.root (nothing to check)")
+    exists = Path(str(root)).expanduser().exists()
+    return Check(name, exists, "data.root found" if exists else f"data.root not found: {root}")
+
+
+def _check_gpus(spec: JobSpec, gpus_info: list[GpuInfo]) -> list[Check]:
+    if not spec.gpus:
+        return [Check("gpus", True, "no GPU chosen (the process sees all of them)")]
+    by_index = {g.index: g for g in gpus_info}
+    missing = [i for i in spec.gpus if i not in by_index]
+    checks = [Check("gpus exist", not missing,
+                    "all found" if not missing else f"not found: {missing}")]
+    busy = [f"{i} ({by_index[i].memory_used_mb} MB)" for i in spec.gpus
+            if i in by_index and by_index[i].memory_used_mb >= MAX_BUSY_MB]
+    checks.append(Check("gpus free", not busy,
+                        "free" if not busy else f"in use: {', '.join(busy)}"))
+    return checks
+
+
+def _check_jobs(spec: JobSpec, jobs_dir: Path | None) -> Check:
+    mine = set(spec.gpus)
+    clash = [j["id"] for j in runner.list_jobs(jobs_dir)
+             if j["status"] == runner.RUNNING and mine & set(j["gpus"])]
+    return Check("no clash with other jobs", not clash,
+                 "none running on these GPUs" if not clash
+                 else f"already running on them: {', '.join(clash)}")
+
+
+def preflight(spec: JobSpec, gpus_info: list[GpuInfo],
+              jobs_dir: Path | None = None) -> list[Check]:
+    """Every check (ok or not); the launch makes sense when all are ``ok``."""
+    problems = spec.validate()
+    checks = [Check("spec", not problems, "valid" if not problems else "; ".join(problems)),
+              Check("config", spec.config_path() is not None, spec.config),
+              _check_dataset(spec)]
+    checks += _check_gpus(spec, gpus_info)
+    if spec.gpus:
+        checks.append(_check_jobs(spec, jobs_dir))
+    return checks
