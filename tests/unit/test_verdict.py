@@ -109,9 +109,35 @@ def test_alert_grouping():
               _alert("grad_explosion", 15), _alert("grad_explosion", 16),
               _alert("throughput_drop", 3)]
     out = group_alerts(alerts)
-    assert out[1] == "Overfitting since epoch 12 (val loss up 3 epochs while train loss falls)"
-    assert out[0] == "Gradient explosion at epoch 15 (2 times)"
+    # Overfitting is told first: it explains the run; gradient spikes are the least telling.
+    assert out[0] == "Overfitting since epoch 12 (val loss up 3 epochs while train loss falls)"
+    assert out[1] == "Gradient explosion at epoch 15 (2 times)"
     assert out[2] == "Throughput drop at epoch 3"
+
+
+def test_clipped_gradient_spikes_are_informative():
+    alerts = [_alert("grad_explosion", 13), _alert("grad_explosion", 14),
+              _alert("overfitting", 11, threshold=3.0)]
+    out = group_alerts(alerts, grad_clip=1.0)
+    assert out[0].startswith("Overfitting")
+    assert out[1] == "Gradient spikes from epoch 13, 2 times (clipped to 1, so harmless)"
+
+
+def test_clipped_spikes_do_not_make_a_running_run_a_problem():
+    snap = _snap([0.5, 0.6, 0.7, 0.72, 0.75])
+    snap.alerts = [_alert("grad_explosion", 5)]
+    snap.grad_clip = 1.0
+    assert verdict(snap, NOW).state is State.RUNNING_IMPROVING
+    snap.grad_clip = None
+    assert verdict(snap, NOW).state is State.RUNNING_PROBLEM
+
+
+def test_trend_wording_needs_earlier_epochs():
+    one = verdict(_snap([0.70]), NOW).headline
+    two = verdict(_snap([0.70, 0.90]), NOW).headline
+    assert "improving" not in one
+    assert ", improving." in two
+    assert "over the last" not in two
 
 
 def test_stalled():

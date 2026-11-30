@@ -238,6 +238,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- Veredicto de un run: los problemas se cuentan por importancia (el sobreajuste antes que los
+  picos de gradiente), los picos de gradiente son informativos si el run recorta el
+  gradiente (`training.grad_clip`; el ViT-B de PANDA mostraba "Gradient explosion (101
+  times)" como primer problema), y "improving over the last 3 epochs" solo se dice si hay
+  épocas anteriores con las que comparar.
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 
