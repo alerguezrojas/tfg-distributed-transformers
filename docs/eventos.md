@@ -34,7 +34,7 @@ cambiar el significado de un campo sí.
 
 | `type` | Campos | Cuándo |
 |---|---|---|
-| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `devices`) | Al empezar `fit()` |
+| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `job_id` (solo si el run lo lanzó `paravit train --detach`: el id del job, de la variable `PARAVIT_JOB_ID`; ausente en cualquier otro caso), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `devices`) | Al empezar `fit()` |
 | `epoch_start` | `epoch`, `epochs` | Al empezar cada época |
 | `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
 | `epoch_end` | `epoch`, `epochs`, `train` (métricas), `val` (`loss`, `f1`, `accuracy`, `precision`, `recall`, `auc` y, si la tarea busca umbral, `optimal_threshold` y `f1_at_optimal_threshold`), `epoch_time_s`, `best`, `is_best` | Al terminar cada época |
@@ -91,6 +91,7 @@ las mismas condiciones que los eventos (`--trace` distinto de `off`).
 | `v`, `type` | Versión del esquema (`1`) y `"run_manifest"` |
 | `source` | De dónde sale: `training` (lo escribió el propio run), `events` (reconstruido de `events_*.jsonl`) o `log` (de la línea `Configuración:` del log) |
 | `run_id`, `dataset`, `task`, `ordinal`, `classes`, `model`, `mode`, `world_size`, `select_metric`, `config`, `env`, `epochs` | Los mismos que en `run_start` |
+| `job_id` | Id del job que lo lanzó (`paravit train --detach`); solo si existe `PARAVIT_JOB_ID`. Con él `src/jobs` asocia el job con su run |
 | `command` | Línea de comandos del entrenamiento (script y argumentos; solo si lo escribió el propio run) |
 | `n_train`, `n_val` | Tamaños de las particiones; solo en los reconstruidos del log, que es lo único que los registra |
 

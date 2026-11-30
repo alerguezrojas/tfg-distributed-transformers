@@ -4,12 +4,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- Página **Launch** de la web (fase E de `docs/web_producto.md`): GPU detectadas con su memoria y
+  procesos, formulario (config, modelo, estrategia, GPU, épocas, lote, precisión, semilla, registro
+  Basic/Full/Custom y opciones `--set` permitidas), estimación en vivo con el error típico del
+  predictor en esa GPU, comprobaciones previas, comando exacto copiable, lanzamiento con
+  confirmación y lista de jobs con estado, enlace al run, salida y parada. La lógica pura está en
+  `src/web/launch_form.py`; la web sigue sin importar torch y todo pasa por `JobSpec.validate()`.
+
 ### Cambiado
 
 - Web, fases C y D del diseño de `docs/web_producto.md`: la navegación pasa a `st.navigation`
-  (arriba) con cinco páginas, **Runs**, **Run**, **Compare**, **Predictor** (antes *Cost model*) y
-  **Dataset**, y se retira `streamlit-option-menu` del código (queda en `pyproject.toml` hasta que
-  se regenere `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
+  (arriba) con seis páginas, **Runs** (con botón *Launch a run*), **Run**, **Launch**, **Compare**, **Predictor** (antes *Cost model*) y
+  **Dataset**, y se retira la dependencia `streamlit-option-menu` (`pyproject.toml` y `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
   épocas y botón *Open*, el mejor test de cada dataset en una línea y una tabla de runs
   (selección de fila abre el run) con estado, métrica, test, duración y veredicto, con filtros
   (dataset, entorno, modelo, estrategia, búsqueda) que se recuerdan al cambiar de página. **Run**
@@ -79,6 +87,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Lanzador de entrenamientos en segundo plano (30/11/2026), fase A del diseño de la web de producto.
+  Biblioteca `src/jobs/` sin Streamlit ni torch: `JobSpec` con validación por lista blanca por campo
+  (config dentro de `configs/`, estrategia, modelo, rangos, conjuntos cerrados, `--set` solo con
+  claves permitidas) y `command()` que construye el argv con `build_train_cmd` (sin shell); `launch`,
+  `status`, `stop`, `list_jobs` y `attach_run` (el job vive en `jobs/<id>/` con `job.json`,
+  `output.log` y `exit.json`, escrito por un envoltorio, así el estado final no depende de quien
+  lanzó); `gpus()` con `nvidia-smi` (sin crear contexto CUDA) y `preflight` (config, dataset según
+  el perfil de máquina, GPU libres y sin otro job encima). CLI: `paravit train --detach [--gpus 0,1]`
+  y `paravit jobs list|status|stop|log`. Sin `--detach` el comportamiento no cambia. `jobs/` va en
+  `.gitignore`. El proceso se identifica por `boot_id` y hora de inicio (no por el PID solo); el job
+  inyecta `PARAVIT_JOB_ID`, que el manifiesto y el `run_start` del run registran como `job_id`
+  (solo si existe la variable) para enlazar job y run; `stop` alcanza también a los workers de DDP;
+  `--gpus` fija además `CUDA_DEVICE_ORDER=PCI_BUS_ID` y vale también sin `--detach`.
 - PANDA con 36 tiles a resolución completa, 1536 px (29/11/2026, V100, semilla 42, TTA): ConvNeXt-T
   0,854, EfficientNet-B0 0,831 y SwinV2-T 0,849 de QWK de test. Las CNN se ponen al nivel de los
   transformers (ConvNeXt-T sube de 0,796 con 16 tiles a 512 px), SwinV2-T no gana frente a 768 o
@@ -214,6 +235,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   entrenamientos; la energía de las predicciones en V100 salía un 45 % baja).
 - `cluster/README.md`: medidas del predictor en VERODE y dos trampas de su Slurm (`--gres` no
   vale; `--cpus-per-task` sin `-n 1` lanza varias copias del mismo comando).
+
+### Corregido
+
+- El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
+  fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 
 ## [1.5.0] - 2026-11-26
 

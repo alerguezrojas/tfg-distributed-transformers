@@ -6,6 +6,7 @@ sentence. The datasets are never mixed: each is compared with its own main metri
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 
 from src.web.run_summary import RunSummary
@@ -41,6 +42,18 @@ def _value(x: float | None) -> str:
     return NO_VALUE if x is None else f"{x:.3f}"
 
 
+_EARLY_STOP = re.compile(r"early stopped at epoch \d+")
+
+
+def summary_text(s: RunSummary) -> str:
+    """What the Summary column adds to the other columns: the verdict while the run is going or
+    when it went wrong, and only the early stop of a finished run (its figures have columns)."""
+    if s.state in ("completed", "early_stopped"):
+        m = _EARLY_STOP.search(s.verdict.headline)
+        return m.group(0).capitalize() if m else ""
+    return s.verdict.headline
+
+
 def table_rows(runs: Sequence, summaries: Mapping[str, RunSummary]) -> list[dict]:
     """One row per run, keyed by the run's timestamp in ``summaries``."""
     rows = []
@@ -48,9 +61,9 @@ def table_rows(runs: Sequence, summaries: Mapping[str, RunSummary]) -> list[dict
         s = summaries[r.timestamp]
         rows.append({
             "Run": run_title(r), "Dataset": r.dataset, "Env": r.env,
-            "Status": theme.status_text(s.state), "Metric": s.metric_name,
-            "Best val": _value(s.best), "Test": _value(s.test),
-            "Duration": duration_text(s.duration_s), "Summary": s.verdict.headline,
+            "Status": theme.status_text(s.state), "Summary": summary_text(s),
+            "Metric": s.metric_name, "Best val": _value(s.best), "Test": _value(s.test),
+            "Duration": duration_text(s.duration_s),
         })
     return rows
 

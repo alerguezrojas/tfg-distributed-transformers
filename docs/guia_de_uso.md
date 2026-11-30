@@ -157,6 +157,7 @@ Opciones principales:
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
+| `--detach`, `--gpus` | | Lanza en segundo plano como un job (ver abajo) |
 
 Los scripts de `scripts/` (`train_single_gpu.py`, `train_ddp.py`, `train_model_parallel.py`,
 `train_heterogeneous_ddp.py`) pueden ejecutarse también directamente: son envoltorios del mismo
@@ -165,6 +166,30 @@ lanzador y aceptan las mismas opciones, más `--metrics` (reporteros individuale
 `model_parallel`).
 
 ![Listado de runs](img/term_runs.png)
+
+### Lanzar en segundo plano: `--detach` y `paravit jobs`
+
+```bash
+# El entrenamiento se lanza como proceso aparte y el terminal queda libre
+uv run paravit.py train --strategy single --config configs/train.yaml --detach --gpus 0
+
+uv run paravit.py jobs list              # id, estado, código de salida, GPU, estrategia
+uv run paravit.py jobs status <id>       # running | finished | failed | unknown (y el run asociado)
+uv run paravit.py jobs log <id> --tail 50
+uv run paravit.py jobs stop <id>         # SIGTERM al grupo de procesos y SIGKILL a los 10 s
+```
+
+Cada job vive en `jobs/<id>/` (no se commitea): `job.json` (comando, pid, GPU, hora, usuario,
+versión de git), `output.log` (salida y errores) y `exit.json` (código de salida, lo escribe un
+envoltorio al terminar, así el estado final no depende de quién lo lanzó). `--gpus 0,1` (también sin `--detach`) fija
+`CUDA_VISIBLE_DEVICES` con los índices de `nvidia-smi` y `CUDA_DEVICE_ORDER=PCI_BUS_ID`, y `--dry-run`
+lo muestra. `jobs stop` envía SIGTERM al grupo del job y, pasado el plazo (10 s; 35 s en las estrategias
+con `torchrun`), SIGKILL a lo que quede, incluidos los procesos de DDP que `torchrun` pone en su
+propia sesión; solo actúa sobre procesos que reconoce (mismo arranque y hora de inicio que al
+lanzar, o con la variable `PARAVIT_JOB_ID` del job). El job inyecta esa variable y el run la registra
+como `job_id` en su manifiesto: así `jobs status` enlaza el job con su run sin adivinar. Con `--detach` los valores se validan contra una lista blanca (la config debe
+estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten `--data-root`,
+`--resume`, `--launcher` ni las opciones multinodo; para eso, sin `--detach`.
 
 ### `eval` — el número honesto final
 
@@ -549,10 +574,10 @@ uv run paravit.py dashboard    # → http://localhost:8501
 ```
 
 La web lee `logs/` (no entrena en su propio proceso ni usa la GPU) y está organizada por
-preguntas, con la navegación nativa de Streamlit arriba. Cinco páginas: **Runs** (¿qué está
+preguntas, con la navegación nativa de Streamlit arriba. Seis páginas: **Runs** (¿qué está
 pasando y qué ha salido?: los runs en marcha, el mejor resultado en test de cada dataset y la tabla
 de todos los runs con su veredicto), **Run** (un run, del veredicto al detalle, ver más abajo),
-**Compare** (hasta 12 runs de un mismo dataset: tabla de resultados y de ajustes con el interruptor
+**Launch** (lanzar un entrenamiento, ver más abajo), **Compare** (hasta 12 runs de un mismo dataset: tabla de resultados y de ajustes con el interruptor
 *Hide identical columns*, métricas en la mejor época con diferencias frente a un run de referencia,
 aceleración frente a una referencia, energía y curvas superpuestas), **Predictor** (el estimador
 analítico, los informes del benchmark y la comparación con los runs) y **Dataset** (composición del
@@ -565,13 +590,13 @@ estado del run (Running, Finished, Failed, Stalled) se muestra como un punto de 
 y un buscador de texto: cada palabra debe aparecer en la etiqueta, el modelo, el dataset, el entorno
 o la estrategia) acota la tabla y da el recuento «N of M runs». La primera columna es legible
 (modelo, precisión y fecha), y siguen el dataset, el estado (*Finished*, *Running*, *Failed*,
-*Stalled*), la métrica principal de validación (la mejor), la de test si existe, la duración y la
-frase del veredicto. Seleccionar una fila, o pulsar **Open** en un run en marcha, abre la página
+*Stalled*), la métrica principal de validación (la mejor), la de test si existe, la duración y una frase
+que solo aparece si añade algo (el veredicto de un run en marcha, parado o fallido, o la parada temprana). Seleccionar una fila, o pulsar **Open** en un run en marcha, abre la página
 *Run* de ese run. La página *Run* tiene su propio selector, con búsqueda, en la cabecera. Los
 filtros se recuerdan al cambiar de página. La URL refleja el run activo: `/run?run=<sello>` (por
 ejemplo `/run?run=17102026_110000`). Los enlaces de antes, `?run=<sello>&tab=<sección>`, siguen
 funcionando: `overview` abre *Runs*; `live`, `inspector` y `run`, *Run*; `compare`, *Compare*;
-`benchmark`, *Predictor*; `data`, *Dataset*. Un enlace con un run o una sección que no existen cae
+`benchmark`, *Predictor*; `data`, *Dataset*; `launch`, *Launch*. Un enlace con un run o una sección que no existen cae
 en los valores por defecto. Encima de la tabla, una línea por dataset da el mejor resultado en test
 (con `paravit eval`) con la métrica principal de ese dataset, sin mezclar datasets. Los veredictos
 se cachean por ruta y fecha de modificación de los ficheros del run, así que 180 runs solo cuestan
@@ -629,6 +654,32 @@ los grupos de ecosistema de las confusiones son solo de BigEarthNet.
   color, resolución, lote, lr, épocas y precisión; un run que no registra su semilla nunca se
   agrupa. La tabla pone la métrica justo después del nombre del run y añade columnas de semillas,
   hospitales, color y resolución; el radar usa las métricas que registraron los runs.
+
+### Lanzar desde la web
+
+La página **Launch** lanza un entrenamiento en la máquina donde corre la web (el panel escucha solo
+en 127.0.0.1; para usarlo desde otro equipo, un túnel SSH). Usa el mismo comando que la CLI y
+`src/jobs/`: el entrenamiento es un proceso aparte, así que cerrar el navegador no lo para. De
+arriba abajo:
+
+1. **Machine.** Las GPU que ve `nvidia-smi` (memoria usada y total, utilización, si hay procesos) y
+   el perfil de máquina activo. Sin GPU solo se ofrece la estimación y el comando para copiarlo.
+2. **What to train.** Config (las de `configs/` salvo `eval_*`, demo y test), modelo (uno frecuente o
+   cualquier nombre de timm), estrategia, GPU, épocas, lote, precisión y semilla. Las estrategias que
+   no caben en la máquina no aparecen y su motivo está en la ayuda del selector. Las GPU libres vienen
+   preseleccionadas. El **registro** es *Basic* (solo la traza simple), *Full* (monitor, capas, fn e
+   inspección, como el preset de `JobSpec`) o *Custom*. *Advanced options* admite las claves `--set`
+   que permite `JobSpec` y, si el dataset no tiene runs previos, el número de imágenes para la
+   estimación.
+3. **Estimate.** Tiempo por época y total, memoria pico por GPU frente a la libre, energía y el error
+   típico del predictor en esa GPU (calibrada, extrapolada o con el modelo solo de FLOPs). Se
+   recalcula al cambiar cualquier campo. Si no cabe, sugiere lote menor, AMP o *grad checkpointing*.
+4. **Checks.** Los de `preflight()` (formulario, config, dataset, GPU existentes y libres, choque con
+   otros jobs) más la memoria. Con uno en rojo el botón queda deshabilitado.
+5. **Command.** El comando exacto, con `CUDA_VISIBLE_DEVICES` delante. **Launch** pide confirmación
+   y no lanza dos veces el mismo comando en pocos segundos.
+6. **Jobs launched from this machine.** Estado, GPU, comando, enlace al run cuando aparece su
+   manifiesto, últimas líneas de `output.log` y **Stop** (con confirmación). Se refresca cada 5 s.
 
 ### La página Run: un run, del veredicto al detalle
 

@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import streamlit as st
 
 from src.web import run_select
-from src.web.tabs import benchmark, comparison, dataset, run_view, runs as runs_page
+from src.web.tabs import benchmark, comparison, dataset, launch, run_view, runs as runs_page
 from src.web.ui import theme
 from src.web.ui.context import DashboardContext
 from src.web.ui.helpers import _get_runs
@@ -39,6 +39,7 @@ theme.inject_css()
 _PAGES = {
     "runs": ("Runs", runs_page.render),
     "run": ("Run", run_view.render),
+    "launch": ("Launch", launch.render),
     "compare": ("Compare", comparison.render),
     "predictor": ("Predictor", benchmark.render),
     "dataset": ("Dataset", dataset.render),

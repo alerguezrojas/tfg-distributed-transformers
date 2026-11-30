@@ -30,8 +30,8 @@ _FILTER_LABELS = {"dataset": _DATASET, "env": "Environment", "model": "Model",
 _SEARCH_KEY = "run_search"
 _SMALL, _MEDIUM, _LARGE = "small", "medium", "large"
 _COLUMN_WIDTHS = {"Run": _LARGE, _DATASET: _MEDIUM, "Env": _SMALL, "Status": _MEDIUM,
-                  "Metric": _SMALL, "Best val": _SMALL, "Test": _SMALL, "Duration": _SMALL,
-                  "Summary": _LARGE}
+                  "Summary": _LARGE, "Metric": _SMALL, "Best val": _SMALL, "Test": _SMALL,
+                  "Duration": _SMALL}
 _TABLE_HEIGHT = 440
 _ROW_HEIGHT = 35
 
@@ -112,7 +112,10 @@ def _table(ctx: DashboardContext, shown: list) -> None:
 
 
 def render(ctx: DashboardContext) -> None:
-    st.markdown("## Runs")
+    title, action = st.columns([6, 1], vertical_alignment="center")
+    title.markdown("## Runs")
+    if action.button("Launch a run", key="runs_launch"):
+        st.switch_page(ctx.pages["launch"])
     if not ctx.runs:
         st.info("No runs found in `logs/`.")
         return

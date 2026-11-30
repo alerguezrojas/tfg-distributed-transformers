@@ -3,7 +3,7 @@ datasets, counting GPUs.
 
 * ``filter_runs_by`` / ``filter_options``: the filters and the search box of the Runs page,
   meant for hundreds of runs.
-* ``query_target``: direct links (``?run=<id>`` and the older ``&tab=<page>``).
+* ``query_target`` / ``query_params_for``: direct links (``?run=<id>`` and the older ``&tab=<page>``).
 * ``best_test_by_dataset``: best held-out test result per dataset, each with the main
   metric of its own task (QWK for PANDA, macro F1 for BigEarthNet, ...).
 * ``gpu_count``: how many GPUs a run used (to turn wall time into GPU time).
@@ -77,6 +77,16 @@ def query_target(params: Mapping, runs: Sequence,
     rid, tab = params.get("run"), params.get("tab")
     label = next((r.label for r in runs if run_id(r) == rid), None) if rid else None
     return label, (tab if tab in nav_keys else None)
+
+
+def query_params_for(run, nav: str | None) -> dict[str, str]:
+    """Query string of a view (the inverse of :func:`query_target`)."""
+    out: dict[str, str] = {}
+    if run is not None:
+        out["run"] = run_id(run)
+    if nav:
+        out["tab"] = nav
+    return out
 
 
 # ── Held-out test results per dataset ─────────────────────────────────────────

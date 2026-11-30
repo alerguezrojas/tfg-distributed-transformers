@@ -21,9 +21,9 @@ pytest.importorskip("streamlit.testing.v1")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 APP = str(ROOT / "src" / "web" / "app.py")
-PAGES = ["runs", "run", "compare", "predictor", "dataset"]
+PAGES = ["runs", "run", "launch", "compare", "predictor", "dataset"]
 # The Run page has no title: it opens with the run selector.
-PAGE_TITLES = {"runs": "## Runs", "compare": "## Compare", "predictor": "## Predictor",
+PAGE_TITLES = {"runs": "## Runs", "launch": "## Launch", "compare": "## Compare", "predictor": "## Predictor",
                "dataset": "## Dataset"}
 
 _BEN_TS, _MED_TS, _MED2_TS = "17102026_100000", "17102026_110000", "17102026_120000"
@@ -189,7 +189,7 @@ def test_runs_page_lists_every_run_with_its_verdict(labels):
     ben = table[table["Dataset"] == "bigearthnet"].iloc[0]
     assert ben["Status"] == "● Finished" and ben["Metric"] == "F1"
     assert ben["Best val"] == "0.300" and ben["Test"] == "0.310"
-    assert ben["Summary"].startswith("Finished in") and "Best val F1" in ben["Summary"]
+    assert ben["Summary"] == ""            # a finished run says it all in the other columns
     assert any(c.value == "3 of 3 runs" for c in at.caption)
     assert any(c.value == "No run in progress." for c in at.caption)
 
@@ -247,7 +247,7 @@ def test_run_page_follows_the_active_run_and_the_selector_changes_it(labels):
 
 @pytest.mark.parametrize("tab,page", [("overview", "runs"), ("live", "run"), ("inspector", "run"),
                                       ("run", "run"), ("compare", "compare"),
-                                      ("benchmark", "predictor"), ("data", "dataset"),
+                                      ("benchmark", "predictor"), ("data", "dataset"), ("launch", "launch"),
                                       ("predictor", "predictor"), ("dataset", "dataset")])
 def test_older_direct_links_open_the_right_page(labels, tab, page):
     at = AppTest.from_file(APP, default_timeout=60)
@@ -273,10 +273,17 @@ def test_navigation_has_the_pages_in_order_and_no_sidebar_widgets(labels):
     at = _run_app("runs", labels["bigearthnet"])
     assert len(at.sidebar) == 0                      # filters and the run selector left the sidebar
     source = Path(APP).read_text(encoding="utf-8")
-    order = [source.index(f'"{key}": (') for key in ("runs", "run", "compare", "predictor",
-                                                      "dataset")]
+    order = [source.index(f'"{key}": (') for key in ("runs", "run", "launch", "compare",
+                                                      "predictor", "dataset")]
     assert order == sorted(order)
     assert 'position="top"' in source and "option_menu" not in source
+
+
+def test_launch_button_on_runs_goes_to_the_launch_page(labels):
+    at = _run_app("runs", labels["bigearthnet"])
+    at.button(key="runs_launch").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert _on_page(at, "launch")
 
 
 def test_estimate_tab_lets_you_pick_the_resolution_of_a_table_model(labels):

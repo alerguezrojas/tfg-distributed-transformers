@@ -257,3 +257,23 @@ def test_emit_appends_a_custom_event(tmp_path):
 def test_environment_fingerprint_host_is_the_env_label_not_the_hostname():
     assert environment_fingerprint(host="verode")["host"] == "verode"
     assert environment_fingerprint()["host"] == "unknown"
+
+
+def test_job_id_from_the_environment_goes_to_run_start_and_manifest(tmp_path, monkeypatch):
+    monkeypatch.setenv("PARAVIT_JOB_ID", "30112026_120000_abcd")
+    path = tmp_path / "events_t.jsonl"
+    manifest = tmp_path / "run_t.json"
+    _fit(_Scripted([0.5]), epochs=1,
+         listener=JsonlEventSink(path, run_info={"run_id": "t"}, manifest_path=manifest))
+    assert _read(path)[0]["job_id"] == "30112026_120000_abcd"
+    assert json.loads(manifest.read_text())["job_id"] == "30112026_120000_abcd"
+
+
+def test_without_the_variable_there_is_no_job_id(tmp_path, monkeypatch):
+    monkeypatch.delenv("PARAVIT_JOB_ID", raising=False)
+    path = tmp_path / "events_t.jsonl"
+    manifest = tmp_path / "run_t.json"
+    _fit(_Scripted([0.5]), epochs=1,
+         listener=JsonlEventSink(path, run_info={"run_id": "t"}, manifest_path=manifest))
+    assert "job_id" not in _read(path)[0]
+    assert "job_id" not in json.loads(manifest.read_text())

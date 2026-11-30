@@ -14,7 +14,7 @@ from src.web.events_reader import RunState
 from src.web.run_registry import RunInfo
 from src.web.run_summary import RunSummary, energy_kwh, fold_events, held_out_metric, summarize
 from src.web.runs_table import (
-    comparison_line, dataset_title, duration_text, run_title, table_rows,
+    comparison_line, dataset_title, duration_text, run_title, summary_text, table_rows,
 )
 
 NOW = 1_800_000_000.0
@@ -158,6 +158,21 @@ def test_table_rows_show_dashes_for_missing_values(tmp_path):
     assert rows[0]["Best val"] == "0.812" and rows[0]["Test"] == "0.790"
     assert rows[0]["Status"] == "● Finished" and rows[0]["Metric"] == "QWK"
     assert rows[1]["Best val"] == "-" and rows[1]["Test"] == "-" and rows[1]["Duration"] == "-"
+
+
+def test_summary_column_only_says_what_the_other_columns_do_not(tmp_path):
+    run = _run(tmp_path)
+    df = _frame()
+    finished = summarize(run, df, None, now=NOW)
+    assert summary_text(finished) == ""
+    early = summarize(_run(tmp_path, "17102026_110000"), _frame((0.5, 0.7)), None, now=NOW)
+    early_row = RunSummary(state="early_stopped", verdict=early.verdict.__class__(
+        early.verdict.state, "ok", "Finished in 2 min (early stopped at epoch 7)."), metric_name="QWK")
+    assert summary_text(early_row) == "Early stopped at epoch 7"
+    ev = _events(tmp_path / "events_17102026_100000.jsonl", epochs_done=1,
+                 end={"status": "failed", "error": "boom"})
+    failed = summarize(_run(tmp_path, events=ev), None, fold_events(ev), now=NOW)
+    assert summary_text(failed) == failed.verdict.headline
 
 
 def test_comparison_with_the_best_run_of_the_dataset(tmp_path):
