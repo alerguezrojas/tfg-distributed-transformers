@@ -25,7 +25,7 @@ las herramientas del sector: [research/inventario_herramientas_observabilidad.md
 - **Fuera del tiempo medido.** El monitor de predicciones trabaja en `on_epoch_end`, después de
   medir el tiempo de la época, y la energía solo envuelve `train_epoch`/`eval_epoch`.
 - **Solo rank 0.** En DDP se usa el modelo desenvuelto (`model.module`) para no lanzar colectivas.
-- **El terminal hace, la web mira.** El entrenamiento guarda datos en bruto; la web calcula
+- **El entrenamiento registra, la web analiza.** El entrenamiento guarda datos en bruto; la web calcula
   curvas, calibración, dinámica y proyecciones en CPU con `src/analysis/` (puro, sin torch).
 
 ## Configuración

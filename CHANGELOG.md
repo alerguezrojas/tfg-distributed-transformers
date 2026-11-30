@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
+  `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
+  entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa
+  a "la web no entrena en su proceso" (`AGENTS.md`) y el panel escucha solo en 127.0.0.1
+  (`.streamlit/config.toml`, con test). Cola `cluster/experiments/v100_web_completo.sh` con runs que
+  registran todas las opciones, para que cada sección de la web tenga datos.
 - Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
   Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
   (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
