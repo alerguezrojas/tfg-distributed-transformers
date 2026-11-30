@@ -21,6 +21,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
   `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
 
+### Añadido
+
+- Veredicto de un run (`src/analysis/verdict.py`, puro, y adaptadores en `src/web/verdict_adapters.py`):
+  `verdict(RunSnapshot, now)` resume un run en un estado (`RUNNING_IMPROVING`, `RUNNING_PLATEAU`,
+  `RUNNING_PROBLEM`, `STALLED`, `FINISHED`, `FAILED`, `NO_DATA`), un tono para el color, una frase en
+  inglés, los problemas (alertas agrupadas por tipo), la mejor época y el ETA. Distingue alertas
+  graves de informativas (el ruido de `update_ratio_out_of_range` no convierte un run en problema).
+  Fase B del rediseño de la web; las páginas aún no lo usan. Incluye `compare_verdict`.
+
 ### Seguridad
 
 - Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se

@@ -582,6 +582,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
       configuración y huella del entorno, épocas, batches, parada temprana y fin (también si falla).
 - [x] Web: pestaña *Live* que sigue un run en curso con lectura incremental del flujo.
 - [x] Web: rediseño profesional (tema nativo, paleta y estados coherentes, textos sobrios).
+- [x] Web, fase B del rediseño: módulo puro del veredicto de un run (`src/analysis/verdict.py`).
+      Pendiente: usarlo en las páginas (fase siguiente).
 - [x] Limpieza de la deuda de las trazas (docstrings, `LayerHooksDecorator`, *batch hooks* con
       `batch-table`, dependencias).
 - [x] Muestreo de sistema (evento `system`: GPU por NVML, CPU y RAM) y rendimiento por batch
