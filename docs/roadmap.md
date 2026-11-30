@@ -107,11 +107,25 @@ SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0 con `--monitor` (16 tiles a 51
 QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/single/`; los
 `events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
 `~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
-VERODE queda sin trabajos en cola.
 
-**Siguiente:** revisión visual de la web por el autor con estos runs y, si da el visto bueno, versión
-1.6.0; validación externa de las semillas 43 y 44; modelo de tres términos para fp32; término de
-I/O; paso 1 del entrenamiento elástico.
+**La web como producto (desde el 30/11/2026, en curso; [`web_producto.md`](web_producto.md)).** El
+autor la ve más profesional pero difícil de interpretar ("vomita datos") y quiere poder lanzar
+entrenamientos desde ella y seguirlos en directo, sin quitar la CLI. Investigación en
+`research/frontend_stack.md`: se sigue en Streamlit y el problema se ataca por la estructura
+(páginas por pregunta, veredicto de una frase al abrir cada run, detalle a demanda). El invariante
+"el terminal hace, la web mira" pasa a "la web no entrena en su proceso": lanza el mismo comando que
+la CLI con `src/jobs/` y escucha solo en 127.0.0.1. Fases A (lanzador `src/jobs/` y
+`paravit jobs`) y B (veredicto `src/analysis/verdict.py`) en marcha en paralelo; después C-F
+(navegación y página Runs, página Run unificada, página Lanzar, Comparar y Predictor).
+
+**Runs con todas las opciones para la web (30/11/2026, en marcha).** Para que ninguna sección salga
+vacía (inventario: test en PANDA, confusiones y per-class en PANDA, rendimiento por lote, todo el
+Inspector de BigEarthNet y MedMNIST): cola `cluster/experiments/v100_web_completo.sh` en VERODE
+(job 13313: Swin-T y ViT-S en PANDA, ViT-S en BigEarthNet demo con traza deep, benchmark con
+estudio de convergencia; estado en `verode-estado`) y MedMNIST derma, breast y chest en la GPU local.
+
+**Siguiente:** fases A-F de la web; validación externa de las semillas 43 y 44; modelo de tres
+términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
 dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
 clave SSH sin contraseña de VERODE (acceso a toda la cuenta de GitHub) por una *deploy key* de un

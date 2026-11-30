@@ -42,3 +42,8 @@ toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
+
+# Solo en este equipo: la web puede lanzar entrenamientos (docs/web_producto.md §2). Para verla en
+# otra máquina, túnel SSH (ssh -L 8501:127.0.0.1:8501 ...), nunca el puerto abierto.
+[server]
+address = "127.0.0.1"

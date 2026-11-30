@@ -66,7 +66,9 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   backbone no timm, igual, con un `BackboneSpec` ([guía](docs/modelos/README.md)).
 - **`tests/integration/test_behaviour_golden.py` fija números exactos** del entrenamiento. Si
   falla, el comportamiento ha cambiado: se investiga, no se reescriben los valores.
-- **El terminal hace, la web mira:** la web nunca entrena ni toca la GPU; lee `logs/`.
+- **La web no entrena en su proceso:** nunca importa torch ni toca la GPU; para lanzar, usa
+  `src/jobs/` (el mismo comando que la CLI, como proceso aparte que sobrevive a la web) y sigue
+  el run leyendo `logs/`. Escucha solo en 127.0.0.1 ([diseño](docs/web_producto.md)).
 - **`performance_model.py` se mantiene puro** (testeable sin hardware). Toda constante calibrada
   lleva un comentario con el run del que sale.
 - **El formato de los logs es un contrato con la web.** Las claves en español que parsea
