@@ -259,6 +259,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Seguridad
 
+- Lanzador de jobs (SonarCloud, 30/11/2026): `python -m src.jobs.wrap` ya no recibe el comando por
+  argumentos; solo acepta una carpeta de job (nombre con forma de id y `job.json` dentro) y ejecuta
+  el comando que el lanzador guardó en ese `job.json`. `scripts/predictor_baselines.py --csv` solo
+  escribe dentro del repositorio.
 - Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
   reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
   máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
