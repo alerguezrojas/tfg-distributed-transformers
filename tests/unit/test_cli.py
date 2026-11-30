@@ -299,3 +299,23 @@ def test_cli_train_dry_run_shows_machine_and_set():
                                    "--dry-run"])
     assert res.exit_code == 0
     assert "--machine" in res.output and "training.lr=1e-4" in res.output
+
+
+def test_eval_cmd_passes_tta_only_when_on():
+    assert "--tta" not in build_eval_cmd("ckpt.pt", "c.yaml")
+    cmd = build_eval_cmd("ckpt.pt", "c.yaml", tta=8)
+    assert cmd[cmd.index("--tta") + 1] == "8"
+
+
+def test_arch_command_prints_the_stage_table_and_saves_the_figure(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    from typer.testing import CliRunner
+    from src.cli import app
+    out = tmp_path / "f" / "r18.svg"
+    res = CliRunner().invoke(app, ["arch", "--model", "resnet18", "--img-size", "64",
+                                   "--out", str(out)])
+    assert res.exit_code == 0, res.output
+    assert "conv5_x" in res.output
+    assert "BasicBlock" in res.output
+    assert ET.parse(out).getroot().tag.endswith("svg")

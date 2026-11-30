@@ -25,8 +25,7 @@ def render(c: InspectorCtx) -> None:
     gpu, host = system_frames(c.state.systems)
 
     if gpu.empty:
-        st.caption("No GPU readings (NVML unavailable on the training machine): "
-                   "showing CPU and memory only.")
+        st.caption("No GPU readings (NVML unavailable). Showing CPU and memory only.")
     else:
         summary = system_summary(gpu)
         energy = energy_wh(gpu)
@@ -35,9 +34,9 @@ def render(c: InspectorCtx) -> None:
         top[1].metric("Peak GPU memory", fmt(gpu["mem_used_mb"].max(), "{:,.0f} MB"))
         top[2].metric("Mean power (all GPUs)",
                       fmt(gpu.groupby("t_s")["power_w"].sum().mean(), "{:.0f} W"))
-        top[3].metric("Energy (∫ power dt)", fmt(sum(energy.values()), "{:.2f} Wh") if energy else "—",
-                      help="Trapezoidal integral of the sampled power, summed over GPUs. An "
-                           "approximation limited by the sampling interval, not a metered value.")
+        top[3].metric("Energy", fmt(sum(energy.values()), "{:.2f} Wh") if energy else "-",
+                      help="Trapezoidal integral of the sampled power, summed over GPUs. It is "
+                           "limited by the sampling interval and is not a metered value.")
         st.dataframe(summary.round(1), hide_index=True, width="stretch")
 
         gpu = gpu.assign(device=gpu["gpu"].map(lambda g: f"GPU {g}"))

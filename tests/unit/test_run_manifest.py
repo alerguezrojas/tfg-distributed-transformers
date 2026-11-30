@@ -187,3 +187,91 @@ def test_command_line_is_copyable_and_quotes_only_what_needs_it():
         == "t.py --data-root '/m/MEMORIA TFG' 'it'\"'\"'s'"
     assert command_line(["t.py", ""]) == "t.py ''"
     assert command_line([]) == ""
+
+
+# ── anonimización de rutas ───────────────────────────────────────────────────
+
+from src.run_manifest import anonymize_command, anonymize_paths, anonymize_run_start  # noqa: E402
+
+_ROOTS = {"panda": ["/media/u/ssd/panda"], "ben": "/media/u/ssd/ben/S2",
+          "ben.metadata": "/media/u/ssd/ben"}
+
+
+def test_anonymize_paths_under_a_data_root():
+    cfg = {"data": {"root": "/media/u/ssd/panda", "metadata": "/media/u/ssd/ben/meta.parquet",
+                    "mosaics": "/media/u/ssd/panda/m/x"}}
+    out = anonymize_paths(cfg, _ROOTS, home="/home/u")
+    assert out["data"] == {"root": "<data_root:panda>",
+                           "metadata": "<data_root:ben.metadata>/meta.parquet",
+                           "mosaics": "<data_root:panda>/m/x"}
+
+
+def test_anonymize_paths_longest_root_wins_and_respects_boundaries():
+    out = anonymize_paths(["/media/u/ssd/ben/S2/a", "/media/u/ssd/panda2/x"], _ROOTS, home="/h")
+    assert out == ["<data_root:ben>/a", "<abs>/x"]       # panda2 is not under panda
+
+
+def test_anonymize_paths_personal_prefixes_and_home():
+    cfg = {"a": "/home/ana/ck/best.pt", "b": "/Users/bob/x", "c": "/mnt/d/y/", "d": "/srv/keep/z",
+           "e": "/opt/data/f", "f": "relative/dir", "g": 3, "h": None, "i": ["/mnt/q"]}
+    out = anonymize_paths(cfg, None, home="/opt")
+    assert out == {"a": "<abs>/best.pt", "b": "<abs>/x", "c": "<abs>/y", "d": "/srv/keep/z",
+                   "e": "~/data/f", "f": "relative/dir", "g": 3, "h": None, "i": ["<abs>/q"]}
+
+
+def test_anonymize_paths_is_pure_and_idempotent():
+    cfg = {"data": {"root": "/media/u/ssd/panda"}}
+    once = anonymize_paths(cfg, _ROOTS, home="/h")
+    assert cfg["data"]["root"] == "/media/u/ssd/panda"
+    assert anonymize_paths(once, _ROOTS, home="/h") == once
+
+
+def test_anonymize_command_tokens():
+    cmd = "train.py --config /home/u/c.yaml --set checkpoint.dir=/home/u/ck --seed 42"
+    assert anonymize_command(cmd, None, home="/h") == \
+        "train.py --config '<abs>/c.yaml' --set 'checkpoint.dir=<abs>/ck' --seed 42"
+
+
+def test_anonymize_run_start_replaces_host_by_env_label():
+    rs = {"run_id": "x", "config": {"output": {"env": "verode"}, "data": {"root": "/home/u/d"}},
+          "env": {"host": "verode21", "python": "3.12"}, "command": "a.py --config /home/u/c.yaml"}
+    out = anonymize_run_start(rs, None, home="/h")
+    assert out["env"] == {"host": "verode", "python": "3.12"}
+    assert out["config"]["data"]["root"] == "<abs>/d" and out["command"].endswith("'<abs>/c.yaml'")
+    assert rs["env"]["host"] == "verode21"                # the input is not touched
+    assert anonymize_run_start(out, None, home="/h") == out
+
+
+def test_anonymize_run_start_without_env_label_does_not_leak_the_host():
+    out = anonymize_run_start({"env": {"host": "mi-pc"}, "config": {}}, None, home="/h")
+    assert out["env"]["host"] == "unknown"
+
+
+def test_home_prefix_keeps_the_folder_and_the_rest_is_basename():
+    out = anonymize_paths(["/home/u/paravit_runs/r1/ckpt", "/home/u", "/home/other/x/y"],
+                          None, home="/home/u")
+    assert out == ["~/paravit_runs/r1/ckpt", "~", "<abs>/y"]
+
+
+def test_anonymize_argv_paths_with_spaces_and_parentheses():
+    from src.run_manifest import anonymize_argv, command_line
+    argv = ["/x/train.py", "--config", "/home/alice/My Data (v2)/c.yaml",
+            "--set", "checkpoint.dir=/home/u/a b/ckpt", "--seed", "42"]
+    out = anonymize_argv(argv, None, home="/home/u")
+    assert out == ["/x/train.py", "--config", "<abs>/c.yaml", "--set",
+                   "checkpoint.dir=~/a b/ckpt", "--seed", "42"]
+    line = command_line(out)
+    assert "alice" not in line and "My Data" not in line and "a b" in line  # '~/a b/ckpt' quoted
+
+
+def test_anonymize_command_handles_quoted_arguments_and_is_idempotent():
+    cmd = "t.py --config '/home/alice/My Data/c.yaml' --set 'checkpoint.dir=/home/alice/a (1)/ck'"
+    once = anonymize_command(cmd, None, home="/home/bob")
+    assert "alice" not in once and "My Data" not in once and "(1)" not in once
+    assert anonymize_command(once, None, home="/home/bob") == once
+
+
+def test_anonymize_argv_key_equals_path_with_several_equals():
+    from src.run_manifest import anonymize_argv
+    out = anonymize_argv(["--set=data.root=/home/u/x", "--a=b", "k=/home/u/y"], None, home="/home/u")
+    assert out == ["--set=data.root=~/x", "--a=b", "k=~/y"]

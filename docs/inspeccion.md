@@ -25,7 +25,7 @@ las herramientas del sector: [research/inventario_herramientas_observabilidad.md
 - **Fuera del tiempo medido.** El monitor de predicciones trabaja en `on_epoch_end`, después de
   medir el tiempo de la época, y la energía solo envuelve `train_epoch`/`eval_epoch`.
 - **Solo rank 0.** En DDP se usa el modelo desenvuelto (`model.module`) para no lanzar colectivas.
-- **El terminal hace, la web mira.** El entrenamiento guarda datos en bruto; la web calcula
+- **El entrenamiento registra, la web analiza.** El entrenamiento guarda datos en bruto; la web calcula
   curvas, calibración, dinámica y proyecciones en CPU con `src/analysis/` (puro, sin torch).
 
 ## Configuración
@@ -41,6 +41,8 @@ monitor:
   gradcam: 16             # nº de muestras del panel con mapa Grad-CAM (0 = desactivado)
   full_val_max: 4000000   # guarda probabilidades de toda la validación si N×C ≤ este valor
   layers: true            # estadísticas por grupo de capas (cada log_batch_every batches)
+  architecture: true      # diagrama de la arquitectura en vivo (eventos architecture/activations)
+  attention: true         # entropía de la atención por cabeza (ViT y Swin)
   system_interval_s: 5    # muestreo de sistema (también sin monitor; 0 = desactivado)
   alerts:                 # alertas (también sin monitor); todas las claves son opcionales
     enabled: true
@@ -69,6 +71,8 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
+| `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}`; `spec`: descripción formal de la red (ver `docs/eventos.md`) | Una vez, tras el primer batch capturado, si `monitor.architecture` |
+| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update, eff_rank, eff_rank_frac}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma; `eff_rank` y `eff_rank_frac` solo en bloques y etapas), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
 | `alert` | `level` (`"warning"` o `"critical"`), `code`, `message` (inglés), `epoch`, `batch`, `value`, `threshold`, `group` (ver [Alertas](#alertas)) | Cuando una regla salta por primera vez, o de nuevo tras dejar de cumplirse |
 
 **`batch`** añade a `metrics`: `data_time_s` (espera del DataLoader en ese batch), `step_time_s`
@@ -118,6 +122,78 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
     el hilo sigue. Escribir eventos nunca detiene el entrenamiento.
   - Solo rank 0 y solo si hay flujo de eventos (`--trace` distinto de `off`). En DDP/heterogéneo se
     muestrean todas las GPU visibles para ese proceso, no solo la del rank 0.
+
+### Arquitectura en vivo (`src/training/architecture_monitor.py`)
+
+La vista **Run → Inside the model → Architecture** dibuja la red con la **figura formal de su familia**, la
+que usa el artículo original, con los números reales del modelo (nada está escrito a mano por
+modelo: salen de los módulos instanciados y de las formas medidas con un *forward* de una imagen
+de ceros en CPU, o con las que el monitor ya midió en el batch capturado). Familias con figura:
+
+| Familia | Figura | Referencia |
+|---|---|---|
+| ViT, DeiT, BEiT | parches, proyección lineal, token de clase y posición, "Transformer Encoder × L", cabeza, y el bloque del encoder (Norm, MHA, suma, Norm, MLP, suma) con sus conexiones residuales | Dosovitskiy et al. (2021), Fig. 1 |
+| Swin, Swin V2 | Patch Partition, etapas con Patch Merging y "Swin Block × n", resolución y canales bajo cada etapa, y dos bloques consecutivos W-MSA y SW-MSA | Liu et al. (2021), Fig. 3; Liu et al. (2022, Swin V2) |
+| ConvNeXt | stem, etapas con su reducción, y el bloque (convolución en profundidad, LayerNorm, 1×1 de expansión, GELU, 1×1, layer scale, suma) | Liu et al. (2022) |
+| ResNet | etapas conv2_x a conv5_x, tabla por etapas y el bloque residual (Basic o Bottleneck) con su atajo | He et al. (2016), Tabla 1 |
+| EfficientNet | tabla por etapas (operador, resolución, canales, capas) y el bloque MBConv | Tan y Le (2019), Tabla 1 |
+
+Una familia que no se reconoce **no se dibuja**: solo se lista la tabla de sus módulos de primer
+nivel. Debajo de la figura va la tabla por etapas (etapa, operador, forma de salida medida, bloques
+y parámetros). El selector de métrica y el deslizador de muestra colorean etapas y bloques con una
+escala viridis y su leyenda; en una pila "× L" aparece una franja de L celdas, una por bloque, para
+ver el valor de cada uno sin perder la forma formal (en ViT, las cajas de atención y MLP del
+detalle toman la media de sus partes). Debajo, la misma métrica a lo largo del entrenamiento, la
+entropía de cada cabeza de atención y una lectura automática (gradiente que se desvanece, bloques
+que apenas cambian su entrada, colapso de la atención, colapso de rango, ratio de actualización
+fuera de rango). Los runs anteriores a esta vista no traen `spec`: se avisa y se muestra la tabla
+genérica de `nodes`.
+
+Fuera de un entrenamiento, `paravit arch --model <nombre timm> [--img-size N] [--out fig.svg]`
+imprime la tabla por etapas y guarda la figura (sin pesos ni GPU). El catálogo de los modelos del
+proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
+
+- **Qué mide**, sobre las dos primeras imágenes del batch capturado: el RMS de la salida de cada
+  nodo y parte, el RMS del gradiente que le llega en el *backward* (dividido por la escala de
+  pérdida de AMP) y, en los nodos residuales, `‖salida − entrada‖ / ‖entrada‖`.
+- **Rango efectivo** (`eff_rank`, `eff_rank_frac`): en la salida de cada bloque o etapa, la
+  primera imagen del batch se toma como matriz tokens × canales (ViT `(N, D)`; Swin NHWC y CNN
+  NCHW con el espacio aplanado a tokens), se le resta la media por canal y se calcula
+  `exp(H(p))` con `p_i = s_i / Σ s` los valores singulares normalizados (Roy y Vetterli, 2007);
+  `eff_rank_frac` es ese valor dividido por `min(tokens, canales)`. Mide cuántas direcciones
+  distintas usan los tokens: 1 es el *rank collapse* de Dong et al. (2021, *Attention is not all
+  you need*), donde todos los tokens acaban siendo casi iguales; cerca de 1 en fracción, los
+  tokens están bien repartidos. Se lee en el diagrama con la métrica *Effective rank / min(tokens,
+  channels)* (escala fija 0-1) y la lectura automática avisa si algún bloque baja de 0,05
+  (`RANK_COLLAPSE`, regla práctica, no un teorema). Cálculo en float32 con `torch.linalg.svdvals`
+  y sin gradiente; con más de 1024 tokens se usa un subconjunto uniforme. Coste medido (ViT-B a 224, CPU, lote de 8): ~6 ms por SVD, ~50 ms en los 12 bloques sobre un
+  *forward* de ~740 ms, solo en el batch capturado.
+- **Entropía de la atención:** timm usa atención fusionada (la matriz no se construye), así que se
+  recalcula desde la proyección `qkv` de una imagen y 64 *queries* repartidas de forma uniforme,
+  con el `q_norm`, `k_norm` y `scale` del propio módulo; un test la compara con la matriz
+  materializada (`fused_attn = False`). Solo la `Attention` estándar de la familia ViT (`qkv` de
+  ancho 3·C, sin sesgos aprendidos; EfficientFormer o TinyViT se dejan fuera). En Swin y Swin V2
+  la atención de ventana sí construye su softmax (con el sesgo de posición relativa y la máscara
+  del desplazamiento) y se lee tal cual, para las 16 primeras ventanas del batch, por bloque.
+- **Con qué escala:** el gradiente se divide por la escala de pérdida de AMP solo si ese backward
+  pasó por el `GradScaler` del `Trainer` (`Trainer.last_backward_scaled`); los bucles propios de
+  `--trace deep` y del heterogéneo no escalan. La escala se lee al armar el batch, fuera del paso.
+- **Con acumulación de gradientes** se captura el micro-lote siguiente al armado, y su gradiente
+  incluye el factor `1/grad_accum_steps`. Con *pipeline* de varios micro-lotes, cada parte guarda
+  el último micro-lote. `rel_update` solo se calcula en bloques y etapas (donde hay residual).
+- **Robustez:** cualquier error dentro de un *hook* desactiva el monitor con un aviso (los *hooks*
+  se quitan en el siguiente batch); nunca para el entrenamiento.
+- **Coste:** los *hooks* están siempre registrados pero vuelven en seguida salvo en el batch
+  capturado; allí guardan reducciones pequeñas en la GPU, y la copia a CPU y la entropía se hacen
+  en el *batch hook*, fuera del tiempo medido. No usan números aleatorios ni modifican tensores:
+  un test comprueba que los pesos tras entrenar son idénticos con el monitor y sin él. Medido
+  (29/11/2026, RTX 3060 Ti, ViT-Ti en PathMNIST, una época de 703 batches, captura cada 10
+  batches y el resto del monitor activo en los dos casos): 172 y 161 s por época sin la vista de
+  arquitectura, 166 y 160 s con ella; la diferencia queda por debajo de la variación entre
+  repeticiones (~7 %), es decir, no se detecta.
+- **Lectura inicial normal:** con pesos aleatorios la atención es casi uniforme (entropía ≈ 1) y,
+  en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
+  esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
 ## Alertas
 
@@ -181,6 +257,33 @@ Reglas de emisión:
   normalización y los grupos más bajos del ViT bajan de 1e-6 sin que haya ningún problema (visto
   en DermaMNIST, vit_tiny, época 5: `backbone.norm` ≈ 2e-7…2e-6). Por eso el límite inferior por
   defecto es 1e-7; se ajusta con `update_ratio_min`.
+
+## Veredicto de un run
+
+`src/analysis/verdict.py` (puro) resume un run en una frase y un estado para que la web abra cada
+pantalla con una conclusión. Los adaptadores de `src/web/verdict_adapters.py` convierten los eventos
+(`RunState`) o un `epoch_metrics_*.csv` en un `RunSnapshot`; `verdict(snapshot, now)` devuelve un
+`Verdict` con `state`, `tone` (`ok`/`info`/`warn`/`error`), `headline` (en inglés, como la web),
+`problems`, `best_epoch`, `best_metric` y `eta` (media de las últimas 3 épocas por las que faltan).
+
+| Estado | Cuándo |
+|---|---|
+| `FINISHED` | Hay `run_end` correcto: tiempo total, mejor valor de la métrica principal y época (y test si se conoce) |
+| `FAILED` | `run_end` con error o `interrupted`; el fallo de memoria de la GPU se explica en llano |
+| `STALLED` | Sin `run_end` y sin eventos desde hace más de 180 s |
+| `STARTING` | Empezó (hay `run_start`) y aún no ha terminado la primera época |
+| `RUNNING_PROBLEM` | En marcha y con una alerta **grave** en las últimas 2 épocas |
+| `RUNNING_IMPROVING` | En marcha y las últimas 3 épocas superan a todas las anteriores |
+| `RUNNING_PLATEAU` | En marcha sin mejora reciente: dice desde qué época |
+| `NO_DATA` | Todavía no hay nada que resumir |
+
+Alertas **graves**: `nan_loss`, `loss_divergence`, `overfitting` y `grad_explosion`. El resto
+(`update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`, `gpu_temp_high`,
+`throughput_drop`) son informativas: salen en `problems`, pero no cambian el estado. Las alertas
+repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de importancia (`nan_loss`, `overfitting`,
+`loss_divergence`, `grad_explosion`). Si el run recorta el gradiente (`training.grad_clip`), los
+picos de gradiente pasan a informativos ("Gradient spikes ... (clipped to 1, so harmless)"):
+el recorte evita que dañen el entrenamiento.
 
 ## Directorio de inspección
 
@@ -281,7 +384,7 @@ orden del split evaluado, lo necesario para rehacer cualquier análisis sin volv
 `src.analysis.io.load_predictions(path)` lo lee (`Predictions`). Con `--max-batches` el fichero
 contiene solo las muestras evaluadas.
 
-**Dónde vive para que la web lo vea.** El Inspector busca `test_preds_<ts>.npz` en la carpeta de
+**Dónde vive para que la web lo vea.** La web (pestaña *Errors* de *Run*) busca `test_preds_<ts>.npz` en la carpeta de
 logs del run (`logs/<output.env>/<run_subdir>/`), con el mismo sello `DDMMYYYY_HHMMSS` que
 `train_<ts>.log`. Basta `--save-predictions` **sin ruta** (en `paravit.py eval`,
 `--save-predictions-auto`). `eval` lo deduce como el *builder*: la carpeta del checkpoint es
@@ -331,11 +434,11 @@ Decisiones de método:
   supera el ruido hay que mirar los intervalos.
 - Los umbrales de punto de operación deben fijarse en validación y aplicarse a test.
 
-### Vistas clínicas del Inspector
+### Vistas clínicas (pestaña Errors de la página Run)
 
 La web usa estas funciones en cuatro sitios (`src/web/inspector_stats.py` reúne los helpers puros):
 
-- **Curves:** AUC, AP, F1, sensibilidad, especificidad y exactitud macro con IC95 (`metrics_with_ci`),
+- **ROC and PR:** AUC, AP, F1, sensibilidad, especificidad y exactitud macro con IC95 (`metrics_with_ci`),
   y opcionalmente IC por clase (un *bootstrap* por columna; en multiclase solo AUC y AP). Control de
   remuestras (200 / 1000 / 2000), semilla fija 0, resultados cacheados por (fichero, mtime,
   ajustes). Cada intervalo lleva la nota «95% CI, percentile bootstrap, n=…».
@@ -352,18 +455,17 @@ La web usa estas funciones en cuatro sitios (`src/web/inspector_stats.py` reúne
 - **Subgroups:** solo si existe `groups.npz`. Métricas por grupo con IC opcional y brecha máx-mín;
   se calculan sobre el subconjunto monitorizado (el que tiene los grupos alineados), así que los
   grupos pequeños son ruidosos (`min_size` los marca y los excluye de la brecha).
-- **Fuente de datos (validación o test):** si el run tiene `test_preds_<ts>.npz`, el Inspector
-  ofrece «Validation (monitor)» o «Test (eval)». En test funcionan *Curves*, *Clinical*,
-  *Calibration* y *Subgroups* (las variables `group__*` del `.npz`), con los mismos cálculos de
+- **Fuente de datos (validación o test):** si el run tiene `test_preds_<ts>.npz`, la pestaña
+  *Errors* ofrece «Validation» (el monitor) o «Test» (`eval`). En test funcionan *ROC and PR*,
+  *Clinical*, *Calibration* y *Subgroups* (las variables `group__*` del `.npz`), con los mismos cálculos de
   `src/analysis/` sobre `probs` y `targets`; el umbral por defecto es el guardado por `eval`. En
   tareas ordinales, *Clinical* añade la tabla de cortes «grado ≥ k» (`clinical_cutoffs`). No hay
-  *Predictions*, *Errors* (necesitan miniaturas y pérdida por muestra), *Dynamics*, *Embeddings* ni
-  *Explain*, ni evolución por época (una sola evaluación). Un run con solo `test_preds_*.npz` (sin
-  events ni `inspect_*`) también aparece en la lista. La web solo abre ficheros dentro de `logs/` y
+  *Samples* ni *Misclassified* (necesitan miniaturas y pérdida por muestra), y *Dynamics*,
+  *Embeddings* y *Grad-CAM* están en otra pestaña y solo leen el monitor, ni evolución por época
+  (una sola evaluación). Un run necesita su `train_<ts>.log` para aparecer en la web. La web solo abre ficheros dentro de `logs/` y
   carga el `.npz` con `allow_pickle=False`.
-- **Alerts:** lista cronológica de los eventos `alert` y banner con las alertas activas en la
-  cabecera del Inspector y de Live. Como no hay evento de «resuelta», *activa* se define por
-  recencia: la última de cada (`code`, `group`) emitida en la época actual o la anterior (con el
-  run terminado, todas las que saltaron). Rojo = `critical`, ámbar = `warning`.
+- **Alerts** (pestaña *Details*): lista cronológica y filtrable de los eventos `alert`. El resumen
+  de la página *Run* da una frase por código de alerta (`group_alerts`, las tres primeras), y el
+  veredicto solo cambia de estado con las graves (ver `src/analysis/verdict.py`).
 - **Layers:** si el run trae histogramas de gradientes (`kind: "gradients"`) aparece un selector
   Weights / Gradients.

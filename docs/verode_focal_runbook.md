@@ -24,8 +24,8 @@ dependencias nuevas).
 ## 0. Conectar y preparar el código
 
 ```bash
-ssh alu0101317038@verode00.pcg.ull.es
-module add slurm/client/20.11.04
+ssh <usuario>@<nodo-login>
+module add slurm/client/<versión>
 
 cd ~/tfg-distributed-transformers
 git fetch origin
@@ -39,7 +39,7 @@ git pull origin feature/critical-fixes
 ```bash
 tmux new-session -s focal
 # dentro de tmux, pedir la V100:
-/opt/soft/slurm/20.11.04/bin/srun --partition=batch --nodelist=verode21 \
+/opt/soft/slurm/<versión>/bin/srun --partition=batch --nodelist=verode21 \
   --gres=gpu:tesla:1 --time=72:00:00 --pty bash
 
 cd ~/tfg-distributed-transformers
@@ -117,4 +117,4 @@ git push origin feature/critical-fixes
 
 Luego, en local, `git pull` y abrir el dashboard:
 `uv run streamlit run src/web/app.py` → **Compare** (los dos runs) y
-**Run results → Per-class** (F1 por clase, clases raras).
+**Run → Errors → Per class** (F1 por clase, clases raras).

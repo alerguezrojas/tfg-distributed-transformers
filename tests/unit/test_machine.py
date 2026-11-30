@@ -89,8 +89,8 @@ def test_bundled_profiles_are_valid():
 
 
 def test_bundled_hosts_select_the_right_profile():
-    assert select_machine(None, {}, "pc-ubuntu").profile.name == "local"
-    assert select_machine(None, {}, "verode00").profile.name == "verode"
+    assert select_machine(None, {}, load_profile("local").hosts[0]).profile.name == "local"
+    assert select_machine(None, {}, "verode21").profile.name == "verode"
     assert select_machine(None, {}, "un-pc-cualquiera") is None
 
 
@@ -189,33 +189,50 @@ def test_every_config_is_stable_under_its_own_machine_and_keeps_workers(path):
     for name in available_profiles():
         prof = load_profile(name)
         trial = copy.deepcopy(cfg)
-        changes = apply_profile(trial, prof)
+        apply_profile(trial, prof)
         if (cfg.get("output") or {}).get("env") == prof.env:
-            assert changes == [] and trial == cfg, (path.name, name)
+            # Own machine: the profile only fills the paths the config leaves out (no data.root,
+            # bare metadata file name); everything else stays as written.
+            for key in set(trial["data"]) | set(cfg["data"]):
+                if trial["data"].get(key) != cfg["data"].get(key):
+                    assert key in ("root", "metadata"), (path.name, name, key)
+                    assert key not in cfg["data"] or "/" not in str(cfg["data"][key])
+            assert {k: v for k, v in trial.items() if k != "data"} \
+                == {k: v for k, v in cfg.items() if k != "data"}, (path.name, name)
         if "num_workers" in cfg.get("data", {}):
             assert trial["data"]["num_workers"] == cfg["data"]["num_workers"], (path.name, name)
 
 
-def test_bundled_local_matches_the_paths_in_existing_configs():
-    """El perfil local reproduce las rutas que ya traen las configs del autor."""
+def test_configs_carry_no_personal_paths():
+    """Las rutas de la máquina viven en configs/machines/, no en las configs de experimento."""
+    for path in ALL_CONFIGS + sorted((ROOT / "configs" / "models").glob("*.yaml")):
+        text = path.read_text()
+        assert not re.search(r"/(home|media|Users)/", text), path.name
+
+
+def test_bundled_local_fills_the_paths_the_configs_leave_out():
+    """Con el perfil local, las configs sin rutas quedan con las de la máquina del autor."""
     prof = load_profile("local")
-    for name in ("train_v3.yaml", "train_panda.yaml", "medmnist_chest_local.yaml"):
+    ben = prof.data_roots["bigearthnet"]
+    expected = {"train_v3.yaml": {"root": ben["root"],
+                                  "metadata": str(Path(ben["metadata_dir"]) / "metadata.parquet")},
+                "train_panda.yaml": {"root": prof.data_roots["panda"]},
+                "medmnist_chest_local.yaml": {"root": prof.data_roots["medmnist"]}}
+    for name, keys in expected.items():
         cfg = yaml.safe_load((ROOT / "configs" / name).read_text())
-        before = copy.deepcopy(cfg)
         apply_profile(cfg, prof)
-        for key in ("root", "metadata"):
-            assert cfg["data"].get(key) == before["data"].get(key), (name, key)
-        assert cfg["checkpoint"]["dir"] == before["checkpoint"]["dir"]
-        assert cfg["output"]["env"] == before["output"]["env"]
+        for key, value in keys.items():
+            assert cfg["data"][key] == value, (name, key)
+        assert cfg["output"]["env"] == "local" and cfg["checkpoint"]["dir"] == "checkpoints/local"
 
 
-def test_bundled_verode_matches_the_cluster_configs():
+def test_bundled_verode_fills_the_cluster_configs(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/someone")
     prof = load_profile("verode")
     cfg = yaml.safe_load((ROOT / "configs" / "train_cluster_v3.yaml").read_text())
-    before = copy.deepcopy(cfg)
     apply_profile(cfg, prof)
-    assert cfg["data"]["root"] == before["data"]["root"]
-    assert cfg["data"]["metadata"] == before["data"]["metadata"]
+    assert cfg["data"]["root"] == "/home/someone/datasets/bigearthnet/BigEarthNet-S2"
+    assert cfg["data"]["metadata"] == "/home/someone/datasets/bigearthnet/metadata.parquet"
 
 
 # ── --set ────────────────────────────────────────────────────────────────────
@@ -331,3 +348,136 @@ def test_training_launcher_goes_through_prepare_config():
     for script in _TRAIN_SCRIPTS:
         wrapper = (ROOT / "scripts" / f"{script}.py").read_text()
         assert "from src.training.launch import" in wrapper and "safe_load" not in wrapper
+
+
+# ── config sin rutas + perfil, y ~ en el perfil ──────────────────────────────
+
+def test_owned_config_fills_missing_paths_but_keeps_explicit_ones(machines):
+    prof = load_profile("alpha", machines)
+    cfg = {"data": {"name": "bigearthnet", "metadata": "metadata_demo.parquet"},
+           "output": {"env": "alpha"}}
+    apply_profile(cfg, prof)
+    assert cfg["data"]["root"] == "/a/ben"
+    assert cfg["data"]["metadata"] == "/a/meta/metadata_demo.parquet"
+    explicit = {"data": {"root": "/mine", "metadata": "/mine/m.parquet"}, "output": {"env": "alpha"}}
+    assert apply_profile(explicit, prof) == []
+    assert explicit["data"]["root"] == "/mine"
+
+
+def test_profile_paths_expand_home(tmp_path, monkeypatch):
+    from src.machine import data_root_paths
+    monkeypatch.setenv("HOME", "/home/someone")
+    d = tmp_path / "m"
+    d.mkdir()
+    _write(d, "h", env="h", data_roots={"panda": "~/datasets/panda",
+                                        "bigearthnet": {"root": "$HOME/b", "metadata_dir": "~/b"}})
+    cfg = {"data": {"name": "panda"}, "output": {"env": "other"}}
+    apply_profile(cfg, load_profile("h", d))
+    assert cfg["data"]["root"] == "/home/someone/datasets/panda"
+    assert data_root_paths(d) == {"panda": ["/home/someone/datasets/panda"],
+                                  "bigearthnet": ["/home/someone/b"],
+                                  "bigearthnet.metadata": ["/home/someone/b"]}
+
+
+# ── una sola fuente: el perfil expande ~ y $VAR al cargarse ──────────────────
+
+def test_parse_profile_expands_and_validates_paths(monkeypatch):
+    monkeypatch.setenv("HOME", "/home/h")
+    monkeypatch.setenv("DATA_X", "/data")
+    prof = parse_profile("p", {"data_roots": {"a": "~/a", "b": {"root": "$DATA_X/b",
+                                                               "metadata_dir": "~/m"}},
+                               "checkpoint_dir": "$DATA_X/ck"})
+    assert prof.data_roots == {"a": "/home/h/a",
+                               "b": {"root": "/data/b", "metadata_dir": "/home/h/m"}}
+    assert prof.checkpoint_dir == "/data/ck"
+    monkeypatch.delenv("NOPE_VAR", raising=False)
+    with pytest.raises(SystemExit, match="sin definir"):
+        parse_profile("p", {"data_roots": {"a": "$NOPE_VAR/a"}})
+    with pytest.raises(SystemExit, match="absoluta"):
+        parse_profile("p", {"data_roots": {"a": "relativa/a"}})
+    with pytest.raises(SystemExit, match="absoluta"):
+        parse_profile("p", {"data_roots": {"a": {"root": "x", "metadata_dir": "/ok"}}})
+
+
+def test_user_falls_back_to_the_current_user(monkeypatch):
+    monkeypatch.delenv("USER", raising=False)
+    monkeypatch.setattr("src.machine.getpass.getuser", lambda: "ana")
+    prof = parse_profile("p", {"data_roots": {"a": "/media/$USER/SSD/a"}})
+    assert prof.data_roots["a"] == "/media/ana/SSD/a"
+
+
+def test_web_and_scripts_read_the_expanded_values(tmp_path, monkeypatch):
+    from src.web.data_paths import bigearthnet_paths
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "b" / "S2").mkdir(parents=True)
+    (tmp_path / "b" / "metadata.parquet").write_bytes(b"x")
+    d = tmp_path / "m"
+    d.mkdir()
+    _write(d, "h", env="h", data_roots={"bigearthnet": {"root": "~/b/S2", "metadata_dir": "~/b"}})
+    found = bigearthnet_paths({"PARAVIT_MACHINE": "h"}, machines_dir=d)
+    assert found.root == str(tmp_path / "b" / "S2")
+    assert found.metadata == str(tmp_path / "b" / "metadata.parquet")
+
+
+# ── configs: todas resuelven con el perfil local ─────────────────────────────
+
+LOCAL_CONFIGS = ALL_CONFIGS + sorted((ROOT / "configs" / "models").glob("*.yaml"))
+
+
+@pytest.mark.parametrize("path", LOCAL_CONFIGS, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_every_config_resolves_its_data_paths_with_the_local_profile(path, monkeypatch):
+    monkeypatch.setenv("USER", "someone")
+    cfg = yaml.safe_load(path.read_text())
+    apply_profile(cfg, load_profile("local"))
+    data = cfg["data"]
+    assert data.get("root"), path.name
+    for key, value in data.items():
+        if isinstance(value, str) and key in ("root", "metadata"):
+            assert "/ruta/a" not in value and value.startswith("/"), (path.name, key, value)
+
+
+# ── metadata suelta + --data-root (receta Apptainer) ─────────────────────────
+
+def test_resolve_metadata_next_to_root_parent_inside_root_or_left_for_the_reader(tmp_path):
+    from src.training.config_overrides import resolve_metadata
+    root = tmp_path / "ben" / "S2"
+    root.mkdir(parents=True)
+    (tmp_path / "ben" / "metadata.parquet").write_bytes(b"x")
+    cfg = {"data": {"root": str(root), "metadata": "metadata.parquet"}}
+    resolve_metadata(cfg)
+    assert cfg["data"]["metadata"] == str(tmp_path / "ben" / "metadata.parquet")
+    (root / "metadata_demo.parquet").write_bytes(b"x")
+    cfg = {"data": {"root": str(root), "metadata": "metadata_demo.parquet"}}
+    resolve_metadata(cfg)
+    assert cfg["data"]["metadata"] == str(root / "metadata_demo.parquet")
+    missing = {"data": {"root": str(root), "metadata": "nada.parquet"}}
+    resolve_metadata(missing)
+    assert missing["data"]["metadata"] == "nada.parquet"
+    from src.data.bigearthnet import _metadata_file
+    with pytest.raises(FileNotFoundError, match="nada.parquet"):
+        _metadata_file(missing["data"])
+    untouched = {"data": {"root": str(root), "metadata": "/abs/m.parquet"}}
+    resolve_metadata(untouched)
+    assert untouched["data"]["metadata"] == "/abs/m.parquet"
+    no_root = {"data": {"metadata": "metadata.parquet"}}
+    resolve_metadata(no_root)
+    assert no_root["data"]["metadata"] == "metadata.parquet"
+
+
+def test_prepare_config_resolves_metadata_after_data_root_override(tmp_path):
+    root = tmp_path / "ben" / "S2"
+    root.mkdir(parents=True)
+    (tmp_path / "ben" / "metadata.parquet").write_bytes(b"x")
+    cfg_path = tmp_path / "c.yaml"
+    cfg_path.write_text(yaml.safe_dump({"data": {"metadata": "metadata.parquet"},
+                                        "output": {"env": "zzz"}, "training": {"lr": 0.1}}))
+    args = argparse.Namespace(config=str(cfg_path), machine="none", set_=[f"data.root={root}"])
+    cfg = prepare_config(args, common=False)
+    assert cfg["data"]["metadata"] == str(tmp_path / "ben" / "metadata.parquet")
+
+
+def test_metadata_file_expands_the_user_home(tmp_path, monkeypatch):
+    from src.data.bigearthnet import _metadata_file
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "m.parquet").write_bytes(b"x")
+    assert _metadata_file({"metadata": "~/m.parquet"}) == str(tmp_path / "m.parquet")

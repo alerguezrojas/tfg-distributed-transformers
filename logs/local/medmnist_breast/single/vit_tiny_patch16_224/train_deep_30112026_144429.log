@@ -1,0 +1,216 @@
+2026-11-30 14:44:31 [INFO ] [aviso] --trace deep (batch-table) corre en fp32; la precisión 'amp' no aplica a la inspección profunda por capa.
+2026-11-30 14:44:31 [INFO ] Configuración: modelo=vit_tiny_patch16_224 | batch=128/GPU (global=128) | epochs=30 | lr=0.0001 | precision=amp | loss=bce | train=546 | val=78 | dataset=medmnist_breast | seed=42 | freeze_backbone=false | backbone=timm
+2026-11-30 14:44:31 [INFO ] === Arquitectura del modelo (torchinfo) ===
+2026-11-30 14:44:32 [INFO ] ===============================================================================================
+2026-11-30 14:44:32 [INFO ] Layer (type:depth-idx)                        Output Shape              Param #
+2026-11-30 14:44:32 [INFO ] ===============================================================================================
+2026-11-30 14:44:32 [INFO ] TimmClassifier                                [1, 1]                    --
+2026-11-30 14:44:32 [INFO ] ├─VisionTransformer: 1-1                      [1, 192]                  38,016
+2026-11-30 14:44:32 [INFO ] │    └─PatchEmbed: 2-1                        [1, 196, 192]             --
+2026-11-30 14:44:32 [INFO ] │    │    └─Conv2d: 3-1                       [1, 192, 14, 14]          49,344
+2026-11-30 14:44:32 [INFO ] │    │    └─Identity: 3-2                     [1, 196, 192]             --
+2026-11-30 14:44:32 [INFO ] │    └─Dropout: 2-2                           [1, 197, 192]             --
+2026-11-30 14:44:32 [INFO ] │    └─Identity: 2-3                          [1, 197, 192]             --
+2026-11-30 14:44:32 [INFO ] │    └─Identity: 2-4                          [1, 197, 192]             --
+2026-11-30 14:44:32 [INFO ] │    └─Sequential: 2-5                        [1, 197, 192]             --
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-3                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-4                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-5                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-6                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-7                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-8                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-9                        [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-10                       [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-11                       [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-12                       [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-13                       [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    │    └─Block: 3-14                       [1, 197, 192]             444,864
+2026-11-30 14:44:32 [INFO ] │    └─LayerNorm: 2-6                         [1, 197, 192]             384
+2026-11-30 14:44:32 [INFO ] │    └─Identity: 2-7                          [1, 192]                  --
+2026-11-30 14:44:32 [INFO ] │    └─Dropout: 2-8                           [1, 192]                  --
+2026-11-30 14:44:32 [INFO ] │    └─Identity: 2-9                          [1, 192]                  --
+2026-11-30 14:44:32 [INFO ] ├─Sequential: 1-2                             [1, 1]                    --
+2026-11-30 14:44:32 [INFO ] │    └─Dropout: 2-10                          [1, 192]                  --
+2026-11-30 14:44:32 [INFO ] │    └─Linear: 2-11                           [1, 1]                    193
+2026-11-30 14:44:32 [INFO ] ===============================================================================================
+2026-11-30 14:44:32 [INFO ] Total params: 5,426,305
+2026-11-30 14:44:32 [INFO ] Trainable params: 5,426,305
+2026-11-30 14:44:32 [INFO ] Non-trainable params: 0
+2026-11-30 14:44:32 [INFO ] Total mult-adds (Units.MEGABYTES): 15.01
+2026-11-30 14:44:32 [INFO ] ===============================================================================================
+2026-11-30 14:44:32 [INFO ] Input size (MB): 0.20
+2026-11-30 14:44:32 [INFO ] Forward/backward pass size (MB): 40.55
+2026-11-30 14:44:32 [INFO ] Params size (MB): 21.55
+2026-11-30 14:44:32 [INFO ] Estimated Total Size (MB): 62.30
+2026-11-30 14:44:32 [INFO ] ===============================================================================================
+2026-11-30 14:44:32 [INFO ] Iniciando entrenamiento profundo — 30 epochs | módulos: 280 | params: 152 | features: anomalies, batch-table, grad-monitor, model-summary
+2026-11-30 14:44:32 [INFO ] [E001/30] ── Entrenamiento  GPU=0.0GB/0.0GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:44:36 [INFO ] [energy] Trainer.eval_epoch: 80.6 J  (0.02239 Wh)  potencia media 161.2 W
+2026-11-30 14:44:36 [INFO ] [timed] Trainer.eval_epoch: 0.55s
+2026-11-30 14:44:36 [INFO ] [Epoch 001] Checkpoint guardado
+2026-11-30 14:44:36 [INFO ] [E001] Update ratio anómalo en 2 params
+2026-11-30 14:44:36 [INFO ] [E001/30] ══ RESUMEN  train_loss=0.8190  train_f1=0.2626  train_acc=0.4652 | val_loss=0.7632  val_f1=0.0513  val_acc=0.5256  best=0.3525 | val_prec=0.0556  val_rec=0.0476 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:36 [INFO ] [E002/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:44:40 [INFO ] [energy] Trainer.eval_epoch: 68.2 J  (0.01895 Wh)  potencia media 170.6 W
+2026-11-30 14:44:40 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:44:40 [INFO ] [Epoch 002] Checkpoint guardado
+2026-11-30 14:44:40 [INFO ] [E002] Update ratio anómalo en 2 params
+2026-11-30 14:44:40 [INFO ] [E002/30] ══ RESUMEN  train_loss=0.7767  train_f1=0.0649  train_acc=0.6832 | val_loss=0.7663  val_f1=0.0000  val_acc=0.7308  best=0.5873 | val_prec=0.0000  val_rec=0.0000 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:41 [INFO ] [E003/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.78e-06 … 9.97e-05 (30 groups)
+2026-11-30 14:44:44 [INFO ] [energy] Trainer.eval_epoch: 71.2 J  (0.01979 Wh)  potencia media 178.1 W
+2026-11-30 14:44:44 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:44:44 [INFO ] [Epoch 003] Checkpoint guardado
+2026-11-30 14:44:44 [INFO ] [E003] Update ratio anómalo en 2 params
+2026-11-30 14:44:44 [INFO ] [E003/30] ══ RESUMEN  train_loss=0.6081  train_f1=0.1250  train_acc=0.7436 | val_loss=0.5325  val_f1=0.5263  val_acc=0.7692  best=0.8070 | val_prec=0.5882  val_rec=0.4762 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:45 [INFO ] [E004/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:44:48 [INFO ] [energy] Trainer.eval_epoch: 67.9 J  (0.01886 Wh)  potencia media 169.8 W
+2026-11-30 14:44:48 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:44:48 [INFO ] [Epoch 004] Checkpoint guardado
+2026-11-30 14:44:49 [INFO ] [E004] Update ratio anómalo en 2 params
+2026-11-30 14:44:49 [INFO ] [E004/30] ══ RESUMEN  train_loss=0.5645  train_f1=0.5233  train_acc=0.6996 | val_loss=0.4486  val_f1=0.5000  val_acc=0.7949  best=0.8388 | val_prec=0.7273  val_rec=0.3810 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:49 [INFO ] [E005/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.76e-06 … 9.74e-05 (30 groups)
+2026-11-30 14:44:52 [INFO ] [energy] Trainer.eval_epoch: 70.3 J  (0.01952 Wh)  potencia media 175.7 W
+2026-11-30 14:44:52 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:44:53 [INFO ] [Epoch 005] Checkpoint guardado
+2026-11-30 14:44:53 [INFO ] [E005] Update ratio anómalo en 1 params
+2026-11-30 14:44:53 [INFO ] [E005/30] ══ RESUMEN  train_loss=0.4493  train_f1=0.4834  train_acc=0.8004 | val_loss=0.4187  val_f1=0.5333  val_acc=0.8205  best=0.8496 | val_prec=0.8889  val_rec=0.3810 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:53 [INFO ] [E006/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.75e-06 … 9.54e-05 (30 groups)
+2026-11-30 14:44:57 [INFO ] [energy] Trainer.eval_epoch: 68.2 J  (0.01894 Wh)  potencia media 170.4 W
+2026-11-30 14:44:57 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:44:57 [INFO ] [E006] Update ratio anómalo en 2 params
+2026-11-30 14:44:57 [INFO ] [E006/30] ══ RESUMEN  train_loss=0.4057  train_f1=0.5812  train_acc=0.8205 | val_loss=0.3946  val_f1=0.6667  val_acc=0.8333  best=0.8496 | val_prec=0.7222  val_rec=0.6190 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:57 [INFO ] [E007/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.73e-06 … 9.29e-05 (30 groups)
+2026-11-30 14:45:01 [INFO ] [energy] Trainer.eval_epoch: 68.3 J  (0.01898 Wh)  potencia media 170.8 W
+2026-11-30 14:45:01 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:01 [INFO ] [E007] Update ratio anómalo en 2 params
+2026-11-30 14:45:01 [INFO ] [E007/30] ══ RESUMEN  train_loss=0.3726  train_f1=0.7159  train_acc=0.8590 | val_loss=0.3673  val_f1=0.6857  val_acc=0.8590  best=0.8496 | val_prec=0.8571  val_rec=0.5714 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:02 [INFO ] [E008/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.70e-06 … 8.99e-05 (30 groups)
+2026-11-30 14:45:05 [INFO ] [energy] Trainer.eval_epoch: 70.4 J  (0.01955 Wh)  potencia media 175.9 W
+2026-11-30 14:45:05 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:05 [INFO ] [E008] Update ratio anómalo en 1 params
+2026-11-30 14:45:05 [INFO ] [E008/30] ══ RESUMEN  train_loss=0.2957  train_f1=0.7243  train_acc=0.8773 | val_loss=0.3599  val_f1=0.7429  val_acc=0.8846  best=0.8496 | val_prec=0.9286  val_rec=0.6190 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:06 [INFO ] [E009/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.67e-06 … 8.64e-05 (30 groups)
+2026-11-30 14:45:09 [INFO ] [energy] Trainer.eval_epoch: 70.4 J  (0.01957 Wh)  potencia media 176.1 W
+2026-11-30 14:45:09 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:09 [INFO ] [Epoch 009] Checkpoint guardado
+2026-11-30 14:45:09 [INFO ] [E009] Update ratio anómalo en 1 params
+2026-11-30 14:45:09 [INFO ] [E009/30] ══ RESUMEN  train_loss=0.2911  train_f1=0.7737  train_acc=0.8864 | val_loss=0.3397  val_f1=0.7368  val_acc=0.8718  best=0.8605 | val_prec=0.8235  val_rec=0.6667 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:10 [INFO ] [E010/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.64e-06 … 8.25e-05 (30 groups)
+2026-11-30 14:45:13 [INFO ] [energy] Trainer.eval_epoch: 68.9 J  (0.01913 Wh)  potencia media 172.2 W
+2026-11-30 14:45:13 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:13 [INFO ] [Epoch 010] Checkpoint guardado
+2026-11-30 14:45:13 [INFO ] [E010] Update ratio anómalo en 2 params
+2026-11-30 14:45:13 [INFO ] [E010/30] ══ RESUMEN  train_loss=0.2154  train_f1=0.8333  train_acc=0.9194 | val_loss=0.3344  val_f1=0.7429  val_acc=0.8846  best=0.8655 | val_prec=0.9286  val_rec=0.6190 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:14 [INFO ] [E011/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.61e-06 … 7.83e-05 (30 groups)
+2026-11-30 14:45:17 [INFO ] [energy] Trainer.eval_epoch: 69.9 J  (0.01942 Wh)  potencia media 174.7 W
+2026-11-30 14:45:17 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:18 [INFO ] [E011] Update ratio anómalo en 2 params
+2026-11-30 14:45:18 [INFO ] [E011/30] ══ RESUMEN  train_loss=0.2058  train_f1=0.8464  train_acc=0.9249 | val_loss=0.3393  val_f1=0.7568  val_acc=0.8846  best=0.8655 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:18 [INFO ] [E012/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.57e-06 … 7.37e-05 (30 groups)
+2026-11-30 14:45:21 [INFO ] [energy] Trainer.eval_epoch: 70.1 J  (0.01947 Wh)  potencia media 175.2 W
+2026-11-30 14:45:21 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:22 [INFO ] [Epoch 012] Checkpoint guardado
+2026-11-30 14:45:22 [INFO ] [E012] Update ratio anómalo en 2 params
+2026-11-30 14:45:22 [INFO ] [E012/30] ══ RESUMEN  train_loss=0.1535  train_f1=0.9018  train_acc=0.9505 | val_loss=0.3611  val_f1=0.7692  val_acc=0.8846  best=0.8688 | val_prec=0.8333  val_rec=0.7143 | time=3s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:22 [INFO ] [E013/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.54e-06 … 6.88e-05 (30 groups)
+2026-11-30 14:45:26 [INFO ] [energy] Trainer.eval_epoch: 69.0 J  (0.01917 Wh)  potencia media 172.6 W
+2026-11-30 14:45:26 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:26 [INFO ] [Epoch 013] Checkpoint guardado
+2026-11-30 14:45:26 [INFO ] [E013] Update ratio anómalo en 2 params
+2026-11-30 14:45:26 [INFO ] [E013/30] ══ RESUMEN  train_loss=0.1309  train_f1=0.9065  train_acc=0.9524 | val_loss=0.3765  val_f1=0.7692  val_acc=0.8846  best=0.8709 | val_prec=0.8333  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:26 [INFO ] [E014/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.50e-06 … 6.37e-05 (30 groups)
+2026-11-30 14:45:30 [INFO ] [energy] Trainer.eval_epoch: 69.2 J  (0.01922 Wh)  potencia media 172.9 W
+2026-11-30 14:45:30 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:30 [INFO ] [Epoch 014] Checkpoint guardado
+2026-11-30 14:45:30 [INFO ] [E014] Update ratio anómalo en 2 params
+2026-11-30 14:45:30 [INFO ] [E014/30] ══ RESUMEN  train_loss=0.1126  train_f1=0.9314  train_acc=0.9652 | val_loss=0.3532  val_f1=0.7692  val_acc=0.8846  best=0.8872 | val_prec=0.8333  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:31 [INFO ] [E015/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.45e-06 … 5.85e-05 (30 groups)
+2026-11-30 14:45:34 [INFO ] [energy] Trainer.eval_epoch: 70.4 J  (0.01955 Wh)  potencia media 176.0 W
+2026-11-30 14:45:34 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:34 [INFO ] [Epoch 015] Checkpoint guardado
+2026-11-30 14:45:34 [INFO ] [E015] Update ratio anómalo en 1 params
+2026-11-30 14:45:34 [INFO ] [E015/30] ══ RESUMEN  train_loss=0.0659  train_f1=0.9689  train_acc=0.9835 | val_loss=0.3604  val_f1=0.7692  val_acc=0.8846  best=0.8881 | val_prec=0.8333  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:35 [INFO ] [E016/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.41e-06 … 5.32e-05 (30 groups)
+2026-11-30 14:45:38 [INFO ] [energy] Trainer.eval_epoch: 66.9 J  (0.01859 Wh)  potencia media 167.3 W
+2026-11-30 14:45:38 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:39 [INFO ] [E016] Update ratio anómalo en 4 params
+2026-11-30 14:45:39 [INFO ] [E016/30] ══ RESUMEN  train_loss=0.0444  train_f1=0.9756  train_acc=0.9872 | val_loss=0.4110  val_f1=0.7778  val_acc=0.8974  best=0.8881 | val_prec=0.9333  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:39 [INFO ] [E017/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.37e-06 … 4.78e-05 (30 groups)
+2026-11-30 14:45:42 [INFO ] [energy] Trainer.eval_epoch: 67.9 J  (0.01887 Wh)  potencia media 169.8 W
+2026-11-30 14:45:42 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:43 [INFO ] [Epoch 017] Checkpoint guardado
+2026-11-30 14:45:43 [INFO ] [E017] Update ratio anómalo en 2 params
+2026-11-30 14:45:43 [INFO ] [E017/30] ══ RESUMEN  train_loss=0.0331  train_f1=0.9792  train_acc=0.9890 | val_loss=0.4149  val_f1=0.7895  val_acc=0.8974  best=0.8901 | val_prec=0.8824  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:44 [INFO ] [E018/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.33e-06 … 4.25e-05 (30 groups)
+2026-11-30 14:45:47 [INFO ] [energy] Trainer.eval_epoch: 69.5 J  (0.01931 Wh)  potencia media 173.8 W
+2026-11-30 14:45:47 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:48 [INFO ] [Epoch 018] Checkpoint guardado
+2026-11-30 14:45:49 [INFO ] [E018] Update ratio anómalo en 1 params
+2026-11-30 14:45:49 [INFO ] [E018/30] ══ RESUMEN  train_loss=0.0267  train_f1=0.9827  train_acc=0.9908 | val_loss=0.4188  val_f1=0.7692  val_acc=0.8846  best=0.8989 | val_prec=0.8333  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:50 [INFO ] [E019/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.29e-06 … 3.73e-05 (30 groups)
+2026-11-30 14:45:53 [INFO ] [energy] Trainer.eval_epoch: 66.2 J  (0.01840 Wh)  potencia media 165.6 W
+2026-11-30 14:45:53 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:54 [INFO ] [Epoch 019] Checkpoint guardado
+2026-11-30 14:45:54 [INFO ] [E019] Update ratio anómalo en 3 params
+2026-11-30 14:45:54 [INFO ] [E019/30] ══ RESUMEN  train_loss=0.0167  train_f1=0.9932  train_acc=0.9963 | val_loss=0.4407  val_f1=0.7895  val_acc=0.8974  best=0.9031 | val_prec=0.8824  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:54 [INFO ] [E020/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.25e-06 … 3.22e-05 (30 groups)
+2026-11-30 14:45:58 [INFO ] [energy] Trainer.eval_epoch: 66.6 J  (0.01850 Wh)  potencia media 166.5 W
+2026-11-30 14:45:58 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:45:58 [INFO ] [E020] Update ratio anómalo en 8 params
+2026-11-30 14:45:58 [INFO ] [E020/30] ══ RESUMEN  train_loss=0.0101  train_f1=0.9966  train_acc=0.9982 | val_loss=0.4498  val_f1=0.7895  val_acc=0.8974  best=0.9031 | val_prec=0.8824  val_rec=0.7143 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:45:58 [INFO ] [E021/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.21e-06 … 2.73e-05 (30 groups)
+2026-11-30 14:46:02 [INFO ] [energy] Trainer.eval_epoch: 65.2 J  (0.01812 Wh)  potencia media 163.1 W
+2026-11-30 14:46:02 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:02 [INFO ] [E021] Update ratio anómalo en 1 params
+2026-11-30 14:46:02 [INFO ] [E021/30] ══ RESUMEN  train_loss=0.0078  train_f1=1.0000  train_acc=1.0000 | val_loss=0.4679  val_f1=0.7568  val_acc=0.8846  best=0.9031 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:03 [INFO ] [E022/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.17e-06 … 2.27e-05 (30 groups)
+2026-11-30 14:46:06 [INFO ] [energy] Trainer.eval_epoch: 67.5 J  (0.01874 Wh)  potencia media 168.7 W
+2026-11-30 14:46:06 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:06 [INFO ] [E022] Update ratio anómalo en 2 params
+2026-11-30 14:46:06 [INFO ] [E022/30] ══ RESUMEN  train_loss=0.0062  train_f1=1.0000  train_acc=1.0000 | val_loss=0.5029  val_f1=0.7568  val_acc=0.8846  best=0.9031 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:07 [INFO ] [E023/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.14e-06 … 1.85e-05 (30 groups)
+2026-11-30 14:46:10 [INFO ] [energy] Trainer.eval_epoch: 69.1 J  (0.01918 Wh)  potencia media 172.7 W
+2026-11-30 14:46:10 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:10 [INFO ] [Epoch 023] Checkpoint guardado
+2026-11-30 14:46:10 [INFO ] [E023] Update ratio anómalo en 20 params
+2026-11-30 14:46:10 [INFO ] [E023/30] ══ RESUMEN  train_loss=0.0056  train_f1=0.9966  train_acc=0.9982 | val_loss=0.4958  val_f1=0.7568  val_acc=0.8846  best=0.9073 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:11 [INFO ] [E024/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.11e-06 … 1.46e-05 (30 groups)
+2026-11-30 14:46:14 [INFO ] [energy] Trainer.eval_epoch: 68.4 J  (0.01901 Wh)  potencia media 171.1 W
+2026-11-30 14:46:14 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:14 [INFO ] [Epoch 024] Checkpoint guardado
+2026-11-30 14:46:14 [INFO ] [E024] Update ratio anómalo en 13 params
+2026-11-30 14:46:14 [INFO ] [E024/30] ══ RESUMEN  train_loss=0.0036  train_f1=1.0000  train_acc=1.0000 | val_loss=0.4723  val_f1=0.7568  val_acc=0.8846  best=0.9098 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:15 [INFO ] [E025/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.08e-06 … 1.11e-05 (30 groups)
+2026-11-30 14:46:18 [INFO ] [energy] Trainer.eval_epoch: 67.6 J  (0.01878 Wh)  potencia media 169.0 W
+2026-11-30 14:46:18 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:19 [INFO ] [Epoch 025] Checkpoint guardado
+2026-11-30 14:46:19 [INFO ] [E025] Update ratio anómalo en 37 params
+2026-11-30 14:46:19 [INFO ] [E025/30] ══ RESUMEN  train_loss=0.0027  train_f1=1.0000  train_acc=1.0000 | val_loss=0.4689  val_f1=0.7568  val_acc=0.8846  best=0.9131 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:19 [INFO ] [E026/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.06e-06 … 8.09e-06 (30 groups)
+2026-11-30 14:46:23 [INFO ] [energy] Trainer.eval_epoch: 68.1 J  (0.01893 Wh)  potencia media 170.3 W
+2026-11-30 14:46:23 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:23 [INFO ] [E026] Update ratio anómalo en 17 params
+2026-11-30 14:46:23 [INFO ] [E026/30] ══ RESUMEN  train_loss=0.0030  train_f1=1.0000  train_acc=1.0000 | val_loss=0.4808  val_f1=0.7568  val_acc=0.8846  best=0.9131 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:23 [INFO ] [E027/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.04e-06 … 5.58e-06 (30 groups)
+2026-11-30 14:46:27 [INFO ] [energy] Trainer.eval_epoch: 64.8 J  (0.01799 Wh)  potencia media 161.9 W
+2026-11-30 14:46:27 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:27 [INFO ] [E027] Update ratio anómalo en 13 params
+2026-11-30 14:46:27 [INFO ] [E027/30] ══ RESUMEN  train_loss=0.0027  train_f1=1.0000  train_acc=1.0000 | val_loss=0.5001  val_f1=0.7568  val_acc=0.8846  best=0.9131 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:28 [INFO ] [E028/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.02e-06 … 3.59e-06 (30 groups)
+2026-11-30 14:46:31 [INFO ] [energy] Trainer.eval_epoch: 67.8 J  (0.01884 Wh)  potencia media 169.6 W
+2026-11-30 14:46:31 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:31 [INFO ] [Epoch 028] Checkpoint guardado
+2026-11-30 14:46:31 [INFO ] [E028] Update ratio anómalo en 10 params
+2026-11-30 14:46:31 [INFO ] [E028/30] ══ RESUMEN  train_loss=0.0024  train_f1=1.0000  train_acc=1.0000 | val_loss=0.5132  val_f1=0.7568  val_acc=0.8846  best=0.9140 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:32 [INFO ] [E029/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.01e-06 … 2.16e-06 (30 groups)
+2026-11-30 14:46:35 [INFO ] [energy] Trainer.eval_epoch: 68.3 J  (0.01896 Wh)  potencia media 170.7 W
+2026-11-30 14:46:35 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:35 [INFO ] [E029] Update ratio anómalo en 4 params
+2026-11-30 14:46:35 [INFO ] [E029/30] ══ RESUMEN  train_loss=0.0028  train_f1=1.0000  train_acc=1.0000 | val_loss=0.5156  val_f1=0.7568  val_acc=0.8846  best=0.9140 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:36 [INFO ] [E030/30] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.00e-06 … 1.29e-06 (30 groups)
+2026-11-30 14:46:39 [INFO ] [energy] Trainer.eval_epoch: 69.0 J  (0.01917 Wh)  potencia media 172.5 W
+2026-11-30 14:46:39 [INFO ] [timed] Trainer.eval_epoch: 0.40s
+2026-11-30 14:46:39 [INFO ] [Epoch 030] Checkpoint guardado
+2026-11-30 14:46:39 [INFO ] [E030] Update ratio anómalo en 8 params
+2026-11-30 14:46:39 [INFO ] [E030/30] ══ RESUMEN  train_loss=0.0023  train_f1=1.0000  train_acc=1.0000 | val_loss=0.5140  val_f1=0.7568  val_acc=0.8846  best=0.9148 | val_prec=0.8750  val_rec=0.6667 | time=3s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:46:40 [INFO ] Entrenamiento completado — mejor Val F1: 0.9148

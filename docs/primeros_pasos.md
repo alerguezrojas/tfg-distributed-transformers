@@ -89,13 +89,13 @@ Notas:
 - Sin GPU se entrena en CPU, más despacio (unos minutos con este dataset).
 - `paravit train` acepta también `--seed` y `--data-root` (y los pasa al script de la estrategia).
   `uv run paravit.py train --config ... --dry-run` muestra siempre el comando exacto que ejecutaría.
-- `--monitor` guarda las predicciones por imagen de cada época para el Inspector de la web.
+- `--monitor` guarda las predicciones por imagen de cada época para las pestañas *Errors* e *Inside the model* de la web.
 
 Resultado:
 
 ```bash
 uv run paravit.py runs                 # lista los runs, con el F1 de validación y de test
-uv run paravit.py dashboard            # el nuevo run aparece en la web (Run results, Inspector)
+uv run paravit.py dashboard            # el nuevo run aparece en la web (página Run)
 ```
 
 Los artefactos quedan en dos sitios: `logs/local/medmnist_breast/single/vit_tiny_patch16_224/`

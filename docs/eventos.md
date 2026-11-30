@@ -34,7 +34,7 @@ cambiar el significado de un campo sí.
 
 | `type` | Campos | Cuándo |
 |---|---|---|
-| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado), `env` (`host`, `python`, `torch`, `timm`, `git_commit` o `null`, `devices`) | Al empezar `fit()` |
+| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `job_id` (solo si el run lo lanzó `paravit train --detach`: el id del job, de la variable `PARAVIT_JOB_ID`; ausente en cualquier otro caso), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `devices`) | Al empezar `fit()` |
 | `epoch_start` | `epoch`, `epochs` | Al empezar cada época |
 | `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
 | `epoch_end` | `epoch`, `epochs`, `train` (métricas), `val` (`loss`, `f1`, `accuracy`, `precision`, `recall`, `auc` y, si la tarea busca umbral, `optimal_threshold` y `f1_at_optimal_threshold`), `epoch_time_s`, `best`, `is_best` | Al terminar cada época |
@@ -52,7 +52,7 @@ se convierte en un aviso.
 ### Ejemplo
 
 ```json
-{"v": 1, "type": "run_start", "time": 1761400000.0, "run_id": "25102026_120000", "dataset": "medmnist_derma", "task": "multiclass", "classes": ["..."], "model": "vit_tiny_patch16_224", "mode": "single", "world_size": 1, "epochs": 15, "select_metric": "auc", "config": {"...": "..."}, "env": {"host": "pc", "python": "3.12.3", "torch": "2.9.0", "timm": "1.0.20", "git_commit": "aee08bf", "devices": ["NVIDIA GeForce RTX 3060 Ti"]}}
+{"v": 1, "type": "run_start", "time": 1761400000.0, "run_id": "25102026_120000", "dataset": "medmnist_derma", "task": "multiclass", "classes": ["..."], "model": "vit_tiny_patch16_224", "mode": "single", "world_size": 1, "epochs": 15, "select_metric": "auc", "config": {"...": "..."}, "env": {"host": "local", "python": "3.12.3", "torch": "2.9.0", "timm": "1.0.20", "git_commit": "aee08bf", "devices": ["NVIDIA GeForce RTX 3060 Ti"]}}
 {"v": 1, "type": "epoch_start", "time": 1761400001.2, "epoch": 1, "epochs": 15}
 {"v": 1, "type": "epoch_end", "time": 1761400061.9, "epoch": 1, "epochs": 15, "train": {"loss": 0.81, "f1": 0.42, "accuracy": 0.70}, "val": {"loss": 0.74, "f1": 0.47, "accuracy": 0.73, "precision": 0.55, "recall": 0.45, "auc": 0.90}, "epoch_time_s": 60.7, "best": 0.90, "is_best": true}
 {"v": 1, "type": "run_end", "time": 1761400950.0, "status": "completed", "epochs_run": 15, "best": 0.93, "total_time_s": 950.0}
@@ -61,14 +61,14 @@ se convierte en un aviso.
 ## Tipos ampliados
 
 Los eventos de sistema, rendimiento por batch, monitor de predicciones y capas (`system`,
-`monitor_start`, `inspection`, `layers`, `histograms`), las alertas (`alert`) y los datos por época que referencian se
+`monitor_start`, `inspection`, `layers`, `histograms`, `architecture`, `activations`, con `eff_rank` y `eff_rank_frac`, el rango efectivo de la salida de cada bloque), las alertas (`alert`) y los datos por época que referencian se
 describen en [inspeccion.md](inspeccion.md). Previstos para la fase 4: `io` / `power` (medidas del
 predictor).
 
 ## Evento `alert`
 
-Lo emiten las reglas de salud del entrenamiento y lo muestran el banner de Live y del Inspector y
-la vista *Alerts*: `{"type": "alert", "level": "warning"|"critical", "code": str, "message": str,
+Lo emiten las reglas de salud del entrenamiento y las resume la página *Run* y las lista la
+vista *Alerts* (pestaña *Details*): `{"type": "alert", "level": "warning"|"critical", "code": str, "message": str,
 "epoch": int|null, "batch": int|null, "value": float|null, "threshold": float|null, "group":
 str|null}`. Códigos: `nan_loss` (el único `critical`), `loss_divergence`, `overfitting`,
 `grad_explosion`, `update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`,
@@ -91,6 +91,7 @@ las mismas condiciones que los eventos (`--trace` distinto de `off`).
 | `v`, `type` | Versión del esquema (`1`) y `"run_manifest"` |
 | `source` | De dónde sale: `training` (lo escribió el propio run), `events` (reconstruido de `events_*.jsonl`) o `log` (de la línea `Configuración:` del log) |
 | `run_id`, `dataset`, `task`, `ordinal`, `classes`, `model`, `mode`, `world_size`, `select_metric`, `config`, `env`, `epochs` | Los mismos que en `run_start` |
+| `job_id` | Id del job que lo lanzó (`paravit train --detach`); solo si existe `PARAVIT_JOB_ID`. Con él `src/jobs` asocia el job con su run |
 | `command` | Línea de comandos del entrenamiento (script y argumentos; solo si lo escribió el propio run) |
 | `n_train`, `n_val` | Tamaños de las particiones; solo en los reconstruidos del log, que es lo único que los registra |
 
@@ -110,3 +111,22 @@ python scripts/backfill_run_manifests.py --events-from /otra/copia/logs   # con 
 Por cada `train_*.log` sin manifiesto lo genera de sus eventos (completo) o, si no los hay, de la
 línea `Configuración:` y de la carpeta, más la tarea y las clases de la ficha del dataset si está
 registrado. `--force` sobrescribe y `--dry-run` solo cuenta.
+
+### Clave `spec` del evento `architecture`
+
+Descripción formal de la red, leída de los módulos instanciados (`src/models/arch_spec.py`), que
+la web dibuja como la figura del artículo de su familia. Se emite junto con el resto del evento,
+una vez, sin ningún *forward* propio (usa las formas que el monitor midió en el batch capturado).
+Si construirla falla, el evento sale sin `spec` y la web cae a la tabla de `nodes`.
+
+- `version`, `family` (`vit`, `swin`, `swinv2`, `convnext`, `resnet`, `efficientnet`, `other`),
+  `model`, `reference`, `img_size`, `in_chans`, `params`, `measured` (si hay formas de salida).
+- `nodes`: el flujo principal; cada uno con `key`, `kind`, `title`, `lines`, `shape` (`{h, w, c}`
+  o `{n, c}`), `params`, `repeat` (la pila "× L"), `ids` (los ids de módulo del evento
+  `architecture` que agrupa, para colorear con las métricas), `cells` (un id por bloque de la
+  pila) y `meta` (cifras propias de la familia: cabezas, ventana, desplazamientos, kernel…).
+- `detail`: el bloque, como columnas de operaciones (`op`, `label`, `sub`, `ids`) y conexiones
+  residuales `skips` (`[origen, destino]`, con -1 para la entrada del bloque).
+- `table`: filas `{stage, operator, shape, blocks, params, ids}` de la tabla por etapas.
+- `extra`: resumen de la familia (profundidad, cabezas, anchuras, expansión…). Para una familia
+  desconocida, `nodes` va vacío, `detail` es `null` y `table` lista los módulos de primer nivel.

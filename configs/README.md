@@ -50,7 +50,7 @@ las configs se usan tal cual. `--set clave.sub=valor` cambia cualquier clave sue
 
 | Config | Modelo | Backend | Para qué |
 |---|---|---|---|
-| `train_ddp_verode.yaml` | vit_base | NCCL | DDP multi-GPU en Verode. ⚠ Verode solo tiene 1 GPU usable; el speedup real se midió en Kaggle. |
+| `train_ddp_verode.yaml` | vit_base | NCCL | DDP multi-GPU en Verode. Ojo: Verode solo tiene 1 GPU usable; el speedup real se midió en Kaggle. |
 | `train_ddp_cpu_test.yaml` | vit_tiny | gloo | Test de **infraestructura multi-nodo por CPU** (valida la sincronización sin GPU compatible). |
 | `train_heterogeneous_ddp.yaml` | vit_base | gloo | Heterogéneo GPU+CPU sobre el **dataset completo** (referencia; inviable en tiempo, ~16 días). |
 | `train_heterogeneous_ddp_demo.yaml` | vit_tiny | gloo | **Heterogéneo demo** (subset, 3 ep, ~13 min) — el que se usa para obtener métricas reales. |
@@ -75,6 +75,10 @@ config propia. Cuándo usarlas y cuánto cuestan: [guía de uso](../docs/guia_de
 |---|---|---|
 | `medmnist_*_local.yaml` | MedMNIST (breast, chest, derma, path) | Baselines de MedMNIST con vit_tiny en local ([ficha](../docs/datasets/medmnist.md)). |
 | `train_panda.yaml` | PANDA (ISUP 0-5) | Biopsias de próstata como mosaicos de 1024 px reescalados a 512 ([ficha](../docs/datasets/panda.md)). Requiere preparar los mosaicos con `scripts/prepare_panda.py`. |
+| `train_panda_36.yaml` | PANDA | Swin-T con mosaicos de 36 tiles (`mosaics_l1_36x256`, 1536 px) reescalados a 768: el mismo tamaño por tile que la base y más tejido. `prepare_panda.py --n-tiles 36`. |
+| `eval_sicapv2.yaml` | SICAPv2 | Validación externa (solo `eval.py`) de un modelo de PANDA de 36 tiles a 768 px. Requiere `scripts/prepare_sicapv2.py` ([ficha](../docs/datasets/sicapv2.md)). |
+| `eval_arvaniti.yaml` | Arvaniti (TMA de Zúrich) | Igual con los cilindros del TMA y `scripts/prepare_arvaniti.py` ([ficha](../docs/datasets/arvaniti.md)). |
+| `train_panda_36_gleason.yaml` | PANDA | Como `train_panda_36.yaml` con la cabeza auxiliar de Gleason (`data.aux_gleason: true`, `training.aux_weight: 0.5`); [detalle](../docs/datasets/panda.md). |
 | `train_panda_ordinal.yaml` | PANDA | Igual que `train_panda.yaml` con la pérdida ordinal `ce_emd` (entropía cruzada + EMD²). |
 | `train_panda_ousm.yaml` | PANDA | Igual que `train_panda.yaml` con OUSM (`training.ousm_k: 2`): cada lote ignora sus 2 muestras de mayor pérdida, contra las etiquetas ruidosas. |
 | `train_panda_ordinal_color.yaml` | PANDA | Pérdida ordinal y aumentos de color a la vez. |

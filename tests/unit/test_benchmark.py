@@ -98,6 +98,14 @@ class TestTimeEstimator:
             pytest.skip("Energy estimates not available in this version")
         assert est["energy_train_wh_per_epoch"] >= 0
 
+    def test_eval_energy_uses_the_gpu_eval_power_ratio(self, sample_result):
+        """V100: measured eval/train power 0.65; unknown GPU: the 0.9 default."""
+        v100 = TimeEstimator("Tesla V100-SXM2-32GB").estimate(sample_result, 1000, 1000, 1)
+        other = TimeEstimator().estimate(sample_result, 1000, 1000, 1)
+        assert v100["energy_train_wh_per_epoch"] == pytest.approx(other["energy_train_wh_per_epoch"])
+        ratio = v100["energy_eval_wh_per_epoch"] / other["energy_eval_wh_per_epoch"]
+        assert ratio == pytest.approx(0.65 / 0.9)
+
     def test_energy_zero_without_power(self, sample_model_info):
         import inspect
         sig = inspect.signature(TimeEstimator().estimate)

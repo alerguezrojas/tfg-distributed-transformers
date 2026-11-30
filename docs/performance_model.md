@@ -162,6 +162,177 @@ VRAM ≈ weights+grad+optimizer(P, precision) + activations(P, batch) + overhead
 `vit_large = 13.78 GB at batch 32 on a T4`. It predicts the largest batch that
 fits and flags OOM for any (model, GPU).
 
+> **29/11/2026:** la parte de activaciones de esta fórmula se sustituye, cuando el modelo tiene
+> los bytes guardados medidos, por la de [§3.1](#31-memoria-con-los-bytes-guardados-29112026).
+> Lo de arriba queda para los modelos sin esa medida.
+
+### 3.1 Memoria con los bytes guardados (29/11/2026)
+
+**Por qué.** La regla por FLOPs de `estimate_act_gb_per_img` (y la cifra por imagen de la tabla)
+no crece con la resolución ni distingue la arquitectura: en la V100 de VERODE, con 1536 px, lote 8
+y AMP, predecía 8,7 GB para ConvNeXt-T (medido 22,4 GiB) y 1,7 GB para EfficientNet-B0 (medido
+15,9 GiB), y SwinV2-T, que no cabe en 31,7 GiB, salía con 4,8 GB. Los bytes que autograd guarda
+por imagen (`ModelSpec.saved_gb_per_img`, ya medidos para el término de tráfico del throughput)
+sí crecen con los píxeles y con la arquitectura.
+
+**Fórmula** (`estimate_vram_gb`, cuando `saved_gb_per_img` existe):
+
+```
+pico = 16·P (+ 2·P con AMP)  +  K · saved_gb_per_img · lote        [GB, P en parámetros]
+K    = 0,99 (fp32/tf32) · 0,52 (AMP/bf16) · 0,64 (AMP, familia Swin)
+```
+
+Cada `K` es el ajuste de mínimos cuadrados sobre el error relativo con **todos los puntos de su
+grupo** (misma regla en las dos precisiones: fp32 0,9917 con 39 puntos; AMP 0,5242 con los 93 de
+modelos sin ventanas, maxvit incluido; AMP con ventanas 0,6421 con los 18 de Swin y SwinV2). Sin
+término constante: el ajuste libre dio un intercepto de −0,02 GB. El pico que se ajusta es el de
+`torch.cuda.max_memory_allocated`, así que **no suma** los 0,6 GB de `CUDA_OVERHEAD_GB` (el
+contexto de CUDA, 0,3-0,5 GB, queda cubierto por el margen de `USABLE_VRAM_FRACTION`). Sin
+`saved_gb_per_img` se usa la fórmula de siempre.
+
+*Alternativa descartada: la media de los ajustes por modelo* (fp32 0,975; da el mismo peso a cada
+modelo en vez de a cada punto, y los ResNet y EfficientNet, con más puntos, tiran de la
+otra). Se fijó la regla por puntos en las dos precisiones antes de mirar qué cambiaba. La
+diferencia práctica: con 0,99, vit_large con lote 32 en la T4 (13,78 GB medidos, cabe) se predice
+con 14,74 GB frente a 14,72 utilizables, es decir, OOM (un fallo del 0,1 %, con el 7 % de
+sobreestimación); con 0,975 cabría. Y resnet50 a 512 px con lote 16 en la 3060 Ti (OOM medido)
+sale OOM con 0,99 (7,49 GB) y por poco también con 0,975.
+
+**Qué familia lleva el 0,64.** Los nombres base que empiezan por `swin_` o `swinv2` (se excluye
+`hiera_*_abswin_*`, que contiene «swin»). Solo están calibrados `swin_tiny_patch4_window7_224` y
+`swinv2_tiny_window8_256`: `swinv2_cr_*` y `swin_s3_*` casan con el prefijo y reciben el 0,64 sin
+haberse medido. maxvit (K medido 0,44, 2 puntos a 512 px) no es de esta familia y va con el 0,52
+general, así que se sobrepredice (+23 %). Bajo AMP las ventanas guardan más porque las copias de
+las particiones y su LayerNorm/softmax siguen en fp32; en fp32 Swin sigue el `K` común.
+
+**Qué mide cada fuente.** Los CSV de `throughput_*.csv` y `logs/*/benchmark/*.csv` guardan
+`peak_vram_gb` = `torch.cuda.max_memory_allocated / 1e9` (**GB decimales**, sin contexto de CUDA
+ni caché; el benchmark usa AdamW y 19 clases). La sonda de 1536 px
+(`cluster/benchmark/probe_memoria.py`, salida en `docs/research/datos/sonda_memoria_1536_v100.csv`)
+da el mismo contador pero en **GiB** (×1,0737 para pasarla a GB); se convierte antes de comparar.
+Ninguna fuente usa `nvidia-smi`.
+
+**Calibración (in-sample).** 150 medidas (`docs/research/datos/memoria_bytes_guardados.csv`, con
+los parámetros y los bytes guardados de cada modelo a su resolución y el fichero de origen de cada
+una): 111 en AMP (3060 Ti, T4 y V100; 13 modelos; 224, 384 y 512 px; lotes 8-64) y 39 en fp32 (las
+tres GPU; 224 y 512 px; lotes 8-128). Error absoluto medio / máximo:
+
+| Medidas | Modelo de siempre | Con los bytes guardados |
+|---|---|---|
+| AMP, 111 puntos | 45 % / 123 % | **3,9 % / 17,5 %** (maxvit a 512 px) |
+| fp32, 39 puntos | 24 % / 85 % | **2,3 % / 7,5 %** |
+| AMP en 3060 Ti / T4 / V100 | 42 / 48 / 48 % | 4,0 / 3,7 / 4,1 % |
+| AMP a 224 / 384 / 512 px | 46 / 30 / 49 % | 3,2 / 4,7 / 5,1 % |
+
+El modelo de siempre pierde sobre todo con CNN y Swin a 512 px (EfficientNet-B3 y SwinV2 salían
+con 1,9 y 2,3 GB frente a 7,4 y 8,0 medidos) y por el 0,6 GB fijo en los modelos pequeños a 224 px.
+Dejando fuera una resolución, el ajuste de `K` (AMP, sin Swin) sin ella predice esos puntos con un
+error medio del 3,6 % (224 px), 5,0 % (384) y 5,6 % (512, máximo 18 %).
+
+**Validación 1 (out-of-sample): sonda de 1536 px, lote 8, AMP, V100 de 32 GB**, sin tocarla al
+calibrar (lo más grande de la calibración está a 512 px). `saved_gb_per_img` a 1536 px es el de
+512 px ×9. Son **dos puntos con pico más el de OOM**:
+
+| Modelo | `saved` (GB/img) | Medido | Modelo de siempre | Con los bytes guardados |
+|---|---|---|---|---|
+| ConvNeXt-T | 5,132 | 22,4 GiB (24,05 GB) | 8,7 GB (−64 %) | **21,9 GB (−9 %)** |
+| EfficientNet-B0 | 4,147 | 15,9 GiB (17,07 GB) | 1,7 GB (−90 %) | **17,3 GB (+1,5 %)** |
+| SwinV2-T | 6,543 | OOM en 31,7 GiB | 4,8 GB: cabe | **34,0 GB: no cabe** |
+| Error medio de los dos con pico | | | 77 % | **5,3 %** |
+
+Los picos medidos pasan de infrapredecirse por un factor de 3 a 10 a quedar a menos del 10 %. El
+cociente pico/(8·saved) crece algo con la resolución (0,59 en ConvNeXt-T a 1536 px frente a 0,545
+de media en 224-512 px), de ahí el −9 %.
+
+**SwinV2-T está en el borde.** Físicamente el pico predicho (34,0 GB) apenas supera lo que mide
+`total_vram_gb` de la tarjeta (34,08 GB), así que no es una predicción holgada. El predictor lo
+rechaza con margen porque `GPU_TABLE` guarda la V100 con **32 GB nominales** (34,0 > 29,4
+utilizables, y también > 32). Un solo punto no valida el factor de Swin, que sale de 18 medidas a
+224-512 px. Nota general: las capacidades de `GPU_TABLE` (32/16/8 GB) son nominales, no los GB
+decimales que miden `total_vram_gb` o `nvidia-smi` (V100 34,08; T4 15,64; 3060 Ti 8,2), y la
+frontera de «cabe / no cabe» depende de ello; pasarlas a medidas queda pendiente (roadmap).
+
+**Validación 2: la frontera con los 10 OOM medidos** de `throughput_fp32_3060ti.csv` (fp32, 3060 Ti,
+8 GB nominales = 7,36 utilizables; no estaban en la calibración, que usa solo picos de ejecuciones
+que cabían; `docs/research/datos/memoria_oom_fp32_3060ti.csv`):
+
+| Modelo | px | Lote | Predicho (GB) | Antes (GB) | Nuevo | Antes |
+|---|---|---|---|---|---|---|
+| eva02_small | 512 | 16 | 8,62 | 3,38 | OOM, acierto | cabe, fallo |
+| swin_tiny | 512 | 16 | 9,81 | 2,92 | OOM, acierto | cabe, fallo |
+| convnext_tiny | 512 | 16 | 9,48 | 5,21 | OOM, acierto | cabe, fallo |
+| resnet50 | 512 | 16 | 7,49 | 4,86 | OOM, acierto | cabe, fallo |
+| efficientnet_b0 | 512 | 16 | 7,36 | 1,78 | OOM, acierto (en el límite) | cabe, fallo |
+| tf_efficientnetv2_s | 512 | 16 | 13,08 | 3,97 | OOM, acierto | cabe, fallo |
+| vit_base | 512 | 16 | 11,11 | 7,74 | OOM, acierto | OOM, acierto |
+| efficientnet_b3 | 512 | 16 | 14,28 | 2,54 | OOM, acierto | cabe, fallo |
+| convnext_tiny | 224 | 64 | 7,36 | 7,72 | OOM, acierto (en el límite) | OOM, acierto |
+| swin_tiny | 224 | 64 | 7,23 | 4,05 | **cabe, fallo** | cabe, fallo |
+
+El modelo nuevo clasifica bien **9 de 10** (el antiguo, 2 de 10). Falla `swin_tiny` a 224 px con
+lote 64 (predicho 7,23 GB frente a 7,36 utilizables) y dos aciertos están pegados al umbral
+(efficientnet_b0 a 512 px y convnext_tiny a 224 px con lote 64). El único fallo es decir que cabe
+cuando no cabe. No hay medidas de configuraciones que quepan justo debajo del umbral en esta
+tabla, así que valida el lado «no cabe» y no estima la tasa de falsos OOM.
+
+**Modelos de `MODEL_TABLE` a 224 px.** También usan la fórmula nueva: sus cifras por imagen se
+ajustaron a mano con un 0,6 GB de contexto y un 0,6 de AMP que no salen de ninguna medida, y
+sobrepredecían (AMP: +58 % de media sobre las 37 medidas de la tabla a 224 px; fp32: +23 %). Con
+los bytes guardados el error medio es 5,2 % (AMP) y 2,5 % (fp32). Los dos puntos de partida:
+`vit_large` fp32 lote 32 en la T4 pasa a predecirse OOM (ver arriba) y `resnet50` fp32 lote 96 en
+la T4 da 8,61 GB frente a 8,64 medidos (antes 10,61). Cambian por ello las cifras de VRAM fijadas
+en `test_model_profile.py`; el tiempo y la energía no se mueven.
+
+**Gradient checkpointing: pendiente.** La sonda da 6,3 / 5,3 / 9,7 GiB con checkpointing
+(ConvNeXt-T, EfficientNet-B0, SwinV2-T; 0,68 / 0,43 / 1,19 s por paso frente a 0,56 / 0,33 / OOM),
+pero con tres puntos y sin saber qué parte del grafo se recomputa por modelo no hay con qué ajustar
+ni validar un factor sin sobreajustar. El predictor no lo modela (un entrenamiento con
+`training.grad_checkpointing: true` se predice con la memoria de sin él, que es una cota segura).
+
+---|---|---|
+| AMP, 111 puntos | 45 % / 123 % | **3,9 % / 17,5 %** (maxvit a 512 px) |
+| fp32, 39 puntos | 24 % / 85 % | **3,0 % / 6,3 %** |
+| AMP en 3060 Ti / T4 / V100 | 42 / 48 / 48 % | 4,0 / 3,7 / 4,1 % |
+| AMP a 224 / 384 / 512 px | 46 / 30 / 49 % | 3,2 / 4,7 / 5,1 % |
+
+El modelo de siempre pierde sobre todo con CNN y Swin a 512 px (EfficientNet-B3 y SwinV2 salían
+con 1,9 y 2,3 GB frente a 7,4 y 8,0 medidos) y por el 0,6 GB fijo en los modelos pequeños a 224 px.
+Dejando fuera una resolución, el ajuste de `K` sin ella predice esos puntos con un error medio del
+3,6 % (224 px), 5,0 % (384) y 5,6 % (512, máximo 18 %).
+
+**Validación (out-of-sample): sonda de 1536 px, lote 8, AMP, V100 de 32 GB**, sin tocarla al
+calibrar (las medidas más grandes de la calibración están a 512 px). `saved_gb_per_img` a 1536 px
+es el de 512 px ×9:
+
+| Modelo | `saved` (GB/img) | Medido | Modelo de siempre | Con los bytes guardados |
+|---|---|---|---|---|
+| ConvNeXt-T | 5,132 | 22,4 GiB (24,05 GB) | 8,7 GB (−64 %) | **21,9 GB (−9 %)** |
+| EfficientNet-B0 | 4,147 | 15,9 GiB (17,07 GB) | 1,7 GB (−90 %) | **17,3 GB (+1,5 %)** |
+| SwinV2-T | 6,543 | OOM en 31,7 GiB (34,0 GB) | 4,8 GB: cabe | **34,0 GB: no cabe** (justo en el límite; con el 92 % utilizable, `fits_in_memory` lo rechaza) |
+| Error medio | | | 77 % | **5,4 %** |
+
+Lectura: los picos medidos pasan de infrapredecirse por un factor de 3 a 10 a quedar a menos del
+10 %. El cociente pico/(8·saved) crece algo con la resolución (0,59 en ConvNeXt-T a 1536 px frente
+a 0,545 de media en 224-512 px), de ahí el −9 %. SwinV2-T es un caso en el borde: su 34,0 GB
+predicho coincide con los 34,04 GB de la tarjeta, así que la decisión de «no cabe» descansa en el
+margen del 8 % de `USABLE_VRAM_FRACTION`, no en que el pico sea mayor; un solo punto no valida el
+factor de Swin, que se calibró con 18 medidas a 224-512 px.
+
+**Modelos de `MODEL_TABLE` a 224 px.** También usan la fórmula nueva: sus cifras por imagen se
+ajustaron a mano con un 0,6 GB de contexto y un 0,6 de AMP que no salen de ninguna medida, y
+sobrepredecían (AMP: +58 % de media sobre las 37 medidas de la tabla a 224 px; fp32: +23 %). Con
+los bytes guardados el error medio es 5,2 % (AMP) y 3,0 % (fp32). Los dos puntos medidos de
+partida siguen bien: `vit_large` fp32 lote 32 en la T4, 14,6 GB frente a 13,78 medidos (+6 %), cabe
+con lote 32 y no con 48; `resnet50` fp32 lote 96 en la T4, 8,45 GB frente a 8,64 medidos (antes
+10,61). Cambian por ello las cifras de VRAM fijadas en `test_model_profile.py`; el tiempo y la
+energía no se mueven.
+
+**Gradient checkpointing: pendiente.** La sonda da 6,3 / 5,3 / 9,7 GiB con checkpointing
+(ConvNeXt-T, EfficientNet-B0, SwinV2-T), pero con tres puntos y sin saber qué parte del
+grafo se recomputa por modelo no hay con qué ajustar ni validar un factor sin sobreajustar. El
+predictor no lo modela (un entrenamiento con `training.grad_checkpointing: true` se predice con la
+memoria de sin él, que es una cota segura).
+
 ---
 
 ## 4. Calibration vs. validation (be honest about which is which)
@@ -192,9 +363,9 @@ test the model.
 | **DDP 2×T4 speedup** | **1.91×** | **1.96×** | **−3%** | **validation (out-of-sample)** ² |
 | **FP32 → AMP speedup** | **3.91×** | **3.80×** | **+3%** | **validation (out-of-sample)** ¹ |
 | **Model-parallel speedup** | **1.00×** | **1.02×** | **−2%** | **validation (out-of-sample)** |
-| **vit_tiny DDP regime** | I/O-bound, <1.4× | 1.27× | ✓ | **validation (out-of-sample)** |
-| **vit_large @ batch 48, T4** | OOM | OOM | ✓ | **validation (out-of-sample)** |
-| **Heterogeneous V100+CPU** | < 1× | 0.12× | ✓ (penalizes) | **validation (out-of-sample)** |
+| **vit_tiny DDP regime** | I/O-bound, <1.4× | 1.27× | matches | **validation (out-of-sample)** |
+| **vit_large @ batch 48, T4** | OOM | OOM | matches | **validation (out-of-sample)** |
+| **Heterogeneous V100+CPU** | < 1× | 0.12× | matches (penalizes) | **validation (out-of-sample)** |
 | Energy single fp32, train/epoch | 3.4 Wh | 3.2 Wh | +6% | calibration (power in-sample) |
 | **Energy single AMP, train/epoch** | **0.87 Wh** | **0.84 Wh** | **+4%** | **validation (time-driven)** ¹ |
 | **Energy model-parallel/epoch** | **5.7 Wh** | **5.4 Wh** | **+5%** | validation (MP factor in-sample) |
@@ -296,7 +467,8 @@ Two measured facts shape it:
    on 2 × T4 runs of 24/11/2026, see the pipeline bullet in §4; an older model-parallel run gave
    0.83).
 
-Calibrated per GPU: **T4 64 W, V100 103 W, RTX 3060 Ti 180 W** (measured); the rest fall
+Calibrated per GPU: **T4 64 W, V100 181 W (103 W until 26/11/2026, see §8), RTX 3060 Ti 180 W**
+(measured); the rest fall
 back to `0.65 × nameplate TDP` and are flagged `power_calibrated=False`.
 
 **Consequence for DDP:** the total energy is **conserved across GPUs only when
@@ -424,8 +596,10 @@ mostrando un orden de magnitud, pero sin aparentar la confianza de un modelo med
 Estos modelos se marcan `calibrated=False`; `predict()` añade la nota *"Model profiled
 automatically …; activation memory estimated, not calibrated … Compute throughput (MFU)
 is calibrated on vit_base and not on this architecture"*, que muestran el CLI y la web.
-Para los seis modelos de la tabla no cambia nada: se sigue usando su entrada
-(comprobado con valores fijados de la versión anterior del predictor).
+Para los seis modelos de la tabla se sigue usando su entrada (tiempo y energía sin cambios,
+comprobado con valores fijados de la versión anterior del predictor); su VRAM cambió el 29/11/2026
+al pasar a la memoria con los bytes guardados ([§3.1](#31-memoria-con-los-bytes-guardados-29112026)),
+que también usan estos modelos perfilados: la memoria deja de ser una regla sin calibrar.
 
 ```bash
 uv run paravit.py estimate --model convnext_tiny --gpu "Tesla T4"
@@ -579,7 +753,7 @@ medido y sigue con la MFU × π):
   el ajuste conjunto, 20 ms (13 % de error; 14 % dejando fuera cada modelo). **Validación fuera de
   muestra:** el ajuste anterior de la T4, solo con 512 px y lote 16 (d = 24 ms), predijo las 20
   medidas nuevas a 224 px con lotes 8-64 con un 13 % de error medio antes de incorporarlas.
-- **GPU sin medidas** (V100, A100…): los coeficientes de la 3060 Ti se escalan por TFLOPS·π y
+- **GPU sin medidas** (A100, H100…; la V100 tiene las suyas desde el 26/11/2026): los coeficientes de la 3060 Ti se escalan por TFLOPS·π y
   por el ancho de banda (`GpuSpec.mem_bw_gbs`, de las hojas de NVIDIA). La predicción lleva una
   nota: el coste relativo entre arquitecturas se sostiene (11 % en la T4 con los tres términos),
   pero el absoluto puede ser optimista (×1,5 en la T4, mediana de los 13 modelos).
@@ -628,5 +802,178 @@ de Kaggle (16 GB) caben 12 de 13 (`logs/kaggle/benchmark/throughput_t4_24112026.
 `fp32_512`), pero las medidas en fp32 de la T4 son ruidosas (no crecen con el lote y dan
 ordenadas por paso negativas), probablemente por el límite de 70 W: no se usan para ajustar.
 
-**Pendiente.** Validar en una tercera GPU con medidas propias (V100 de VERODE), sin ajustarla, y
-entender el factor común de la T4 para no depender de una medida por GPU.
+### Tercera GPU: la V100 de VERODE (26/11/2026)
+
+Medidas en la V100-PCIE-32GB de `verode21` (límite de 250 W), en dos pasos y en este orden:
+
+1. **Barrido sintético** (`cluster/benchmark/throughput_sweep.py`, las campañas de la T4 más la de
+   AMP a 512 px: 79 medidas, ninguna sin memoria; `logs/verode/benchmark/throughput_v100_26112026.csv`).
+2. **Ocho entrenamientos reales de PANDA** (512 px, AMP, lote 16, 4 épocas; `cluster/experiments/v100_panda.sh`;
+   `logs/verode/panda/single/`), que no intervienen en ningún ajuste del throughput (de ellos
+   sale, en cambio, la potencia: ver el final de la sección).
+
+**Sin calibrar (validación fuera de muestra del traslado por hoja técnica).** Con el ajuste de la
+3060 Ti escalado por TFLOPS·π y ancho de banda, el predictor acertó las medidas sintéticas con un
+19 % de error medio a 512 px (mediana ×1,09 optimista con lote 16, ×1,12 con lotes 8 y 16; en la
+T4 fue ×1,46) y un 36 % a 224 px con
+lotes de 8 a 64, donde se queda corto: el coste fijo por paso de la V100 es casi el doble que el de
+la 3060 Ti. En fp32, donde el predictor aún usa solo FLOPs (MFU), el error es de 114 % a 224 px y
+54 % a 512 px, en las dos direcciones (−40 % en ViT y ResNet, +200 % o más en EfficientNet).
+
+**Calibración (dentro de muestra).** El mismo diseño de 33 medidas que la T4 (13 modelos a 512 px
+con lote 16 y 5 a 224 px con lotes 8-64) da `a = 1,24e-4 s/GFLOP`, `b = 8,75e-3 s/GB` y
+**`d = 34 ms` por paso** (`THROUGHPUT_FITS`): 13 % de error medio, 15 % dejando fuera cada modelo.
+`d` duplica el de las otras dos GPU (18-20 ms). Hipótesis sin medir: es trabajo del procesador del
+nodo (un Xeon Gold 6230N a 2,3 GHz), no de la GPU.
+
+**Validación con entrenamientos reales** (tiempo por época con validación, mediana sin la primera
+época; `scripts/predictor_architecture_study.py`):
+
+| Modelo | Real | Sin calibrar | Calibrado | Solo FLOPs |
+|---|---|---|---|---|
+| ViT-S | 77 s | −2 % | +1 % | +26 % |
+| DeiT-III-S | 80 s | −3 % | +0 % | +22 % |
+| Swin-T | 105 s | −23 % | −14 % | −23 % |
+| ConvNeXt-T | 80 s | −4 % | +8 % | −7 % |
+| ResNet-50 | 65 s | +6 % | +18 % | +6 % |
+| EfficientNet-B0 | 49 s | +42 % | +42 % | +42 % |
+| EfficientNetV2-S | 81 s | −5 % | +16 % | −14 % |
+| ViT-B | 157 s | +18 % | +6 % | +95 % |
+| **\|error\| medio** | | **13 %** | **13 %** | **30 %** |
+
+- **Los tres términos funcionan en una tercera GPU** (13 % frente al 30 % de solo FLOPs), pero la
+  calibración con lotes sintéticos **no mejora** el error medio con entrenamientos reales: acerca
+  los *transformers* (ViT-B +18 → +6 %, Swin-T −23 → −14 %) y aleja las CNN (ResNet-50 +6 → +18 %,
+  EfficientNetV2-S −5 → +16 %). Con datos reales y procesos de carga en paralelo, parte del coste
+  fijo por paso que mide el barrido sintético se solapa.
+- **EfficientNet-B0 (+42 %) no es un fallo del cómputo:** el predictor la da por limitada por el
+  disco (el suelo `DISK_RIO` de SSD, 69 s por época), pero los mosaicos estaban en la caché de RAM
+  del nodo (270 GB) y la época dura 49 s. El término de I/O no conoce la caché.
+- **La primera época es lenta por el disco de red:** el ViT-S tardó 143 s en la primera (lectura en
+  frío desde NFS: ~62 img/s con 8 procesos de carga) y 77 s en las demás, cuando los mosaicos ya
+  están en la caché de RAM y ViT-S entrena a ~113 img/s, como en sintético. Además, guardar
+  `best.pt` y `last.pt` en el NFS alarga el tiempo de reloj de cada época (~42 s con ViT-S, ~164 s
+  con ViT-B); `epoch_time_s`, que es lo que se compara, no lo incluye.
+- **Potencia:** entrenando, la V100 gasta **181 W** de mediana (142-218 W según el modelo; evaluando,
+  0,65 de eso en estos runs, con la evaluación esperando al disco). La tabla decía 103 W, sacados de lecturas escasas de la fase de evaluación de mayo,
+  y la energía de toda predicción en V100 salía un 45 % baja: `train_power_w` pasa a 181 W
+  (calibración con estos mismos runs).
+
+**Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
+pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
+1024 px y 64 tiles a 768 px, ViT-B y SwinV2-T con 36 tiles a 768 px (`docs/datasets/panda.md`,
+"Mosaicos más grandes"):
+
+| Modelo y entrada | Runs | Real (s/época) | Predicho | Error |
+|---|---|---|---|---|
+| Swin-T, 512 px | 1 | 106 | 90 | −15 % |
+| Swin-T, 768 px (36 y 64 tiles) | 6 | 212 | 165 | −22 % |
+| Swin-T, 1024 px | 3 | 374 | 279 | −25 % |
+| SwinV2-T, 768 px | 1 | 252 | 184 | −27 % |
+| ViT-B, 768 px | 1 | 474 | 405 | −15 % |
+
+- **Tiempo: 22 % de error medio, siempre por debajo**, y más cuanto mayor es la resolución en la
+  familia Swin, el punto débil ya conocido del modelo de tres términos (ajustado a 224 y 512 px).
+- **Potencia: 191 W medidos frente a 181 W predichos (+5 %)**, fuera de muestra. Son todos runs de
+  la familia Swin y de ViT-B (Swin-T ya gastaba 182 W en la calibración): validan el paso a más
+  resolución, no la dispersión entre modelos (142-218 W).
+- **Potencia de evaluación:** depende del modelo, no del disco. En los ocho runs de 512 px los
+  ligeros evalúan a 0,58-0,69 de la potencia de entrenamiento (ViT-S, DeiT-S, ResNet-50,
+  EfficientNet-B0 y V2-S, ConvNeXt-T) y Swin-T y ViT-B a 0,86-0,93; el control de Swin-T con 24
+  procesos de carga da 0,87, lo mismo que con 8. Los doce runs largos, todos de modelos pesados,
+  dan 0,89. La V100 se queda con la mediana de los ocho (`eval_power_fraction = 0,65`); una
+  fracción por modelo queda pendiente. El tiempo de evaluación lo predice `max(cómputo, suelo de
+  I/O)`: con los mosaicos de PANDA en Swin-T sale el suelo de I/O (12 s).
+
+**Pendiente.** Un modelo de tres términos propio de fp32 (la V100 tiene ya las medidas a 512 px que
+en 8 GB no cabían), un término de I/O que distinga disco, caché y decodificación en CPU, y entender
+por qué el coste por paso del barrido sintético no se ve entero en los entrenamientos.
+
+### Comparación con modelos de referencia (29/11/2026)
+
+Lo que pediría un revisor: ¿gana el modelo de tres términos a modelos más simples con los mismos
+datos? Se comparan sobre las 36 medidas del barrido a 512 px, AMP y lote 16 (10 modelos en la 3060 Ti y
+13 en la T4 y en la V100; `throughput_arquitecturas_amp.csv`), con calibración y validación
+separadas (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
+
+- `flops`: `t = a·F`.
+- `roofline_peak`: `t = máx(3·2·F / P, A / BW)` con los picos de la GPU (`P` = TFLOPS fp32 de la hoja × π,
+  con π medido en cada GPU sobre otra carga: 2,54 en la 3060 Ti, 3,8 de BigEarthNet en la T4 y 3,5
+  típico en la V100; `BW` = ancho de banda de DRAM de la hoja), sin ajustar nada.
+- `roofline_fit`: el mismo roofline dividido por una eficiencia común `η` ajustada (media geométrica
+  de lo que todos los modelos pierden respecto al pico).
+- `params`: `t = c·parámetros`.
+- `free_ols`: `t = a·F + b·A + c₀` por mínimos cuadrados, sin física ni hoja técnica.
+- `free_ols_spec`: `t = a·F/P + b·A/BW + c₀` por mínimos cuadrados con los puntos de varias GPU
+  juntos: la hoja técnica entra en las variables, pero no hay constantes por GPU que trasladar.
+- `three_term`: el modelo del predictor, `t = a·F + b·A + d/B`.
+
+Dos protocolos; en los dos, el modelo o la GPU evaluados no intervienen en el ajuste:
+
+- **Modelo fuera:** cada medida se predice con un ajuste de los demás modelos de su misma GPU.
+- **GPU fuera:** se calibra con las otras dos GPU y se traslada a la tercera solo con las hojas
+  técnicas (`a` por el cociente de TFLOPS·π, con π medido en cada GPU; `b` y `c` por el de ancho de banda; `η` y `d` sin
+  cambio), promediando geométricamente las dos trasladadas. `free_ols` no tiene física con la que
+  trasladar: se ajusta con los puntos de las otras dos GPU juntos, sin saber de cuál vienen;
+  `free_ols_spec` también los junta, pero tras dividir por `P` y `BW`.
+
+Error medio absoluto / percentil 90 del throughput (img/s):
+
+| Modelo fuera | 3060 Ti | T4 | V100 | Global |
+|---|---|---|---|---|
+| `flops` | 194 % / 648 % | 159 % / 493 % | 162 % / 492 % | 170 % / 599 % |
+| `roofline_peak` | 300 % / 520 % | 552 % / 862 % | 347 % / 786 % | 408 % / 859 % |
+| `roofline_fit` | 42 % / 79 % | 46 % / 70 % | 59 % / 152 % | 49 % / 81 % |
+| `params` | 61 % / 146 % | 58 % / 157 % | 66 % / 139 % | 62 % / 153 % |
+| `free_ols` | 13 % / 21 % | 14 % / 24 % | 16 % / 27 % | 15 % / 26 % |
+| `free_ols_spec` | 13 % / 21 % | 14 % / 24 % | 16 % / 27 % | 15 % / 26 % |
+| **`three_term`** | **13 % / 21 %** | **14 % / 24 %** | **16 % / 27 %** | **15 % / 26 %** |
+
+| GPU fuera | 3060 Ti | T4 | V100 | Global |
+|---|---|---|---|---|
+| `flops` | 135 % / 468 % | 317 % / 907 % | 110 % / 342 % | 191 % / 541 % |
+| `roofline_peak` | 300 % / 520 % | 552 % / 862 % | 347 % / 786 % | 408 % / 859 % |
+| `roofline_fit` | 33 % / 52 % | 83 % / 157 % | 47 % / 99 % | 56 % / 147 % |
+| `params` | 35 % / 53 % | 84 % / 199 % | 93 % / 191 % | 74 % / 189 % |
+| `free_ols` | 29 % / 41 % | 141 % / 205 % | 52 % / 65 % | 78 % / 152 % |
+| `free_ols_spec` | 27 % / 42 % | 48 % / 77 % | 34 % / 44 % | 37 % / 61 % |
+| **`three_term`** | **25 % / 40 %** | **43 % / 72 %** | **13 % / 21 %** | **27 % / 48 %** |
+
+Lectura:
+
+- **Ningún baseline supera a los tres términos** con el protocolo principal; con el modelo fuera,
+  `free_ols` (y `free_ols_spec`) empatan porque es la misma regresión: con un solo tamaño de lote,
+  `d/B` es el término independiente. No es una victoria sobre la estadística libre; es lo que cabe
+  esperar cuando `F` y `A` ya traen la información.
+- **La hoja técnica y el ajuste por GPU aportan cosas distintas** al cambiar de GPU. Meter la hoja
+  en las variables (`free_ols_spec`) baja el error global de 78 % a 37 % (en la T4, de 141 % a
+  48 %); ajustar además `a`, `b` y `d` por GPU y trasladarlos baja de 37 % a 27 %.
+- **Solo FLOPs falla por la falta del término de memoria, no por el ajuste:** 170 % de error medio con
+  la constante ya ajustada, porque EfficientNet, Swin y MaxViT no cuestan lo que dicen sus FLOPs.
+- **El roofline sin ajustar es inútil en absoluto** (408 %): ningún modelo se acerca al pico. Con una
+  sola eficiencia común es una referencia decente (49 % y 56 %). En la 3060 Ti con la GPU fuera, la
+  referencia más cercana a los tres términos (25 % / 40 %) es `free_ols_spec` (27 % / 42 %), luego
+  `free_ols` (29 % / 41 %) y `roofline_fit` queda en 33 % / 52 %.
+- **Parámetros** (62-74 %) mejora a solo FLOPs, pero no ve el tráfico de activaciones ni la
+  resolución.
+- **π es una elección, y pesa.** El π de cada GPU está medido sobre otra carga (no es de la hoja).
+  Con un π común (`scripts/predictor_baselines.py --common-pi`), de modo que solo cuente el cociente
+  de TFLOPS fp32 de la hoja, el modelo fuera no cambia para los tres términos ni las regresiones, pero con la GPU
+  fuera:
+
+  | GPU fuera, π común | 3060 Ti | T4 | V100 | Global |
+  |---|---|---|---|---|
+  | `three_term` (π = 1) | 19 % / 39 % | 31 % / 56 % | 15 % / 25 % | **22 % / 40 %** |
+  | `free_ols_spec` (π = 1) | 18 % / 39 % | 33 % / 59 % | 20 % / 32 % | 24 % / 43 % |
+  | `roofline_fit` (π = 3,5) | 30 % / 44 % | 61 % / 121 % | 45 % / 86 % | 47 % / 113 % |
+  | `roofline_fit` (π = 1) | 87 % / 317 % | 104 % / 329 % | 70 % / 133 % | 87 % / 289 % |
+
+  Los tres términos mejoran (27 → 22 %): con π = 1 la traslación es solo por TFLOPS fp32 y no
+  arrastra un π mal medido. Pero es un caso en el que un baseline gana: **en la 3060 Ti,
+  `free_ols_spec` (18 %) queda por debajo de los tres términos (19 %)**, y en general los dos están
+  a 2 puntos globales. El roofline depende mucho de π (87 % con π = 1, 47 % con 3,5).
+- **Límites.** Son 36 medidas con un único lote (16) y una única resolución (512 px): `d` no se
+  identifica por separado de la constante. Con solo dos GPU de calibración el traslado a la
+  tercera es una estimación ruidosa (T4: 43 %, con un factor común de ×1,42 en este protocolo; el ×1,5 de la sección anterior era
+  trasladando solo desde la 3060 Ti). Los
+  parámetros salen de timm con 1000 clases.

@@ -103,7 +103,7 @@ def test_loss_label_uses_the_task_default_when_unset():
 def test_tags_show_only_what_is_not_the_default():
     meta = resolve_meta(manifest=build_manifest(PANDA_START), run_start=None, log_path=None,
                         dataset="panda")
-    assert meta.tags() == ["ce_emd", "seed 44", "train: karolinska", "color 0.2", "512px"]
+    assert meta.tags() == ["ce_emd", "seed 44", "train: karolinska", "color 0.2", "512 px"]
     assert "seed 44" not in meta.tags(with_seed=False)
     plain = resolve_meta(manifest=None, run_start=None, log_path=None, dataset="bigearthnet")
     assert plain.tags() == []
@@ -141,7 +141,7 @@ def test_providers_label_mentions_val_only_when_it_differs():
                                                                "val": ["karolinska"]}}}}
     meta = resolve_meta(manifest=build_manifest(start), run_start=None, log_path=None,
                         dataset="panda")
-    assert meta.providers_label == "train: radboud · val: karolinska"
+    assert meta.providers_label == "train: radboud, val: karolinska"
 
 
 # ── RunInfo integration ──────────────────────────────────────────────────────
@@ -161,12 +161,11 @@ def test_discover_runs_loads_meta_and_labels_runs_by_what_tells_them_apart(tmp_p
     _make_run(tmp_path, "19112026_183927", 44)
     runs = discover_runs(tmp_path)
     assert [r.meta.seed for r in runs] == [43, 44] and runs[0].meta.source == "manifest"
-    assert runs[0].label.endswith("· ce_emd · seed 43 · train: karolinska · color 0.2 · 512px")
-    assert "[panda]" in runs[0].label
+    assert runs[0].label.endswith(", ce_emd, seed 43, train: karolinska, color 0.2, 512 px")
+    assert runs[0].dataset == "panda"
     assert runs[0].label != runs[1].label
     assert runs[0].main_metric is QWK
-    assert runs[0].group_label == "[local] [panda] vit_small [amp] · ce_emd · " \
-                                  "train: karolinska · color 0.2 · 512px"
+    assert runs[0].group_label == "vit_small, AMP, ce_emd, train: karolinska, color 0.2, 512 px (local)"
 
 
 def test_runs_that_differ_only_in_the_seed_share_a_group_key(tmp_path):
@@ -195,7 +194,8 @@ def test_identical_labels_get_their_seconds(tmp_path):
     for ts in ("17102026_100001", "17102026_100045"):         # same minute
         (d / f"train_{ts}.log").write_text("x\n")
     a, b = discover_runs(tmp_path)
-    assert a.label != b.label and a.label.split()[1].count(":") == 2
+    assert a.label != b.label
+    assert a.label.split()[2].count(":") == 2
 
 
 def test_fmt_span_switches_from_seconds_to_minutes():
@@ -213,3 +213,4 @@ def test_ddp_style_config_line_is_parsed(tmp_path):
     meta = resolve_meta(manifest=None, run_start=None, log_path=_log(tmp_path, line),
                         dataset="panda")
     assert meta.seed == 42 and meta.loss == "ce_emd" and meta.epochs == 15
+

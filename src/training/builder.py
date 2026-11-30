@@ -31,9 +31,11 @@ from src.training.checkpoints import DEFAULT_KEEP
 from src.training.trainer import Trainer
 from src.training.logger_setup import setup_logger
 from src.training.fn_decorators import timed, measure_energy
-from src.run_manifest import command_line, manifest_path
+from src.run_manifest import anonymize_argv, anonymize_run_start, command_line, manifest_path
+from src.machine import data_root_paths
 from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
+from src.training.architecture_monitor import ArchitectureMonitor
 from src.training.monitor import LayerStatsMonitor, PredictionMonitor, monitor_config
 from src.training.system_sampler import SystemSampler, visible_gpu_uuids
 from src.training.decorators import (
@@ -186,7 +188,7 @@ class TrainingSessionBuilder:
         # The dataset spec fixes the classes, input channels and problem type;
         # the task decides loss, predictions and metrics for every trainer.
         spec = dataset_spec_from_config(cfg)
-        task = spec.make_task()
+        task = spec.make_task(cfg)
 
         # ── Model ────────────────────────────────────────────────────────────
         model_name = self._model_name or cfg["model"]["name"]
@@ -197,7 +199,7 @@ class TrainingSessionBuilder:
             mp_devices, mp_split, mp_micro = self._model_parallel
             model = build_model_parallel_vit(
                 model_name=model_name,
-                num_classes=spec.num_classes,
+                num_classes=spec.head_outputs(cfg["data"]),
                 pretrained=cfg["model"].get("pretrained", True),
                 devices=mp_devices,
                 split_block=mp_split,
@@ -209,7 +211,7 @@ class TrainingSessionBuilder:
         else:
             model = build_model(
                 model_name=model_name,
-                num_classes=spec.num_classes,
+                num_classes=spec.head_outputs(cfg["data"]),
                 pretrained=cfg["model"].get("pretrained", True),
                 in_chans=spec.in_channels,
                 dropout=dropout,
@@ -369,10 +371,10 @@ class TrainingSessionBuilder:
             )
 
         # ── 1. @ function decorators on Trainer methods ───────────────────────
+        energy_devices = None
         if "energy" in self._fn:
             # Model parallelism spans several GPUs in ONE process → pass the split
             # devices explicitly so the energy is the total across them, not just GPU 0.
-            energy_devices = None
             if self._model_parallel is not None:
                 _idx = {int(str(d).split(":")[1])
                         for d in self._model_parallel[0] if str(d).startswith("cuda")}
@@ -454,7 +456,15 @@ class TrainingSessionBuilder:
                 patience=patience,
                 features=features,
                 select_metric=select_metric,
+                epoch_csv=epoch_csv,
             )
+            if "energy" in self._fn and trainer._needs_own_train_loop():
+                # batch-table trains in its own loop and never calls the measured
+                # Trainer.train_epoch: measure that loop instead, under the same name (the
+                # web parses "Trainer.train_epoch").
+                trainer._train_epoch_deep = measure_energy(
+                    trainer._train_epoch_deep, devices=energy_devices,
+                    label="Trainer.train_epoch")
         elif self._trace == "off":
             trainer = TracingDecorator(inner, patience=patience,
                                        select_metric=select_metric)
@@ -464,6 +474,14 @@ class TrainingSessionBuilder:
 
         # ── 6. Event stream (rank 0) — docs/eventos.md ────────────────────────
         if self._trace != "off" and self._rank == 0:
+            # Committed artifacts: anonymous paths and the env label instead of the hostname
+            roots = data_root_paths()
+            run_start = anonymize_run_start({
+                # configuración efectiva: con --model, el de la YAML ya no manda
+                "config": {**cfg, "model": {**cfg["model"], "name": model_name}},
+                "env": environment_fingerprint(host=(cfg.get("output") or {}).get("env")),
+                "command": command_line(anonymize_argv(sys.argv, roots)),
+            }, roots)
             sink = JsonlEventSink(
                 log_dir / f"events_{self._timestamp}.jsonl",
                 run_info={
@@ -476,13 +494,12 @@ class TrainingSessionBuilder:
                     "mode": mode,
                     "world_size": self._world_size,
                     "select_metric": select_metric,
-                    # configuración efectiva: con --model, el de la YAML ya no manda
-                    "config": {**cfg, "model": {**cfg["model"], "name": model_name}},
-                    "env": environment_fingerprint(),
+                    "config": run_start["config"],
+                    "env": run_start["env"],
                 },
                 log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 1),
                 manifest_path=manifest_path(log_dir, self._timestamp),
-                command=command_line(sys.argv),
+                command=run_start["command"],
             )
             # System sampler (GPU/CPU/RAM every N s). Added before the sink so it stops
             # before `run_end` is written. 0 disables it; independent of the monitor.
@@ -527,6 +544,14 @@ class TrainingSessionBuilder:
                 log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 50))
             trainer.add_listener(layers)
             base.register_batch_hook(layers.on_batch)
+        if mon["architecture"]:
+            # The live architecture diagram (Inspector → Architecture): activations,
+            # activation gradients and attention entropy of one batch every N batches.
+            arch = ArchitectureMonitor(
+                base, sink, attention=bool(mon["attention"]),
+                log_every=self._batch_log_every or cfg["training"].get("log_batch_every", 50))
+            trainer.add_listener(arch)
+            base.register_batch_hook(arch.on_batch)
 
     def _attach_alerts(self, trainer, base, sink, cfg) -> None:
         """Alert rules over the event stream (``monitor.alerts``, on by default).
@@ -598,7 +623,7 @@ class TrainingSessionBuilder:
                     pos_weight_cfg, dtype=torch.float32, device=self._device
                 )
         # The spec's own task, so that ordered classes (ce_emd) are known.
-        criterion = build_criterion(train_cfg, pos_weight=pos_weight, task=spec.make_task())
+        criterion = build_criterion(train_cfg, pos_weight=pos_weight, task=spec.make_task(cfg))
         if loss_kind == "focal" and self._hetero_local_batch_size is None:
             print(f"  [loss] focal (gamma={train_cfg.get('focal_gamma', 2.0)}, "
                   f"alpha={train_cfg.get('focal_alpha', -1.0)})")

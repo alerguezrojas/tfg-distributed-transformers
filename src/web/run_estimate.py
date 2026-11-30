@@ -154,7 +154,7 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     img_size = _int(mcfg.get("img_size") or dcfg.get("image_size"))
     if img_size is None:
         img_size = DEFAULT_IMG_SIZE
-        notes.append(f"resolution not recorded — assumed {DEFAULT_IMG_SIZE} px")
+        notes.append(f"resolution not recorded, assumed {DEFAULT_IMG_SIZE} px")
 
     info = dataset_info(dataset)
     classes = manifest.get("classes") or []
@@ -164,7 +164,7 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     n_train = _int(manifest.get("n_train")) or _int(config_line.get("train")) or fallback_sizes[0]
     n_val = _int(manifest.get("n_val")) or _int(config_line.get("val")) or fallback_sizes[1]
     if n_train and not n_val:
-        notes.append("validation size not recorded — about 0.51 × train assumed")
+        notes.append("validation size not recorded, about 0.51 x train assumed")
 
     batch = _int(tcfg.get("batch_size")) or _int(config_line.get("batch"))
     if strategy == "single":

@@ -202,7 +202,7 @@ def main(argv=None):
         sys.exit(f"ERROR: el dataset '{spec.name}' no se puede leer desde imágenes sueltas "
                  f"(sus muestras no son un único fichero de imagen); `predict` no está "
                  f"disponible para él.")
-    task = spec.make_task()
+    task = spec.make_task(cfg)
     if args.device == "cuda" and not torch.cuda.is_available():
         sys.exit("ERROR: --device cuda pedido, pero CUDA no está disponible")
     device = torch.device(args.device or ("cuda" if torch.cuda.is_available() else "cpu"))

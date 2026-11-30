@@ -77,5 +77,5 @@ def render(c: InspectorCtx) -> None:
                                   xaxis_title="epoch", yaxis_title="fraction",
                                   yaxis_range=[0, max(1.0, float(epochs["data_wait_frac"].max()))])
                 _show(fig, "perf_epoch_wait")
-    st.caption(f"Rule of thumb: waiting more than {100 * DATA_WAIT_IO_BOUND:.0f}% of the training "
-               "time for the DataLoader means the run is limited by input, not by compute.")
+    st.caption(f"Waiting more than {100 * DATA_WAIT_IO_BOUND:.0f}% of the training time for the "
+               "DataLoader means the run is limited by input, not by compute.")

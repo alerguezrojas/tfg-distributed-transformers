@@ -1,0 +1,158 @@
+2026-11-29 13:57:23 [INFO ] Configuración: modelo=vit_base_patch16_224.augreg2_in21k_ft_in1k | batch=8/GPU (global=16, 2 GPUs) | epochs=15 | lr=0.0001 | precision=amp | loss=ce | train=7433 | val=1593 | dataset=panda | seed=44 | freeze_backbone=false | backbone=timm
+2026-11-29 13:57:23 [INFO ] Iniciando entrenamiento — 15 epochs
+2026-11-29 13:57:33 [INFO ] 
+── Epoch 001/015 ────────────────────────────
+2026-11-29 14:01:41 [INFO ]   loss           train=2.4809  val=2.1606
+2026-11-29 14:01:41 [INFO ]   f1             train=0.3547  val=0.4061
+2026-11-29 14:01:41 [INFO ]   accuracy       train=0.4238  val=0.4793
+2026-11-29 14:01:41 [INFO ]   precision      val=0.4372
+2026-11-29 14:01:41 [INFO ]   recall         val=0.4169
+2026-11-29 14:01:41 [INFO ]   qwk            val=0.6753
+2026-11-29 14:01:41 [INFO ]   auc            val=0.8247
+2026-11-29 14:01:42 [INFO ] [Epoch 001] Checkpoint guardado
+2026-11-29 14:01:43 [INFO ]   ETA: 0h 58m  (226s/epoch, best_qwk=0.6753)
+2026-11-29 14:01:55 [INFO ] 
+── Epoch 002/015 ────────────────────────────
+2026-11-29 14:06:14 [INFO ]   loss           train=2.1086  val=1.8697
+2026-11-29 14:06:14 [INFO ]   f1             train=0.4546  val=0.5156
+2026-11-29 14:06:14 [INFO ]   accuracy       train=0.5234  val=0.5941
+2026-11-29 14:06:14 [INFO ]   precision      val=0.5385
+2026-11-29 14:06:14 [INFO ]   recall         val=0.5284
+2026-11-29 14:06:14 [INFO ]   qwk            val=0.7526
+2026-11-29 14:06:14 [INFO ]   auc            val=0.8616
+2026-11-29 14:06:15 [INFO ] [Epoch 002] Checkpoint guardado
+2026-11-29 14:06:20 [INFO ]   ETA: 0h 54m  (237s/epoch, best_qwk=0.7526)
+2026-11-29 14:06:32 [INFO ] 
+── Epoch 003/015 ────────────────────────────
+2026-11-29 14:10:51 [INFO ]   loss           train=1.7662  val=2.0093
+2026-11-29 14:10:51 [INFO ]   f1             train=0.5409  val=0.4974
+2026-11-29 14:10:51 [INFO ]   accuracy       train=0.6028  val=0.5577
+2026-11-29 14:10:51 [INFO ]   precision      val=0.5623
+2026-11-29 14:10:51 [INFO ]   recall         val=0.4963
+2026-11-29 14:10:51 [INFO ]   qwk            val=0.7525
+2026-11-29 14:10:51 [INFO ]   auc            val=0.8721
+2026-11-29 14:10:52 [INFO ]   ETA: 0h 51m  (236s/epoch, best_qwk=0.7526)
+2026-11-29 14:11:04 [INFO ] 
+── Epoch 004/015 ────────────────────────────
+2026-11-29 14:15:23 [INFO ]   loss           train=1.6242  val=1.6712
+2026-11-29 14:15:23 [INFO ]   f1             train=0.5791  val=0.5473
+2026-11-29 14:15:23 [INFO ]   accuracy       train=0.6383  val=0.6136
+2026-11-29 14:15:23 [INFO ]   precision      val=0.5532
+2026-11-29 14:15:23 [INFO ]   recall         val=0.5543
+2026-11-29 14:15:23 [INFO ]   qwk            val=0.8106
+2026-11-29 14:15:23 [INFO ]   auc            val=0.8850
+2026-11-29 14:15:24 [INFO ] [Epoch 004] Checkpoint guardado
+2026-11-29 14:15:29 [INFO ]   ETA: 0h 46m  (237s/epoch, best_qwk=0.8106)
+2026-11-29 14:15:41 [INFO ] 
+── Epoch 005/015 ────────────────────────────
+2026-11-29 14:20:00 [INFO ]   loss           train=1.3566  val=1.7615
+2026-11-29 14:20:00 [INFO ]   f1             train=0.6522  val=0.5417
+2026-11-29 14:20:00 [INFO ]   accuracy       train=0.7040  val=0.6054
+2026-11-29 14:20:00 [INFO ]   precision      val=0.5780
+2026-11-29 14:20:00 [INFO ]   recall         val=0.5586
+2026-11-29 14:20:00 [INFO ]   qwk            val=0.7741
+2026-11-29 14:20:00 [INFO ]   auc            val=0.8914
+2026-11-29 14:20:01 [INFO ]   ETA: 0h 42m  (236s/epoch, best_qwk=0.8106)
+2026-11-29 14:20:13 [INFO ] 
+── Epoch 006/015 ────────────────────────────
+2026-11-29 14:24:31 [INFO ]   loss           train=1.2092  val=1.7446
+2026-11-29 14:24:31 [INFO ]   f1             train=0.6992  val=0.5769
+2026-11-29 14:24:31 [INFO ]   accuracy       train=0.7349  val=0.6324
+2026-11-29 14:24:31 [INFO ]   precision      val=0.6063
+2026-11-29 14:24:31 [INFO ]   recall         val=0.5813
+2026-11-29 14:24:31 [INFO ]   qwk            val=0.7901
+2026-11-29 14:24:31 [INFO ]   auc            val=0.8934
+2026-11-29 14:24:32 [INFO ]   ETA: 0h 38m  (236s/epoch, best_qwk=0.8106)
+2026-11-29 14:24:44 [INFO ] 
+── Epoch 007/015 ────────────────────────────
+2026-11-29 14:29:02 [INFO ]   loss           train=0.9199  val=1.8449
+2026-11-29 14:29:02 [INFO ]   f1             train=0.7777  val=0.6055
+2026-11-29 14:29:02 [INFO ]   accuracy       train=0.8022  val=0.6487
+2026-11-29 14:29:02 [INFO ]   precision      val=0.6173
+2026-11-29 14:29:02 [INFO ]   recall         val=0.6052
+2026-11-29 14:29:02 [INFO ]   qwk            val=0.8032
+2026-11-29 14:29:02 [INFO ]   auc            val=0.8949
+2026-11-29 14:29:03 [INFO ]   ETA: 0h 34m  (236s/epoch, best_qwk=0.8106)
+2026-11-29 14:29:15 [INFO ] 
+── Epoch 008/015 ────────────────────────────
+2026-11-29 14:33:32 [INFO ]   loss           train=0.6544  val=2.2217
+2026-11-29 14:33:32 [INFO ]   f1             train=0.8509  val=0.5944
+2026-11-29 14:33:32 [INFO ]   accuracy       train=0.8657  val=0.6305
+2026-11-29 14:33:32 [INFO ]   precision      val=0.6061
+2026-11-29 14:33:32 [INFO ]   recall         val=0.6110
+2026-11-29 14:33:32 [INFO ]   qwk            val=0.7937
+2026-11-29 14:33:32 [INFO ]   auc            val=0.8796
+2026-11-29 14:33:33 [INFO ]   ETA: 0h 30m  (235s/epoch, best_qwk=0.8106)
+2026-11-29 14:33:45 [INFO ] 
+── Epoch 009/015 ────────────────────────────
+2026-11-29 14:38:02 [INFO ]   loss           train=0.4551  val=2.4998
+2026-11-29 14:38:02 [INFO ]   f1             train=0.9060  val=0.6235
+2026-11-29 14:38:02 [INFO ]   accuracy       train=0.9133  val=0.6581
+2026-11-29 14:38:02 [INFO ]   precision      val=0.6353
+2026-11-29 14:38:02 [INFO ]   recall         val=0.6174
+2026-11-29 14:38:02 [INFO ]   qwk            val=0.8234
+2026-11-29 14:38:02 [INFO ]   auc            val=0.8922
+2026-11-29 14:38:03 [INFO ] [Epoch 009] Checkpoint guardado
+2026-11-29 14:38:08 [INFO ]   ETA: 0h 25m  (234s/epoch, best_qwk=0.8234)
+2026-11-29 14:38:20 [INFO ] 
+── Epoch 010/015 ────────────────────────────
+2026-11-29 14:42:35 [INFO ]   loss           train=0.3308  val=2.7887
+2026-11-29 14:42:35 [INFO ]   f1             train=0.9364  val=0.6225
+2026-11-29 14:42:35 [INFO ]   accuracy       train=0.9400  val=0.6550
+2026-11-29 14:42:35 [INFO ]   precision      val=0.6356
+2026-11-29 14:42:35 [INFO ]   recall         val=0.6215
+2026-11-29 14:42:35 [INFO ]   qwk            val=0.8050
+2026-11-29 14:42:35 [INFO ]   auc            val=0.8910
+2026-11-29 14:42:36 [INFO ]   ETA: 0h 21m  (232s/epoch, best_qwk=0.8234)
+2026-11-29 14:42:48 [INFO ] 
+── Epoch 011/015 ────────────────────────────
+2026-11-29 14:46:59 [INFO ]   loss           train=0.2331  val=3.6325
+2026-11-29 14:46:59 [INFO ]   f1             train=0.9576  val=0.6050
+2026-11-29 14:46:59 [INFO ]   accuracy       train=0.9591  val=0.6531
+2026-11-29 14:46:59 [INFO ]   precision      val=0.6182
+2026-11-29 14:46:59 [INFO ]   recall         val=0.6089
+2026-11-29 14:46:59 [INFO ]   qwk            val=0.7893
+2026-11-29 14:46:59 [INFO ]   auc            val=0.8891
+2026-11-29 14:47:00 [INFO ]   ETA: 0h 17m  (230s/epoch, best_qwk=0.8234)
+2026-11-29 14:47:12 [INFO ] 
+── Epoch 012/015 ────────────────────────────
+2026-11-29 14:51:21 [INFO ]   loss           train=0.1534  val=4.2886
+2026-11-29 14:51:21 [INFO ]   f1             train=0.9787  val=0.6383
+2026-11-29 14:51:21 [INFO ]   accuracy       train=0.9793  val=0.6719
+2026-11-29 14:51:21 [INFO ]   precision      val=0.6456
+2026-11-29 14:51:21 [INFO ]   recall         val=0.6328
+2026-11-29 14:51:21 [INFO ]   qwk            val=0.8244
+2026-11-29 14:51:21 [INFO ]   auc            val=0.8988
+2026-11-29 14:51:22 [INFO ] [Epoch 012] Checkpoint guardado
+2026-11-29 14:51:27 [INFO ]   ETA: 0h 12m  (226s/epoch, best_qwk=0.8244)
+2026-11-29 14:51:39 [INFO ] 
+── Epoch 013/015 ────────────────────────────
+2026-11-29 14:55:46 [INFO ]   loss           train=0.0728  val=4.6324
+2026-11-29 14:55:46 [INFO ]   f1             train=0.9901  val=0.6359
+2026-11-29 14:55:46 [INFO ]   accuracy       train=0.9895  val=0.6706
+2026-11-29 14:55:46 [INFO ]   precision      val=0.6441
+2026-11-29 14:55:46 [INFO ]   recall         val=0.6333
+2026-11-29 14:55:46 [INFO ]   qwk            val=0.8166
+2026-11-29 14:55:46 [INFO ]   auc            val=0.8989
+2026-11-29 14:55:49 [INFO ]   ETA: 0h 08m  (224s/epoch, best_qwk=0.8244)
+2026-11-29 14:56:01 [INFO ] 
+── Epoch 014/015 ────────────────────────────
+2026-11-29 15:00:06 [INFO ]   loss           train=0.0425  val=4.7915
+2026-11-29 15:00:06 [INFO ]   f1             train=0.9953  val=0.6440
+2026-11-29 15:00:06 [INFO ]   accuracy       train=0.9946  val=0.6757
+2026-11-29 15:00:06 [INFO ]   precision      val=0.6486
+2026-11-29 15:00:06 [INFO ]   recall         val=0.6424
+2026-11-29 15:00:06 [INFO ]   qwk            val=0.8197
+2026-11-29 15:00:06 [INFO ]   auc            val=0.9023
+2026-11-29 15:00:07 [INFO ]   ETA: 0h 04m  (223s/epoch, best_qwk=0.8244)
+2026-11-29 15:00:19 [INFO ] 
+── Epoch 015/015 ────────────────────────────
+2026-11-29 15:04:24 [INFO ]   loss           train=0.0298  val=4.8528
+2026-11-29 15:04:24 [INFO ]   f1             train=0.9954  val=0.6423
+2026-11-29 15:04:24 [INFO ]   accuracy       train=0.9949  val=0.6750
+2026-11-29 15:04:24 [INFO ]   precision      val=0.6516
+2026-11-29 15:04:24 [INFO ]   recall         val=0.6361
+2026-11-29 15:04:24 [INFO ]   qwk            val=0.8238
+2026-11-29 15:04:24 [INFO ]   auc            val=0.9031
+2026-11-29 15:04:24 [INFO ]   ETA: 0h 00m  (222s/epoch, best_qwk=0.8244)
+2026-11-29 15:04:37 [INFO ] Entrenamiento completado — mejor Val QWK: 0.8244

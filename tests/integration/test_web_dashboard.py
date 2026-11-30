@@ -100,14 +100,20 @@ _CMP_PKG = [
 ]
 _RUN_PKG = [
     "tabs/run/__init__.py", "tabs/run/curves.py", "tabs/run/perclass.py",
-    "tabs/run/confusions.py", "tabs/run/batch.py", "tabs/run/details.py",
+    "tabs/run/confusions.py", "tabs/run/batch.py",
+]
+_RUN_VIEW_PKG = [
+    "tabs/run_view/__init__.py", "tabs/run_view/context.py", "tabs/run_view/sections.py",
+    "tabs/run_view/summary.py", "tabs/run_view/progress.py", "tabs/run_view/errors.py",
+    "tabs/run_view/inside.py", "tabs/run_view/details.py",
 ]
 _MODULES = [
     "app.py",
-    "ui/__init__.py", "ui/context.py", "ui/charts.py", "ui/helpers.py",
-    "tabs/__init__.py", "tabs/home.py",
+    "ui/__init__.py", "ui/context.py", "ui/charts.py", "ui/helpers.py", "ui/run_data.py",
+    "tabs/__init__.py", "tabs/runs.py",
     "tabs/dataset.py", "tabs/data_models.py",
     *_RUN_PKG,
+    *_RUN_VIEW_PKG,
     *_CMP_PKG,
     *_FEAS_PKG,
 ]
@@ -129,10 +135,11 @@ def charts_source() -> str:
 
 @pytest.fixture(scope="module")
 def tabs_source() -> str:
-    mods = ["home.py",
+    mods = ["runs.py",
             "dataset.py", "data_models.py",
             "run/curves.py", "run/perclass.py", "run/confusions.py",
-            "run/batch.py", "run/details.py", "run/__init__.py",
+            "run/batch.py", "run/__init__.py",
+            *[m.removeprefix("tabs/") for m in _RUN_VIEW_PKG],
             "comparison/summary.py", "comparison/perclass.py",
             "comparison/speedup.py", "comparison/charts.py",
             "comparison/__init__.py",
@@ -155,54 +162,42 @@ def test_all_modules_parse():
 
 
 def test_app_is_thin_orchestrator(app_source):
-    """app.py must be a thin orchestrator that dispatches to the page modules."""
+    """app.py must be a thin orchestrator that registers the page modules."""
     n_lines = len(app_source.splitlines())
-    # Thin = page config + CSS + sidebar + dispatch (not the old 3000-line monolith).
-    assert n_lines < 280, f"app.py has {n_lines} lines — expected a thin orchestrator"
-    for mod in ("home", "comparison", "benchmark", "dataset"):
-        assert f"{mod}.render" in app_source, mod
-    assert "run_tab.render" in app_source
+    assert n_lines < 280, f"app.py has {n_lines} lines, expected a thin orchestrator"
+    for render in ("runs_page.render", "run_view.render", "comparison.render", "benchmark.render",
+                   "dataset.render"):
+        assert render in app_source, render
 
 
-def test_sidebar_nav_sections(app_source):
-    """The single-level icon-menu navigation labels (English) live in app.py."""
-    for t in ('"Overview"', '"Run results"', '"Compare"', '"Estimate/Benchmark"',
-              '"Dataset"'):
-        assert t in app_source, f"missing nav item {t}"
-    # Icon menu (streamlit-option-menu), single level, session-state driven.
-    assert "option_menu" in app_source
-    assert "_NAV_KEYS" in app_source and "st.session_state" in app_source
+def test_navigation_is_native_and_single_level(app_source):
+    """The pages (English titles) are registered with st.navigation, on top, no option menu."""
+    for t in ('"Runs"', '"Run"', '"Compare"', '"Predictor"', '"Dataset"'):
+        assert t in app_source, f"missing page {t}"
+    assert "st.navigation" in app_source and "st.Page" in app_source
+    assert 'position="top"' in app_source and "option_menu" not in app_source
 
 
-def test_sub_tab_names(tabs_source):
-    """The sub-tab names (English) live in the tab modules.
+def test_run_page_tabs_and_views(tabs_source):
+    """The Run page has one row of tabs and, inside each, one segmented control of views (English
+    names); the Predictor has one segmented control of five views."""
+    for t in ('"Progress"', '"Errors"', '"Inside the model"', '"Details"', '"Curves"', '"Pace"',
+              '"System"', '"Confusion"', '"Per class"', '"ROC and PR"', '"Calibration"',
+              '"Clinical"', '"Subgroups"', '"Misclassified"', '"Samples"', '"Architecture"',
+              '"Layers"', '"Grad-CAM"', '"Embeddings"', '"Dynamics"', '"Settings"',
+              '"Test set"', '"Alerts"', '"Log"',
+              '"Formulas"', '"Quality"', '"Scaling and cost"', '"Benchmark"', '"Against real runs"'):
+        assert t in tabs_source, f"missing view {t}"
+    # Compare is ONE unified section (multiselect, summary, speedup vs baseline, energy, overlays).
+    for sec in ("Speedup", "Baseline run", "Energy", "Metrics at the best epoch"):
+        assert sec in tabs_source, f"missing Compare section {sec}"
 
-    Compare has no sub-tabs anymore: it is ONE unified section (multiselect →
-    summary + speedup vs baseline + radar + energy + overlays).
-    """
-    for t in ('"Curves"', '"Per-class"', '"Confusions"', '"Batch"', '"Details"',
-              '"Estimate"', '"Benchmark"', '"Estimate vs Benchmark vs Run"'):
-        assert t in tabs_source, f"missing sub-tab {t}"
-    # The unified Compare keeps its key sections.
-    for s in ("Speedup analysis", "Baseline run (= 1.00×)", "Energy consumption",
-              "Metrics to overlay"):
-        assert s in tabs_source, f"missing Compare section {s}"
 
-
-def test_home_sections(tabs_source):
-    """The Overview hub: KPIs, the active-run card, relevant charts (no
-    redundant nav cards — navigation is the sidebar) and a selectable All-runs
-    table with sparklines."""
-    assert '"## Overview"' in tabs_source
-    assert "All runs" in tabs_source
-    assert "Active run" in tabs_source
-    # Varied charts: a time bar + the dataset-split pie + the imbalance treemap,
-    # plus the active-run mini curves and the sample-patch strip.
-    assert "GPU time by environment" in tabs_source
-    assert "Dataset split" in tabs_source
-    assert "Class imbalance" in tabs_source
-    assert "Sample Sentinel-2 patches" in tabs_source
-    assert "LineChartColumn" in tabs_source
+def test_runs_sections(tabs_source):
+    """The Runs page: runs in progress, best test per dataset, filters and a selectable table."""
+    assert '"## Runs"' in tabs_source
+    for text in ("Running now", "No run in progress.", "Best test result", "of {len(runs)} runs"):
+        assert text in tabs_source, text
     assert 'selection_mode="single-row"' in tabs_source
 
 
@@ -292,24 +287,23 @@ def test_run_info_label_format():
         model="vit_base_patch16_224",
     )
     label = info.label
-    assert label.startswith("27/05/2026 21:02")
-    assert "[local]" in label
-    assert "vit_base" in label and "_patch16_224" not in label  # short model
-    assert "[simple]" not in label                              # default: implicit
+    assert label == "27 May 21:02 vit_base"                     # short date and short name
+    assert info.started == "27 May 21:02"
+    assert info.short_name() == "vit_base"
+    assert "[" not in label
+    assert "_patch16_224" not in label
 
     # Non-default runs get tags: mode, precision (Tensor cores) and deep trace.
     tagged = RunInfo(
         timestamp="10062026_211814", log_path=tmp, trace_mode="deep",
         env="kaggle", mode="ddp", model="vit_base_patch16_224", precision="amp",
     )
-    assert "[ddp]" in tagged.label
-    assert "[amp]" in tagged.label
-    assert "[deep]" in tagged.label
+    assert tagged.label == "10 Jun 21:18 vit_base, ddp, AMP, deep"
     fp32 = RunInfo(
         timestamp="10062026_173904", log_path=tmp, trace_mode="simple",
         env="kaggle", mode="single", model="vit_base_patch16_224", precision="fp32",
     )
-    assert "[fp32]" not in fp32.label                           # default: implicit
+    assert "fp32" not in fp32.label                           # default: implicit
     tmp.unlink(missing_ok=True)
 
 

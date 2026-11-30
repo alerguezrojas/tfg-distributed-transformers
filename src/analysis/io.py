@@ -218,20 +218,37 @@ def run_stamp_for(run_dir, checkpoint_mtime: float | None = None) -> tuple[str |
     return (before or runs)[-1][1], len(runs) > 1 or not before
 
 
+def find_run_dir(stamp: str, logs_root=Path("logs")) -> Path | None:
+    """Log folder of the run with this stamp (its ``run_``, ``train_``, ``train_deep_`` or
+    ``events_`` file), or ``None`` if no folder or several hold it. Stamps are unique across
+    ``logs/``, so this finds the run of a checkpoint saved outside ``checkpoints/`` (e.g. with
+    ``--set checkpoint.dir=/elsewhere`` at training time) when only its stamp folder is known."""
+    root = Path(logs_root)
+    if not root.is_dir():
+        return None
+    names = (f"run_{stamp}.json", f"train_{stamp}.log", f"train_deep_{stamp}.log",
+             f"events_{stamp}.jsonl")
+    dirs = {f.parent for name in names for f in root.rglob(name)}
+    return dirs.pop() if len(dirs) == 1 else None
+
+
 def default_predictions_path(checkpoint, now: datetime | None = None, checkpoint_dir=None,
                              env: str | None = None, warn=None, prefix: str = "test_preds",
-                             suffix: str = ".npz") -> Path:
+                             suffix: str = ".npz", logs_root=Path("logs")) -> Path:
     """Where ``eval --save-predictions`` (no path) writes: ``<run log folder>/test_preds_<ts>.npz``.
     With ``prefix="test", suffix=".csv"`` it gives the run's ``test_<ts>.csv`` (``eval --output``
     without a path), the name the web pairs with the run by its stamp.
 
     Folder and stamp come from :func:`run_location` (stamp folder of the checkpoint) or, for the
-    old shared folder, from :func:`run_stamp_for`. If either cannot be deduced the file goes to
+    old shared folder, from :func:`run_stamp_for`. A checkpoint with a stamp folder outside
+    ``checkpoints/`` is placed by its stamp with :func:`find_run_dir`. If either cannot be deduced the file goes to
     ``logs/`` with the stamp of the evaluation. ``warn(message)`` is called when the stamp is a
     guess (several possible runs) or the fallback is used.
     """
     ckpt = Path(checkpoint)
     run_dir, stamp = run_location(ckpt, checkpoint_dir, env)
+    if stamp is not None and run_dir is None:
+        run_dir = find_run_dir(stamp, logs_root) or run_dir
     if run_dir is not None and stamp is None:
         try:
             mtime = ckpt.stat().st_mtime

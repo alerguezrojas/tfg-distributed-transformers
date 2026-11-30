@@ -31,13 +31,17 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.data.panda import splits_path  # noqa: E402
 from src.data.label_noise import cleaned_splits, fold_splits, oof_scores  # noqa: E402
+from src.training.config_overrides import add_machine_options, prepare_config  # noqa: E402
 
 
 def _paths(cfg: dict) -> tuple[Path, Path]:
+    if not (cfg.get("data") or {}).get("root"):
+        raise SystemExit("ERROR: la config no fija data.root y ningún perfil de máquina lo pone: "
+                         "use --machine NOMBRE (o PARAVIT_MACHINE) o --set data.root=RUTA")
     root = Path(cfg["data"]["root"]).expanduser()
-    splits = Path(cfg["data"].get("splits") or root / "splits.csv").expanduser()
-    return root / "train.csv", splits
+    return root / "train.csv", splits_path(root, cfg["data"].get("splits"))
 
 
 def _write_config(base: dict, splits: Path, path: Path) -> None:
@@ -47,9 +51,9 @@ def _write_config(base: dict, splits: Path, path: Path) -> None:
 
 
 def cmd_folds(args) -> None:
-    base = yaml.safe_load(Path(args.config).read_text())
+    base = prepare_config(args, common=False)     # machine profile and --set: data.root resolved
     labels_csv, splits_csv = _paths(base)
-    out = Path(args.out)
+    out = Path(args.out).expanduser().resolve()    # absolute: the configs point to these CSVs
     out.mkdir(parents=True, exist_ok=True)
     folds = fold_splits(pd.read_csv(splits_csv), pd.read_csv(labels_csv), args.n_folds, args.seed)
     for k, table in enumerate(folds):
@@ -89,7 +93,7 @@ def collect_oof(out: Path, n_folds: int, labels: pd.DataFrame) -> pd.DataFrame:
 
 
 def cmd_clean(args) -> None:
-    out = Path(args.out)
+    out = Path(args.out).expanduser().resolve()
     base = yaml.safe_load((out / "base_config.yaml").read_text())
     labels_csv, splits_csv = _paths(base)
     oof = collect_oof(out, args.n_folds, pd.read_csv(labels_csv))
@@ -113,6 +117,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--n-folds", type=int, default=5)
     p.add_argument("--seed", type=int, default=42)
+    add_machine_options(p)
     p.set_defaults(func=cmd_folds)
     c = sub.add_parser("clean", help="join the out-of-fold predictions and clean train")
     c.add_argument("--out", required=True)

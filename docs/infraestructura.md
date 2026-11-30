@@ -8,7 +8,7 @@
 ### Local (desarrollo)
 - **GPU:** NVIDIA RTX 3060 Ti (8 GB VRAM)
 - **Driver:** nvidia-driver-580-open, kernel 6.8
-- **Datos y checkpoints:** SSD externo de 2 TB en `/media/alejandro/SSD/` (ext4): datasets (PANDA ocupa ~420 GB) y `paravit-checkpoints/`
+- **Datos y checkpoints:** SSD externo de 2 TB en `/ruta/a/` (ext4): datasets (PANDA ocupa ~420 GB) y `paravit-checkpoints/`
 - **Gestión de paquetes:** `uv`
 
 ### Kaggle (2 × T4) — entrenamientos que no caben en local
@@ -17,23 +17,23 @@ GPU gratuitas (2 × NVIDIA T4 de 16 GB, ~30 h a la semana, sesiones de hasta 12 
 de PANDA ya montados. Se usa para lo que no cabe en la RTX 3060 Ti (8 GB), como PANDA a 1024 px.
 Los kernels están en [`kaggle/`](../kaggle/README.md) y se lanzan con `scripts/kaggle_push.sh`.
 Los checkpoints locales viven en el SSD (`checkpoints/local` y `checkpoints/runs` son enlaces a
-`/media/alejandro/SSD/paravit-checkpoints/`): la partición `/home` es de solo 59 GB.
+`/ruta/a/paravit-checkpoints/`): la partición `/home` es de solo 59 GB.
 
 ### Clúster VERODE (ULL) — entrenamiento
-- **Login:** `ssh alu0101317038@verode00.pcg.ull.es`
+- **Login:** `ssh <usuario>@<nodo-login>` (el nodo de login lo da el servicio de cálculo de la universidad)
 - **Nodos de cómputo:** verode[16-21] — hardware heterogéneo, solo verode21 es compatible con PyTorch 2.x
   - **verode16:** Tesla M2090 (2011, CC 2.0, 6 GB) — driver no activo + CC < 3.7 → incompatible
-  - **verode18:** Tesla K40m (2013, CC 3.5, 11 GB) — driver 460/CUDA 11.2 + CC < 3.7 → incompatible
-  - **verode21:** Tesla V100-PCIE (2017, CC 7.0, 32 GB) — operativo ✓
-- **CUDA:** 12.0, Driver 525.147.05 (verode21)
+  - **verode18:** Tesla K40m (2013, CC 3.5, 11 GB) — CUDA 11.2 + CC < 3.7 → incompatible
+  - **verode21:** Tesla V100-PCIE (2017, CC 7.0, 32 GB) — operativo
+- **CUDA:** 12.0 como máximo (driver antiguo de verode21; condiciona la rueda de PyTorch, ver más abajo)
 - **CPUs por nodo:** 16
 - **RAM por nodo:** ~112 GB
-- **Sistema de colas:** Slurm 20.11.04
-- **Almacenamiento:** `/home/bejeque/alu0101317038/` (NFS)
+- **Sistema de colas:** Slurm
+- **Almacenamiento:** `~/` (NFS)
 
 #### Configuración del clúster (hacer en cada sesión SSH)
 ```bash
-module add slurm/client/20.11.04   # o añadir al ~/.bashrc
+module add slurm/client/<versión>   # ver `module avail slurm`; o añadir al ~/.bashrc
 ```
 
 #### Entorno en el clúster
@@ -41,17 +41,17 @@ module add slurm/client/20.11.04   # o añadir al ~/.bashrc
 - **zstd:** instalado via conda (`~/miniconda3/bin/zstd`) — necesario para extraer el dataset
 - **uv:** instalado en `~/.local/bin/uv`
 - **Entorno Python:** `~/tfg-distributed-transformers/.venv` creado con `uv sync`
-- **PyTorch:** `2.7.1+cu118` — instalado con cu118 para compatibilidad con driver 525 (CUDA 12.0 máx.)
-  - ⚠️ `uv sync` instala cu13 por defecto → incompatible. Después de sync, ejecutar:
+- **PyTorch:** `2.7.1+cu118` — instalado con cu118 para compatibilidad con el driver del clúster (CUDA 12.0 máx.)
+  - `uv sync` instala cu13 por defecto → incompatible. Después de sync, ejecutar:
   ```bash
   uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118 --force-reinstall
   ```
-  - ⚠️ `python -m pip` no está disponible en el venv del clúster → usar siempre `uv pip` en su lugar
+  - `python -m pip` no está disponible en el venv del clúster → usar siempre `uv pip` en su lugar
 
 #### Problemas conocidos del clúster
 - `sbatch` falla con "I/O error writing script/environment to file" — bug de configuración de Slurm, no reparable por el usuario
 - Alternativa: usar `tmux` + `srun` para jobs que sobrevivan a desconexiones SSH
-- El login node (`verode00`) no soporta instrucciones AVX2 → "Illegal instruction" al ejecutar Python con numpy/torch. Usar siempre nodo de cómputo (`srun`) para ejecutar código
+- El login node no soporta instrucciones AVX2 → "Illegal instruction" al ejecutar Python con numpy/torch. Usar siempre nodo de cómputo (`srun`) para ejecutar código
 - `srun` es el único mecanismo que funciona; ver sección de comandos
 
 ## Una máquina, un perfil
@@ -63,7 +63,7 @@ config de experimento.
 
 | Máquina | Perfil | Cómo se activa |
 |---|---|---|
-| PC del autor | `local.yaml` | automático por el host (`pc-ubuntu`) |
+| PC del autor | `local.yaml` | automático por el nombre del host (patrón `hosts` del perfil) |
 | VERODE | `verode.yaml` | automático por el host (`verode*`); si no, `export PARAVIT_MACHINE=verode` |
 | Kaggle | `kaggle.yaml` | `--machine kaggle` o `PARAVIT_MACHINE=kaggle` (el host no es estable); solo fija `env`: el kernel de entrenamiento construye su propia config y no usa perfil |
 | Equipo nuevo | copia de `example.yaml` | `PARAVIT_MACHINE=<nombre>` (los `*.local.yaml` no se commitean) |
@@ -87,7 +87,7 @@ El entorno `.venv` ya está creado. Si se reinstala desde cero:
 ```bash
 cd ~/tfg-distributed-transformers
 uv sync
-# Después, reinstalar PyTorch con cu118 (cu13 por defecto no es compatible con driver 525):
+# Después, reinstalar PyTorch con cu118 (cu13 por defecto no es compatible con el driver del clúster):
 # OJO: usar uv pip, NO python -m pip (el módulo pip no está disponible en el venv del clúster)
 uv pip install torch torchvision \
     --index-url https://download.pytorch.org/whl/cu118 --force-reinstall
@@ -113,7 +113,7 @@ mismo comando en todos los nodos, sin `--node_rank` ni `--master_addr` a mano
 ([`cluster/README.md`](../cluster/README.md)):
 ```bash
 # Desde login node en tmux:
-/opt/soft/slurm/20.11.04/bin/srun --partition=batch \
+/opt/soft/slurm/<versión>/bin/srun --partition=batch \
   --nodes=2 --nodelist=verode16,verode21 \
   --ntasks-per-node=1 --cpus-per-task=8 --time=72:00:00 \
   bash -c '
@@ -181,19 +181,24 @@ cd ~/tfg-distributed-transformers
 - Solo rank 0 (GPU) escribe logs, CSVs y checkpoints
 - Los artefactos van a `logs/verode/ddp_hetero/vit_base_patch16_224/`
 
-### Configuración SSH en Verode (hecho una sola vez)
+### Acceso a GitHub desde el clúster (una sola vez)
+El repo es público: para clonar y actualizar (`git fetch`/`pull`) no hace falta ninguna clave. Si hay
+que **empujar** desde el clúster, no se ponga en él la clave SSH personal sin contraseña (cualquiera
+con acceso a la cuenta del clúster podría usarla para entrar en todos los repos de su dueño). Use una
+**deploy key** de un solo repo, con permiso de escritura solo si hace falta:
 ```bash
-ssh-keygen -t ed25519 -C "alu0101317038@verode" -f ~/.ssh/id_ed25519 -N ""
-cat ~/.ssh/id_ed25519.pub   # añadir en github.com → Settings → SSH keys
+ssh-keygen -t ed25519 -C "deploy-verode" -f ~/.ssh/id_ed25519_deploy -N ""
+cat ~/.ssh/id_ed25519_deploy.pub   # github.com → repo → Settings → Deploy keys (marcar escritura solo si empuja)
 git remote set-url origin git@github.com:alerguezrojas/tfg-distributed-transformers.git
 ```
+(con un `~/.ssh/config` que apunte `github.com` a esa clave con `IdentityFile`).
 
 ## Errores conocidos y soluciones
 
 | Error | Causa | Solución |
 |-------|-------|----------|
 | `lr '<=' not supported between float and str` | `1e-4` en YAML se parsea como string | Usar `0.0001` en el YAML |
-| `CUDA not available` en el clúster | `uv sync` instala torch cu13, incompatible con driver 525 | Reinstalar con `--index-url .../cu118` tras el sync |
+| `CUDA not available` en el clúster | `uv sync` instala torch cu13, incompatible con el driver del clúster (CUDA 12.0 máx.) | Reinstalar con `--index-url .../cu118` tras el sync |
 | `Illegal instruction` en login node | Login node sin AVX2; numpy/torch usan AVX2 | Ejecutar siempre en nodo de cómputo via `srun` |
 | `sbatch` I/O error | Bug de configuración de Slurm en VERODE | Usar `tmux` + `srun` |
 | `CUDA out of memory` batch_size=64 (local) | ViT-B necesita ~11.5 GB para batch 64 | Usar batch_size=32 en local (4.95 GB) |
@@ -206,7 +211,7 @@ git remote set-url origin git@github.com:alerguezrojas/tfg-distributed-transform
 | `ZeroDivisionError` en cosine scheduler | `epochs ≤ warmup_epochs` → `T_max = 0` | `builder.py` usa `max(1, epochs - warmup_epochs)` |
 | `Duplicate GPU detected: rank X and rank Y both on CUDA device` (NCCL) | NCCL exige 1 rank = 1 GPU física; no se pueden 2 procesos en la misma GPU | Usar 2 GPUs reales (Kaggle 2×T4) o gloo CPU. `train_ddp.py` mapea `cuda:(local_rank % device_count)` para multi-GPU real |
 | `Cannot use ReduceOp.AVG with Gloo` | gloo no soporta AVG en all_reduce (sí NCCL) | `ddp_trainer.py` usa `ReduceOp.SUM` y divide por `world_size` |
-| `git clone` pide usuario en Kaggle/CI | El repo es privado | Token de GitHub (fine-grained, Contents:Read) vía Kaggle Secrets: `https://x-access-token:$GH_TOKEN@github.com/...` |
+| `git clone` pide usuario en Kaggle/CI | Se usó una URL de un repo privado | El repo es público: `git clone https://github.com/alerguezrojas/tfg-distributed-transformers.git`, sin token |
 | El benchmark estimaba ~47× de más para un subset | `dataset_train` hardcodeado a 237871 | Corregido: lee el conteo real del metadata del config y escribe bloque `#sizes` |
 | Run `--trace deep` invisible en el dashboard (0 epochs) | Regex posicional no casaba el orden de campos de la línea RESUMEN | Corregido: `_parse_deep` extrae cada campo por nombre |
 
@@ -238,10 +243,10 @@ tail -f logs/local/single/vit_base_patch16_224/train_*.log   # logs/{env}/[{data
 ### Clúster VERODE
 ```bash
 # Conectar
-ssh alu0101317038@verode00.pcg.ull.es
+ssh <usuario>@<nodo-login>
 
 # Cargar Slurm
-module add slurm/client/20.11.04
+module add slurm/client/<versión>
 
 # Ver estado
 sinfo -N
@@ -253,7 +258,7 @@ tmux attach -t training        # reconectar a sesión existente
 # Ctrl+B, D → desconectarse sin matar la sesión
 
 # Entrar al nodo de cómputo (interactivo)
-/opt/soft/slurm/20.11.04/bin/srun --partition=batch --nodelist=verode21 --gres=gpu:tesla:1 --time=72:00:00 --pty bash
+/opt/soft/slurm/<versión>/bin/srun --partition=batch --nodelist=verode21 --gres=gpu:tesla:1 --time=72:00:00 --pty bash
 
 cd ~/tfg-distributed-transformers
 

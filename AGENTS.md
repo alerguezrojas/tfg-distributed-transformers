@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | runs | report | dashboard | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | dashboard | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run streamlit run src/web/app.py      # panel web (solo lectura de logs/)
@@ -32,8 +32,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA; `image_io.py` lee imágenes sueltas (`predict`) |
-| `src/models/` | `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
+| `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
+| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/web/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/strategies.py`, `launch.py` | Registro de estrategias (`StrategySpec`: lanzamiento, entorno, loaders, `with_*`, línea `Configuración:`) y lanzador común (`build_parser`, `main`) que usan los `scripts/train_*.py` y la CLI |
 | `src/training/decorators/` | Decoradores GoF: controladores (`EpochController` → tracing/deep) y aspectos (plot, hooks, confusion, batch-monitor, reporters) |
@@ -43,8 +43,9 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS`, §8) |
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`; lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
+| `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`; `paravit train --detach` y `paravit jobs` |
 | `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
-| `src/web/` | Dashboard Streamlit: `app.py` orquesta, `tabs/*` con `render(ctx)`, parsers de logs/CSV; lógica pura del selector y los enlaces en `run_select.py`, rutas de datos desde los perfiles en `data_paths.py` |
+| `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Launch, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py`, lógica de la página Launch en `launch_form.py` |
 | `scripts/` | Puntos de entrada por estrategia (`train_single_gpu.py`, `train_ddp.py`, …) + `benchmark.py`, `eval.py`, `predict.py`, `select_ensemble.py`, `compare_predictions.py`, `predictor_architecture_study.py` |
 | `src/slurm.py`, `cluster/` | `paravit train --launcher slurm` (rendezvous `c10d`, mismo comando en todos los nodos), plantillas `cluster/slurm/*.sbatch` y receta Apptainer; [guía](cluster/README.md) |
 | `kaggle/` | Kernels de Kaggle (2 × T4): mosaicos y entrenamientos de PANDA con DDP, y `benchmark_t4/`; [guía](kaggle/README.md) |
@@ -66,7 +67,9 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   backbone no timm, igual, con un `BackboneSpec` ([guía](docs/modelos/README.md)).
 - **`tests/integration/test_behaviour_golden.py` fija números exactos** del entrenamiento. Si
   falla, el comportamiento ha cambiado: se investiga, no se reescriben los valores.
-- **El terminal hace, la web mira:** la web nunca entrena ni toca la GPU; lee `logs/`.
+- **La web no entrena en su proceso:** nunca importa torch ni toca la GPU; para lanzar, usa
+  `src/jobs/` (el mismo comando que la CLI, como proceso aparte que sobrevive a la web) y sigue
+  el run leyendo `logs/`. Escucha solo en 127.0.0.1 ([diseño](docs/web_producto.md)).
 - **`performance_model.py` se mantiene puro** (testeable sin hardware). Toda constante calibrada
   lleva un comentario con el run del que sale.
 - **El formato de los logs es un contrato con la web.** Las claves en español que parsea

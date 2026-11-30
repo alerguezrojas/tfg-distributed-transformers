@@ -1,6 +1,5 @@
 data:
-  root: "/media/alejandro/SSD/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/media/alejandro/SSD/datasets/bigearthnet/metadata.parquet"
+  metadata: "metadata.parquet"
   num_workers: 4
 
 model:

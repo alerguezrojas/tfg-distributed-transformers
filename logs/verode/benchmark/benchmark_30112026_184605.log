@@ -1,0 +1,81 @@
+════════════════════════════════════════════════════════════════════════
+  ANÁLISIS DE VIABILIDAD — panda (swin_tiny_patch4_window7_224)
+  30/11/2026 18:47:41
+════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────────────────  MODELO
+  Nombre:               swin_tiny_patch4_window7_224
+  Parámetros totales:   27,523,968 (27.5M)
+  FLOPs/imagen:         283.7 MFLOPs
+  Memoria estática:     0.43 GB
+
+────────────────────────────────────────────────────────────────────────  GPU
+  Tesla V100-PCIE-32GB  |  VRAM: 34.1 GB total / 34.1 GB libre
+  Compute Capability: 7.0  (Volta)
+  80 SMs  |  5,120 CUDA cores  |  640 Tensor cores
+  Precisión del benchmark: fp32 (CUDA cores)
+
+────────────────────────────────────────────────────────────────────────  CPU / SISTEMA
+  Núcleos: 40 lógicos / 40 físicos
+  Frecuencia: 1200 MHz
+  RAM: 270.0 GB total / 256.9 GB libre
+
+────────────────────────────────────────────────────────────────────────  DISCO / DATASET I/O
+  Tipo: NFS  |  NFS: sí
+
+────────────────────────────────────────────────────────────────────────  MEMORIA POR BATCH SIZE
+  Batch         VRAM     Fuente      Estado
+     16       9.92 GB     medido          OK
+     32      19.48 GB     medido          OK
+
+────────────────────────────────────────────────────────────────────────  BENCHMARK  (8 batches sintéticos)
+  Batch  Modo      imgs/s(train)  imgs/s(eval)     VRAM
+     16  off              43.9       117.8   9.92 GB
+     16  simple           43.9       117.4   9.92 GB
+     32  off              44.9       119.6  19.48 GB
+     32  simple           44.8       119.3  19.48 GB
+
+────────────────────────────────────────────────────────────────────────  ESTIMACIONES DE TIEMPO
+
+  30 epochs:
+  Batch  Modo      Train/ep  Eval/ep  Total/ep     TOTAL
+     16  off         0h 02m   0h 00m    0h 03m    1h 31m
+     16  simple      0h 02m   0h 00m    0h 03m    1h 31m
+     32  off         0h 02m   0h 00m    0h 02m    1h 29m
+     32  simple      0h 02m   0h 00m    0h 02m    1h 29m
+
+────────────────────────────────────────────────────────────────────────  ANÁLISIS DDP — DISTRIBUCIÓN DE RECURSOS
+  GPUs  Batch/GPU  Global batch  Workers  Speedup   Efic.    Cuello
+     1         32            32        8    1.00×  100.0%   compute
+     2         32            64        8    2.00×   99.9%   compute
+     4         32           128        8    4.00×   99.9%   compute
+     8         32           256        5    8.00×   99.9%   compute
+
+  Configuración recomendada: 8 GPU(s) con batch=32/GPU
+
+────────────────────────────────────────────────────────────────────────  PREDICCIÓN DE RENDIMIENTO (empírica)
+  Sin prior calibrado para el dataset 'panda' (otra métrica que el F1 de BigEarthNet); la predicción empírica de calidad solo existe para BigEarthNet.
+
+────────────────────────────────────────────────────────────────────────  ESTUDIO EMPÍRICO DE CONVERGENCIA (medido)
+  LR range test:
+    LR sugerido (mayor descenso): 1.00e-07
+    LR del mínimo de loss:        1.62e-05
+    LR de divergencia:            1.83e-01
+  Convergencia (mini-training real):
+    Steps medidos:        60  |  throughput 40.8 imgs/s
+    Ajuste loss=a·t^-b+c: a=1.147, b=0.501, c=1.556  (R²=0.825)
+    Loss extrapolada 1 epoch:  1.6084
+    Loss extrapolada final:    1.5653
+    Val F1 estimado (medido):  ~0.005
+    Plateau estimado:          epoch ≈ 2
+  Gradient noise scale:
+    Norma gradiente: 12.925 ± 2.257  (CV=0.175)
+    Batch size sugerido: 8  (noise scale ≈ 0.5)
+
+────────────────────────────────────────────────────────────────────────  RECOMENDACIONES
+  Batch size óptimo: 32 (44.9 imgs/s)
+  → --trace off      30 epochs: ~1h 29m
+  → --trace simple   30 epochs: ~1h 29m
+
+  Nota: En Verode (NFS), usa --nfs-factor 1.3 para estimaciones más precisas
+

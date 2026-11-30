@@ -7,6 +7,7 @@ directory made by ``make_inspect_fixture``. Nothing is trained.
 
     python tests/fixtures/make_inspector_run.py ROOT [multilabel|binary|multiclass]
 """
+import functools
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,31 @@ from tests.fixtures.make_inspect_fixture import make_inspect_fixture
 
 T0 = 1792231200.0
 GROUPS = ["backbone.patch_embed", "backbone.blocks.0", "backbone.blocks.1", "head.1"]
+ARCHITECTURE = {"family": "vit", "model": "vit_tiny_patch16_224", "img_size": 224, "in_chans": 3,
+                "nodes": [
+                    {"id": "backbone.cls_token", "kind": "token", "cls": "Parameter",
+                     "params": 192, "parts": []},
+                    {"id": "backbone.patch_embed", "kind": "embed", "cls": "PatchEmbed",
+                     "params": 147648, "shape": [196, 192], "parts": [
+                         {"id": "backbone.patch_embed.proj", "label": "proj", "cls": "Conv2d",
+                          "params": 147648, "shape": [192, 14, 14]}]},
+                    *({"id": f"backbone.blocks.{i}", "kind": "block", "cls": "Block",
+                       "params": 444864, "shape": [197, 192], "heads": 3, "parts": [
+                           {"id": f"backbone.blocks.{i}.attn", "label": "attn",
+                            "cls": "Attention", "params": 148224, "shape": [197, 192]},
+                           {"id": f"backbone.blocks.{i}.mlp", "label": "mlp", "cls": "Mlp",
+                            "params": 295872, "shape": [197, 192]}]} for i in range(2)),
+                    {"id": "head.1", "kind": "head", "cls": "Linear", "params": 965,
+                     "shape": [5], "parts": []}]}
+
+
+@functools.lru_cache(maxsize=1)
+def _vit_spec() -> dict:
+    """The ``spec`` the monitor would write for a ViT-Tiny (read off a real, untrained model)."""
+    from src.models.arch_spec import arch_spec
+    from src.models.vit import TimmClassifier
+    model = TimmClassifier("vit_tiny_patch16_224", num_classes=5, pretrained=False)
+    return arch_spec(model, 224)
 
 
 def _w(f, **ev):
@@ -28,12 +54,16 @@ def make_inspector_run(root, task: str = "multilabel", ts: str = "25102026_12000
                        dataset: str = "medmnist_chest", model: str = "vit_tiny_patch16_224",
                        with_inspect: bool = True, with_events: bool = True,
                        finished: bool = True, seed: int = 0, with_groups: bool = False,
-                       alerts: list | None = None, grad_hist: bool = False) -> Path:
+                       alerts: list | None = None, grad_hist: bool = False,
+                       architecture: bool = False, with_spec: bool = True) -> Path:
     """Create the run under ``<root>/logs/local/<dataset>/single/<model>/``; return that folder.
 
     ``with_groups`` adds ``groups.npz``; ``alerts`` is a list of ``alert`` events without the
     envelope (``{"level", "code", "message", "epoch", "batch", "value", "threshold"}``, written
-    in their epoch); ``grad_hist`` adds ``histograms`` events with ``kind: "gradients"``.
+    in their epoch); ``grad_hist`` adds ``histograms`` events with ``kind: "gradients"``;
+    ``architecture`` adds the ``architecture`` event and one ``activations`` per ``layers``
+    (the event carries the formal ``spec`` unless ``with_spec`` is False: a run of an older
+    version).
     """
     rng = np.random.default_rng(seed)
     folder = Path(root) / "logs" / "local" / dataset / "single" / model
@@ -73,6 +103,19 @@ def make_inspector_run(root, task: str = "multilabel", ts: str = "25102026_12000
                           "mem_total_mb": 8192.0, "power_w": float(rng.uniform(100, 160)),
                           "temp_c": float(rng.uniform(55, 70)), "sm_clock_mhz": 1700.0}
                          for g in range(2)])
+                if architecture:
+                    if ep == 1 and b == 5:
+                        _w(f, type="architecture", time=t, **ARCHITECTURE,
+                           **({"spec": _vit_spec()} if with_spec else {}))
+                    _w(f, type="activations", time=t, epoch=ep, batch=b + 1, modules=[
+                        {"id": g, "act_rms": float(rng.uniform(0.5, 2)),
+                         "grad_rms": float(10 ** rng.uniform(-5, -3)),
+                         **({"rel_update": float(rng.uniform(0.05, 0.8)),
+                             "eff_rank": 6.0, "eff_rank_frac": float(rng.uniform(0.3, 0.9))}
+                            if "blocks" in g else {})}
+                        for g in GROUPS + ["backbone.blocks.0.attn", "backbone.blocks.0.mlp"]],
+                        attention=[{"id": g, "entropy": rng.uniform(0.2, 0.95, 3).tolist()}
+                                   for g in GROUPS if "blocks" in g])
                 _w(f, type="layers", time=t, epoch=ep, batch=b, groups=[
                     {"name": g, "grad_norm": float(rng.uniform(0.1, 2.0)) / ep,
                      "weight_norm": 10.0 + i, "update_ratio": float(10 ** rng.uniform(-5, -1.5))}

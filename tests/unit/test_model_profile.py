@@ -99,13 +99,19 @@ def test_table_models_resolve_to_table_entry(name):
 # parallelism splits the VRAM across its stages since 24/11/2026 (was 30.408 GB, the whole model
 # on one GPU; at this batch of 96 it still does not fit — the batch-48 run that did is in
 # tests/unit/test_performance_model.py); and its power per GPU went from 0.83× to 0.86× with the
-# split-power calibration of 24/11/2026 (energy was 22.8917 Wh; 0.860× → 0.859× after fixing the slope in review).
+# split-power calibration of 24/11/2026 (energy was 22.8917 Wh; 0.860× → 0.859× after fixing the slope in review);
+# and the V100 power was measured on 26/11/2026: 181 W training (was 103 W) and 0.65 of that
+# evaluating (was the default 0.9); the two V100 energies were 1.6055 and 3.7347 Wh.
+# The VRAM column changed on 29/11/2026 (memory from the measured saved bytes, section "Memoria
+# con los bytes guardados" of docs/performance_model.md): was 4.8228, 10.6096, 15.504, 2.9952
+# and 3.5648 GB. Time and energy did not move. The new figures are closer to what was measured
+# (resnet50 fp32 b96 on a T4: 8.64 GB measured, 10.61 before, 8.61 now).
 _PINNED = [
-    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.8228, 2.1549)),
-    (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 10.6096, 1.6055)),
-    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 15.504, 23.6915)),
-    (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9952, 2.8058)),
-    (("efficientnet_b0", "Tesla V100", "heterogeneous", 2, "fp32"), (112.8783, 3.5648, 3.7347)),
+    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.4947, 2.1549)),
+    (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.6116, 2.5748)),
+    (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 17.2692, 23.6915)),
+    (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9424, 2.8058)),
+    (("efficientnet_b0", "Tesla V100", "heterogeneous", 2, "fp32"), (112.8783, 4.2903, 6.3163)),
 ]
 
 
@@ -224,7 +230,7 @@ def test_cli_estimate_any_timm_model():
     assert res.exit_code == 0, res.output
     assert "Unknown model" not in res.output
     assert "profiled automatically" in res.output
-    assert "estimated by rule" in res.output
+    assert "saved bytes" in res.output          # memory from the measured saved bytes (29/11/2026)
 
     res = CliRunner().invoke(app, ["estimate", "--model", "definitely_not_a_timm_model"],
                              env={"COLUMNS": "240"})

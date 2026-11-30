@@ -51,3 +51,12 @@ def test_batch_table_numera_las_epocas_al_pasar_por_fit(tmp_path):
     deep.fit(_loader(), _loader(), epochs=2)
     df = pd.read_csv(monitor.batch_csv_path)
     assert list(df["epoch"]) == [1] * 4 + [2] * 4
+
+
+def test_mensaje_final_usa_la_metrica_de_seleccion(tmp_path, caplog):
+    # Con select_by auc, el cierre decía "mejor Val F1" con el valor del AUC.
+    deep, _ = _stack(tmp_path, {"grad-monitor"})
+    deep._select_metric = "auc"
+    with caplog.at_level(logging.INFO, logger="deep-bm"):
+        deep.fit(_loader(), _loader(), epochs=1)
+    assert any("mejor Val AUC" in r.getMessage() for r in caplog.records)

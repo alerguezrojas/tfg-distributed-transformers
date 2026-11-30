@@ -21,8 +21,7 @@
 #     --trace simple --layers confusion batch-monitor --fn energy timing
 
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata_demo.parquet"
+  metadata: "metadata_demo.parquet"
   num_workers: 8
 
 model:

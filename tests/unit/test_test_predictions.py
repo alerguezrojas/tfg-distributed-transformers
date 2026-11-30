@@ -94,6 +94,31 @@ def test_default_predictions_path_new_layout_uses_the_stamp_folder(tmp_path):
     assert msgs == []
 
 
+def test_default_predictions_path_finds_the_run_by_stamp_outside_checkpoints(tmp_path):
+    # Checkpoint saved with --set checkpoint.dir=/elsewhere: only its stamp folder is known.
+    logs = tmp_path / "logs" / "local" / "medmnist_derma" / "single" / "vit_tiny"
+    logs.mkdir(parents=True)
+    (logs / "train_deep_30112026_143343.log").write_text("")
+    ckpt = tmp_path / "ssd" / "derma" / "medmnist_derma" / "single" / "vit_tiny" / "30112026_143343" / "best.pt"
+    ckpt.parent.mkdir(parents=True)
+    msgs = []
+    path = default_predictions_path(ckpt, warn=msgs.append, prefix="test", suffix=".csv",
+                                    logs_root=tmp_path / "logs")
+    assert path == logs / "test_30112026_143343.csv"
+    assert msgs == []
+
+
+def test_find_run_dir_is_none_when_missing_or_duplicated(tmp_path):
+    from src.analysis.io import find_run_dir
+    for env in ("local", "verode"):
+        d = tmp_path / env
+        d.mkdir()
+        (d / "run_30112026_143343.json").write_text("{}")
+    assert find_run_dir("30112026_143343", tmp_path) is None
+    assert find_run_dir("01012026_000000", tmp_path) is None
+    assert find_run_dir("30112026_143343", tmp_path / "nope") is None
+
+
 def test_default_predictions_path_falls_back_to_evaluation_stamp(tmp_path):
     now = datetime(2026, 11, 20, 9, 30, 5)
     msgs = []
@@ -164,7 +189,6 @@ def test_predictions_as_epoch_feeds_the_monitor_views(tmp_path):
 
 
 def test_inspector_ctx_from_test(tmp_path):
-    from src.web.tabs.inspector import view_names
     from src.web.tabs.inspector._common import InspectorCtx
     path = _save(tmp_path / "logs" / "p.npz", ordinal=True,
                  groups={"centre": np.array(["a", "a", "b", "b"])})
@@ -173,7 +197,6 @@ def test_inspector_ctx_from_test(tmp_path):
     assert c.is_test and c.has_monitor and c.epoch == 0 and c.ordinal
     assert c.key == str(path) and c.epoch_mtime(0) > 0 and c.epoch_label == "test set"
     assert c.epoch_data().probs.shape == (4, 3) and list(c.groups) == ["centre"]
-    assert view_names(c) == ["Curves", "Clinical", "Calibration", "Subgroups"]
 
 
 def test_cutoffs_frame_matches_clinical_cutoffs():

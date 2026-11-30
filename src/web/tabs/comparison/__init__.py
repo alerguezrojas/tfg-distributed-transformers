@@ -1,5 +1,5 @@
-"""Compare page — one multiselect drives summary, speedup, per-class, radar,
-energy and overlays. render orchestrates; the sections live in sibling modules.
+"""Compare page: one multiselect drives summary, metrics, speedup, per-class, energy and
+overlays. render orchestrates; the sections live in sibling modules.
 
 Runs are compared within ONE dataset (its main metric is the common yardstick: QWK for
 PANDA, AUC for MedMNIST, F1 for BigEarthNet), and runs that differ only in the seed can
@@ -13,19 +13,17 @@ from src.web.run_meta import F1, resolve_metric
 from src.web.seed_agg import build_series, group_runs
 from src.web.ui.context import DashboardContext
 from src.web.ui.helpers import _load_df
+from src.web.tabs.comparison import headline
 from src.web.tabs.comparison.summary import _summary_table
 from src.web.tabs.comparison.perclass import _perclass_heatmap_section
 from src.web.tabs.comparison.speedup import _speedup_section
-from src.web.tabs.comparison.charts import _radar_section, _energy_section, _overlay_charts
+from src.web.tabs.comparison.charts import _metrics_section, _energy_section, _overlay_charts
 
 MAX_RUNS = 12
 
 
 def render(ctx: DashboardContext) -> None:
     st.markdown("## Compare")
-    st.caption("Pick runs of one dataset and compare them in one place: summary, "
-               "speedup against a baseline, radar, energy and per-epoch overlays. Runs that "
-               "differ only in the seed can be averaged.")
 
     runs = ctx.runs
     if not runs:
@@ -57,13 +55,13 @@ def render(ctx: DashboardContext) -> None:
                 _session if len(_session) >= 2 else all_labels_list[:min(2, len(all_labels_list))])
 
     selected_compare = st.multiselect(
-        f"Select runs to compare (max {MAX_RUNS})", all_labels_list,
+        "Runs", all_labels_list, help=f"Runs of one dataset, at most {MAX_RUNS}.",
         default=_default,
         max_selections=MAX_RUNS,
         key=f"compare_runs_{dataset}",
     )
     if len(selected_compare) < 2:
-        st.info("Select at least 2 runs.")
+        st.info("Select at least two runs.")
         return
 
     compare_runs_list = [(lbl, all_run_labels[lbl]) for lbl in selected_compare]
@@ -79,7 +77,7 @@ def render(ctx: DashboardContext) -> None:
 
     # The dataset's main metric, unless some selected run did not log it (then F1 for all,
     # so the numbers stay comparable).
-    metric = pool[0].main_metric
+    test_metric = metric = pool[0].main_metric
     if any(resolve_metric(metric, df_by_label[lbl]) is F1 and metric is not F1
            for lbl in selected_compare):
         metric = F1
@@ -87,23 +85,23 @@ def render(ctx: DashboardContext) -> None:
     sel_runs = [r for _, r in compare_runs_list]
     can_aggregate = any(len(g) > 1 for g in group_runs(sel_runs))
     aggregate = st.toggle(
-        "Aggregate runs that differ only in the seed (mean ± std)", value=can_aggregate,
+        "Average seeds", value=can_aggregate,
         disabled=not can_aggregate, key="compare_aggregate",
-        help="Groups the selected runs with the same dataset, model, loss, providers, "
-             "colour, resolution, batch and lr. Needs at least two seeds of one setting.")
+        help="Groups the selected runs that differ only in the seed (same dataset, model, "
+             "loss, providers, colour, resolution, batch and learning rate) and shows "
+             "mean ± std. Needs two or more seeds of one setting.")
     series = build_series(sel_runs, df_by_label, aggregate=aggregate and can_aggregate)
 
-    # Primary, always visible: the summary + the views the user relies on (radar,
-    # speedup, energy, overlays). Secondary/niche views go in expanders below.
-    _summary_table(series, metric)
-    st.markdown("---")
-    _radar_section(series, metric)
-    st.markdown("---")
+    # The answer first (who is better, by how much, whether it is real), then the table of final
+    # values and the views behind it (metrics, speedup, energy, overlays). Secondary views go in
+    # an expander below.
+    entries = headline.entries_of(series, metric, test_metric)
+    headline.render(series, metric, test_metric, entries)
+    _summary_table(series, metric, test_metric, entries)
+    _metrics_section(series, metric)
     _speedup_section(compare_runs_list, df_by_label)
-    st.markdown("---")
     _energy_section(compare_dfs)
     _overlay_charts(series, metric)
 
-    st.markdown("---")
     with st.expander("Per-class F1 by run"):
         _perclass_heatmap_section(compare_runs_list)

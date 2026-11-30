@@ -7,7 +7,7 @@
 | [arquitectura.md](arquitectura.md) | Cómo está construido: modelo, decoradores, CLI, DDP, benchmark, artefactos, dashboard |
 | [performance_model.md](performance_model.md) | Derivación y validación del predictor analítico (tiempo, memoria, energía) |
 | [infraestructura.md](infraestructura.md) | Máquinas, clúster VERODE, lanzamiento por entorno, errores conocidos |
-| [datasets/](datasets/) | Una ficha por dataset soportado ([BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md)) |
+| [datasets/](datasets/) | Una ficha por dataset soportado ([BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md); externos: [SICAPv2](datasets/sicapv2.md), [Arvaniti](datasets/arvaniti.md)) |
 | [modelos/](modelos/README.md) | Cómo se elige y se añade un modelo: timm, registro propio (`BackboneSpec`), `hf:` (I-JEPA), sonda lineal frente a ajuste fino, protocolo de comparación y licencias |
 | [roadmap.md](roadmap.md) | Plan de trabajo posterior al TFG y su **estado actual** |
 | [flujo_ia.md](flujo_ia.md) | Cómo se trabaja con IA: agentes, skills, hooks, permisos y controles |
@@ -23,6 +23,10 @@
 | [research/medicion_clinica_prostata.md](research/medicion_clinica_prostata.md) | Cómo se gradúa el cáncer de próstata (Gleason, ISUP, variabilidad entre patólogos), cómo se miden los modelos de IA (QWK, AUC, sensibilidad/especificidad, validación externa) y qué pedir a un dataset clínico nuevo |
 | [research/jepa_y_modelos_base.md](research/jepa_y_modelos_base.md) | JEPA (I-JEPA, V-JEPA, V-JEPA 2) frente a MAE/DINO, pesos y licencias, modelos de base de patología en PANDA y qué hace falta para usar backbones que no son de timm |
 | [research/entrenamiento_elastico.md](research/entrenamiento_elastico.md) | Entrenamiento elástico (torchrun, Horovod, DeepSpeed, TorchFT), trabajos que modelan rendimiento para asignar GPU (Optimus, Pollux, AFS, Sia), encaje en ParaViT-Lab y tres pasos propuestos |
+| [research/herramientas_comparables.md](research/herramientas_comparables.md) | Herramientas que visualizan la arquitectura de un modelo (Netron, torchview, BertViz, nnsight…), estadísticas por capa para diagnosticar el entrenamiento, simuladores y estimadores de coste 2023-2026 (Proteus, Echo, Lumos, xMem…) y 11 mejoras priorizadas para el proyecto |
+| [research/frontend_referencias.md](research/frontend_referencias.md) | Cómo resuelven el frontend W&B, MLflow, TensorBoard, Aim, ClearML y Neptune, tokens de Primer y Carbon, y guía de tema, CSS, plantilla Plotly y redacción para el panel Streamlit |
+| [web_producto.md](web_producto.md) | Diseño de la web como producto (30/11/2026): estructura por preguntas, veredicto de cada run, lanzamiento de entrenamientos desde la web (`src/jobs/`) y fases |
+| [research/frontend_stack.md](research/frontend_stack.md) | Pila de frontend para el panel y el lanzamiento de entrenamientos: Streamlit 1.67 frente a componentes de terceros, FastAPI con React, NiceGUI, Reflex, Panel y Dash, cómo lanzan ClearML, Ray y SkyPilot, patrones de UX, seguridad del lanzador y plan por fases |
 | [resultados_tfg.md](resultados_tfg.md) | Resultados experimentales hasta la entrega (histórico) |
 | [historial_tfg.md](historial_tfg.md) | Bitácora del desarrollo hasta `v1.0-tfg` (congelada) |
 | [class_diagram.svg](class_diagram.svg) | Diagrama de clases (fuente: `class_diagram.puml`) |

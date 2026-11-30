@@ -238,3 +238,15 @@ logs/**/report_*.html
 
 # Perfiles de máquina personales (copia de configs/machines/example.yaml)
 configs/machines/*.local.yaml
+
+# Credenciales: nunca al repositorio
+kaggle.json
+*.pem
+id_rsa*
+id_ed25519*
+.netrc
+.env
+.env.*
+.claude/settings.local.json
+
+/jobs/
