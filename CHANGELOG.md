@@ -199,6 +199,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - `cluster/README.md`: medidas del predictor en VERODE y dos trampas de su Slurm (`--gres` no
   vale; `--cpus-per-task` sin `-n 1` lanza varias copias del mismo comando).
 
+### Corregido
+
+- El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
+  fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
+
 ## [1.5.0] - 2026-11-26
 
 ### Añadido
