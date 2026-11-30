@@ -18,7 +18,7 @@ import math
 import re
 from xml.sax.saxutils import escape
 
-from src.models.arch_spec import fmt_shape
+from src.models.arch_format import fmt_shape
 from src.web.architecture_view import color_range, scaled
 
 MAX_WIDTH = 1100

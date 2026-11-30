@@ -26,8 +26,10 @@ How it measures, and why it does not change the training:
   sample. They only read tensors (``detach``), and use no random numbers.
 * On the armed batch the hooks keep small reductions (first ``_SAMPLES`` images) on the
   device and, for the activation gradients, register tensor hooks that fire during that
-  batch's backward. Nothing is copied to the CPU there: the copy, the loss-scale correction
-  (AMP) and the attention entropies are done in the batch hook, outside the measured step.
+  batch's backward. The only exception is the effective rank, a small SVD per block or stage
+  that is read back with ``float`` in the forward hook (one GPU sync per block on the armed
+  batch, which only slows that batch); the rest of the copy, the loss-scale correction (AMP)
+  and the attention entropies are done in the batch hook, outside the measured step.
 * timm's ``Attention`` uses fused attention (the matrix is never built), so the entropy is
   recomputed from the ``qkv`` projection of one image and a fixed, evenly spaced subset of
   queries (``_QUERIES``), with the module's own ``q_norm``/``k_norm`` and ``scale``. Swin's

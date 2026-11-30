@@ -451,3 +451,11 @@ def test_split_calibration_is_flagged_outside_the_t4_with_amp():
     assert not flagged("Tesla T4", "amp")
     assert flagged("Tesla T4", "fp32")
     assert flagged("Tesla V100", "amp")
+
+
+def test_eval_power_fraction_for_by_name():
+    from src.performance_model import EVAL_POWER_FRACTION, eval_power_fraction_for
+    assert eval_power_fraction_for("Tesla V100-SXM2-32GB") == pytest.approx(0.65)
+    assert eval_power_fraction_for("Tesla T4") == pytest.approx(EVAL_POWER_FRACTION)
+    assert eval_power_fraction_for(None) == pytest.approx(EVAL_POWER_FRACTION)
+    assert eval_power_fraction_for("unknown card") == pytest.approx(EVAL_POWER_FRACTION)

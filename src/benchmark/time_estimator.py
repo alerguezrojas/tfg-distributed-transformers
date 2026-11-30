@@ -8,6 +8,10 @@ from src.benchmark.value_objects import ModelInfo, BenchmarkResult
 
 
 class TimeEstimator:
+    def __init__(self, gpu_name: str | None = None):
+        # GPU of the benchmark: its measured eval/train power ratio (V100 0.65), or the default.
+        self._gpu_name = gpu_name
+
     def estimate(
         self,
         result: BenchmarkResult,
@@ -31,12 +35,11 @@ class TimeEstimator:
         energy_train_wh = energy_eval_wh = 0.0
         if result.avg_power_w > 0:
             # avg_power_w is sampled during the train loop (= train power). Eval draws a
-            # fraction of it; use the same calibrated EVAL_POWER_FRACTION as the analytic
-            # model so the two energy estimates are consistent (measured ratio ≈0.8–1.0,
-            # not the old 0.4 guess).
-            from src.performance_model import EVAL_POWER_FRACTION
+            # fraction of it; use the same eval/train ratio as the analytic model for this
+            # GPU so the two energy estimates are consistent.
+            from src.performance_model import eval_power_fraction_for
             energy_train_wh = result.avg_power_w * sec_train / 3600
-            energy_eval_wh = result.avg_power_w * EVAL_POWER_FRACTION * sec_eval / 3600
+            energy_eval_wh = result.avg_power_w * eval_power_fraction_for(self._gpu_name) * sec_eval / 3600
 
         flops_train = flops_eval = 0.0
         if model_info and model_info.flops_per_image_mflops:

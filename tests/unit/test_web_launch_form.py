@@ -20,7 +20,12 @@ def _cfg(**kw):
 
 
 def test_import_does_not_load_torch():
-    code = ("import sys; import src.web.launch_form, src.web.tabs.launch; "
+    # Every web module (app.py aside: it is the Streamlit script itself), not only Launch: the
+    # web process must never load torch (AGENTS.md).
+    code = ("import sys, pkgutil, importlib, src.web\n"
+            "for m in pkgutil.walk_packages(src.web.__path__, 'src.web.'):\n"
+            "    if not m.name.endswith('.app'):\n"
+            "        importlib.import_module(m.name)\n"
             "print('torch' in sys.modules, 'timm' in sys.modules)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.split() == ["False", "False"]

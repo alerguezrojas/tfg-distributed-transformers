@@ -18,8 +18,12 @@ Torch/timm are used for introspection only: no GPU, no gradients, no weights nee
 """
 from __future__ import annotations
 
+import math
+
 import torch
 import torch.nn as nn
+
+from src.models.arch_format import fmt_shape  # noqa: F401  (re-exported)
 
 SPEC_VERSION = 1
 _POOL = "global average pooling"
@@ -41,13 +45,9 @@ def n_params(module: nn.Module) -> int:
     return sum(p.numel() for p in module.parameters())
 
 
-def fmt_shape(shape: dict | None) -> str:
-    """``{"h": 56, "w": 56, "c": 96}`` → ``56 × 56 × 96``; tokens ``{"n": 197, "c": 192}`` →
-    ``197 × 192``."""
-    if not shape:
-        return "-"
-    keys = [k for k in ("n", "h", "w", "c") if k in shape]
-    return " × ".join(str(shape[k]) for k in keys)
+def _is_unit(expand: float) -> bool:
+    """True for an expansion ratio of 1 (no expansion layer)."""
+    return math.isclose(expand, 1.0)
 
 
 def _pair(v) -> int:
@@ -617,7 +617,7 @@ def _efficientnet(ctx: _Ctx) -> dict:
         blocks = list(stage)
         info = _mbconv_info(blocks[0])
         infos.append(info)
-        name = "MBConv1" if info["expand"] == 1 else f"MBConv{info['expand']:g}"
+        name = "MBConv1" if _is_unit(info["expand"]) else f"MBConv{info['expand']:g}"
         k = info["kernel"]
         se = f", SE {info['se']:g}" if info["se"] else ""
         out = ctx.shape(f"blocks.{i}", "nchw")
@@ -650,7 +650,7 @@ def _efficientnet(ctx: _Ctx) -> dict:
     inf = _mbconv_info(pick)
     act = _cls(getattr(getattr(pick, "bn1", None), "act", None)) or "SiLU"
     ops = []
-    if inf["expand"] != 1:
+    if not _is_unit(inf["expand"]):
         ops.append({"op": "conv", "label": f"1×1 conv, {inf['in']} → {pick.conv_pw.out_channels}",
                     "sub": f"expansion ×{inf['expand']:g}, BatchNorm, {act}", "ids": []})
     k = inf["kernel"]
@@ -667,7 +667,7 @@ def _efficientnet(ctx: _Ctx) -> dict:
     if inf["skip"]:
         ops.append({"op": "add", "label": "+", "sub": "", "ids": []})
         skips = [[-1, len(ops) - 1]]
-    detail = {"title": f"MBConv{inf['expand']:g} block" if inf["expand"] != 1 else "MBConv1 block",
+    detail = {"title": f"MBConv{inf['expand']:g} block" if not _is_unit(inf["expand"]) else "MBConv1 block",
               "columns": [{"title": "", "ops": ops, "skips": skips}]}
     return {"nodes": nodes, "detail": detail, "table": rows,
             "extra": {"stages": len(b.blocks), "depths": [len(s) for s in b.blocks],
