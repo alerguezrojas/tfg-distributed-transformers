@@ -1,0 +1,2889 @@
+epoch,true_class,pred_class,value
+1,Urban fabric,Urban fabric,0.039604
+1,Urban fabric,Industrial or commercial units,0.0
+1,Urban fabric,Arable land,0.678218
+1,Urban fabric,Permanent crops,0.0
+1,Urban fabric,Pastures,0.0
+1,Urban fabric,Complex cultivation patterns,0.069307
+1,Urban fabric,Land principally occupied by agriculture,0.0
+1,Urban fabric,Agro-forestry areas,0.0
+1,Urban fabric,Broad-leaved forest,0.019802
+1,Urban fabric,Coniferous forest,0.024752
+1,Urban fabric,Mixed forest,0.049505
+1,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+1,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Urban fabric,"Transitional woodland, shrub",0.014851
+1,Urban fabric,"Beaches, dunes, sands",0.0
+1,Urban fabric,Inland wetlands,0.0
+1,Urban fabric,Coastal wetlands,0.0
+1,Urban fabric,Inland waters,0.0
+1,Urban fabric,Marine waters,0.0
+1,Industrial or commercial units,Urban fabric,0.173913
+1,Industrial or commercial units,Industrial or commercial units,0.0
+1,Industrial or commercial units,Arable land,0.76087
+1,Industrial or commercial units,Permanent crops,0.0
+1,Industrial or commercial units,Pastures,0.021739
+1,Industrial or commercial units,Complex cultivation patterns,0.086957
+1,Industrial or commercial units,Land principally occupied by agriculture,0.0
+1,Industrial or commercial units,Agro-forestry areas,0.0
+1,Industrial or commercial units,Broad-leaved forest,0.0
+1,Industrial or commercial units,Coniferous forest,0.0
+1,Industrial or commercial units,Mixed forest,0.065217
+1,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+1,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Industrial or commercial units,"Transitional woodland, shrub",0.0
+1,Industrial or commercial units,"Beaches, dunes, sands",0.0
+1,Industrial or commercial units,Inland wetlands,0.0
+1,Industrial or commercial units,Coastal wetlands,0.0
+1,Industrial or commercial units,Inland waters,0.0
+1,Industrial or commercial units,Marine waters,0.0
+1,Arable land,Urban fabric,0.018838
+1,Arable land,Industrial or commercial units,0.0
+1,Arable land,Arable land,0.689168
+1,Arable land,Permanent crops,0.00157
+1,Arable land,Pastures,0.00314
+1,Arable land,Complex cultivation patterns,0.039246
+1,Arable land,Land principally occupied by agriculture,0.0
+1,Arable land,Agro-forestry areas,0.00157
+1,Arable land,Broad-leaved forest,0.007849
+1,Arable land,Coniferous forest,0.083203
+1,Arable land,Mixed forest,0.105181
+1,Arable land,Natural grassland and sparsely vegetated areas,0.0
+1,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Arable land,"Transitional woodland, shrub",0.010989
+1,Arable land,"Beaches, dunes, sands",0.0
+1,Arable land,Inland wetlands,0.0
+1,Arable land,Coastal wetlands,0.0
+1,Arable land,Inland waters,0.0
+1,Arable land,Marine waters,0.0
+1,Permanent crops,Urban fabric,0.053097
+1,Permanent crops,Industrial or commercial units,0.0
+1,Permanent crops,Arable land,0.59292
+1,Permanent crops,Permanent crops,0.0
+1,Permanent crops,Pastures,0.0
+1,Permanent crops,Complex cultivation patterns,0.053097
+1,Permanent crops,Land principally occupied by agriculture,0.0
+1,Permanent crops,Agro-forestry areas,0.0
+1,Permanent crops,Broad-leaved forest,0.026549
+1,Permanent crops,Coniferous forest,0.00885
+1,Permanent crops,Mixed forest,0.070796
+1,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+1,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Permanent crops,"Transitional woodland, shrub",0.0
+1,Permanent crops,"Beaches, dunes, sands",0.0
+1,Permanent crops,Inland wetlands,0.0
+1,Permanent crops,Coastal wetlands,0.0
+1,Permanent crops,Inland waters,0.0
+1,Permanent crops,Marine waters,0.0
+1,Pastures,Urban fabric,0.009901
+1,Pastures,Industrial or commercial units,0.0
+1,Pastures,Arable land,0.478548
+1,Pastures,Permanent crops,0.0
+1,Pastures,Pastures,0.006601
+1,Pastures,Complex cultivation patterns,0.036304
+1,Pastures,Land principally occupied by agriculture,0.0
+1,Pastures,Agro-forestry areas,0.0033
+1,Pastures,Broad-leaved forest,0.0
+1,Pastures,Coniferous forest,0.135314
+1,Pastures,Mixed forest,0.151815
+1,Pastures,Natural grassland and sparsely vegetated areas,0.0
+1,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Pastures,"Transitional woodland, shrub",0.019802
+1,Pastures,"Beaches, dunes, sands",0.0
+1,Pastures,Inland wetlands,0.0
+1,Pastures,Coastal wetlands,0.0
+1,Pastures,Inland waters,0.0
+1,Pastures,Marine waters,0.0
+1,Complex cultivation patterns,Urban fabric,0.029605
+1,Complex cultivation patterns,Industrial or commercial units,0.0
+1,Complex cultivation patterns,Arable land,0.569079
+1,Complex cultivation patterns,Permanent crops,0.003289
+1,Complex cultivation patterns,Pastures,0.0
+1,Complex cultivation patterns,Complex cultivation patterns,0.049342
+1,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+1,Complex cultivation patterns,Agro-forestry areas,0.0
+1,Complex cultivation patterns,Broad-leaved forest,0.009868
+1,Complex cultivation patterns,Coniferous forest,0.085526
+1,Complex cultivation patterns,Mixed forest,0.118421
+1,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.0
+1,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Complex cultivation patterns,"Transitional woodland, shrub",0.009868
+1,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+1,Complex cultivation patterns,Inland wetlands,0.0
+1,Complex cultivation patterns,Coastal wetlands,0.0
+1,Complex cultivation patterns,Inland waters,0.0
+1,Complex cultivation patterns,Marine waters,0.0
+1,Land principally occupied by agriculture,Urban fabric,0.0
+1,Land principally occupied by agriculture,Industrial or commercial units,0.0
+1,Land principally occupied by agriculture,Arable land,0.0
+1,Land principally occupied by agriculture,Permanent crops,0.0
+1,Land principally occupied by agriculture,Pastures,0.0
+1,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+1,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+1,Land principally occupied by agriculture,Agro-forestry areas,0.0
+1,Land principally occupied by agriculture,Broad-leaved forest,0.0
+1,Land principally occupied by agriculture,Coniferous forest,0.0
+1,Land principally occupied by agriculture,Mixed forest,0.0
+1,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+1,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+1,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+1,Land principally occupied by agriculture,Inland wetlands,0.0
+1,Land principally occupied by agriculture,Coastal wetlands,0.0
+1,Land principally occupied by agriculture,Inland waters,0.0
+1,Land principally occupied by agriculture,Marine waters,0.0
+1,Agro-forestry areas,Urban fabric,0.021978
+1,Agro-forestry areas,Industrial or commercial units,0.0
+1,Agro-forestry areas,Arable land,0.494505
+1,Agro-forestry areas,Permanent crops,0.0
+1,Agro-forestry areas,Pastures,0.021978
+1,Agro-forestry areas,Complex cultivation patterns,0.054945
+1,Agro-forestry areas,Land principally occupied by agriculture,0.0
+1,Agro-forestry areas,Agro-forestry areas,0.010989
+1,Agro-forestry areas,Broad-leaved forest,0.021978
+1,Agro-forestry areas,Coniferous forest,0.0
+1,Agro-forestry areas,Mixed forest,0.010989
+1,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+1,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Agro-forestry areas,"Transitional woodland, shrub",0.0
+1,Agro-forestry areas,"Beaches, dunes, sands",0.0
+1,Agro-forestry areas,Inland wetlands,0.0
+1,Agro-forestry areas,Coastal wetlands,0.0
+1,Agro-forestry areas,Inland waters,0.0
+1,Agro-forestry areas,Marine waters,0.0
+1,Broad-leaved forest,Urban fabric,0.011312
+1,Broad-leaved forest,Industrial or commercial units,0.0
+1,Broad-leaved forest,Arable land,0.364253
+1,Broad-leaved forest,Permanent crops,0.0
+1,Broad-leaved forest,Pastures,0.002262
+1,Broad-leaved forest,Complex cultivation patterns,0.027149
+1,Broad-leaved forest,Land principally occupied by agriculture,0.0
+1,Broad-leaved forest,Agro-forestry areas,0.0
+1,Broad-leaved forest,Broad-leaved forest,0.006787
+1,Broad-leaved forest,Coniferous forest,0.223982
+1,Broad-leaved forest,Mixed forest,0.228507
+1,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.0
+1,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Broad-leaved forest,"Transitional woodland, shrub",0.011312
+1,Broad-leaved forest,"Beaches, dunes, sands",0.0
+1,Broad-leaved forest,Inland wetlands,0.0
+1,Broad-leaved forest,Coastal wetlands,0.0
+1,Broad-leaved forest,Inland waters,0.0
+1,Broad-leaved forest,Marine waters,0.002262
+1,Coniferous forest,Urban fabric,0.020492
+1,Coniferous forest,Industrial or commercial units,0.0
+1,Coniferous forest,Arable land,0.243852
+1,Coniferous forest,Permanent crops,0.0
+1,Coniferous forest,Pastures,0.0
+1,Coniferous forest,Complex cultivation patterns,0.012295
+1,Coniferous forest,Land principally occupied by agriculture,0.0
+1,Coniferous forest,Agro-forestry areas,0.0
+1,Coniferous forest,Broad-leaved forest,0.0
+1,Coniferous forest,Coniferous forest,0.483607
+1,Coniferous forest,Mixed forest,0.409836
+1,Coniferous forest,Natural grassland and sparsely vegetated areas,0.0
+1,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Coniferous forest,"Transitional woodland, shrub",0.036885
+1,Coniferous forest,"Beaches, dunes, sands",0.0
+1,Coniferous forest,Inland wetlands,0.0
+1,Coniferous forest,Coastal wetlands,0.0
+1,Coniferous forest,Inland waters,0.004098
+1,Coniferous forest,Marine waters,0.004098
+1,Mixed forest,Urban fabric,0.015842
+1,Mixed forest,Industrial or commercial units,0.0
+1,Mixed forest,Arable land,0.259406
+1,Mixed forest,Permanent crops,0.0
+1,Mixed forest,Pastures,0.0
+1,Mixed forest,Complex cultivation patterns,0.015842
+1,Mixed forest,Land principally occupied by agriculture,0.0
+1,Mixed forest,Agro-forestry areas,0.0
+1,Mixed forest,Broad-leaved forest,0.0
+1,Mixed forest,Coniferous forest,0.445545
+1,Mixed forest,Mixed forest,0.4
+1,Mixed forest,Natural grassland and sparsely vegetated areas,0.0
+1,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Mixed forest,"Transitional woodland, shrub",0.029703
+1,Mixed forest,"Beaches, dunes, sands",0.0
+1,Mixed forest,Inland wetlands,0.0
+1,Mixed forest,Coastal wetlands,0.0
+1,Mixed forest,Inland waters,0.00396
+1,Mixed forest,Marine waters,0.00396
+1,Natural grassland and sparsely vegetated areas,Urban fabric,0.0
+1,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+1,Natural grassland and sparsely vegetated areas,Arable land,0.210526
+1,Natural grassland and sparsely vegetated areas,Permanent crops,0.0
+1,Natural grassland and sparsely vegetated areas,Pastures,0.0
+1,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.0
+1,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+1,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.0
+1,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.0
+1,Natural grassland and sparsely vegetated areas,Coniferous forest,0.368421
+1,Natural grassland and sparsely vegetated areas,Mixed forest,0.368421
+1,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.0
+1,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.0
+1,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+1,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+1,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+1,Natural grassland and sparsely vegetated areas,Inland waters,0.0
+1,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Arable land,0.130435
+1,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Pastures,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.021739
+1,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.130435
+1,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.217391
+1,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+1,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.0
+1,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.0
+1,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+1,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+1,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+1,"Transitional woodland, shrub",Urban fabric,0.016461
+1,"Transitional woodland, shrub",Industrial or commercial units,0.0
+1,"Transitional woodland, shrub",Arable land,0.273663
+1,"Transitional woodland, shrub",Permanent crops,0.0
+1,"Transitional woodland, shrub",Pastures,0.002058
+1,"Transitional woodland, shrub",Complex cultivation patterns,0.020576
+1,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+1,"Transitional woodland, shrub",Agro-forestry areas,0.002058
+1,"Transitional woodland, shrub",Broad-leaved forest,0.002058
+1,"Transitional woodland, shrub",Coniferous forest,0.337449
+1,"Transitional woodland, shrub",Mixed forest,0.3107
+1,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.0
+1,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.0
+1,"Transitional woodland, shrub","Transitional woodland, shrub",0.018519
+1,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+1,"Transitional woodland, shrub",Inland wetlands,0.0
+1,"Transitional woodland, shrub",Coastal wetlands,0.0
+1,"Transitional woodland, shrub",Inland waters,0.002058
+1,"Transitional woodland, shrub",Marine waters,0.004115
+1,"Beaches, dunes, sands",Urban fabric,0.0
+1,"Beaches, dunes, sands",Industrial or commercial units,0.0
+1,"Beaches, dunes, sands",Arable land,0.166667
+1,"Beaches, dunes, sands",Permanent crops,0.0
+1,"Beaches, dunes, sands",Pastures,0.166667
+1,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+1,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+1,"Beaches, dunes, sands",Agro-forestry areas,0.0
+1,"Beaches, dunes, sands",Broad-leaved forest,0.0
+1,"Beaches, dunes, sands",Coniferous forest,0.166667
+1,"Beaches, dunes, sands",Mixed forest,0.0
+1,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+1,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+1,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+1,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+1,"Beaches, dunes, sands",Inland wetlands,0.0
+1,"Beaches, dunes, sands",Coastal wetlands,0.0
+1,"Beaches, dunes, sands",Inland waters,0.0
+1,"Beaches, dunes, sands",Marine waters,0.0
+1,Inland wetlands,Urban fabric,0.015873
+1,Inland wetlands,Industrial or commercial units,0.0
+1,Inland wetlands,Arable land,0.190476
+1,Inland wetlands,Permanent crops,0.0
+1,Inland wetlands,Pastures,0.0
+1,Inland wetlands,Complex cultivation patterns,0.015873
+1,Inland wetlands,Land principally occupied by agriculture,0.0
+1,Inland wetlands,Agro-forestry areas,0.0
+1,Inland wetlands,Broad-leaved forest,0.0
+1,Inland wetlands,Coniferous forest,0.428571
+1,Inland wetlands,Mixed forest,0.396825
+1,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+1,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Inland wetlands,"Transitional woodland, shrub",0.015873
+1,Inland wetlands,"Beaches, dunes, sands",0.0
+1,Inland wetlands,Inland wetlands,0.0
+1,Inland wetlands,Coastal wetlands,0.0
+1,Inland wetlands,Inland waters,0.015873
+1,Inland wetlands,Marine waters,0.031746
+1,Coastal wetlands,Urban fabric,0.0
+1,Coastal wetlands,Industrial or commercial units,0.0
+1,Coastal wetlands,Arable land,0.7
+1,Coastal wetlands,Permanent crops,0.0
+1,Coastal wetlands,Pastures,0.0
+1,Coastal wetlands,Complex cultivation patterns,0.0
+1,Coastal wetlands,Land principally occupied by agriculture,0.0
+1,Coastal wetlands,Agro-forestry areas,0.0
+1,Coastal wetlands,Broad-leaved forest,0.0
+1,Coastal wetlands,Coniferous forest,0.0
+1,Coastal wetlands,Mixed forest,0.1
+1,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+1,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Coastal wetlands,"Transitional woodland, shrub",0.0
+1,Coastal wetlands,"Beaches, dunes, sands",0.0
+1,Coastal wetlands,Inland wetlands,0.0
+1,Coastal wetlands,Coastal wetlands,0.0
+1,Coastal wetlands,Inland waters,0.0
+1,Coastal wetlands,Marine waters,0.0
+1,Inland waters,Urban fabric,0.016484
+1,Inland waters,Industrial or commercial units,0.0
+1,Inland waters,Arable land,0.225275
+1,Inland waters,Permanent crops,0.0
+1,Inland waters,Pastures,0.0
+1,Inland waters,Complex cultivation patterns,0.0
+1,Inland waters,Land principally occupied by agriculture,0.0
+1,Inland waters,Agro-forestry areas,0.0
+1,Inland waters,Broad-leaved forest,0.0
+1,Inland waters,Coniferous forest,0.494505
+1,Inland waters,Mixed forest,0.43956
+1,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+1,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Inland waters,"Transitional woodland, shrub",0.032967
+1,Inland waters,"Beaches, dunes, sands",0.0
+1,Inland waters,Inland wetlands,0.0
+1,Inland waters,Coastal wetlands,0.0
+1,Inland waters,Inland waters,0.0
+1,Inland waters,Marine waters,0.016484
+1,Marine waters,Urban fabric,0.005848
+1,Marine waters,Industrial or commercial units,0.0
+1,Marine waters,Arable land,0.035088
+1,Marine waters,Permanent crops,0.0
+1,Marine waters,Pastures,0.005848
+1,Marine waters,Complex cultivation patterns,0.005848
+1,Marine waters,Land principally occupied by agriculture,0.0
+1,Marine waters,Agro-forestry areas,0.0
+1,Marine waters,Broad-leaved forest,0.0
+1,Marine waters,Coniferous forest,0.052632
+1,Marine waters,Mixed forest,0.05848
+1,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+1,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+1,Marine waters,"Transitional woodland, shrub",0.017544
+1,Marine waters,"Beaches, dunes, sands",0.0
+1,Marine waters,Inland wetlands,0.0
+1,Marine waters,Coastal wetlands,0.0
+1,Marine waters,Inland waters,0.0
+1,Marine waters,Marine waters,0.71345
+2,Urban fabric,Urban fabric,0.435644
+2,Urban fabric,Industrial or commercial units,0.00495
+2,Urban fabric,Arable land,0.638614
+2,Urban fabric,Permanent crops,0.084158
+2,Urban fabric,Pastures,0.069307
+2,Urban fabric,Complex cultivation patterns,0.257426
+2,Urban fabric,Land principally occupied by agriculture,0.0
+2,Urban fabric,Agro-forestry areas,0.0
+2,Urban fabric,Broad-leaved forest,0.336634
+2,Urban fabric,Coniferous forest,0.049505
+2,Urban fabric,Mixed forest,0.227723
+2,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+2,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Urban fabric,"Transitional woodland, shrub",0.014851
+2,Urban fabric,"Beaches, dunes, sands",0.0
+2,Urban fabric,Inland wetlands,0.0
+2,Urban fabric,Coastal wetlands,0.0
+2,Urban fabric,Inland waters,0.029703
+2,Urban fabric,Marine waters,0.0
+2,Industrial or commercial units,Urban fabric,0.565217
+2,Industrial or commercial units,Industrial or commercial units,0.043478
+2,Industrial or commercial units,Arable land,0.717391
+2,Industrial or commercial units,Permanent crops,0.152174
+2,Industrial or commercial units,Pastures,0.043478
+2,Industrial or commercial units,Complex cultivation patterns,0.195652
+2,Industrial or commercial units,Land principally occupied by agriculture,0.0
+2,Industrial or commercial units,Agro-forestry areas,0.065217
+2,Industrial or commercial units,Broad-leaved forest,0.130435
+2,Industrial or commercial units,Coniferous forest,0.021739
+2,Industrial or commercial units,Mixed forest,0.23913
+2,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+2,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Industrial or commercial units,"Transitional woodland, shrub",0.0
+2,Industrial or commercial units,"Beaches, dunes, sands",0.0
+2,Industrial or commercial units,Inland wetlands,0.0
+2,Industrial or commercial units,Coastal wetlands,0.0
+2,Industrial or commercial units,Inland waters,0.021739
+2,Industrial or commercial units,Marine waters,0.0
+2,Arable land,Urban fabric,0.1146
+2,Arable land,Industrial or commercial units,0.00157
+2,Arable land,Arable land,0.706436
+2,Arable land,Permanent crops,0.053375
+2,Arable land,Pastures,0.10675
+2,Arable land,Complex cultivation patterns,0.11617
+2,Arable land,Land principally occupied by agriculture,0.0
+2,Arable land,Agro-forestry areas,0.069074
+2,Arable land,Broad-leaved forest,0.400314
+2,Arable land,Coniferous forest,0.11617
+2,Arable land,Mixed forest,0.340659
+2,Arable land,Natural grassland and sparsely vegetated areas,0.0
+2,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Arable land,"Transitional woodland, shrub",0.047096
+2,Arable land,"Beaches, dunes, sands",0.0
+2,Arable land,Inland wetlands,0.0
+2,Arable land,Coastal wetlands,0.0
+2,Arable land,Inland waters,0.042386
+2,Arable land,Marine waters,0.00157
+2,Permanent crops,Urban fabric,0.238938
+2,Permanent crops,Industrial or commercial units,0.00885
+2,Permanent crops,Arable land,0.477876
+2,Permanent crops,Permanent crops,0.327434
+2,Permanent crops,Pastures,0.017699
+2,Permanent crops,Complex cultivation patterns,0.221239
+2,Permanent crops,Land principally occupied by agriculture,0.0
+2,Permanent crops,Agro-forestry areas,0.097345
+2,Permanent crops,Broad-leaved forest,0.451327
+2,Permanent crops,Coniferous forest,0.017699
+2,Permanent crops,Mixed forest,0.132743
+2,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+2,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Permanent crops,"Transitional woodland, shrub",0.044248
+2,Permanent crops,"Beaches, dunes, sands",0.0
+2,Permanent crops,Inland wetlands,0.0
+2,Permanent crops,Coastal wetlands,0.0
+2,Permanent crops,Inland waters,0.026549
+2,Permanent crops,Marine waters,0.0
+2,Pastures,Urban fabric,0.085809
+2,Pastures,Industrial or commercial units,0.0
+2,Pastures,Arable land,0.544554
+2,Pastures,Permanent crops,0.042904
+2,Pastures,Pastures,0.353135
+2,Pastures,Complex cultivation patterns,0.108911
+2,Pastures,Land principally occupied by agriculture,0.0
+2,Pastures,Agro-forestry areas,0.056106
+2,Pastures,Broad-leaved forest,0.49505
+2,Pastures,Coniferous forest,0.108911
+2,Pastures,Mixed forest,0.409241
+2,Pastures,Natural grassland and sparsely vegetated areas,0.0
+2,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Pastures,"Transitional woodland, shrub",0.049505
+2,Pastures,"Beaches, dunes, sands",0.0
+2,Pastures,Inland wetlands,0.0
+2,Pastures,Coastal wetlands,0.0
+2,Pastures,Inland waters,0.036304
+2,Pastures,Marine waters,0.0
+2,Complex cultivation patterns,Urban fabric,0.184211
+2,Complex cultivation patterns,Industrial or commercial units,0.0
+2,Complex cultivation patterns,Arable land,0.5
+2,Complex cultivation patterns,Permanent crops,0.088816
+2,Complex cultivation patterns,Pastures,0.075658
+2,Complex cultivation patterns,Complex cultivation patterns,0.305921
+2,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+2,Complex cultivation patterns,Agro-forestry areas,0.009868
+2,Complex cultivation patterns,Broad-leaved forest,0.592105
+2,Complex cultivation patterns,Coniferous forest,0.088816
+2,Complex cultivation patterns,Mixed forest,0.358553
+2,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.0
+2,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Complex cultivation patterns,"Transitional woodland, shrub",0.072368
+2,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+2,Complex cultivation patterns,Inland wetlands,0.0
+2,Complex cultivation patterns,Coastal wetlands,0.0
+2,Complex cultivation patterns,Inland waters,0.019737
+2,Complex cultivation patterns,Marine waters,0.0
+2,Land principally occupied by agriculture,Urban fabric,0.0
+2,Land principally occupied by agriculture,Industrial or commercial units,0.0
+2,Land principally occupied by agriculture,Arable land,0.0
+2,Land principally occupied by agriculture,Permanent crops,0.0
+2,Land principally occupied by agriculture,Pastures,0.0
+2,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+2,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+2,Land principally occupied by agriculture,Agro-forestry areas,0.0
+2,Land principally occupied by agriculture,Broad-leaved forest,0.0
+2,Land principally occupied by agriculture,Coniferous forest,0.0
+2,Land principally occupied by agriculture,Mixed forest,0.0
+2,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+2,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+2,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+2,Land principally occupied by agriculture,Inland wetlands,0.0
+2,Land principally occupied by agriculture,Coastal wetlands,0.0
+2,Land principally occupied by agriculture,Inland waters,0.0
+2,Land principally occupied by agriculture,Marine waters,0.0
+2,Agro-forestry areas,Urban fabric,0.010989
+2,Agro-forestry areas,Industrial or commercial units,0.010989
+2,Agro-forestry areas,Arable land,0.450549
+2,Agro-forestry areas,Permanent crops,0.142857
+2,Agro-forestry areas,Pastures,0.043956
+2,Agro-forestry areas,Complex cultivation patterns,0.021978
+2,Agro-forestry areas,Land principally occupied by agriculture,0.0
+2,Agro-forestry areas,Agro-forestry areas,0.56044
+2,Agro-forestry areas,Broad-leaved forest,0.527473
+2,Agro-forestry areas,Coniferous forest,0.0
+2,Agro-forestry areas,Mixed forest,0.010989
+2,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+2,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Agro-forestry areas,"Transitional woodland, shrub",0.175824
+2,Agro-forestry areas,"Beaches, dunes, sands",0.0
+2,Agro-forestry areas,Inland wetlands,0.0
+2,Agro-forestry areas,Coastal wetlands,0.0
+2,Agro-forestry areas,Inland waters,0.0
+2,Agro-forestry areas,Marine waters,0.0
+2,Broad-leaved forest,Urban fabric,0.065611
+2,Broad-leaved forest,Industrial or commercial units,0.002262
+2,Broad-leaved forest,Arable land,0.316742
+2,Broad-leaved forest,Permanent crops,0.024887
+2,Broad-leaved forest,Pastures,0.056561
+2,Broad-leaved forest,Complex cultivation patterns,0.192308
+2,Broad-leaved forest,Land principally occupied by agriculture,0.0
+2,Broad-leaved forest,Agro-forestry areas,0.079186
+2,Broad-leaved forest,Broad-leaved forest,0.705882
+2,Broad-leaved forest,Coniferous forest,0.147059
+2,Broad-leaved forest,Mixed forest,0.395928
+2,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.0
+2,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Broad-leaved forest,"Transitional woodland, shrub",0.192308
+2,Broad-leaved forest,"Beaches, dunes, sands",0.0
+2,Broad-leaved forest,Inland wetlands,0.0
+2,Broad-leaved forest,Coastal wetlands,0.0
+2,Broad-leaved forest,Inland waters,0.049774
+2,Broad-leaved forest,Marine waters,0.006787
+2,Coniferous forest,Urban fabric,0.030738
+2,Coniferous forest,Industrial or commercial units,0.0
+2,Coniferous forest,Arable land,0.213115
+2,Coniferous forest,Permanent crops,0.010246
+2,Coniferous forest,Pastures,0.055328
+2,Coniferous forest,Complex cultivation patterns,0.069672
+2,Coniferous forest,Land principally occupied by agriculture,0.0
+2,Coniferous forest,Agro-forestry areas,0.014344
+2,Coniferous forest,Broad-leaved forest,0.547131
+2,Coniferous forest,Coniferous forest,0.553279
+2,Coniferous forest,Mixed forest,0.846311
+2,Coniferous forest,Natural grassland and sparsely vegetated areas,0.0
+2,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Coniferous forest,"Transitional woodland, shrub",0.163934
+2,Coniferous forest,"Beaches, dunes, sands",0.0
+2,Coniferous forest,Inland wetlands,0.0
+2,Coniferous forest,Coastal wetlands,0.0
+2,Coniferous forest,Inland waters,0.202869
+2,Coniferous forest,Marine waters,0.006148
+2,Mixed forest,Urban fabric,0.049505
+2,Mixed forest,Industrial or commercial units,0.0
+2,Mixed forest,Arable land,0.223762
+2,Mixed forest,Permanent crops,0.00396
+2,Mixed forest,Pastures,0.039604
+2,Mixed forest,Complex cultivation patterns,0.093069
+2,Mixed forest,Land principally occupied by agriculture,0.0
+2,Mixed forest,Agro-forestry areas,0.009901
+2,Mixed forest,Broad-leaved forest,0.570297
+2,Mixed forest,Coniferous forest,0.540594
+2,Mixed forest,Mixed forest,0.841584
+2,Mixed forest,Natural grassland and sparsely vegetated areas,0.0
+2,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Mixed forest,"Transitional woodland, shrub",0.152475
+2,Mixed forest,"Beaches, dunes, sands",0.0
+2,Mixed forest,Inland wetlands,0.0
+2,Mixed forest,Coastal wetlands,0.0
+2,Mixed forest,Inland waters,0.225743
+2,Mixed forest,Marine waters,0.005941
+2,Natural grassland and sparsely vegetated areas,Urban fabric,0.026316
+2,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+2,Natural grassland and sparsely vegetated areas,Arable land,0.157895
+2,Natural grassland and sparsely vegetated areas,Permanent crops,0.052632
+2,Natural grassland and sparsely vegetated areas,Pastures,0.026316
+2,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.315789
+2,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+2,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+2,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.947368
+2,Natural grassland and sparsely vegetated areas,Coniferous forest,0.052632
+2,Natural grassland and sparsely vegetated areas,Mixed forest,0.289474
+2,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.0
+2,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.315789
+2,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+2,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+2,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+2,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+2,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.152174
+2,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Arable land,0.065217
+2,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.152174
+2,"Moors, heathland and sclerophyllous vegetation",Pastures,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.086957
+2,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.108696
+2,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.826087
+2,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.108696
+2,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.326087
+2,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+2,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.0
+2,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.434783
+2,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+2,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+2,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+2,"Transitional woodland, shrub",Urban fabric,0.022634
+2,"Transitional woodland, shrub",Industrial or commercial units,0.0
+2,"Transitional woodland, shrub",Arable land,0.213992
+2,"Transitional woodland, shrub",Permanent crops,0.045267
+2,"Transitional woodland, shrub",Pastures,0.030864
+2,"Transitional woodland, shrub",Complex cultivation patterns,0.092593
+2,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+2,"Transitional woodland, shrub",Agro-forestry areas,0.069959
+2,"Transitional woodland, shrub",Broad-leaved forest,0.656379
+2,"Transitional woodland, shrub",Coniferous forest,0.353909
+2,"Transitional woodland, shrub",Mixed forest,0.58642
+2,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.0
+2,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.0
+2,"Transitional woodland, shrub","Transitional woodland, shrub",0.248971
+2,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+2,"Transitional woodland, shrub",Inland wetlands,0.0
+2,"Transitional woodland, shrub",Coastal wetlands,0.0
+2,"Transitional woodland, shrub",Inland waters,0.088477
+2,"Transitional woodland, shrub",Marine waters,0.004115
+2,"Beaches, dunes, sands",Urban fabric,0.0
+2,"Beaches, dunes, sands",Industrial or commercial units,0.0
+2,"Beaches, dunes, sands",Arable land,0.0
+2,"Beaches, dunes, sands",Permanent crops,0.0
+2,"Beaches, dunes, sands",Pastures,0.0
+2,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+2,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+2,"Beaches, dunes, sands",Agro-forestry areas,0.0
+2,"Beaches, dunes, sands",Broad-leaved forest,0.166667
+2,"Beaches, dunes, sands",Coniferous forest,0.0
+2,"Beaches, dunes, sands",Mixed forest,0.166667
+2,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+2,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+2,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+2,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+2,"Beaches, dunes, sands",Inland wetlands,0.0
+2,"Beaches, dunes, sands",Coastal wetlands,0.0
+2,"Beaches, dunes, sands",Inland waters,0.0
+2,"Beaches, dunes, sands",Marine waters,0.166667
+2,Inland wetlands,Urban fabric,0.015873
+2,Inland wetlands,Industrial or commercial units,0.0
+2,Inland wetlands,Arable land,0.222222
+2,Inland wetlands,Permanent crops,0.0
+2,Inland wetlands,Pastures,0.142857
+2,Inland wetlands,Complex cultivation patterns,0.015873
+2,Inland wetlands,Land principally occupied by agriculture,0.0
+2,Inland wetlands,Agro-forestry areas,0.015873
+2,Inland wetlands,Broad-leaved forest,0.52381
+2,Inland wetlands,Coniferous forest,0.428571
+2,Inland wetlands,Mixed forest,0.634921
+2,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+2,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Inland wetlands,"Transitional woodland, shrub",0.142857
+2,Inland wetlands,"Beaches, dunes, sands",0.0
+2,Inland wetlands,Inland wetlands,0.0
+2,Inland wetlands,Coastal wetlands,0.0
+2,Inland wetlands,Inland waters,0.142857
+2,Inland wetlands,Marine waters,0.031746
+2,Coastal wetlands,Urban fabric,0.2
+2,Coastal wetlands,Industrial or commercial units,0.0
+2,Coastal wetlands,Arable land,0.6
+2,Coastal wetlands,Permanent crops,0.1
+2,Coastal wetlands,Pastures,0.0
+2,Coastal wetlands,Complex cultivation patterns,0.1
+2,Coastal wetlands,Land principally occupied by agriculture,0.0
+2,Coastal wetlands,Agro-forestry areas,0.2
+2,Coastal wetlands,Broad-leaved forest,0.3
+2,Coastal wetlands,Coniferous forest,0.0
+2,Coastal wetlands,Mixed forest,0.1
+2,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+2,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Coastal wetlands,"Transitional woodland, shrub",0.1
+2,Coastal wetlands,"Beaches, dunes, sands",0.0
+2,Coastal wetlands,Inland wetlands,0.0
+2,Coastal wetlands,Coastal wetlands,0.0
+2,Coastal wetlands,Inland waters,0.1
+2,Coastal wetlands,Marine waters,0.1
+2,Inland waters,Urban fabric,0.016484
+2,Inland waters,Industrial or commercial units,0.005495
+2,Inland waters,Arable land,0.203297
+2,Inland waters,Permanent crops,0.010989
+2,Inland waters,Pastures,0.010989
+2,Inland waters,Complex cultivation patterns,0.032967
+2,Inland waters,Land principally occupied by agriculture,0.0
+2,Inland waters,Agro-forestry areas,0.005495
+2,Inland waters,Broad-leaved forest,0.318681
+2,Inland waters,Coniferous forest,0.681319
+2,Inland waters,Mixed forest,0.82967
+2,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+2,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Inland waters,"Transitional woodland, shrub",0.06044
+2,Inland waters,"Beaches, dunes, sands",0.0
+2,Inland waters,Inland wetlands,0.0
+2,Inland waters,Coastal wetlands,0.0
+2,Inland waters,Inland waters,0.532967
+2,Inland waters,Marine waters,0.032967
+2,Marine waters,Urban fabric,0.011696
+2,Marine waters,Industrial or commercial units,0.0
+2,Marine waters,Arable land,0.035088
+2,Marine waters,Permanent crops,0.0
+2,Marine waters,Pastures,0.005848
+2,Marine waters,Complex cultivation patterns,0.005848
+2,Marine waters,Land principally occupied by agriculture,0.0
+2,Marine waters,Agro-forestry areas,0.005848
+2,Marine waters,Broad-leaved forest,0.076023
+2,Marine waters,Coniferous forest,0.017544
+2,Marine waters,Mixed forest,0.070175
+2,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+2,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+2,Marine waters,"Transitional woodland, shrub",0.005848
+2,Marine waters,"Beaches, dunes, sands",0.0
+2,Marine waters,Inland wetlands,0.0
+2,Marine waters,Coastal wetlands,0.0
+2,Marine waters,Inland waters,0.05848
+2,Marine waters,Marine waters,0.818713
+3,Urban fabric,Urban fabric,0.663366
+3,Urban fabric,Industrial or commercial units,0.089109
+3,Urban fabric,Arable land,0.618812
+3,Urban fabric,Permanent crops,0.049505
+3,Urban fabric,Pastures,0.158416
+3,Urban fabric,Complex cultivation patterns,0.707921
+3,Urban fabric,Land principally occupied by agriculture,0.0
+3,Urban fabric,Agro-forestry areas,0.0
+3,Urban fabric,Broad-leaved forest,0.183168
+3,Urban fabric,Coniferous forest,0.044554
+3,Urban fabric,Mixed forest,0.113861
+3,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+3,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Urban fabric,"Transitional woodland, shrub",0.024752
+3,Urban fabric,"Beaches, dunes, sands",0.0
+3,Urban fabric,Inland wetlands,0.0
+3,Urban fabric,Coastal wetlands,0.0
+3,Urban fabric,Inland waters,0.019802
+3,Urban fabric,Marine waters,0.0
+3,Industrial or commercial units,Urban fabric,0.717391
+3,Industrial or commercial units,Industrial or commercial units,0.369565
+3,Industrial or commercial units,Arable land,0.652174
+3,Industrial or commercial units,Permanent crops,0.108696
+3,Industrial or commercial units,Pastures,0.130435
+3,Industrial or commercial units,Complex cultivation patterns,0.652174
+3,Industrial or commercial units,Land principally occupied by agriculture,0.0
+3,Industrial or commercial units,Agro-forestry areas,0.086957
+3,Industrial or commercial units,Broad-leaved forest,0.043478
+3,Industrial or commercial units,Coniferous forest,0.021739
+3,Industrial or commercial units,Mixed forest,0.043478
+3,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+3,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Industrial or commercial units,"Transitional woodland, shrub",0.0
+3,Industrial or commercial units,"Beaches, dunes, sands",0.0
+3,Industrial or commercial units,Inland wetlands,0.0
+3,Industrial or commercial units,Coastal wetlands,0.0
+3,Industrial or commercial units,Inland waters,0.021739
+3,Industrial or commercial units,Marine waters,0.0
+3,Arable land,Urban fabric,0.246468
+3,Arable land,Industrial or commercial units,0.017268
+3,Arable land,Arable land,0.706436
+3,Arable land,Permanent crops,0.056515
+3,Arable land,Pastures,0.178964
+3,Arable land,Complex cultivation patterns,0.372057
+3,Arable land,Land principally occupied by agriculture,0.0
+3,Arable land,Agro-forestry areas,0.076923
+3,Arable land,Broad-leaved forest,0.22763
+3,Arable land,Coniferous forest,0.130298
+3,Arable land,Mixed forest,0.194662
+3,Arable land,Natural grassland and sparsely vegetated areas,0.0
+3,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Arable land,"Transitional woodland, shrub",0.069074
+3,Arable land,"Beaches, dunes, sands",0.0
+3,Arable land,Inland wetlands,0.0
+3,Arable land,Coastal wetlands,0.0
+3,Arable land,Inland waters,0.020408
+3,Arable land,Marine waters,0.00157
+3,Permanent crops,Urban fabric,0.300885
+3,Permanent crops,Industrial or commercial units,0.044248
+3,Permanent crops,Arable land,0.469027
+3,Permanent crops,Permanent crops,0.300885
+3,Permanent crops,Pastures,0.017699
+3,Permanent crops,Complex cultivation patterns,0.469027
+3,Permanent crops,Land principally occupied by agriculture,0.0
+3,Permanent crops,Agro-forestry areas,0.150442
+3,Permanent crops,Broad-leaved forest,0.230088
+3,Permanent crops,Coniferous forest,0.017699
+3,Permanent crops,Mixed forest,0.061947
+3,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+3,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Permanent crops,"Transitional woodland, shrub",0.159292
+3,Permanent crops,"Beaches, dunes, sands",0.0
+3,Permanent crops,Inland wetlands,0.0
+3,Permanent crops,Coastal wetlands,0.0
+3,Permanent crops,Inland waters,0.0
+3,Permanent crops,Marine waters,0.0
+3,Pastures,Urban fabric,0.211221
+3,Pastures,Industrial or commercial units,0.006601
+3,Pastures,Arable land,0.49505
+3,Pastures,Permanent crops,0.033003
+3,Pastures,Pastures,0.541254
+3,Pastures,Complex cultivation patterns,0.247525
+3,Pastures,Land principally occupied by agriculture,0.0
+3,Pastures,Agro-forestry areas,0.062706
+3,Pastures,Broad-leaved forest,0.19802
+3,Pastures,Coniferous forest,0.115512
+3,Pastures,Mixed forest,0.181518
+3,Pastures,Natural grassland and sparsely vegetated areas,0.016502
+3,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Pastures,"Transitional woodland, shrub",0.089109
+3,Pastures,"Beaches, dunes, sands",0.0
+3,Pastures,Inland wetlands,0.0
+3,Pastures,Coastal wetlands,0.0
+3,Pastures,Inland waters,0.009901
+3,Pastures,Marine waters,0.0
+3,Complex cultivation patterns,Urban fabric,0.309211
+3,Complex cultivation patterns,Industrial or commercial units,0.009868
+3,Complex cultivation patterns,Arable land,0.483553
+3,Complex cultivation patterns,Permanent crops,0.075658
+3,Complex cultivation patterns,Pastures,0.174342
+3,Complex cultivation patterns,Complex cultivation patterns,0.569079
+3,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+3,Complex cultivation patterns,Agro-forestry areas,0.016447
+3,Complex cultivation patterns,Broad-leaved forest,0.375
+3,Complex cultivation patterns,Coniferous forest,0.088816
+3,Complex cultivation patterns,Mixed forest,0.180921
+3,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.003289
+3,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Complex cultivation patterns,"Transitional woodland, shrub",0.115132
+3,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+3,Complex cultivation patterns,Inland wetlands,0.0
+3,Complex cultivation patterns,Coastal wetlands,0.0
+3,Complex cultivation patterns,Inland waters,0.003289
+3,Complex cultivation patterns,Marine waters,0.0
+3,Land principally occupied by agriculture,Urban fabric,0.0
+3,Land principally occupied by agriculture,Industrial or commercial units,0.0
+3,Land principally occupied by agriculture,Arable land,0.0
+3,Land principally occupied by agriculture,Permanent crops,0.0
+3,Land principally occupied by agriculture,Pastures,0.0
+3,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+3,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+3,Land principally occupied by agriculture,Agro-forestry areas,0.0
+3,Land principally occupied by agriculture,Broad-leaved forest,0.0
+3,Land principally occupied by agriculture,Coniferous forest,0.0
+3,Land principally occupied by agriculture,Mixed forest,0.0
+3,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+3,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+3,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+3,Land principally occupied by agriculture,Inland wetlands,0.0
+3,Land principally occupied by agriculture,Coastal wetlands,0.0
+3,Land principally occupied by agriculture,Inland waters,0.0
+3,Land principally occupied by agriculture,Marine waters,0.0
+3,Agro-forestry areas,Urban fabric,0.054945
+3,Agro-forestry areas,Industrial or commercial units,0.010989
+3,Agro-forestry areas,Arable land,0.450549
+3,Agro-forestry areas,Permanent crops,0.131868
+3,Agro-forestry areas,Pastures,0.054945
+3,Agro-forestry areas,Complex cultivation patterns,0.076923
+3,Agro-forestry areas,Land principally occupied by agriculture,0.0
+3,Agro-forestry areas,Agro-forestry areas,0.615385
+3,Agro-forestry areas,Broad-leaved forest,0.263736
+3,Agro-forestry areas,Coniferous forest,0.0
+3,Agro-forestry areas,Mixed forest,0.010989
+3,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+3,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Agro-forestry areas,"Transitional woodland, shrub",0.120879
+3,Agro-forestry areas,"Beaches, dunes, sands",0.0
+3,Agro-forestry areas,Inland wetlands,0.0
+3,Agro-forestry areas,Coastal wetlands,0.0
+3,Agro-forestry areas,Inland waters,0.0
+3,Agro-forestry areas,Marine waters,0.0
+3,Broad-leaved forest,Urban fabric,0.140271
+3,Broad-leaved forest,Industrial or commercial units,0.00905
+3,Broad-leaved forest,Arable land,0.30543
+3,Broad-leaved forest,Permanent crops,0.022624
+3,Broad-leaved forest,Pastures,0.11086
+3,Broad-leaved forest,Complex cultivation patterns,0.303167
+3,Broad-leaved forest,Land principally occupied by agriculture,0.0
+3,Broad-leaved forest,Agro-forestry areas,0.090498
+3,Broad-leaved forest,Broad-leaved forest,0.511312
+3,Broad-leaved forest,Coniferous forest,0.174208
+3,Broad-leaved forest,Mixed forest,0.235294
+3,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.020362
+3,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Broad-leaved forest,"Transitional woodland, shrub",0.248869
+3,Broad-leaved forest,"Beaches, dunes, sands",0.0
+3,Broad-leaved forest,Inland wetlands,0.0
+3,Broad-leaved forest,Coastal wetlands,0.0
+3,Broad-leaved forest,Inland waters,0.031674
+3,Broad-leaved forest,Marine waters,0.006787
+3,Coniferous forest,Urban fabric,0.065574
+3,Coniferous forest,Industrial or commercial units,0.002049
+3,Coniferous forest,Arable land,0.233607
+3,Coniferous forest,Permanent crops,0.008197
+3,Coniferous forest,Pastures,0.104508
+3,Coniferous forest,Complex cultivation patterns,0.147541
+3,Coniferous forest,Land principally occupied by agriculture,0.0
+3,Coniferous forest,Agro-forestry areas,0.018443
+3,Coniferous forest,Broad-leaved forest,0.178279
+3,Coniferous forest,Coniferous forest,0.661885
+3,Coniferous forest,Mixed forest,0.717213
+3,Coniferous forest,Natural grassland and sparsely vegetated areas,0.002049
+3,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Coniferous forest,"Transitional woodland, shrub",0.372951
+3,Coniferous forest,"Beaches, dunes, sands",0.0
+3,Coniferous forest,Inland wetlands,0.0
+3,Coniferous forest,Coastal wetlands,0.0
+3,Coniferous forest,Inland waters,0.139344
+3,Coniferous forest,Marine waters,0.006148
+3,Mixed forest,Urban fabric,0.083168
+3,Mixed forest,Industrial or commercial units,0.011881
+3,Mixed forest,Arable land,0.233663
+3,Mixed forest,Permanent crops,0.00198
+3,Mixed forest,Pastures,0.085149
+3,Mixed forest,Complex cultivation patterns,0.190099
+3,Mixed forest,Land principally occupied by agriculture,0.0
+3,Mixed forest,Agro-forestry areas,0.013861
+3,Mixed forest,Broad-leaved forest,0.221782
+3,Mixed forest,Coniferous forest,0.621782
+3,Mixed forest,Mixed forest,0.708911
+3,Mixed forest,Natural grassland and sparsely vegetated areas,0.00198
+3,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Mixed forest,"Transitional woodland, shrub",0.320792
+3,Mixed forest,"Beaches, dunes, sands",0.0
+3,Mixed forest,Inland wetlands,0.0
+3,Mixed forest,Coastal wetlands,0.0
+3,Mixed forest,Inland waters,0.154455
+3,Mixed forest,Marine waters,0.00396
+3,Natural grassland and sparsely vegetated areas,Urban fabric,0.078947
+3,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+3,Natural grassland and sparsely vegetated areas,Arable land,0.131579
+3,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+3,Natural grassland and sparsely vegetated areas,Pastures,0.078947
+3,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.184211
+3,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+3,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+3,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.815789
+3,Natural grassland and sparsely vegetated areas,Coniferous forest,0.105263
+3,Natural grassland and sparsely vegetated areas,Mixed forest,0.157895
+3,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.157895
+3,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.315789
+3,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+3,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+3,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+3,Natural grassland and sparsely vegetated areas,Inland waters,0.0
+3,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+3,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.173913
+3,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+3,"Moors, heathland and sclerophyllous vegetation",Arable land,0.065217
+3,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.152174
+3,"Moors, heathland and sclerophyllous vegetation",Pastures,0.021739
+3,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.130435
+3,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+3,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.130435
+3,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.521739
+3,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.043478
+3,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.152174
+3,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+3,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.0
+3,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.608696
+3,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+3,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+3,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+3,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+3,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+3,"Transitional woodland, shrub",Urban fabric,0.057613
+3,"Transitional woodland, shrub",Industrial or commercial units,0.004115
+3,"Transitional woodland, shrub",Arable land,0.222222
+3,"Transitional woodland, shrub",Permanent crops,0.045267
+3,"Transitional woodland, shrub",Pastures,0.05144
+3,"Transitional woodland, shrub",Complex cultivation patterns,0.166667
+3,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+3,"Transitional woodland, shrub",Agro-forestry areas,0.072016
+3,"Transitional woodland, shrub",Broad-leaved forest,0.366255
+3,"Transitional woodland, shrub",Coniferous forest,0.41358
+3,"Transitional woodland, shrub",Mixed forest,0.44856
+3,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.014403
+3,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.0
+3,"Transitional woodland, shrub","Transitional woodland, shrub",0.409465
+3,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+3,"Transitional woodland, shrub",Inland wetlands,0.0
+3,"Transitional woodland, shrub",Coastal wetlands,0.0
+3,"Transitional woodland, shrub",Inland waters,0.061728
+3,"Transitional woodland, shrub",Marine waters,0.006173
+3,"Beaches, dunes, sands",Urban fabric,0.166667
+3,"Beaches, dunes, sands",Industrial or commercial units,0.0
+3,"Beaches, dunes, sands",Arable land,0.0
+3,"Beaches, dunes, sands",Permanent crops,0.0
+3,"Beaches, dunes, sands",Pastures,0.333333
+3,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+3,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+3,"Beaches, dunes, sands",Agro-forestry areas,0.0
+3,"Beaches, dunes, sands",Broad-leaved forest,0.0
+3,"Beaches, dunes, sands",Coniferous forest,0.0
+3,"Beaches, dunes, sands",Mixed forest,0.166667
+3,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+3,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+3,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+3,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+3,"Beaches, dunes, sands",Inland wetlands,0.0
+3,"Beaches, dunes, sands",Coastal wetlands,0.0
+3,"Beaches, dunes, sands",Inland waters,0.0
+3,"Beaches, dunes, sands",Marine waters,0.333333
+3,Inland wetlands,Urban fabric,0.111111
+3,Inland wetlands,Industrial or commercial units,0.0
+3,Inland wetlands,Arable land,0.222222
+3,Inland wetlands,Permanent crops,0.0
+3,Inland wetlands,Pastures,0.15873
+3,Inland wetlands,Complex cultivation patterns,0.063492
+3,Inland wetlands,Land principally occupied by agriculture,0.0
+3,Inland wetlands,Agro-forestry areas,0.015873
+3,Inland wetlands,Broad-leaved forest,0.15873
+3,Inland wetlands,Coniferous forest,0.52381
+3,Inland wetlands,Mixed forest,0.47619
+3,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+3,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Inland wetlands,"Transitional woodland, shrub",0.349206
+3,Inland wetlands,"Beaches, dunes, sands",0.0
+3,Inland wetlands,Inland wetlands,0.0
+3,Inland wetlands,Coastal wetlands,0.0
+3,Inland wetlands,Inland waters,0.079365
+3,Inland wetlands,Marine waters,0.031746
+3,Coastal wetlands,Urban fabric,0.3
+3,Coastal wetlands,Industrial or commercial units,0.1
+3,Coastal wetlands,Arable land,0.6
+3,Coastal wetlands,Permanent crops,0.1
+3,Coastal wetlands,Pastures,0.1
+3,Coastal wetlands,Complex cultivation patterns,0.2
+3,Coastal wetlands,Land principally occupied by agriculture,0.0
+3,Coastal wetlands,Agro-forestry areas,0.2
+3,Coastal wetlands,Broad-leaved forest,0.2
+3,Coastal wetlands,Coniferous forest,0.0
+3,Coastal wetlands,Mixed forest,0.1
+3,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+3,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Coastal wetlands,"Transitional woodland, shrub",0.1
+3,Coastal wetlands,"Beaches, dunes, sands",0.0
+3,Coastal wetlands,Inland wetlands,0.0
+3,Coastal wetlands,Coastal wetlands,0.0
+3,Coastal wetlands,Inland waters,0.0
+3,Coastal wetlands,Marine waters,0.1
+3,Inland waters,Urban fabric,0.06044
+3,Inland waters,Industrial or commercial units,0.005495
+3,Inland waters,Arable land,0.186813
+3,Inland waters,Permanent crops,0.005495
+3,Inland waters,Pastures,0.038462
+3,Inland waters,Complex cultivation patterns,0.10989
+3,Inland waters,Land principally occupied by agriculture,0.0
+3,Inland waters,Agro-forestry areas,0.005495
+3,Inland waters,Broad-leaved forest,0.098901
+3,Inland waters,Coniferous forest,0.730769
+3,Inland waters,Mixed forest,0.78022
+3,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+3,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Inland waters,"Transitional woodland, shrub",0.148352
+3,Inland waters,"Beaches, dunes, sands",0.0
+3,Inland waters,Inland wetlands,0.0
+3,Inland waters,Coastal wetlands,0.0
+3,Inland waters,Inland waters,0.5
+3,Inland waters,Marine waters,0.032967
+3,Marine waters,Urban fabric,0.02924
+3,Marine waters,Industrial or commercial units,0.011696
+3,Marine waters,Arable land,0.023392
+3,Marine waters,Permanent crops,0.0
+3,Marine waters,Pastures,0.02924
+3,Marine waters,Complex cultivation patterns,0.011696
+3,Marine waters,Land principally occupied by agriculture,0.0
+3,Marine waters,Agro-forestry areas,0.005848
+3,Marine waters,Broad-leaved forest,0.035088
+3,Marine waters,Coniferous forest,0.046784
+3,Marine waters,Mixed forest,0.099415
+3,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+3,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+3,Marine waters,"Transitional woodland, shrub",0.005848
+3,Marine waters,"Beaches, dunes, sands",0.0
+3,Marine waters,Inland wetlands,0.0
+3,Marine waters,Coastal wetlands,0.0
+3,Marine waters,Inland waters,0.023392
+3,Marine waters,Marine waters,0.807018
+4,Urban fabric,Urban fabric,0.628713
+4,Urban fabric,Industrial or commercial units,0.089109
+4,Urban fabric,Arable land,0.618812
+4,Urban fabric,Permanent crops,0.029703
+4,Urban fabric,Pastures,0.19802
+4,Urban fabric,Complex cultivation patterns,0.405941
+4,Urban fabric,Land principally occupied by agriculture,0.0
+4,Urban fabric,Agro-forestry areas,0.0
+4,Urban fabric,Broad-leaved forest,0.158416
+4,Urban fabric,Coniferous forest,0.163366
+4,Urban fabric,Mixed forest,0.19802
+4,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+4,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Urban fabric,"Transitional woodland, shrub",0.123762
+4,Urban fabric,"Beaches, dunes, sands",0.0
+4,Urban fabric,Inland wetlands,0.0
+4,Urban fabric,Coastal wetlands,0.0
+4,Urban fabric,Inland waters,0.024752
+4,Urban fabric,Marine waters,0.0
+4,Industrial or commercial units,Urban fabric,0.673913
+4,Industrial or commercial units,Industrial or commercial units,0.391304
+4,Industrial or commercial units,Arable land,0.673913
+4,Industrial or commercial units,Permanent crops,0.086957
+4,Industrial or commercial units,Pastures,0.173913
+4,Industrial or commercial units,Complex cultivation patterns,0.326087
+4,Industrial or commercial units,Land principally occupied by agriculture,0.0
+4,Industrial or commercial units,Agro-forestry areas,0.086957
+4,Industrial or commercial units,Broad-leaved forest,0.021739
+4,Industrial or commercial units,Coniferous forest,0.086957
+4,Industrial or commercial units,Mixed forest,0.108696
+4,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+4,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Industrial or commercial units,"Transitional woodland, shrub",0.043478
+4,Industrial or commercial units,"Beaches, dunes, sands",0.0
+4,Industrial or commercial units,Inland wetlands,0.0
+4,Industrial or commercial units,Coastal wetlands,0.0
+4,Industrial or commercial units,Inland waters,0.0
+4,Industrial or commercial units,Marine waters,0.0
+4,Arable land,Urban fabric,0.204082
+4,Arable land,Industrial or commercial units,0.015699
+4,Arable land,Arable land,0.704867
+4,Arable land,Permanent crops,0.032967
+4,Arable land,Pastures,0.207221
+4,Arable land,Complex cultivation patterns,0.155416
+4,Arable land,Land principally occupied by agriculture,0.0
+4,Arable land,Agro-forestry areas,0.094192
+4,Arable land,Broad-leaved forest,0.155416
+4,Arable land,Coniferous forest,0.271586
+4,Arable land,Mixed forest,0.298273
+4,Arable land,Natural grassland and sparsely vegetated areas,0.0
+4,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Arable land,"Transitional woodland, shrub",0.193093
+4,Arable land,"Beaches, dunes, sands",0.0
+4,Arable land,Inland wetlands,0.0
+4,Arable land,Coastal wetlands,0.0
+4,Arable land,Inland waters,0.020408
+4,Arable land,Marine waters,0.00157
+4,Permanent crops,Urban fabric,0.283186
+4,Permanent crops,Industrial or commercial units,0.035398
+4,Permanent crops,Arable land,0.469027
+4,Permanent crops,Permanent crops,0.19469
+4,Permanent crops,Pastures,0.044248
+4,Permanent crops,Complex cultivation patterns,0.283186
+4,Permanent crops,Land principally occupied by agriculture,0.0
+4,Permanent crops,Agro-forestry areas,0.19469
+4,Permanent crops,Broad-leaved forest,0.168142
+4,Permanent crops,Coniferous forest,0.079646
+4,Permanent crops,Mixed forest,0.19469
+4,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+4,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Permanent crops,"Transitional woodland, shrub",0.300885
+4,Permanent crops,"Beaches, dunes, sands",0.0
+4,Permanent crops,Inland wetlands,0.0
+4,Permanent crops,Coastal wetlands,0.0
+4,Permanent crops,Inland waters,0.0
+4,Permanent crops,Marine waters,0.0
+4,Pastures,Urban fabric,0.178218
+4,Pastures,Industrial or commercial units,0.006601
+4,Pastures,Arable land,0.458746
+4,Pastures,Permanent crops,0.019802
+4,Pastures,Pastures,0.577558
+4,Pastures,Complex cultivation patterns,0.092409
+4,Pastures,Land principally occupied by agriculture,0.0
+4,Pastures,Agro-forestry areas,0.072607
+4,Pastures,Broad-leaved forest,0.128713
+4,Pastures,Coniferous forest,0.277228
+4,Pastures,Mixed forest,0.280528
+4,Pastures,Natural grassland and sparsely vegetated areas,0.013201
+4,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Pastures,"Transitional woodland, shrub",0.20462
+4,Pastures,"Beaches, dunes, sands",0.0
+4,Pastures,Inland wetlands,0.0
+4,Pastures,Coastal wetlands,0.0
+4,Pastures,Inland waters,0.009901
+4,Pastures,Marine waters,0.0033
+4,Complex cultivation patterns,Urban fabric,0.286184
+4,Complex cultivation patterns,Industrial or commercial units,0.006579
+4,Complex cultivation patterns,Arable land,0.493421
+4,Complex cultivation patterns,Permanent crops,0.039474
+4,Complex cultivation patterns,Pastures,0.197368
+4,Complex cultivation patterns,Complex cultivation patterns,0.332237
+4,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+4,Complex cultivation patterns,Agro-forestry areas,0.026316
+4,Complex cultivation patterns,Broad-leaved forest,0.332237
+4,Complex cultivation patterns,Coniferous forest,0.243421
+4,Complex cultivation patterns,Mixed forest,0.322368
+4,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.003289
+4,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Complex cultivation patterns,"Transitional woodland, shrub",0.292763
+4,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+4,Complex cultivation patterns,Inland wetlands,0.0
+4,Complex cultivation patterns,Coastal wetlands,0.0
+4,Complex cultivation patterns,Inland waters,0.003289
+4,Complex cultivation patterns,Marine waters,0.0
+4,Land principally occupied by agriculture,Urban fabric,0.0
+4,Land principally occupied by agriculture,Industrial or commercial units,0.0
+4,Land principally occupied by agriculture,Arable land,0.0
+4,Land principally occupied by agriculture,Permanent crops,0.0
+4,Land principally occupied by agriculture,Pastures,0.0
+4,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+4,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+4,Land principally occupied by agriculture,Agro-forestry areas,0.0
+4,Land principally occupied by agriculture,Broad-leaved forest,0.0
+4,Land principally occupied by agriculture,Coniferous forest,0.0
+4,Land principally occupied by agriculture,Mixed forest,0.0
+4,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+4,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+4,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+4,Land principally occupied by agriculture,Inland wetlands,0.0
+4,Land principally occupied by agriculture,Coastal wetlands,0.0
+4,Land principally occupied by agriculture,Inland waters,0.0
+4,Land principally occupied by agriculture,Marine waters,0.0
+4,Agro-forestry areas,Urban fabric,0.054945
+4,Agro-forestry areas,Industrial or commercial units,0.010989
+4,Agro-forestry areas,Arable land,0.56044
+4,Agro-forestry areas,Permanent crops,0.120879
+4,Agro-forestry areas,Pastures,0.10989
+4,Agro-forestry areas,Complex cultivation patterns,0.032967
+4,Agro-forestry areas,Land principally occupied by agriculture,0.0
+4,Agro-forestry areas,Agro-forestry areas,0.725275
+4,Agro-forestry areas,Broad-leaved forest,0.274725
+4,Agro-forestry areas,Coniferous forest,0.010989
+4,Agro-forestry areas,Mixed forest,0.043956
+4,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+4,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Agro-forestry areas,"Transitional woodland, shrub",0.296703
+4,Agro-forestry areas,"Beaches, dunes, sands",0.0
+4,Agro-forestry areas,Inland wetlands,0.0
+4,Agro-forestry areas,Coastal wetlands,0.0
+4,Agro-forestry areas,Inland waters,0.0
+4,Agro-forestry areas,Marine waters,0.0
+4,Broad-leaved forest,Urban fabric,0.124434
+4,Broad-leaved forest,Industrial or commercial units,0.00905
+4,Broad-leaved forest,Arable land,0.31448
+4,Broad-leaved forest,Permanent crops,0.00905
+4,Broad-leaved forest,Pastures,0.11086
+4,Broad-leaved forest,Complex cultivation patterns,0.149321
+4,Broad-leaved forest,Land principally occupied by agriculture,0.0
+4,Broad-leaved forest,Agro-forestry areas,0.10181
+4,Broad-leaved forest,Broad-leaved forest,0.452489
+4,Broad-leaved forest,Coniferous forest,0.300905
+4,Broad-leaved forest,Mixed forest,0.30543
+4,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.0181
+4,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Broad-leaved forest,"Transitional woodland, shrub",0.5
+4,Broad-leaved forest,"Beaches, dunes, sands",0.0
+4,Broad-leaved forest,Inland wetlands,0.0
+4,Broad-leaved forest,Coastal wetlands,0.0
+4,Broad-leaved forest,Inland waters,0.024887
+4,Broad-leaved forest,Marine waters,0.00905
+4,Coniferous forest,Urban fabric,0.057377
+4,Coniferous forest,Industrial or commercial units,0.004098
+4,Coniferous forest,Arable land,0.215164
+4,Coniferous forest,Permanent crops,0.004098
+4,Coniferous forest,Pastures,0.088115
+4,Coniferous forest,Complex cultivation patterns,0.034836
+4,Coniferous forest,Land principally occupied by agriculture,0.0
+4,Coniferous forest,Agro-forestry areas,0.02459
+4,Coniferous forest,Broad-leaved forest,0.102459
+4,Coniferous forest,Coniferous forest,0.809426
+4,Coniferous forest,Mixed forest,0.784836
+4,Coniferous forest,Natural grassland and sparsely vegetated areas,0.002049
+4,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Coniferous forest,"Transitional woodland, shrub",0.596311
+4,Coniferous forest,"Beaches, dunes, sands",0.0
+4,Coniferous forest,Inland wetlands,0.0
+4,Coniferous forest,Coastal wetlands,0.0
+4,Coniferous forest,Inland waters,0.14959
+4,Coniferous forest,Marine waters,0.006148
+4,Mixed forest,Urban fabric,0.081188
+4,Mixed forest,Industrial or commercial units,0.013861
+4,Mixed forest,Arable land,0.225743
+4,Mixed forest,Permanent crops,0.0
+4,Mixed forest,Pastures,0.089109
+4,Mixed forest,Complex cultivation patterns,0.059406
+4,Mixed forest,Land principally occupied by agriculture,0.0
+4,Mixed forest,Agro-forestry areas,0.013861
+4,Mixed forest,Broad-leaved forest,0.144554
+4,Mixed forest,Coniferous forest,0.786139
+4,Mixed forest,Mixed forest,0.794059
+4,Mixed forest,Natural grassland and sparsely vegetated areas,0.00396
+4,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Mixed forest,"Transitional woodland, shrub",0.570297
+4,Mixed forest,"Beaches, dunes, sands",0.0
+4,Mixed forest,Inland wetlands,0.0
+4,Mixed forest,Coastal wetlands,0.0
+4,Mixed forest,Inland waters,0.160396
+4,Mixed forest,Marine waters,0.009901
+4,Natural grassland and sparsely vegetated areas,Urban fabric,0.0
+4,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+4,Natural grassland and sparsely vegetated areas,Arable land,0.078947
+4,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+4,Natural grassland and sparsely vegetated areas,Pastures,0.026316
+4,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.052632
+4,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+4,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+4,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.763158
+4,Natural grassland and sparsely vegetated areas,Coniferous forest,0.131579
+4,Natural grassland and sparsely vegetated areas,Mixed forest,0.184211
+4,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.184211
+4,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.842105
+4,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+4,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+4,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+4,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+4,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+4,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.152174
+4,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+4,"Moors, heathland and sclerophyllous vegetation",Arable land,0.065217
+4,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.021739
+4,"Moors, heathland and sclerophyllous vegetation",Pastures,0.043478
+4,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.065217
+4,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+4,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.108696
+4,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.434783
+4,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.326087
+4,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.391304
+4,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+4,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.0
+4,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.782609
+4,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+4,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+4,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+4,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+4,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+4,"Transitional woodland, shrub",Urban fabric,0.041152
+4,"Transitional woodland, shrub",Industrial or commercial units,0.004115
+4,"Transitional woodland, shrub",Arable land,0.226337
+4,"Transitional woodland, shrub",Permanent crops,0.018519
+4,"Transitional woodland, shrub",Pastures,0.059671
+4,"Transitional woodland, shrub",Complex cultivation patterns,0.061728
+4,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+4,"Transitional woodland, shrub",Agro-forestry areas,0.084362
+4,"Transitional woodland, shrub",Broad-leaved forest,0.298354
+4,"Transitional woodland, shrub",Coniferous forest,0.545267
+4,"Transitional woodland, shrub",Mixed forest,0.528807
+4,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.014403
+4,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.0
+4,"Transitional woodland, shrub","Transitional woodland, shrub",0.668724
+4,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+4,"Transitional woodland, shrub",Inland wetlands,0.0
+4,"Transitional woodland, shrub",Coastal wetlands,0.0
+4,"Transitional woodland, shrub",Inland waters,0.063786
+4,"Transitional woodland, shrub",Marine waters,0.006173
+4,"Beaches, dunes, sands",Urban fabric,0.166667
+4,"Beaches, dunes, sands",Industrial or commercial units,0.0
+4,"Beaches, dunes, sands",Arable land,0.0
+4,"Beaches, dunes, sands",Permanent crops,0.0
+4,"Beaches, dunes, sands",Pastures,0.5
+4,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+4,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+4,"Beaches, dunes, sands",Agro-forestry areas,0.0
+4,"Beaches, dunes, sands",Broad-leaved forest,0.0
+4,"Beaches, dunes, sands",Coniferous forest,0.166667
+4,"Beaches, dunes, sands",Mixed forest,0.166667
+4,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+4,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+4,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+4,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+4,"Beaches, dunes, sands",Inland wetlands,0.0
+4,"Beaches, dunes, sands",Coastal wetlands,0.0
+4,"Beaches, dunes, sands",Inland waters,0.0
+4,"Beaches, dunes, sands",Marine waters,0.5
+4,Inland wetlands,Urban fabric,0.047619
+4,Inland wetlands,Industrial or commercial units,0.0
+4,Inland wetlands,Arable land,0.206349
+4,Inland wetlands,Permanent crops,0.0
+4,Inland wetlands,Pastures,0.190476
+4,Inland wetlands,Complex cultivation patterns,0.015873
+4,Inland wetlands,Land principally occupied by agriculture,0.0
+4,Inland wetlands,Agro-forestry areas,0.015873
+4,Inland wetlands,Broad-leaved forest,0.079365
+4,Inland wetlands,Coniferous forest,0.603175
+4,Inland wetlands,Mixed forest,0.47619
+4,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+4,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Inland wetlands,"Transitional woodland, shrub",0.507937
+4,Inland wetlands,"Beaches, dunes, sands",0.0
+4,Inland wetlands,Inland wetlands,0.0
+4,Inland wetlands,Coastal wetlands,0.0
+4,Inland wetlands,Inland waters,0.111111
+4,Inland wetlands,Marine waters,0.031746
+4,Coastal wetlands,Urban fabric,0.3
+4,Coastal wetlands,Industrial or commercial units,0.1
+4,Coastal wetlands,Arable land,0.6
+4,Coastal wetlands,Permanent crops,0.0
+4,Coastal wetlands,Pastures,0.1
+4,Coastal wetlands,Complex cultivation patterns,0.1
+4,Coastal wetlands,Land principally occupied by agriculture,0.0
+4,Coastal wetlands,Agro-forestry areas,0.3
+4,Coastal wetlands,Broad-leaved forest,0.1
+4,Coastal wetlands,Coniferous forest,0.1
+4,Coastal wetlands,Mixed forest,0.1
+4,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+4,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Coastal wetlands,"Transitional woodland, shrub",0.2
+4,Coastal wetlands,"Beaches, dunes, sands",0.0
+4,Coastal wetlands,Inland wetlands,0.0
+4,Coastal wetlands,Coastal wetlands,0.0
+4,Coastal wetlands,Inland waters,0.0
+4,Coastal wetlands,Marine waters,0.1
+4,Inland waters,Urban fabric,0.065934
+4,Inland waters,Industrial or commercial units,0.005495
+4,Inland waters,Arable land,0.192308
+4,Inland waters,Permanent crops,0.005495
+4,Inland waters,Pastures,0.027473
+4,Inland waters,Complex cultivation patterns,0.027473
+4,Inland waters,Land principally occupied by agriculture,0.0
+4,Inland waters,Agro-forestry areas,0.005495
+4,Inland waters,Broad-leaved forest,0.065934
+4,Inland waters,Coniferous forest,0.824176
+4,Inland waters,Mixed forest,0.78022
+4,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+4,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Inland waters,"Transitional woodland, shrub",0.335165
+4,Inland waters,"Beaches, dunes, sands",0.0
+4,Inland waters,Inland wetlands,0.0
+4,Inland waters,Coastal wetlands,0.0
+4,Inland waters,Inland waters,0.538462
+4,Inland waters,Marine waters,0.032967
+4,Marine waters,Urban fabric,0.02924
+4,Marine waters,Industrial or commercial units,0.011696
+4,Marine waters,Arable land,0.023392
+4,Marine waters,Permanent crops,0.0
+4,Marine waters,Pastures,0.02924
+4,Marine waters,Complex cultivation patterns,0.0
+4,Marine waters,Land principally occupied by agriculture,0.0
+4,Marine waters,Agro-forestry areas,0.011696
+4,Marine waters,Broad-leaved forest,0.02924
+4,Marine waters,Coniferous forest,0.052632
+4,Marine waters,Mixed forest,0.064327
+4,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+4,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+4,Marine waters,"Transitional woodland, shrub",0.035088
+4,Marine waters,"Beaches, dunes, sands",0.0
+4,Marine waters,Inland wetlands,0.0
+4,Marine waters,Coastal wetlands,0.0
+4,Marine waters,Inland waters,0.017544
+4,Marine waters,Marine waters,0.853801
+5,Urban fabric,Urban fabric,0.648515
+5,Urban fabric,Industrial or commercial units,0.10396
+5,Urban fabric,Arable land,0.678218
+5,Urban fabric,Permanent crops,0.059406
+5,Urban fabric,Pastures,0.133663
+5,Urban fabric,Complex cultivation patterns,0.643564
+5,Urban fabric,Land principally occupied by agriculture,0.0
+5,Urban fabric,Agro-forestry areas,0.00495
+5,Urban fabric,Broad-leaved forest,0.207921
+5,Urban fabric,Coniferous forest,0.054455
+5,Urban fabric,Mixed forest,0.222772
+5,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+5,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Urban fabric,"Transitional woodland, shrub",0.019802
+5,Urban fabric,"Beaches, dunes, sands",0.0
+5,Urban fabric,Inland wetlands,0.0
+5,Urban fabric,Coastal wetlands,0.0
+5,Urban fabric,Inland waters,0.044554
+5,Urban fabric,Marine waters,0.00495
+5,Industrial or commercial units,Urban fabric,0.652174
+5,Industrial or commercial units,Industrial or commercial units,0.434783
+5,Industrial or commercial units,Arable land,0.695652
+5,Industrial or commercial units,Permanent crops,0.108696
+5,Industrial or commercial units,Pastures,0.130435
+5,Industrial or commercial units,Complex cultivation patterns,0.434783
+5,Industrial or commercial units,Land principally occupied by agriculture,0.0
+5,Industrial or commercial units,Agro-forestry areas,0.086957
+5,Industrial or commercial units,Broad-leaved forest,0.086957
+5,Industrial or commercial units,Coniferous forest,0.021739
+5,Industrial or commercial units,Mixed forest,0.108696
+5,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+5,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Industrial or commercial units,"Transitional woodland, shrub",0.021739
+5,Industrial or commercial units,"Beaches, dunes, sands",0.0
+5,Industrial or commercial units,Inland wetlands,0.0
+5,Industrial or commercial units,Coastal wetlands,0.0
+5,Industrial or commercial units,Inland waters,0.021739
+5,Industrial or commercial units,Marine waters,0.0
+5,Arable land,Urban fabric,0.207221
+5,Arable land,Industrial or commercial units,0.021978
+5,Arable land,Arable land,0.802198
+5,Arable land,Permanent crops,0.056515
+5,Arable land,Pastures,0.180534
+5,Arable land,Complex cultivation patterns,0.354788
+5,Arable land,Land principally occupied by agriculture,0.0
+5,Arable land,Agro-forestry areas,0.10832
+5,Arable land,Broad-leaved forest,0.213501
+5,Arable land,Coniferous forest,0.147567
+5,Arable land,Mixed forest,0.313972
+5,Arable land,Natural grassland and sparsely vegetated areas,0.0
+5,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Arable land,"Transitional woodland, shrub",0.062794
+5,Arable land,"Beaches, dunes, sands",0.0
+5,Arable land,Inland wetlands,0.00314
+5,Arable land,Coastal wetlands,0.0
+5,Arable land,Inland waters,0.031397
+5,Arable land,Marine waters,0.00157
+5,Permanent crops,Urban fabric,0.230088
+5,Permanent crops,Industrial or commercial units,0.053097
+5,Permanent crops,Arable land,0.566372
+5,Permanent crops,Permanent crops,0.345133
+5,Permanent crops,Pastures,0.053097
+5,Permanent crops,Complex cultivation patterns,0.486726
+5,Permanent crops,Land principally occupied by agriculture,0.0
+5,Permanent crops,Agro-forestry areas,0.221239
+5,Permanent crops,Broad-leaved forest,0.327434
+5,Permanent crops,Coniferous forest,0.017699
+5,Permanent crops,Mixed forest,0.176991
+5,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+5,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Permanent crops,"Transitional woodland, shrub",0.132743
+5,Permanent crops,"Beaches, dunes, sands",0.0
+5,Permanent crops,Inland wetlands,0.0
+5,Permanent crops,Coastal wetlands,0.0
+5,Permanent crops,Inland waters,0.0
+5,Permanent crops,Marine waters,0.0
+5,Pastures,Urban fabric,0.19802
+5,Pastures,Industrial or commercial units,0.006601
+5,Pastures,Arable land,0.60066
+5,Pastures,Permanent crops,0.036304
+5,Pastures,Pastures,0.528053
+5,Pastures,Complex cultivation patterns,0.313531
+5,Pastures,Land principally occupied by agriculture,0.0
+5,Pastures,Agro-forestry areas,0.075908
+5,Pastures,Broad-leaved forest,0.178218
+5,Pastures,Coniferous forest,0.118812
+5,Pastures,Mixed forest,0.310231
+5,Pastures,Natural grassland and sparsely vegetated areas,0.006601
+5,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Pastures,"Transitional woodland, shrub",0.059406
+5,Pastures,"Beaches, dunes, sands",0.0
+5,Pastures,Inland wetlands,0.006601
+5,Pastures,Coastal wetlands,0.0
+5,Pastures,Inland waters,0.023102
+5,Pastures,Marine waters,0.006601
+5,Complex cultivation patterns,Urban fabric,0.269737
+5,Complex cultivation patterns,Industrial or commercial units,0.009868
+5,Complex cultivation patterns,Arable land,0.598684
+5,Complex cultivation patterns,Permanent crops,0.078947
+5,Complex cultivation patterns,Pastures,0.161184
+5,Complex cultivation patterns,Complex cultivation patterns,0.625
+5,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+5,Complex cultivation patterns,Agro-forestry areas,0.036184
+5,Complex cultivation patterns,Broad-leaved forest,0.381579
+5,Complex cultivation patterns,Coniferous forest,0.092105
+5,Complex cultivation patterns,Mixed forest,0.325658
+5,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.003289
+5,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Complex cultivation patterns,"Transitional woodland, shrub",0.085526
+5,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+5,Complex cultivation patterns,Inland wetlands,0.0
+5,Complex cultivation patterns,Coastal wetlands,0.0
+5,Complex cultivation patterns,Inland waters,0.013158
+5,Complex cultivation patterns,Marine waters,0.0
+5,Land principally occupied by agriculture,Urban fabric,0.0
+5,Land principally occupied by agriculture,Industrial or commercial units,0.0
+5,Land principally occupied by agriculture,Arable land,0.0
+5,Land principally occupied by agriculture,Permanent crops,0.0
+5,Land principally occupied by agriculture,Pastures,0.0
+5,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+5,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+5,Land principally occupied by agriculture,Agro-forestry areas,0.0
+5,Land principally occupied by agriculture,Broad-leaved forest,0.0
+5,Land principally occupied by agriculture,Coniferous forest,0.0
+5,Land principally occupied by agriculture,Mixed forest,0.0
+5,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+5,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+5,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+5,Land principally occupied by agriculture,Inland wetlands,0.0
+5,Land principally occupied by agriculture,Coastal wetlands,0.0
+5,Land principally occupied by agriculture,Inland waters,0.0
+5,Land principally occupied by agriculture,Marine waters,0.0
+5,Agro-forestry areas,Urban fabric,0.032967
+5,Agro-forestry areas,Industrial or commercial units,0.021978
+5,Agro-forestry areas,Arable land,0.681319
+5,Agro-forestry areas,Permanent crops,0.153846
+5,Agro-forestry areas,Pastures,0.131868
+5,Agro-forestry areas,Complex cultivation patterns,0.065934
+5,Agro-forestry areas,Land principally occupied by agriculture,0.0
+5,Agro-forestry areas,Agro-forestry areas,0.802198
+5,Agro-forestry areas,Broad-leaved forest,0.505495
+5,Agro-forestry areas,Coniferous forest,0.0
+5,Agro-forestry areas,Mixed forest,0.054945
+5,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+5,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Agro-forestry areas,"Transitional woodland, shrub",0.131868
+5,Agro-forestry areas,"Beaches, dunes, sands",0.0
+5,Agro-forestry areas,Inland wetlands,0.0
+5,Agro-forestry areas,Coastal wetlands,0.0
+5,Agro-forestry areas,Inland waters,0.0
+5,Agro-forestry areas,Marine waters,0.0
+5,Broad-leaved forest,Urban fabric,0.124434
+5,Broad-leaved forest,Industrial or commercial units,0.011312
+5,Broad-leaved forest,Arable land,0.404977
+5,Broad-leaved forest,Permanent crops,0.024887
+5,Broad-leaved forest,Pastures,0.108597
+5,Broad-leaved forest,Complex cultivation patterns,0.391403
+5,Broad-leaved forest,Land principally occupied by agriculture,0.0
+5,Broad-leaved forest,Agro-forestry areas,0.122172
+5,Broad-leaved forest,Broad-leaved forest,0.531674
+5,Broad-leaved forest,Coniferous forest,0.162896
+5,Broad-leaved forest,Mixed forest,0.330317
+5,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.00905
+5,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.002262
+5,Broad-leaved forest,"Transitional woodland, shrub",0.226244
+5,Broad-leaved forest,"Beaches, dunes, sands",0.0
+5,Broad-leaved forest,Inland wetlands,0.004525
+5,Broad-leaved forest,Coastal wetlands,0.0
+5,Broad-leaved forest,Inland waters,0.040724
+5,Broad-leaved forest,Marine waters,0.00905
+5,Coniferous forest,Urban fabric,0.055328
+5,Coniferous forest,Industrial or commercial units,0.004098
+5,Coniferous forest,Arable land,0.290984
+5,Coniferous forest,Permanent crops,0.010246
+5,Coniferous forest,Pastures,0.081967
+5,Coniferous forest,Complex cultivation patterns,0.135246
+5,Coniferous forest,Land principally occupied by agriculture,0.0
+5,Coniferous forest,Agro-forestry areas,0.02459
+5,Coniferous forest,Broad-leaved forest,0.106557
+5,Coniferous forest,Coniferous forest,0.69877
+5,Coniferous forest,Mixed forest,0.817623
+5,Coniferous forest,Natural grassland and sparsely vegetated areas,0.002049
+5,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Coniferous forest,"Transitional woodland, shrub",0.278689
+5,Coniferous forest,"Beaches, dunes, sands",0.0
+5,Coniferous forest,Inland wetlands,0.028689
+5,Coniferous forest,Coastal wetlands,0.0
+5,Coniferous forest,Inland waters,0.194672
+5,Coniferous forest,Marine waters,0.006148
+5,Mixed forest,Urban fabric,0.077228
+5,Mixed forest,Industrial or commercial units,0.015842
+5,Mixed forest,Arable land,0.320792
+5,Mixed forest,Permanent crops,0.005941
+5,Mixed forest,Pastures,0.063366
+5,Mixed forest,Complex cultivation patterns,0.186139
+5,Mixed forest,Land principally occupied by agriculture,0.0
+5,Mixed forest,Agro-forestry areas,0.015842
+5,Mixed forest,Broad-leaved forest,0.132673
+5,Mixed forest,Coniferous forest,0.651485
+5,Mixed forest,Mixed forest,0.839604
+5,Mixed forest,Natural grassland and sparsely vegetated areas,0.0
+5,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Mixed forest,"Transitional woodland, shrub",0.233663
+5,Mixed forest,"Beaches, dunes, sands",0.0
+5,Mixed forest,Inland wetlands,0.013861
+5,Mixed forest,Coastal wetlands,0.0
+5,Mixed forest,Inland waters,0.209901
+5,Mixed forest,Marine waters,0.009901
+5,Natural grassland and sparsely vegetated areas,Urban fabric,0.052632
+5,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+5,Natural grassland and sparsely vegetated areas,Arable land,0.105263
+5,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+5,Natural grassland and sparsely vegetated areas,Pastures,0.105263
+5,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.315789
+5,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+5,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+5,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.763158
+5,Natural grassland and sparsely vegetated areas,Coniferous forest,0.105263
+5,Natural grassland and sparsely vegetated areas,Mixed forest,0.236842
+5,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.131579
+5,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.447368
+5,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+5,Natural grassland and sparsely vegetated areas,Inland wetlands,0.026316
+5,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+5,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+5,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+5,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.130435
+5,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+5,"Moors, heathland and sclerophyllous vegetation",Arable land,0.086957
+5,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.173913
+5,"Moors, heathland and sclerophyllous vegetation",Pastures,0.043478
+5,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.152174
+5,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+5,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.130435
+5,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.456522
+5,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.065217
+5,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.217391
+5,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+5,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.021739
+5,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.565217
+5,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+5,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.021739
+5,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+5,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+5,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+5,"Transitional woodland, shrub",Urban fabric,0.04321
+5,"Transitional woodland, shrub",Industrial or commercial units,0.004115
+5,"Transitional woodland, shrub",Arable land,0.3107
+5,"Transitional woodland, shrub",Permanent crops,0.047325
+5,"Transitional woodland, shrub",Pastures,0.061728
+5,"Transitional woodland, shrub",Complex cultivation patterns,0.199588
+5,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+5,"Transitional woodland, shrub",Agro-forestry areas,0.098765
+5,"Transitional woodland, shrub",Broad-leaved forest,0.341564
+5,"Transitional woodland, shrub",Coniferous forest,0.425926
+5,"Transitional woodland, shrub",Mixed forest,0.537037
+5,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.00823
+5,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.002058
+5,"Transitional woodland, shrub","Transitional woodland, shrub",0.364198
+5,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+5,"Transitional woodland, shrub",Inland wetlands,0.012346
+5,"Transitional woodland, shrub",Coastal wetlands,0.0
+5,"Transitional woodland, shrub",Inland waters,0.090535
+5,"Transitional woodland, shrub",Marine waters,0.006173
+5,"Beaches, dunes, sands",Urban fabric,0.333333
+5,"Beaches, dunes, sands",Industrial or commercial units,0.0
+5,"Beaches, dunes, sands",Arable land,0.0
+5,"Beaches, dunes, sands",Permanent crops,0.0
+5,"Beaches, dunes, sands",Pastures,0.333333
+5,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+5,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+5,"Beaches, dunes, sands",Agro-forestry areas,0.0
+5,"Beaches, dunes, sands",Broad-leaved forest,0.0
+5,"Beaches, dunes, sands",Coniferous forest,0.0
+5,"Beaches, dunes, sands",Mixed forest,0.166667
+5,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+5,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+5,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+5,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+5,"Beaches, dunes, sands",Inland wetlands,0.0
+5,"Beaches, dunes, sands",Coastal wetlands,0.0
+5,"Beaches, dunes, sands",Inland waters,0.0
+5,"Beaches, dunes, sands",Marine waters,0.666667
+5,Inland wetlands,Urban fabric,0.063492
+5,Inland wetlands,Industrial or commercial units,0.0
+5,Inland wetlands,Arable land,0.253968
+5,Inland wetlands,Permanent crops,0.0
+5,Inland wetlands,Pastures,0.190476
+5,Inland wetlands,Complex cultivation patterns,0.095238
+5,Inland wetlands,Land principally occupied by agriculture,0.0
+5,Inland wetlands,Agro-forestry areas,0.015873
+5,Inland wetlands,Broad-leaved forest,0.079365
+5,Inland wetlands,Coniferous forest,0.539683
+5,Inland wetlands,Mixed forest,0.47619
+5,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+5,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Inland wetlands,"Transitional woodland, shrub",0.238095
+5,Inland wetlands,"Beaches, dunes, sands",0.0
+5,Inland wetlands,Inland wetlands,0.190476
+5,Inland wetlands,Coastal wetlands,0.0
+5,Inland wetlands,Inland waters,0.15873
+5,Inland wetlands,Marine waters,0.031746
+5,Coastal wetlands,Urban fabric,0.3
+5,Coastal wetlands,Industrial or commercial units,0.1
+5,Coastal wetlands,Arable land,0.6
+5,Coastal wetlands,Permanent crops,0.1
+5,Coastal wetlands,Pastures,0.0
+5,Coastal wetlands,Complex cultivation patterns,0.2
+5,Coastal wetlands,Land principally occupied by agriculture,0.0
+5,Coastal wetlands,Agro-forestry areas,0.3
+5,Coastal wetlands,Broad-leaved forest,0.2
+5,Coastal wetlands,Coniferous forest,0.1
+5,Coastal wetlands,Mixed forest,0.1
+5,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+5,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Coastal wetlands,"Transitional woodland, shrub",0.1
+5,Coastal wetlands,"Beaches, dunes, sands",0.0
+5,Coastal wetlands,Inland wetlands,0.0
+5,Coastal wetlands,Coastal wetlands,0.0
+5,Coastal wetlands,Inland waters,0.1
+5,Coastal wetlands,Marine waters,0.1
+5,Inland waters,Urban fabric,0.049451
+5,Inland waters,Industrial or commercial units,0.005495
+5,Inland waters,Arable land,0.225275
+5,Inland waters,Permanent crops,0.005495
+5,Inland waters,Pastures,0.016484
+5,Inland waters,Complex cultivation patterns,0.082418
+5,Inland waters,Land principally occupied by agriculture,0.0
+5,Inland waters,Agro-forestry areas,0.005495
+5,Inland waters,Broad-leaved forest,0.071429
+5,Inland waters,Coniferous forest,0.758242
+5,Inland waters,Mixed forest,0.818681
+5,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+5,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Inland waters,"Transitional woodland, shrub",0.082418
+5,Inland waters,"Beaches, dunes, sands",0.0
+5,Inland waters,Inland wetlands,0.021978
+5,Inland waters,Coastal wetlands,0.0
+5,Inland waters,Inland waters,0.626374
+5,Inland waters,Marine waters,0.027473
+5,Marine waters,Urban fabric,0.035088
+5,Marine waters,Industrial or commercial units,0.011696
+5,Marine waters,Arable land,0.02924
+5,Marine waters,Permanent crops,0.0
+5,Marine waters,Pastures,0.017544
+5,Marine waters,Complex cultivation patterns,0.005848
+5,Marine waters,Land principally occupied by agriculture,0.0
+5,Marine waters,Agro-forestry areas,0.011696
+5,Marine waters,Broad-leaved forest,0.023392
+5,Marine waters,Coniferous forest,0.052632
+5,Marine waters,Mixed forest,0.076023
+5,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+5,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+5,Marine waters,"Transitional woodland, shrub",0.0
+5,Marine waters,"Beaches, dunes, sands",0.0
+5,Marine waters,Inland wetlands,0.005848
+5,Marine waters,Coastal wetlands,0.0
+5,Marine waters,Inland waters,0.046784
+5,Marine waters,Marine waters,0.865497
+6,Urban fabric,Urban fabric,0.638614
+6,Urban fabric,Industrial or commercial units,0.108911
+6,Urban fabric,Arable land,0.658416
+6,Urban fabric,Permanent crops,0.084158
+6,Urban fabric,Pastures,0.242574
+6,Urban fabric,Complex cultivation patterns,0.534653
+6,Urban fabric,Land principally occupied by agriculture,0.0
+6,Urban fabric,Agro-forestry areas,0.009901
+6,Urban fabric,Broad-leaved forest,0.153465
+6,Urban fabric,Coniferous forest,0.034653
+6,Urban fabric,Mixed forest,0.133663
+6,Urban fabric,Natural grassland and sparsely vegetated areas,0.0
+6,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Urban fabric,"Transitional woodland, shrub",0.024752
+6,Urban fabric,"Beaches, dunes, sands",0.0
+6,Urban fabric,Inland wetlands,0.0
+6,Urban fabric,Coastal wetlands,0.0
+6,Urban fabric,Inland waters,0.029703
+6,Urban fabric,Marine waters,0.00495
+6,Industrial or commercial units,Urban fabric,0.630435
+6,Industrial or commercial units,Industrial or commercial units,0.434783
+6,Industrial or commercial units,Arable land,0.695652
+6,Industrial or commercial units,Permanent crops,0.130435
+6,Industrial or commercial units,Pastures,0.26087
+6,Industrial or commercial units,Complex cultivation patterns,0.326087
+6,Industrial or commercial units,Land principally occupied by agriculture,0.0
+6,Industrial or commercial units,Agro-forestry areas,0.086957
+6,Industrial or commercial units,Broad-leaved forest,0.065217
+6,Industrial or commercial units,Coniferous forest,0.021739
+6,Industrial or commercial units,Mixed forest,0.043478
+6,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+6,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Industrial or commercial units,"Transitional woodland, shrub",0.021739
+6,Industrial or commercial units,"Beaches, dunes, sands",0.0
+6,Industrial or commercial units,Inland wetlands,0.0
+6,Industrial or commercial units,Coastal wetlands,0.0
+6,Industrial or commercial units,Inland waters,0.021739
+6,Industrial or commercial units,Marine waters,0.0
+6,Arable land,Urban fabric,0.197802
+6,Arable land,Industrial or commercial units,0.025118
+6,Arable land,Arable land,0.761381
+6,Arable land,Permanent crops,0.084772
+6,Arable land,Pastures,0.287284
+6,Arable land,Complex cultivation patterns,0.285714
+6,Arable land,Land principally occupied by agriculture,0.0
+6,Arable land,Agro-forestry areas,0.10989
+6,Arable land,Broad-leaved forest,0.174254
+6,Arable land,Coniferous forest,0.122449
+6,Arable land,Mixed forest,0.233909
+6,Arable land,Natural grassland and sparsely vegetated areas,0.0
+6,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Arable land,"Transitional woodland, shrub",0.078493
+6,Arable land,"Beaches, dunes, sands",0.0
+6,Arable land,Inland wetlands,0.00471
+6,Arable land,Coastal wetlands,0.0
+6,Arable land,Inland waters,0.025118
+6,Arable land,Marine waters,0.00157
+6,Permanent crops,Urban fabric,0.238938
+6,Permanent crops,Industrial or commercial units,0.053097
+6,Permanent crops,Arable land,0.522124
+6,Permanent crops,Permanent crops,0.433628
+6,Permanent crops,Pastures,0.132743
+6,Permanent crops,Complex cultivation patterns,0.415929
+6,Permanent crops,Land principally occupied by agriculture,0.0
+6,Permanent crops,Agro-forestry areas,0.256637
+6,Permanent crops,Broad-leaved forest,0.176991
+6,Permanent crops,Coniferous forest,0.0
+6,Permanent crops,Mixed forest,0.035398
+6,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+6,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Permanent crops,"Transitional woodland, shrub",0.141593
+6,Permanent crops,"Beaches, dunes, sands",0.0
+6,Permanent crops,Inland wetlands,0.0
+6,Permanent crops,Coastal wetlands,0.0
+6,Permanent crops,Inland waters,0.0
+6,Permanent crops,Marine waters,0.0
+6,Pastures,Urban fabric,0.161716
+6,Pastures,Industrial or commercial units,0.009901
+6,Pastures,Arable land,0.524752
+6,Pastures,Permanent crops,0.039604
+6,Pastures,Pastures,0.676568
+6,Pastures,Complex cultivation patterns,0.217822
+6,Pastures,Land principally occupied by agriculture,0.0
+6,Pastures,Agro-forestry areas,0.079208
+6,Pastures,Broad-leaved forest,0.158416
+6,Pastures,Coniferous forest,0.085809
+6,Pastures,Mixed forest,0.207921
+6,Pastures,Natural grassland and sparsely vegetated areas,0.013201
+6,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Pastures,"Transitional woodland, shrub",0.079208
+6,Pastures,"Beaches, dunes, sands",0.0
+6,Pastures,Inland wetlands,0.0033
+6,Pastures,Coastal wetlands,0.0
+6,Pastures,Inland waters,0.009901
+6,Pastures,Marine waters,0.0033
+6,Complex cultivation patterns,Urban fabric,0.253289
+6,Complex cultivation patterns,Industrial or commercial units,0.009868
+6,Complex cultivation patterns,Arable land,0.565789
+6,Complex cultivation patterns,Permanent crops,0.118421
+6,Complex cultivation patterns,Pastures,0.276316
+6,Complex cultivation patterns,Complex cultivation patterns,0.5625
+6,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+6,Complex cultivation patterns,Agro-forestry areas,0.039474
+6,Complex cultivation patterns,Broad-leaved forest,0.328947
+6,Complex cultivation patterns,Coniferous forest,0.069079
+6,Complex cultivation patterns,Mixed forest,0.210526
+6,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.006579
+6,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.003289
+6,Complex cultivation patterns,"Transitional woodland, shrub",0.105263
+6,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+6,Complex cultivation patterns,Inland wetlands,0.0
+6,Complex cultivation patterns,Coastal wetlands,0.0
+6,Complex cultivation patterns,Inland waters,0.003289
+6,Complex cultivation patterns,Marine waters,0.0
+6,Land principally occupied by agriculture,Urban fabric,0.0
+6,Land principally occupied by agriculture,Industrial or commercial units,0.0
+6,Land principally occupied by agriculture,Arable land,0.0
+6,Land principally occupied by agriculture,Permanent crops,0.0
+6,Land principally occupied by agriculture,Pastures,0.0
+6,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+6,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+6,Land principally occupied by agriculture,Agro-forestry areas,0.0
+6,Land principally occupied by agriculture,Broad-leaved forest,0.0
+6,Land principally occupied by agriculture,Coniferous forest,0.0
+6,Land principally occupied by agriculture,Mixed forest,0.0
+6,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+6,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+6,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+6,Land principally occupied by agriculture,Inland wetlands,0.0
+6,Land principally occupied by agriculture,Coastal wetlands,0.0
+6,Land principally occupied by agriculture,Inland waters,0.0
+6,Land principally occupied by agriculture,Marine waters,0.0
+6,Agro-forestry areas,Urban fabric,0.021978
+6,Agro-forestry areas,Industrial or commercial units,0.021978
+6,Agro-forestry areas,Arable land,0.659341
+6,Agro-forestry areas,Permanent crops,0.164835
+6,Agro-forestry areas,Pastures,0.318681
+6,Agro-forestry areas,Complex cultivation patterns,0.043956
+6,Agro-forestry areas,Land principally occupied by agriculture,0.0
+6,Agro-forestry areas,Agro-forestry areas,0.824176
+6,Agro-forestry areas,Broad-leaved forest,0.197802
+6,Agro-forestry areas,Coniferous forest,0.0
+6,Agro-forestry areas,Mixed forest,0.021978
+6,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+6,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Agro-forestry areas,"Transitional woodland, shrub",0.153846
+6,Agro-forestry areas,"Beaches, dunes, sands",0.0
+6,Agro-forestry areas,Inland wetlands,0.0
+6,Agro-forestry areas,Coastal wetlands,0.0
+6,Agro-forestry areas,Inland waters,0.0
+6,Agro-forestry areas,Marine waters,0.0
+6,Broad-leaved forest,Urban fabric,0.117647
+6,Broad-leaved forest,Industrial or commercial units,0.011312
+6,Broad-leaved forest,Arable land,0.371041
+6,Broad-leaved forest,Permanent crops,0.054299
+6,Broad-leaved forest,Pastures,0.190045
+6,Broad-leaved forest,Complex cultivation patterns,0.346154
+6,Broad-leaved forest,Land principally occupied by agriculture,0.0
+6,Broad-leaved forest,Agro-forestry areas,0.128959
+6,Broad-leaved forest,Broad-leaved forest,0.461538
+6,Broad-leaved forest,Coniferous forest,0.128959
+6,Broad-leaved forest,Mixed forest,0.210407
+6,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.027149
+6,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.002262
+6,Broad-leaved forest,"Transitional woodland, shrub",0.257919
+6,Broad-leaved forest,"Beaches, dunes, sands",0.0
+6,Broad-leaved forest,Inland wetlands,0.004525
+6,Broad-leaved forest,Coastal wetlands,0.0
+6,Broad-leaved forest,Inland waters,0.031674
+6,Broad-leaved forest,Marine waters,0.00905
+6,Coniferous forest,Urban fabric,0.055328
+6,Coniferous forest,Industrial or commercial units,0.006148
+6,Coniferous forest,Arable land,0.239754
+6,Coniferous forest,Permanent crops,0.012295
+6,Coniferous forest,Pastures,0.129098
+6,Coniferous forest,Complex cultivation patterns,0.102459
+6,Coniferous forest,Land principally occupied by agriculture,0.0
+6,Coniferous forest,Agro-forestry areas,0.026639
+6,Coniferous forest,Broad-leaved forest,0.129098
+6,Coniferous forest,Coniferous forest,0.618852
+6,Coniferous forest,Mixed forest,0.680328
+6,Coniferous forest,Natural grassland and sparsely vegetated areas,0.004098
+6,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.002049
+6,Coniferous forest,"Transitional woodland, shrub",0.313525
+6,Coniferous forest,"Beaches, dunes, sands",0.0
+6,Coniferous forest,Inland wetlands,0.016393
+6,Coniferous forest,Coastal wetlands,0.0
+6,Coniferous forest,Inland waters,0.163934
+6,Coniferous forest,Marine waters,0.010246
+6,Mixed forest,Urban fabric,0.079208
+6,Mixed forest,Industrial or commercial units,0.015842
+6,Mixed forest,Arable land,0.265347
+6,Mixed forest,Permanent crops,0.011881
+6,Mixed forest,Pastures,0.150495
+6,Mixed forest,Complex cultivation patterns,0.146535
+6,Mixed forest,Land principally occupied by agriculture,0.0
+6,Mixed forest,Agro-forestry areas,0.015842
+6,Mixed forest,Broad-leaved forest,0.152475
+6,Mixed forest,Coniferous forest,0.574257
+6,Mixed forest,Mixed forest,0.691089
+6,Mixed forest,Natural grassland and sparsely vegetated areas,0.005941
+6,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Mixed forest,"Transitional woodland, shrub",0.271287
+6,Mixed forest,"Beaches, dunes, sands",0.0
+6,Mixed forest,Inland wetlands,0.007921
+6,Mixed forest,Coastal wetlands,0.0
+6,Mixed forest,Inland waters,0.178218
+6,Mixed forest,Marine waters,0.011881
+6,Natural grassland and sparsely vegetated areas,Urban fabric,0.052632
+6,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+6,Natural grassland and sparsely vegetated areas,Arable land,0.078947
+6,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+6,Natural grassland and sparsely vegetated areas,Pastures,0.131579
+6,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.210526
+6,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+6,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+6,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.684211
+6,Natural grassland and sparsely vegetated areas,Coniferous forest,0.052632
+6,Natural grassland and sparsely vegetated areas,Mixed forest,0.078947
+6,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.289474
+6,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.526316
+6,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+6,Natural grassland and sparsely vegetated areas,Inland wetlands,0.026316
+6,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+6,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+6,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+6,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.152174
+6,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+6,"Moors, heathland and sclerophyllous vegetation",Arable land,0.086957
+6,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.282609
+6,"Moors, heathland and sclerophyllous vegetation",Pastures,0.108696
+6,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.108696
+6,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+6,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.152174
+6,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.326087
+6,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.065217
+6,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.043478
+6,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+6,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.021739
+6,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.586957
+6,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+6,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.021739
+6,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+6,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+6,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+6,"Transitional woodland, shrub",Urban fabric,0.041152
+6,"Transitional woodland, shrub",Industrial or commercial units,0.006173
+6,"Transitional woodland, shrub",Arable land,0.271605
+6,"Transitional woodland, shrub",Permanent crops,0.069959
+6,"Transitional woodland, shrub",Pastures,0.123457
+6,"Transitional woodland, shrub",Complex cultivation patterns,0.164609
+6,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+6,"Transitional woodland, shrub",Agro-forestry areas,0.102881
+6,"Transitional woodland, shrub",Broad-leaved forest,0.290123
+6,"Transitional woodland, shrub",Coniferous forest,0.364198
+6,"Transitional woodland, shrub",Mixed forest,0.407407
+6,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.024691
+6,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.002058
+6,"Transitional woodland, shrub","Transitional woodland, shrub",0.417695
+6,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+6,"Transitional woodland, shrub",Inland wetlands,0.006173
+6,"Transitional woodland, shrub",Coastal wetlands,0.0
+6,"Transitional woodland, shrub",Inland waters,0.076132
+6,"Transitional woodland, shrub",Marine waters,0.00823
+6,"Beaches, dunes, sands",Urban fabric,0.166667
+6,"Beaches, dunes, sands",Industrial or commercial units,0.0
+6,"Beaches, dunes, sands",Arable land,0.0
+6,"Beaches, dunes, sands",Permanent crops,0.0
+6,"Beaches, dunes, sands",Pastures,0.5
+6,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+6,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+6,"Beaches, dunes, sands",Agro-forestry areas,0.0
+6,"Beaches, dunes, sands",Broad-leaved forest,0.0
+6,"Beaches, dunes, sands",Coniferous forest,0.166667
+6,"Beaches, dunes, sands",Mixed forest,0.166667
+6,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+6,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+6,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+6,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+6,"Beaches, dunes, sands",Inland wetlands,0.0
+6,"Beaches, dunes, sands",Coastal wetlands,0.0
+6,"Beaches, dunes, sands",Inland waters,0.0
+6,"Beaches, dunes, sands",Marine waters,0.5
+6,Inland wetlands,Urban fabric,0.031746
+6,Inland wetlands,Industrial or commercial units,0.0
+6,Inland wetlands,Arable land,0.238095
+6,Inland wetlands,Permanent crops,0.0
+6,Inland wetlands,Pastures,0.253968
+6,Inland wetlands,Complex cultivation patterns,0.047619
+6,Inland wetlands,Land principally occupied by agriculture,0.0
+6,Inland wetlands,Agro-forestry areas,0.015873
+6,Inland wetlands,Broad-leaved forest,0.063492
+6,Inland wetlands,Coniferous forest,0.507937
+6,Inland wetlands,Mixed forest,0.31746
+6,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+6,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Inland wetlands,"Transitional woodland, shrub",0.349206
+6,Inland wetlands,"Beaches, dunes, sands",0.0
+6,Inland wetlands,Inland wetlands,0.111111
+6,Inland wetlands,Coastal wetlands,0.0
+6,Inland wetlands,Inland waters,0.095238
+6,Inland wetlands,Marine waters,0.031746
+6,Coastal wetlands,Urban fabric,0.3
+6,Coastal wetlands,Industrial or commercial units,0.1
+6,Coastal wetlands,Arable land,0.6
+6,Coastal wetlands,Permanent crops,0.1
+6,Coastal wetlands,Pastures,0.1
+6,Coastal wetlands,Complex cultivation patterns,0.1
+6,Coastal wetlands,Land principally occupied by agriculture,0.0
+6,Coastal wetlands,Agro-forestry areas,0.4
+6,Coastal wetlands,Broad-leaved forest,0.2
+6,Coastal wetlands,Coniferous forest,0.1
+6,Coastal wetlands,Mixed forest,0.1
+6,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+6,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Coastal wetlands,"Transitional woodland, shrub",0.1
+6,Coastal wetlands,"Beaches, dunes, sands",0.0
+6,Coastal wetlands,Inland wetlands,0.0
+6,Coastal wetlands,Coastal wetlands,0.0
+6,Coastal wetlands,Inland waters,0.0
+6,Coastal wetlands,Marine waters,0.1
+6,Inland waters,Urban fabric,0.054945
+6,Inland waters,Industrial or commercial units,0.005495
+6,Inland waters,Arable land,0.181319
+6,Inland waters,Permanent crops,0.005495
+6,Inland waters,Pastures,0.06044
+6,Inland waters,Complex cultivation patterns,0.054945
+6,Inland waters,Land principally occupied by agriculture,0.0
+6,Inland waters,Agro-forestry areas,0.005495
+6,Inland waters,Broad-leaved forest,0.06044
+6,Inland waters,Coniferous forest,0.675824
+6,Inland waters,Mixed forest,0.725275
+6,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+6,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Inland waters,"Transitional woodland, shrub",0.093407
+6,Inland waters,"Beaches, dunes, sands",0.0
+6,Inland waters,Inland wetlands,0.010989
+6,Inland waters,Coastal wetlands,0.0
+6,Inland waters,Inland waters,0.571429
+6,Inland waters,Marine waters,0.027473
+6,Marine waters,Urban fabric,0.02924
+6,Marine waters,Industrial or commercial units,0.011696
+6,Marine waters,Arable land,0.02924
+6,Marine waters,Permanent crops,0.0
+6,Marine waters,Pastures,0.040936
+6,Marine waters,Complex cultivation patterns,0.0
+6,Marine waters,Land principally occupied by agriculture,0.0
+6,Marine waters,Agro-forestry areas,0.017544
+6,Marine waters,Broad-leaved forest,0.023392
+6,Marine waters,Coniferous forest,0.035088
+6,Marine waters,Mixed forest,0.05848
+6,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+6,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+6,Marine waters,"Transitional woodland, shrub",0.0
+6,Marine waters,"Beaches, dunes, sands",0.0
+6,Marine waters,Inland wetlands,0.0
+6,Marine waters,Coastal wetlands,0.0
+6,Marine waters,Inland waters,0.02924
+6,Marine waters,Marine waters,0.871345
+7,Urban fabric,Urban fabric,0.579208
+7,Urban fabric,Industrial or commercial units,0.113861
+7,Urban fabric,Arable land,0.663366
+7,Urban fabric,Permanent crops,0.074257
+7,Urban fabric,Pastures,0.207921
+7,Urban fabric,Complex cultivation patterns,0.485149
+7,Urban fabric,Land principally occupied by agriculture,0.0
+7,Urban fabric,Agro-forestry areas,0.0
+7,Urban fabric,Broad-leaved forest,0.163366
+7,Urban fabric,Coniferous forest,0.044554
+7,Urban fabric,Mixed forest,0.123762
+7,Urban fabric,Natural grassland and sparsely vegetated areas,0.00495
+7,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Urban fabric,"Transitional woodland, shrub",0.034653
+7,Urban fabric,"Beaches, dunes, sands",0.0
+7,Urban fabric,Inland wetlands,0.0
+7,Urban fabric,Coastal wetlands,0.0
+7,Urban fabric,Inland waters,0.029703
+7,Urban fabric,Marine waters,0.0
+7,Industrial or commercial units,Urban fabric,0.630435
+7,Industrial or commercial units,Industrial or commercial units,0.434783
+7,Industrial or commercial units,Arable land,0.673913
+7,Industrial or commercial units,Permanent crops,0.130435
+7,Industrial or commercial units,Pastures,0.195652
+7,Industrial or commercial units,Complex cultivation patterns,0.391304
+7,Industrial or commercial units,Land principally occupied by agriculture,0.0
+7,Industrial or commercial units,Agro-forestry areas,0.065217
+7,Industrial or commercial units,Broad-leaved forest,0.086957
+7,Industrial or commercial units,Coniferous forest,0.0
+7,Industrial or commercial units,Mixed forest,0.065217
+7,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+7,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Industrial or commercial units,"Transitional woodland, shrub",0.021739
+7,Industrial or commercial units,"Beaches, dunes, sands",0.0
+7,Industrial or commercial units,Inland wetlands,0.0
+7,Industrial or commercial units,Coastal wetlands,0.0
+7,Industrial or commercial units,Inland waters,0.021739
+7,Industrial or commercial units,Marine waters,0.0
+7,Arable land,Urban fabric,0.169545
+7,Arable land,Industrial or commercial units,0.025118
+7,Arable land,Arable land,0.77708
+7,Arable land,Permanent crops,0.062794
+7,Arable land,Pastures,0.237049
+7,Arable land,Complex cultivation patterns,0.244898
+7,Arable land,Land principally occupied by agriculture,0.0
+7,Arable land,Agro-forestry areas,0.100471
+7,Arable land,Broad-leaved forest,0.175824
+7,Arable land,Coniferous forest,0.124019
+7,Arable land,Mixed forest,0.22135
+7,Arable land,Natural grassland and sparsely vegetated areas,0.00157
+7,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Arable land,"Transitional woodland, shrub",0.064364
+7,Arable land,"Beaches, dunes, sands",0.0
+7,Arable land,Inland wetlands,0.00314
+7,Arable land,Coastal wetlands,0.0
+7,Arable land,Inland waters,0.025118
+7,Arable land,Marine waters,0.00157
+7,Permanent crops,Urban fabric,0.212389
+7,Permanent crops,Industrial or commercial units,0.044248
+7,Permanent crops,Arable land,0.486726
+7,Permanent crops,Permanent crops,0.371681
+7,Permanent crops,Pastures,0.070796
+7,Permanent crops,Complex cultivation patterns,0.415929
+7,Permanent crops,Land principally occupied by agriculture,0.0
+7,Permanent crops,Agro-forestry areas,0.230088
+7,Permanent crops,Broad-leaved forest,0.230088
+7,Permanent crops,Coniferous forest,0.0
+7,Permanent crops,Mixed forest,0.070796
+7,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+7,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Permanent crops,"Transitional woodland, shrub",0.176991
+7,Permanent crops,"Beaches, dunes, sands",0.0
+7,Permanent crops,Inland wetlands,0.0
+7,Permanent crops,Coastal wetlands,0.0
+7,Permanent crops,Inland waters,0.0
+7,Permanent crops,Marine waters,0.0
+7,Pastures,Urban fabric,0.115512
+7,Pastures,Industrial or commercial units,0.013201
+7,Pastures,Arable land,0.557756
+7,Pastures,Permanent crops,0.029703
+7,Pastures,Pastures,0.646865
+7,Pastures,Complex cultivation patterns,0.155116
+7,Pastures,Land principally occupied by agriculture,0.0
+7,Pastures,Agro-forestry areas,0.069307
+7,Pastures,Broad-leaved forest,0.148515
+7,Pastures,Coniferous forest,0.092409
+7,Pastures,Mixed forest,0.194719
+7,Pastures,Natural grassland and sparsely vegetated areas,0.013201
+7,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Pastures,"Transitional woodland, shrub",0.082508
+7,Pastures,"Beaches, dunes, sands",0.0
+7,Pastures,Inland wetlands,0.0033
+7,Pastures,Coastal wetlands,0.0
+7,Pastures,Inland waters,0.013201
+7,Pastures,Marine waters,0.006601
+7,Complex cultivation patterns,Urban fabric,0.217105
+7,Complex cultivation patterns,Industrial or commercial units,0.009868
+7,Complex cultivation patterns,Arable land,0.575658
+7,Complex cultivation patterns,Permanent crops,0.088816
+7,Complex cultivation patterns,Pastures,0.25
+7,Complex cultivation patterns,Complex cultivation patterns,0.486842
+7,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+7,Complex cultivation patterns,Agro-forestry areas,0.026316
+7,Complex cultivation patterns,Broad-leaved forest,0.332237
+7,Complex cultivation patterns,Coniferous forest,0.072368
+7,Complex cultivation patterns,Mixed forest,0.200658
+7,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.013158
+7,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.006579
+7,Complex cultivation patterns,"Transitional woodland, shrub",0.118421
+7,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+7,Complex cultivation patterns,Inland wetlands,0.0
+7,Complex cultivation patterns,Coastal wetlands,0.0
+7,Complex cultivation patterns,Inland waters,0.006579
+7,Complex cultivation patterns,Marine waters,0.0
+7,Land principally occupied by agriculture,Urban fabric,0.0
+7,Land principally occupied by agriculture,Industrial or commercial units,0.0
+7,Land principally occupied by agriculture,Arable land,0.0
+7,Land principally occupied by agriculture,Permanent crops,0.0
+7,Land principally occupied by agriculture,Pastures,0.0
+7,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+7,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+7,Land principally occupied by agriculture,Agro-forestry areas,0.0
+7,Land principally occupied by agriculture,Broad-leaved forest,0.0
+7,Land principally occupied by agriculture,Coniferous forest,0.0
+7,Land principally occupied by agriculture,Mixed forest,0.0
+7,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+7,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+7,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+7,Land principally occupied by agriculture,Inland wetlands,0.0
+7,Land principally occupied by agriculture,Coastal wetlands,0.0
+7,Land principally occupied by agriculture,Inland waters,0.0
+7,Land principally occupied by agriculture,Marine waters,0.0
+7,Agro-forestry areas,Urban fabric,0.032967
+7,Agro-forestry areas,Industrial or commercial units,0.021978
+7,Agro-forestry areas,Arable land,0.571429
+7,Agro-forestry areas,Permanent crops,0.131868
+7,Agro-forestry areas,Pastures,0.164835
+7,Agro-forestry areas,Complex cultivation patterns,0.054945
+7,Agro-forestry areas,Land principally occupied by agriculture,0.0
+7,Agro-forestry areas,Agro-forestry areas,0.758242
+7,Agro-forestry areas,Broad-leaved forest,0.241758
+7,Agro-forestry areas,Coniferous forest,0.0
+7,Agro-forestry areas,Mixed forest,0.021978
+7,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+7,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Agro-forestry areas,"Transitional woodland, shrub",0.131868
+7,Agro-forestry areas,"Beaches, dunes, sands",0.0
+7,Agro-forestry areas,Inland wetlands,0.0
+7,Agro-forestry areas,Coastal wetlands,0.0
+7,Agro-forestry areas,Inland waters,0.0
+7,Agro-forestry areas,Marine waters,0.0
+7,Broad-leaved forest,Urban fabric,0.097285
+7,Broad-leaved forest,Industrial or commercial units,0.011312
+7,Broad-leaved forest,Arable land,0.366516
+7,Broad-leaved forest,Permanent crops,0.033937
+7,Broad-leaved forest,Pastures,0.156109
+7,Broad-leaved forest,Complex cultivation patterns,0.257919
+7,Broad-leaved forest,Land principally occupied by agriculture,0.0
+7,Broad-leaved forest,Agro-forestry areas,0.106335
+7,Broad-leaved forest,Broad-leaved forest,0.488688
+7,Broad-leaved forest,Coniferous forest,0.133484
+7,Broad-leaved forest,Mixed forest,0.230769
+7,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.027149
+7,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.013575
+7,Broad-leaved forest,"Transitional woodland, shrub",0.235294
+7,Broad-leaved forest,"Beaches, dunes, sands",0.0
+7,Broad-leaved forest,Inland wetlands,0.002262
+7,Broad-leaved forest,Coastal wetlands,0.0
+7,Broad-leaved forest,Inland waters,0.033937
+7,Broad-leaved forest,Marine waters,0.00905
+7,Coniferous forest,Urban fabric,0.043033
+7,Coniferous forest,Industrial or commercial units,0.006148
+7,Coniferous forest,Arable land,0.264344
+7,Coniferous forest,Permanent crops,0.012295
+7,Coniferous forest,Pastures,0.116803
+7,Coniferous forest,Complex cultivation patterns,0.079918
+7,Coniferous forest,Land principally occupied by agriculture,0.0
+7,Coniferous forest,Agro-forestry areas,0.016393
+7,Coniferous forest,Broad-leaved forest,0.133197
+7,Coniferous forest,Coniferous forest,0.653689
+7,Coniferous forest,Mixed forest,0.696721
+7,Coniferous forest,Natural grassland and sparsely vegetated areas,0.002049
+7,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.002049
+7,Coniferous forest,"Transitional woodland, shrub",0.211066
+7,Coniferous forest,"Beaches, dunes, sands",0.0
+7,Coniferous forest,Inland wetlands,0.014344
+7,Coniferous forest,Coastal wetlands,0.0
+7,Coniferous forest,Inland waters,0.168033
+7,Coniferous forest,Marine waters,0.014344
+7,Mixed forest,Urban fabric,0.069307
+7,Mixed forest,Industrial or commercial units,0.019802
+7,Mixed forest,Arable land,0.283168
+7,Mixed forest,Permanent crops,0.009901
+7,Mixed forest,Pastures,0.128713
+7,Mixed forest,Complex cultivation patterns,0.120792
+7,Mixed forest,Land principally occupied by agriculture,0.0
+7,Mixed forest,Agro-forestry areas,0.009901
+7,Mixed forest,Broad-leaved forest,0.162376
+7,Mixed forest,Coniferous forest,0.59604
+7,Mixed forest,Mixed forest,0.710891
+7,Mixed forest,Natural grassland and sparsely vegetated areas,0.00396
+7,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Mixed forest,"Transitional woodland, shrub",0.190099
+7,Mixed forest,"Beaches, dunes, sands",0.0
+7,Mixed forest,Inland wetlands,0.007921
+7,Mixed forest,Coastal wetlands,0.0
+7,Mixed forest,Inland waters,0.184158
+7,Mixed forest,Marine waters,0.013861
+7,Natural grassland and sparsely vegetated areas,Urban fabric,0.026316
+7,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+7,Natural grassland and sparsely vegetated areas,Arable land,0.105263
+7,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+7,Natural grassland and sparsely vegetated areas,Pastures,0.078947
+7,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.105263
+7,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+7,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+7,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.736842
+7,Natural grassland and sparsely vegetated areas,Coniferous forest,0.052632
+7,Natural grassland and sparsely vegetated areas,Mixed forest,0.078947
+7,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.315789
+7,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.552632
+7,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+7,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+7,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+7,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+7,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+7,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.152174
+7,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+7,"Moors, heathland and sclerophyllous vegetation",Arable land,0.086957
+7,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.195652
+7,"Moors, heathland and sclerophyllous vegetation",Pastures,0.086957
+7,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.130435
+7,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+7,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.152174
+7,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.456522
+7,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.043478
+7,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.021739
+7,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+7,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.086957
+7,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.608696
+7,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+7,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+7,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+7,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+7,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+7,"Transitional woodland, shrub",Urban fabric,0.034979
+7,"Transitional woodland, shrub",Industrial or commercial units,0.00823
+7,"Transitional woodland, shrub",Arable land,0.265432
+7,"Transitional woodland, shrub",Permanent crops,0.05144
+7,"Transitional woodland, shrub",Pastures,0.080247
+7,"Transitional woodland, shrub",Complex cultivation patterns,0.127572
+7,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+7,"Transitional woodland, shrub",Agro-forestry areas,0.078189
+7,"Transitional woodland, shrub",Broad-leaved forest,0.339506
+7,"Transitional woodland, shrub",Coniferous forest,0.401235
+7,"Transitional woodland, shrub",Mixed forest,0.442387
+7,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.024691
+7,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.010288
+7,"Transitional woodland, shrub","Transitional woodland, shrub",0.355967
+7,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+7,"Transitional woodland, shrub",Inland wetlands,0.004115
+7,"Transitional woodland, shrub",Coastal wetlands,0.0
+7,"Transitional woodland, shrub",Inland waters,0.080247
+7,"Transitional woodland, shrub",Marine waters,0.00823
+7,"Beaches, dunes, sands",Urban fabric,0.166667
+7,"Beaches, dunes, sands",Industrial or commercial units,0.0
+7,"Beaches, dunes, sands",Arable land,0.0
+7,"Beaches, dunes, sands",Permanent crops,0.0
+7,"Beaches, dunes, sands",Pastures,0.5
+7,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+7,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+7,"Beaches, dunes, sands",Agro-forestry areas,0.0
+7,"Beaches, dunes, sands",Broad-leaved forest,0.0
+7,"Beaches, dunes, sands",Coniferous forest,0.0
+7,"Beaches, dunes, sands",Mixed forest,0.0
+7,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+7,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+7,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+7,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+7,"Beaches, dunes, sands",Inland wetlands,0.0
+7,"Beaches, dunes, sands",Coastal wetlands,0.0
+7,"Beaches, dunes, sands",Inland waters,0.0
+7,"Beaches, dunes, sands",Marine waters,0.666667
+7,Inland wetlands,Urban fabric,0.015873
+7,Inland wetlands,Industrial or commercial units,0.0
+7,Inland wetlands,Arable land,0.269841
+7,Inland wetlands,Permanent crops,0.0
+7,Inland wetlands,Pastures,0.222222
+7,Inland wetlands,Complex cultivation patterns,0.047619
+7,Inland wetlands,Land principally occupied by agriculture,0.0
+7,Inland wetlands,Agro-forestry areas,0.015873
+7,Inland wetlands,Broad-leaved forest,0.063492
+7,Inland wetlands,Coniferous forest,0.539683
+7,Inland wetlands,Mixed forest,0.349206
+7,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+7,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Inland wetlands,"Transitional woodland, shrub",0.174603
+7,Inland wetlands,"Beaches, dunes, sands",0.0
+7,Inland wetlands,Inland wetlands,0.095238
+7,Inland wetlands,Coastal wetlands,0.0
+7,Inland wetlands,Inland waters,0.142857
+7,Inland wetlands,Marine waters,0.031746
+7,Coastal wetlands,Urban fabric,0.4
+7,Coastal wetlands,Industrial or commercial units,0.1
+7,Coastal wetlands,Arable land,0.6
+7,Coastal wetlands,Permanent crops,0.1
+7,Coastal wetlands,Pastures,0.1
+7,Coastal wetlands,Complex cultivation patterns,0.2
+7,Coastal wetlands,Land principally occupied by agriculture,0.0
+7,Coastal wetlands,Agro-forestry areas,0.3
+7,Coastal wetlands,Broad-leaved forest,0.2
+7,Coastal wetlands,Coniferous forest,0.0
+7,Coastal wetlands,Mixed forest,0.0
+7,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+7,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Coastal wetlands,"Transitional woodland, shrub",0.2
+7,Coastal wetlands,"Beaches, dunes, sands",0.0
+7,Coastal wetlands,Inland wetlands,0.0
+7,Coastal wetlands,Coastal wetlands,0.0
+7,Coastal wetlands,Inland waters,0.0
+7,Coastal wetlands,Marine waters,0.1
+7,Inland waters,Urban fabric,0.054945
+7,Inland waters,Industrial or commercial units,0.005495
+7,Inland waters,Arable land,0.214286
+7,Inland waters,Permanent crops,0.005495
+7,Inland waters,Pastures,0.043956
+7,Inland waters,Complex cultivation patterns,0.054945
+7,Inland waters,Land principally occupied by agriculture,0.0
+7,Inland waters,Agro-forestry areas,0.010989
+7,Inland waters,Broad-leaved forest,0.065934
+7,Inland waters,Coniferous forest,0.653846
+7,Inland waters,Mixed forest,0.71978
+7,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+7,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Inland waters,"Transitional woodland, shrub",0.076923
+7,Inland waters,"Beaches, dunes, sands",0.0
+7,Inland waters,Inland wetlands,0.010989
+7,Inland waters,Coastal wetlands,0.0
+7,Inland waters,Inland waters,0.587912
+7,Inland waters,Marine waters,0.032967
+7,Marine waters,Urban fabric,0.035088
+7,Marine waters,Industrial or commercial units,0.011696
+7,Marine waters,Arable land,0.035088
+7,Marine waters,Permanent crops,0.0
+7,Marine waters,Pastures,0.035088
+7,Marine waters,Complex cultivation patterns,0.0
+7,Marine waters,Land principally occupied by agriculture,0.0
+7,Marine waters,Agro-forestry areas,0.011696
+7,Marine waters,Broad-leaved forest,0.02924
+7,Marine waters,Coniferous forest,0.023392
+7,Marine waters,Mixed forest,0.046784
+7,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+7,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+7,Marine waters,"Transitional woodland, shrub",0.005848
+7,Marine waters,"Beaches, dunes, sands",0.0
+7,Marine waters,Inland wetlands,0.0
+7,Marine waters,Coastal wetlands,0.0
+7,Marine waters,Inland waters,0.023392
+7,Marine waters,Marine waters,0.883041
+8,Urban fabric,Urban fabric,0.59901
+8,Urban fabric,Industrial or commercial units,0.113861
+8,Urban fabric,Arable land,0.658416
+8,Urban fabric,Permanent crops,0.079208
+8,Urban fabric,Pastures,0.19802
+8,Urban fabric,Complex cultivation patterns,0.49505
+8,Urban fabric,Land principally occupied by agriculture,0.0
+8,Urban fabric,Agro-forestry areas,0.0
+8,Urban fabric,Broad-leaved forest,0.158416
+8,Urban fabric,Coniferous forest,0.069307
+8,Urban fabric,Mixed forest,0.153465
+8,Urban fabric,Natural grassland and sparsely vegetated areas,0.00495
+8,Urban fabric,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Urban fabric,"Transitional woodland, shrub",0.049505
+8,Urban fabric,"Beaches, dunes, sands",0.0
+8,Urban fabric,Inland wetlands,0.0
+8,Urban fabric,Coastal wetlands,0.0
+8,Urban fabric,Inland waters,0.029703
+8,Urban fabric,Marine waters,0.00495
+8,Industrial or commercial units,Urban fabric,0.652174
+8,Industrial or commercial units,Industrial or commercial units,0.434783
+8,Industrial or commercial units,Arable land,0.673913
+8,Industrial or commercial units,Permanent crops,0.130435
+8,Industrial or commercial units,Pastures,0.195652
+8,Industrial or commercial units,Complex cultivation patterns,0.347826
+8,Industrial or commercial units,Land principally occupied by agriculture,0.0
+8,Industrial or commercial units,Agro-forestry areas,0.065217
+8,Industrial or commercial units,Broad-leaved forest,0.086957
+8,Industrial or commercial units,Coniferous forest,0.021739
+8,Industrial or commercial units,Mixed forest,0.065217
+8,Industrial or commercial units,Natural grassland and sparsely vegetated areas,0.0
+8,Industrial or commercial units,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Industrial or commercial units,"Transitional woodland, shrub",0.021739
+8,Industrial or commercial units,"Beaches, dunes, sands",0.0
+8,Industrial or commercial units,Inland wetlands,0.0
+8,Industrial or commercial units,Coastal wetlands,0.0
+8,Industrial or commercial units,Inland waters,0.021739
+8,Industrial or commercial units,Marine waters,0.0
+8,Arable land,Urban fabric,0.180534
+8,Arable land,Industrial or commercial units,0.025118
+8,Arable land,Arable land,0.769231
+8,Arable land,Permanent crops,0.064364
+8,Arable land,Pastures,0.22449
+8,Arable land,Complex cultivation patterns,0.232339
+8,Arable land,Land principally occupied by agriculture,0.0
+8,Arable land,Agro-forestry areas,0.098901
+8,Arable land,Broad-leaved forest,0.178964
+8,Arable land,Coniferous forest,0.145997
+8,Arable land,Mixed forest,0.252747
+8,Arable land,Natural grassland and sparsely vegetated areas,0.00157
+8,Arable land,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Arable land,"Transitional woodland, shrub",0.095761
+8,Arable land,"Beaches, dunes, sands",0.0
+8,Arable land,Inland wetlands,0.006279
+8,Arable land,Coastal wetlands,0.0
+8,Arable land,Inland waters,0.025118
+8,Arable land,Marine waters,0.00157
+8,Permanent crops,Urban fabric,0.221239
+8,Permanent crops,Industrial or commercial units,0.044248
+8,Permanent crops,Arable land,0.477876
+8,Permanent crops,Permanent crops,0.371681
+8,Permanent crops,Pastures,0.079646
+8,Permanent crops,Complex cultivation patterns,0.40708
+8,Permanent crops,Land principally occupied by agriculture,0.0
+8,Permanent crops,Agro-forestry areas,0.230088
+8,Permanent crops,Broad-leaved forest,0.247788
+8,Permanent crops,Coniferous forest,0.0
+8,Permanent crops,Mixed forest,0.106195
+8,Permanent crops,Natural grassland and sparsely vegetated areas,0.0
+8,Permanent crops,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Permanent crops,"Transitional woodland, shrub",0.20354
+8,Permanent crops,"Beaches, dunes, sands",0.0
+8,Permanent crops,Inland wetlands,0.0
+8,Permanent crops,Coastal wetlands,0.0
+8,Permanent crops,Inland waters,0.0
+8,Permanent crops,Marine waters,0.0
+8,Pastures,Urban fabric,0.141914
+8,Pastures,Industrial or commercial units,0.013201
+8,Pastures,Arable land,0.537954
+8,Pastures,Permanent crops,0.029703
+8,Pastures,Pastures,0.633663
+8,Pastures,Complex cultivation patterns,0.171617
+8,Pastures,Land principally occupied by agriculture,0.0
+8,Pastures,Agro-forestry areas,0.072607
+8,Pastures,Broad-leaved forest,0.158416
+8,Pastures,Coniferous forest,0.122112
+8,Pastures,Mixed forest,0.227723
+8,Pastures,Natural grassland and sparsely vegetated areas,0.013201
+8,Pastures,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Pastures,"Transitional woodland, shrub",0.105611
+8,Pastures,"Beaches, dunes, sands",0.0
+8,Pastures,Inland wetlands,0.006601
+8,Pastures,Coastal wetlands,0.0
+8,Pastures,Inland waters,0.013201
+8,Pastures,Marine waters,0.006601
+8,Complex cultivation patterns,Urban fabric,0.236842
+8,Complex cultivation patterns,Industrial or commercial units,0.009868
+8,Complex cultivation patterns,Arable land,0.559211
+8,Complex cultivation patterns,Permanent crops,0.088816
+8,Complex cultivation patterns,Pastures,0.233553
+8,Complex cultivation patterns,Complex cultivation patterns,0.493421
+8,Complex cultivation patterns,Land principally occupied by agriculture,0.0
+8,Complex cultivation patterns,Agro-forestry areas,0.023026
+8,Complex cultivation patterns,Broad-leaved forest,0.338816
+8,Complex cultivation patterns,Coniferous forest,0.075658
+8,Complex cultivation patterns,Mixed forest,0.253289
+8,Complex cultivation patterns,Natural grassland and sparsely vegetated areas,0.013158
+8,Complex cultivation patterns,"Moors, heathland and sclerophyllous vegetation",0.006579
+8,Complex cultivation patterns,"Transitional woodland, shrub",0.138158
+8,Complex cultivation patterns,"Beaches, dunes, sands",0.0
+8,Complex cultivation patterns,Inland wetlands,0.0
+8,Complex cultivation patterns,Coastal wetlands,0.0
+8,Complex cultivation patterns,Inland waters,0.006579
+8,Complex cultivation patterns,Marine waters,0.0
+8,Land principally occupied by agriculture,Urban fabric,0.0
+8,Land principally occupied by agriculture,Industrial or commercial units,0.0
+8,Land principally occupied by agriculture,Arable land,0.0
+8,Land principally occupied by agriculture,Permanent crops,0.0
+8,Land principally occupied by agriculture,Pastures,0.0
+8,Land principally occupied by agriculture,Complex cultivation patterns,0.0
+8,Land principally occupied by agriculture,Land principally occupied by agriculture,0.0
+8,Land principally occupied by agriculture,Agro-forestry areas,0.0
+8,Land principally occupied by agriculture,Broad-leaved forest,0.0
+8,Land principally occupied by agriculture,Coniferous forest,0.0
+8,Land principally occupied by agriculture,Mixed forest,0.0
+8,Land principally occupied by agriculture,Natural grassland and sparsely vegetated areas,0.0
+8,Land principally occupied by agriculture,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Land principally occupied by agriculture,"Transitional woodland, shrub",0.0
+8,Land principally occupied by agriculture,"Beaches, dunes, sands",0.0
+8,Land principally occupied by agriculture,Inland wetlands,0.0
+8,Land principally occupied by agriculture,Coastal wetlands,0.0
+8,Land principally occupied by agriculture,Inland waters,0.0
+8,Land principally occupied by agriculture,Marine waters,0.0
+8,Agro-forestry areas,Urban fabric,0.021978
+8,Agro-forestry areas,Industrial or commercial units,0.021978
+8,Agro-forestry areas,Arable land,0.571429
+8,Agro-forestry areas,Permanent crops,0.153846
+8,Agro-forestry areas,Pastures,0.208791
+8,Agro-forestry areas,Complex cultivation patterns,0.054945
+8,Agro-forestry areas,Land principally occupied by agriculture,0.0
+8,Agro-forestry areas,Agro-forestry areas,0.758242
+8,Agro-forestry areas,Broad-leaved forest,0.307692
+8,Agro-forestry areas,Coniferous forest,0.0
+8,Agro-forestry areas,Mixed forest,0.032967
+8,Agro-forestry areas,Natural grassland and sparsely vegetated areas,0.0
+8,Agro-forestry areas,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Agro-forestry areas,"Transitional woodland, shrub",0.230769
+8,Agro-forestry areas,"Beaches, dunes, sands",0.0
+8,Agro-forestry areas,Inland wetlands,0.0
+8,Agro-forestry areas,Coastal wetlands,0.0
+8,Agro-forestry areas,Inland waters,0.0
+8,Agro-forestry areas,Marine waters,0.0
+8,Broad-leaved forest,Urban fabric,0.11086
+8,Broad-leaved forest,Industrial or commercial units,0.011312
+8,Broad-leaved forest,Arable land,0.366516
+8,Broad-leaved forest,Permanent crops,0.040724
+8,Broad-leaved forest,Pastures,0.149321
+8,Broad-leaved forest,Complex cultivation patterns,0.271493
+8,Broad-leaved forest,Land principally occupied by agriculture,0.0
+8,Broad-leaved forest,Agro-forestry areas,0.099548
+8,Broad-leaved forest,Broad-leaved forest,0.488688
+8,Broad-leaved forest,Coniferous forest,0.149321
+8,Broad-leaved forest,Mixed forest,0.262443
+8,Broad-leaved forest,Natural grassland and sparsely vegetated areas,0.027149
+8,Broad-leaved forest,"Moors, heathland and sclerophyllous vegetation",0.013575
+8,Broad-leaved forest,"Transitional woodland, shrub",0.294118
+8,Broad-leaved forest,"Beaches, dunes, sands",0.0
+8,Broad-leaved forest,Inland wetlands,0.002262
+8,Broad-leaved forest,Coastal wetlands,0.0
+8,Broad-leaved forest,Inland waters,0.033937
+8,Broad-leaved forest,Marine waters,0.00905
+8,Coniferous forest,Urban fabric,0.045082
+8,Coniferous forest,Industrial or commercial units,0.006148
+8,Coniferous forest,Arable land,0.252049
+8,Coniferous forest,Permanent crops,0.012295
+8,Coniferous forest,Pastures,0.114754
+8,Coniferous forest,Complex cultivation patterns,0.067623
+8,Coniferous forest,Land principally occupied by agriculture,0.0
+8,Coniferous forest,Agro-forestry areas,0.016393
+8,Coniferous forest,Broad-leaved forest,0.118852
+8,Coniferous forest,Coniferous forest,0.682377
+8,Coniferous forest,Mixed forest,0.737705
+8,Coniferous forest,Natural grassland and sparsely vegetated areas,0.002049
+8,Coniferous forest,"Moors, heathland and sclerophyllous vegetation",0.002049
+8,Coniferous forest,"Transitional woodland, shrub",0.331967
+8,Coniferous forest,"Beaches, dunes, sands",0.0
+8,Coniferous forest,Inland wetlands,0.020492
+8,Coniferous forest,Coastal wetlands,0.0
+8,Coniferous forest,Inland waters,0.161885
+8,Coniferous forest,Marine waters,0.012295
+8,Mixed forest,Urban fabric,0.075248
+8,Mixed forest,Industrial or commercial units,0.019802
+8,Mixed forest,Arable land,0.281188
+8,Mixed forest,Permanent crops,0.007921
+8,Mixed forest,Pastures,0.118812
+8,Mixed forest,Complex cultivation patterns,0.114851
+8,Mixed forest,Land principally occupied by agriculture,0.0
+8,Mixed forest,Agro-forestry areas,0.009901
+8,Mixed forest,Broad-leaved forest,0.148515
+8,Mixed forest,Coniferous forest,0.645545
+8,Mixed forest,Mixed forest,0.758416
+8,Mixed forest,Natural grassland and sparsely vegetated areas,0.005941
+8,Mixed forest,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Mixed forest,"Transitional woodland, shrub",0.29505
+8,Mixed forest,"Beaches, dunes, sands",0.0
+8,Mixed forest,Inland wetlands,0.011881
+8,Mixed forest,Coastal wetlands,0.0
+8,Mixed forest,Inland waters,0.180198
+8,Mixed forest,Marine waters,0.013861
+8,Natural grassland and sparsely vegetated areas,Urban fabric,0.052632
+8,Natural grassland and sparsely vegetated areas,Industrial or commercial units,0.0
+8,Natural grassland and sparsely vegetated areas,Arable land,0.105263
+8,Natural grassland and sparsely vegetated areas,Permanent crops,0.026316
+8,Natural grassland and sparsely vegetated areas,Pastures,0.105263
+8,Natural grassland and sparsely vegetated areas,Complex cultivation patterns,0.131579
+8,Natural grassland and sparsely vegetated areas,Land principally occupied by agriculture,0.0
+8,Natural grassland and sparsely vegetated areas,Agro-forestry areas,0.052632
+8,Natural grassland and sparsely vegetated areas,Broad-leaved forest,0.657895
+8,Natural grassland and sparsely vegetated areas,Coniferous forest,0.052632
+8,Natural grassland and sparsely vegetated areas,Mixed forest,0.078947
+8,Natural grassland and sparsely vegetated areas,Natural grassland and sparsely vegetated areas,0.342105
+8,Natural grassland and sparsely vegetated areas,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Natural grassland and sparsely vegetated areas,"Transitional woodland, shrub",0.578947
+8,Natural grassland and sparsely vegetated areas,"Beaches, dunes, sands",0.0
+8,Natural grassland and sparsely vegetated areas,Inland wetlands,0.0
+8,Natural grassland and sparsely vegetated areas,Coastal wetlands,0.0
+8,Natural grassland and sparsely vegetated areas,Inland waters,0.026316
+8,Natural grassland and sparsely vegetated areas,Marine waters,0.0
+8,"Moors, heathland and sclerophyllous vegetation",Urban fabric,0.152174
+8,"Moors, heathland and sclerophyllous vegetation",Industrial or commercial units,0.043478
+8,"Moors, heathland and sclerophyllous vegetation",Arable land,0.108696
+8,"Moors, heathland and sclerophyllous vegetation",Permanent crops,0.173913
+8,"Moors, heathland and sclerophyllous vegetation",Pastures,0.086957
+8,"Moors, heathland and sclerophyllous vegetation",Complex cultivation patterns,0.152174
+8,"Moors, heathland and sclerophyllous vegetation",Land principally occupied by agriculture,0.0
+8,"Moors, heathland and sclerophyllous vegetation",Agro-forestry areas,0.152174
+8,"Moors, heathland and sclerophyllous vegetation",Broad-leaved forest,0.413043
+8,"Moors, heathland and sclerophyllous vegetation",Coniferous forest,0.043478
+8,"Moors, heathland and sclerophyllous vegetation",Mixed forest,0.086957
+8,"Moors, heathland and sclerophyllous vegetation",Natural grassland and sparsely vegetated areas,0.0
+8,"Moors, heathland and sclerophyllous vegetation","Moors, heathland and sclerophyllous vegetation",0.108696
+8,"Moors, heathland and sclerophyllous vegetation","Transitional woodland, shrub",0.652174
+8,"Moors, heathland and sclerophyllous vegetation","Beaches, dunes, sands",0.0
+8,"Moors, heathland and sclerophyllous vegetation",Inland wetlands,0.0
+8,"Moors, heathland and sclerophyllous vegetation",Coastal wetlands,0.0
+8,"Moors, heathland and sclerophyllous vegetation",Inland waters,0.0
+8,"Moors, heathland and sclerophyllous vegetation",Marine waters,0.0
+8,"Transitional woodland, shrub",Urban fabric,0.034979
+8,"Transitional woodland, shrub",Industrial or commercial units,0.00823
+8,"Transitional woodland, shrub",Arable land,0.261317
+8,"Transitional woodland, shrub",Permanent crops,0.049383
+8,"Transitional woodland, shrub",Pastures,0.080247
+8,"Transitional woodland, shrub",Complex cultivation patterns,0.141975
+8,"Transitional woodland, shrub",Land principally occupied by agriculture,0.0
+8,"Transitional woodland, shrub",Agro-forestry areas,0.078189
+8,"Transitional woodland, shrub",Broad-leaved forest,0.316872
+8,"Transitional woodland, shrub",Coniferous forest,0.430041
+8,"Transitional woodland, shrub",Mixed forest,0.473251
+8,"Transitional woodland, shrub",Natural grassland and sparsely vegetated areas,0.026749
+8,"Transitional woodland, shrub","Moors, heathland and sclerophyllous vegetation",0.010288
+8,"Transitional woodland, shrub","Transitional woodland, shrub",0.450617
+8,"Transitional woodland, shrub","Beaches, dunes, sands",0.0
+8,"Transitional woodland, shrub",Inland wetlands,0.00823
+8,"Transitional woodland, shrub",Coastal wetlands,0.0
+8,"Transitional woodland, shrub",Inland waters,0.080247
+8,"Transitional woodland, shrub",Marine waters,0.00823
+8,"Beaches, dunes, sands",Urban fabric,0.166667
+8,"Beaches, dunes, sands",Industrial or commercial units,0.0
+8,"Beaches, dunes, sands",Arable land,0.0
+8,"Beaches, dunes, sands",Permanent crops,0.0
+8,"Beaches, dunes, sands",Pastures,0.5
+8,"Beaches, dunes, sands",Complex cultivation patterns,0.0
+8,"Beaches, dunes, sands",Land principally occupied by agriculture,0.0
+8,"Beaches, dunes, sands",Agro-forestry areas,0.0
+8,"Beaches, dunes, sands",Broad-leaved forest,0.0
+8,"Beaches, dunes, sands",Coniferous forest,0.166667
+8,"Beaches, dunes, sands",Mixed forest,0.0
+8,"Beaches, dunes, sands",Natural grassland and sparsely vegetated areas,0.0
+8,"Beaches, dunes, sands","Moors, heathland and sclerophyllous vegetation",0.0
+8,"Beaches, dunes, sands","Transitional woodland, shrub",0.0
+8,"Beaches, dunes, sands","Beaches, dunes, sands",0.0
+8,"Beaches, dunes, sands",Inland wetlands,0.0
+8,"Beaches, dunes, sands",Coastal wetlands,0.0
+8,"Beaches, dunes, sands",Inland waters,0.0
+8,"Beaches, dunes, sands",Marine waters,0.666667
+8,Inland wetlands,Urban fabric,0.031746
+8,Inland wetlands,Industrial or commercial units,0.0
+8,Inland wetlands,Arable land,0.269841
+8,Inland wetlands,Permanent crops,0.0
+8,Inland wetlands,Pastures,0.222222
+8,Inland wetlands,Complex cultivation patterns,0.063492
+8,Inland wetlands,Land principally occupied by agriculture,0.0
+8,Inland wetlands,Agro-forestry areas,0.015873
+8,Inland wetlands,Broad-leaved forest,0.063492
+8,Inland wetlands,Coniferous forest,0.539683
+8,Inland wetlands,Mixed forest,0.333333
+8,Inland wetlands,Natural grassland and sparsely vegetated areas,0.0
+8,Inland wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Inland wetlands,"Transitional woodland, shrub",0.285714
+8,Inland wetlands,"Beaches, dunes, sands",0.0
+8,Inland wetlands,Inland wetlands,0.111111
+8,Inland wetlands,Coastal wetlands,0.0
+8,Inland wetlands,Inland waters,0.111111
+8,Inland wetlands,Marine waters,0.031746
+8,Coastal wetlands,Urban fabric,0.4
+8,Coastal wetlands,Industrial or commercial units,0.1
+8,Coastal wetlands,Arable land,0.6
+8,Coastal wetlands,Permanent crops,0.1
+8,Coastal wetlands,Pastures,0.1
+8,Coastal wetlands,Complex cultivation patterns,0.2
+8,Coastal wetlands,Land principally occupied by agriculture,0.0
+8,Coastal wetlands,Agro-forestry areas,0.3
+8,Coastal wetlands,Broad-leaved forest,0.2
+8,Coastal wetlands,Coniferous forest,0.1
+8,Coastal wetlands,Mixed forest,0.1
+8,Coastal wetlands,Natural grassland and sparsely vegetated areas,0.0
+8,Coastal wetlands,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Coastal wetlands,"Transitional woodland, shrub",0.3
+8,Coastal wetlands,"Beaches, dunes, sands",0.0
+8,Coastal wetlands,Inland wetlands,0.0
+8,Coastal wetlands,Coastal wetlands,0.0
+8,Coastal wetlands,Inland waters,0.0
+8,Coastal wetlands,Marine waters,0.1
+8,Inland waters,Urban fabric,0.054945
+8,Inland waters,Industrial or commercial units,0.005495
+8,Inland waters,Arable land,0.208791
+8,Inland waters,Permanent crops,0.005495
+8,Inland waters,Pastures,0.038462
+8,Inland waters,Complex cultivation patterns,0.054945
+8,Inland waters,Land principally occupied by agriculture,0.0
+8,Inland waters,Agro-forestry areas,0.005495
+8,Inland waters,Broad-leaved forest,0.065934
+8,Inland waters,Coniferous forest,0.703297
+8,Inland waters,Mixed forest,0.747253
+8,Inland waters,Natural grassland and sparsely vegetated areas,0.0
+8,Inland waters,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Inland waters,"Transitional woodland, shrub",0.137363
+8,Inland waters,"Beaches, dunes, sands",0.0
+8,Inland waters,Inland wetlands,0.010989
+8,Inland waters,Coastal wetlands,0.0
+8,Inland waters,Inland waters,0.582418
+8,Inland waters,Marine waters,0.021978
+8,Marine waters,Urban fabric,0.035088
+8,Marine waters,Industrial or commercial units,0.011696
+8,Marine waters,Arable land,0.02924
+8,Marine waters,Permanent crops,0.0
+8,Marine waters,Pastures,0.02924
+8,Marine waters,Complex cultivation patterns,0.0
+8,Marine waters,Land principally occupied by agriculture,0.0
+8,Marine waters,Agro-forestry areas,0.011696
+8,Marine waters,Broad-leaved forest,0.023392
+8,Marine waters,Coniferous forest,0.035088
+8,Marine waters,Mixed forest,0.064327
+8,Marine waters,Natural grassland and sparsely vegetated areas,0.0
+8,Marine waters,"Moors, heathland and sclerophyllous vegetation",0.0
+8,Marine waters,"Transitional woodland, shrub",0.017544
+8,Marine waters,"Beaches, dunes, sands",0.0
+8,Marine waters,Inland wetlands,0.0
+8,Marine waters,Coastal wetlands,0.0
+8,Marine waters,Inland waters,0.017544
+8,Marine waters,Marine waters,0.888889

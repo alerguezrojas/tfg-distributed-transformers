@@ -1,0 +1,1407 @@
+2026-11-30 14:33:46 [INFO ] [aviso] --trace deep (batch-table) corre en fp32; la precisión 'amp' no aplica a la inspección profunda por capa.
+2026-11-30 14:33:46 [INFO ] Configuración: modelo=vit_tiny_patch16_224 | batch=128/GPU (global=128) | epochs=15 | lr=0.0001 | precision=amp | loss=ce | train=7007 | val=1003 | dataset=medmnist_derma | seed=42 | freeze_backbone=false | backbone=timm
+2026-11-30 14:33:46 [INFO ] === Arquitectura del modelo (torchinfo) ===
+2026-11-30 14:33:46 [INFO ] ===============================================================================================
+2026-11-30 14:33:46 [INFO ] Layer (type:depth-idx)                        Output Shape              Param #
+2026-11-30 14:33:46 [INFO ] ===============================================================================================
+2026-11-30 14:33:46 [INFO ] TimmClassifier                                [1, 7]                    --
+2026-11-30 14:33:46 [INFO ] ├─VisionTransformer: 1-1                      [1, 192]                  38,016
+2026-11-30 14:33:46 [INFO ] │    └─PatchEmbed: 2-1                        [1, 196, 192]             --
+2026-11-30 14:33:46 [INFO ] │    │    └─Conv2d: 3-1                       [1, 192, 14, 14]          147,648
+2026-11-30 14:33:46 [INFO ] │    │    └─Identity: 3-2                     [1, 196, 192]             --
+2026-11-30 14:33:46 [INFO ] │    └─Dropout: 2-2                           [1, 197, 192]             --
+2026-11-30 14:33:46 [INFO ] │    └─Identity: 2-3                          [1, 197, 192]             --
+2026-11-30 14:33:46 [INFO ] │    └─Identity: 2-4                          [1, 197, 192]             --
+2026-11-30 14:33:46 [INFO ] │    └─Sequential: 2-5                        [1, 197, 192]             --
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-3                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-4                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-5                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-6                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-7                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-8                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-9                        [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-10                       [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-11                       [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-12                       [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-13                       [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    │    └─Block: 3-14                       [1, 197, 192]             444,864
+2026-11-30 14:33:46 [INFO ] │    └─LayerNorm: 2-6                         [1, 197, 192]             384
+2026-11-30 14:33:46 [INFO ] │    └─Identity: 2-7                          [1, 192]                  --
+2026-11-30 14:33:46 [INFO ] │    └─Dropout: 2-8                           [1, 192]                  --
+2026-11-30 14:33:46 [INFO ] │    └─Identity: 2-9                          [1, 192]                  --
+2026-11-30 14:33:46 [INFO ] ├─Sequential: 1-2                             [1, 7]                    --
+2026-11-30 14:33:46 [INFO ] │    └─Dropout: 2-10                          [1, 192]                  --
+2026-11-30 14:33:46 [INFO ] │    └─Linear: 2-11                           [1, 7]                    1,351
+2026-11-30 14:33:46 [INFO ] ===============================================================================================
+2026-11-30 14:33:46 [INFO ] Total params: 5,525,767
+2026-11-30 14:33:46 [INFO ] Trainable params: 5,525,767
+2026-11-30 14:33:46 [INFO ] Non-trainable params: 0
+2026-11-30 14:33:46 [INFO ] Total mult-adds (Units.MEGABYTES): 34.28
+2026-11-30 14:33:46 [INFO ] ===============================================================================================
+2026-11-30 14:33:46 [INFO ] Input size (MB): 0.60
+2026-11-30 14:33:46 [INFO ] Forward/backward pass size (MB): 40.55
+2026-11-30 14:33:46 [INFO ] Params size (MB): 21.95
+2026-11-30 14:33:46 [INFO ] Estimated Total Size (MB): 63.10
+2026-11-30 14:33:46 [INFO ] ===============================================================================================
+2026-11-30 14:33:46 [INFO ] Iniciando entrenamiento profundo — 15 epochs | módulos: 280 | params: 152 | features: anomalies, batch-table, grad-monitor, model-summary
+2026-11-30 14:33:47 [INFO ] [E001/15] ── Entrenamiento  GPU=0.0GB/0.0GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:33:54 [INFO ] [E001/B00010/55] GPU=0.2GB/4.3GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:33:54 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:33:54 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:33:54 [INFO ]   backbone.patch_embed.proj                      0.3709  0.7979   0.0%   0.3232    0.0073       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.0.attn.proj                    0.2945  0.5091   0.0%   0.3517    0.0083       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.1.attn.proj                    0.4814  0.6473   0.0%   0.2632    0.0078       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.2.attn.proj                    0.3769  0.4916   0.0%   0.2813    0.0078       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.3.attn.proj                    0.2985  0.3878   0.0%   0.2655    0.0097       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.4.attn.proj                    0.2998  0.4068   0.0%   0.2604    0.0078       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.5.attn.proj                    0.2741  0.3587   0.0%   0.2824    0.0104       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.6.attn.proj                    0.2113  0.2682   0.0%   0.2964    0.0099       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.7.attn.proj                    0.2368  0.3084   0.0%   0.3295    0.0112       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.8.attn.proj                    0.2206  0.3137   0.0%   0.3328    0.0099       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.9.attn.proj                    0.1472  0.2011   0.0%   0.3101    0.0094       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.10.attn.proj                   0.1801  0.2438   0.0%   0.2829    0.0080       OK
+2026-11-30 14:33:54 [INFO ]   backbone.blocks.11.attn.proj                   0.2955  0.4640   0.0%   0.2718    0.0083       OK
+2026-11-30 14:33:54 [INFO ]   head.1                                         2.0218  2.4271   0.0%   0.1013    0.0078       OK
+2026-11-30 14:34:01 [INFO ] [E001/B00020/55] GPU=0.2GB/4.3GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:34:01 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:01 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:01 [INFO ]   backbone.patch_embed.proj                      0.3723  0.7829   0.0%   0.3172    0.0080       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.0.attn.proj                    0.2935  0.5050   0.0%   0.3431    0.0086       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.1.attn.proj                    0.4852  0.6531   0.0%   0.2440    0.0074       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.2.attn.proj                    0.3815  0.4977   0.0%   0.2519    0.0076       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.3.attn.proj                    0.3003  0.3895   0.0%   0.2375    0.0081       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.4.attn.proj                    0.3090  0.4203   0.0%   0.2274    0.0071       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.5.attn.proj                    0.2750  0.3598   0.0%   0.2385    0.0082       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.6.attn.proj                    0.2126  0.2700   0.0%   0.2474    0.0074       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.7.attn.proj                    0.2356  0.3071   0.0%   0.2781    0.0092       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.8.attn.proj                    0.2193  0.3109   0.0%   0.2816    0.0104       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.9.attn.proj                    0.1462  0.1993   0.0%   0.2676    0.0088       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.10.attn.proj                   0.1781  0.2418   0.0%   0.2471    0.0078       OK
+2026-11-30 14:34:01 [INFO ]   backbone.blocks.11.attn.proj                   0.2848  0.4513   0.0%   0.2386    0.0068       OK
+2026-11-30 14:34:01 [INFO ]   head.1                                         1.7201  2.0958   0.0%   0.0911    0.0078       OK
+2026-11-30 14:34:07 [INFO ] [E001/B00030/55] GPU=0.2GB/4.3GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:34:07 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:07 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:07 [INFO ]   backbone.patch_embed.proj                      0.3737  0.7808   0.0%   0.2783    0.0072       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.0.attn.proj                    0.2936  0.5039   0.0%   0.3005    0.0077       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.1.attn.proj                    0.4811  0.6476   0.0%   0.2107    0.0080       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.2.attn.proj                    0.3801  0.4968   0.0%   0.2143    0.0098       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.3.attn.proj                    0.2982  0.3866   0.0%   0.2024    0.0097       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.4.attn.proj                    0.3006  0.4082   0.0%   0.1889    0.0094       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.5.attn.proj                    0.2710  0.3542   0.0%   0.1927    0.0085       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.6.attn.proj                    0.2119  0.2690   0.0%   0.2003    0.0085       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.7.attn.proj                    0.2369  0.3085   0.0%   0.2228    0.0094       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.8.attn.proj                    0.2351  0.3292   0.0%   0.2295    0.0095       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.9.attn.proj                    0.1501  0.2034   0.0%   0.2189    0.0093       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.10.attn.proj                   0.1808  0.2451   0.0%   0.2025    0.0074       OK
+2026-11-30 14:34:07 [INFO ]   backbone.blocks.11.attn.proj                   0.2792  0.4437   0.0%   0.1961    0.0073       OK
+2026-11-30 14:34:07 [INFO ]   head.1                                         1.7047  2.1092   0.0%   0.0740    0.0078       OK
+2026-11-30 14:34:14 [INFO ] [E001/B00040/55] GPU=0.2GB/4.3GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:34:14 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:14 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:14 [INFO ]   backbone.patch_embed.proj                      0.3663  0.7800   0.0%   0.2474    0.0057       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.0.attn.proj                    0.2927  0.5036   0.0%   0.2669    0.0068       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.1.attn.proj                    0.4808  0.6456   0.0%   0.1834    0.0064       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.2.attn.proj                    0.3785  0.4933   0.0%   0.1868    0.0066       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.3.attn.proj                    0.2995  0.3878   0.0%   0.1741    0.0082       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.4.attn.proj                    0.3027  0.4098   0.0%   0.1650    0.0080       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.5.attn.proj                    0.2709  0.3555   0.0%   0.1678    0.0083       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.6.attn.proj                    0.2126  0.2698   0.0%   0.1776    0.0081       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.7.attn.proj                    0.2391  0.3111   0.0%   0.2012    0.0091       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.8.attn.proj                    0.2397  0.3344   0.0%   0.2055    0.0103       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.9.attn.proj                    0.1500  0.2036   0.0%   0.1963    0.0092       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.10.attn.proj                   0.1816  0.2463   0.0%   0.1825    0.0079       OK
+2026-11-30 14:34:14 [INFO ]   backbone.blocks.11.attn.proj                   0.2855  0.4495   0.0%   0.1786    0.0093       OK
+2026-11-30 14:34:14 [INFO ]   head.1                                         1.9013  2.5102   0.0%   0.0689    0.0078       OK
+2026-11-30 14:34:20 [INFO ] [E001/B00050/55] GPU=0.2GB/4.3GB  LR=1.78e-07 … 1.00e-05 (30 groups)
+2026-11-30 14:34:20 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:20 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:20 [INFO ]   backbone.patch_embed.proj                      0.3788  0.8131   0.0%   0.2188    0.0083       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.0.attn.proj                    0.2949  0.5110   0.0%   0.2365    0.0089       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.1.attn.proj                    0.4989  0.6712   0.0%   0.1627    0.0072       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.2.attn.proj                    0.3896  0.5069   0.0%   0.1631    0.0069       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.3.attn.proj                    0.3076  0.3985   0.0%   0.1525    0.0085       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.4.attn.proj                    0.3222  0.4380   0.0%   0.1438    0.0077       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.5.attn.proj                    0.2794  0.3655   0.0%   0.1481    0.0079       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.6.attn.proj                    0.2157  0.2736   0.0%   0.1570    0.0072       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.7.attn.proj                    0.2422  0.3137   0.0%   0.1779    0.0095       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.8.attn.proj                    0.2334  0.3265   0.0%   0.1806    0.0106       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.9.attn.proj                    0.1492  0.2029   0.0%   0.1730    0.0102       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.10.attn.proj                   0.1768  0.2403   0.0%   0.1617    0.0085       OK
+2026-11-30 14:34:20 [INFO ]   backbone.blocks.11.attn.proj                   0.2733  0.4348   0.0%   0.1576    0.0081       OK
+2026-11-30 14:34:20 [INFO ]   head.1                                         1.8669  2.5031   0.0%   0.0610    0.0078       OK
+2026-11-30 14:34:26 [INFO ] [energy] Trainer.eval_epoch: 447.4 J  (0.12427 Wh)  potencia media 144.3 W
+2026-11-30 14:34:26 [INFO ] [timed] Trainer.eval_epoch: 3.10s
+2026-11-30 14:34:26 [INFO ] [Epoch 001] Checkpoint guardado
+2026-11-30 14:34:26 [INFO ] [E001] Update ratio anómalo en 1 params
+2026-11-30 14:34:26 [INFO ] [E001/15] ══ RESUMEN  train_loss=2.6253  train_f1=0.1387  train_acc=0.3832 | val_loss=1.1123  val_f1=0.2075  val_acc=0.6650  best=0.7077 | val_prec=0.2361  val_rec=0.2041 | time=36s  ETA=0h 09m  GPU=0.1GB/4.3GB
+2026-11-30 14:34:28 [INFO ] [E002/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:34:35 [INFO ] [E002/B00010/55] GPU=0.2GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:34:35 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:35 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:35 [INFO ]   backbone.patch_embed.proj                      0.3695  0.7773   0.0%   0.1409    0.0060       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.0.attn.proj                    0.2927  0.5032   0.0%   0.1526    0.0061       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.1.attn.proj                    0.4771  0.6424   0.0%   0.1038    0.0043       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.2.attn.proj                    0.3779  0.4931   0.0%   0.1076    0.0049       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.3.attn.proj                    0.2965  0.3841   0.0%   0.1060    0.0050       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.4.attn.proj                    0.2962  0.4011   0.0%   0.1008    0.0054       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.5.attn.proj                    0.2716  0.3567   0.0%   0.1090    0.0053       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.6.attn.proj                    0.2096  0.2660   0.0%   0.1192    0.0054       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.7.attn.proj                    0.2382  0.3111   0.0%   0.1356    0.0063       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.8.attn.proj                    0.2096  0.3025   0.0%   0.1386    0.0078       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.9.attn.proj                    0.1431  0.1966   0.0%   0.1349    0.0058       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.10.attn.proj                   0.1768  0.2384   0.0%   0.1279    0.0055       OK
+2026-11-30 14:34:35 [INFO ]   backbone.blocks.11.attn.proj                   0.2430  0.3969   0.0%   0.1271    0.0053       OK
+2026-11-30 14:34:35 [INFO ]   head.1                                         1.3310  1.7781   0.0%   0.0571    0.0078       OK
+2026-11-30 14:34:41 [INFO ] [E002/B00020/55] GPU=0.2GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:34:41 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:41 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:41 [INFO ]   backbone.patch_embed.proj                      0.3748  0.7897   0.0%   0.1153    0.0030       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.0.attn.proj                    0.2936  0.5051   0.0%   0.1278    0.0033       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.1.attn.proj                    0.4880  0.6575   0.0%   0.0930    0.0037       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.2.attn.proj                    0.3851  0.5028   0.0%   0.1014    0.0041       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.3.attn.proj                    0.3023  0.3911   0.0%   0.1016    0.0040       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.4.attn.proj                    0.3073  0.4159   0.0%   0.1001    0.0050       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.5.attn.proj                    0.2771  0.3645   0.0%   0.1099    0.0047       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.6.attn.proj                    0.2131  0.2706   0.0%   0.1242    0.0050       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.7.attn.proj                    0.2427  0.3165   0.0%   0.1394    0.0069       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.8.attn.proj                    0.1977  0.2894   0.0%   0.1436    0.0073       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.9.attn.proj                    0.1404  0.1942   0.0%   0.1382    0.0059       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.10.attn.proj                   0.1750  0.2347   0.0%   0.1296    0.0058       OK
+2026-11-30 14:34:41 [INFO ]   backbone.blocks.11.attn.proj                   0.2352  0.3850   0.0%   0.1290    0.0052       OK
+2026-11-30 14:34:41 [INFO ]   head.1                                         1.4976  1.9387   0.0%   0.0628    0.0077       OK
+2026-11-30 14:34:47 [INFO ] [E002/B00030/55] GPU=0.2GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:34:47 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:47 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:47 [INFO ]   backbone.patch_embed.proj                      0.3773  0.8209   0.0%   0.0961    0.0097       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.0.attn.proj                    0.2961  0.5153   0.0%   0.1067    0.0098       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.1.attn.proj                    0.5048  0.6773   0.0%   0.0756    0.0036       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.2.attn.proj                    0.3916  0.5087   0.0%   0.0848    0.0062       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.3.attn.proj                    0.3096  0.3992   0.0%   0.0843    0.0073       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.4.attn.proj                    0.3189  0.4304   0.0%   0.0824    0.0063       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.5.attn.proj                    0.2795  0.3688   0.0%   0.0899    0.0062       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.6.attn.proj                    0.2142  0.2712   0.0%   0.0989    0.0066       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.7.attn.proj                    0.2434  0.3156   0.0%   0.1096    0.0068       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.8.attn.proj                    0.1995  0.2922   0.0%   0.1114    0.0067       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.9.attn.proj                    0.1408  0.1952   0.0%   0.1062    0.0055       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.10.attn.proj                   0.1786  0.2397   0.0%   0.1000    0.0051       OK
+2026-11-30 14:34:47 [INFO ]   backbone.blocks.11.attn.proj                   0.2389  0.3869   0.0%   0.0989    0.0049       OK
+2026-11-30 14:34:47 [INFO ]   head.1                                         1.5597  1.9868   0.0%   0.0506    0.0077       OK
+2026-11-30 14:34:54 [INFO ] [E002/B00040/55] GPU=0.2GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:34:54 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:34:54 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:34:54 [INFO ]   backbone.patch_embed.proj                      0.3691  0.7938   0.0%   0.1077    0.0039       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.0.attn.proj                    0.2942  0.5084   0.0%   0.1187    0.0044       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.1.attn.proj                    0.4829  0.6492   0.0%   0.0826    0.0040       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.2.attn.proj                    0.3810  0.4969   0.0%   0.0901    0.0044       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.3.attn.proj                    0.2987  0.3867   0.0%   0.0899    0.0046       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.4.attn.proj                    0.2935  0.3988   0.0%   0.0870    0.0043       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.5.attn.proj                    0.2730  0.3612   0.0%   0.0959    0.0047       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.6.attn.proj                    0.2135  0.2704   0.0%   0.1055    0.0056       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.7.attn.proj                    0.2431  0.3158   0.0%   0.1173    0.0060       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.8.attn.proj                    0.2120  0.3068   0.0%   0.1178    0.0053       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.9.attn.proj                    0.1433  0.1980   0.0%   0.1124    0.0052       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.10.attn.proj                   0.1845  0.2460   0.0%   0.1054    0.0053       OK
+2026-11-30 14:34:54 [INFO ]   backbone.blocks.11.attn.proj                   0.2518  0.4001   0.0%   0.1044    0.0044       OK
+2026-11-30 14:34:54 [INFO ]   head.1                                         1.7449  2.1920   0.0%   0.0542    0.0077       OK
+2026-11-30 14:35:00 [INFO ] [E002/B00050/55] GPU=0.2GB/4.3GB  LR=1.78e-06 … 1.00e-04 (30 groups)
+2026-11-30 14:35:00 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:00 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:00 [INFO ]   backbone.patch_embed.proj                      0.3689  0.7835   0.0%   0.1084    0.0035       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.0.attn.proj                    0.2935  0.5043   0.0%   0.1198    0.0035       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.1.attn.proj                    0.4778  0.6446   0.0%   0.0856    0.0033       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.2.attn.proj                    0.3772  0.4935   0.0%   0.0938    0.0050       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.3.attn.proj                    0.2966  0.3848   0.0%   0.0911    0.0041       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.4.attn.proj                    0.2878  0.3923   0.0%   0.0868    0.0055       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.5.attn.proj                    0.2706  0.3577   0.0%   0.0940    0.0057       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.6.attn.proj                    0.2110  0.2675   0.0%   0.1031    0.0062       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.7.attn.proj                    0.2431  0.3168   0.0%   0.1137    0.0054       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.8.attn.proj                    0.2199  0.3163   0.0%   0.1159    0.0055       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.9.attn.proj                    0.1445  0.1994   0.0%   0.1105    0.0048       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.10.attn.proj                   0.1893  0.2532   0.0%   0.1046    0.0049       OK
+2026-11-30 14:35:00 [INFO ]   backbone.blocks.11.attn.proj                   0.2552  0.4041   0.0%   0.1021    0.0042       OK
+2026-11-30 14:35:00 [INFO ]   head.1                                         1.7122  2.1522   0.0%   0.0533    0.0076       OK
+2026-11-30 14:35:06 [INFO ] [energy] Trainer.eval_epoch: 462.5 J  (0.12848 Wh)  potencia media 149.2 W
+2026-11-30 14:35:06 [INFO ] [timed] Trainer.eval_epoch: 3.11s
+2026-11-30 14:35:06 [INFO ] [Epoch 002] Checkpoint guardado
+2026-11-30 14:35:06 [INFO ] [E002] Update ratio anómalo en 1 params
+2026-11-30 14:35:06 [INFO ] [E002/15] ══ RESUMEN  train_loss=0.8849  train_f1=0.2782  train_acc=0.6886 | val_loss=0.7113  val_f1=0.4710  val_acc=0.7627  best=0.9099 | val_prec=0.5316  val_rec=0.4409 | time=35s  ETA=0h 08m  GPU=0.1GB/4.3GB
+2026-11-30 14:35:08 [INFO ] [E003/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:15 [INFO ] [E003/B00010/55] GPU=0.2GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:15 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:15 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:15 [INFO ]   backbone.patch_embed.proj                      0.3774  0.8035   0.0%   0.0975    0.0034       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.0.attn.proj                    0.2941  0.5070   0.0%   0.1091    0.0040       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.1.attn.proj                    0.4921  0.6624   0.0%   0.0836    0.0047       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.2.attn.proj                    0.3895  0.5078   0.0%   0.0940    0.0067       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.3.attn.proj                    0.3045  0.3943   0.0%   0.0923    0.0066       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.4.attn.proj                    0.3057  0.4154   0.0%   0.0869    0.0064       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.5.attn.proj                    0.2735  0.3603   0.0%   0.0948    0.0063       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.6.attn.proj                    0.2120  0.2691   0.0%   0.1035    0.0069       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.7.attn.proj                    0.2430  0.3176   0.0%   0.1136    0.0072       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.8.attn.proj                    0.2139  0.3099   0.0%   0.1151    0.0070       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.9.attn.proj                    0.1414  0.1953   0.0%   0.1095    0.0060       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.10.attn.proj                   0.1860  0.2478   0.0%   0.1038    0.0052       OK
+2026-11-30 14:35:15 [INFO ]   backbone.blocks.11.attn.proj                   0.2505  0.3973   0.0%   0.1011    0.0044       OK
+2026-11-30 14:35:15 [INFO ]   head.1                                         1.7635  2.2489   0.0%   0.0537    0.0077       OK
+2026-11-30 14:35:22 [INFO ] [E003/B00020/55] GPU=0.2GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:22 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:22 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:22 [INFO ]   backbone.patch_embed.proj                      0.3754  0.8140   0.0%   0.0985    0.0039       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.0.attn.proj                    0.2958  0.5139   0.0%   0.1095    0.0043       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.1.attn.proj                    0.4954  0.6662   0.0%   0.0808    0.0035       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.2.attn.proj                    0.3875  0.5045   0.0%   0.0873    0.0045       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.3.attn.proj                    0.3052  0.3949   0.0%   0.0855    0.0045       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.4.attn.proj                    0.3048  0.4135   0.0%   0.0799    0.0058       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.5.attn.proj                    0.2767  0.3656   0.0%   0.0857    0.0053       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.6.attn.proj                    0.2142  0.2714   0.0%   0.0944    0.0057       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.7.attn.proj                    0.2484  0.3238   0.0%   0.1039    0.0056       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.8.attn.proj                    0.2307  0.3291   0.0%   0.1023    0.0060       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.9.attn.proj                    0.1456  0.1998   0.0%   0.0981    0.0053       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.10.attn.proj                   0.1934  0.2569   0.0%   0.0934    0.0045       OK
+2026-11-30 14:35:22 [INFO ]   backbone.blocks.11.attn.proj                   0.2635  0.4119   0.0%   0.0913    0.0046       OK
+2026-11-30 14:35:22 [INFO ]   head.1                                         2.0114  2.5348   0.0%   0.0486    0.0078       OK
+2026-11-30 14:35:28 [INFO ] [E003/B00030/55] GPU=0.2GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:28 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:28 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:28 [INFO ]   backbone.patch_embed.proj                      0.3711  0.7903   0.0%   0.1182    0.0044       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.0.attn.proj                    0.2942  0.5071   0.0%   0.1299    0.0047       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.1.attn.proj                    0.4809  0.6486   0.0%   0.0913    0.0047       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.2.attn.proj                    0.3796  0.4963   0.0%   0.0994    0.0055       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.3.attn.proj                    0.2993  0.3877   0.0%   0.0975    0.0059       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.4.attn.proj                    0.2911  0.3978   0.0%   0.0921    0.0081       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.5.attn.proj                    0.2710  0.3577   0.0%   0.0984    0.0076       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.6.attn.proj                    0.2111  0.2679   0.0%   0.1048    0.0085       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.7.attn.proj                    0.2433  0.3185   0.0%   0.1162    0.0073       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.8.attn.proj                    0.2302  0.3289   0.0%   0.1119    0.0060       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.9.attn.proj                    0.1423  0.1956   0.0%   0.1068    0.0050       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.10.attn.proj                   0.1940  0.2571   0.0%   0.1019    0.0047       OK
+2026-11-30 14:35:28 [INFO ]   backbone.blocks.11.attn.proj                   0.2664  0.4148   0.0%   0.0982    0.0042       OK
+2026-11-30 14:35:28 [INFO ]   head.1                                         2.1104  2.6369   0.0%   0.0517    0.0078       OK
+2026-11-30 14:35:34 [INFO ] [E003/B00040/55] GPU=0.2GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:34 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:34 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:34 [INFO ]   backbone.patch_embed.proj                      0.3798  0.8170   0.0%   0.1222    0.0069       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.0.attn.proj                    0.2952  0.5120   0.0%   0.1340    0.0070       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.1.attn.proj                    0.4919  0.6625   0.0%   0.0933    0.0050       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.2.attn.proj                    0.3887  0.5063   0.0%   0.1016    0.0056       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.3.attn.proj                    0.3033  0.3924   0.0%   0.1006    0.0057       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.4.attn.proj                    0.3002  0.4071   0.0%   0.0950    0.0069       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.5.attn.proj                    0.2748  0.3619   0.0%   0.1011    0.0067       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.6.attn.proj                    0.2139  0.2709   0.0%   0.1103    0.0082       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.7.attn.proj                    0.2461  0.3212   0.0%   0.1207    0.0077       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.8.attn.proj                    0.2375  0.3361   0.0%   0.1204    0.0069       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.9.attn.proj                    0.1442  0.1980   0.0%   0.1154    0.0054       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.10.attn.proj                   0.1949  0.2585   0.0%   0.1089    0.0058       OK
+2026-11-30 14:35:34 [INFO ]   backbone.blocks.11.attn.proj                   0.2696  0.4196   0.0%   0.1055    0.0053       OK
+2026-11-30 14:35:34 [INFO ]   head.1                                         1.9911  2.6063   0.0%   0.0555    0.0078       OK
+2026-11-30 14:35:41 [INFO ] [E003/B00050/55] GPU=0.2GB/4.3GB  LR=1.77e-06 … 9.88e-05 (30 groups)
+2026-11-30 14:35:41 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:41 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:41 [INFO ]   backbone.patch_embed.proj                      0.3679  0.8041   0.0%   0.1060    0.0056       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.0.attn.proj                    0.2951  0.5126   0.0%   0.1155    0.0056       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.1.attn.proj                    0.4868  0.6563   0.0%   0.0780    0.0054       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.2.attn.proj                    0.3811  0.4967   0.0%   0.0824    0.0049       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.3.attn.proj                    0.3018  0.3908   0.0%   0.0810    0.0051       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.4.attn.proj                    0.2947  0.4004   0.0%   0.0753    0.0064       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.5.attn.proj                    0.2734  0.3615   0.0%   0.0781    0.0057       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.6.attn.proj                    0.2155  0.2730   0.0%   0.0844    0.0056       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.7.attn.proj                    0.2430  0.3165   0.0%   0.0917    0.0057       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.8.attn.proj                    0.2480  0.3488   0.0%   0.0924    0.0052       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.9.attn.proj                    0.1457  0.2000   0.0%   0.0883    0.0047       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.10.attn.proj                   0.1977  0.2615   0.0%   0.0840    0.0045       OK
+2026-11-30 14:35:41 [INFO ]   backbone.blocks.11.attn.proj                   0.2750  0.4248   0.0%   0.0817    0.0044       OK
+2026-11-30 14:35:41 [INFO ]   head.1                                         2.1366  2.7396   0.0%   0.0443    0.0077       OK
+2026-11-30 14:35:47 [INFO ] [energy] Trainer.eval_epoch: 451.7 J  (0.12547 Wh)  potencia media 150.6 W
+2026-11-30 14:35:47 [INFO ] [timed] Trainer.eval_epoch: 3.03s
+2026-11-30 14:35:47 [INFO ] [Epoch 003] Checkpoint guardado
+2026-11-30 14:35:47 [INFO ] [E003] Update ratio anómalo en 1 params
+2026-11-30 14:35:47 [INFO ] [E003/15] ══ RESUMEN  train_loss=0.7036  train_f1=0.4296  train_acc=0.7378 | val_loss=0.6561  val_f1=0.4816  val_acc=0.7737  best=0.9215 | val_prec=0.7147  val_rec=0.4328 | time=36s  ETA=0h 07m  GPU=0.1GB/4.3GB
+2026-11-30 14:35:49 [INFO ] [E004/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:35:56 [INFO ] [E004/B00010/55] GPU=0.2GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:35:56 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:35:56 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:35:56 [INFO ]   backbone.patch_embed.proj                      0.3810  0.8114   0.0%   0.1064    0.0040       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.0.attn.proj                    0.2948  0.5111   0.0%   0.1172    0.0052       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.1.attn.proj                    0.4945  0.6654   0.0%   0.0840    0.0061       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.2.attn.proj                    0.3891  0.5066   0.0%   0.0903    0.0070       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.3.attn.proj                    0.3057  0.3956   0.0%   0.0885    0.0074       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.4.attn.proj                    0.3026  0.4105   0.0%   0.0836    0.0062       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.5.attn.proj                    0.2772  0.3658   0.0%   0.0888    0.0062       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.6.attn.proj                    0.2137  0.2714   0.0%   0.0945    0.0069       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.7.attn.proj                    0.2447  0.3184   0.0%   0.1029    0.0066       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.8.attn.proj                    0.2316  0.3298   0.0%   0.1019    0.0062       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.9.attn.proj                    0.1441  0.1985   0.0%   0.0962    0.0049       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.10.attn.proj                   0.1942  0.2585   0.0%   0.0912    0.0042       OK
+2026-11-30 14:35:56 [INFO ]   backbone.blocks.11.attn.proj                   0.2692  0.4190   0.0%   0.0889    0.0041       OK
+2026-11-30 14:35:56 [INFO ]   head.1                                         2.1434  2.7902   0.0%   0.0481    0.0076       OK
+2026-11-30 14:36:02 [INFO ] [E004/B00020/55] GPU=0.2GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:36:02 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:02 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:02 [INFO ]   backbone.patch_embed.proj                      0.3709  0.8000   0.0%   0.1010    0.0026       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.0.attn.proj                    0.2933  0.5078   0.0%   0.1146    0.0055       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.1.attn.proj                    0.4880  0.6570   0.0%   0.0908    0.0047       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.2.attn.proj                    0.3855  0.5025   0.0%   0.1014    0.0063       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.3.attn.proj                    0.3021  0.3921   0.0%   0.0999    0.0056       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.4.attn.proj                    0.2976  0.4023   0.0%   0.0937    0.0082       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.5.attn.proj                    0.2743  0.3614   0.0%   0.1002    0.0084       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.6.attn.proj                    0.2122  0.2689   0.0%   0.1074    0.0095       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.7.attn.proj                    0.2399  0.3131   0.0%   0.1165    0.0081       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.8.attn.proj                    0.2276  0.3245   0.0%   0.1139    0.0079       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.9.attn.proj                    0.1431  0.1965   0.0%   0.1070    0.0057       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.10.attn.proj                   0.1956  0.2602   0.0%   0.1013    0.0050       OK
+2026-11-30 14:36:02 [INFO ]   backbone.blocks.11.attn.proj                   0.2717  0.4202   0.0%   0.0972    0.0051       OK
+2026-11-30 14:36:02 [INFO ]   head.1                                         1.9659  2.5293   0.0%   0.0519    0.0078       OK
+2026-11-30 14:36:09 [INFO ] [E004/B00030/55] GPU=0.2GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:36:09 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:09 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:09 [INFO ]   backbone.patch_embed.proj                      0.3682  0.7906   0.0%   0.1122    0.0054       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.0.attn.proj                    0.2942  0.5096   0.0%   0.1228    0.0054       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.1.attn.proj                    0.4821  0.6493   0.0%   0.0851    0.0052       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.2.attn.proj                    0.3801  0.4959   0.0%   0.0913    0.0061       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.3.attn.proj                    0.2997  0.3888   0.0%   0.0914    0.0057       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.4.attn.proj                    0.2879  0.3905   0.0%   0.0848    0.0055       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.5.attn.proj                    0.2762  0.3642   0.0%   0.0883    0.0048       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.6.attn.proj                    0.2126  0.2702   0.0%   0.0936    0.0051       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.7.attn.proj                    0.2416  0.3153   0.0%   0.1008    0.0056       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.8.attn.proj                    0.2412  0.3399   0.0%   0.0973    0.0055       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.9.attn.proj                    0.1452  0.1992   0.0%   0.0921    0.0050       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.10.attn.proj                   0.1963  0.2600   0.0%   0.0865    0.0048       OK
+2026-11-30 14:36:09 [INFO ]   backbone.blocks.11.attn.proj                   0.2712  0.4188   0.0%   0.0833    0.0041       OK
+2026-11-30 14:36:09 [INFO ]   head.1                                         2.2847  2.9438   0.0%   0.0447    0.0077       OK
+2026-11-30 14:36:15 [INFO ] [E004/B00040/55] GPU=0.2GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:36:15 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:15 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:15 [INFO ]   backbone.patch_embed.proj                      0.3718  0.7769   0.0%   0.1187    0.0038       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.0.attn.proj                    0.2941  0.5060   0.0%   0.1304    0.0048       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.1.attn.proj                    0.4713  0.6339   0.0%   0.0930    0.0043       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.2.attn.proj                    0.3746  0.4900   0.0%   0.1019    0.0049       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.3.attn.proj                    0.2937  0.3803   0.0%   0.0989    0.0059       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.4.attn.proj                    0.2760  0.3730   0.0%   0.0919    0.0056       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.5.attn.proj                    0.2716  0.3579   0.0%   0.0965    0.0058       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.6.attn.proj                    0.2112  0.2684   0.0%   0.1048    0.0070       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.7.attn.proj                    0.2385  0.3118   0.0%   0.1135    0.0067       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.8.attn.proj                    0.2413  0.3401   0.0%   0.1132    0.0062       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.9.attn.proj                    0.1480  0.2019   0.0%   0.1060    0.0054       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.10.attn.proj                   0.1940  0.2578   0.0%   0.0992    0.0059       OK
+2026-11-30 14:36:15 [INFO ]   backbone.blocks.11.attn.proj                   0.2762  0.4231   0.0%   0.0949    0.0054       OK
+2026-11-30 14:36:15 [INFO ]   head.1                                         2.1728  2.7604   0.0%   0.0514    0.0078       OK
+2026-11-30 14:36:22 [INFO ] [E004/B00050/55] GPU=0.2GB/4.3GB  LR=1.74e-06 … 9.51e-05 (30 groups)
+2026-11-30 14:36:22 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:22 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:22 [INFO ]   backbone.patch_embed.proj                      0.3696  0.7681   0.0%   0.1433    0.0178       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.0.attn.proj                    0.2932  0.5030   0.0%   0.1537    0.0179       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.1.attn.proj                    0.4664  0.6289   0.0%   0.0958    0.0039       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.2.attn.proj                    0.3724  0.4875   0.0%   0.1010    0.0052       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.3.attn.proj                    0.2922  0.3796   0.0%   0.0993    0.0060       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.4.attn.proj                    0.2768  0.3774   0.0%   0.0890    0.0050       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.5.attn.proj                    0.2690  0.3537   0.0%   0.0943    0.0049       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.6.attn.proj                    0.2087  0.2659   0.0%   0.1014    0.0052       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.7.attn.proj                    0.2412  0.3154   0.0%   0.1095    0.0055       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.8.attn.proj                    0.2417  0.3399   0.0%   0.1055    0.0057       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.9.attn.proj                    0.1455  0.1991   0.0%   0.1005    0.0047       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.10.attn.proj                   0.1984  0.2640   0.0%   0.0946    0.0044       OK
+2026-11-30 14:36:22 [INFO ]   backbone.blocks.11.attn.proj                   0.2731  0.4199   0.0%   0.0905    0.0038       OK
+2026-11-30 14:36:22 [INFO ]   head.1                                         2.3609  2.8460   0.0%   0.0489    0.0078       OK
+2026-11-30 14:36:28 [INFO ] [energy] Trainer.eval_epoch: 451.6 J  (0.12543 Wh)  potencia media 150.5 W
+2026-11-30 14:36:28 [INFO ] [timed] Trainer.eval_epoch: 3.01s
+2026-11-30 14:36:28 [INFO ] [Epoch 004] Checkpoint guardado
+2026-11-30 14:36:28 [INFO ] [E004] Update ratio anómalo en 1 params
+2026-11-30 14:36:28 [INFO ] [E004/15] ══ RESUMEN  train_loss=0.6370  train_f1=0.5028  train_acc=0.7587 | val_loss=0.6336  val_f1=0.4950  val_acc=0.7717  best=0.9288 | val_prec=0.6679  val_rec=0.4731 | time=36s  ETA=0h 07m  GPU=0.1GB/4.3GB
+2026-11-30 14:36:30 [INFO ] [E005/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:36:37 [INFO ] [E005/B00010/55] GPU=0.2GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:36:37 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:37 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:37 [INFO ]   backbone.patch_embed.proj                      0.3693  0.8117   0.0%   0.1207    0.0034       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.0.attn.proj                    0.2956  0.5147   0.0%   0.1318    0.0036       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.1.attn.proj                    0.4811  0.6464   0.0%   0.0902    0.0036       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.2.attn.proj                    0.3771  0.4911   0.0%   0.0938    0.0039       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.3.attn.proj                    0.2980  0.3867   0.0%   0.0916    0.0048       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.4.attn.proj                    0.2795  0.3774   0.0%   0.0851    0.0041       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.5.attn.proj                    0.2706  0.3562   0.0%   0.0899    0.0040       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.6.attn.proj                    0.2142  0.2714   0.0%   0.0945    0.0052       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.7.attn.proj                    0.2406  0.3130   0.0%   0.1020    0.0046       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.8.attn.proj                    0.2480  0.3467   0.0%   0.0991    0.0047       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.9.attn.proj                    0.1487  0.2028   0.0%   0.0931    0.0047       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.10.attn.proj                   0.1965  0.2609   0.0%   0.0883    0.0042       OK
+2026-11-30 14:36:37 [INFO ]   backbone.blocks.11.attn.proj                   0.2744  0.4217   0.0%   0.0839    0.0041       OK
+2026-11-30 14:36:37 [INFO ]   head.1                                         2.4052  3.1263   0.0%   0.0451    0.0076       OK
+2026-11-30 14:36:44 [INFO ] [E005/B00020/55] GPU=0.2GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:36:44 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:44 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:44 [INFO ]   backbone.patch_embed.proj                      0.3664  0.7690   0.0%   0.1501    0.0053       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.0.attn.proj                    0.2919  0.5021   0.0%   0.1643    0.0062       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.1.attn.proj                    0.4702  0.6346   0.0%   0.1142    0.0053       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.2.attn.proj                    0.3743  0.4904   0.0%   0.1196    0.0059       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.3.attn.proj                    0.2933  0.3807   0.0%   0.1169    0.0052       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.4.attn.proj                    0.2806  0.3820   0.0%   0.1080    0.0063       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.5.attn.proj                    0.2676  0.3523   0.0%   0.1103    0.0075       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.6.attn.proj                    0.2106  0.2678   0.0%   0.1183    0.0062       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.7.attn.proj                    0.2401  0.3150   0.0%   0.1274    0.0060       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.8.attn.proj                    0.2371  0.3348   0.0%   0.1241    0.0059       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.9.attn.proj                    0.1471  0.2016   0.0%   0.1157    0.0051       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.10.attn.proj                   0.1999  0.2661   0.0%   0.1090    0.0042       OK
+2026-11-30 14:36:44 [INFO ]   backbone.blocks.11.attn.proj                   0.2684  0.4162   0.0%   0.1029    0.0040       OK
+2026-11-30 14:36:44 [INFO ]   head.1                                         2.2792  2.8943   0.0%   0.0548    0.0077       OK
+2026-11-30 14:36:52 [INFO ] [E005/B00030/55] GPU=0.2GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:36:52 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:52 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:52 [INFO ]   backbone.patch_embed.proj                      0.3793  0.7877   0.0%   0.1424    0.0056       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5093   0.0%   0.1542    0.0056       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.1.attn.proj                    0.4786  0.6442   0.0%   0.1046    0.0047       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.2.attn.proj                    0.3791  0.4946   0.0%   0.1089    0.0057       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.3.attn.proj                    0.2955  0.3830   0.0%   0.1056    0.0055       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.4.attn.proj                    0.2810  0.3811   0.0%   0.0979    0.0055       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.5.attn.proj                    0.2711  0.3576   0.0%   0.0996    0.0054       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.6.attn.proj                    0.2114  0.2686   0.0%   0.1047    0.0051       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.7.attn.proj                    0.2409  0.3145   0.0%   0.1132    0.0054       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.8.attn.proj                    0.2440  0.3423   0.0%   0.1109    0.0053       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.9.attn.proj                    0.1480  0.2023   0.0%   0.1037    0.0049       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.10.attn.proj                   0.1998  0.2659   0.0%   0.0953    0.0050       OK
+2026-11-30 14:36:52 [INFO ]   backbone.blocks.11.attn.proj                   0.2696  0.4172   0.0%   0.0903    0.0043       OK
+2026-11-30 14:36:52 [INFO ]   head.1                                         2.3254  2.9369   0.0%   0.0477    0.0077       OK
+2026-11-30 14:36:59 [INFO ] [E005/B00040/55] GPU=0.2GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:36:59 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:36:59 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:36:59 [INFO ]   backbone.patch_embed.proj                      0.3711  0.7971   0.0%   0.1577    0.0075       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.0.attn.proj                    0.2941  0.5096   0.0%   0.1688    0.0075       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.1.attn.proj                    0.4786  0.6448   0.0%   0.1053    0.0055       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.2.attn.proj                    0.3796  0.4958   0.0%   0.1081    0.0058       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.3.attn.proj                    0.2974  0.3856   0.0%   0.1039    0.0061       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.4.attn.proj                    0.2851  0.3863   0.0%   0.0942    0.0043       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.5.attn.proj                    0.2731  0.3598   0.0%   0.0985    0.0047       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.6.attn.proj                    0.2134  0.2714   0.0%   0.1040    0.0052       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.7.attn.proj                    0.2431  0.3166   0.0%   0.1120    0.0054       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.8.attn.proj                    0.2452  0.3433   0.0%   0.1073    0.0054       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.9.attn.proj                    0.1500  0.2042   0.0%   0.1011    0.0044       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.10.attn.proj                   0.2017  0.2684   0.0%   0.0944    0.0047       OK
+2026-11-30 14:36:59 [INFO ]   backbone.blocks.11.attn.proj                   0.2699  0.4185   0.0%   0.0900    0.0040       OK
+2026-11-30 14:36:59 [INFO ]   head.1                                         2.2862  2.9109   0.0%   0.0474    0.0076       OK
+2026-11-30 14:37:06 [INFO ] [E005/B00050/55] GPU=0.2GB/4.3GB  LR=1.70e-06 … 8.92e-05 (30 groups)
+2026-11-30 14:37:06 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:06 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:06 [INFO ]   backbone.patch_embed.proj                      0.3673  0.7774   0.0%   0.1592    0.0071       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.0.attn.proj                    0.2937  0.5065   0.0%   0.1716    0.0072       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.1.attn.proj                    0.4641  0.6263   0.0%   0.1166    0.0054       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.2.attn.proj                    0.3690  0.4827   0.0%   0.1219    0.0072       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.3.attn.proj                    0.2908  0.3776   0.0%   0.1173    0.0065       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.4.attn.proj                    0.2709  0.3671   0.0%   0.1074    0.0093       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.5.attn.proj                    0.2691  0.3550   0.0%   0.1106    0.0089       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.6.attn.proj                    0.2106  0.2678   0.0%   0.1174    0.0103       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.7.attn.proj                    0.2402  0.3129   0.0%   0.1248    0.0093       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.8.attn.proj                    0.2458  0.3436   0.0%   0.1200    0.0072       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.9.attn.proj                    0.1510  0.2058   0.0%   0.1120    0.0061       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.10.attn.proj                   0.2004  0.2662   0.0%   0.1038    0.0051       OK
+2026-11-30 14:37:06 [INFO ]   backbone.blocks.11.attn.proj                   0.2722  0.4218   0.0%   0.0989    0.0054       OK
+2026-11-30 14:37:06 [INFO ]   head.1                                         2.4404  3.0521   0.0%   0.0510    0.0077       OK
+2026-11-30 14:37:12 [INFO ] [energy] Trainer.eval_epoch: 459.7 J  (0.12769 Wh)  potencia media 148.3 W
+2026-11-30 14:37:12 [INFO ] [timed] Trainer.eval_epoch: 3.11s
+2026-11-30 14:37:12 [INFO ] [Epoch 005] Checkpoint guardado
+2026-11-30 14:37:12 [INFO ] [E005] Flujo de gradientes sin anomalías
+2026-11-30 14:37:12 [INFO ] [E005/15] ══ RESUMEN  train_loss=0.5742  train_f1=0.5663  train_acc=0.7825 | val_loss=0.6024  val_f1=0.5675  val_acc=0.7876  best=0.9353 | val_prec=0.6995  val_rec=0.5229 | time=39s  ETA=0h 06m  GPU=0.1GB/4.3GB
+2026-11-30 14:37:14 [INFO ] [E006/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:22 [INFO ] [E006/B00010/55] GPU=0.2GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:22 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:22 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:22 [INFO ]   backbone.patch_embed.proj                      0.3718  0.7959   0.0%   0.1388    0.0060       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.0.attn.proj                    0.2938  0.5084   0.0%   0.1502    0.0060       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.1.attn.proj                    0.4814  0.6493   0.0%   0.1030    0.0043       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.2.attn.proj                    0.3822  0.4989   0.0%   0.1081    0.0072       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.3.attn.proj                    0.2994  0.3881   0.0%   0.1041    0.0060       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.4.attn.proj                    0.2904  0.3937   0.0%   0.0968    0.0082       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.5.attn.proj                    0.2742  0.3618   0.0%   0.0991    0.0077       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.6.attn.proj                    0.2137  0.2717   0.0%   0.1047    0.0086       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.7.attn.proj                    0.2410  0.3144   0.0%   0.1118    0.0082       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.8.attn.proj                    0.2416  0.3395   0.0%   0.1076    0.0064       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.9.attn.proj                    0.1501  0.2046   0.0%   0.1009    0.0049       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.10.attn.proj                   0.2016  0.2682   0.0%   0.0945    0.0048       OK
+2026-11-30 14:37:22 [INFO ]   backbone.blocks.11.attn.proj                   0.2725  0.4234   0.0%   0.0883    0.0041       OK
+2026-11-30 14:37:22 [INFO ]   head.1                                         2.5470  3.2538   0.0%   0.0459    0.0076       OK
+2026-11-30 14:37:28 [INFO ] [E006/B00020/55] GPU=0.2GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:28 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:28 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:28 [INFO ]   backbone.patch_embed.proj                      0.3781  0.8120   0.0%   0.1897    0.0193       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.0.attn.proj                    0.2963  0.5147   0.0%   0.2000    0.0193       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.1.attn.proj                    0.4857  0.6540   0.0%   0.1151    0.0077       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.2.attn.proj                    0.3826  0.4986   0.0%   0.1180    0.0076       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.3.attn.proj                    0.3002  0.3884   0.0%   0.1127    0.0093       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.4.attn.proj                    0.2904  0.3914   0.0%   0.1059    0.0091       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.5.attn.proj                    0.2748  0.3619   0.0%   0.1059    0.0077       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.6.attn.proj                    0.2129  0.2704   0.0%   0.1095    0.0081       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.7.attn.proj                    0.2394  0.3121   0.0%   0.1152    0.0086       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.8.attn.proj                    0.2411  0.3376   0.0%   0.1110    0.0071       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.9.attn.proj                    0.1482  0.2025   0.0%   0.1023    0.0076       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.10.attn.proj                   0.2042  0.2726   0.0%   0.0950    0.0064       OK
+2026-11-30 14:37:28 [INFO ]   backbone.blocks.11.attn.proj                   0.2725  0.4253   0.0%   0.0892    0.0050       OK
+2026-11-30 14:37:28 [INFO ]   head.1                                         2.4578  3.1997   0.0%   0.0463    0.0077       OK
+2026-11-30 14:37:35 [INFO ] [E006/B00030/55] GPU=0.2GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:35 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:35 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:35 [INFO ]   backbone.patch_embed.proj                      0.3701  0.7805   0.0%   0.1519    0.0041       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.0.attn.proj                    0.2931  0.5056   0.0%   0.1640    0.0066       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.1.attn.proj                    0.4788  0.6448   0.0%   0.1108    0.0053       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.2.attn.proj                    0.3801  0.4963   0.0%   0.1141    0.0060       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.3.attn.proj                    0.2988  0.3872   0.0%   0.1077    0.0068       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.4.attn.proj                    0.2887  0.3916   0.0%   0.0991    0.0073       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.5.attn.proj                    0.2733  0.3599   0.0%   0.1006    0.0072       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.6.attn.proj                    0.2111  0.2685   0.0%   0.1056    0.0075       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.7.attn.proj                    0.2418  0.3151   0.0%   0.1121    0.0068       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.8.attn.proj                    0.2438  0.3413   0.0%   0.1067    0.0066       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.9.attn.proj                    0.1501  0.2046   0.0%   0.0992    0.0059       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.10.attn.proj                   0.2020  0.2702   0.0%   0.0911    0.0050       OK
+2026-11-30 14:37:35 [INFO ]   backbone.blocks.11.attn.proj                   0.2726  0.4236   0.0%   0.0849    0.0042       OK
+2026-11-30 14:37:35 [INFO ]   head.1                                         2.6218  3.3327   0.0%   0.0421    0.0078       OK
+2026-11-30 14:37:42 [INFO ] [E006/B00040/55] GPU=0.2GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:42 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:42 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:42 [INFO ]   backbone.patch_embed.proj                      0.3722  0.7853   0.0%   0.1698    0.0065       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.0.attn.proj                    0.2945  0.5092   0.0%   0.1850    0.0066       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.1.attn.proj                    0.4753  0.6402   0.0%   0.1254    0.0050       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.2.attn.proj                    0.3774  0.4935   0.0%   0.1315    0.0081       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.3.attn.proj                    0.2957  0.3832   0.0%   0.1254    0.0054       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.4.attn.proj                    0.2834  0.3832   0.0%   0.1150    0.0050       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.5.attn.proj                    0.2708  0.3570   0.0%   0.1195    0.0051       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.6.attn.proj                    0.2118  0.2691   0.0%   0.1276    0.0079       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.7.attn.proj                    0.2410  0.3142   0.0%   0.1368    0.0074       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.8.attn.proj                    0.2467  0.3429   0.0%   0.1295    0.0066       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.9.attn.proj                    0.1501  0.2043   0.0%   0.1207    0.0074       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.10.attn.proj                   0.2050  0.2736   0.0%   0.1118    0.0065       OK
+2026-11-30 14:37:42 [INFO ]   backbone.blocks.11.attn.proj                   0.2728  0.4240   0.0%   0.1033    0.0047       OK
+2026-11-30 14:37:42 [INFO ]   head.1                                         2.5158  3.2029   0.0%   0.0509    0.0077       OK
+2026-11-30 14:37:49 [INFO ] [E006/B00050/55] GPU=0.2GB/4.3GB  LR=1.63e-06 … 8.14e-05 (30 groups)
+2026-11-30 14:37:49 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:37:49 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:37:49 [INFO ]   backbone.patch_embed.proj                      0.3768  0.8087   0.0%   0.1593    0.0082       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.0.attn.proj                    0.2952  0.5128   0.0%   0.1733    0.0082       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.1.attn.proj                    0.4900  0.6599   0.0%   0.1192    0.0051       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.2.attn.proj                    0.3874  0.5048   0.0%   0.1264    0.0061       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.3.attn.proj                    0.3034  0.3933   0.0%   0.1236    0.0081       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.4.attn.proj                    0.3028  0.4086   0.0%   0.1154    0.0069       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.5.attn.proj                    0.2783  0.3660   0.0%   0.1195    0.0080       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.6.attn.proj                    0.2164  0.2746   0.0%   0.1255    0.0082       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.7.attn.proj                    0.2404  0.3127   0.0%   0.1310    0.0082       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.8.attn.proj                    0.2460  0.3424   0.0%   0.1244    0.0074       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.9.attn.proj                    0.1552  0.2103   0.0%   0.1138    0.0072       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.10.attn.proj                   0.2031  0.2714   0.0%   0.1049    0.0088       OK
+2026-11-30 14:37:49 [INFO ]   backbone.blocks.11.attn.proj                   0.2739  0.4265   0.0%   0.0968    0.0066       OK
+2026-11-30 14:37:49 [INFO ]   head.1                                         2.8538  3.6582   0.0%   0.0477    0.0078       OK
+2026-11-30 14:37:56 [INFO ] [energy] Trainer.eval_epoch: 490.7 J  (0.13631 Wh)  potencia media 144.3 W
+2026-11-30 14:37:56 [INFO ] [timed] Trainer.eval_epoch: 3.41s
+2026-11-30 14:37:56 [INFO ] [Epoch 006] Checkpoint guardado
+2026-11-30 14:37:57 [INFO ] [E006] Update ratio anómalo en 1 params
+2026-11-30 14:37:57 [INFO ] [E006/15] ══ RESUMEN  train_loss=0.5268  train_f1=0.6218  train_acc=0.7988 | val_loss=0.5985  val_f1=0.5831  val_acc=0.7787  best=0.9370 | val_prec=0.6224  val_rec=0.5569 | time=39s  ETA=0h 05m  GPU=0.1GB/4.3GB
+2026-11-30 14:37:58 [INFO ] [E007/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:05 [INFO ] [E007/B00010/55] GPU=0.2GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:05 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:05 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:05 [INFO ]   backbone.patch_embed.proj                      0.3673  0.7800   0.0%   0.1834    0.0181       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.0.attn.proj                    0.2938  0.5089   0.0%   0.1958    0.0182       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.1.attn.proj                    0.4734  0.6369   0.0%   0.1214    0.0061       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.2.attn.proj                    0.3766  0.4915   0.0%   0.1261    0.0070       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.3.attn.proj                    0.2940  0.3811   0.0%   0.1227    0.0112       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.4.attn.proj                    0.2819  0.3820   0.0%   0.1116    0.0106       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.5.attn.proj                    0.2703  0.3570   0.0%   0.1136    0.0101       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.6.attn.proj                    0.2113  0.2683   0.0%   0.1162    0.0101       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.7.attn.proj                    0.2344  0.3054   0.0%   0.1220    0.0093       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.8.attn.proj                    0.2330  0.3280   0.0%   0.1201    0.0075       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.9.attn.proj                    0.1527  0.2078   0.0%   0.1111    0.0058       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.10.attn.proj                   0.2000  0.2681   0.0%   0.1022    0.0056       OK
+2026-11-30 14:38:05 [INFO ]   backbone.blocks.11.attn.proj                   0.2702  0.4218   0.0%   0.0958    0.0051       OK
+2026-11-30 14:38:05 [INFO ]   head.1                                         2.6298  3.3514   0.0%   0.0478    0.0077       OK
+2026-11-30 14:38:11 [INFO ] [E007/B00020/55] GPU=0.2GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:11 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:11 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:11 [INFO ]   backbone.patch_embed.proj                      0.3699  0.8051   0.0%   0.1363    0.0091       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.0.attn.proj                    0.2944  0.5121   0.0%   0.1482    0.0093       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.1.attn.proj                    0.4867  0.6556   0.0%   0.1029    0.0071       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.2.attn.proj                    0.3821  0.4978   0.0%   0.1070    0.0079       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.3.attn.proj                    0.3020  0.3910   0.0%   0.1019    0.0074       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.4.attn.proj                    0.2967  0.4008   0.0%   0.0953    0.0075       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.5.attn.proj                    0.2771  0.3656   0.0%   0.0963    0.0069       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.6.attn.proj                    0.2142  0.2716   0.0%   0.0993    0.0062       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.7.attn.proj                    0.2400  0.3116   0.0%   0.1051    0.0065       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.8.attn.proj                    0.2528  0.3490   0.0%   0.1008    0.0067       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.9.attn.proj                    0.1570  0.2123   0.0%   0.0921    0.0061       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.10.attn.proj                   0.2054  0.2746   0.0%   0.0813    0.0047       OK
+2026-11-30 14:38:11 [INFO ]   backbone.blocks.11.attn.proj                   0.2804  0.4356   0.0%   0.0739    0.0046       OK
+2026-11-30 14:38:11 [INFO ]   head.1                                         2.8734  3.7357   0.0%   0.0358    0.0075       OK
+2026-11-30 14:38:18 [INFO ] [E007/B00030/55] GPU=0.2GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:18 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:18 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:18 [INFO ]   backbone.patch_embed.proj                      0.3797  0.8100   0.0%   0.1731    0.0112       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.0.attn.proj                    0.2959  0.5145   0.0%   0.1852    0.0112       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.1.attn.proj                    0.4887  0.6562   0.0%   0.1201    0.0092       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.2.attn.proj                    0.3877  0.5048   0.0%   0.1231    0.0103       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.3.attn.proj                    0.3018  0.3908   0.0%   0.1161    0.0095       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.4.attn.proj                    0.2980  0.4020   0.0%   0.1093    0.0087       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.5.attn.proj                    0.2769  0.3645   0.0%   0.1115    0.0066       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.6.attn.proj                    0.2139  0.2717   0.0%   0.1171    0.0068       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.7.attn.proj                    0.2383  0.3106   0.0%   0.1228    0.0072       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.8.attn.proj                    0.2400  0.3356   0.0%   0.1197    0.0064       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.9.attn.proj                    0.1555  0.2103   0.0%   0.1089    0.0069       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.10.attn.proj                   0.2093  0.2811   0.0%   0.0983    0.0057       OK
+2026-11-30 14:38:18 [INFO ]   backbone.blocks.11.attn.proj                   0.2809  0.4376   0.0%   0.0896    0.0048       OK
+2026-11-30 14:38:18 [INFO ]   head.1                                         2.7317  3.4823   0.0%   0.0426    0.0077       OK
+2026-11-30 14:38:24 [INFO ] [E007/B00040/55] GPU=0.2GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:24 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:24 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:24 [INFO ]   backbone.patch_embed.proj                      0.3781  0.8145   0.0%   0.1661    0.0076       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.0.attn.proj                    0.2964  0.5160   0.0%   0.1792    0.0077       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.1.attn.proj                    0.4854  0.6535   0.0%   0.1222    0.0054       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.2.attn.proj                    0.3848  0.5012   0.0%   0.1258    0.0065       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.3.attn.proj                    0.3001  0.3890   0.0%   0.1211    0.0067       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.4.attn.proj                    0.2937  0.3968   0.0%   0.1108    0.0061       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.5.attn.proj                    0.2761  0.3623   0.0%   0.1132    0.0060       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.6.attn.proj                    0.2133  0.2713   0.0%   0.1171    0.0068       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.7.attn.proj                    0.2361  0.3080   0.0%   0.1225    0.0066       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.8.attn.proj                    0.2357  0.3311   0.0%   0.1169    0.0065       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.9.attn.proj                    0.1519  0.2060   0.0%   0.1068    0.0059       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.10.attn.proj                   0.2074  0.2781   0.0%   0.0986    0.0059       OK
+2026-11-30 14:38:24 [INFO ]   backbone.blocks.11.attn.proj                   0.2758  0.4300   0.0%   0.0909    0.0051       OK
+2026-11-30 14:38:24 [INFO ]   head.1                                         2.8159  3.6141   0.0%   0.0431    0.0077       OK
+2026-11-30 14:38:30 [INFO ] [E007/B00050/55] GPU=0.2GB/4.3GB  LR=1.56e-06 … 7.20e-05 (30 groups)
+2026-11-30 14:38:30 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:30 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:30 [INFO ]   backbone.patch_embed.proj                      0.3632  0.7638   0.0%   0.2079    0.0094       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.0.attn.proj                    0.2923  0.5029   0.0%   0.2226    0.0113       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.1.attn.proj                    0.4682  0.6313   0.0%   0.1420    0.0101       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.2.attn.proj                    0.3727  0.4878   0.0%   0.1400    0.0120       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.3.attn.proj                    0.2914  0.3785   0.0%   0.1312    0.0122       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.4.attn.proj                    0.2801  0.3819   0.0%   0.1174    0.0069       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.5.attn.proj                    0.2698  0.3549   0.0%   0.1183    0.0063       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.6.attn.proj                    0.2093  0.2665   0.0%   0.1205    0.0078       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.7.attn.proj                    0.2347  0.3056   0.0%   0.1274    0.0081       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.8.attn.proj                    0.2413  0.3368   0.0%   0.1185    0.0072       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.9.attn.proj                    0.1561  0.2109   0.0%   0.1086    0.0057       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.10.attn.proj                   0.2028  0.2707   0.0%   0.0993    0.0052       OK
+2026-11-30 14:38:30 [INFO ]   backbone.blocks.11.attn.proj                   0.2747  0.4307   0.0%   0.0905    0.0049       OK
+2026-11-30 14:38:30 [INFO ]   head.1                                         2.9961  3.8134   0.0%   0.0427    0.0077       OK
+2026-11-30 14:38:36 [INFO ] [energy] Trainer.eval_epoch: 464.5 J  (0.12904 Wh)  potencia media 149.9 W
+2026-11-30 14:38:36 [INFO ] [timed] Trainer.eval_epoch: 3.10s
+2026-11-30 14:38:37 [INFO ] [Epoch 007] Checkpoint guardado
+2026-11-30 14:38:37 [INFO ] [E007] Update ratio anómalo en 1 params
+2026-11-30 14:38:37 [INFO ] [E007/15] ══ RESUMEN  train_loss=0.4751  train_f1=0.6532  train_acc=0.8223 | val_loss=0.6123  val_f1=0.5784  val_acc=0.7797  best=0.9379 | val_prec=0.6560  val_rec=0.5454 | time=35s  ETA=0h 05m  GPU=0.1GB/4.3GB
+2026-11-30 14:38:39 [INFO ] [E008/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:38:45 [INFO ] [E008/B00010/55] GPU=0.2GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:38:45 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:45 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:45 [INFO ]   backbone.patch_embed.proj                      0.3751  0.7796   0.0%   0.2125    0.0097       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.0.attn.proj                    0.2944  0.5065   0.0%   0.2274    0.0098       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.1.attn.proj                    0.4747  0.6388   0.0%   0.1489    0.0062       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.2.attn.proj                    0.3776  0.4931   0.0%   0.1487    0.0074       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.3.attn.proj                    0.2939  0.3811   0.0%   0.1393    0.0076       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.4.attn.proj                    0.2847  0.3845   0.0%   0.1255    0.0087       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.5.attn.proj                    0.2708  0.3562   0.0%   0.1261    0.0086       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.6.attn.proj                    0.2120  0.2697   0.0%   0.1285    0.0101       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.7.attn.proj                    0.2384  0.3113   0.0%   0.1351    0.0085       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.8.attn.proj                    0.2430  0.3385   0.0%   0.1263    0.0073       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.9.attn.proj                    0.1555  0.2109   0.0%   0.1167    0.0060       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.10.attn.proj                   0.2086  0.2789   0.0%   0.1065    0.0060       OK
+2026-11-30 14:38:45 [INFO ]   backbone.blocks.11.attn.proj                   0.2808  0.4395   0.0%   0.0956    0.0049       OK
+2026-11-30 14:38:45 [INFO ]   head.1                                         2.9168  3.7056   0.0%   0.0436    0.0078       OK
+2026-11-30 14:38:52 [INFO ] [E008/B00020/55] GPU=0.2GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:38:52 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:52 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:52 [INFO ]   backbone.patch_embed.proj                      0.3697  0.7950   0.0%   0.1867    0.0101       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.0.attn.proj                    0.2950  0.5125   0.0%   0.2003    0.0107       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.1.attn.proj                    0.4821  0.6488   0.0%   0.1335    0.0083       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.2.attn.proj                    0.3815  0.4969   0.0%   0.1349    0.0096       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.3.attn.proj                    0.2990  0.3876   0.0%   0.1280    0.0093       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.4.attn.proj                    0.2925  0.3943   0.0%   0.1139    0.0088       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.5.attn.proj                    0.2749  0.3619   0.0%   0.1144    0.0079       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.6.attn.proj                    0.2144  0.2727   0.0%   0.1161    0.0094       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.7.attn.proj                    0.2391  0.3118   0.0%   0.1216    0.0084       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.8.attn.proj                    0.2480  0.3431   0.0%   0.1179    0.0076       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.9.attn.proj                    0.1567  0.2117   0.0%   0.1078    0.0063       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.10.attn.proj                   0.2098  0.2806   0.0%   0.0962    0.0055       OK
+2026-11-30 14:38:52 [INFO ]   backbone.blocks.11.attn.proj                   0.2829  0.4411   0.0%   0.0863    0.0052       OK
+2026-11-30 14:38:52 [INFO ]   head.1                                         3.0626  3.9068   0.0%   0.0393    0.0076       OK
+2026-11-30 14:38:58 [INFO ] [E008/B00030/55] GPU=0.2GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:38:58 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:38:58 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:38:58 [INFO ]   backbone.patch_embed.proj                      0.3647  0.7727   0.0%   0.2076    0.0063       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.0.attn.proj                    0.2947  0.5092   0.0%   0.2231    0.0078       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.1.attn.proj                    0.4713  0.6350   0.0%   0.1454    0.0074       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.2.attn.proj                    0.3746  0.4894   0.0%   0.1456    0.0092       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.3.attn.proj                    0.2936  0.3809   0.0%   0.1377    0.0091       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.4.attn.proj                    0.2828  0.3836   0.0%   0.1197    0.0070       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.5.attn.proj                    0.2718  0.3578   0.0%   0.1210    0.0069       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.6.attn.proj                    0.2119  0.2692   0.0%   0.1211    0.0068       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.7.attn.proj                    0.2356  0.3069   0.0%   0.1262    0.0064       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.8.attn.proj                    0.2398  0.3330   0.0%   0.1212    0.0061       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.9.attn.proj                    0.1564  0.2114   0.0%   0.1086    0.0071       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.10.attn.proj                   0.2034  0.2720   0.0%   0.0983    0.0055       OK
+2026-11-30 14:38:58 [INFO ]   backbone.blocks.11.attn.proj                   0.2762  0.4341   0.0%   0.0886    0.0048       OK
+2026-11-30 14:38:58 [INFO ]   head.1                                         3.2055  4.0820   0.0%   0.0407    0.0077       OK
+2026-11-30 14:39:04 [INFO ] [E008/B00040/55] GPU=0.2GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:39:04 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:04 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:04 [INFO ]   backbone.patch_embed.proj                      0.3717  0.7959   0.0%   0.2024    0.0080       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.0.attn.proj                    0.2963  0.5137   0.0%   0.2170    0.0081       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.1.attn.proj                    0.4761  0.6414   0.0%   0.1475    0.0077       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.2.attn.proj                    0.3764  0.4908   0.0%   0.1490    0.0113       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.3.attn.proj                    0.2955  0.3833   0.0%   0.1434    0.0096       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.4.attn.proj                    0.2826  0.3832   0.0%   0.1289    0.0078       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.5.attn.proj                    0.2751  0.3625   0.0%   0.1307    0.0082       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.6.attn.proj                    0.2133  0.2706   0.0%   0.1322    0.0083       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.7.attn.proj                    0.2396  0.3114   0.0%   0.1371    0.0089       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.8.attn.proj                    0.2498  0.3441   0.0%   0.1307    0.0091       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.9.attn.proj                    0.1610  0.2176   0.0%   0.1174    0.0077       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.10.attn.proj                   0.2127  0.2839   0.0%   0.1052    0.0074       OK
+2026-11-30 14:39:04 [INFO ]   backbone.blocks.11.attn.proj                   0.2836  0.4440   0.0%   0.0935    0.0055       OK
+2026-11-30 14:39:04 [INFO ]   head.1                                         3.2125  4.0827   0.0%   0.0414    0.0078       OK
+2026-11-30 14:39:10 [INFO ] [E008/B00050/55] GPU=0.2GB/4.3GB  LR=1.48e-06 … 6.15e-05 (30 groups)
+2026-11-30 14:39:10 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:10 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:10 [INFO ]   backbone.patch_embed.proj                      0.3728  0.8000   0.0%   0.2081    0.0086       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.0.attn.proj                    0.2971  0.5153   0.0%   0.2212    0.0086       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.1.attn.proj                    0.4797  0.6457   0.0%   0.1460    0.0065       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.2.attn.proj                    0.3778  0.4923   0.0%   0.1454    0.0075       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.3.attn.proj                    0.2949  0.3828   0.0%   0.1351    0.0067       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.4.attn.proj                    0.2838  0.3835   0.0%   0.1229    0.0064       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.5.attn.proj                    0.2721  0.3585   0.0%   0.1230    0.0074       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.6.attn.proj                    0.2150  0.2728   0.0%   0.1230    0.0080       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.7.attn.proj                    0.2344  0.3046   0.0%   0.1295    0.0079       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.8.attn.proj                    0.2435  0.3377   0.0%   0.1221    0.0073       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.9.attn.proj                    0.1596  0.2147   0.0%   0.1097    0.0066       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.10.attn.proj                   0.2071  0.2776   0.0%   0.0966    0.0066       OK
+2026-11-30 14:39:10 [INFO ]   backbone.blocks.11.attn.proj                   0.2802  0.4401   0.0%   0.0858    0.0063       OK
+2026-11-30 14:39:10 [INFO ]   head.1                                         3.1557  4.0447   0.0%   0.0364    0.0076       OK
+2026-11-30 14:39:16 [INFO ] [energy] Trainer.eval_epoch: 451.4 J  (0.12538 Wh)  potencia media 150.5 W
+2026-11-30 14:39:16 [INFO ] [timed] Trainer.eval_epoch: 3.01s
+2026-11-30 14:39:17 [INFO ] [E008] Update ratio anómalo en 1 params
+2026-11-30 14:39:17 [INFO ] [E008/15] ══ RESUMEN  train_loss=0.4274  train_f1=0.7065  train_acc=0.8433 | val_loss=0.6186  val_f1=0.5844  val_acc=0.7846  best=0.9379 | val_prec=0.6156  val_rec=0.5615 | time=35s  ETA=0h 04m  GPU=0.1GB/4.3GB
+2026-11-30 14:39:18 [INFO ] [E009/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:25 [INFO ] [E009/B00010/55] GPU=0.2GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:25 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:25 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:25 [INFO ]   backbone.patch_embed.proj                      0.3686  0.7756   0.0%   0.2134    0.0152       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.0.attn.proj                    0.2942  0.5059   0.0%   0.2262    0.0153       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.1.attn.proj                    0.4705  0.6333   0.0%   0.1382    0.0072       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.2.attn.proj                    0.3759  0.4911   0.0%   0.1384    0.0086       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.3.attn.proj                    0.2921  0.3788   0.0%   0.1300    0.0081       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.4.attn.proj                    0.2795  0.3789   0.0%   0.1182    0.0071       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.5.attn.proj                    0.2708  0.3571   0.0%   0.1178    0.0077       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.6.attn.proj                    0.2113  0.2687   0.0%   0.1196    0.0075       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.7.attn.proj                    0.2372  0.3091   0.0%   0.1247    0.0077       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.8.attn.proj                    0.2409  0.3332   0.0%   0.1191    0.0095       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.9.attn.proj                    0.1571  0.2118   0.0%   0.1084    0.0088       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.10.attn.proj                   0.2085  0.2796   0.0%   0.0968    0.0074       OK
+2026-11-30 14:39:25 [INFO ]   backbone.blocks.11.attn.proj                   0.2718  0.4313   0.0%   0.0864    0.0055       OK
+2026-11-30 14:39:25 [INFO ]   head.1                                         2.9494  3.8162   0.0%   0.0375    0.0076       OK
+2026-11-30 14:39:31 [INFO ] [E009/B00020/55] GPU=0.2GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:31 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:31 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:31 [INFO ]   backbone.patch_embed.proj                      0.3737  0.7870   0.0%   0.1745    0.0066       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.0.attn.proj                    0.2945  0.5071   0.0%   0.1896    0.0084       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.1.attn.proj                    0.4775  0.6427   0.0%   0.1371    0.0069       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.2.attn.proj                    0.3819  0.4982   0.0%   0.1417    0.0080       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.3.attn.proj                    0.2959  0.3832   0.0%   0.1344    0.0086       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.4.attn.proj                    0.2899  0.3910   0.0%   0.1232    0.0071       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.5.attn.proj                    0.2735  0.3610   0.0%   0.1248    0.0077       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.6.attn.proj                    0.2127  0.2706   0.0%   0.1282    0.0092       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.7.attn.proj                    0.2378  0.3104   0.0%   0.1349    0.0092       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.8.attn.proj                    0.2447  0.3369   0.0%   0.1251    0.0092       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.9.attn.proj                    0.1584  0.2136   0.0%   0.1133    0.0076       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.10.attn.proj                   0.2127  0.2845   0.0%   0.1011    0.0063       OK
+2026-11-30 14:39:31 [INFO ]   backbone.blocks.11.attn.proj                   0.2823  0.4427   0.0%   0.0886    0.0056       OK
+2026-11-30 14:39:31 [INFO ]   head.1                                         3.2254  4.0286   0.0%   0.0375    0.0076       OK
+2026-11-30 14:39:38 [INFO ] [E009/B00030/55] GPU=0.2GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:38 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:38 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:38 [INFO ]   backbone.patch_embed.proj                      0.3752  0.7995   0.0%   0.2132    0.0084       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.0.attn.proj                    0.2976  0.5155   0.0%   0.2276    0.0085       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.1.attn.proj                    0.4796  0.6447   0.0%   0.1505    0.0084       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.2.attn.proj                    0.3799  0.4952   0.0%   0.1462    0.0094       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.3.attn.proj                    0.2952  0.3822   0.0%   0.1362    0.0094       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.4.attn.proj                    0.2845  0.3845   0.0%   0.1208    0.0069       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.5.attn.proj                    0.2774  0.3654   0.0%   0.1178    0.0072       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.6.attn.proj                    0.2153  0.2735   0.0%   0.1196    0.0080       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.7.attn.proj                    0.2386  0.3102   0.0%   0.1230    0.0077       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.8.attn.proj                    0.2583  0.3518   0.0%   0.1181    0.0080       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.9.attn.proj                    0.1643  0.2206   0.0%   0.1070    0.0097       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.10.attn.proj                   0.2164  0.2887   0.0%   0.0940    0.0082       OK
+2026-11-30 14:39:38 [INFO ]   backbone.blocks.11.attn.proj                   0.2883  0.4524   0.0%   0.0821    0.0057       OK
+2026-11-30 14:39:38 [INFO ]   head.1                                         3.3730  4.2703   0.0%   0.0344    0.0078       OK
+2026-11-30 14:39:44 [INFO ] [E009/B00040/55] GPU=0.2GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:44 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:44 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:44 [INFO ]   backbone.patch_embed.proj                      0.3630  0.7646   0.0%   0.2240    0.0099       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.0.attn.proj                    0.2938  0.5048   0.0%   0.2373    0.0099       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.1.attn.proj                    0.4660  0.6281   0.0%   0.1467    0.0059       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.2.attn.proj                    0.3725  0.4870   0.0%   0.1432    0.0063       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.3.attn.proj                    0.2899  0.3765   0.0%   0.1355    0.0067       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.4.attn.proj                    0.2793  0.3788   0.0%   0.1228    0.0068       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.5.attn.proj                    0.2730  0.3603   0.0%   0.1242    0.0068       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.6.attn.proj                    0.2104  0.2678   0.0%   0.1207    0.0079       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.7.attn.proj                    0.2342  0.3047   0.0%   0.1262    0.0087       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.8.attn.proj                    0.2404  0.3332   0.0%   0.1208    0.0090       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.9.attn.proj                    0.1585  0.2139   0.0%   0.1108    0.0088       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.10.attn.proj                   0.2091  0.2807   0.0%   0.0980    0.0091       OK
+2026-11-30 14:39:44 [INFO ]   backbone.blocks.11.attn.proj                   0.2822  0.4464   0.0%   0.0852    0.0071       OK
+2026-11-30 14:39:44 [INFO ]   head.1                                         3.2680  4.1770   0.0%   0.0355    0.0078       OK
+2026-11-30 14:39:51 [INFO ] [E009/B00050/55] GPU=0.2GB/4.3GB  LR=1.39e-06 … 5.05e-05 (30 groups)
+2026-11-30 14:39:51 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:39:51 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:39:51 [INFO ]   backbone.patch_embed.proj                      0.3734  0.7857   0.0%   0.2377    0.0150       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.0.attn.proj                    0.2956  0.5085   0.0%   0.2534    0.0150       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.1.attn.proj                    0.4755  0.6403   0.0%   0.1619    0.0076       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.2.attn.proj                    0.3787  0.4939   0.0%   0.1619    0.0089       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.3.attn.proj                    0.2936  0.3806   0.0%   0.1523    0.0096       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.4.attn.proj                    0.2870  0.3864   0.0%   0.1389    0.0080       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.5.attn.proj                    0.2746  0.3610   0.0%   0.1408    0.0084       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.6.attn.proj                    0.2122  0.2695   0.0%   0.1442    0.0089       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.7.attn.proj                    0.2366  0.3083   0.0%   0.1511    0.0089       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.8.attn.proj                    0.2461  0.3392   0.0%   0.1384    0.0070       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.9.attn.proj                    0.1605  0.2165   0.0%   0.1261    0.0071       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.10.attn.proj                   0.2113  0.2837   0.0%   0.1149    0.0064       OK
+2026-11-30 14:39:51 [INFO ]   backbone.blocks.11.attn.proj                   0.2843  0.4486   0.0%   0.0998    0.0054       OK
+2026-11-30 14:39:51 [INFO ]   head.1                                         3.3986  4.2571   0.0%   0.0398    0.0075       OK
+2026-11-30 14:39:58 [INFO ] [energy] Trainer.eval_epoch: 477.4 J  (0.13261 Wh)  potencia media 132.6 W
+2026-11-30 14:39:58 [INFO ] [timed] Trainer.eval_epoch: 3.68s
+2026-11-30 14:39:58 [INFO ] [Epoch 009] Checkpoint guardado
+2026-11-30 14:39:59 [INFO ] [E009] Update ratio anómalo en 1 params
+2026-11-30 14:39:59 [INFO ] [E009/15] ══ RESUMEN  train_loss=0.3700  train_f1=0.7400  train_acc=0.8641 | val_loss=0.6317  val_f1=0.5899  val_acc=0.7817  best=0.9386 | val_prec=0.6116  val_rec=0.5794 | time=36s  ETA=0h 03m  GPU=0.1GB/4.3GB
+2026-11-30 14:40:01 [INFO ] [E010/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:08 [INFO ] [E010/B00010/55] GPU=0.2GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:08 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:08 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:08 [INFO ]   backbone.patch_embed.proj                      0.3752  0.8048   0.0%   0.1817    0.0131       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5118   0.0%   0.1944    0.0132       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.1.attn.proj                    0.4767  0.6424   0.0%   0.1262    0.0067       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.2.attn.proj                    0.3794  0.4947   0.0%   0.1287    0.0067       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.3.attn.proj                    0.2958  0.3840   0.0%   0.1209    0.0075       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.4.attn.proj                    0.2878  0.3891   0.0%   0.1138    0.0082       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.5.attn.proj                    0.2736  0.3604   0.0%   0.1173    0.0079       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.6.attn.proj                    0.2134  0.2711   0.0%   0.1198    0.0089       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.7.attn.proj                    0.2340  0.3048   0.0%   0.1259    0.0084       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.8.attn.proj                    0.2399  0.3304   0.0%   0.1159    0.0077       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.9.attn.proj                    0.1595  0.2145   0.0%   0.1066    0.0068       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.10.attn.proj                   0.2105  0.2823   0.0%   0.0945    0.0070       OK
+2026-11-30 14:40:08 [INFO ]   backbone.blocks.11.attn.proj                   0.2793  0.4434   0.0%   0.0805    0.0052       OK
+2026-11-30 14:40:08 [INFO ]   head.1                                         3.3502  4.2360   0.0%   0.0320    0.0074       OK
+2026-11-30 14:40:15 [INFO ] [E010/B00020/55] GPU=0.2GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:15 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:15 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:15 [INFO ]   backbone.patch_embed.proj                      0.3723  0.7885   0.0%   0.2158    0.0075       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.0.attn.proj                    0.2941  0.5090   0.0%   0.2310    0.0089       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.1.attn.proj                    0.4773  0.6421   0.0%   0.1514    0.0076       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.2.attn.proj                    0.3789  0.4948   0.0%   0.1498    0.0082       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.3.attn.proj                    0.2959  0.3836   0.0%   0.1409    0.0080       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.4.attn.proj                    0.2893  0.3923   0.0%   0.1291    0.0083       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.5.attn.proj                    0.2760  0.3633   0.0%   0.1291    0.0075       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.6.attn.proj                    0.2146  0.2723   0.0%   0.1324    0.0090       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.7.attn.proj                    0.2373  0.3095   0.0%   0.1377    0.0086       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.8.attn.proj                    0.2426  0.3347   0.0%   0.1303    0.0086       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.9.attn.proj                    0.1630  0.2189   0.0%   0.1170    0.0069       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.10.attn.proj                   0.2123  0.2853   0.0%   0.1048    0.0065       OK
+2026-11-30 14:40:15 [INFO ]   backbone.blocks.11.attn.proj                   0.2796  0.4444   0.0%   0.0899    0.0058       OK
+2026-11-30 14:40:15 [INFO ]   head.1                                         3.3526  4.2122   0.0%   0.0350    0.0076       OK
+2026-11-30 14:40:22 [INFO ] [E010/B00030/55] GPU=0.2GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:22 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:22 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:22 [INFO ]   backbone.patch_embed.proj                      0.3756  0.7921   0.0%   0.2354    0.0156       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.0.attn.proj                    0.2955  0.5109   0.0%   0.2519    0.0155       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.1.attn.proj                    0.4793  0.6440   0.0%   0.1651    0.0114       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.2.attn.proj                    0.3828  0.4986   0.0%   0.1678    0.0140       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.3.attn.proj                    0.2962  0.3838   0.0%   0.1572    0.0139       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.4.attn.proj                    0.2909  0.3912   0.0%   0.1393    0.0178       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.5.attn.proj                    0.2756  0.3632   0.0%   0.1359    0.0140       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.6.attn.proj                    0.2144  0.2729   0.0%   0.1392    0.0097       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.7.attn.proj                    0.2367  0.3078   0.0%   0.1444    0.0149       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.8.attn.proj                    0.2442  0.3361   0.0%   0.1419    0.0136       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.9.attn.proj                    0.1605  0.2151   0.0%   0.1258    0.0124       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.10.attn.proj                   0.2116  0.2848   0.0%   0.1092    0.0097       OK
+2026-11-30 14:40:22 [INFO ]   backbone.blocks.11.attn.proj                   0.2848  0.4507   0.0%   0.0913    0.0070       OK
+2026-11-30 14:40:22 [INFO ]   head.1                                         3.4786  4.3902   0.0%   0.0338    0.0078       OK
+2026-11-30 14:40:29 [INFO ] [E010/B00040/55] GPU=0.2GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:29 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:29 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:29 [INFO ]   backbone.patch_embed.proj                      0.3738  0.7967   0.0%   0.2269    0.0102       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5123   0.0%   0.2403    0.0103       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.1.attn.proj                    0.4812  0.6477   0.0%   0.1545    0.0074       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.2.attn.proj                    0.3815  0.4970   0.0%   0.1522    0.0106       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.3.attn.proj                    0.2968  0.3850   0.0%   0.1422    0.0125       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.4.attn.proj                    0.2908  0.3933   0.0%   0.1259    0.0103       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.5.attn.proj                    0.2756  0.3637   0.0%   0.1243    0.0100       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.6.attn.proj                    0.2150  0.2730   0.0%   0.1209    0.0119       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.7.attn.proj                    0.2352  0.3052   0.0%   0.1233    0.0095       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.8.attn.proj                    0.2486  0.3413   0.0%   0.1183    0.0079       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.9.attn.proj                    0.1647  0.2206   0.0%   0.1073    0.0072       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.10.attn.proj                   0.2156  0.2890   0.0%   0.0976    0.0074       OK
+2026-11-30 14:40:29 [INFO ]   backbone.blocks.11.attn.proj                   0.2896  0.4569   0.0%   0.0808    0.0059       OK
+2026-11-30 14:40:29 [INFO ]   head.1                                         3.5700  4.4686   0.0%   0.0301    0.0074       OK
+2026-11-30 14:40:36 [INFO ] [E010/B00050/55] GPU=0.2GB/4.3GB  LR=1.30e-06 … 3.95e-05 (30 groups)
+2026-11-30 14:40:36 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:36 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:36 [INFO ]   backbone.patch_embed.proj                      0.3693  0.7838   0.0%   0.3364    0.0235       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5103   0.0%   0.3516    0.0236       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.1.attn.proj                    0.4701  0.6331   0.0%   0.1953    0.0081       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.2.attn.proj                    0.3751  0.4900   0.0%   0.1897    0.0096       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.3.attn.proj                    0.2920  0.3789   0.0%   0.1778    0.0108       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.4.attn.proj                    0.2786  0.3780   0.0%   0.1585    0.0094       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.5.attn.proj                    0.2741  0.3612   0.0%   0.1549    0.0095       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.6.attn.proj                    0.2136  0.2712   0.0%   0.1526    0.0102       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.7.attn.proj                    0.2335  0.3040   0.0%   0.1557    0.0091       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.8.attn.proj                    0.2407  0.3323   0.0%   0.1495    0.0102       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.9.attn.proj                    0.1623  0.2185   0.0%   0.1348    0.0077       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.10.attn.proj                   0.2106  0.2831   0.0%   0.1207    0.0088       OK
+2026-11-30 14:40:36 [INFO ]   backbone.blocks.11.attn.proj                   0.2808  0.4471   0.0%   0.1027    0.0079       OK
+2026-11-30 14:40:36 [INFO ]   head.1                                         3.4602  4.4178   0.0%   0.0397    0.0078       OK
+2026-11-30 14:40:42 [INFO ] [energy] Trainer.eval_epoch: 456.2 J  (0.12672 Wh)  potencia media 147.2 W
+2026-11-30 14:40:42 [INFO ] [timed] Trainer.eval_epoch: 3.11s
+2026-11-30 14:40:43 [INFO ] [Epoch 010] Checkpoint guardado
+2026-11-30 14:40:43 [INFO ] [E010] Update ratio anómalo en 1 params
+2026-11-30 14:40:43 [INFO ] [E010/15] ══ RESUMEN  train_loss=0.3253  train_f1=0.7796  train_acc=0.8840 | val_loss=0.6493  val_f1=0.5842  val_acc=0.7797  best=0.9389 | val_prec=0.6034  val_rec=0.5717 | time=38s  ETA=0h 03m  GPU=0.1GB/4.3GB
+2026-11-30 14:40:45 [INFO ] [E011/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:40:51 [INFO ] [E011/B00010/55] GPU=0.2GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:40:51 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:51 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:51 [INFO ]   backbone.patch_embed.proj                      0.3717  0.7808   0.0%   0.2477    0.0207       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.0.attn.proj                    0.2955  0.5097   0.0%   0.2634    0.0207       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.1.attn.proj                    0.4690  0.6316   0.0%   0.1639    0.0080       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.2.attn.proj                    0.3734  0.4875   0.0%   0.1609    0.0077       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.3.attn.proj                    0.2909  0.3774   0.0%   0.1497    0.0099       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.4.attn.proj                    0.2758  0.3724   0.0%   0.1378    0.0094       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.5.attn.proj                    0.2735  0.3608   0.0%   0.1370    0.0104       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.6.attn.proj                    0.2119  0.2696   0.0%   0.1386    0.0099       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.7.attn.proj                    0.2345  0.3058   0.0%   0.1418    0.0098       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.8.attn.proj                    0.2435  0.3348   0.0%   0.1344    0.0091       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.9.attn.proj                    0.1627  0.2179   0.0%   0.1214    0.0080       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.10.attn.proj                   0.2098  0.2827   0.0%   0.1084    0.0086       OK
+2026-11-30 14:40:51 [INFO ]   backbone.blocks.11.attn.proj                   0.2822  0.4482   0.0%   0.0930    0.0064       OK
+2026-11-30 14:40:51 [INFO ]   head.1                                         3.5951  4.5899   0.0%   0.0351    0.0078       OK
+2026-11-30 14:40:58 [INFO ] [E011/B00020/55] GPU=0.2GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:40:58 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:40:58 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:40:58 [INFO ]   backbone.patch_embed.proj                      0.3782  0.8139   0.0%   0.2518    0.0118       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.0.attn.proj                    0.2977  0.5181   0.0%   0.2663    0.0119       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.1.attn.proj                    0.4840  0.6501   0.0%   0.1685    0.0093       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.2.attn.proj                    0.3835  0.4986   0.0%   0.1656    0.0105       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.3.attn.proj                    0.2990  0.3864   0.0%   0.1537    0.0100       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.4.attn.proj                    0.2926  0.3930   0.0%   0.1458    0.0107       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.5.attn.proj                    0.2783  0.3670   0.0%   0.1432    0.0105       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.6.attn.proj                    0.2162  0.2741   0.0%   0.1481    0.0123       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.7.attn.proj                    0.2349  0.3059   0.0%   0.1538    0.0123       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.8.attn.proj                    0.2419  0.3334   0.0%   0.1460    0.0108       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.9.attn.proj                    0.1616  0.2171   0.0%   0.1272    0.0097       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.10.attn.proj                   0.2118  0.2857   0.0%   0.1099    0.0083       OK
+2026-11-30 14:40:58 [INFO ]   backbone.blocks.11.attn.proj                   0.2830  0.4508   0.0%   0.0918    0.0076       OK
+2026-11-30 14:40:58 [INFO ]   head.1                                         3.5107  4.4517   0.0%   0.0322    0.0076       OK
+2026-11-30 14:41:04 [INFO ] [E011/B00030/55] GPU=0.2GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:41:04 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:04 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:04 [INFO ]   backbone.patch_embed.proj                      0.3778  0.8116   0.0%   0.2533    0.0129       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.0.attn.proj                    0.2964  0.5152   0.0%   0.2715    0.0130       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.1.attn.proj                    0.4864  0.6548   0.0%   0.1883    0.0096       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.2.attn.proj                    0.3849  0.5015   0.0%   0.1892    0.0100       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.3.attn.proj                    0.2987  0.3876   0.0%   0.1784    0.0107       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.4.attn.proj                    0.2973  0.4029   0.0%   0.1603    0.0119       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.5.attn.proj                    0.2785  0.3665   0.0%   0.1571    0.0115       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.6.attn.proj                    0.2166  0.2744   0.0%   0.1604    0.0137       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.7.attn.proj                    0.2370  0.3076   0.0%   0.1630    0.0122       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.8.attn.proj                    0.2487  0.3398   0.0%   0.1511    0.0104       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.9.attn.proj                    0.1653  0.2216   0.0%   0.1342    0.0112       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.10.attn.proj                   0.2118  0.2846   0.0%   0.1189    0.0108       OK
+2026-11-30 14:41:04 [INFO ]   backbone.blocks.11.attn.proj                   0.2863  0.4562   0.0%   0.0965    0.0061       OK
+2026-11-30 14:41:04 [INFO ]   head.1                                         3.6207  4.6552   0.0%   0.0336    0.0076       OK
+2026-11-30 14:41:10 [INFO ] [E011/B00040/55] GPU=0.2GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:41:10 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:10 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:10 [INFO ]   backbone.patch_embed.proj                      0.3744  0.7906   0.0%   0.2765    0.0110       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.0.attn.proj                    0.2936  0.5070   0.0%   0.2931    0.0110       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.1.attn.proj                    0.4797  0.6467   0.0%   0.1913    0.0137       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.2.attn.proj                    0.3843  0.5016   0.0%   0.1865    0.0143       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.3.attn.proj                    0.2979  0.3866   0.0%   0.1732    0.0170       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.4.attn.proj                    0.2966  0.4011   0.0%   0.1511    0.0087       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.5.attn.proj                    0.2770  0.3644   0.0%   0.1447    0.0098       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.6.attn.proj                    0.2150  0.2729   0.0%   0.1455    0.0097       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.7.attn.proj                    0.2360  0.3076   0.0%   0.1495    0.0104       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.8.attn.proj                    0.2414  0.3318   0.0%   0.1410    0.0091       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.9.attn.proj                    0.1608  0.2159   0.0%   0.1274    0.0089       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.10.attn.proj                   0.2111  0.2843   0.0%   0.1111    0.0066       OK
+2026-11-30 14:41:10 [INFO ]   backbone.blocks.11.attn.proj                   0.2743  0.4400   0.0%   0.0943    0.0061       OK
+2026-11-30 14:41:10 [INFO ]   head.1                                         3.4432  4.4637   0.0%   0.0346    0.0075       OK
+2026-11-30 14:41:17 [INFO ] [E011/B00050/55] GPU=0.2GB/4.3GB  LR=1.22e-06 … 2.90e-05 (30 groups)
+2026-11-30 14:41:17 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:17 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:17 [INFO ]   backbone.patch_embed.proj                      0.3695  0.7706   0.0%   0.2572    0.0112       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.0.attn.proj                    0.2935  0.5051   0.0%   0.2756    0.0114       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.1.attn.proj                    0.4741  0.6376   0.0%   0.1804    0.0092       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.2.attn.proj                    0.3794  0.4951   0.0%   0.1846    0.0119       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.3.attn.proj                    0.2934  0.3799   0.0%   0.1756    0.0126       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.4.attn.proj                    0.2837  0.3828   0.0%   0.1611    0.0098       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.5.attn.proj                    0.2753  0.3634   0.0%   0.1622    0.0088       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.6.attn.proj                    0.2127  0.2704   0.0%   0.1618    0.0096       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.7.attn.proj                    0.2382  0.3103   0.0%   0.1710    0.0119       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.8.attn.proj                    0.2430  0.3334   0.0%   0.1583    0.0106       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.9.attn.proj                    0.1621  0.2176   0.0%   0.1400    0.0089       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.10.attn.proj                   0.2103  0.2827   0.0%   0.1209    0.0081       OK
+2026-11-30 14:41:17 [INFO ]   backbone.blocks.11.attn.proj                   0.2823  0.4506   0.0%   0.1029    0.0062       OK
+2026-11-30 14:41:17 [INFO ]   head.1                                         3.5595  4.5185   0.0%   0.0369    0.0077       OK
+2026-11-30 14:41:23 [INFO ] [energy] Trainer.eval_epoch: 469.0 J  (0.13028 Wh)  potencia media 146.6 W
+2026-11-30 14:41:23 [INFO ] [timed] Trainer.eval_epoch: 3.21s
+2026-11-30 14:41:23 [INFO ] [E011] Update ratio anómalo en 1 params
+2026-11-30 14:41:23 [INFO ] [E011/15] ══ RESUMEN  train_loss=0.2865  train_f1=0.8027  train_acc=0.8971 | val_loss=0.6628  val_f1=0.5918  val_acc=0.7846  best=0.9389 | val_prec=0.6304  val_rec=0.5662 | time=35s  ETA=0h 02m  GPU=0.1GB/4.3GB
+2026-11-30 14:41:25 [INFO ] [E012/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:41:32 [INFO ] [E012/B00010/55] GPU=0.2GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:41:32 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:32 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:32 [INFO ]   backbone.patch_embed.proj                      0.3685  0.7803   0.0%   0.2654    0.0240       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.0.attn.proj                    0.2943  0.5074   0.0%   0.2816    0.0240       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.1.attn.proj                    0.4735  0.6375   0.0%   0.1810    0.0094       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.2.attn.proj                    0.3766  0.4920   0.0%   0.1808    0.0108       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.3.attn.proj                    0.2935  0.3816   0.0%   0.1731    0.0104       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.4.attn.proj                    0.2872  0.3895   0.0%   0.1572    0.0109       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.5.attn.proj                    0.2762  0.3631   0.0%   0.1576    0.0125       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.6.attn.proj                    0.2143  0.2721   0.0%   0.1616    0.0120       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.7.attn.proj                    0.2350  0.3062   0.0%   0.1691    0.0108       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.8.attn.proj                    0.2411  0.3313   0.0%   0.1566    0.0127       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.9.attn.proj                    0.1593  0.2139   0.0%   0.1384    0.0106       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.10.attn.proj                   0.2089  0.2816   0.0%   0.1228    0.0089       OK
+2026-11-30 14:41:32 [INFO ]   backbone.blocks.11.attn.proj                   0.2802  0.4490   0.0%   0.1030    0.0070       OK
+2026-11-30 14:41:32 [INFO ]   head.1                                         3.6465  4.6708   0.0%   0.0363    0.0078       OK
+2026-11-30 14:41:39 [INFO ] [E012/B00020/55] GPU=0.2GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:41:39 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:39 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:39 [INFO ]   backbone.patch_embed.proj                      0.3636  0.7705   0.0%   0.2413    0.0124       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.0.attn.proj                    0.2932  0.5053   0.0%   0.2594    0.0131       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.1.attn.proj                    0.4729  0.6375   0.0%   0.1761    0.0082       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.2.attn.proj                    0.3774  0.4934   0.0%   0.1802    0.0127       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.3.attn.proj                    0.2939  0.3818   0.0%   0.1722    0.0114       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.4.attn.proj                    0.2890  0.3922   0.0%   0.1583    0.0113       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.5.attn.proj                    0.2766  0.3647   0.0%   0.1599    0.0118       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.6.attn.proj                    0.2135  0.2711   0.0%   0.1551    0.0116       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.7.attn.proj                    0.2358  0.3073   0.0%   0.1611    0.0109       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.8.attn.proj                    0.2417  0.3323   0.0%   0.1538    0.0118       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.9.attn.proj                    0.1607  0.2165   0.0%   0.1355    0.0081       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.10.attn.proj                   0.2096  0.2818   0.0%   0.1183    0.0081       OK
+2026-11-30 14:41:39 [INFO ]   backbone.blocks.11.attn.proj                   0.2807  0.4508   0.0%   0.0967    0.0067       OK
+2026-11-30 14:41:39 [INFO ]   head.1                                         3.6301  4.6567   0.0%   0.0340    0.0075       OK
+2026-11-30 14:41:47 [INFO ] [E012/B00030/55] GPU=0.2GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:41:47 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:47 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:47 [INFO ]   backbone.patch_embed.proj                      0.3732  0.8037   0.0%   0.2173    0.0087       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.0.attn.proj                    0.2964  0.5146   0.0%   0.2326    0.0087       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.1.attn.proj                    0.4783  0.6442   0.0%   0.1577    0.0086       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.2.attn.proj                    0.3795  0.4950   0.0%   0.1608    0.0115       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.3.attn.proj                    0.2953  0.3842   0.0%   0.1498    0.0112       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.4.attn.proj                    0.2895  0.3925   0.0%   0.1360    0.0096       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.5.attn.proj                    0.2767  0.3641   0.0%   0.1325    0.0117       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.6.attn.proj                    0.2153  0.2731   0.0%   0.1342    0.0084       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.7.attn.proj                    0.2357  0.3058   0.0%   0.1368    0.0092       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.8.attn.proj                    0.2451  0.3362   0.0%   0.1303    0.0089       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.9.attn.proj                    0.1636  0.2190   0.0%   0.1161    0.0086       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.10.attn.proj                   0.2127  0.2860   0.0%   0.1007    0.0082       OK
+2026-11-30 14:41:47 [INFO ]   backbone.blocks.11.attn.proj                   0.2862  0.4573   0.0%   0.0822    0.0059       OK
+2026-11-30 14:41:47 [INFO ]   head.1                                         3.6189  4.5982   0.0%   0.0298    0.0077       OK
+2026-11-30 14:41:54 [INFO ] [E012/B00040/55] GPU=0.2GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:41:54 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:41:54 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:41:54 [INFO ]   backbone.patch_embed.proj                      0.3742  0.8072   0.0%   0.2556    0.0098       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.0.attn.proj                    0.2968  0.5157   0.0%   0.2718    0.0098       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.1.attn.proj                    0.4767  0.6420   0.0%   0.1778    0.0090       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.2.attn.proj                    0.3778  0.4923   0.0%   0.1746    0.0102       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.3.attn.proj                    0.2948  0.3826   0.0%   0.1631    0.0104       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.4.attn.proj                    0.2864  0.3866   0.0%   0.1451    0.0081       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.5.attn.proj                    0.2752  0.3636   0.0%   0.1445    0.0075       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.6.attn.proj                    0.2143  0.2719   0.0%   0.1421    0.0086       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.7.attn.proj                    0.2345  0.3045   0.0%   0.1505    0.0100       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.8.attn.proj                    0.2452  0.3356   0.0%   0.1415    0.0092       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.9.attn.proj                    0.1599  0.2151   0.0%   0.1252    0.0071       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.10.attn.proj                   0.2107  0.2843   0.0%   0.1101    0.0082       OK
+2026-11-30 14:41:54 [INFO ]   backbone.blocks.11.attn.proj                   0.2852  0.4560   0.0%   0.0907    0.0075       OK
+2026-11-30 14:41:54 [INFO ]   head.1                                         3.6066  4.6218   0.0%   0.0310    0.0077       OK
+2026-11-30 14:42:01 [INFO ] [E012/B00050/55] GPU=0.2GB/4.3GB  LR=1.15e-06 … 1.96e-05 (30 groups)
+2026-11-30 14:42:01 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:01 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:01 [INFO ]   backbone.patch_embed.proj                      0.3747  0.8088   0.0%   0.1962    0.0075       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.0.attn.proj                    0.2965  0.5158   0.0%   0.2125    0.0101       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.1.attn.proj                    0.4832  0.6499   0.0%   0.1502    0.0118       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.2.attn.proj                    0.3835  0.4992   0.0%   0.1551    0.0119       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.3.attn.proj                    0.2971  0.3857   0.0%   0.1460    0.0104       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.4.attn.proj                    0.2919  0.3944   0.0%   0.1343    0.0088       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.5.attn.proj                    0.2771  0.3647   0.0%   0.1306    0.0092       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.6.attn.proj                    0.2151  0.2726   0.0%   0.1314    0.0144       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.7.attn.proj                    0.2355  0.3057   0.0%   0.1345    0.0127       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.8.attn.proj                    0.2393  0.3294   0.0%   0.1262    0.0103       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.9.attn.proj                    0.1626  0.2175   0.0%   0.1131    0.0110       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.10.attn.proj                   0.2064  0.2779   0.0%   0.0989    0.0091       OK
+2026-11-30 14:42:01 [INFO ]   backbone.blocks.11.attn.proj                   0.2854  0.4558   0.0%   0.0785    0.0056       OK
+2026-11-30 14:42:01 [INFO ]   head.1                                         3.7855  4.8551   0.0%   0.0266    0.0073       OK
+2026-11-30 14:42:08 [INFO ] [energy] Trainer.eval_epoch: 457.2 J  (0.12700 Wh)  potencia media 134.5 W
+2026-11-30 14:42:08 [INFO ] [timed] Trainer.eval_epoch: 3.45s
+2026-11-30 14:42:08 [INFO ] [E012] Flujo de gradientes sin anomalías
+2026-11-30 14:42:08 [INFO ] [E012/15] ══ RESUMEN  train_loss=0.2517  train_f1=0.8193  train_acc=0.9088 | val_loss=0.6879  val_f1=0.5868  val_acc=0.7807  best=0.9389 | val_prec=0.6030  val_rec=0.5766 | time=39s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:42:10 [INFO ] [E013/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:18 [INFO ] [E013/B00010/55] GPU=0.2GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:18 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:18 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:18 [INFO ]   backbone.patch_embed.proj                      0.3724  0.7908   0.0%   0.2266    0.0155       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.0.attn.proj                    0.2950  0.5099   0.0%   0.2412    0.0155       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.1.attn.proj                    0.4807  0.6468   0.0%   0.1597    0.0075       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.2.attn.proj                    0.3823  0.4990   0.0%   0.1587    0.0097       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.3.attn.proj                    0.2975  0.3856   0.0%   0.1474    0.0131       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.4.attn.proj                    0.2935  0.3960   0.0%   0.1332    0.0084       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.5.attn.proj                    0.2778  0.3662   0.0%   0.1301    0.0104       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.6.attn.proj                    0.2144  0.2721   0.0%   0.1300    0.0097       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.7.attn.proj                    0.2365  0.3078   0.0%   0.1342    0.0104       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.8.attn.proj                    0.2422  0.3321   0.0%   0.1272    0.0102       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.9.attn.proj                    0.1629  0.2180   0.0%   0.1122    0.0082       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.10.attn.proj                   0.2112  0.2841   0.0%   0.0986    0.0074       OK
+2026-11-30 14:42:18 [INFO ]   backbone.blocks.11.attn.proj                   0.2837  0.4550   0.0%   0.0817    0.0068       OK
+2026-11-30 14:42:18 [INFO ]   head.1                                         3.6999  4.6842   0.0%   0.0263    0.0069       OK
+2026-11-30 14:42:25 [INFO ] [E013/B00020/55] GPU=0.2GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:25 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:25 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:25 [INFO ]   backbone.patch_embed.proj                      0.3674  0.7787   0.0%   0.2341    0.0113       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.0.attn.proj                    0.2948  0.5091   0.0%   0.2476    0.0113       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.1.attn.proj                    0.4761  0.6407   0.0%   0.1542    0.0050       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.2.attn.proj                    0.3780  0.4931   0.0%   0.1520    0.0090       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.3.attn.proj                    0.2951  0.3827   0.0%   0.1405    0.0094       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.4.attn.proj                    0.2877  0.3900   0.0%   0.1293    0.0086       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.5.attn.proj                    0.2754  0.3626   0.0%   0.1257    0.0082       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.6.attn.proj                    0.2148  0.2723   0.0%   0.1226    0.0078       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.7.attn.proj                    0.2346  0.3060   0.0%   0.1268    0.0101       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.8.attn.proj                    0.2463  0.3359   0.0%   0.1211    0.0084       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.9.attn.proj                    0.1626  0.2181   0.0%   0.1091    0.0082       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.10.attn.proj                   0.2129  0.2852   0.0%   0.0950    0.0069       OK
+2026-11-30 14:42:25 [INFO ]   backbone.blocks.11.attn.proj                   0.2834  0.4544   0.0%   0.0771    0.0069       OK
+2026-11-30 14:42:25 [INFO ]   head.1                                         3.9260  4.9793   0.0%   0.0278    0.0074       OK
+2026-11-30 14:42:33 [INFO ] [E013/B00030/55] GPU=0.2GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:33 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:33 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:33 [INFO ]   backbone.patch_embed.proj                      0.3680  0.7861   0.0%   0.2881    0.0151       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5119   0.0%   0.3071    0.0168       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.1.attn.proj                    0.4722  0.6359   0.0%   0.2004    0.0107       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.2.attn.proj                    0.3762  0.4904   0.0%   0.1971    0.0110       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.3.attn.proj                    0.2926  0.3794   0.0%   0.1833    0.0114       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.4.attn.proj                    0.2826  0.3805   0.0%   0.1655    0.0107       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.5.attn.proj                    0.2754  0.3638   0.0%   0.1612    0.0128       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.6.attn.proj                    0.2137  0.2713   0.0%   0.1598    0.0135       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.7.attn.proj                    0.2316  0.3015   0.0%   0.1649    0.0112       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.8.attn.proj                    0.2440  0.3340   0.0%   0.1531    0.0098       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.9.attn.proj                    0.1608  0.2155   0.0%   0.1348    0.0098       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.10.attn.proj                   0.2130  0.2859   0.0%   0.1160    0.0086       OK
+2026-11-30 14:42:33 [INFO ]   backbone.blocks.11.attn.proj                   0.2851  0.4578   0.0%   0.0947    0.0066       OK
+2026-11-30 14:42:33 [INFO ]   head.1                                         3.6969  4.7527   0.0%   0.0322    0.0072       OK
+2026-11-30 14:42:39 [INFO ] [E013/B00040/55] GPU=0.2GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:39 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:39 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:39 [INFO ]   backbone.patch_embed.proj                      0.3809  0.8147   0.0%   0.2682    0.0091       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.0.attn.proj                    0.2969  0.5160   0.0%   0.2849    0.0102       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.1.attn.proj                    0.4923  0.6633   0.0%   0.1838    0.0109       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.2.attn.proj                    0.3927  0.5103   0.0%   0.1805    0.0125       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.3.attn.proj                    0.3025  0.3917   0.0%   0.1680    0.0106       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.4.attn.proj                    0.3063  0.4142   0.0%   0.1515    0.0086       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.5.attn.proj                    0.2823  0.3717   0.0%   0.1494    0.0085       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.6.attn.proj                    0.2177  0.2758   0.0%   0.1503    0.0136       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.7.attn.proj                    0.2373  0.3083   0.0%   0.1562    0.0129       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.8.attn.proj                    0.2465  0.3356   0.0%   0.1459    0.0103       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.9.attn.proj                    0.1631  0.2187   0.0%   0.1283    0.0100       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.10.attn.proj                   0.2113  0.2842   0.0%   0.1101    0.0079       OK
+2026-11-30 14:42:39 [INFO ]   backbone.blocks.11.attn.proj                   0.2832  0.4555   0.0%   0.0900    0.0068       OK
+2026-11-30 14:42:39 [INFO ]   head.1                                         3.6035  4.6771   0.0%   0.0290    0.0073       OK
+2026-11-30 14:42:46 [INFO ] [E013/B00050/55] GPU=0.2GB/4.3GB  LR=1.09e-06 … 1.18e-05 (30 groups)
+2026-11-30 14:42:46 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:42:46 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:42:46 [INFO ]   backbone.patch_embed.proj                      0.3703  0.7953   0.0%   0.2848    0.0097       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5113   0.0%   0.3033    0.0094       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.1.attn.proj                    0.4836  0.6502   0.0%   0.2079    0.0094       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.2.attn.proj                    0.3848  0.5013   0.0%   0.2075    0.0160       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.3.attn.proj                    0.2992  0.3881   0.0%   0.1936    0.0161       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.4.attn.proj                    0.2978  0.4025   0.0%   0.1776    0.0156       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.5.attn.proj                    0.2774  0.3661   0.0%   0.1759    0.0158       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.6.attn.proj                    0.2151  0.2729   0.0%   0.1760    0.0181       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.7.attn.proj                    0.2364  0.3070   0.0%   0.1754    0.0142       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.8.attn.proj                    0.2472  0.3369   0.0%   0.1665    0.0155       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.9.attn.proj                    0.1627  0.2178   0.0%   0.1453    0.0106       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.10.attn.proj                   0.2089  0.2806   0.0%   0.1255    0.0106       OK
+2026-11-30 14:42:46 [INFO ]   backbone.blocks.11.attn.proj                   0.2812  0.4532   0.0%   0.1013    0.0107       OK
+2026-11-30 14:42:46 [INFO ]   head.1                                         3.7416  4.7892   0.0%   0.0327    0.0078       OK
+2026-11-30 14:42:52 [INFO ] [energy] Trainer.eval_epoch: 457.9 J  (0.12720 Wh)  potencia media 147.7 W
+2026-11-30 14:42:52 [INFO ] [timed] Trainer.eval_epoch: 3.11s
+2026-11-30 14:42:52 [INFO ] [E013] Update ratio anómalo en 1 params
+2026-11-30 14:42:52 [INFO ] [E013/15] ══ RESUMEN  train_loss=0.2287  train_f1=0.8332  train_acc=0.9172 | val_loss=0.7088  val_f1=0.5927  val_acc=0.7767  best=0.9389 | val_prec=0.6112  val_rec=0.5812 | time=39s  ETA=0h 01m  GPU=0.1GB/4.3GB
+2026-11-30 14:42:54 [INFO ] [E014/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:02 [INFO ] [E014/B00010/55] GPU=0.2GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:02 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:02 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:02 [INFO ]   backbone.patch_embed.proj                      0.3718  0.7995   0.0%   0.2735    0.0124       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.0.attn.proj                    0.2943  0.5104   0.0%   0.2914    0.0142       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.1.attn.proj                    0.4868  0.6566   0.0%   0.1914    0.0127       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.2.attn.proj                    0.3877  0.5055   0.0%   0.1888    0.0131       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.3.attn.proj                    0.3004  0.3902   0.0%   0.1743    0.0118       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.4.attn.proj                    0.3009  0.4091   0.0%   0.1585    0.0127       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.5.attn.proj                    0.2794  0.3680   0.0%   0.1526    0.0114       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.6.attn.proj                    0.2163  0.2742   0.0%   0.1532    0.0135       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.7.attn.proj                    0.2350  0.3058   0.0%   0.1580    0.0147       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.8.attn.proj                    0.2383  0.3271   0.0%   0.1465    0.0122       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.9.attn.proj                    0.1611  0.2160   0.0%   0.1308    0.0121       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.10.attn.proj                   0.2094  0.2826   0.0%   0.1152    0.0092       OK
+2026-11-30 14:43:02 [INFO ]   backbone.blocks.11.attn.proj                   0.2795  0.4497   0.0%   0.0934    0.0068       OK
+2026-11-30 14:43:02 [INFO ]   head.1                                         3.6871  4.7397   0.0%   0.0316    0.0077       OK
+2026-11-30 14:43:10 [INFO ] [E014/B00020/55] GPU=0.2GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:10 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:10 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:10 [INFO ]   backbone.patch_embed.proj                      0.3730  0.8029   0.0%   0.2572    0.0072       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.0.attn.proj                    0.2959  0.5141   0.0%   0.2706    0.0073       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.1.attn.proj                    0.4785  0.6455   0.0%   0.1694    0.0057       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.2.attn.proj                    0.3801  0.4957   0.0%   0.1595    0.0067       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.3.attn.proj                    0.2948  0.3825   0.0%   0.1488    0.0078       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.4.attn.proj                    0.2894  0.3917   0.0%   0.1328    0.0087       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.5.attn.proj                    0.2772  0.3648   0.0%   0.1278    0.0073       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.6.attn.proj                    0.2163  0.2739   0.0%   0.1288    0.0082       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.7.attn.proj                    0.2355  0.3057   0.0%   0.1345    0.0095       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.8.attn.proj                    0.2444  0.3339   0.0%   0.1255    0.0076       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.9.attn.proj                    0.1628  0.2187   0.0%   0.1143    0.0073       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.10.attn.proj                   0.2105  0.2835   0.0%   0.0998    0.0091       OK
+2026-11-30 14:43:10 [INFO ]   backbone.blocks.11.attn.proj                   0.2828  0.4548   0.0%   0.0830    0.0071       OK
+2026-11-30 14:43:10 [INFO ]   head.1                                         3.7466  4.8544   0.0%   0.0280    0.0072       OK
+2026-11-30 14:43:17 [INFO ] [E014/B00030/55] GPU=0.2GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:17 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:17 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:17 [INFO ]   backbone.patch_embed.proj                      0.3728  0.8033   0.0%   0.2212    0.0196       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.0.attn.proj                    0.2951  0.5129   0.0%   0.2322    0.0198       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.1.attn.proj                    0.4814  0.6502   0.0%   0.1356    0.0088       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.2.attn.proj                    0.3826  0.4993   0.0%   0.1356    0.0086       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.3.attn.proj                    0.2983  0.3875   0.0%   0.1257    0.0080       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.4.attn.proj                    0.2964  0.4030   0.0%   0.1198    0.0089       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.5.attn.proj                    0.2794  0.3677   0.0%   0.1196    0.0098       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.6.attn.proj                    0.2171  0.2751   0.0%   0.1157    0.0100       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.7.attn.proj                    0.2326  0.3022   0.0%   0.1209    0.0113       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.8.attn.proj                    0.2397  0.3293   0.0%   0.1128    0.0105       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.9.attn.proj                    0.1622  0.2170   0.0%   0.1006    0.0079       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.10.attn.proj                   0.2112  0.2850   0.0%   0.0862    0.0080       OK
+2026-11-30 14:43:17 [INFO ]   backbone.blocks.11.attn.proj                   0.2834  0.4562   0.0%   0.0671    0.0076       OK
+2026-11-30 14:43:17 [INFO ]   head.1                                         3.6913  4.6794   0.0%   0.0225    0.0076       OK
+2026-11-30 14:43:24 [INFO ] [E014/B00040/55] GPU=0.2GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:24 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:24 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:24 [INFO ]   backbone.patch_embed.proj                      0.3725  0.7851   0.0%   0.2329    0.0099       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.0.attn.proj                    0.2949  0.5087   0.0%   0.2493    0.0098       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.1.attn.proj                    0.4740  0.6379   0.0%   0.1700    0.0077       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.2.attn.proj                    0.3786  0.4941   0.0%   0.1675    0.0092       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.3.attn.proj                    0.2930  0.3798   0.0%   0.1570    0.0095       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.4.attn.proj                    0.2846  0.3852   0.0%   0.1401    0.0075       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.5.attn.proj                    0.2765  0.3650   0.0%   0.1373    0.0083       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.6.attn.proj                    0.2135  0.2709   0.0%   0.1357    0.0091       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.7.attn.proj                    0.2370  0.3081   0.0%   0.1367    0.0088       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.8.attn.proj                    0.2472  0.3368   0.0%   0.1317    0.0084       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.9.attn.proj                    0.1642  0.2198   0.0%   0.1171    0.0075       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.10.attn.proj                   0.2143  0.2877   0.0%   0.1011    0.0066       OK
+2026-11-30 14:43:24 [INFO ]   backbone.blocks.11.attn.proj                   0.2849  0.4586   0.0%   0.0817    0.0060       OK
+2026-11-30 14:43:24 [INFO ]   head.1                                         3.8854  4.9360   0.0%   0.0265    0.0063       OK
+2026-11-30 14:43:31 [INFO ] [E014/B00050/55] GPU=0.2GB/4.3GB  LR=1.04e-06 … 5.90e-06 (30 groups)
+2026-11-30 14:43:31 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:31 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:31 [INFO ]   backbone.patch_embed.proj                      0.3767  0.8042   0.0%   0.2391    0.0121       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5115   0.0%   0.2581    0.0120       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.1.attn.proj                    0.4852  0.6532   0.0%   0.1745    0.0107       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.2.attn.proj                    0.3849  0.5015   0.0%   0.1781    0.0135       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.3.attn.proj                    0.2988  0.3879   0.0%   0.1665    0.0115       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.4.attn.proj                    0.2984  0.4021   0.0%   0.1518    0.0117       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.5.attn.proj                    0.2793  0.3680   0.0%   0.1488    0.0125       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.6.attn.proj                    0.2150  0.2728   0.0%   0.1490    0.0120       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.7.attn.proj                    0.2347  0.3046   0.0%   0.1532    0.0124       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.8.attn.proj                    0.2403  0.3293   0.0%   0.1457    0.0102       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.9.attn.proj                    0.1611  0.2163   0.0%   0.1280    0.0098       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.10.attn.proj                   0.2115  0.2844   0.0%   0.1119    0.0078       OK
+2026-11-30 14:43:31 [INFO ]   backbone.blocks.11.attn.proj                   0.2885  0.4619   0.0%   0.0897    0.0075       OK
+2026-11-30 14:43:31 [INFO ]   head.1                                         3.7678  4.9319   0.0%   0.0309    0.0077       OK
+2026-11-30 14:43:37 [INFO ] [energy] Trainer.eval_epoch: 458.9 J  (0.12747 Wh)  potencia media 148.0 W
+2026-11-30 14:43:37 [INFO ] [timed] Trainer.eval_epoch: 3.11s
+2026-11-30 14:43:37 [INFO ] [E014] Update ratio anómalo en 1 params
+2026-11-30 14:43:37 [INFO ] [E014/15] ══ RESUMEN  train_loss=0.2073  train_f1=0.8552  train_acc=0.9295 | val_loss=0.7085  val_f1=0.5992  val_acc=0.7807  best=0.9389 | val_prec=0.6172  val_rec=0.5873 | time=40s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:43:39 [INFO ] [E015/15] ── Entrenamiento  GPU=0.1GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:43:46 [INFO ] [E015/B00010/55] GPU=0.2GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:43:46 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:46 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:46 [INFO ]   backbone.patch_embed.proj                      0.3703  0.7861   0.0%   0.2727    0.0140       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.0.attn.proj                    0.2953  0.5118   0.0%   0.2876    0.0139       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.1.attn.proj                    0.4769  0.6418   0.0%   0.1703    0.0095       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.2.attn.proj                    0.3797  0.4952   0.0%   0.1615    0.0106       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.3.attn.proj                    0.2945  0.3820   0.0%   0.1501    0.0121       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.4.attn.proj                    0.2856  0.3870   0.0%   0.1328    0.0094       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.5.attn.proj                    0.2790  0.3677   0.0%   0.1292    0.0098       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.6.attn.proj                    0.2161  0.2741   0.0%   0.1275    0.0109       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.7.attn.proj                    0.2353  0.3060   0.0%   0.1312    0.0134       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.8.attn.proj                    0.2476  0.3379   0.0%   0.1247    0.0098       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.9.attn.proj                    0.1630  0.2182   0.0%   0.1103    0.0103       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.10.attn.proj                   0.2136  0.2873   0.0%   0.0950    0.0107       OK
+2026-11-30 14:43:46 [INFO ]   backbone.blocks.11.attn.proj                   0.2847  0.4564   0.0%   0.0805    0.0074       OK
+2026-11-30 14:43:46 [INFO ]   head.1                                         3.8899  4.9004   0.0%   0.0262    0.0074       OK
+2026-11-30 14:43:53 [INFO ] [E015/B00020/55] GPU=0.2GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:43:53 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:53 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:53 [INFO ]   backbone.patch_embed.proj                      0.3679  0.7859   0.0%   0.2737    0.0123       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.0.attn.proj                    0.2951  0.5108   0.0%   0.2908    0.0174       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.1.attn.proj                    0.4761  0.6412   0.0%   0.1867    0.0139       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.2.attn.proj                    0.3783  0.4930   0.0%   0.1817    0.0138       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.3.attn.proj                    0.2949  0.3824   0.0%   0.1680    0.0146       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.4.attn.proj                    0.2869  0.3877   0.0%   0.1555    0.0152       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.5.attn.proj                    0.2757  0.3638   0.0%   0.1524    0.0137       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.6.attn.proj                    0.2143  0.2717   0.0%   0.1508    0.0121       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.7.attn.proj                    0.2354  0.3062   0.0%   0.1551    0.0118       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.8.attn.proj                    0.2450  0.3352   0.0%   0.1450    0.0121       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.9.attn.proj                    0.1639  0.2194   0.0%   0.1289    0.0097       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.10.attn.proj                   0.2115  0.2841   0.0%   0.1146    0.0085       OK
+2026-11-30 14:43:53 [INFO ]   backbone.blocks.11.attn.proj                   0.2848  0.4587   0.0%   0.0928    0.0067       OK
+2026-11-30 14:43:53 [INFO ]   head.1                                         3.9571  5.0611   0.0%   0.0296    0.0077       OK
+2026-11-30 14:43:59 [INFO ] [E015/B00030/55] GPU=0.2GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:43:59 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:43:59 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:43:59 [INFO ]   backbone.patch_embed.proj                      0.3750  0.8036   0.0%   0.2625    0.0107       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.0.attn.proj                    0.2958  0.5139   0.0%   0.2829    0.0109       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.1.attn.proj                    0.4841  0.6513   0.0%   0.1914    0.0102       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.2.attn.proj                    0.3855  0.5012   0.0%   0.1947    0.0119       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.3.attn.proj                    0.2989  0.3867   0.0%   0.1857    0.0142       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.4.attn.proj                    0.2975  0.4002   0.0%   0.1718    0.0102       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.5.attn.proj                    0.2790  0.3682   0.0%   0.1744    0.0110       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.6.attn.proj                    0.2170  0.2748   0.0%   0.1745    0.0120       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.7.attn.proj                    0.2335  0.3028   0.0%   0.1782    0.0149       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.8.attn.proj                    0.2424  0.3319   0.0%   0.1616    0.0109       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.9.attn.proj                    0.1624  0.2176   0.0%   0.1421    0.0119       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.10.attn.proj                   0.2079  0.2796   0.0%   0.1213    0.0075       OK
+2026-11-30 14:43:59 [INFO ]   backbone.blocks.11.attn.proj                   0.2850  0.4583   0.0%   0.0974    0.0072       OK
+2026-11-30 14:43:59 [INFO ]   head.1                                         3.8586  4.9825   0.0%   0.0316    0.0076       OK
+2026-11-30 14:44:05 [INFO ] [E015/B00040/55] GPU=0.2GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:44:05 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:44:05 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:44:05 [INFO ]   backbone.patch_embed.proj                      0.3762  0.8190   0.0%   0.2540    0.0161       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.0.attn.proj                    0.2970  0.5186   0.0%   0.2704    0.0160       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.1.attn.proj                    0.4954  0.6662   0.0%   0.1738    0.0094       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.2.attn.proj                    0.3903  0.5066   0.0%   0.1717    0.0113       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.3.attn.proj                    0.3056  0.3958   0.0%   0.1599    0.0119       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.4.attn.proj                    0.3090  0.4168   0.0%   0.1434    0.0088       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.5.attn.proj                    0.2853  0.3756   0.0%   0.1372    0.0093       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.6.attn.proj                    0.2206  0.2792   0.0%   0.1392    0.0114       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.7.attn.proj                    0.2379  0.3091   0.0%   0.1423    0.0128       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.8.attn.proj                    0.2464  0.3353   0.0%   0.1331    0.0137       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.9.attn.proj                    0.1657  0.2214   0.0%   0.1155    0.0095       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.10.attn.proj                   0.2157  0.2903   0.0%   0.0968    0.0074       OK
+2026-11-30 14:44:05 [INFO ]   backbone.blocks.11.attn.proj                   0.2847  0.4589   0.0%   0.0795    0.0073       OK
+2026-11-30 14:44:05 [INFO ]   head.1                                         3.9434  5.0490   0.0%   0.0254    0.0073       OK
+2026-11-30 14:44:12 [INFO ] [E015/B00050/55] GPU=0.2GB/4.3GB  LR=1.01e-06 … 2.24e-06 (30 groups)
+2026-11-30 14:44:12 [INFO ]   Layer                                           act_μ   act_σ  dead%   grad_n  grad_max   status
+2026-11-30 14:44:12 [INFO ]   ──────────────────────────────────────────────────────────────────────────────────────────────────
+2026-11-30 14:44:12 [INFO ]   backbone.patch_embed.proj                      0.3654  0.7634   0.0%   0.3383    0.0162       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.0.attn.proj                    0.2933  0.5023   0.0%   0.3575    0.0165       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.1.attn.proj                    0.4694  0.6332   0.0%   0.2162    0.0100       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.2.attn.proj                    0.3770  0.4926   0.0%   0.2099    0.0092       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.3.attn.proj                    0.2920  0.3791   0.0%   0.1972    0.0131       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.4.attn.proj                    0.2866  0.3875   0.0%   0.1770    0.0113       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.5.attn.proj                    0.2761  0.3648   0.0%   0.1732    0.0113       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.6.attn.proj                    0.2143  0.2724   0.0%   0.1713    0.0102       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.7.attn.proj                    0.2353  0.3064   0.0%   0.1742    0.0110       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.8.attn.proj                    0.2440  0.3338   0.0%   0.1647    0.0101       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.9.attn.proj                    0.1621  0.2172   0.0%   0.1473    0.0114       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.10.attn.proj                   0.2108  0.2832   0.0%   0.1282    0.0097       OK
+2026-11-30 14:44:12 [INFO ]   backbone.blocks.11.attn.proj                   0.2834  0.4567   0.0%   0.1021    0.0066       OK
+2026-11-30 14:44:12 [INFO ]   head.1                                         3.8705  4.9120   0.0%   0.0334    0.0076       OK
+2026-11-30 14:44:18 [INFO ] [energy] Trainer.eval_epoch: 454.5 J  (0.12626 Wh)  potencia media 151.5 W
+2026-11-30 14:44:18 [INFO ] [timed] Trainer.eval_epoch: 3.03s
+2026-11-30 14:44:18 [INFO ] [E015] Flujo de gradientes sin anomalías
+2026-11-30 14:44:18 [INFO ] [E015/15] ══ RESUMEN  train_loss=0.1925  train_f1=0.8669  train_acc=0.9332 | val_loss=0.7140  val_f1=0.6081  val_acc=0.7856  best=0.9389 | val_prec=0.6346  val_rec=0.5892 | time=35s  ETA=0h 00m  GPU=0.1GB/4.3GB
+2026-11-30 14:44:20 [INFO ] [Early stopping] Sin mejora en 5 epochs consecutivos. Parado en epoch 15. Mejor Val AUC: 0.9389
+2026-11-30 14:44:20 [INFO ] Entrenamiento completado — mejor Val F1: 0.9389
