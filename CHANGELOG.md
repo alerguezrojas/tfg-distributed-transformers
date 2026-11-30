@@ -258,6 +258,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   dos runs evaluados en `logs/`. Ahora dice de cuántos habla («Best test QWK among the 2 PANDA runs
   evaluated here (0.021 above the next).») y señala los empates.
 
+- `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
+  entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide
+  también ese bucle, con el mismo nombre `Trainer.train_epoch` que lee la web (con test).
+- Veredicto de un run: los problemas se cuentan por importancia (el sobreajuste antes que los
+  picos de gradiente), los picos de gradiente son informativos si el run recorta el
+  gradiente (`training.grad_clip`; el ViT-B de PANDA mostraba "Gradient explosion (101
+  times)" como primer problema), y "improving over the last 3 epochs" solo se dice si hay
+  épocas anteriores con las que comparar.
+- `eval --output` y `--save-predictions` sin ruta dejaban el fichero en la raíz de `logs/`
+  cuando el checkpoint estaba fuera de `checkpoints/` (entrenado con `--set checkpoint.dir=...`),
+  y la web no lo asociaba al run. Ahora se busca la carpeta del run por su sello
+  (`find_run_dir` en `src/analysis/io.py`, con tests).
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 

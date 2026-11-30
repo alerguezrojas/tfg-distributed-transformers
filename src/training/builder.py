@@ -371,10 +371,10 @@ class TrainingSessionBuilder:
             )
 
         # ── 1. @ function decorators on Trainer methods ───────────────────────
+        energy_devices = None
         if "energy" in self._fn:
             # Model parallelism spans several GPUs in ONE process → pass the split
             # devices explicitly so the energy is the total across them, not just GPU 0.
-            energy_devices = None
             if self._model_parallel is not None:
                 _idx = {int(str(d).split(":")[1])
                         for d in self._model_parallel[0] if str(d).startswith("cuda")}
@@ -457,6 +457,13 @@ class TrainingSessionBuilder:
                 features=features,
                 select_metric=select_metric,
             )
+            if "energy" in self._fn and trainer._needs_own_train_loop():
+                # batch-table trains in its own loop and never calls the measured
+                # Trainer.train_epoch: measure that loop instead, under the same name (the
+                # web parses "Trainer.train_epoch").
+                trainer._train_epoch_deep = measure_energy(
+                    trainer._train_epoch_deep, devices=energy_devices,
+                    label="Trainer.train_epoch")
         elif self._trace == "off":
             trainer = TracingDecorator(inner, patience=patience,
                                        select_metric=select_metric)
