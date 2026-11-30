@@ -12,19 +12,28 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 EXIT_FILE = "exit.json"
 
 
-def write_exit(jobdir: Path, code: int, **extra) -> None:
-    """Atomic ``exit.json`` (first writer wins: ``stop`` may have written it after a SIGKILL)."""
+def write_exit(jobdir: Path, code: int, **extra) -> bool:
+    """Write ``exit.json`` atomically; the first writer wins (``os.link`` fails if it exists), so
+    a later ``stop`` cannot overwrite the code the wrapper recorded. Returns whether it wrote."""
     target = Path(jobdir) / EXIT_FILE
-    tmp = target.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"exit_code": code, "ended": time.time(), **extra}),
-                   encoding="utf-8")
-    os.replace(tmp, target)
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".exit-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"exit_code": code, "ended": time.time(), **extra}, f)
+        try:
+            os.link(tmp, target)
+        except FileExistsError:
+            return False
+        return True
+    finally:
+        os.unlink(tmp)
 
 
 def main(argv: list[str]) -> int:

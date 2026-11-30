@@ -5,7 +5,7 @@ import pytest
 
 from src import cli
 from src.jobs import hardware
-from src.jobs.spec import PRESETS, JobSpec
+from src.jobs.spec import PRESETS, JobSpec, gpu_env
 
 ONE = "0, NVIDIA GeForce RTX 3060 Ti, GPU-aaa, 8192, 1024, 35\n"
 TWO = ONE + "1, Tesla T4, GPU-bbb, 15360, 2, 0\n"
@@ -63,7 +63,7 @@ def test_command_equals_build_train_cmd():
                    precision="amp", layers=("plot",), fn=("timing",), monitor=True)
     expected = cli.build_train_cmd("single", CONFIG, model=TINY, epochs=2, seed=3,
                                    precision="amp", layers=["plot"], fn=["timing"],
-                                   monitor=True, n_gpus=1)
+                                   monitor=True, n_gpus=2)
     assert spec.command() == expected
 
 
@@ -136,3 +136,16 @@ def test_presets_and_roundtrip():
     assert full.validate() == []
     assert set(PRESETS) == {"basic", "full"}
     assert JobSpec.from_dict(full.to_dict()) == full
+
+
+def test_n_gpus_none_is_rejected():
+    assert JobSpec(config=CONFIG, n_gpus=None).validate()
+
+
+def test_default_n_gpus_matches_the_cli():
+    assert JobSpec().n_gpus == 2
+
+
+def test_gpu_env_pins_pci_order():
+    assert gpu_env((1, 3)) == {"CUDA_VISIBLE_DEVICES": "1,3", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+    assert gpu_env(()) == {}

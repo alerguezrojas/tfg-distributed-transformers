@@ -57,7 +57,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   lanzó); `gpus()` con `nvidia-smi` (sin crear contexto CUDA) y `preflight` (config, dataset según
   el perfil de máquina, GPU libres y sin otro job encima). CLI: `paravit train --detach [--gpus 0,1]`
   y `paravit jobs list|status|stop|log`. Sin `--detach` el comportamiento no cambia. `jobs/` va en
-  `.gitignore`.
+  `.gitignore`. El proceso se identifica por `boot_id` y hora de inicio (no por el PID solo); el job
+  inyecta `PARAVIT_JOB_ID`, que el manifiesto y el `run_start` del run registran como `job_id`
+  (solo si existe la variable) para enlazar job y run; `stop` alcanza también a los workers de DDP;
+  `--gpus` fija además `CUDA_DEVICE_ORDER=PCI_BUS_ID` y vale también sin `--detach`.
 - PANDA con 36 tiles a resolución completa, 1536 px (29/11/2026, V100, semilla 42, TTA): ConvNeXt-T
   0,854, EfficientNet-B0 0,831 y SwinV2-T 0,849 de QWK de test. Las CNN se ponen al nivel de los
   transformers (ConvNeXt-T sube de 0,796 con 16 tiles a 512 px), SwinV2-T no gana frente a 768 o

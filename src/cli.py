@@ -32,6 +32,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from src.jobs.spec import gpu_env
 from src.slurm import LAUNCHERS, slurm_torchrun
 from src.training.strategies import available_strategies, get_strategy
 
@@ -298,13 +299,15 @@ def build_select_ensemble_cmd(runs: list[str], *, val_name: str = "val_preds.npz
 
 # ── Runner ─────────────────────────────────────────────────────────────────────
 
-def _run(cmd: list[str], dry_run: bool) -> None:
-    pretty = " ".join(cmd)
+def _run(cmd: list[str], dry_run: bool, env: Mapping[str, str] | None = None) -> None:
+    """Run ``cmd`` (``env``: extra variables, shown as a prefix in the printed command)."""
+    pretty = " ".join([f"{k}={v}" for k, v in (env or {}).items()] + cmd)
     console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
     if dry_run:
         console.print("[yellow]--dry-run: not executed.[/]")
         return
-    raise SystemExit(subprocess.run(cmd, cwd=str(ROOT)).returncode)
+    full_env = {**os.environ, **env} if env else None
+    raise SystemExit(subprocess.run(cmd, cwd=str(ROOT), env=full_env).returncode)
 
 
 def resolve_dataset_n(dataset: str, dataset_size: int | None = None) -> int:
@@ -314,6 +317,14 @@ def resolve_dataset_n(dataset: str, dataset_size: int | None = None) -> int:
     if dataset_size:
         return int(dataset_size)
     return N_FULL_TRAIN if str(dataset).lower().startswith("full") else N_SUBSET_TRAIN
+
+
+def _parse_gpus(text: str | None) -> tuple[int, ...]:
+    """``--gpus 0,1`` as GPU indices (nvidia-smi order)."""
+    try:
+        return tuple(int(g) for g in _csv(text) or ())
+    except ValueError:
+        raise typer.BadParameter("--gpus must be comma-separated integers") from None
 
 
 def _csv(s: str | None) -> list[str] | None:
@@ -369,8 +380,8 @@ def train(
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
     detach: bool = typer.Option(False, "--detach", help="Run in the background as a job "
                                 "(see `paravit jobs`); it survives closing the terminal."),
-    gpus: Optional[str] = typer.Option(None, "--gpus", help="With --detach: comma-separated GPU "
-                                       "indices to use (sets CUDA_VISIBLE_DEVICES)."),
+    gpus: Optional[str] = typer.Option(None, "--gpus", help="Comma-separated GPU indices (nvidia-smi order) "
+                                       "to use: sets CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
     if detach:
@@ -391,7 +402,11 @@ def train(
                               micro_batches=micro_batches)
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
-    _run(cmd, dry_run)
+    pinned = gpu_env(_parse_gpus(gpus))
+    if pinned:
+        _run(cmd, dry_run, env=pinned)
+    else:
+        _run(cmd, dry_run)
 
 
 # Options that only make sense for a foreground, hand-built command: a detached job is described
@@ -408,10 +423,11 @@ def _detach_train(opts: Mapping) -> None:
     if used:
         raise typer.BadParameter("--detach does not support --" + ", --".join(
             k.replace("_", "-") for k in used))
-    try:
-        gpu_ids = tuple(int(g) for g in _csv(opts["gpus"]) or ())
-    except ValueError:
-        raise typer.BadParameter("--gpus must be comma-separated integers") from None
+    gpu_ids = _parse_gpus(opts["gpus"])
+    strat = get_strategy(opts["strategy"]) if opts["strategy"] in available_strategies() else None
+    if strat and opts["precision"] not in (None, "fp32") and "precision" in strat.unsupported:
+        console.print(f"[yellow]--precision {opts['precision']} ignored in '{strat.name}': "
+                      f"{strat.unsupported['precision']}.[/]")
     spec = JobSpec(
         strategy=opts["strategy"], config=opts["config"], model=opts["model"],
         epochs=opts["epochs"], seed=opts["seed"], batch_size=opts["batch_size"],
@@ -422,8 +438,8 @@ def _detach_train(opts: Mapping) -> None:
         overrides=tuple(opts["set_"] or ()))
     try:
         if opts["dry_run"]:
-            console.print(Panel(" ".join(spec.command()), title="command", border_style="cyan",
-                                expand=False))
+            pretty = " ".join([f"{k}={v}" for k, v in gpu_env(gpu_ids).items()] + spec.command())
+            console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
             console.print("[yellow]--dry-run: not executed.[/]")
             return
         record = runner.launch(spec)
@@ -481,7 +497,8 @@ def jobs_status(job_id: str = typer.Argument(..., help="Job id (see `paravit job
 
 @jobs_app.command("stop")
 def jobs_stop(job_id: str = typer.Argument(..., help="Job id."),
-              timeout: float = typer.Option(10.0, help="Seconds between SIGTERM and SIGKILL.")) -> None:
+              timeout: Optional[float] = typer.Option(None, help="Seconds between SIGTERM and SIGKILL "
+                                                       "(default 10; 35 for torchrun strategies).")) -> None:
     """Stop a job (SIGTERM to its process group, SIGKILL if it does not end)."""
     from src.jobs import runner
     try:
@@ -497,14 +514,13 @@ def jobs_log(job_id: str = typer.Argument(..., help="Job id."),
     """Show the output (stdout + stderr) of a job."""
     from src.jobs import runner
     try:
-        path = runner.job_dir(job_id) / runner.LOG_FILE
+        text = runner.tail(job_id, tail)
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
-    if not path.is_file():
+    if text is None:
         console.print(f"[red]No log for job {job_id}.[/]")
         raise typer.Exit(1)
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    print("\n".join(lines[-tail:] if tail else lines))
+    print(text)
 
 
 @app.command(name="estimate")

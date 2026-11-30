@@ -39,6 +39,7 @@ def test_detach_rejects_invalid_spec():
 
 def test_detach_then_jobs_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "JOBS_DIR", tmp_path)
+    monkeypatch.setattr(runner, "LOGS_DIR", tmp_path / "no-logs")      # not the real logs/
     monkeypatch.setattr(cli, "build_train_cmd", lambda *a, **k: list(OK))
     cli_runner = CliRunner()
     result = cli_runner.invoke(cli.app, ["train", "--config", CONFIG, "--detach"])
@@ -53,3 +54,36 @@ def test_detach_then_jobs_commands(monkeypatch, tmp_path):
     assert "finished" in cli_runner.invoke(cli.app, ["jobs", "status", job_id]).output
     assert "hola" in cli_runner.invoke(cli.app, ["jobs", "log", job_id, "--tail", "5"]).output
     assert cli_runner.invoke(cli.app, ["jobs", "status", "../x"]).exit_code != 0
+
+
+def test_gpus_is_applied_in_the_foreground(monkeypatch):
+    seen = []
+    monkeypatch.setattr(cli, "_run", lambda cmd, dry, env=None: seen.append(env))
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "1,0"])
+    assert result.exit_code == 0
+    assert seen == [{"CUDA_VISIBLE_DEVICES": "1,0", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}]
+
+
+def test_foreground_dry_run_shows_the_environment():
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "0",
+                                          "--dry-run"])
+    assert "CUDA_VISIBLE_DEVICES=0" in result.output
+    assert "CUDA_DEVICE_ORDER=PCI_BUS_ID" in result.output
+
+
+def test_detach_dry_run_shows_the_environment():
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--detach", "--gpus", "0",
+                                          "--dry-run"])
+    assert "CUDA_VISIBLE_DEVICES=0" in result.output
+
+
+def test_bad_gpus_is_an_error():
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "a"])
+    assert result.exit_code != 0
+
+
+def test_detach_warns_about_precision_in_heterogeneous():
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--strategy",
+                                          "heterogeneous", "--precision", "amp", "--detach",
+                                          "--dry-run"])
+    assert "ignored" in result.output

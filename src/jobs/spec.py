@@ -39,6 +39,15 @@ PRESETS = {
 }
 
 
+def gpu_env(gpus) -> dict[str, str]:
+    """Environment that pins a process to ``gpus`` (nvidia-smi indices). CUDA orders devices
+    fastest first by default, nvidia-smi by PCI bus: both must agree (see system_sampler.py)."""
+    if not gpus:
+        return {}
+    return {"CUDA_VISIBLE_DEVICES": ",".join(str(g) for g in gpus),
+            "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
+
+
 def _tuple(value) -> tuple:
     return tuple(value) if value else ()
 
@@ -57,7 +66,7 @@ class JobSpec:
     fn: tuple[str, ...] = ()
     monitor: bool = False
     inspect: tuple[str, ...] = ()
-    n_gpus: int = 1
+    n_gpus: int = 2                    # as in the CLI; only ddp uses it
     micro_batches: int | None = None
     gpus: tuple[int, ...] = ()
     machine: str | None = None
@@ -135,9 +144,7 @@ class JobSpec:
         problems = []
         for name, (low, high) in RANGES.items():
             value = getattr(self, name)
-            if name == "n_gpus" and value is None:
-                value = low
-            if value is None:
+            if value is None and name != "n_gpus":     # optional ones; n_gpus must be a number
                 continue
             if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
                 problems.append(f"{name} must be an integer in [{low}, {high}], not {value!r}")

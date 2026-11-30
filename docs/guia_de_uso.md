@@ -181,8 +181,13 @@ uv run paravit.py jobs stop <id>         # SIGTERM al grupo de procesos y SIGKIL
 
 Cada job vive en `jobs/<id>/` (no se commitea): `job.json` (comando, pid, GPU, hora, usuario,
 versión de git), `output.log` (salida y errores) y `exit.json` (código de salida, lo escribe un
-envoltorio al terminar, así el estado final no depende de quién lo lanzó). `--gpus 0,1` fija
-`CUDA_VISIBLE_DEVICES`. Con `--detach` los valores se validan contra una lista blanca (la config debe
+envoltorio al terminar, así el estado final no depende de quién lo lanzó). `--gpus 0,1` (también sin `--detach`) fija
+`CUDA_VISIBLE_DEVICES` con los índices de `nvidia-smi` y `CUDA_DEVICE_ORDER=PCI_BUS_ID`, y `--dry-run`
+lo muestra. `jobs stop` envía SIGTERM al grupo del job y, pasado el plazo (10 s; 35 s en las estrategias
+con `torchrun`), SIGKILL a lo que quede, incluidos los procesos de DDP que `torchrun` pone en su
+propia sesión; solo actúa sobre procesos que reconoce (mismo arranque y hora de inicio que al
+lanzar, o con la variable `PARAVIT_JOB_ID` del job). El job inyecta esa variable y el run la registra
+como `job_id` en su manifiesto: así `jobs status` enlaza el job con su run sin adivinar. Con `--detach` los valores se validan contra una lista blanca (la config debe
 estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten `--data-root`,
 `--resume`, `--launcher` ni las opciones multinodo; para eso, sin `--detach`.
 

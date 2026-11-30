@@ -3,6 +3,12 @@
 Each job is a folder ``jobs/<id>/`` with ``job.json`` (who/what/when), ``output.log`` (stdout and
 stderr) and, once it ends, ``exit.json`` (written by :mod:`src.jobs.wrap`). The process runs in its
 own session (``start_new_session``), so closing the terminal or the web does not kill it.
+
+A PID alone does not identify a process (it can be reused), so ``job.json`` keeps the boot id and
+the start time of the wrapper; a process is only considered alive, and only signalled, when both
+match. Where ``/proc`` does not exist nothing is ever signalled and the state is ``unknown``.
+The job's processes are also found by the ``PARAVIT_JOB_ID`` variable they inherit, which reaches
+the DDP workers that torchrun puts in their own sessions.
 """
 from __future__ import annotations
 
@@ -14,24 +20,33 @@ import secrets
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from src.jobs.spec import ROOT, JobSpec
+from src.jobs.spec import ROOT, JobSpec, gpu_env
 from src.jobs.wrap import EXIT_FILE, write_exit
+from src.training.strategies import get_strategy
 
 JOBS_DIR = ROOT / "jobs"
+LOGS_DIR = ROOT / "logs"
 JOB_FILE = "job.json"
 LOG_FILE = "output.log"
+JOB_ENV = "PARAVIT_JOB_ID"
 
 RUNNING, FINISHED, FAILED, UNKNOWN = "running", "finished", "failed", "unknown"
 _STAMP_FORMAT = "%d%m%Y_%H%M%S"
-_STAMP_RE = r"(\d{8}_\d{6})"
-_RUN_JSON_RE = re.compile(r"run_" + _STAMP_RE + r"\.json$")
-_LOG_STAMP_RE = re.compile(r"(?:run|train)_" + _STAMP_RE + r"\.(?:json|log)")
 _POLL_S = 0.1
+_STOP_TIMEOUT_S = 10
+_STOP_TIMEOUT_TORCHRUN_S = 35          # torchrun waits up to 30 s to close its workers
+_PROC = Path("/proc")
+_ID_RE = re.compile(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{4}")
+
+# Popen objects of the jobs started by THIS process: only those are ever waited on (reaping a
+# child that is not ours would steal the exit code of someone else's subprocess).
+_CHILDREN: dict[int, subprocess.Popen] = {}
 
 
 @dataclass
@@ -46,15 +61,23 @@ class JobRecord:
     git: str | None
     spec: dict
     run_stamp: str | None = None
+    boot_id: str | None = None
+    starttime: int | None = None
+    state: str = "started"             # "starting" until the process exists
     extra: dict = field(default_factory=dict)
 
 
 # ── Files ────────────────────────────────────────────────────────────────────────────────
 
 def _write_json(path: Path, data: dict) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def _read_json(path: Path) -> dict | None:
@@ -66,7 +89,7 @@ def _read_json(path: Path) -> dict | None:
 
 
 def job_dir(job_id: str, jobs_dir: Path | None = None) -> Path:
-    if not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{4}", job_id):    # an id, never a path
+    if not _ID_RE.fullmatch(job_id):                  # an id, never a path
         raise ValueError(f"'{job_id}' is not a job id")
     return Path(jobs_dir or JOBS_DIR) / job_id
 
@@ -93,6 +116,105 @@ def _portable(cmd: list[str]) -> list[str]:
     return ["python" if part == sys.executable else part for part in cmd]
 
 
+# ── Process identity (/proc) ─────────────────────────────────────────────────────────────
+
+def boot_id() -> str | None:
+    try:
+        return (_PROC / "sys/kernel/random/boot_id").read_text().strip() or None
+    except OSError:
+        return None
+
+
+def _stat_fields(pid: int) -> list[str] | None:
+    """Fields 3.. of ``/proc/<pid>/stat`` (the comm, which may hold parentheses, is skipped)."""
+    try:
+        text = (_PROC / str(pid) / "stat").read_text()
+    except OSError:
+        return None
+    return text.rsplit(")", 1)[-1].split()
+
+
+def start_time(pid: int) -> int | None:
+    """Field 22 of ``/proc/<pid>/stat``: start time in clock ticks since boot."""
+    fields = _stat_fields(pid)
+    try:
+        return int(fields[19]) if fields else None
+    except (IndexError, ValueError):
+        return None
+
+
+def _is_zombie(pid: int) -> bool:
+    fields = _stat_fields(pid)
+    return bool(fields) and fields[0] == "Z"
+
+
+def _ppid(pid: int) -> int | None:
+    fields = _stat_fields(pid)
+    try:
+        return int(fields[1]) if fields else None
+    except (IndexError, ValueError):
+        return None
+
+
+def _verified(record: JobRecord) -> bool:
+    """The wrapper's PID still is the process we started (same boot, same start time)."""
+    if not record.pid or record.boot_id is None or record.starttime is None:
+        return False
+    return boot_id() == record.boot_id and start_time(record.pid) == record.starttime
+
+
+def _alive(record: JobRecord) -> bool:
+    child = _CHILDREN.get(record.pid)
+    if child is not None and child.poll() is not None:     # ours and already reaped
+        return False
+    return _verified(record) and not _is_zombie(record.pid)
+
+
+def _env_has_job(pid: int, job_id: str) -> bool:
+    try:
+        raw = (_PROC / str(pid) / "environ").read_bytes()
+    except OSError:
+        return False
+    return f"{JOB_ENV}={job_id}".encode() in raw.split(b"\0")
+
+
+def job_processes(job_id: str) -> dict[int, int]:
+    """``{pid: start_time}`` of the live processes that carry this job's ``PARAVIT_JOB_ID``."""
+    found = {}
+    try:
+        names = os.listdir(_PROC)
+    except OSError:
+        return found
+    for name in names:
+        if name.isdigit() and not _is_zombie(int(name)) and _env_has_job(int(name), job_id):
+            started = start_time(int(name))
+            if started is not None:
+                found[int(name)] = started
+    return found
+
+
+def _descendants(root: int) -> dict[int, int]:
+    """``{pid: start_time}`` of the live descendants of ``root`` (by parent PID)."""
+    children: dict[int, list[int]] = {}
+    try:
+        names = os.listdir(_PROC)
+    except OSError:
+        return {}
+    for name in names:
+        if name.isdigit():
+            parent = _ppid(int(name))
+            if parent is not None:
+                children.setdefault(parent, []).append(int(name))
+    found, todo = {}, [root]
+    while todo:
+        for pid in children.get(todo.pop(), ()):
+            started = start_time(pid)
+            if started is not None and not _is_zombie(pid):
+                found[pid] = started
+                todo.append(pid)
+    return found
+
+
 # ── Launch ───────────────────────────────────────────────────────────────────────────────
 
 def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
@@ -105,47 +227,39 @@ def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
     started = datetime.now()
     job_id = f"{started.strftime(_STAMP_FORMAT)}_{secrets.token_hex(2)}"
     folder = base / job_id
-    folder.mkdir(parents=True)
-    env = dict(os.environ)
-    if spec.gpus:
-        env["CUDA_VISIBLE_DEVICES"] = ",".join(str(g) for g in spec.gpus)
-    wrapped = [sys.executable, "-m", "src.jobs.wrap", str(folder), "--", *argv]
-    with open(folder / LOG_FILE, "ab") as log:
-        proc = subprocess.Popen(wrapped, cwd=ROOT, start_new_session=True, env=env,
-                                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-    record = JobRecord(id=job_id, command=_portable(argv), pid=proc.pid, pgid=proc.pid,
+    folder.mkdir(parents=True, mode=0o700)
+    record = JobRecord(id=job_id, command=_portable(argv), pid=0, pgid=0,
                        gpus=list(spec.gpus), started=started.timestamp(),
-                       user=getpass.getuser(), git=_git_version(), spec=spec.to_dict())
+                       user=getpass.getuser(), git=_git_version(), spec=spec.to_dict(),
+                       state="starting")
+    _write_json(folder / JOB_FILE, asdict(record))
+    env = {**os.environ, **gpu_env(spec.gpus), JOB_ENV: job_id}
+    wrapped = [sys.executable, "-m", "src.jobs.wrap", str(folder), "--", *argv]
+    fd = os.open(folder / LOG_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        proc = subprocess.Popen(wrapped, cwd=ROOT, start_new_session=True, env=env,
+                                stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT)
+    except OSError:
+        write_exit(folder, 127, stopped=False)
+        raise
+    finally:
+        os.close(fd)
+    _CHILDREN[proc.pid] = proc
+    record.pid = record.pgid = proc.pid
+    record.boot_id, record.starttime = boot_id(), start_time(proc.pid)
+    record.state = "started"
     _write_json(folder / JOB_FILE, asdict(record))
     return record
 
 
 # ── Status ───────────────────────────────────────────────────────────────────────────────
 
-def _is_zombie(pid: int) -> bool:
-    try:
-        stat = Path(f"/proc/{pid}/stat").read_text()
-    except OSError:
-        return False
-    return stat.rsplit(")", 1)[-1].split()[:1] == ["Z"]
-
-
-def _alive(pid: int) -> bool:
-    try:
-        os.waitpid(pid, os.WNOHANG)                  # reap it if it is our own child
-    except ChildProcessError:
-        pass
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return not _is_zombie(pid)
-
-
 def exit_info(job_id: str, jobs_dir: Path | None = None) -> dict | None:
     return _read_json(job_dir(job_id, jobs_dir) / EXIT_FILE)
+
+
+def _exit_status(done: dict) -> str:
+    return FINISHED if done.get("exit_code") == 0 else FAILED
 
 
 def status(job_id: str, jobs_dir: Path | None = None) -> str:
@@ -154,9 +268,10 @@ def status(job_id: str, jobs_dir: Path | None = None) -> str:
     if record is None:
         return UNKNOWN
     done = exit_info(job_id, jobs_dir)
-    if done is not None:
-        return FINISHED if done.get("exit_code") == 0 else FAILED
-    return RUNNING if _alive(record.pid) else UNKNOWN
+    if done is None and _alive(record):
+        return RUNNING
+    done = done or exit_info(job_id, jobs_dir)        # it may have ended between the two reads
+    return _exit_status(done) if done is not None else UNKNOWN
 
 
 def list_jobs(jobs_dir: Path | None = None) -> list[dict]:
@@ -166,108 +281,139 @@ def list_jobs(jobs_dir: Path | None = None) -> list[dict]:
         return []
     out = []
     for folder in sorted(base.iterdir(), reverse=True):
-        try:
-            record = load(folder.name, base)
-        except ValueError:
+        if not _ID_RE.fullmatch(folder.name) or load(folder.name, base) is None:
             continue
-        if record is None:
-            continue
+        record = load(folder.name, base)
         done = exit_info(folder.name, base) or {}
         out.append({**asdict(record), "status": status(folder.name, base),
                     "exit_code": done.get("exit_code")})
     return out
 
 
+def tail(job_id: str, lines: int = 50, jobs_dir: Path | None = None) -> str | None:
+    """The last ``lines`` lines of ``output.log`` (0 = all), read from the end of the file."""
+    path = job_dir(job_id, jobs_dir) / LOG_FILE
+    try:
+        with open(path, "rb") as f:
+            if not lines:
+                return f.read().decode("utf-8", errors="replace")
+            f.seek(0, os.SEEK_END)
+            pos, data = f.tell(), b""
+            while pos > 0 and data.count(b"\n") <= lines:
+                step = min(8192, pos)
+                pos -= step
+                f.seek(pos)
+                data = f.read(step) + data
+    except OSError:
+        return None
+    return "\n".join(data.decode("utf-8", errors="replace").splitlines()[-lines:])
+
+
 # ── Stop ─────────────────────────────────────────────────────────────────────────────────
+
+def _signal(pid: int, sig: int) -> None:
+    try:
+        os.kill(pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
 
 def _signal_group(pgid: int, sig: int) -> None:
     if pgid <= 1 or pgid == os.getpgrp():             # never our own group, never init
         raise ValueError(f"refusing to signal process group {pgid}")
     try:
         os.killpg(pgid, sig)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
 
 
-def _wait_gone(pid: int, timeout: float) -> bool:
+def _still_there(targets: dict[int, int]) -> dict[int, int]:
+    """The targets whose PID still has the same start time (a reused PID does not count)."""
+    return {pid: t for pid, t in targets.items()
+            if start_time(pid) == t and not _is_zombie(pid)}
+
+
+def _wait_gone(targets: dict[int, int], timeout: float) -> dict[int, int]:
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if not _alive(pid):
-            return True
+    left = _still_there(targets)
+    while left and time.monotonic() < deadline:
         time.sleep(_POLL_S)
-    return not _alive(pid)
+        left = _still_there(left)
+    return left
 
 
-def stop(job_id: str, timeout: float = 10, jobs_dir: Path | None = None) -> str:
-    """SIGTERM to the job's process group, SIGKILL after ``timeout`` s. Returns the new status."""
+def default_stop_timeout(record: JobRecord) -> float:
+    try:
+        torchrun = get_strategy(record.spec.get("strategy", "single")).torchrun
+    except ValueError:
+        torchrun = False
+    return _STOP_TIMEOUT_TORCHRUN_S if torchrun else _STOP_TIMEOUT_S
+
+
+def _targets(record: JobRecord) -> dict[int, int]:
+    """Every process of the job: tagged by env, plus the verified wrapper's descendants."""
+    found = job_processes(record.id)
+    if _verified(record):
+        found.update(_descendants(record.pid))
+        if not _is_zombie(record.pid):
+            found[record.pid] = record.starttime
+    found.pop(os.getpid(), None)
+    return found
+
+
+def stop(job_id: str, timeout: float | None = None, jobs_dir: Path | None = None) -> str:
+    """SIGTERM to the job's process group, then SIGKILL to what survives after ``timeout`` s
+    (default 10 s, 35 s for torchrun strategies). Reaches the DDP workers too. Returns the status."""
     record = load(job_id, jobs_dir)
     if record is None:
         raise ValueError(f"no job '{job_id}'")
-    if status(job_id, jobs_dir) != RUNNING:
+    wait = default_stop_timeout(record) if timeout is None else timeout
+    targets = _targets(record)
+    if not targets:
         return status(job_id, jobs_dir)
-    _signal_group(record.pgid, signal.SIGTERM)
-    if not _wait_gone(record.pid, timeout):
-        _signal_group(record.pgid, signal.SIGKILL)
-        _wait_gone(record.pid, timeout)
-    folder = job_dir(job_id, jobs_dir)
-    if exit_info(job_id, jobs_dir) is None:           # the wrapper died with the group
-        write_exit(folder, -signal.SIGKILL, stopped=True)
+    if _verified(record):
+        _signal_group(record.pgid, signal.SIGTERM)
+    for pid, started in targets.items():              # workers live in their own sessions
+        if start_time(pid) == started:
+            _signal(pid, signal.SIGTERM)
+    for pid, started in _wait_gone(targets, wait).items():
+        if start_time(pid) == started:
+            _signal(pid, signal.SIGKILL)
+    _wait_gone(targets, wait)
+    write_exit(job_dir(job_id, jobs_dir), -signal.SIGKILL, stopped=True)   # no-op if it exists
     return status(job_id, jobs_dir)
 
 
 # ── Link with the run ────────────────────────────────────────────────────────────────────
 
-def _claimed(jobs_dir: Path | None) -> set[str]:
-    return {j["run_stamp"] for j in list_jobs(jobs_dir) if j.get("run_stamp")}
-
-
-def _stamp_time(stamp: str) -> float | None:
-    try:
-        return datetime.strptime(stamp, _STAMP_FORMAT).timestamp()
-    except ValueError:                                # an older naming (YYYYMMDD_...)
-        return None
-
-
 def attach_run(job_id: str, jobs_dir: Path | None = None,
                logs_dir: Path | None = None) -> str | None:
-    """Best effort: find the run's stamp and save it in ``job.json`` as ``run_stamp``.
+    """Best effort: save the run's stamp in ``job.json`` as ``run_stamp``.
 
-    First the log of the job (it names ``run_<stamp>.json`` / ``train_<stamp>.log``); if not
-    there, the oldest ``run_*.json`` under ``logs/`` stamped after the job started and not
-    claimed by another job. Returns the stamp or ``None`` (not there yet: ask again later).
+    Only an exact match counts: the run's manifest (``run_<stamp>.json``) records the
+    ``job_id`` it was launched from (``PARAVIT_JOB_ID``). Nothing is guessed: with no manifest
+    carrying this id, nothing is saved and ``None`` is returned (ask again later).
     """
     record = load(job_id, jobs_dir)
     if record is None:
         return None
     if record.run_stamp:
         return record.run_stamp
-    logs = Path(logs_dir or ROOT / "logs")
-    stamp = _stamp_from_output(job_dir(job_id, jobs_dir) / LOG_FILE, logs) \
-        or _stamp_from_logs(record, logs, _claimed(jobs_dir) - {record.run_stamp})
+    stamp = _find_manifest(record, Path(logs_dir or LOGS_DIR))
     if stamp:
-        data = asdict(record)
-        data["run_stamp"] = stamp
-        _write_json(job_dir(job_id, jobs_dir) / JOB_FILE, data)
+        record.run_stamp = stamp
+        _write_json(job_dir(job_id, jobs_dir) / JOB_FILE, asdict(record))
     return stamp
 
 
-def _stamp_from_output(output: Path, logs: Path) -> str | None:
-    try:
-        text = output.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    for stamp in _LOG_STAMP_RE.findall(text):
-        if any(logs.rglob(f"run_{stamp}.json")):
-            return stamp
-    return None
-
-
-def _stamp_from_logs(record: JobRecord, logs: Path, claimed: set[str]) -> str | None:
-    found = []
+def _find_manifest(record: JobRecord, logs: Path) -> str | None:
     for path in logs.rglob("run_*.json"):
-        match = _RUN_JSON_RE.search(path.name)
-        if match and match.group(1) not in claimed:
-            when = _stamp_time(match.group(1))
-            if when is not None and when >= int(record.started):
-                found.append((when, match.group(1)))
-    return min(found)[1] if found else None
+        try:
+            if path.stat().st_mtime < record.started - 5:
+                continue
+        except OSError:
+            continue
+        data = _read_json(path)
+        if data and data.get("job_id") == record.id:
+            return str(data.get("run_id") or path.stem.removeprefix("run_"))
+    return None

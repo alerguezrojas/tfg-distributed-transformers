@@ -1,8 +1,13 @@
 """src/jobs/runner.py y preflight.py con comandos falsos (sin GPU; no dejan procesos vivos)."""
+import json
 import os
+import signal
+import stat
+import subprocess
 import sys
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +15,7 @@ from src import cli
 from src.jobs import hardware, runner
 from src.jobs.preflight import preflight
 from src.jobs.spec import JobSpec
+from src.jobs.wrap import write_exit
 
 CONFIG = "configs/train.yaml"
 SLEEP = [sys.executable, "-c", "import time; time.sleep(30)"]
@@ -74,6 +80,7 @@ def test_stop_kills_the_whole_group(fake_cmd, tmp_path, started):
     _wait(rec.id, tmp_path, {runner.RUNNING})
     assert runner.stop(rec.id, timeout=5, jobs_dir=tmp_path) == runner.FAILED
     assert runner.exit_info(rec.id, tmp_path)["stopped"] is True
+    runner._CHILDREN[rec.pid].wait()                          # reap the wrapper (a zombie keeps the group)
     with pytest.raises(ProcessLookupError):
         os.killpg(rec.pgid, 0)
 
@@ -116,50 +123,189 @@ def test_never_signals_own_group():
         runner._signal_group(os.getpgrp(), 0)
 
 
-def _fake_run(logs, stamp):
+def _manifest(logs, stamp, job_id=None):
     folder = logs / "local" / "single" / "m"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"run_{stamp}.json").write_text("{}")
+    data = {"run_id": stamp, **({"job_id": job_id} if job_id else {})}
+    (folder / f"run_{stamp}.json").write_text(json.dumps(data))
 
 
-def _stamp_after(rec, seconds):
-    return time.strftime(STAMP_FORMAT, time.localtime(rec.started + seconds))
+def _record(**kw):
+    base = dict(id="01012026_000000_abcd", command=[], pid=1, pgid=1, gpus=[], started=0.0,
+                user="u", git=None, spec={})
+    return runner.JobRecord(**{**base, **kw})
 
 
-def test_attach_run_from_logs_folder(fake_cmd, tmp_path, started):
-    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
-    started.append(rec)
-    logs = tmp_path / "logs"
-    _fake_run(logs, "01012000_000000")                      # anterior al job: se ignora
-    assert runner.attach_run(rec.id, tmp_path, logs) is None
-    stamp = _stamp_after(rec, 5)
-    _fake_run(logs, stamp)
-    assert runner.attach_run(rec.id, tmp_path, logs) == stamp
-    assert runner.load(rec.id, tmp_path).run_stamp == stamp
+def _log_text(tmp_path, rec):
+    return (tmp_path / rec.id / "output.log").read_text().strip()
 
 
-def test_attach_run_prefers_the_stamp_in_the_log(fake_cmd, tmp_path, started):
-    fake_cmd["cmd"] = [sys.executable, "-c", "print('log: train_05052030_101010.log')"]
-    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
-    started.append(rec)
-    _wait(rec.id, tmp_path, {runner.FINISHED})
-    logs = tmp_path / "logs"
-    _fake_run(logs, "05052030_101010")
-    assert runner.attach_run(rec.id, tmp_path, logs) == "05052030_101010"
-
-
-def test_attach_run_skips_stamps_of_other_jobs(fake_cmd, tmp_path, started):
+def test_attach_run_matches_the_job_id_exactly(fake_cmd, tmp_path, started):
     first = runner.launch(JobSpec(config=CONFIG), tmp_path)
     started.append(first)
     second = runner.launch(JobSpec(config=CONFIG), tmp_path)
     started.append(second)
     logs = tmp_path / "logs"
-    early, late = _stamp_after(second, 5), _stamp_after(second, 9)
-    _fake_run(logs, early)
-    _fake_run(logs, late)
-    assert runner.attach_run(first.id, tmp_path, logs) == early
-    assert runner.attach_run(second.id, tmp_path, logs) == late
+    _manifest(logs, "01012030_000001")                       # a run launched by hand
+    _manifest(logs, "01012030_000002", job_id=second.id)
+    assert runner.attach_run(first.id, tmp_path, logs) is None
+    assert runner.load(first.id, tmp_path).run_stamp is None
+    assert runner.attach_run(second.id, tmp_path, logs) == "01012030_000002"
+    assert runner.load(second.id, tmp_path).run_stamp == "01012030_000002"
 
+
+def test_attach_run_without_manifest_persists_nothing(fake_cmd, tmp_path, started):
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    assert runner.attach_run(rec.id, tmp_path, tmp_path / "no-logs") is None
+
+
+def test_job_id_is_in_the_child_environment(fake_cmd, tmp_path, started):
+    fake_cmd["cmd"] = [sys.executable, "-c", "import os; print(os.environ['PARAVIT_JOB_ID'])"]
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.FINISHED})
+    assert _log_text(tmp_path, rec) == rec.id
+
+
+def test_cuda_device_order_is_pci(fake_cmd, tmp_path, started):
+    fake_cmd["cmd"] = [sys.executable, "-c", "import os; print(os.environ['CUDA_DEVICE_ORDER'])"]
+    rec = runner.launch(JobSpec(config=CONFIG, gpus=(0,)), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.FINISHED})
+    assert _log_text(tmp_path, rec) == "PCI_BUS_ID"
+
+
+# ── identity, stop and files ─────────────────────────────────────────────────────────────
+
+def test_record_has_boot_id_and_start_time(fake_cmd, tmp_path, started):
+    fake_cmd["cmd"] = SLEEP
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    assert rec.boot_id == runner.boot_id()
+    assert rec.starttime == runner.start_time(rec.pid)
+
+
+def test_reused_pid_is_not_alive_and_not_signalled(tmp_path):
+    other = subprocess.Popen(SLEEP, start_new_session=True)
+    try:
+        record = _record(pid=other.pid, pgid=other.pid, boot_id=runner.boot_id(),
+                         starttime=runner.start_time(other.pid) + 1)    # another process
+        assert not runner._verified(record)
+        assert not runner._alive(record)
+        folder = tmp_path / record.id
+        folder.mkdir()
+        (folder / "job.json").write_text(json.dumps(asdict(record)))
+        assert runner.stop(record.id, timeout=0.2, jobs_dir=tmp_path) == runner.UNKNOWN
+        assert other.poll() is None                          # still running: it was not killed
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_different_boot_id_is_not_verified():
+    record = _record(pid=os.getpid(), boot_id="otro-arranque",
+                     starttime=runner.start_time(os.getpid()))
+    assert not runner._verified(record)
+
+
+def test_without_proc_nothing_is_verified(monkeypatch):
+    monkeypatch.setattr(runner, "_PROC", Path("/no/proc"))
+    assert not runner._verified(_record(pid=os.getpid()))
+    assert runner.job_processes("01012026_000000_abcd") == {}
+
+
+def test_stat_fields_skip_the_comm():
+    assert runner.start_time(os.getpid()) is not None
+    assert runner._stat_fields(os.getpid())[0] in "RSDT"
+
+
+def test_alive_does_not_reap_foreign_children():
+    foreign = subprocess.Popen([sys.executable, "-c", "pass"])
+    time.sleep(0.5)                                           # it ends: a zombie of ours
+    record = _record(pid=foreign.pid, boot_id=runner.boot_id(),
+                     starttime=runner.start_time(foreign.pid))
+    assert not runner._alive(record)
+    assert foreign.wait() == 0                                # its exit code was not stolen
+
+
+def test_signal_swallows_permission_error(monkeypatch):
+    def deny(*_):
+        raise PermissionError
+    monkeypatch.setattr(os, "kill", deny)
+    monkeypatch.setattr(os, "killpg", deny)
+    runner._signal(12345, signal.SIGTERM)
+    runner._signal_group(12345, signal.SIGTERM)
+
+
+def test_stop_reaches_workers_in_their_own_session(fake_cmd, tmp_path, started):
+    spawn = ("import subprocess, sys, time\n"
+             "w = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'],"
+             " start_new_session=True)\n"
+             "print(w.pid, flush=True)\n"
+             "time.sleep(60)\n")
+    fake_cmd["cmd"] = [sys.executable, "-c", spawn]
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    log = tmp_path / rec.id / "output.log"
+    deadline = time.monotonic() + TIMEOUT_S
+    while not log.read_text().strip() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    worker = int(log.read_text().split()[0])
+    worker_start = runner.start_time(worker)
+    assert os.getpgid(worker) != rec.pgid                     # not in the job's group
+    runner.stop(rec.id, timeout=3, jobs_dir=tmp_path)
+    assert runner._still_there({worker: worker_start}) == {}
+
+
+def test_stop_finds_orphans_when_the_wrapper_is_gone(fake_cmd, tmp_path, started):
+    fake_cmd["cmd"] = SLEEP
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.RUNNING})
+    deadline = time.monotonic() + TIMEOUT_S
+    while len(runner.job_processes(rec.id)) < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)                                      # wrapper and its child
+    os.kill(rec.pid, signal.SIGKILL)                          # the wrapper dies, the child lives
+    _wait(rec.id, tmp_path, {runner.UNKNOWN})
+    assert runner.job_processes(rec.id)                       # the orphan carries the job id
+    runner.stop(rec.id, timeout=3, jobs_dir=tmp_path)
+    assert runner.job_processes(rec.id) == {}
+
+
+def test_default_stop_timeout_is_longer_for_torchrun():
+    assert runner.default_stop_timeout(_record(spec={"strategy": "ddp"})) >= 35
+    assert runner.default_stop_timeout(_record(spec={"strategy": "single"})) == 10
+
+
+def test_exit_json_first_writer_wins(tmp_path):
+    assert write_exit(tmp_path, 3)
+    assert not write_exit(tmp_path, -9, stopped=True)
+    assert json.loads((tmp_path / "exit.json").read_text())["exit_code"] == 3
+
+
+def test_job_files_are_private(fake_cmd, tmp_path, started):
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    assert stat.S_IMODE((tmp_path / rec.id).stat().st_mode) == 0o700
+    assert stat.S_IMODE((tmp_path / rec.id / "output.log").stat().st_mode) == 0o600
+
+
+def test_no_temp_file_is_left(fake_cmd, tmp_path, started):
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.FINISHED})
+    assert sorted(p.name for p in (tmp_path / rec.id).iterdir()) == [
+        "exit.json", "job.json", "output.log"]
+
+
+def test_tail_reads_from_the_end(tmp_path):
+    folder = tmp_path / "01012026_000000_abcd"
+    folder.mkdir()
+    (folder / "output.log").write_text("".join(f"line {i}\n" for i in range(5000)))
+    assert runner.tail(folder.name, 3, tmp_path) == "line 4997\nline 4998\nline 4999"
+    assert runner.tail(folder.name, 0, tmp_path).count("\n") == 5000
+    assert runner.tail("01012026_000001_abcd", 3, tmp_path) is None
 
 # ── preflight ────────────────────────────────────────────────────────────────────────────
 
