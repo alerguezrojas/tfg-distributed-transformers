@@ -25,6 +25,13 @@ def test_categorical_palette_matches_the_streamlit_theme():
         [c.upper() for c in theme.CATEGORICAL]
 
 
+def test_server_listens_only_on_localhost_with_xsrf_on():
+    # The web can launch training runs (docs/web_producto.md): never on an open port.
+    server = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text())["server"]
+    assert server["address"] == "127.0.0.1"
+    assert server.get("enableXsrfProtection", True) is True
+
+
 def test_run_color_is_stable_and_follows_order_of_appearance():
     reg: dict[str, int] = {}
     a = theme.assign_run_color(reg, "run_a")

@@ -25,7 +25,7 @@ las herramientas del sector: [research/inventario_herramientas_observabilidad.md
 - **Fuera del tiempo medido.** El monitor de predicciones trabaja en `on_epoch_end`, después de
   medir el tiempo de la época, y la energía solo envuelve `train_epoch`/`eval_epoch`.
 - **Solo rank 0.** En DDP se usa el modelo desenvuelto (`model.module`) para no lanzar colectivas.
-- **El terminal hace, la web mira.** El entrenamiento guarda datos en bruto; la web calcula
+- **El entrenamiento registra, la web analiza.** El entrenamiento guarda datos en bruto; la web calcula
   curvas, calibración, dinámica y proyecciones en CPU con `src/analysis/` (puro, sin torch).
 
 ## Configuración
@@ -257,6 +257,30 @@ Reglas de emisión:
   normalización y los grupos más bajos del ViT bajan de 1e-6 sin que haya ningún problema (visto
   en DermaMNIST, vit_tiny, época 5: `backbone.norm` ≈ 2e-7…2e-6). Por eso el límite inferior por
   defecto es 1e-7; se ajusta con `update_ratio_min`.
+
+## Veredicto de un run
+
+`src/analysis/verdict.py` (puro) resume un run en una frase y un estado para que la web abra cada
+pantalla con una conclusión. Los adaptadores de `src/web/verdict_adapters.py` convierten los eventos
+(`RunState`) o un `epoch_metrics_*.csv` en un `RunSnapshot`; `verdict(snapshot, now)` devuelve un
+`Verdict` con `state`, `tone` (`ok`/`info`/`warn`/`error`), `headline` (en inglés, como la web),
+`problems`, `best_epoch`, `best_metric` y `eta` (media de las últimas 3 épocas por las que faltan).
+
+| Estado | Cuándo |
+|---|---|
+| `FINISHED` | Hay `run_end` correcto: tiempo total, mejor valor de la métrica principal y época (y test si se conoce) |
+| `FAILED` | `run_end` con error o `interrupted`; el fallo de memoria de la GPU se explica en llano |
+| `STALLED` | Sin `run_end` y sin eventos desde hace más de 180 s |
+| `STARTING` | Empezó (hay `run_start`) y aún no ha terminado la primera época |
+| `RUNNING_PROBLEM` | En marcha y con una alerta **grave** en las últimas 2 épocas |
+| `RUNNING_IMPROVING` | En marcha y las últimas 3 épocas superan a todas las anteriores |
+| `RUNNING_PLATEAU` | En marcha sin mejora reciente: dice desde qué época |
+| `NO_DATA` | Todavía no hay nada que resumir |
+
+Alertas **graves**: `nan_loss`, `loss_divergence`, `overfitting` y `grad_explosion`. El resto
+(`update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`, `gpu_temp_high`,
+`throughput_drop`) son informativas: salen en `problems`, pero no cambian el estado. Las alertas
+repetidas del mismo tipo se agrupan en una sola frase.
 
 ## Directorio de inspección
 

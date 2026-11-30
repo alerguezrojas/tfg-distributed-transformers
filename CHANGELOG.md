@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
+  `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
+  entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa
+  a "la web no entrena en su proceso" (`AGENTS.md`) y el panel escucha solo en 127.0.0.1
+  (`.streamlit/config.toml`, con test). Cola `cluster/experiments/v100_web_completo.sh` con runs que
+  registran todas las opciones, para que cada sección de la web tenga datos.
 - Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
   Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
   (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
@@ -20,6 +26,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
   `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
   `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
+
+### Añadido
+
+- Veredicto de un run (`src/analysis/verdict.py`, puro, y adaptadores en `src/web/verdict_adapters.py`):
+  `verdict(RunSnapshot, now)` resume un run en un estado (`RUNNING_IMPROVING`, `RUNNING_PLATEAU`,
+  `RUNNING_PROBLEM`, `STALLED`, `FINISHED`, `FAILED`, `NO_DATA`), un tono para el color, una frase en
+  inglés, los problemas (alertas agrupadas por tipo), la mejor época y el ETA. Distingue alertas
+  graves de informativas (el ruido de `update_ratio_out_of_range` no convierte un run en problema).
+  Fase B del rediseño de la web; las páginas aún no lo usan. Incluye `compare_verdict`.
 
 ### Seguridad
 
