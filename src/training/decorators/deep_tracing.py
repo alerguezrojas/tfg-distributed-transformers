@@ -113,9 +113,10 @@ class DeepTracingDecorator(TracingDecorator):
         patience: int | None = None,
         features: set[str] | None = None,
         select_metric: str = "f1",
+        epoch_csv=None,
     ):
         super().__init__(trainer, logger=logger, patience=patience,
-                         select_metric=select_metric)
+                         epoch_csv=epoch_csv, select_metric=select_metric)
         self._features: frozenset[str] = (
             frozenset(features) if features is not None else ALL_INSPECT_FEATURES
         )
@@ -251,6 +252,7 @@ class DeepTracingDecorator(TracingDecorator):
             f"time={train_m['time']:.0f}s  ETA={eta_str(epoch_times, epoch, epochs)}  "
             f"GPU={self._gpu_str()}"
         )
+        self._write_epoch_csv(epoch, train_m, val_m, epoch_times)
 
     def _on_fit_end(self, best_f1: float):
         if self._needs_hooks():
