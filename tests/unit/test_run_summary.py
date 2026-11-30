@@ -196,3 +196,10 @@ def test_comparison_uses_the_test_value_when_the_run_has_one(tmp_path):
     assert comparison_line(runs[0], _summary(None), runs, sums) is None
     best = comparison_line(runs[1], sums[runs[1].timestamp], runs, sums)
     assert best == "Best test QWK among the 2 PANDA runs evaluated here (0.050 above the next)."
+
+
+def test_comparison_says_tied_when_the_gap_is_below_the_decimals_shown(tmp_path):
+    runs = [_run(tmp_path, "17102026_100000"), _run(tmp_path, "17102026_110000")]
+    sums = {runs[0].timestamp: _summary(0.8301), runs[1].timestamp: _summary(0.8302)}
+    line = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
+    assert line == "Tied for best validation QWK among the 2 PANDA runs here."

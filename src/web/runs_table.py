@@ -15,6 +15,7 @@ from src.web.ui import theme
 NO_VALUE = "-"
 _DATASET_TITLES = {"panda": "PANDA", "bigearthnet": "BigEarthNet"}
 _SECONDS_PER_MINUTE = 60
+_TIE = 0.0005                   # below this gap the three decimals shown are the same
 
 
 def dataset_title(dataset: str) -> str:
@@ -99,6 +100,8 @@ def comparison_line(run, summary: RunSummary, runs: Sequence,
     split = "test" if field == "test" else "validation"
     group = f"the {len(pool)} {dataset_title(run.dataset)} runs" + (
         " evaluated here" if field == "test" else " here")
+    if abs(mine - top_value) < _TIE:
+        return f"Tied for best {split} {summary.metric_name} among {group}."
     if mine >= top_value:
         return (f"Best {split} {summary.metric_name} among {group} "
                 f"({mine - top_value:.3f} above the next).")
