@@ -222,6 +222,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- Revisión previa a la versión (30/11/2026): la web cargaba torch al arrancar porque
+  `arch_figure.py` importaba `fmt_shape` de `src/models/arch_spec.py`; ahora vive en
+  `src/models/arch_format.py`, sin torch, y el test recorre todos los módulos de `src/web/`. La
+  energía de evaluación usa la fracción de potencia medida de cada GPU (0,65 en la V100) también en
+  la tabla del *Predictor*, en la comparación con el benchmark y en `TimeEstimator`
+  (`eval_power_fraction_for`). `arch_spec` ya no compara floats con `==` y el docstring del monitor
+  de arquitectura dice que el rango efectivo sincroniza la GPU en el batch armado.
 - La traza deep (`--trace deep` o `--inspect`) no escribía `epoch_metrics_<ts>.csv`, así que la
   web leía esos runs del log, sin QWK ni AUC de validación (Compare caía en el F1). Ahora la
   escribe igual que la traza simple (`_write_epoch_csv`, con test).
