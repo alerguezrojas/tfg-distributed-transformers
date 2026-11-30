@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: TERMINADO** — actualizado el 30/11/2026 a las 03:06 (hora de Canarias).
+**Diagnóstico: TERMINADO** — actualizado el 30/11/2026 a las 03:07 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -11,26 +11,23 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 ```
 ninguno
 ```
-## queue_1536_29112026.out
+## queue_diag_30112026.out
 ```
-=== convnext36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2) 29/11 11:42
-convnext36_1536_s42 tta1:   QWK (cuadrático)  : 0.8507
-convnext36_1536_s42 tta8:   QWK (cuadrático)  : 0.8536
-=== effb0_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2) 29/11 14:55
-effb0_36_1536_s42 tta1:   QWK (cuadrático)  : 0.8171
-effb0_36_1536_s42 tta8:   QWK (cuadrático)  : 0.8314
-=== swinv2_36_1536_s42 (configs/train_panda_36.yaml, semilla 42, --set data.image_size=1536 --set model.img_size=1536 --set training.batch_size=8 --set training.grad_accum_steps=2 --set training.grad_checkpointing=true) 29/11 16:43
-swinv2_36_1536_s42 tta1:   QWK (cuadrático)  : 0.8420
-swinv2_36_1536_s42 tta8:   QWK (cuadrático)  : 0.8489
-=== fin 29/11 22:34
+=== vitb_512_diag (vit_base_patch16_224.augreg2_in21k_ft_in1k) 29/11 22:35
+=== swint_512_diag (swin_tiny_patch4_window7_224) 30/11 00:01
+=== swinv2t_512_diag (swinv2_tiny_window8_256) 30/11 00:43
+=== convnextt_512_diag (convnext_tiny.fb_in22k) 30/11 01:28
+=== resnet50_512_diag (resnet50) 30/11 02:00
+=== effb0_512_diag (efficientnet_b0) 30/11 02:39
+=== fin 30/11 02:57
 ```
 ## Último entrenamiento
-`/home/bejeque/alu0101317038/tfg-distributed-transformers/logs/verode/panda/single/swinv2_tiny_window8_256/epoch_metrics_29112026_164316.csv` (modificado: 29/11 21:56)
+`epoch_metrics_30112026_023926.csv` (modificado: 30/11 02:56)
 ```
 época, s/época, QWK val
-13, 1207.45, 0.857468
-14, 1210.68, 0.85506
-15, 1209.34, 0.862433
+13, 55.04, 0.778902
+14, 54.91, 0.782068
+15, 54.63, 0.782909
 ```
 ## QWK de test por run (eval normal y TTA x8)
 ```
