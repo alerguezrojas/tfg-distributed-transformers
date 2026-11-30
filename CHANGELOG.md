@@ -4,6 +4,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- Página **Launch** de la web (fase E de `docs/web_producto.md`): GPU detectadas con su memoria y
+  procesos, formulario (config, modelo, estrategia, GPU, épocas, lote, precisión, semilla, registro
+  Basic/Full/Custom y opciones `--set` permitidas), estimación en vivo con el error típico del
+  predictor en esa GPU, comprobaciones previas, comando exacto copiable, lanzamiento con
+  confirmación y lista de jobs con estado, enlace al run, salida y parada. La lógica pura está en
+  `src/web/launch_form.py`; la web sigue sin importar torch y todo pasa por `JobSpec.validate()`.
+
 ### Cambiado
 
 - Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en

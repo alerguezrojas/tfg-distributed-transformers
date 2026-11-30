@@ -646,6 +646,32 @@ los grupos de ecosistema de las confusiones son solo de BigEarthNet.
   agrupa. La tabla pone la métrica justo después del nombre del run y añade columnas de semillas,
   hospitales, color y resolución; el radar usa las métricas que registraron los runs.
 
+### Lanzar desde la web
+
+La página **Launch** lanza un entrenamiento en la máquina donde corre la web (el panel escucha solo
+en 127.0.0.1; para usarlo desde otro equipo, un túnel SSH). Usa el mismo comando que la CLI y
+`src/jobs/`: el entrenamiento es un proceso aparte, así que cerrar el navegador no lo para. De
+arriba abajo:
+
+1. **Machine.** Las GPU que ve `nvidia-smi` (memoria usada y total, utilización, si hay procesos) y
+   el perfil de máquina activo. Sin GPU solo se ofrece la estimación y el comando para copiarlo.
+2. **What to train.** Config (las de `configs/` salvo `eval_*`, demo y test), modelo (uno frecuente o
+   cualquier nombre de timm), estrategia, GPU, épocas, lote, precisión y semilla. Las estrategias que
+   no caben en la máquina no aparecen y su motivo está en la ayuda del selector. Las GPU libres vienen
+   preseleccionadas. El **registro** es *Basic* (solo la traza simple), *Full* (monitor, capas, fn e
+   inspección, como el preset de `JobSpec`) o *Custom*. *Advanced options* admite las claves `--set`
+   que permite `JobSpec` y, si el dataset no tiene runs previos, el número de imágenes para la
+   estimación.
+3. **Estimate.** Tiempo por época y total, memoria pico por GPU frente a la libre, energía y el error
+   típico del predictor en esa GPU (calibrada, extrapolada o con el modelo solo de FLOPs). Se
+   recalcula al cambiar cualquier campo. Si no cabe, sugiere lote menor, AMP o *grad checkpointing*.
+4. **Checks.** Los de `preflight()` (formulario, config, dataset, GPU existentes y libres, choque con
+   otros jobs) más la memoria. Con uno en rojo el botón queda deshabilitado.
+5. **Command.** El comando exacto, con `CUDA_VISIBLE_DEVICES` delante. **Launch** pide confirmación
+   y no lanza dos veces el mismo comando en pocos segundos.
+6. **Jobs launched from this machine.** Estado, GPU, comando, enlace al run cuando aparece su
+   manifiesto, últimas líneas de `output.log` y **Stop** (con confirmación). Se refresca cada 5 s.
+
 ### Seguir un entrenamiento en directo (Live)
 
 Mientras un run entrena, el proceso principal añade eventos a

@@ -603,6 +603,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Web: rediseño profesional (tema nativo, paleta y estados coherentes, textos sobrios).
 - [x] Web, fase B del rediseño: módulo puro del veredicto de un run (`src/analysis/verdict.py`).
       Pendiente: usarlo en las páginas (fase siguiente).
+- [x] Web, fase E: página *Launch* (máquina, formulario, estimación, comprobaciones, comando,
+      lanzar y seguir los jobs). Pendiente: probar un entrenamiento corto lanzado, seguido y parado
+      desde el navegador en una GPU libre.
 - [x] Limpieza de la deuda de las trazas (docstrings, `LayerHooksDecorator`, *batch hooks* con
       `batch-table`, dependencias).
 - [x] Muestreo de sistema (evento `system`: GPU por NVML, CPU y RAM) y rendimiento por batch
