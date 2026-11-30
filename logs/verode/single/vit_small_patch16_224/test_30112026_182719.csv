@@ -1,0 +1,22 @@
+class_idx,class_name,f1,precision,recall
+0,Urban fabric,0.6382,0.5335,0.794
+1,Industrial or commercial units,0.4205,0.3701,0.4866
+2,Arable land,0.7997,0.7352,0.8768
+3,Permanent crops,0.4038,0.3107,0.5765
+4,Pastures,0.6477,0.5495,0.7888
+5,Complex cultivation patterns,0.5759,0.4543,0.7863
+6,Land principally occupied by agriculture,0.0,0.0,0.0
+7,Agro-forestry areas,0.7054,0.5932,0.8699
+8,Broad-leaved forest,0.6688,0.5597,0.8308
+9,Coniferous forest,0.7533,0.6668,0.8656
+10,Mixed forest,0.7369,0.6311,0.8853
+11,Natural grassland and sparsely vegetated areas,0.3554,0.3085,0.4193
+12,"Moors, heathland and sclerophyllous vegetation",0.4312,0.3618,0.5337
+13,"Transitional woodland, shrub",0.6606,0.5527,0.8208
+14,"Beaches, dunes, sands",0.0,0.0,0.0
+15,Inland wetlands,0.3494,0.3779,0.3249
+16,Coastal wetlands,0.0,0.0,0.0
+17,Inland waters,0.68,0.7231,0.6418
+18,Marine waters,0.9142,0.8956,0.9336
+
+# aggregate,loss=0.198578,f1_t05=0.4777,f1_opt=0.5127,threshold=0.20,threshold_source=checkpoint,accuracy=0.9172,precision=0.5997,recall=0.4235,auc=0.8715

@@ -1,0 +1,36 @@
+epoch,class_name,class_idx,f1,precision,recall
+1,actinic keratoses and intraepithelial carcinoma,0,0.047619,0.111111,0.030303
+1,basal cell carcinoma,1,0.061538,0.153846,0.038462
+1,benign keratosis-like lesions,2,0.254545,0.381818,0.190909
+1,dermatofibroma,3,0.0,0.0,0.0
+1,melanoma,4,0.182796,0.226667,0.153153
+1,melanocytic nevi,5,0.820276,0.73467,0.928465
+1,vascular lesions,6,0.0,0.0,0.0
+2,actinic keratoses and intraepithelial carcinoma,0,0.428571,0.521739,0.363636
+2,basal cell carcinoma,1,0.436364,0.413793,0.461538
+2,benign keratosis-like lesions,2,0.483871,0.592105,0.409091
+2,dermatofibroma,3,0.0,0.0,0.0
+2,melanoma,4,0.497817,0.483051,0.513514
+2,melanocytic nevi,5,0.893678,0.862691,0.926975
+2,vascular lesions,6,0.571429,0.857143,0.428571
+3,actinic keratoses and intraepithelial carcinoma,0,0.28,0.411765,0.212121
+3,basal cell carcinoma,1,0.504065,0.43662,0.596154
+3,benign keratosis-like lesions,2,0.5,0.621622,0.418182
+3,dermatofibroma,3,0.153846,1.0,0.083333
+3,melanoma,4,0.457831,0.690909,0.342342
+3,melanocytic nevi,5,0.891034,0.829268,0.962742
+3,vascular lesions,6,0.6,1.0,0.428571
+4,actinic keratoses and intraepithelial carcinoma,0,0.349206,0.366667,0.333333
+4,basal cell carcinoma,1,0.487805,0.422535,0.576923
+4,benign keratosis-like lesions,2,0.43787,0.627119,0.336364
+4,dermatofibroma,3,0.153846,1.0,0.083333
+4,melanoma,4,0.510288,0.469697,0.558559
+4,melanocytic nevi,5,0.892935,0.873219,0.913562
+4,vascular lesions,6,0.636364,0.875,0.5
+5,actinic keratoses and intraepithelial carcinoma,0,0.413793,0.48,0.363636
+5,basal cell carcinoma,1,0.526316,0.483871,0.576923
+5,benign keratosis-like lesions,2,0.522613,0.58427,0.472727
+5,dermatofibroma,3,0.4,1.0,0.25
+5,melanoma,4,0.52356,0.625,0.45045
+5,melanocytic nevi,5,0.903915,0.865123,0.946349
+5,vascular lesions,6,0.666667,0.8,0.571429

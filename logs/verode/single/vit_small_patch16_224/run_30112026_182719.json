@@ -1,0 +1,78 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "30112026_182719",
+  "dataset": "bigearthnet",
+  "task": "multilabel",
+  "classes": [
+    "Urban fabric",
+    "Industrial or commercial units",
+    "Arable land",
+    "Permanent crops",
+    "Pastures",
+    "Complex cultivation patterns",
+    "Land principally occupied by agriculture",
+    "Agro-forestry areas",
+    "Broad-leaved forest",
+    "Coniferous forest",
+    "Mixed forest",
+    "Natural grassland and sparsely vegetated areas",
+    "Moors, heathland and sclerophyllous vegetation",
+    "Transitional woodland, shrub",
+    "Beaches, dunes, sands",
+    "Inland wetlands",
+    "Coastal wetlands",
+    "Inland waters",
+    "Marine waters"
+  ],
+  "model": "vit_small_patch16_224",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "f1",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "metadata": "<data_root:bigearthnet.metadata>/metadata_demo.parquet",
+      "num_workers": 24,
+      "root": "<data_root:bigearthnet>"
+    },
+    "model": {
+      "name": "vit_small_patch16_224",
+      "pretrained": true,
+      "num_classes": 19
+    },
+    "training": {
+      "epochs": 8,
+      "batch_size": 32,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 10,
+      "log_batch_every": 50,
+      "seed": 42,
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "~/paravit_runs/web/ben_vits_web/ckpt"
+    },
+    "output": {
+      "env": "verode"
+    }
+  },
+  "env": {
+    "host": "verode",
+    "python": "3.12.13",
+    "torch": "2.7.1+cu118",
+    "timm": "1.0.26",
+    "git_commit": "19664ce",
+    "devices": [
+      "Tesla V100-PCIE-32GB"
+    ]
+  },
+  "epochs": 8,
+  "command": "train_single_gpu.py --config configs/train.yaml --model vit_small_patch16_224 --epochs 8 --seed 42 --set data.metadata=metadata_demo.parquet --set training.warmup_epochs=1 --set data.num_workers=24 --set checkpoint.dir=~/paravit_runs/web/ben_vits_web/ckpt --trace deep --monitor --precision amp --layers confusion batch-monitor hooks --fn energy timing --inspect model-summary grad-monitor batch-table anomalies"
+}

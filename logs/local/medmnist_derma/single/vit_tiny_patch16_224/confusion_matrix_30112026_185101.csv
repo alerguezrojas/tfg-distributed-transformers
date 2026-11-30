@@ -1,0 +1,246 @@
+epoch,true_class,pred_class,value
+1,actinic keratoses and intraepithelial carcinoma,actinic keratoses and intraepithelial carcinoma,0.030303
+1,actinic keratoses and intraepithelial carcinoma,basal cell carcinoma,0.030303
+1,actinic keratoses and intraepithelial carcinoma,benign keratosis-like lesions,0.181818
+1,actinic keratoses and intraepithelial carcinoma,dermatofibroma,0.0
+1,actinic keratoses and intraepithelial carcinoma,melanoma,0.121212
+1,actinic keratoses and intraepithelial carcinoma,melanocytic nevi,0.636364
+1,actinic keratoses and intraepithelial carcinoma,vascular lesions,0.0
+1,basal cell carcinoma,actinic keratoses and intraepithelial carcinoma,0.0
+1,basal cell carcinoma,basal cell carcinoma,0.038462
+1,basal cell carcinoma,benign keratosis-like lesions,0.115385
+1,basal cell carcinoma,dermatofibroma,0.0
+1,basal cell carcinoma,melanoma,0.076923
+1,basal cell carcinoma,melanocytic nevi,0.769231
+1,basal cell carcinoma,vascular lesions,0.0
+1,benign keratosis-like lesions,actinic keratoses and intraepithelial carcinoma,0.018182
+1,benign keratosis-like lesions,basal cell carcinoma,0.045455
+1,benign keratosis-like lesions,benign keratosis-like lesions,0.190909
+1,benign keratosis-like lesions,dermatofibroma,0.0
+1,benign keratosis-like lesions,melanoma,0.2
+1,benign keratosis-like lesions,melanocytic nevi,0.545455
+1,benign keratosis-like lesions,vascular lesions,0.0
+1,dermatofibroma,actinic keratoses and intraepithelial carcinoma,0.0
+1,dermatofibroma,basal cell carcinoma,0.0
+1,dermatofibroma,benign keratosis-like lesions,0.0
+1,dermatofibroma,dermatofibroma,0.0
+1,dermatofibroma,melanoma,0.0
+1,dermatofibroma,melanocytic nevi,1.0
+1,dermatofibroma,vascular lesions,0.0
+1,melanoma,actinic keratoses and intraepithelial carcinoma,0.009009
+1,melanoma,basal cell carcinoma,0.036036
+1,melanoma,benign keratosis-like lesions,0.072072
+1,melanoma,dermatofibroma,0.0
+1,melanoma,melanoma,0.153153
+1,melanoma,melanocytic nevi,0.720721
+1,melanoma,vascular lesions,0.009009
+1,melanocytic nevi,actinic keratoses and intraepithelial carcinoma,0.007452
+1,melanocytic nevi,basal cell carcinoma,0.00149
+1,melanocytic nevi,benign keratosis-like lesions,0.020864
+1,melanocytic nevi,dermatofibroma,0.0
+1,melanocytic nevi,melanoma,0.038748
+1,melanocytic nevi,melanocytic nevi,0.928465
+1,melanocytic nevi,vascular lesions,0.002981
+1,vascular lesions,actinic keratoses and intraepithelial carcinoma,0.0
+1,vascular lesions,basal cell carcinoma,0.0
+1,vascular lesions,benign keratosis-like lesions,0.0
+1,vascular lesions,dermatofibroma,0.0
+1,vascular lesions,melanoma,0.142857
+1,vascular lesions,melanocytic nevi,0.857143
+1,vascular lesions,vascular lesions,0.0
+2,actinic keratoses and intraepithelial carcinoma,actinic keratoses and intraepithelial carcinoma,0.363636
+2,actinic keratoses and intraepithelial carcinoma,basal cell carcinoma,0.181818
+2,actinic keratoses and intraepithelial carcinoma,benign keratosis-like lesions,0.181818
+2,actinic keratoses and intraepithelial carcinoma,dermatofibroma,0.0
+2,actinic keratoses and intraepithelial carcinoma,melanoma,0.121212
+2,actinic keratoses and intraepithelial carcinoma,melanocytic nevi,0.151515
+2,actinic keratoses and intraepithelial carcinoma,vascular lesions,0.0
+2,basal cell carcinoma,actinic keratoses and intraepithelial carcinoma,0.038462
+2,basal cell carcinoma,basal cell carcinoma,0.461538
+2,basal cell carcinoma,benign keratosis-like lesions,0.153846
+2,basal cell carcinoma,dermatofibroma,0.0
+2,basal cell carcinoma,melanoma,0.134615
+2,basal cell carcinoma,melanocytic nevi,0.211538
+2,basal cell carcinoma,vascular lesions,0.0
+2,benign keratosis-like lesions,actinic keratoses and intraepithelial carcinoma,0.045455
+2,benign keratosis-like lesions,basal cell carcinoma,0.118182
+2,benign keratosis-like lesions,benign keratosis-like lesions,0.409091
+2,benign keratosis-like lesions,dermatofibroma,0.0
+2,benign keratosis-like lesions,melanoma,0.181818
+2,benign keratosis-like lesions,melanocytic nevi,0.245455
+2,benign keratosis-like lesions,vascular lesions,0.0
+2,dermatofibroma,actinic keratoses and intraepithelial carcinoma,0.166667
+2,dermatofibroma,basal cell carcinoma,0.5
+2,dermatofibroma,benign keratosis-like lesions,0.0
+2,dermatofibroma,dermatofibroma,0.0
+2,dermatofibroma,melanoma,0.0
+2,dermatofibroma,melanocytic nevi,0.333333
+2,dermatofibroma,vascular lesions,0.0
+2,melanoma,actinic keratoses and intraepithelial carcinoma,0.009009
+2,melanoma,basal cell carcinoma,0.027027
+2,melanoma,benign keratosis-like lesions,0.027027
+2,melanoma,dermatofibroma,0.0
+2,melanoma,melanoma,0.513514
+2,melanoma,melanocytic nevi,0.423423
+2,melanoma,vascular lesions,0.0
+2,melanocytic nevi,actinic keratoses and intraepithelial carcinoma,0.00149
+2,melanocytic nevi,basal cell carcinoma,0.007452
+2,melanocytic nevi,benign keratosis-like lesions,0.020864
+2,melanocytic nevi,dermatofibroma,0.0
+2,melanocytic nevi,melanoma,0.041729
+2,melanocytic nevi,melanocytic nevi,0.926975
+2,melanocytic nevi,vascular lesions,0.00149
+2,vascular lesions,actinic keratoses and intraepithelial carcinoma,0.0
+2,vascular lesions,basal cell carcinoma,0.071429
+2,vascular lesions,benign keratosis-like lesions,0.0
+2,vascular lesions,dermatofibroma,0.0
+2,vascular lesions,melanoma,0.142857
+2,vascular lesions,melanocytic nevi,0.357143
+2,vascular lesions,vascular lesions,0.428571
+3,actinic keratoses and intraepithelial carcinoma,actinic keratoses and intraepithelial carcinoma,0.212121
+3,actinic keratoses and intraepithelial carcinoma,basal cell carcinoma,0.272727
+3,actinic keratoses and intraepithelial carcinoma,benign keratosis-like lesions,0.121212
+3,actinic keratoses and intraepithelial carcinoma,dermatofibroma,0.0
+3,actinic keratoses and intraepithelial carcinoma,melanoma,0.060606
+3,actinic keratoses and intraepithelial carcinoma,melanocytic nevi,0.333333
+3,actinic keratoses and intraepithelial carcinoma,vascular lesions,0.0
+3,basal cell carcinoma,actinic keratoses and intraepithelial carcinoma,0.076923
+3,basal cell carcinoma,basal cell carcinoma,0.596154
+3,basal cell carcinoma,benign keratosis-like lesions,0.115385
+3,basal cell carcinoma,dermatofibroma,0.0
+3,basal cell carcinoma,melanoma,0.0
+3,basal cell carcinoma,melanocytic nevi,0.211538
+3,basal cell carcinoma,vascular lesions,0.0
+3,benign keratosis-like lesions,actinic keratoses and intraepithelial carcinoma,0.036364
+3,benign keratosis-like lesions,basal cell carcinoma,0.127273
+3,benign keratosis-like lesions,benign keratosis-like lesions,0.418182
+3,benign keratosis-like lesions,dermatofibroma,0.0
+3,benign keratosis-like lesions,melanoma,0.072727
+3,benign keratosis-like lesions,melanocytic nevi,0.345455
+3,benign keratosis-like lesions,vascular lesions,0.0
+3,dermatofibroma,actinic keratoses and intraepithelial carcinoma,0.083333
+3,dermatofibroma,basal cell carcinoma,0.416667
+3,dermatofibroma,benign keratosis-like lesions,0.0
+3,dermatofibroma,dermatofibroma,0.083333
+3,dermatofibroma,melanoma,0.0
+3,dermatofibroma,melanocytic nevi,0.416667
+3,dermatofibroma,vascular lesions,0.0
+3,melanoma,actinic keratoses and intraepithelial carcinoma,0.0
+3,melanoma,basal cell carcinoma,0.027027
+3,melanoma,benign keratosis-like lesions,0.063063
+3,melanoma,dermatofibroma,0.0
+3,melanoma,melanoma,0.342342
+3,melanoma,melanocytic nevi,0.567568
+3,melanoma,vascular lesions,0.0
+3,melanocytic nevi,actinic keratoses and intraepithelial carcinoma,0.00149
+3,melanocytic nevi,basal cell carcinoma,0.010432
+3,melanocytic nevi,benign keratosis-like lesions,0.016393
+3,melanocytic nevi,dermatofibroma,0.0
+3,melanocytic nevi,melanoma,0.008942
+3,melanocytic nevi,melanocytic nevi,0.962742
+3,melanocytic nevi,vascular lesions,0.0
+3,vascular lesions,actinic keratoses and intraepithelial carcinoma,0.0
+3,vascular lesions,basal cell carcinoma,0.142857
+3,vascular lesions,benign keratosis-like lesions,0.0
+3,vascular lesions,dermatofibroma,0.0
+3,vascular lesions,melanoma,0.071429
+3,vascular lesions,melanocytic nevi,0.357143
+3,vascular lesions,vascular lesions,0.428571
+4,actinic keratoses and intraepithelial carcinoma,actinic keratoses and intraepithelial carcinoma,0.333333
+4,actinic keratoses and intraepithelial carcinoma,basal cell carcinoma,0.333333
+4,actinic keratoses and intraepithelial carcinoma,benign keratosis-like lesions,0.090909
+4,actinic keratoses and intraepithelial carcinoma,dermatofibroma,0.0
+4,actinic keratoses and intraepithelial carcinoma,melanoma,0.090909
+4,actinic keratoses and intraepithelial carcinoma,melanocytic nevi,0.151515
+4,actinic keratoses and intraepithelial carcinoma,vascular lesions,0.0
+4,basal cell carcinoma,actinic keratoses and intraepithelial carcinoma,0.096154
+4,basal cell carcinoma,basal cell carcinoma,0.576923
+4,basal cell carcinoma,benign keratosis-like lesions,0.096154
+4,basal cell carcinoma,dermatofibroma,0.0
+4,basal cell carcinoma,melanoma,0.076923
+4,basal cell carcinoma,melanocytic nevi,0.153846
+4,basal cell carcinoma,vascular lesions,0.0
+4,benign keratosis-like lesions,actinic keratoses and intraepithelial carcinoma,0.072727
+4,benign keratosis-like lesions,basal cell carcinoma,0.118182
+4,benign keratosis-like lesions,benign keratosis-like lesions,0.336364
+4,benign keratosis-like lesions,dermatofibroma,0.0
+4,benign keratosis-like lesions,melanoma,0.236364
+4,benign keratosis-like lesions,melanocytic nevi,0.236364
+4,benign keratosis-like lesions,vascular lesions,0.0
+4,dermatofibroma,actinic keratoses and intraepithelial carcinoma,0.25
+4,dermatofibroma,basal cell carcinoma,0.333333
+4,dermatofibroma,benign keratosis-like lesions,0.0
+4,dermatofibroma,dermatofibroma,0.083333
+4,dermatofibroma,melanoma,0.0
+4,dermatofibroma,melanocytic nevi,0.333333
+4,dermatofibroma,vascular lesions,0.0
+4,melanoma,actinic keratoses and intraepithelial carcinoma,0.009009
+4,melanoma,basal cell carcinoma,0.027027
+4,melanoma,benign keratosis-like lesions,0.018018
+4,melanoma,dermatofibroma,0.0
+4,melanoma,melanoma,0.558559
+4,melanoma,melanocytic nevi,0.387387
+4,melanoma,vascular lesions,0.0
+4,melanocytic nevi,actinic keratoses and intraepithelial carcinoma,0.002981
+4,melanocytic nevi,basal cell carcinoma,0.010432
+4,melanocytic nevi,benign keratosis-like lesions,0.017884
+4,melanocytic nevi,dermatofibroma,0.0
+4,melanocytic nevi,melanoma,0.053651
+4,melanocytic nevi,melanocytic nevi,0.913562
+4,melanocytic nevi,vascular lesions,0.00149
+4,vascular lesions,actinic keratoses and intraepithelial carcinoma,0.0
+4,vascular lesions,basal cell carcinoma,0.214286
+4,vascular lesions,benign keratosis-like lesions,0.0
+4,vascular lesions,dermatofibroma,0.0
+4,vascular lesions,melanoma,0.071429
+4,vascular lesions,melanocytic nevi,0.214286
+4,vascular lesions,vascular lesions,0.5
+5,actinic keratoses and intraepithelial carcinoma,actinic keratoses and intraepithelial carcinoma,0.363636
+5,actinic keratoses and intraepithelial carcinoma,basal cell carcinoma,0.242424
+5,actinic keratoses and intraepithelial carcinoma,benign keratosis-like lesions,0.151515
+5,actinic keratoses and intraepithelial carcinoma,dermatofibroma,0.0
+5,actinic keratoses and intraepithelial carcinoma,melanoma,0.060606
+5,actinic keratoses and intraepithelial carcinoma,melanocytic nevi,0.181818
+5,actinic keratoses and intraepithelial carcinoma,vascular lesions,0.0
+5,basal cell carcinoma,actinic keratoses and intraepithelial carcinoma,0.076923
+5,basal cell carcinoma,basal cell carcinoma,0.576923
+5,basal cell carcinoma,benign keratosis-like lesions,0.153846
+5,basal cell carcinoma,dermatofibroma,0.0
+5,basal cell carcinoma,melanoma,0.0
+5,basal cell carcinoma,melanocytic nevi,0.192308
+5,basal cell carcinoma,vascular lesions,0.0
+5,benign keratosis-like lesions,actinic keratoses and intraepithelial carcinoma,0.054545
+5,benign keratosis-like lesions,basal cell carcinoma,0.109091
+5,benign keratosis-like lesions,benign keratosis-like lesions,0.472727
+5,benign keratosis-like lesions,dermatofibroma,0.0
+5,benign keratosis-like lesions,melanoma,0.109091
+5,benign keratosis-like lesions,melanocytic nevi,0.254545
+5,benign keratosis-like lesions,vascular lesions,0.0
+5,dermatofibroma,actinic keratoses and intraepithelial carcinoma,0.083333
+5,dermatofibroma,basal cell carcinoma,0.416667
+5,dermatofibroma,benign keratosis-like lesions,0.0
+5,dermatofibroma,dermatofibroma,0.25
+5,dermatofibroma,melanoma,0.0
+5,dermatofibroma,melanocytic nevi,0.25
+5,dermatofibroma,vascular lesions,0.0
+5,melanoma,actinic keratoses and intraepithelial carcinoma,0.018018
+5,melanoma,basal cell carcinoma,0.009009
+5,melanoma,benign keratosis-like lesions,0.072072
+5,melanoma,dermatofibroma,0.0
+5,melanoma,melanoma,0.45045
+5,melanoma,melanocytic nevi,0.441441
+5,melanoma,vascular lesions,0.009009
+5,melanocytic nevi,actinic keratoses and intraepithelial carcinoma,0.0
+5,melanocytic nevi,basal cell carcinoma,0.005961
+5,melanocytic nevi,benign keratosis-like lesions,0.023845
+5,melanocytic nevi,dermatofibroma,0.0
+5,melanocytic nevi,melanoma,0.022355
+5,melanocytic nevi,melanocytic nevi,0.946349
+5,melanocytic nevi,vascular lesions,0.00149
+5,vascular lesions,actinic keratoses and intraepithelial carcinoma,0.0
+5,vascular lesions,basal cell carcinoma,0.142857
+5,vascular lesions,benign keratosis-like lesions,0.0
+5,vascular lesions,dermatofibroma,0.0
+5,vascular lesions,melanoma,0.071429
+5,vascular lesions,melanocytic nevi,0.214286
+5,vascular lesions,vascular lesions,0.571429

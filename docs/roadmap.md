@@ -113,23 +113,31 @@ QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/singl
 `events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
 `~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
 
-**La web como producto (desde el 30/11/2026, en curso; [`web_producto.md`](web_producto.md)).** El
-autor la ve más profesional pero difícil de interpretar ("vomita datos") y quiere poder lanzar
-entrenamientos desde ella y seguirlos en directo, sin quitar la CLI. Investigación en
-`research/frontend_stack.md`: se sigue en Streamlit y el problema se ataca por la estructura
-(páginas por pregunta, veredicto de una frase al abrir cada run, detalle a demanda). El invariante
-"el terminal hace, la web mira" pasa a "la web no entrena en su proceso": lanza el mismo comando que
-la CLI con `src/jobs/` y escucha solo en 127.0.0.1. Fases A (lanzador `src/jobs/` y
-`paravit jobs`) y B (veredicto `src/analysis/verdict.py`) en marcha en paralelo; después C-F
-(navegación y página Runs, página Run unificada, página Lanzar, Comparar y Predictor).
+**La web como producto (30/11/2026, hecha; [`web_producto.md`](web_producto.md)).** El autor la
+veía más profesional pero difícil de interpretar ("vomita datos") y pidió lanzar entrenamientos
+desde ella sin quitar la CLI. Investigación en `research/frontend_stack.md`: se sigue en Streamlit y
+se ataca la estructura. Hecho en un día, por fases y con agentes en paralelo (PRs #311-#321):
+lanzador `src/jobs/` con `paravit train --detach` y `paravit jobs` (dos revisiones independientes:
+PID reutilizado y asociación job-run corregidos); veredicto de una frase por run
+(`src/analysis/verdict.py`); navegación nativa con seis páginas por pregunta (Runs, Run, Launch,
+Compare, Predictor, Dataset; Live, Inspector y Run results se funden en Run); Launch con hardware,
+estimación, comprobaciones y lanzamiento; Compare y Predictor abren con su conclusión; matriz de
+confusión con lectura para tareas de una etiqueta. El invariante pasa a "la web no entrena en su
+proceso" y el servidor escucha solo en 127.0.0.1. **Probado de extremo a extremo**: un MedMNIST
+lanzado desde el navegador (estimado 5 min, real 4) se siguió en Runs y Run hasta el final. Al
+usarla salieron y se corrigieron: test de `eval` sin carpeta con checkpoints fuera de
+`checkpoints/`, energía y `epoch_metrics` ausentes con la traza deep, y avisos de gradiente
+recortado tomados por problemas.
 
-**Runs con todas las opciones para la web (30/11/2026, en marcha).** Para que ninguna sección salga
-vacía (inventario: test en PANDA, confusiones y per-class en PANDA, rendimiento por lote, todo el
-Inspector de BigEarthNet y MedMNIST): cola `cluster/experiments/v100_web_completo.sh` en VERODE
-(job 13313: Swin-T y ViT-S en PANDA, ViT-S en BigEarthNet demo con traza deep, benchmark con
-estudio de convergencia; estado en `verode-estado`) y MedMNIST derma, breast y chest en la GPU local.
+**Runs con todas las opciones para la web (30/11/2026, terminados).** VERODE (cola
+`cluster/experiments/v100_web_completo.sh`): Swin-T y ViT-S en PANDA (QWK de test 0,833 y 0,812;
+diferencia no significativa), ViT-S en BigEarthNet demo (F1 de test 0,478 sobre el test completo:
+modelo de 8 épocas con 6.500 imágenes, solo para llenar la web) y benchmark con estudio de
+convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 0,772) y el run
+lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
+commitean). VERODE queda sin trabajos.
 
-**Siguiente:** fases A-F de la web; validación externa de las semillas 43 y 44; modelo de tres
+**Siguiente:** revisión visual de la web por el autor y versión 1.6.0; validación externa de las semillas 43 y 44; modelo de tres
 términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
 Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
 dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
