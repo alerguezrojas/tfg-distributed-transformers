@@ -30,7 +30,7 @@ _FILTER_LABELS = {"dataset": _DATASET, "env": "Environment", "model": "Model",
 _SEARCH_KEY = "run_search"
 _SMALL, _MEDIUM, _LARGE = "small", "medium", "large"
 _COLUMN_WIDTHS = {"Run": _LARGE, _DATASET: _MEDIUM, "Env": _SMALL, "Status": _MEDIUM,
-                  "Summary": _LARGE, "Metric": _SMALL, "Best val": _SMALL, "Test": _SMALL,
+                  "Summary": _MEDIUM, "Metric": _SMALL, "Best val": _SMALL, "Test": _SMALL,
                   "Duration": _SMALL}
 _TABLE_HEIGHT = 440
 _ROW_HEIGHT = 35
