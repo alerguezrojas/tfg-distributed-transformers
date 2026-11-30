@@ -243,6 +243,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   gradiente (`training.grad_clip`; el ViT-B de PANDA mostraba "Gradient explosion (101
   times)" como primer problema), y "improving over the last 3 epochs" solo se dice si hay
   épocas anteriores con las que comparar.
+- `eval --output` y `--save-predictions` sin ruta dejaban el fichero en la raíz de `logs/`
+  cuando el checkpoint estaba fuera de `checkpoints/` (entrenado con `--set checkpoint.dir=...`),
+  y la web no lo asociaba al run. Ahora se busca la carpeta del run por su sello
+  (`find_run_dir` en `src/analysis/io.py`, con tests).
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 
