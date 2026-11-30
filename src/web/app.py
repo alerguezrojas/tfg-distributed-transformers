@@ -29,6 +29,7 @@ from src.web.tabs import (
     dataset,
     live,
     inspector,
+    launch,
 )
 
 # ── Page configuration ──────────────────────────────────────────────────────────
@@ -56,9 +57,9 @@ runs = _get_runs()
 # at most ONE row of tabs inside, never 3 levels. "Live" follows a training in progress from its
 # events_*.jsonl stream (it refreshes only its own fragment; every other page is a snapshot of
 # logs/ taken when it renders). The keys are the values of ``?tab=``: do not rename them.
-_NAV_KEYS = ["overview", "live", "inspector", "run", "compare", "benchmark", "data"]
-_NAV_LABELS = ["Overview", "Live", "Inspector", "Run results", "Compare", "Cost model", "Dataset"]
-_NAV_ICONS = ["house", "broadcast", "search", "graph-up", "bar-chart-line", "speedometer2", "database"]
+_NAV_KEYS = ["overview", "live", "inspector", "run", "compare", "benchmark", "data", "launch"]
+_NAV_LABELS = ["Overview", "Live", "Inspector", "Run results", "Compare", "Cost model", "Dataset", "Launch"]
+_NAV_ICONS = ["house", "broadcast", "search", "graph-up", "bar-chart-line", "speedometer2", "database", "rocket"]
 _PAGES = {
     "overview": home.render,
     "live": live.render,
@@ -67,6 +68,7 @@ _PAGES = {
     "compare": comparison.render,
     "benchmark": benchmark.render,
     "data": dataset.render,
+    "launch": launch.render,
 }
 
 # Direct links: ?run=<id>&tab=<page> opens that run and page. Read once per session (the
