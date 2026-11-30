@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 30/11/2026 a las 01:06 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 30/11/2026 a las 01:26 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13312 v100diag RUNNING 2:30:58 verode21
+13312 v100diag RUNNING 2:51:03 verode21
 ```
 ## queue_1536_29112026.out
 ```
