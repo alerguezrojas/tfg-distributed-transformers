@@ -238,6 +238,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
+  entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide
+  también ese bucle, con el mismo nombre `Trainer.train_epoch` que lee la web (con test).
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
 
