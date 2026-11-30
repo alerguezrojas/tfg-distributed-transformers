@@ -180,13 +180,13 @@ def test_navigation_is_native_and_single_level(app_source):
 
 def test_run_page_tabs_and_views(tabs_source):
     """The Run page has one row of tabs and, inside each, one segmented control of views (English
-    names); the Predictor keeps its three tabs."""
+    names); the Predictor has one segmented control of five views."""
     for t in ('"Progress"', '"Errors"', '"Inside the model"', '"Details"', '"Curves"', '"Pace"',
               '"System"', '"Confusion"', '"Per class"', '"ROC and PR"', '"Calibration"',
               '"Clinical"', '"Subgroups"', '"Misclassified"', '"Samples"', '"Architecture"',
               '"Layers"', '"Grad-CAM"', '"Embeddings"', '"Dynamics"', '"Settings"',
               '"Test set"', '"Alerts"', '"Log"',
-              '"Estimate"', '"Benchmark"', '"Compare with runs"'):
+              '"Formulas"', '"Quality"', '"Scaling and cost"', '"Benchmark"', '"Against real runs"'):
         assert t in tabs_source, f"missing view {t}"
     # Compare is ONE unified section (multiselect, summary, speedup vs baseline, energy, overlays).
     for sec in ("Speedup", "Baseline run", "Energy", "Metrics at the best epoch"):

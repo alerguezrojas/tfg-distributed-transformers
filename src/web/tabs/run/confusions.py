@@ -5,6 +5,8 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.web.confusion_reading import is_single_label, matrix_in_order
+from src.web.tabs.run import confusion_matrix
 from src.web.confusion_matrix_parser import (get_matrix_for_epoch,
                                              parse_confusion_matrix_csv, top_confusions,
                                              top_confusions_by_lift)
@@ -48,6 +50,9 @@ def _confusions_tab(ctx: DashboardContext) -> None:
 def _confusions_view(run) -> None:
     """Which classes the model conflates / predicts together.
 
+    Single-label task (multiclass, ordinal, binary): the confusion matrix with its reading
+    (``confusion_matrix.py``).
+
     Multi-label task → there is no classic confusion matrix (no single predicted
     class). We read the stored co-activation matrix and show only the off-diagonal:
     when a class is truly present, which OTHER labels the model also predicts.
@@ -63,12 +68,15 @@ def _confusions_view(run) -> None:
     ep = st.selectbox("Epoch", epochs_cm, index=len(epochs_cm) - 1,
                       format_func=lambda e: f"Epoch {e}", key="cm_epoch_sel")
 
-    if run.dataset == "bigearthnet":
-        st.caption("Multi-label task: shows co-activation, the other labels the model predicts "
-                   "when a class is present.")
-    else:
-        st.caption("Row-normalised confusion: for each true class, the share of its validation "
-                   "samples assigned to every class. The diagonal is the class recall.")
+    meta = getattr(run, "meta", None)
+    names = order_classes(run, sorted(cm_df["true_class"].unique()))
+    matrix = matrix_in_order(cm_df, ep, names)
+    if is_single_label(meta.task if meta else None, matrix):
+        confusion_matrix.render(run, names, matrix, ep, bool(meta and meta.ordinal))
+        return
+
+    st.caption("Multi-label task: shows co-activation, the other labels the model predicts "
+               "when a class is present.")
 
     # ── Top label confusions (the off-diagonal of the co-activation matrix) ───────
     st.markdown("#### Top label confusions")

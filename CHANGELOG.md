@@ -12,6 +12,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   predictor en esa GPU, comprobaciones previas, comando exacto copiable, lanzamiento con
   confirmación y lista de jobs con estado, enlace al run, salida y parada. La lógica pura está en
   `src/web/launch_form.py`; la web sigue sin importar torch y todo pasa por `JobSpec.validate()`.
+- Web, fase F del diseño de `docs/web_producto.md`: **Compare** abre con una frase (quién es
+  mejor en la métrica principal, en test si todos tienen `eval` y si no en validación, por cuánto,
+  si la diferencia es real con el *bootstrap* emparejado de `src/analysis/compare.py` y
+  `compare_verdict` cuando hay `test_preds_*.npz`, y el coste en energía y tiempo) y una tabla de
+  valores finales con el mejor de cada columna resaltado y sin las columnas de ajustes idénticas.
+  **Predictor** abre con la respuesta para la configuración elegida (tiempo por época y total,
+  memoria por GPU, energía y error típico) y el historial del predictor en esa GPU; el resto va
+  detrás de un control segmentado (*Formulas*, *Quality*, *Scaling and cost*, *Benchmark*,
+  *Against real runs*). Lógica pura en `src/web/compare_headline.py`,
+  `src/web/predictor_summary.py` y `src/web/confusion_reading.py`.
 
 ### Cambiado
 
@@ -237,6 +247,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   vale; `--cpus-per-task` sin `-n 1` lanza varias copias del mismo comando).
 
 ### Corregido
+
+- Web, *Run → Errors → Confusion*: en las tareas de una sola etiqueta (PANDA, MedMNIST) se
+  mostraba la vista de multietiqueta (pares con *lift*, «Left class present, right class also
+  predicted»). Ahora muestra la matriz de confusión con el porcentaje por fila y las muestras de
+  cada celda, la diagonal destacada y una frase con la lectura («Most errors are between adjacent
+  grades: ISUP 2 predicted as ISUP 1 (18 % of ISUP 2)»; en ordinal, también el porcentaje de
+  errores a un grado). Multietiqueta sigue igual.
+- Web, resumen de *Run*: la frase de comparación decía «The best PANDA run on test so far» con solo
+  dos runs evaluados en `logs/`. Ahora dice de cuántos habla («Best test QWK among the 2 PANDA runs
+  evaluated here (0.021 above the next).») y señala los empates.
 
 - `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
   entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide

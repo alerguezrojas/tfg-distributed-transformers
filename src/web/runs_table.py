@@ -15,6 +15,7 @@ from src.web.ui import theme
 NO_VALUE = "-"
 _DATASET_TITLES = {"panda": "PANDA", "bigearthnet": "BigEarthNet"}
 _SECONDS_PER_MINUTE = 60
+_TIE = 0.0005                   # below this gap the three decimals shown are the same
 
 
 def dataset_title(dataset: str) -> str:
@@ -81,10 +82,12 @@ def _scored(runs, summaries, dataset: str, field: str, metric_name: str) -> list
 
 def comparison_line(run, summary: RunSummary, runs: Sequence,
                     summaries: Mapping[str, RunSummary]) -> str | None:
-    """'0.012 below the best PANDA run on test (vit_base ...)', or None without a rival.
+    """'Best test QWK among the 2 PANDA runs evaluated here (0.021 above the next).', or '0.012
+    below the best of the 3 PANDA runs evaluated here (vit_base ...).' None without a rival.
 
     Compares the test value when the run has one (against the best test of its dataset), else the
-    best validation value. Only runs scored with the same metric count."""
+    best validation value. Only runs scored with the same metric count, and the sentence says how
+    many they are: the dataset's best result may not be among the runs in ``logs/``."""
     field = "test" if summary.test is not None else "best"
     mine = getattr(summary, field)
     if mine is None:
@@ -95,7 +98,11 @@ def comparison_line(run, summary: RunSummary, runs: Sequence,
         return None
     top_value, top_run = max(others, key=lambda p: p[0])
     split = "test" if field == "test" else "validation"
-    where = f"{dataset_title(run.dataset)} run on {split}"
+    group = f"the {len(pool)} {dataset_title(run.dataset)} runs" + (
+        " evaluated here" if field == "test" else " here")
+    if abs(mine - top_value) < _TIE:
+        return f"Tied for best {split} {summary.metric_name} among {group}."
     if mine >= top_value:
-        return f"The best {where} so far, {mine - top_value:.3f} above the next ({top_run.short_name()})."
-    return f"{top_value - mine:.3f} below the best {where} ({top_run.short_name()})."
+        return (f"Best {split} {summary.metric_name} among {group} "
+                f"({mine - top_value:.3f} above the next).")
+    return f"{top_value - mine:.3f} below the best of {group} ({top_run.short_name()})."

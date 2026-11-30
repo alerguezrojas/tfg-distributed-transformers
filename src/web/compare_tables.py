@@ -77,3 +77,40 @@ def leading_number(cell: str) -> float:
         return float(str(cell).split()[0])
     except (ValueError, IndexError):
         return float("nan")
+
+
+_HIGHER_IS_BETTER = ("Best val", "Final", "Test")      # prefixes of the columns where more is better
+_LOWER_IS_BETTER = ("Energy",)
+_DURATION = "Duration"
+
+
+def _top(values: Sequence[float], lowest: bool) -> set[int]:
+    """Positions of the best of ``values`` (NaN ignored); empty if no value or all are equal."""
+    finite = {i: v for i, v in enumerate(values) if not math.isnan(v)}
+    if len(finite) < 2:
+        return set()
+    target = (min if lowest else max)(finite.values())
+    best = {i for i, v in finite.items() if math.isclose(v, target, abs_tol=1e-12)}
+    return set() if len(best) == len(finite) else best
+
+
+def best_positions(frame: pd.DataFrame, durations: Sequence[float | None]) -> dict[str, set[int]]:
+    """Row positions holding the best value of each result column of the summary table.
+
+    Highest for the validation, final and test values, lowest for the energy and the duration
+    (``durations``, in seconds, one per row, since the column shows text). A column where every
+    row ties, or with a single value, has no best."""
+    out: dict[str, set[int]] = {}
+    for column in frame.columns:
+        if column == _DURATION:
+            nums = [float("nan") if d is None else float(d) for d in durations]
+            lowest = True
+        elif column.startswith(_HIGHER_IS_BETTER + _LOWER_IS_BETTER):
+            nums = [leading_number(v) for v in frame[column]]
+            lowest = column.startswith(_LOWER_IS_BETTER)
+        else:
+            continue
+        best = _top(nums, lowest)
+        if best:
+            out[column] = best
+    return out
