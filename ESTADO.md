@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: TERMINADO** — actualizado el 30/11/2026 a las 03:07 (hora de Canarias).
+**Diagnóstico: EN_MARCHA** — actualizado el 30/11/2026 a las 14:33 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,26 +9,13 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-ninguno
+13313 v100web RUNNING 0:00 verode21
 ```
-## queue_diag_30112026.out
+## queue_web_30112026.out
 ```
-=== vitb_512_diag (vit_base_patch16_224.augreg2_in21k_ft_in1k) 29/11 22:35
-=== swint_512_diag (swin_tiny_patch4_window7_224) 30/11 00:01
-=== swinv2t_512_diag (swinv2_tiny_window8_256) 30/11 00:43
-=== convnextt_512_diag (convnext_tiny.fb_in22k) 30/11 01:28
-=== resnet50_512_diag (resnet50) 30/11 02:00
-=== effb0_512_diag (efficientnet_b0) 30/11 02:39
-=== fin 30/11 02:57
+=== panda_swint_web (configs/train_panda.yaml --model swin_tiny_patch4_window7_224) 30/11 14:33
 ```
 ## Último entrenamiento
-`epoch_metrics_30112026_023926.csv` (modificado: 30/11 02:56)
-```
-época, s/época, QWK val
-13, 55.04, 0.778902
-14, 54.91, 0.782068
-15, 54.63, 0.782909
-```
 ## QWK de test por run (eval normal y TTA x8)
 ```
 convnext36_1536_s42 eval_test.out          0.8507
