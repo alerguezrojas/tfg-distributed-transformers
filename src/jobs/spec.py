@@ -48,6 +48,26 @@ def gpu_env(gpus) -> dict[str, str]:
             "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
 
 
+def check_gpus(strategy: str, n_gpus: int | None, ids) -> list[str]:
+    """Problems of a GPU selection for a strategy (shared with ``paravit train --gpus``)."""
+    ids = tuple(ids)
+    if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in ids):
+        return [f"gpus {list(ids)} must be non-negative integers"]
+    problems = []
+    try:
+        name = get_strategy(strategy).name
+    except ValueError:
+        name = ""
+    if len(set(ids)) != len(ids):
+        problems.append(f"gpus {list(ids)} has repeated indices (NCCL cannot put two ranks "
+                        "on one GPU)")
+    if ids and name == _DDP and len(ids) != n_gpus:
+        problems.append(f"ddp needs as many gpus as n_gpus ({n_gpus}), got {len(ids)}")
+    if ids and name == "single" and len(ids) != 1:
+        problems.append(f"strategy single uses exactly one GPU, got {len(ids)}")
+    return problems
+
+
 def _tuple(value) -> tuple:
     return tuple(value) if value else ()
 
@@ -154,7 +174,10 @@ class JobSpec:
         problems = []
         if self.precision is not None and self.precision not in PRECISIONS:
             problems.append(f"precision '{self.precision}' is not one of {', '.join(PRECISIONS)}")
-        if self.trace not in TRACES:
+        if self.trace == "off":
+            problems.append("trace 'off' leaves no run manifest: a detached job needs --trace "
+                            "simple or deep to be followed")
+        elif self.trace not in TRACES:
             problems.append(f"trace '{self.trace}' is not one of {', '.join(TRACES)}")
         for name, allowed in (("layers", LAYERS), ("fn", FNS), ("inspect", INSPECTS)):
             bad = [v for v in getattr(self, name) if v not in allowed]
@@ -174,17 +197,7 @@ class JobSpec:
         return problems
 
     def _check_gpus(self) -> list[str]:
-        problems = []
-        ids = self.gpus
-        if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in ids):
-            return [f"gpus {list(ids)} must be non-negative integers"]
-        if len(set(ids)) != len(ids):
-            problems.append(f"gpus {list(ids)} has repeated indices")
-        if ids and self._canonical() == _DDP and len(ids) != self.n_gpus:
-            problems.append(f"ddp needs as many gpus as n_gpus ({self.n_gpus}), got {len(ids)}")
-        if ids and self._canonical() == "single" and len(ids) != 1:
-            problems.append(f"strategy single uses exactly one GPU, got {len(ids)}")
-        return problems
+        return check_gpus(self.strategy, self.n_gpus, self.gpus)
 
     def _canonical(self) -> str:
         try:

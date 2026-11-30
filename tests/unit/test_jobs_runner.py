@@ -80,7 +80,6 @@ def test_stop_kills_the_whole_group(fake_cmd, tmp_path, started):
     _wait(rec.id, tmp_path, {runner.RUNNING})
     assert runner.stop(rec.id, timeout=5, jobs_dir=tmp_path) == runner.FAILED
     assert runner.exit_info(rec.id, tmp_path)["stopped"] is True
-    runner._CHILDREN[rec.pid].wait()                          # reap the wrapper (a zombie keeps the group)
     with pytest.raises(ProcessLookupError):
         os.killpg(rec.pgid, 0)
 
@@ -352,3 +351,67 @@ def test_preflight_missing_data_root(monkeypatch, tmp_path):
     assert not _by_name(preflight(JobSpec(config=CONFIG), [], tmp_path))["dataset"].ok
     monkeypatch.setattr("src.config_io.load_config", lambda p: {"data": {"root": str(tmp_path)}})
     assert _by_name(preflight(JobSpec(config=CONFIG), [], tmp_path))["dataset"].ok
+
+
+def test_stop_on_a_finished_job_sweeps_nothing(fake_cmd, tmp_path, started):
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.FINISHED})
+    env = {**os.environ, runner.JOB_ENV: rec.id}              # a bystander with the same id
+    bystander = subprocess.Popen(SLEEP, env=env, start_new_session=True)
+    try:
+        assert runner.stop(rec.id, timeout=0.2, jobs_dir=tmp_path) == runner.FINISHED
+        assert bystander.poll() is None
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_stop_ignores_unrelated_tagged_processes(fake_cmd, tmp_path, started):
+    fake_cmd["cmd"] = SLEEP
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.RUNNING})
+    env = {**os.environ, runner.JOB_ENV: rec.id}
+    bystander = subprocess.Popen(SLEEP, env=env, start_new_session=True)   # ours, not the job's
+    try:
+        runner.stop(rec.id, timeout=3, jobs_dir=tmp_path)
+        assert bystander.poll() is None
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_targets_exclude_the_caller_and_its_ancestors(monkeypatch):
+    record = _record(pid=os.getpid(), boot_id=runner.boot_id(),
+                     starttime=runner.start_time(os.getpid()))
+    monkeypatch.setattr(runner, "job_processes",
+                        lambda job_id: {os.getpid(): runner.start_time(os.getpid())})
+    assert os.getpid() not in runner._targets(record)
+
+
+def test_finished_job_leaves_no_popen_in_the_registry(fake_cmd, tmp_path, started):
+    rec = runner.launch(JobSpec(config=CONFIG), tmp_path)
+    started.append(rec)
+    _wait(rec.id, tmp_path, {runner.FINISHED})
+    runner.status(rec.id, tmp_path)
+    assert rec.pid not in runner._CHILDREN
+
+
+def test_preflight_counts_a_starting_job_as_busy(monkeypatch, tmp_path):
+    monkeypatch.setattr("src.machine.select_machine", NO_PROFILE)
+    folder = tmp_path / "01012026_000000_abcd"
+    folder.mkdir()
+    record = _record(id=folder.name, gpus=[0], started=time.time(), state="starting", pid=0)
+    (folder / "job.json").write_text(json.dumps(asdict(record)))
+    checks = _by_name(preflight(JobSpec(config=CONFIG, gpus=(0,)), [_gpu(0, 10)], tmp_path))
+    assert not checks[CLASH].ok
+
+
+def test_exit_falls_back_to_exclusive_create_without_hard_links(monkeypatch, tmp_path):
+    def no_links(*_):
+        raise PermissionError("links not supported")
+    monkeypatch.setattr(os, "link", no_links)
+    assert write_exit(tmp_path, 3)
+    assert not write_exit(tmp_path, -9)
+    assert json.loads((tmp_path / "exit.json").read_text())["exit_code"] == 3

@@ -21,19 +21,33 @@ EXIT_FILE = "exit.json"
 
 def write_exit(jobdir: Path, code: int, **extra) -> bool:
     """Write ``exit.json`` atomically; the first writer wins (``os.link`` fails if it exists), so
-    a later ``stop`` cannot overwrite the code the wrapper recorded. Returns whether it wrote."""
+    a later ``stop`` cannot overwrite the code the wrapper recorded. Without hard links
+    (some file systems) it falls back to ``O_EXCL``. Returns whether it wrote."""
     target = Path(jobdir) / EXIT_FILE
+    payload = json.dumps({"exit_code": code, "ended": time.time(), **extra})
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".exit-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"exit_code": code, "ended": time.time(), **extra}, f)
+            f.write(payload)
         try:
             os.link(tmp, target)
         except FileExistsError:
             return False
+        except OSError:
+            return _write_exclusive(target, payload)
         return True
     finally:
         os.unlink(tmp)
+
+
+def _write_exclusive(target: Path, payload: str) -> bool:
+    try:
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(payload)
+    return True
 
 
 def main(argv: list[str]) -> int:

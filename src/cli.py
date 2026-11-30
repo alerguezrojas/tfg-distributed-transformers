@@ -32,7 +32,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from src.jobs.spec import gpu_env
+from src.jobs.spec import check_gpus, gpu_env
 from src.slurm import LAUNCHERS, slurm_torchrun
 from src.training.strategies import available_strategies, get_strategy
 
@@ -402,7 +402,11 @@ def train(
                               micro_batches=micro_batches)
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
-    pinned = gpu_env(_parse_gpus(gpus))
+    ids = _parse_gpus(gpus)
+    problems = check_gpus(strategy, n_gpus, ids)
+    if problems:
+        raise typer.BadParameter("; ".join(problems))
+    pinned = gpu_env(ids)
     if pinned:
         _run(cmd, dry_run, env=pinned)
     else:

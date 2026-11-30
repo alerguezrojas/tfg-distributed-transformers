@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from src.jobs import runner
 from src.jobs.hardware import GpuInfo
 from src.jobs.spec import JobSpec
 
+STARTING_GRACE_S = 60       # a job 'starting' for longer than this crashed while launching
 MAX_BUSY_MB = 500            # a GPU with more memory in use is taken by someone else
 
 
@@ -54,10 +56,17 @@ def _check_gpus(spec: JobSpec, gpus_info: list[GpuInfo]) -> list[Check]:
     return checks
 
 
+def _occupies(job: dict) -> bool:
+    """Running, or just launched and not yet visible as a process (``starting``)."""
+    starting = (job.get("state") == "starting" and job["status"] == runner.UNKNOWN
+                and time.time() - job["started"] < STARTING_GRACE_S)
+    return job["status"] == runner.RUNNING or starting
+
+
 def _check_jobs(spec: JobSpec, jobs_dir: Path | None) -> Check:
     mine = set(spec.gpus)
     clash = [j["id"] for j in runner.list_jobs(jobs_dir)
-             if j["status"] == runner.RUNNING and mine & set(j["gpus"])]
+             if _occupies(j) and mine & set(j["gpus"])]
     return Check("no clash with other jobs", not clash,
                  "none running on these GPUs" if not clash
                  else f"already running on them: {', '.join(clash)}")

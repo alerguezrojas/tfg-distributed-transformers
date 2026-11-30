@@ -59,9 +59,9 @@ def test_detach_then_jobs_commands(monkeypatch, tmp_path):
 def test_gpus_is_applied_in_the_foreground(monkeypatch):
     seen = []
     monkeypatch.setattr(cli, "_run", lambda cmd, dry, env=None: seen.append(env))
-    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "1,0"])
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "1"])
     assert result.exit_code == 0
-    assert seen == [{"CUDA_VISIBLE_DEVICES": "1,0", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}]
+    assert seen == [{"CUDA_VISIBLE_DEVICES": "1", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}]
 
 
 def test_foreground_dry_run_shows_the_environment():
@@ -87,3 +87,11 @@ def test_detach_warns_about_precision_in_heterogeneous():
                                           "heterogeneous", "--precision", "amp", "--detach",
                                           "--dry-run"])
     assert "ignored" in result.output
+
+
+def test_foreground_gpus_follow_the_strategy_rules():
+    for extra in (["--strategy", "ddp", "--n-gpus", "2", "--gpus", "0"],
+                  ["--strategy", "ddp", "--n-gpus", "2", "--gpus", "0,0"],
+                  ["--strategy", "single", "--gpus", "0,1"]):
+        result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--dry-run", *extra])
+        assert result.exit_code != 0

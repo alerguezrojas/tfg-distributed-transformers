@@ -149,3 +149,7 @@ def test_default_n_gpus_matches_the_cli():
 def test_gpu_env_pins_pci_order():
     assert gpu_env((1, 3)) == {"CUDA_VISIBLE_DEVICES": "1,3", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
     assert gpu_env(()) == {}
+
+
+def test_trace_off_is_rejected_for_a_detached_job():
+    assert "manifest" in " ".join(JobSpec(config=CONFIG, trace="off").validate())

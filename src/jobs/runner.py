@@ -163,9 +163,17 @@ def _verified(record: JobRecord) -> bool:
     return boot_id() == record.boot_id and start_time(record.pid) == record.starttime
 
 
+def _reap(pid: int) -> bool:
+    """Poll our own Popen for ``pid``; once it ended, drop it from the registry (True)."""
+    child = _CHILDREN.get(pid)
+    if child is not None and child.poll() is not None:
+        del _CHILDREN[pid]
+        return True
+    return False
+
+
 def _alive(record: JobRecord) -> bool:
-    child = _CHILDREN.get(record.pid)
-    if child is not None and child.poll() is not None:     # ours and already reaped
+    if _reap(record.pid):                                   # ours and already ended
         return False
     return _verified(record) and not _is_zombie(record.pid)
 
@@ -267,6 +275,7 @@ def status(job_id: str, jobs_dir: Path | None = None) -> str:
     record = load(job_id, jobs_dir)
     if record is None:
         return UNKNOWN
+    _reap(record.pid)
     done = exit_info(job_id, jobs_dir)
     if done is None and _alive(record):
         return RUNNING
@@ -350,15 +359,47 @@ def default_stop_timeout(record: JobRecord) -> float:
     return _STOP_TIMEOUT_TORCHRUN_S if torchrun else _STOP_TIMEOUT_S
 
 
+def _caller_ancestry() -> tuple[set[int], int]:
+    """PIDs of the calling process and its ancestors, and its session id (never stopped)."""
+    chain, pid = set(), os.getpid()
+    while pid and pid not in chain:
+        chain.add(pid)
+        pid = _ppid(pid) or 0
+    return chain, os.getsid(0)
+
+
 def _targets(record: JobRecord) -> dict[int, int]:
-    """Every process of the job: tagged by env, plus the verified wrapper's descendants."""
-    found = job_processes(record.id)
+    """The job's processes: the verified wrapper and its descendants, plus the ones that carry
+    its ``PARAVIT_JOB_ID`` AND hang from the job (same session as the wrapper, orphaned to
+    init, or children of an accepted process: DDP workers, leftovers of a dead wrapper).
+    Never the caller, its ancestors or its session."""
+    tagged = job_processes(record.id)
+    found = {}
     if _verified(record):
         found.update(_descendants(record.pid))
         if not _is_zombie(record.pid):
             found[record.pid] = record.starttime
-    found.pop(os.getpid(), None)
-    return found
+    grew = True
+    while grew:
+        grew = False
+        for pid, started in tagged.items():
+            if pid not in found and _hangs_from_job(pid, record, found):
+                found[pid] = started
+                grew = True
+    chain, own_session = _caller_ancestry()
+    return {p: t for p, t in found.items() if p not in chain and _sid(p) != own_session}
+
+
+def _sid(pid: int) -> int | None:
+    try:
+        return os.getsid(pid)
+    except OSError:
+        return None
+
+
+def _hangs_from_job(pid: int, record: JobRecord, accepted: dict[int, int]) -> bool:
+    parent = _ppid(pid)
+    return parent == 1 or parent in accepted or _sid(pid) == record.pid
 
 
 def stop(job_id: str, timeout: float | None = None, jobs_dir: Path | None = None) -> str:
@@ -368,6 +409,8 @@ def stop(job_id: str, timeout: float | None = None, jobs_dir: Path | None = None
     if record is None:
         raise ValueError(f"no job '{job_id}'")
     wait = default_stop_timeout(record) if timeout is None else timeout
+    if status(job_id, jobs_dir) in (FINISHED, FAILED):      # nothing of it runs: sweep nothing
+        return status(job_id, jobs_dir)
     targets = _targets(record)
     if not targets:
         return status(job_id, jobs_dir)
