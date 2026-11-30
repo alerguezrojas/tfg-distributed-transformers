@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import sys
 from pathlib import Path
 
@@ -65,7 +66,7 @@ def markdown(gpus, rows) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--csv", type=Path, help="escribe también los resultados en este CSV")
+    ap.add_argument("--csv", metavar="NOMBRE", help="escribe también los resultados en docs/research/datos/NOMBRE (solo el nombre del fichero)")
     ap.add_argument("--common-pi", type=float, help="mismo π en todas las GPU (1 = solo TFLOPS fp32 de la hoja); "
                     "por defecto, el π medido de cada GPU")
     args = ap.parse_args()
@@ -73,7 +74,8 @@ def main() -> None:
     gpus, rows = compute(points, args.common_pi)
     print(markdown(gpus, rows))
     if args.csv:
-        with open(args.csv, "w", newline="") as f:
+        out = DATA.parent / os.path.basename(args.csv)     # a file name, never a path
+        with open(out, "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["protocol", "model", "scope", "mae", "p90", "n"])
             w.writerows((*r[:3], f"{r[3]:.4f}", f"{r[4]:.4f}", r[5]) for r in rows)

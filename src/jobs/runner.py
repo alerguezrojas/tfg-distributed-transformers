@@ -15,7 +15,6 @@ from __future__ import annotations
 import getpass
 import json
 import os
-import re
 import secrets
 import signal
 import subprocess
@@ -27,12 +26,11 @@ from datetime import datetime
 from pathlib import Path
 
 from src.jobs.spec import ROOT, JobSpec, gpu_env
-from src.jobs.wrap import EXIT_FILE, write_exit
+from src.jobs.wrap import EXIT_FILE, JOB_FILE, JOB_ID_RE, write_exit
 from src.training.strategies import get_strategy
 
 JOBS_DIR = ROOT / "jobs"
 LOGS_DIR = ROOT / "logs"
-JOB_FILE = "job.json"
 LOG_FILE = "output.log"
 JOB_ENV = "PARAVIT_JOB_ID"
 
@@ -42,7 +40,7 @@ _POLL_S = 0.1
 _STOP_TIMEOUT_S = 10
 _STOP_TIMEOUT_TORCHRUN_S = 35          # torchrun waits up to 30 s to close its workers
 _PROC = Path("/proc")
-_ID_RE = re.compile(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{4}")
+_ID_RE = JOB_ID_RE
 
 # Popen objects of the jobs started by THIS process: only those are ever waited on (reaping a
 # child that is not ours would steal the exit code of someone else's subprocess).
@@ -242,10 +240,11 @@ def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
                        state="starting")
     _write_json(folder / JOB_FILE, asdict(record))
     env = {**os.environ, **gpu_env(spec.gpus), JOB_ENV: job_id}
-    wrapped = [sys.executable, "-m", "src.jobs.wrap", str(folder), "--", *argv]
+    # The wrapper takes no arguments: it runs from the job folder and reads its job.json.
+    wrapped = [sys.executable, str(ROOT / "src" / "jobs" / "wrap.py")]
     fd = os.open(folder / LOG_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
-        proc = subprocess.Popen(wrapped, cwd=ROOT, start_new_session=True, env=env,
+        proc = subprocess.Popen(wrapped, cwd=folder, start_new_session=True, env=env,
                                 stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT)
     except OSError:
         write_exit(folder, 127, stopped=False)

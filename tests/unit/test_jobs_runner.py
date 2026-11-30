@@ -415,3 +415,35 @@ def test_exit_falls_back_to_exclusive_create_without_hard_links(monkeypatch, tmp
     assert write_exit(tmp_path, 3)
     assert not write_exit(tmp_path, -9)
     assert json.loads((tmp_path / "exit.json").read_text())["exit_code"] == 3
+
+
+# ── Wrapper: it only takes a job folder and runs the command recorded there ──────────
+
+def test_wrap_rejects_folders_that_are_not_jobs(tmp_path):
+    from src.jobs import wrap
+    assert wrap.main([], cwd=tmp_path) == 2                     # name is not a job id
+    folder = tmp_path / "30112026_120000_abcd"
+    folder.mkdir()
+    assert wrap.main([], cwd=folder) == 2                        # no job.json
+    (folder / wrap.JOB_FILE).write_text(json.dumps({"command": ["python", "-c", "print(1)"]}))
+    assert wrap.main([sys.executable, "-c", "print(1)"], cwd=folder) == 2   # no arguments
+    (folder / wrap.JOB_FILE).unlink()
+    assert not (folder / wrap.EXIT_FILE).exists()
+
+
+def test_wrap_runs_the_recorded_command(tmp_path):
+    from src.jobs import wrap
+    folder = tmp_path / "30112026_120000_abcd"
+    folder.mkdir()
+    (folder / wrap.JOB_FILE).write_text(json.dumps({"command": ["python", "-c", "raise SystemExit(3)"]}))
+    assert wrap.recorded_command(folder)[0] == sys.executable
+    assert wrap.main([], cwd=folder) == 1
+    assert json.loads((folder / wrap.EXIT_FILE).read_text())["exit_code"] == 3
+
+
+def test_wrap_refuses_a_job_without_command(tmp_path):
+    from src.jobs import wrap
+    folder = tmp_path / "30112026_120000_abcd"
+    folder.mkdir()
+    (folder / wrap.JOB_FILE).write_text(json.dumps({"command": "rm -rf /"}))
+    assert wrap.main([], cwd=folder) == 2
