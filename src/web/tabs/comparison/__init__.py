@@ -13,6 +13,7 @@ from src.web.run_meta import F1, resolve_metric
 from src.web.seed_agg import build_series, group_runs
 from src.web.ui.context import DashboardContext
 from src.web.ui.helpers import _load_df
+from src.web.tabs.comparison import headline
 from src.web.tabs.comparison.summary import _summary_table
 from src.web.tabs.comparison.perclass import _perclass_heatmap_section
 from src.web.tabs.comparison.speedup import _speedup_section
@@ -76,7 +77,7 @@ def render(ctx: DashboardContext) -> None:
 
     # The dataset's main metric, unless some selected run did not log it (then F1 for all,
     # so the numbers stay comparable).
-    metric = pool[0].main_metric
+    test_metric = metric = pool[0].main_metric
     if any(resolve_metric(metric, df_by_label[lbl]) is F1 and metric is not F1
            for lbl in selected_compare):
         metric = F1
@@ -91,9 +92,12 @@ def render(ctx: DashboardContext) -> None:
              "mean ± std. Needs two or more seeds of one setting.")
     series = build_series(sel_runs, df_by_label, aggregate=aggregate and can_aggregate)
 
-    # Primary, always visible: the summary and the views the user relies on (metrics,
-    # speedup, energy, overlays). Secondary views go in an expander below.
-    _summary_table(series, metric)
+    # The answer first (who is better, by how much, whether it is real), then the table of final
+    # values and the views behind it (metrics, speedup, energy, overlays). Secondary views go in
+    # an expander below.
+    entries = headline.entries_of(series, metric, test_metric)
+    headline.render(series, metric, test_metric, entries)
+    _summary_table(series, metric, test_metric, entries)
     _metrics_section(series, metric)
     _speedup_section(compare_runs_list, df_by_label)
     _energy_section(compare_dfs)

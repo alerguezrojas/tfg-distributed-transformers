@@ -61,12 +61,14 @@ def fold_events(path: Path | str) -> RunState:
     return follower.state
 
 
-def held_out_metric(run, parse=parse_eval_csv) -> float | None:
-    """Best value of the run's main metric over its held-out test CSVs (None without any)."""
+def held_out_metric(run, parse=parse_eval_csv, metric_key: str | None = None) -> float | None:
+    """Best value of the run's main metric (or of ``metric_key``) over its held-out test CSVs
+    (None without any)."""
+    key = metric_key or run.main_metric.key
     values = []
     for path in getattr(run, "test_csv_paths", []):
         _per_class, aggregate = parse(path)
-        value = metric_from_aggregate(run.main_metric.key, aggregate)
+        value = metric_from_aggregate(key, aggregate)
         if value is not None:
             values.append(value)
     return max(values) if values else None

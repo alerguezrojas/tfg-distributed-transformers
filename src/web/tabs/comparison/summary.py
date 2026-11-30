@@ -6,9 +6,11 @@ import math
 import pandas as pd
 import streamlit as st
 
-from src.web.compare_tables import hide_identical_columns, leading_number
+from src.web.compare_headline import Entry
+from src.web.compare_tables import best_positions, hide_identical_columns
 from src.web.run_meta import AUC, MetricInfo
 from src.web.run_status import run_state
+from src.web.runs_table import NO_VALUE
 from src.web.seed_agg import Series, fmt_mean_std, run_numbers
 from src.web.tabs.comparison._common import _prec
 from src.web.ui import theme
@@ -16,8 +18,10 @@ from src.web.ui.charts import _dl_csv
 from src.web.ui.helpers import _dur_str
 
 _DASH = "-"
-# Columns of the results table; the rest of the summary are the run's settings.
-_LAST_RESULT_COLUMN = "Duration"
+_ENERGY = "Energy (kWh)"
+# Result columns stay in the table even when every run has the same value.
+_RESULT_PREFIXES = ("Run", "Best val", "Final", "Test", "Duration", "Energy")
+_BEST_STYLE = f"font-weight: 700; color: {theme.GOOD}"
 
 
 def _cell(values: list[float], digits: int = 3) -> str:
@@ -38,6 +42,10 @@ def _hms(seconds: list[float]) -> str:
     return _dur_str(mean) + ("" if len(vals) == 1 else " (mean)")
 
 
+def _optional(value: float | None, digits: int = 3) -> str:
+    return NO_VALUE if value is None else f"{value:.{digits}f}"
+
+
 def _same(values: list) -> str:
     """The value shared by every run of the series; the distinct ones joined otherwise."""
     shown = sorted({str(v) for v in values if v not in (None, "")})
@@ -50,20 +58,16 @@ def _series_state(s: Series) -> str:
     return next((x for x in states if x != "completed"), "completed")
 
 
-def split_summary(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(results, settings): the columns up to ``Duration``, and ``Run`` with the rest."""
-    cols = list(frame.columns)
-    cut = cols.index(_LAST_RESULT_COLUMN) + 1 if _LAST_RESULT_COLUMN in cols else len(cols)
-    return frame[cols[:cut]], frame[["Run", *cols[cut:]]]
-
-
-def summary_frame(series: list[Series], metric: MetricInfo) -> pd.DataFrame:
+def summary_frame(series: list[Series], metric: MetricInfo, entries: list[Entry] | None = None,
+                  test_metric: MetricInfo | None = None) -> pd.DataFrame:
     """One row per series: results first (the metric must stay in view), then what the
-    run was (hyperparameters). Several runs give the mean ± std of every numeric column."""
+    run was (hyperparameters). Several runs give the mean ± std of every numeric column.
+    ``entries`` (one per series) add the test value and the energy."""
+    entries = entries or [Entry(s.label) for s in series]
     show_auc = metric.key != AUC.key and any(
         "val_auc" in d.columns and d["val_auc"].notna().any() for s in series for d in s.dfs)
     rows = []
-    for s in series:
+    for s, entry in zip(series, entries):
         nums = [run_numbers(d, metric.column) for d in s.dfs]
         metas = [r.meta for r in s.runs if r.meta]
         auc_best = [run_numbers(d, AUC.column).get("best") for d in s.dfs]
@@ -79,9 +83,11 @@ def summary_frame(series: list[Series], metric: MetricInfo) -> pd.DataFrame:
             f"Final {metric.name}": _cell([n["final"] for n in nums if "final" in n]),
             **({"Best val AUC": _cell([a for a in auc_best if a is not None])}
                if show_auc else {}),
+            f"Test {(test_metric or metric).name}": _optional(entry.test),
             "Seeds": ", ".join(str(x) for x in s.seeds) if s.seeds else _DASH,
             "Epochs": _epochs_cell([n["epochs"] for n in nums if "epochs" in n]),
             "Duration": _hms([n["duration_s"] for n in nums if "duration_s" in n]),
+            _ENERGY: _optional(entry.energy_kwh),
             "Model": (s.runs[0].model or _DASH).replace("_patch16_224", ""),
             "Strategy": s.runs[0].mode,
             "Precision": _prec(s.runs[0]),
@@ -97,45 +103,46 @@ def summary_frame(series: list[Series], metric: MetricInfo) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _style_results(df: pd.DataFrame, metric: MetricInfo):
-    """Status coloured and best value of the main metric in bold."""
-    best_col = f"Best val {metric.name}"
-    nums = df[best_col].map(leading_number) if best_col in df.columns else pd.Series(dtype=float)
-    top = nums.max() if len(nums) and nums.notna().any() else None
-    styler = df.style.map(theme.style_status, subset=["Status"])
-    if top is not None:
+def _style(frame: pd.DataFrame, entries: list[Entry]):
+    """Status coloured and the best value of every result column in bold green."""
+    best = best_positions(frame, [e.time_s for e in entries])
+    styler = frame.style
+    if "Status" in frame.columns:           # hidden when every run has the same one
+        styler = styler.map(theme.style_status, subset=["Status"])
+    for column, rows in best.items():
         styler = styler.apply(
-            lambda col: ["font-weight: 700" if leading_number(v) == top else "" for v in col],
-            subset=[best_col])
+            lambda col, rows=rows: [_BEST_STYLE if i in rows else "" for i in range(len(col))],
+            subset=[column])
     return styler
 
 
-def _summary_table(series: list[Series], metric: MetricInfo) -> None:
-    """Results table and settings table of the selected series. Seed groups show mean ± std."""
-    results, settings = split_summary(summary_frame(series, metric))
-    n_agg = sum(1 for s in series if s.n > 1)
-    st.markdown("#### Summary")
-    if n_agg:
-        st.caption(f"{n_agg} rows aggregate runs that differ only in the seed (mean ± sample std).")
-    st.dataframe(
-        _style_results(results, metric), width="stretch", hide_index=True,
-        column_config={
-            "Run": st.column_config.TextColumn("Run", width=220, pinned=True),
-            "Status": st.column_config.TextColumn("Status", width="small"),
-            "Started": st.column_config.TextColumn("Started", width="small"),
-            "Env": st.column_config.TextColumn("Env", width="small"),
-            "Dataset": st.column_config.TextColumn("Dataset", width="small"),
-            f"Best val {metric.name}": st.column_config.TextColumn(
-                f"Best val {metric.name}", width="small"),
-        })
+def _empty(column: pd.Series) -> bool:
+    """A result column nobody has a value for (no test evaluation, no energy measured)."""
+    return bool((column == NO_VALUE).all())
 
-    st.markdown("#### Settings")
+
+def _protected(frame: pd.DataFrame) -> list[str]:
+    return [c for c in frame.columns if c.startswith(_RESULT_PREFIXES)]
+
+
+def _summary_table(series: list[Series], metric: MetricInfo, test_metric: MetricInfo,
+                   entries: list[Entry]) -> None:
+    """Final values of the selected series, the best of each column highlighted, and only the
+    settings that differ between them. Seed groups show mean ± std."""
+    frame = summary_frame(series, metric, entries, test_metric)
+    n_agg = sum(1 for s in series if s.n > 1)
+    st.markdown("#### Final values")
     hide = st.toggle("Hide identical columns", value=True, key="compare_hide_identical",
-                     help="Shows only the settings that differ between the selected runs.")
-    shown = hide_identical_columns(settings) if hide else settings
-    if len(shown.columns) == 1:
-        st.caption("All settings are identical across the selected runs.")
-    else:
-        st.dataframe(shown, width="stretch", hide_index=True,
-                     column_config={"Run": st.column_config.TextColumn("Run", width=460, pinned=True)})
-    _dl_csv(summary_frame(series, metric), "runs_comparison.csv", "Download comparison")
+                     help="Shows only the settings and details that differ between the selected "
+                          "runs. The results always stay.")
+    shown = hide_identical_columns(frame, protect=_protected(frame)) if hide else frame
+    shown = shown.drop(columns=[c for c in _protected(shown) if _empty(shown[c])])
+    st.dataframe(
+        _style(shown, entries), width="stretch", hide_index=True,
+        column_config={"Run": st.column_config.TextColumn("Run", width=220, pinned=True)})
+    notes = ["Bold green marks the best of each result column."]
+    if n_agg:
+        notes.append(f"{n_agg} rows aggregate runs that differ only in the seed "
+                     "(mean ± sample std).")
+    st.caption(" ".join(notes))
+    _dl_csv(frame, "runs_comparison.csv", "Download comparison")
