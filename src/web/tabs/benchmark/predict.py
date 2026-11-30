@@ -16,7 +16,7 @@ from src.performance_model import (
     GPU_TABLE, MODEL_TABLE, ModelSpec, predict, predict_quality, gpu_spec,
     DEFAULT_MICRO_BATCHES, MFU, STRATEGIES, SYNC_FORMULA, THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, estimate_rio, precision_factor,
     BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, N_FULL_TRAIN, N_SUBSET_TRAIN,
-    EVAL_POWER_FRACTION, saved_bytes_factor, uses_saved_memory_model,
+    eval_power_fraction_for, saved_bytes_factor, uses_saved_memory_model,
 )
 from src.web.predictor_summary import Plan
 from src.web.run_estimate import DEFAULT_IMG_SIZE
@@ -254,7 +254,7 @@ def _energy_table(s: Setup, p) -> None:
         _row("Power / GPU", f"{p.avg_power_w:.0f} W", source),
         _row("Total power", f"{p.power_total_w:.0f} W", f"{p.avg_power_w:.0f} W x {n_work} working GPUs"),
         _row("Energy train", f"{p.energy_train_wh:.2f} Wh", f"{p.power_total_w:.0f} W x {p.time_per_epoch_train_s:.0f} s / 3600"),
-        _row("Energy eval", f"{p.energy_eval_wh:.2f} Wh", f"{EVAL_POWER_FRACTION:g} x {p.power_total_w:.0f} W x {p.time_per_epoch_eval_s:.0f} s / 3600"),
+        _row("Energy eval", f"{p.energy_eval_wh:.2f} Wh", f"{eval_power_fraction_for(s.gpu_name):g} x {p.power_total_w:.0f} W x {p.time_per_epoch_eval_s:.0f} s / 3600"),
         _row("Energy per epoch", f"{p.energy_per_epoch_wh:.2f} Wh", "train + eval"),
         _row(f"Energy total ({s.epochs} ep)", f"{p.energy_total_wh:.1f} Wh", "energy per epoch x epochs"),
     ]), hide_index=True, width="stretch")

@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-30
+
 ### Añadido
 
 - Página **Launch** de la web (fase E de `docs/web_producto.md`): GPU detectadas con su memoria y
@@ -23,45 +25,6 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   *Against real runs*). Lógica pura en `src/web/compare_headline.py`,
   `src/web/predictor_summary.py` y `src/web/confusion_reading.py`.
 
-### Cambiado
-
-- Web, fases C y D del diseño de `docs/web_producto.md`: la navegación pasa a `st.navigation`
-  (arriba) con seis páginas, **Runs** (con botón *Launch a run*), **Run**, **Launch**, **Compare**, **Predictor** (antes *Cost model*) y
-  **Dataset**, y se retira la dependencia `streamlit-option-menu` (`pyproject.toml` y `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
-  épocas y botón *Open*, el mejor test de cada dataset en una línea y una tabla de runs
-  (selección de fila abre el run) con estado, métrica, test, duración y veredicto, con filtros
-  (dataset, entorno, modelo, estrategia, búsqueda) que se recuerdan al cambiar de página. **Run**
-  sustituye a Live, Inspector y Run results: selector con búsqueda, resumen siempre visible
-  (veredicto, cuatro cifras, alertas, comparación con el mejor run del dataset, refresco con
-  `st.fragment(run_every=…)` mientras entrena) y una fila de pestañas, *Progress*, *Errors*,
-  *Inside the model* y *Details*, con un control segmentado de vistas (las vistas sin datos al
-  final y una frase con la opción que las genera). Se quitan de la web los filtros y el selector
-  de la barra lateral, el banner de alertas (`ui/alert_banner.py`) y los paneles agregados del
-  Overview. Los enlaces `?run=…&tab=…` anteriores siguen funcionando. Los veredictos de los runs
-  se cachean por (ruta, mtime). Nuevos módulos puros `run_summary.py`, `runs_table.py` y
-  `run_details.py`.
-- Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
-  `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
-  entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa
-  a "la web no entrena en su proceso" (`AGENTS.md`) y el panel escucha solo en 127.0.0.1
-  (`.streamlit/config.toml`, con test). Cola `cluster/experiments/v100_web_completo.sh` con runs que
-  registran todas las opciones, para que cada sección de la web tenga datos.
-- Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
-  Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
-  (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
-  modo oscuro (el modo sigue al sistema); CSS propio mínimo y único en `src/web/ui/theme.py`. Colores
-  con significado: train, val y test fijos en todas las gráficas, `run_color(run_id)` estable para
-  los runs de las vistas de comparación, paleta categórica coincidente con el TOML (test) y estado
-  del run (`run_status.py`) como punto de color y texto en todas las páginas. Gráficas: eje de
-  épocas entero, métricas acotadas en [0, 1] sin pasar de 1, marcadores en series cortas. Barra
-  lateral de ~300 px con filtros en un desplegable que da el recuento de runs. Compare sustituye el
-  radar por una tabla de métricas (mejor valor en negrita, diferencias frente a una referencia) y un
-  gráfico de puntos, y añade *Hide identical columns* a los ajustes. Alertas con título y una línea de
-  detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
-  `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
-  `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
-
-### Añadido
 
 - Veredicto de un run (`src/analysis/verdict.py`, puro, y adaptadores en `src/web/verdict_adapters.py`):
   `verdict(RunSnapshot, now)` resume un run en un estado (`RUNNING_IMPROVING`, `RUNNING_PLATEAU`,
@@ -70,32 +33,6 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   graves de informativas (el ruido de `update_ratio_out_of_range` no convierte un run en problema).
   Fase B del rediseño de la web; las páginas aún no lo usan. Incluye `compare_verdict`.
 
-### Seguridad
-
-- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
-  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
-  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
-  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
-  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
-  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
-  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
-- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
-  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
-  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
-  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
-  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
-  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
-- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
-  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
-  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
-  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
-  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
-  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
-  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
-  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
-  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
-
-### Añadido
 
 - Lanzador de entrenamientos en segundo plano (30/11/2026), fase A del diseño de la web de producto.
   Biblioteca `src/jobs/` sin Streamlit ni torch: `JobSpec` con validación por lista blanca por campo
@@ -216,6 +153,43 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Web, fases C y D del diseño de `docs/web_producto.md`: la navegación pasa a `st.navigation`
+  (arriba) con seis páginas, **Runs** (con botón *Launch a run*), **Run**, **Launch**, **Compare**, **Predictor** (antes *Cost model*) y
+  **Dataset**, y se retira la dependencia `streamlit-option-menu` (`pyproject.toml` y `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
+  épocas y botón *Open*, el mejor test de cada dataset en una línea y una tabla de runs
+  (selección de fila abre el run) con estado, métrica, test, duración y veredicto, con filtros
+  (dataset, entorno, modelo, estrategia, búsqueda) que se recuerdan al cambiar de página. **Run**
+  sustituye a Live, Inspector y Run results: selector con búsqueda, resumen siempre visible
+  (veredicto, cuatro cifras, alertas, comparación con el mejor run del dataset, refresco con
+  `st.fragment(run_every=…)` mientras entrena) y una fila de pestañas, *Progress*, *Errors*,
+  *Inside the model* y *Details*, con un control segmentado de vistas (las vistas sin datos al
+  final y una frase con la opción que las genera). Se quitan de la web los filtros y el selector
+  de la barra lateral, el banner de alertas (`ui/alert_banner.py`) y los paneles agregados del
+  Overview. Los enlaces `?run=…&tab=…` anteriores siguen funcionando. Los veredictos de los runs
+  se cachean por (ruta, mtime). Nuevos módulos puros `run_summary.py`, `runs_table.py` y
+  `run_details.py`.
+- Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
+  `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
+  entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa
+  a "la web no entrena en su proceso" (`AGENTS.md`) y el panel escucha solo en 127.0.0.1
+  (`.streamlit/config.toml`, con test). Cola `cluster/experiments/v100_web_completo.sh` con runs que
+  registran todas las opciones, para que cada sección de la web tenga datos.
+- Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
+  Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
+  (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
+  modo oscuro (el modo sigue al sistema); CSS propio mínimo y único en `src/web/ui/theme.py`. Colores
+  con significado: train, val y test fijos en todas las gráficas, `run_color(run_id)` estable para
+  los runs de las vistas de comparación, paleta categórica coincidente con el TOML (test) y estado
+  del run (`run_status.py`) como punto de color y texto en todas las páginas. Gráficas: eje de
+  épocas entero, métricas acotadas en [0, 1] sin pasar de 1, marcadores en series cortas. Barra
+  lateral de ~300 px con filtros en un desplegable que da el recuento de runs. Compare sustituye el
+  radar por una tabla de métricas (mejor valor en negrita, diferencias frente a una referencia) y un
+  gráfico de puntos, y añade *Hide identical columns* a los ajustes. Alertas con título y una línea de
+  detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
+  `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
+  `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
+
+
 - Sin emojis en la web ni en la documentación (29/11/2026): la lectura automática del diagrama de
   arquitectura marca cada hallazgo con una etiqueta de texto en color (OK, Note, Warning) en vez de
   iconos, y las marcas de verificación y aviso de `docs/` y `configs/` pasan a texto. `docs/historial_tfg.md` no se toca.
@@ -248,6 +222,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- Revisión previa a la versión (30/11/2026): la web cargaba torch al arrancar porque
+  `arch_figure.py` importaba `fmt_shape` de `src/models/arch_spec.py`; ahora vive en
+  `src/models/arch_format.py`, sin torch, y el test recorre todos los módulos de `src/web/`. La
+  energía de evaluación usa la fracción de potencia medida de cada GPU (0,65 en la V100) también en
+  la tabla del *Predictor*, en la comparación con el benchmark y en `TimeEstimator`
+  (`eval_power_fraction_for`). `arch_spec` ya no compara floats con `==` y el docstring del monitor
+  de arquitectura dice que el rango efectivo sincroniza la GPU en el batch armado.
 - La traza deep (`--trace deep` o `--inspect`) no escribía `epoch_metrics_<ts>.csv`, así que la
   web leía esos runs del log, sin QWK ni AUC de validación (Compare caía en el F1). Ahora la
   escribe igual que la traza simple (`_write_epoch_csv`, con test).
@@ -275,6 +256,31 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   (`find_run_dir` en `src/analysis/io.py`, con tests).
 - El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
   fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
+
+### Seguridad
+
+- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
+  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
+  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
+  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
+  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
+  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
+  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
+- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
+  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
+  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
+  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
+  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
+  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
+  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
+  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
+  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
+  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
+  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
+  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
+  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
+  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
 
 ## [1.5.0] - 2026-11-26
 
@@ -1048,7 +1054,9 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.2.0...v1.2.1

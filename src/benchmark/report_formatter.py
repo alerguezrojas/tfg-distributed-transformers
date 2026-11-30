@@ -13,6 +13,11 @@ from src.benchmark.time_estimator import TimeEstimator
 from src.benchmark.benchmarker import Benchmarker
 
 
+def _gpu_name(report) -> str | None:
+    hw = getattr(report, "hardware_info", None)
+    return getattr(hw, "device_name", None) or None
+
+
 class ReportFormatter:
     W = 72
 
@@ -148,7 +153,7 @@ class ReportFormatter:
                 )
 
     def _estimates_section(self, report: BenchmarkReport):
-        estimator = TimeEstimator()
+        estimator = TimeEstimator(_gpu_name(report))
         nfs, mi = report.nfs_factor, report.model_info
         self._emit(f"\n{'─'*self.W}  ESTIMACIONES DE TIEMPO")
         for epochs in report.epochs_list:
@@ -234,7 +239,7 @@ class ReportFormatter:
 
     def _recommendations_section(self, report: BenchmarkReport):
         self._emit(f"\n{'─'*self.W}  RECOMENDACIONES")
-        estimator = TimeEstimator()
+        estimator = TimeEstimator(_gpu_name(report))
         nfs = report.nfs_factor
         target_epochs = max(report.epochs_list)
         viable = [r for r in report.results if not r.oom and r.trace_mode == "off"]
@@ -265,7 +270,7 @@ class ReportFormatter:
         out_dir.mkdir(parents=True, exist_ok=True)
         csv_path = out_dir / f"benchmark_{timestamp}.csv"
 
-        estimator = TimeEstimator()
+        estimator = TimeEstimator(_gpu_name(report))
         target_epochs = max(report.epochs_list) if report.epochs_list else 0
         mi, hi = report.model_info, report.hardware_info
 

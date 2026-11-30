@@ -462,6 +462,12 @@ def eval_power_fraction(gpu: GpuSpec) -> float:
     return gpu.eval_power_fraction if gpu.eval_power_fraction > 0 else EVAL_POWER_FRACTION
 
 
+def eval_power_fraction_for(gpu_name: str | None) -> float:
+    """:func:`eval_power_fraction` of a GPU by name; EVAL_POWER_FRACTION if it is unknown."""
+    gs = gpu_spec(gpu_name)
+    return eval_power_fraction(gs) if gs is not None else EVAL_POWER_FRACTION
+
+
 def split_power_fraction(strategy: str, n_work: int, micro_batches: int = 1) -> float:
     """Average power per GPU, as a fraction of ``train_power_w``, for the strategies that split
     the model: linear in the fraction of the step each GPU is busy, m/(m+p−1), with naive model
