@@ -7,6 +7,7 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.web.predictor_summary import benchmark_line
 from src.web.ui.charts import (COLORS, _base_layout, _dl_csv, _show)
 from src.web.ui.helpers import (_throughput_col)
 
@@ -31,6 +32,11 @@ def render_report(meta, bdf_feas, benchmark_csvs) -> object:
         io_ratio = float(meta.get("dataset", {}).get("io_bottleneck_ratio", 0) or 0)
     except (TypeError, ValueError, AttributeError):
         io_ratio = 0.0
+
+    line = benchmark_line(meta.get("model_name", "-"), meta.get("hardware_name", "-"), best_tp,
+                          best_min, max_batch)
+    if line:
+        st.markdown(f"**{line}**")
 
     s1, s2, s3, s4, s5 = st.columns(5)
     s1.metric("GPU", meta.get("hardware_name", "-"))

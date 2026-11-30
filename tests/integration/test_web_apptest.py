@@ -294,8 +294,34 @@ def test_estimate_tab_lets_you_pick_the_resolution_of_a_table_model(labels):
     assert any("Profiled at 512 px" in c.value for c in at.caption)
 
 
+def test_predictor_opens_with_the_answer_and_the_record_on_that_gpu(labels):
+    at = _run_app("predictor", labels["medmnist"])
+    assert not at.exception, [e.value for e in at.exception]
+    line = next(m.value for m in at.markdown if m.value.startswith("**vit_base on T4: "))
+    assert " per epoch, " in line and " GB per GPU, " in line and line.endswith(" kWh.**")
+    assert any(c.value.startswith("No real run on Tesla T4") for c in at.caption)  # synthetic logs
+    assert at.segmented_control(key="predictor_view").value == "Formulas"
+
+
+def test_predictor_changes_the_answer_with_the_configuration(labels):
+    at = _run_app("predictor", labels["medmnist"])
+    first = next(m.value for m in at.markdown if m.value.startswith("**vit_base on T4: "))
+    at.selectbox(key="predict_strategy").set_value("ddp").run()
+    assert not at.exception, [e.value for e in at.exception]
+    second = next(m.value for m in at.markdown if m.value.startswith("**vit_base on 2 x T4 (ddp): "))
+    assert first != second
+
+
+@pytest.mark.parametrize("view", ["Quality", "Scaling and cost", "Benchmark"])
+def test_predictor_views_render_behind_the_segmented_control(labels, view):
+    at = _run_app("predictor", labels["medmnist"])
+    at.segmented_control(key="predictor_view").set_value(view).run()
+    assert not at.exception, [e.value for e in at.exception]
+
+
 def test_validate_tab_lists_the_estimate_of_each_run_without_benchmarks(labels):
     at = _run_app("predictor", labels["medmnist"])
+    at.segmented_control(key="predictor_view").set_value("Against real runs").run()
     assert not at.exception, [e.value for e in at.exception]
     assert any(md.value == "##### Analytic estimate and measured epoch time" for md in at.markdown)
     table = next(d.value for d in at.dataframe if "Predicted (s/epoch)" in d.value.columns)
