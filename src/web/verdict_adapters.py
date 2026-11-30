@@ -52,7 +52,8 @@ def snapshot_from_state(state: RunState) -> RunSnapshot:
         ended=state.run_end is not None, end_status=end.get("status"), error=end.get("error"),
         last_event_time=last, started_at=start.get("time"),
         early_stopped=state.early_stop is not None or end.get("status") == "early_stopped",
-        total_time_s=_float(end.get("total_time_s")))
+        total_time_s=_float(end.get("total_time_s")),
+        grad_clip=_float(((start.get("config") or {}).get("training") or {}).get("grad_clip")))
 
 
 def snapshot_from_rows(rows: list[dict], metric: MetricInfo, planned: int | None, *,

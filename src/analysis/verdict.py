@@ -24,6 +24,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
+#: Order in which serious problems are told (the first one is the headline of RUNNING_PROBLEM):
+#: overfitting explains a diverging val loss, and gradient spikes are the least telling.
+_PRIORITY = ("nan_loss", "overfitting", "loss_divergence", "grad_explosion")
+_GRAD = "grad_explosion"
 #: An alert that is this many epochs old (or less) counts as recent.
 _RECENT_EPOCHS = 2
 _ETA_WINDOW = 3
@@ -77,6 +81,7 @@ class RunSnapshot:
     early_stopped: bool = False
     test_metric: float | None = None
     total_time_s: float | None = None                      # ``run_end``; else the sum of epoch times
+    grad_clip: float | None = None                         # training.grad_clip: spikes are clipped
 
 
 @dataclass(frozen=True)
@@ -181,27 +186,43 @@ def _overfitting(alerts: list[dict]) -> str:
     return f"Overfitting{since} (val loss {rising} while train loss falls)"
 
 
-def _describe(code: str, alerts: list[dict]) -> str:
+def _describe(code: str, alerts: list[dict], grad_clip: float | None = None) -> str:
     if code == "overfitting":
         return _overfitting(alerts)
     epochs = [e for e in map(_alert_epoch, alerts) if e is not None]
+    if code == _GRAD and grad_clip:
+        base = "Gradient spikes"
+        where = f" from epoch {min(epochs)}" if epochs else ""
+        times = "" if len(alerts) == 1 else f", {len(alerts)} times"
+        return f"{base}{where}{times} (clipped to {grad_clip:g}, so harmless)"
     base = _BASE_TEXT.get(code) or code.replace("_", " ").capitalize()
     text = f"{base} at epoch {min(epochs)}" if epochs else base
     return text if len(alerts) == 1 else f"{text} ({len(alerts)} times)"
 
 
-def group_alerts(alerts: list[dict]) -> list[str]:
-    """One short phrase per alert code (repeats grouped), serious kinds first."""
+def _serious(code: str, grad_clip: float | None) -> bool:
+    """Gradient spikes do no harm when the run clips the gradient norm."""
+    return code in SERIOUS_KINDS and not (code == _GRAD and grad_clip)
+
+
+def _rank(code: str, grad_clip: float | None) -> tuple:
+    serious = _serious(code, grad_clip)
+    return (not serious, _PRIORITY.index(code) if code in _PRIORITY else len(_PRIORITY), code)
+
+
+def group_alerts(alerts: list[dict], grad_clip: float | None = None) -> list[str]:
+    """One short phrase per alert code (repeats grouped), the most telling serious kinds first.
+    With ``grad_clip`` gradient spikes are informative (the update was clipped)."""
     by_code: dict[str, list[dict]] = {}
     for a in alerts:
         by_code.setdefault(str(a.get("code", "alert")), []).append(a)
-    order = sorted(by_code, key=lambda c: (c not in SERIOUS_KINDS, c))
-    return [_describe(code, by_code[code]) for code in order]
+    order = sorted(by_code, key=lambda c: _rank(c, grad_clip))
+    return [_describe(code, by_code[code], grad_clip) for code in order]
 
 
-def _recent_serious(alerts: list[dict], last_epoch: int) -> bool:
+def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None = None) -> bool:
     for a in alerts:
-        if a.get("code") not in SERIOUS_KINDS:
+        if not _serious(str(a.get("code")), grad_clip):
             continue
         e = _alert_epoch(a)
         if e is None or e >= last_epoch - (_RECENT_EPOCHS - 1):
@@ -259,7 +280,7 @@ def _running(snap: RunSnapshot, now: datetime, problems: tuple[str, ...], platea
     planned = f" of {snap.planned_epochs}" if snap.planned_epochs else ""
     head = f"Epoch {last_epoch}{planned}."
     best_kw = best or (None, None)
-    if _recent_serious(snap.alerts, last_epoch):
+    if _recent_serious(snap.alerts, last_epoch, snap.grad_clip):
         top = next((p for p in problems), "Training problem")
         return Verdict(State.RUNNING_PROBLEM, "warn", f"{head} {top}.", problems, *best_kw)
     if not pts:
@@ -267,12 +288,22 @@ def _running(snap: RunSnapshot, now: datetime, problems: tuple[str, ...], platea
                        problems, *best_kw)
     eta = _eta(snap, now)
     if _improving(pts, higher, plateau_epochs):
-        text = f"{head} Val {name} {pts[-1][1]:.3f}, improving over the last {plateau_epochs} epochs."
+        text = f"{head} Val {name} {pts[-1][1]:.3f}{_trend(len(pts), plateau_epochs)}."
         if eta:
             text += f" Expected to finish at {_clock(eta)}."
         return Verdict(State.RUNNING_IMPROVING, "ok", text, problems, *best_kw, eta)
     text = f"{head} No improvement since epoch {best[0]} (val {name} {best[1]:.3f})."
     return Verdict(State.RUNNING_PLATEAU, "info", text, problems, *best_kw, eta)
+
+
+def _trend(n_points: int, k: int) -> str:
+    """', improving over the last k epochs', said only when there is something before them."""
+    span = min(k, n_points - 1)
+    if span < 1:
+        return ""
+    if span == 1:
+        return ", improving"
+    return f", improving over the last {span} epochs"
 
 
 def _last_seen(snap: RunSnapshot) -> datetime | None:
@@ -285,7 +316,7 @@ def verdict(snapshot: RunSnapshot, now: datetime | float, *, stalled_after_s: fl
     now_dt = _dt(now)
     pts, name, higher = _series(snapshot)
     best = _best(pts, higher)
-    problems = tuple(group_alerts(snapshot.alerts))
+    problems = tuple(group_alerts(snapshot.alerts, snapshot.grad_clip))
     if snapshot.ended:
         if snapshot.error or snapshot.end_status in ("failed", "interrupted"):
             return _failed(snapshot, problems, best)
