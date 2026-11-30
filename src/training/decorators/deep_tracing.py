@@ -255,7 +255,7 @@ class DeepTracingDecorator(TracingDecorator):
     def _on_fit_end(self, best_f1: float):
         if self._needs_hooks():
             self._remove_all_hooks()
-        self._emit(f"Entrenamiento completado — mejor Val F1: {best_f1:.4f}")
+        self._emit(f"Entrenamiento completado — mejor Val {self._best_label}: {best_f1:.4f}")
 
     # ── train_epoch: own loop only when batch-table is active ────────────────
     # When batch-table is inactive, delegates to inner trainer (normal chain).
