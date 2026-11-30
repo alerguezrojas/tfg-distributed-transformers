@@ -1,8 +1,9 @@
-"""Wrapper run as the job's process-group leader: ``python -m src.jobs.wrap <jobdir>``.
+"""Wrapper run as the job's process-group leader: ``python src/jobs/wrap.py``, started with the
+job folder as its working directory.
 
-It runs the command the launcher recorded in ``<jobdir>/job.json`` (never one taken from its own
-arguments: the only argument is the job folder, and it must look like one), waits for it and
-writes ``exit.json`` (code and time), so the final state of a job does not depend on whoever
+It takes no arguments: it runs the command the launcher recorded in ``job.json`` of its working
+directory (which must look like a job folder), from the repository root, waits for it and writes
+``exit.json`` (code and time), so the final state of a job does not depend on whoever
 launched it (a CLI that already returned, a web session that closed).
 SIGTERM sent to the whole group (``stop``) is left to the child; the wrapper just survives long
 enough to record how it ended.
@@ -19,6 +20,9 @@ import tempfile
 import time
 from pathlib import Path
 
+#: Repository root: the training runs from here (relative configs/, logs/). Only the standard
+#: library is imported, so the launcher can run this file as a script.
+REPO_ROOT = Path(__file__).resolve().parents[2]
 EXIT_FILE = "exit.json"
 JOB_FILE = "job.json"
 #: A job id (``DDMMYYYY_HHMMSS_xxxx``), never a path.
@@ -56,10 +60,10 @@ def _write_exclusive(target: Path, payload: str) -> bool:
     return True
 
 
-def job_folder(arg: str) -> Path | None:
-    """The job folder named by ``arg``, resolved, or ``None`` if it is not one: its name must be a
-    job id and it must hold the ``job.json`` the launcher wrote."""
-    folder = Path(os.path.realpath(arg))
+def job_folder(path: Path) -> Path | None:
+    """``path`` resolved if it is a job folder (name with the form of a job id, holding the
+    ``job.json`` the launcher wrote), else ``None``."""
+    folder = Path(path).resolve()
     if not JOB_ID_RE.fullmatch(folder.name) or not (folder / JOB_FILE).is_file():
         return None
     return folder
@@ -75,10 +79,11 @@ def recorded_command(folder: Path) -> list[str]:
     return [sys.executable if part == "python" else part for part in cmd]
 
 
-def main(argv: list[str]) -> int:
-    folder = job_folder(argv[0]) if len(argv) == 1 else None
+def main(argv: list[str], cwd: Path | None = None) -> int:
+    """``cwd`` is the working directory (tests pass it; the launcher sets it)."""
+    folder = None if argv else job_folder(cwd or Path.cwd())
     if folder is None:
-        print("usage: python -m src.jobs.wrap <jobdir> (a job folder with its job.json)",
+        print("usage: run src/jobs/wrap.py with no arguments from a job folder (with job.json)",
               file=sys.stderr)
         return 2
     try:
@@ -89,7 +94,7 @@ def main(argv: list[str]) -> int:
     stopped = []
     signal.signal(signal.SIGTERM, lambda *_: stopped.append(True))   # the child gets it too
     try:
-        code = subprocess.run(cmd).returncode
+        code = subprocess.run(cmd, cwd=REPO_ROOT).returncode
     except OSError as err:
         print(f"could not start the command: {err}", file=sys.stderr)
         code = 127

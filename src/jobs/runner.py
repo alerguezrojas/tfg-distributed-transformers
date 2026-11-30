@@ -240,10 +240,11 @@ def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
                        state="starting")
     _write_json(folder / JOB_FILE, asdict(record))
     env = {**os.environ, **gpu_env(spec.gpus), JOB_ENV: job_id}
-    wrapped = [sys.executable, "-m", "src.jobs.wrap", str(folder)]   # it reads job.json
+    # The wrapper takes no arguments: it runs from the job folder and reads its job.json.
+    wrapped = [sys.executable, str(ROOT / "src" / "jobs" / "wrap.py")]
     fd = os.open(folder / LOG_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
-        proc = subprocess.Popen(wrapped, cwd=ROOT, start_new_session=True, env=env,
+        proc = subprocess.Popen(wrapped, cwd=folder, start_new_session=True, env=env,
                                 stdin=subprocess.DEVNULL, stdout=fd, stderr=subprocess.STDOUT)
     except OSError:
         write_exit(folder, 127, stopped=False)

@@ -76,7 +76,7 @@ def main() -> None:
     if args.csv:
         out = os.path.realpath(args.csv)          # only inside the repository
         if os.path.commonpath([out, str(ROOT)]) != str(ROOT):
-            ap.error(f"--csv must be inside the repository ({ROOT})")
+            raise SystemExit(f"--csv must be inside the repository ({ROOT})")
         with open(out, "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["protocol", "model", "scope", "mae", "p90", "n"])
