@@ -35,7 +35,7 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(preflight, "_check_dataset",
                         lambda spec: preflight.Check("dataset", True, "found"))
     monkeypatch.setattr(launch, "_dataset_info", lambda name: (3, 19))
-    monkeypatch.setattr(launch_form, "dataset_sizes", lambda runs, ds: (5000, 1500))
+    monkeypatch.setattr(launch, "_config_sizes", lambda path: launch_form.DatasetSize(118061, 59000, "the config's metadata"))
 
     def fake_launch(spec, jobs_dir=None):
         state.launched.append(spec)
@@ -113,7 +113,7 @@ def test_confirming_starts_the_job_and_the_page_announces_it(env, monkeypatch):
 def test_the_button_does_not_launch_when_validation_fails(env):
     env.gpus = [FREE]
     at = _run()
-    at.selectbox(key="launch_precision").set_value("fp32")
+    at.selectbox(key="launch_precision_configs/train.yaml").set_value("fp32")
     at.text_input(key="launch_set_configs/train.yaml_training.lr").set_value("-1").run()
     assert not at.exception
     assert _launch_button(at).disabled and "Fail" in _texts(at)

@@ -48,6 +48,7 @@ class ConfigOption:
     batch_size: int | None
     seed: int | None
     img_size: int | None
+    precision: str | None = None      # only if the config fixes it
 
     @property
     def label(self) -> str:
@@ -71,7 +72,8 @@ def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
         path=str(rel), dataset=str(data.get("name", _DEFAULT_DATASET)).lower(),
         model=str(name) if name else None, epochs=_int(train.get("epochs")),
         batch_size=_int(train.get("batch_size")), seed=_int(train.get("seed")),
-        img_size=_int(model.get("img_size")) or _int(data.get("image_size")))
+        img_size=_int(model.get("img_size")) or _int(data.get("image_size")),
+        precision=str(train["precision"]) if train.get("precision") else None)
 
 
 def is_launchable(path: Path) -> bool:
@@ -387,13 +389,61 @@ def free_gb_of(gpu: GpuInfo) -> float:
     return max(0.0, (gpu.memory_total_mb - gpu.memory_used_mb) / _MB_PER_GB)
 
 
-def dataset_sizes(runs: Sequence, dataset: str) -> tuple[int | None, int | None]:
-    """``(n_train, n_val)`` of the newest run of ``dataset`` that recorded them."""
+def default_precision(cfg: ConfigOption) -> str:
+    """The config's own precision; otherwise ``amp``, which every GPU of the project supports
+    (3060 Ti, T4, V100) and what the project trains with almost always."""
+    return cfg.precision if cfg.precision in PRECISIONS else "amp"
+
+
+@dataclass(frozen=True)
+class DatasetSize:
+    n_train: int
+    n_val: int | None
+    source: str                       # short phrase for the page
+
+
+def sizes_from_config(config_path: Path, environ=None) -> DatasetSize | None:
+    """Split sizes the config itself points to, once the machine profile is applied.
+
+    BigEarthNet: the ``split`` column of ``data.metadata``; the other datasets: their spec's
+    ``class_counts`` (reads only CSV/npz). ``None`` when the files are not on this machine:
+    nothing is guessed."""
+    from src.machine import apply_profile, select_machine
+    try:
+        cfg = load_config(config_path)
+        selection = select_machine(None, environ=os.environ if environ is None else environ)
+        if selection is not None:
+            apply_profile(cfg, selection.profile)
+        data = cfg.get("data") or {}
+        if str(data.get("name", _DEFAULT_DATASET)).lower() == _DEFAULT_DATASET:
+            meta = data.get("metadata")
+            if not meta or not Path(str(meta)).expanduser().exists():
+                return None
+            import pandas as pd
+            counts = pd.read_parquet(Path(str(meta)).expanduser(),
+                                     columns=["split"])["split"].value_counts()
+            n_train = int(counts.get("train", 0))
+            if not n_train:
+                return None
+            return DatasetSize(n_train, int(counts.get("validation", 0)) or None,
+                               "the config's metadata")
+        from src.data.registry import dataset_spec_from_config
+        spec = dataset_spec_from_config(cfg)
+        if spec.class_counts is None:
+            return None
+        return DatasetSize(int(spec.class_counts(data, "train")[1]),
+                           int(spec.class_counts(data, "val")[1]), "the config's split files")
+    except (SystemExit, Exception):         # files missing, unreadable or an unknown dataset
+        return None
+
+
+def sizes_from_runs(runs: Sequence, config: str) -> DatasetSize | None:
+    """Sizes of the newest run launched with this very config (not just the same dataset)."""
     for run in sorted(runs, key=lambda r: r.sort_key, reverse=True):
         meta = getattr(run, "meta", None)
-        if run.dataset == dataset and meta is not None and meta.n_train:
-            return meta.n_train, meta.n_val
-    return None, None
+        if meta is not None and meta.n_train and config in (meta.command or ""):
+            return DatasetSize(meta.n_train, meta.n_val, "the latest run with this config")
+    return None
 
 
 def format_duration(seconds: float) -> str:
@@ -446,6 +496,6 @@ __all__ = [  # the names the page imports; the rest is internal
     "build_spec", "default_gpus", "estimate", "form_problems", "format_duration",
     "frequent_models", "free_gb_of", "hides_batch_and_precision", "inspect_supported",
     "is_free", "image_size", "logging_for_preset", "memory_advice", "short_command", "strategy_options",
-    "train_configs", "trace_choices", "dataset_sizes", "active_machine", "overrides_from",
+    "train_configs", "trace_choices", "default_precision", "sizes_from_config", "sizes_from_runs", "DatasetSize", "active_machine", "overrides_from",
     "FNS", "INSPECTS", "LAYERS", "PRECISIONS", "OVERRIDE_KEYS",
 ]

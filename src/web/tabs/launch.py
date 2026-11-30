@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 import streamlit as st
 
 from src.jobs import hardware, preflight, runner
-from src.jobs.spec import OVERRIDE_KEYS, PRECISIONS, gpu_env
+from src.jobs.spec import CONFIGS_DIR, OVERRIDE_KEYS, PRECISIONS, gpu_env
 from src.performance_model import GPU_TABLE
 from src.web import launch_form as lf
 from src.web import run_estimate, run_select
@@ -43,6 +43,12 @@ _JOB_STATES = {runner.RUNNING: ("Running", "#0969DA"), runner.FINISHED: ("Finish
 def _dataset_info(name: str) -> tuple[int, int] | None:
     """``(input channels, classes)`` of a dataset (imports the registry once, on demand)."""
     return run_estimate.dataset_input(name)
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def _config_sizes(path: str):
+    """Split sizes the config points to (reads its metadata once per few minutes)."""
+    return lf.sizes_from_config(CONFIGS_DIR.parent / path)
 
 
 @st.cache_data(show_spinner=False, max_entries=64)
@@ -140,7 +146,7 @@ def _advanced(cfg, strategy: str) -> tuple[dict[str, str], int | None, int | Non
                                     key="launch_micro", placeholder="Default of the strategy")
         n_train = st.number_input("Training images per epoch (for the estimate)", min_value=1,
                                   value=None, key=f"launch_ntrain_{cfg.path}",
-                                  placeholder="From the latest run of the dataset")
+                                  placeholder="From the config or its latest run")
     return lf.overrides_from(values), (int(micro) if micro else None), \
         (int(n_train) if n_train else None)
 
@@ -176,8 +182,8 @@ def _what_to_train(gpus, runs, configs):
         batch = st.number_input("Batch size per GPU", min_value=1, max_value=4096,
                                 value=cfg.batch_size, key=f"launch_batch_{cfg.path}",
                                 disabled=hetero, help=note)
-        precision = st.selectbox("Precision", PRECISIONS, key="launch_precision", disabled=hetero,
-                                 help=note)
+        precision = st.selectbox("Precision", PRECISIONS, index=PRECISIONS.index(lf.default_precision(cfg)),
+                                 key=f"launch_precision_{cfg.path}", disabled=hetero, help=note)
         seed = st.number_input("Seed", min_value=0, value=cfg.seed, key=f"launch_seed_{cfg.path}",
                                placeholder="Config default")
     logging = _logging_widgets(strategy)
@@ -211,18 +217,19 @@ def _estimate_target(gpus, values, spec):
 def _estimate(gpus, runs, cfg, values, spec, n_train_manual) -> lf.Estimate:
     st.markdown("### Estimate")
     gpu_name, free_gb, est_spec = _estimate_target(gpus, values, spec)
-    n_train, n_val = lf.dataset_sizes(runs, cfg.dataset)
+    size = _config_sizes(cfg.path) or lf.sizes_from_runs(runs, cfg.path)
     if n_train_manual:
-        n_train, n_val = n_train_manual, None
+        size = lf.DatasetSize(n_train_manual, None, "set by hand")
+    n_train, n_val = (size.n_train, size.n_val) if size else (None, None)
     info = _dataset_info(cfg.dataset)
-    size = lf.image_size(cfg, values.overrides)
+    img = lf.image_size(cfg, values.overrides)
     est = lf.estimate(
         est_spec, gpu_name=gpu_name, n_train=n_train, n_val=n_val,
         in_chans=info[0] if info else None, num_classes=info[1] if info else None,
-        img_size=size, model_name=values.model, epochs=values.epochs,
+        img_size=img, model_name=values.model, epochs=values.epochs,
         batch_size=values.batch_size or cfg.batch_size, free_gb=free_gb, resolve=_resolve)
     if est.skipped:
-        st.write(f"No estimate. {est.skipped}")
+        st.write(f"No estimate. {est.skipped}" + (" Set them in Advanced options." if "training images" in est.skipped else ""))
         return est
     memory = (f"{est.vram_gb:.1f} of {est.free_gb:.1f} GB free" if est.free_gb is not None
               else f"{est.vram_gb:.1f} of {est.capacity_gb:.0f} GB")
@@ -230,12 +237,11 @@ def _estimate(gpus, runs, cfg, values, spec, n_train_manual) -> lf.Estimate:
                      (f"Total, {values.epochs} epochs", lf.format_duration(est.total_s)),
                      ("Memory per GPU", memory),
                      ("Energy, whole run", f"{est.energy_wh:.0f} Wh")])
-    where = ("calibrated on this GPU" if est.calibrated else
-             "extrapolated, this GPU has no fit of its own" if "three" in est.basis else
-             "this precision uses the FLOPs-only model, which is not fitted")
-    sizes = f"{n_train:,} training images" + ("" if n_train_manual else f", from the latest {cfg.dataset} run")
-    st.caption(f"For {est.gpu}, {est.n_gpus} GPU, {sizes}. Typical error of the time: "
-               f"{est.time_error} ({where}). Memory: {est.memory_error}.")
+    st.caption(f"{est.gpu}, {est.n_gpus} GPU, {n_train:,} images ({size.source}). "
+               f"Typical error: time {est.time_error}, memory {est.memory_error}.")
+    if not est.calibrated:
+        st.caption("Extrapolated from another GPU's fit." if "three" in est.basis else
+                   "This precision uses the FLOPs-only model, which is not fitted.")
     advice = lf.memory_advice(est, values.precision or "fp32")
     if advice:
         st.warning(advice)

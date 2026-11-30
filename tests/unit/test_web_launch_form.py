@@ -140,13 +140,28 @@ def test_error_text_distinguishes_calibrated_extrapolated_and_flops_only():
     assert lf.time_error_text("RTX 3060 Ti", "fp32", "mfu")[1] is False
 
 
-def test_dataset_sizes_take_the_newest_run_of_the_dataset():
-    def run(ts, ds, n):
-        return SimpleNamespace(sort_key=ts, dataset=ds,
-                               meta=SimpleNamespace(n_train=n, n_val=n // 2))
-    runs = [run("1", "panda", 100), run("2", "panda", 200), run("3", "other", 5)]
-    assert lf.dataset_sizes(runs, "panda") == (200, 100)
-    assert lf.dataset_sizes(runs, "none") == (None, None)
+def test_sizes_come_from_the_config_then_from_runs_of_the_same_config(tmp_path):
+    import pandas as pd
+    meta = tmp_path / "metadata.parquet"
+    pd.DataFrame({"split": ["train"] * 7 + ["validation"] * 3 + ["test"]}).to_parquet(meta)
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(f"data:\n  metadata: '{meta}'\n", encoding="utf-8")
+    size = lf.sizes_from_config(cfg, environ={"PARAVIT_MACHINE": "none"})
+    assert (size.n_train, size.n_val, size.source) == (7, 3, "the config's metadata")
+    cfg.write_text("data:\n  metadata: '/nonexistent.parquet'\n", encoding="utf-8")
+    assert lf.sizes_from_config(cfg, environ={"PARAVIT_MACHINE": "none"}) is None
+
+    def run(ts, cmd, n):
+        return SimpleNamespace(sort_key=ts, meta=SimpleNamespace(n_train=n, n_val=n // 2, command=cmd))
+    runs = [run("1", "x --config configs/a.yaml", 100), run("2", "x --config configs/a.yaml", 200),
+            run("3", "x --config configs/b.yaml", 5)]
+    assert lf.sizes_from_runs(runs, "configs/a.yaml").n_train == 200
+    assert lf.sizes_from_runs(runs, "configs/c.yaml") is None
+
+
+def test_default_precision_is_amp_unless_the_config_says_otherwise():
+    assert lf.default_precision(_cfg()) == "amp"
+    assert lf.default_precision(_cfg(precision="fp32")) == "fp32"
 
 
 def test_small_helpers():
