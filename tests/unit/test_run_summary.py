@@ -182,9 +182,9 @@ def test_comparison_with_the_best_run_of_the_dataset(tmp_path):
             runs[2].timestamp: _summary(0.90, name="F1"),      # another metric: not comparable
             runs[3].timestamp: _summary(0.99)}                 # another dataset
     below = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
-    assert below.startswith("0.030 below the best PANDA run on validation (vit_tiny")
+    assert below.startswith("0.030 below the best of the 2 PANDA runs here (vit_tiny")
     best = comparison_line(runs[1], sums[runs[1].timestamp], runs, sums)
-    assert best.startswith("The best PANDA run on validation so far, 0.030 above the next")
+    assert best == "Best validation QWK among the 2 PANDA runs here (0.030 above the next)."
     assert comparison_line(runs[3], sums[runs[3].timestamp], runs, sums) is None   # no rival
 
 
@@ -192,5 +192,7 @@ def test_comparison_uses_the_test_value_when_the_run_has_one(tmp_path):
     runs = [_run(tmp_path, "17102026_100000"), _run(tmp_path, "17102026_110000")]
     sums = {runs[0].timestamp: _summary(0.9, test=0.80), runs[1].timestamp: _summary(0.7, test=0.85)}
     line = comparison_line(runs[0], sums[runs[0].timestamp], runs, sums)
-    assert line.startswith("0.050 below the best PANDA run on test")
+    assert line.startswith("0.050 below the best of the 2 PANDA runs evaluated here (")
     assert comparison_line(runs[0], _summary(None), runs, sums) is None
+    best = comparison_line(runs[1], sums[runs[1].timestamp], runs, sums)
+    assert best == "Best test QWK among the 2 PANDA runs evaluated here (0.050 above the next)."
