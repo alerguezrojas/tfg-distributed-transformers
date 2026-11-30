@@ -238,6 +238,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
+  entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide
+  también ese bucle, con el mismo nombre `Trainer.train_epoch` que lee la web (con test).
 - Veredicto de un run: los problemas se cuentan por importancia (el sobreajuste antes que los
   picos de gradiente), los picos de gradiente son informativos si el run recorta el
   gradiente (`training.grad_clip`; el ViT-B de PANDA mostraba "Gradient explosion (101
