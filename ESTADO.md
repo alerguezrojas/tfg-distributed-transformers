@@ -1,6 +1,6 @@
 # Estado de VERODE
 
-**Diagnóstico: EN_MARCHA** — actualizado el 30/11/2026 a las 18:34 (hora de Canarias).
+**Diagnóstico: TERMINADO** — actualizado el 30/11/2026 a las 18:54 (hora de Canarias).
 
 Se actualiza cada 20 minutos. Si esta hora tiene más de una hora, el vigilante o el
 nodo de login de VERODE han caído. Diagnósticos: EN_MARCHA, EN_MARCHA_CON_FALLOS (algún
@@ -9,7 +9,7 @@ run falló y la cola siguió), BLOQUEO (hay trabajo pero nada escribe desde hace
 
 ## Trabajos en Slurm
 ```
-13313 v100web RUNNING 4:01:04 verode21
+ninguno
 ```
 ## queue_web_30112026.out
 ```
@@ -19,6 +19,10 @@ panda_swint_web:   AUC (macro)       : 0.9153   QWK (cuadrático)  : 0.8326
 panda_vits_web:   AUC (macro)       : 0.8984   QWK (cuadrático)  : 0.8119 
 BigEarthNet demo: 6500 filas
 === ben_vits_web (configs/train.yaml --model vit_small_patch16_224 --epochs 8 --set data.metadata=metadata_demo.parquet --set training.warmup_epochs=1 --trace deep) 30/11 18:27
+FALLO eval ben_vits_web
+ben_vits_web: 
+=== benchmark 30/11 18:45
+=== fin 30/11 18:47
 ```
 ## Último entrenamiento
 ## QWK de test por run (eval normal y TTA x8)
