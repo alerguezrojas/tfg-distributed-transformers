@@ -66,7 +66,7 @@ def markdown(gpus, rows) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--csv", type=Path, help="escribe también los resultados en este CSV")
+    ap.add_argument("--csv", metavar="NOMBRE", help="escribe también los resultados en docs/research/datos/NOMBRE (solo el nombre del fichero)")
     ap.add_argument("--common-pi", type=float, help="mismo π en todas las GPU (1 = solo TFLOPS fp32 de la hoja); "
                     "por defecto, el π medido de cada GPU")
     args = ap.parse_args()
@@ -74,9 +74,7 @@ def main() -> None:
     gpus, rows = compute(points, args.common_pi)
     print(markdown(gpus, rows))
     if args.csv:
-        out = os.path.realpath(args.csv)          # only inside the repository
-        if os.path.commonpath([out, str(ROOT)]) != str(ROOT):
-            raise SystemExit(f"--csv must be inside the repository ({ROOT})")
+        out = DATA.parent / os.path.basename(args.csv)     # a file name, never a path
         with open(out, "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(["protocol", "model", "scope", "mae", "p90", "n"])
