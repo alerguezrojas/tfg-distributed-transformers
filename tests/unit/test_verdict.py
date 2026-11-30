@@ -12,7 +12,8 @@ from src.analysis.verdict import (
 from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
 from src.web.run_meta import resolve_meta
-from src.web.verdict_adapters import snapshot_from_csv, snapshot_from_state
+from src.web.run_meta import QWK
+from src.web.verdict_adapters import snapshot_from_csv, snapshot_from_frame, snapshot_from_state
 
 NOW = datetime(2026, 11, 30, 15, 0, 0)
 _LOGS = Path(__file__).resolve().parents[2] / "logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k"
@@ -210,3 +211,23 @@ def test_real_run_from_logs():
     assert v.best_epoch == 14
     assert v.best_metric == pytest.approx(0.827902)
     assert "Best val QWK 0.828 at epoch 14" in v.headline
+
+
+def test_snapshot_from_frame_reads_either_epoch_time_column():
+    import pandas as pd
+    df = pd.DataFrame({"epoch": [1, 2], "val_qwk": [0.5, 0.6], "epoch_time": [30.0, 30.0]})
+    snap = snapshot_from_frame(df, metric=QWK)
+    assert snap.metric_name == "QWK" and snap.ended and snap.planned_epochs == 2
+    assert [e.epoch_time_s for e in snap.epochs] == [30.0, 30.0]
+    csv_like = df.rename(columns={"epoch_time": "epoch_time_s"})
+    assert snapshot_from_frame(csv_like, metric=QWK).epochs[0].epoch_time_s == 30.0
+
+
+def test_snapshot_from_frame_of_a_run_still_written_and_of_an_empty_table():
+    import pandas as pd
+    df = pd.DataFrame({"epoch": [1], "val_f1": [0.4]})
+    snap = snapshot_from_frame(df, ended=False, last_event_time=NOW.timestamp() - 5)
+    assert not snap.ended and snap.metric_name == "F1"
+    assert verdict(snap, NOW).state is State.RUNNING_IMPROVING
+    empty = snapshot_from_frame(pd.DataFrame(), ended=False)
+    assert empty.epochs == [] and verdict(empty, NOW).state is State.NO_DATA
