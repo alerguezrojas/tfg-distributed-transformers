@@ -48,6 +48,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- PANDA con 36 tiles a resolución completa, 1536 px (29/11/2026, V100, semilla 42, TTA): ConvNeXt-T
+  0,854, EfficientNet-B0 0,831 y SwinV2-T 0,849 de QWK de test. Las CNN se ponen al nivel de los
+  transformers (ConvNeXt-T sube de 0,796 con 16 tiles a 512 px), SwinV2-T no gana frente a 768 o
+  1024 px. El conjunto elegido en validación con los runs nuevos da 0,878-0,880 en test y no mejora
+  al de tres modelos (0,887; −0,010 [−0,025; +0,006]). Logs en `logs/verode/panda/single/`.
+- Seis runs de PANDA con el monitor de arquitectura (29-30/11/2026, V100, 16 tiles a 512 px): ViT-B,
+  Swin-T, SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0, para ver la figura formal de cada red
+  con datos reales en la vista Architecture. QWK de test en línea con los runs sin monitor.
 - Diagrama formal de arquitectura (29/11/2026): `src/models/arch_spec.py` extrae del modelo real
   (ViT/DeiT/BEiT, Swin y SwinV2, ConvNeXt, ResNet, EfficientNet) su descripción con los números
   instanciados y las formas de salida medidas, y `src/web/arch_figure.py` la dibuja en SVG como
