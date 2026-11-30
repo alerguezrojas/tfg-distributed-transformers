@@ -282,14 +282,13 @@ guardan (float16 incluido). Una clase sin positivos o sin negativos da NaN, nunc
 Los tests usan un generador de directorios sintéticos
 (`tests/fixtures/make_inspect_fixture.py`) que cumple exactamente el contrato.
 
-La página **Inspector** de la web (`src/web/tabs/inspector/`, un módulo por vista) la consume:
+La página **Run** de la web (`src/web/tabs/run_view/`, vistas en `src/web/tabs/inspector/`, un módulo por vista) la consume:
 `src/web/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
 superposición de Grad-CAM, descubrimiento de runs) y `EventsFollower` guarda, acotados, los
 eventos `system`, `layers`, `histograms` (pesos y gradientes), `monitor_start`, `inspection` y `alert`.
 `src/web/inspector_stats.py` reúne los helpers puros de las vistas clínicas (IC, punto de operación,
-subgrupos, interpretación de la calibración) y `src/web/ui/alert_banner.py` el banner de alertas que
-comparten Live y el Inspector. Solo la vista elegida
-se calcula en cada refresco. `tests/fixtures/make_inspector_run.py` genera un run completo
+subgrupos, interpretación de la calibración). Solo la pestaña abierta de *Run* se calcula en cada
+refresco, y dentro de ella la vista elegida. `tests/fixtures/make_inspector_run.py` genera un run completo
 (eventos + `inspect_<ts>/`) para los tests.
 
 ---
@@ -503,7 +502,7 @@ uv run python scripts/benchmark.py --model vit_base_patch16_224 --batch-sizes 64
 
 Genera dos artefactos en `logs/{env}/benchmark/`:
 - `benchmark_DDMMYYYY_HHMMSS.log` — informe de texto legible
-- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la sección Cost model del dashboard
+- `benchmark_DDMMYYYY_HHMMSS.csv` — CSV estructurado con filas `#meta` (modelo/hardware) y filas de benchmark; consumido por la página Predictor del dashboard
 
 La tabla de estimaciones muestra **train/epoch**, **eval/epoch**, **total/epoch** y **total N epochs** por separado.
 
@@ -617,16 +616,17 @@ Igual que `train_cluster.yaml` más `label_smoothing: 0.1`, `mixup_alpha: 0.2`, 
 
 ## Dashboard web
 
-`src/web/` — interfaz Streamlit profesional para gestionar y analizar el proyecto de principio a fin. **UI en inglés** (post-seminario 3) y **arquitectura modular (SRP)**: `app.py` es un orquestador delgado (~220 líneas: page config + CSS + sidebar + dispatch) que monta el menú de iconos + las 6 páginas y delega en módulos `render(ctx)`. **Tema visual** en `.streamlit/config.toml` (primario azul #1A5276, toolbar mínima) — sin él Streamlit usa su rojo por defecto.
+`src/web/` — interfaz Streamlit profesional para gestionar y analizar el proyecto de principio a fin. **UI en inglés** (post-seminario 3) y **arquitectura modular (SRP)**: `app.py` es un orquestador delgado (~100 líneas: page config + CSS + run activo + `st.navigation`) que registra las 5 páginas y delega en módulos `render(ctx)`. **Tema visual** en `.streamlit/config.toml` (primario azul #1A5276, toolbar mínima) — sin él Streamlit usa su rojo por defecto.
 
 ```
 .streamlit/config.toml      # tema (primaryColor azul, toolbarMode minimal)
 src/web/
   __init__.py
-  app.py                    # orquestador: page config + CSS + menú de iconos (streamlit-option-menu)
-                            #   + selector de run activo + toggle claro/oscuro + dispatch a tabs/
+  app.py                    # orquestador: page config + CSS + run activo + st.navigation (arriba)
+                            #   + enlaces directos (?run=…&tab=…) + dispatch a tabs/
   ui/
-    context.py              # DashboardContext (runs, selected_run, run) → ctx
+    context.py              # DashboardContext (runs, selected_run, run, pages) → ctx
+    run_data.py             # resúmenes de runs (veredicto, mejor valor, test…) cacheados por (ruta, mtime)
     theme.py                # diseño: register_plotly_template(mode) + inject_css(mode) — modo
                             #   claro/oscuro (toggle en la sidebar); paleta COLORS/GOOD/WARN/BAD
     charts.py               # helpers Plotly + estilo: _show, _dl_csv, _metric_fig, _overlay_fig,
@@ -634,25 +634,27 @@ src/web/
     helpers.py              # loaders cacheados (_load_df, _get_runs, _class_gallery,
                             #   _load_val_support, _dataset_meta_path…) + utilidades
   tabs/
-    home.py                 # render(ctx) — Overview compacto (1 pantalla): tira de 8 KPIs +
-                            #   3 gráficas variadas (barras GPU-h/entorno · tarta split train/val/test ·
-                            #   treemap desbalance de clases) + tarjeta del run activo (curvas F1/loss) +
-                            #   carrusel de fotos (5/pág, ◀▶, las 19 clases) + tabla "All runs" seleccionable
-    run/                    # paquete: Curves / Per-class / Confusions / Batch / Details (una fila de pestañas)
-                            #   perclass.py = heatmap clases×(P/R/F1) + support (val); confusions.py = top
-                            #   co-activación + matriz 19×19 (avanzado); curves.py = veredicto color-coded
-    live.py                 # Live: sigue un run en curso (events_*.jsonl) con st.fragment(run_every=…);
-                            #   estado/ETA, KPIs, curvas por época, loss por batch, config y entorno
+    runs.py                 # Runs: runs en marcha (veredicto, progreso, Open) + mejor test por dataset +
+                            #   filtros + tabla de runs seleccionable (abre la página Run)
+    run_view/               # Run: selector + resumen (veredicto, 4 cifras, alertas, comparación) +
+                            #   una fila de pestañas (Progress, Errors, Inside the model, Details),
+                            #   cada una con un control segmentado de vistas (sections.py);
+                            #   __init__.py = fragmento con st.fragment(run_every=…) mientras el run vive
+    run/                    # vistas heredadas que Run reutiliza: perclass.py = heatmap clases×(P/R/F1);
+                            #   confusions.py = co-activación; batch.py; curves.py = curva de métrica y caja de test
     comparison.py           # Compare unificado: multiselect → resumen + speedup vs baseline + radar + energía + overlays
     benchmark/              # paquete: Estimate (predict.py, analítico) / Benchmark (report.py + ddp.py + study.py) / Estimate vs Benchmark vs Run (validate.py)
                             #   predict.py = formulario → headline + tabla fórmula tiempo + tabla fórmula memoria
                             #   + calidad + escalado 1→8 GPU + coste; validate.py = Compare vs runs; report.py + ddp.py + study.py
     dataset.py              # Dataset: composición del conjunto + importar runs (subir zip / apuntar a carpeta → copia a logs/)
-    inspector/              # Inspector: análisis a fondo de un run (inspección por época)
+    inspector/              # vistas de inspección por época (un módulo por vista), dibujadas por Run
     data_models.py          # utilidades de la importación de runs
   run_import.py             # import_run_archive (zip) / import_run_folder / _dest_relpath (puro, testeable)
   events_reader.py          # lector incremental de events_*.jsonl (EventsFollower, RunState) y
                             # descubrimiento de runs activos; puro (sin Streamlit)
+  run_summary.py            # resumen de un run (estado, veredicto, mejor valor, test, energía); puro
+  runs_table.py             # filas de la tabla de Runs y comparación con el mejor run del dataset; puro
+  run_details.py            # ajustes y comando de un run para la pestaña Details; puro
   run_registry.py           # descubre runs con rglob (estructura plana y profunda);
                             # RunInfo con env, mode, model, precision (leída del log), CSV paths y events_path;
                             # label compacto con tags [ddp]/[amp]/[deep] (defaults implícitos)
@@ -663,7 +665,7 @@ src/web/
   confusion_matrix_parser.py # lee confusion_matrix_*.csv → matriz numpy por epoch
 ```
 
-**Pestaña Live.** Sigue un run en curso a partir de su flujo de eventos (`events_*.jsonl`, esquema
+**Seguimiento en directo (página Run).** Sigue un run en curso a partir de su flujo de eventos (`events_*.jsonl`, esquema
 en [eventos.md](eventos.md)). `EventsFollower` guarda el desplazamiento en bytes y solo lee lo
 añadido; descarta la última línea si no parsea y la reintenta. El estado (`running`, `completed`,
 `early_stopped`, `failed`, `interrupted`, `stalled`) sale de `run_end` o, sin él, de que el fichero
@@ -674,11 +676,11 @@ tipos desconocidos o de versión mayor se ignoran. La web sigue siendo de solo l
 
 **Predicción de calidad honesta (`predict_quality`, 18/06/26):** la F1 esperada ya **no** es una tabla histórica plana que ignoraba el tamaño del dataset (devolvía 0.68 para vit_base aunque fuera el subset de 5000, real ≈ 0.55). Ahora usa la ley de escalado por datos `F1_inf(N) = F1_full − k·log10(N_full/N)`, calibrada con dos puntos reales (vit_base full=0.68 / subset-5000=0.55 → k≈0.078; vit_tiny subset-5000 → 0.27, también medido). Curva de aprendizaje saturante estándar, banda de incertidumbre por confianza, etiquetada honestamente como **empirical prior** (no medición — el estudio de convergencia sigue siendo la vía medida). `PerformancePredictor (src/benchmark/predictor.py)` delega en este motor y le pasa el tamaño real del split. Rama: `feature/unified-prediction-engine`.
 
-**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y **Run results** muestra una tarjeta "Held-out test set" (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/web/eval_parser.py`.
+**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y la página **Run** muestra una tarjeta "Held-out test set" (pestaña Details) (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/web/eval_parser.py`.
 
 **Specs de GPU** (`src/gpu_specs.py`): deriva núcleos CUDA y Tensor de cada GPU a partir de su compute capability (→ arquitectura → cores/SM) × nº de SMs (V100 5120/640, T4 2560/320, RTX 3060 Ti 4864/152). El `benchmark.py` los registra (bloque CSV `#gpu`) y acepta `--device INDEX`; el predictor analítico los usa para estimar `r_c`.
 
-**Modelos de speedup seleccionables** (`src/estimation_models.py`): leyes analíticas Linear / Amdahl / Gustafson (puras, con fórmula), superponibles sobre la estimación compute/IO-aware del feasibility en **Cost model → Benchmark (DDP)**, con slider de fracción serial *s*.
+**Modelos de speedup seleccionables** (`src/estimation_models.py`): leyes analíticas Linear / Amdahl / Gustafson (puras, con fórmula), superponibles sobre la estimación compute/IO-aware del feasibility en **Predictor → Benchmark (DDP)**, con slider de fracción serial *s*.
 
 ### Arranque
 
@@ -687,18 +689,16 @@ uv run streamlit run src/web/app.py
 # Abre http://localhost:8501
 ```
 
-### Estructura (menú de iconos, 7 secciones, selección de run por tabla)
+### Estructura (navegación nativa, 5 páginas, selección de run por tabla)
 
-**Navegación:** menú lateral con iconos (`streamlit-option-menu`) — **7 secciones** (Overview, Live, Inspector, Run results, Compare, Cost model, Dataset). **Regla de diseño: nunca más de un nivel de pestañas dentro de una sección.** El **run activo** es estado compartido (`session_state["run_label"]`): se elige clicando una fila de la tabla del Overview (`st.dataframe(on_select)`) o con el selector compacto de la sidebar (filtro de entorno, filtro de dataset cuando hay más de uno + etiquetas cortas, sin desbordamiento). System se eliminó (el monitor de hardware no servía con el flujo Kaggle) y la importación de runs vive en la sección Dataset.
+**Navegación:** `st.navigation` arriba (`position="top"`) con **5 páginas** (Runs, Run, Compare, Predictor, Dataset; la página Launch del diseño de [`web_producto.md`](web_producto.md) llegará aparte). **Regla de diseño: una sola fila de pestañas por página y, dentro de cada una, como máximo un control segmentado (nunca pestañas dentro de pestañas).** El **run activo** es estado compartido (`session_state["run_label"]`): se elige clicando una fila de la tabla de Runs (`st.dataframe(on_select)`), con **Open** en un run en marcha o con el selector de la cabecera de Run. Los filtros de Runs sobreviven al cambio de página (`persist_state="session"`). Los enlaces `?run=<sello>&tab=<x>` anteriores a la navegación se traducen a la página nueva en `app.py` (`overview`→Runs, `live`/`inspector`/`run`→Run, `benchmark`→Predictor, `data`→Dataset). La importación de runs vive en la página Dataset.
 
 | Sección (menú) | Contenido |
 |---|---|
-| **Overview** | Dashboard compacto: tira de 8 KPIs · ranking Best F1 · tarjeta del run activo (mini F1/loss + veredicto) · velocidad media/epoch · donut de estrategias · **panel del dataset** (splits, subset usado por los runs recientes, clases frecuentes, **galería de las 19 clases** con info multi-etiqueta) · tabla "All runs" seleccionable con sparklines |
-| **Run results** | **Una fila de pestañas**: Curves · Per-class (barras+tendencia) · Confusions (diagnósticos multi-etiqueta) · Batch (selector de vista) · Details (tiempo + config/anomalías/log) |
+| **Runs** | ¿Qué está pasando y qué ha salido? Runs en marcha (veredicto, barra de épocas, Open) · mejor test por dataset · filtros (dataset, entorno, modelo, estrategia, búsqueda) · tabla de todos los runs con estado, métrica principal, test, duración y veredicto |
+| **Run** | Selector con búsqueda + resumen (veredicto, 4 cifras, alertas, comparación con el mejor run del dataset) + **una fila de pestañas**: Progress (Curves · Pace · System) · Errors (Confusion · Per class · ROC and PR · Calibration · Clinical · Subgroups · Misclassified · Samples) · Inside the model (Architecture · Layers · Grad-CAM · Embeddings · Dynamics) · Details (Settings · Test set · Alerts · Log). Solo se calcula la pestaña abierta |
 | **Compare** | **Sección única**: multiselect (hasta 12 runs, `MAX_RUNS` en `src/web/tabs/comparison/__init__.py`) → resumen · speedup vs baseline (tabla+barras+veredictos+validación feasibility+escalado) · radar · energía · overlays |
-| **Cost model** (antes "Estimate/Benchmark", antes "Feasibility"→"Performance") | 3 pestañas, en orden: **Estimate** (antes "Predict"; predictor **analítico**: formulario → headline + **tablas con las fórmulas** de tiempo `max(compute,I/O)+sync`, memoria `weights+grad+Adam+activations+overhead` y **energía `potencia × tiempo`** con los valores puestos + calidad + escalado 1→8 GPU + coste nube; mismo motor que `paravit estimate`) · **Benchmark** (antes "Report"; **medición empírica** generada en terminal con `paravit benchmark`: hardware, throughput, tiempo, escalado distribuido, coste, estudio de convergencia) · **Compare with runs** (antes "Estimate vs Benchmark vs Run"; comparación a **3 fuentes** — analítico / benchmark / run real — con **gráficas de barras agrupadas por métrica** (tiempo, energía, F1) en rojo/verde/azul, selector de fuente por gráfica, scorecard y scatter de calibración; el benchmark solo modela single+DDP, así que para MP/heterogéneo se ocultan sus barras y manda el analítico) |
-| **Live** | Sigue un run en curso a partir de `events_*.jsonl` (estado, ETA, curvas, loss por batch) |
-| **Inspector** | Análisis a fondo de un run desde `events_*.jsonl` y `inspect_<sello>/` (calibración, umbrales, dinámica, Grad-CAM…) |
+| **Predictor** (antes "Cost model", antes "Estimate/Benchmark", antes "Feasibility"→"Performance") | 3 pestañas, en orden: **Estimate** (antes "Predict"; predictor **analítico**: formulario → headline + **tablas con las fórmulas** de tiempo `max(compute,I/O)+sync`, memoria `weights+grad+Adam+activations+overhead` y **energía `potencia × tiempo`** con los valores puestos + calidad + escalado 1→8 GPU + coste nube; mismo motor que `paravit estimate`) · **Benchmark** (antes "Report"; **medición empírica** generada en terminal con `paravit benchmark`: hardware, throughput, tiempo, escalado distribuido, coste, estudio de convergencia) · **Compare with runs** (antes "Estimate vs Benchmark vs Run"; comparación a **3 fuentes** — analítico / benchmark / run real — con **gráficas de barras agrupadas por métrica** (tiempo, energía, F1) en rojo/verde/azul, selector de fuente por gráfica, scorecard y scatter de calibración; el benchmark solo modela single+DDP, así que para MP/heterogéneo se ocultan sus barras y manda el analítico) |
 | **Dataset** | Composición del conjunto del run activo e importación de runs entrenados en otra máquina (zip o carpeta → copia a `logs/`) |
 
 **Predicción vs realidad** (rediseño de la antigua "Comparar vs training"): elige el run en la barra lateral → auto-empareja su feasibility (mismo modelo/entorno); muestra estimado vs real con semáforo y un veredicto en lenguaje natural (precisa / optimista por I/O / pesimista). Avisa si el run es distribuido (la estimación es single-GPU → la diferencia incluye el speedup).

@@ -140,7 +140,7 @@ supervisado en PANDA):
 
 ## Arquitectura de cada modelo
 
-`paravit arch --model <nombre>` (o la vista Inspector → Architecture) dibuja la red con la figura
+`paravit arch --model <nombre>` (o la vista Run → Inside the model → Architecture) dibuja la red con la figura
 formal de su familia y los números leídos del modelo real (ver
 [`docs/inspeccion.md`](../inspeccion.md)). Figuras de los modelos que usa el proyecto (SVG,
 generadas con `paravit arch --img-size 224`, 256 para SwinV2, y 1000 clases):

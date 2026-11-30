@@ -44,7 +44,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`; lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
 | `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
-| `src/web/` | Dashboard Streamlit: `app.py` orquesta, `tabs/*` con `render(ctx)`, parsers de logs/CSV; lógica pura del selector y los enlaces en `run_select.py`, rutas de datos desde los perfiles en `data_paths.py` |
+| `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py` |
 | `scripts/` | Puntos de entrada por estrategia (`train_single_gpu.py`, `train_ddp.py`, …) + `benchmark.py`, `eval.py`, `predict.py`, `select_ensemble.py`, `compare_predictions.py`, `predictor_architecture_study.py` |
 | `src/slurm.py`, `cluster/` | `paravit train --launcher slurm` (rendezvous `c10d`, mismo comando en todos los nodos), plantillas `cluster/slurm/*.sbatch` y receta Apptainer; [guía](cluster/README.md) |
 | `kaggle/` | Kernels de Kaggle (2 × T4): mosaicos y entrenamientos de PANDA con DDP, y `benchmark_t4/`; [guía](kaggle/README.md) |

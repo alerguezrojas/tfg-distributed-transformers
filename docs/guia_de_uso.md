@@ -112,7 +112,7 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 ```
 
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
-`logs/<entorno>/benchmark/`, que el panel web muestra en *Cost model → Benchmark*. Con
+`logs/<entorno>/benchmark/`, que el panel web muestra en *Predictor → Benchmark*. Con
 `--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
@@ -215,7 +215,7 @@ Tras las métricas agregadas y por clase, `eval` añade (solo si procede):
   por muestra para rehacer análisis sin reinferir (formato en [`inspeccion.md`](inspeccion.md)).
   Sin ruta (`scripts/eval.py --save-predictions`; en `paravit.py`, `--save-predictions-auto`) lo
   guarda en la carpeta de logs del run como `test_preds_<ts>.npz`, con el sello del run, y el
-  Inspector de la web lo ofrece como fuente «Test (eval)».
+  la web lo ofrece como fuente «Test» en la pestaña *Errors* del run.
 - `--tta N` (1, 2, 4 u 8) promedia las probabilidades de la imagen volteada y girada 90°
   (`src/training/tta.py`); solo para imágenes sin orientación (histología, satélite). En PANDA,
   `--tta 8` sube algo el QWK y el AUC y reduce la variación entre semillas
@@ -519,10 +519,10 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `confusion_matrix_*.csv` | Matriz de co-activación 19×19 por época |
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
-| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la pestaña *Live* |
+| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
 | `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)); no se versiona |
 | `test_<fecha>.csv` | Resultado de la evaluación en test (si se ejecutó `eval`); el sello es el del run, y la web solo lo muestra en ese run (los `test_*.csv` sin el sello de ningún run quedan sin asignar) |
-| `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); el Inspector las lee |
+| `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); la pestaña *Errors* de *Run* las lee |
 
 Los pesos van a `checkpoints/<env>/[<dataset>/]<modo>/<modelo>/<DDMMYYYY_HHMMSS>/` (fuera de git): una
 carpeta por run, con el mismo sello que sus logs. Por defecto solo se conservan `best.pt` (mejor época
@@ -548,27 +548,36 @@ ficheros.
 uv run paravit.py dashboard    # → http://localhost:8501
 ```
 
-Interfaz de solo lectura (el terminal ejecuta, la web analiza), con siete secciones: **Overview**
-(indicadores globales, run activo, tabla de runs), **Live** (seguimiento de un entrenamiento en
-curso, ver más abajo), **Inspector** (análisis a fondo de un run, ver más abajo), **Run results** (curvas, métricas por clase,
-confusiones, lotes y detalles del run activo), **Compare** (hasta 12 runs de un mismo dataset:
-tabla de resultados y de ajustes con el interruptor *Hide identical columns*, métricas en la mejor época con diferencias frente a un run de referencia, aceleración frente a una referencia, energía y curvas superpuestas), **Cost model** (el estimador analítico, los
-informes del benchmark y la comparación con los runs) y **Dataset** (composición
-del conjunto e importación de runs). Interfaz en inglés. El modo claro u oscuro sigue el del sistema o el menú *Settings* de Streamlit (tema nativo en `.streamlit/config.toml`). Cada run tiene un color fijo en todas las gráficas de comparación y train, val y test tienen un color fijo en toda la web; el estado del run (Running, Finished, Failed, Stalled) se muestra como un punto de color con su nombre.
+La web lee `logs/` (no entrena en su propio proceso ni usa la GPU) y está organizada por
+preguntas, con la navegación nativa de Streamlit arriba. Cinco páginas: **Runs** (¿qué está
+pasando y qué ha salido?: los runs en marcha, el mejor resultado en test de cada dataset y la tabla
+de todos los runs con su veredicto), **Run** (un run, del veredicto al detalle, ver más abajo),
+**Compare** (hasta 12 runs de un mismo dataset: tabla de resultados y de ajustes con el interruptor
+*Hide identical columns*, métricas en la mejor época con diferencias frente a un run de referencia,
+aceleración frente a una referencia, energía y curvas superpuestas), **Predictor** (el estimador
+analítico, los informes del benchmark y la comparación con los runs) y **Dataset** (composición del
+conjunto e importación de runs). Interfaz en inglés. El modo claro u oscuro sigue el del sistema o el
+menú *Settings* de Streamlit (tema nativo en `.streamlit/config.toml`). Cada run tiene un color fijo
+en todas las gráficas de comparación y train, val y test tienen un color fijo en toda la web; el
+estado del run (Running, Finished, Failed, Stalled) se muestra como un punto de color con su nombre.
 
-**Elegir un run y enlazarlo.** La barra lateral (unos 300 px) tiene el run activo, un buscador de texto (cada palabra debe
-aparecer en la etiqueta, el modelo, el dataset, el entorno o la estrategia), el selector de run y
-un desplegable *Filters* con los filtros por entorno, dataset, modelo y estrategia y el recuento de
-runs que coinciden. La URL refleja siempre lo que se ve: `?run=<sello>&tab=<sección>` (por
-ejemplo `?run=17102026_110000&tab=compare`). Abrir un enlace así lleva directamente a ese run y a
-esa sección (`overview`, `live`, `inspector`, `run`, `compare`, `benchmark`, `data`); un enlace con
-un run o sección que no existen cae en los valores por defecto. En el Overview, la tabla *Test
-results* da el mejor resultado en test de cada dataset (con `paravit eval`) con la
-métrica principal de ese dataset, sin mezclar datasets. El indicador *GPU time* multiplica el
-tiempo de reloj por las GPU del run (manifiesto o línea `Configuración:`) y avisa de los runs que
-no lo registran, que cuenta con una.
+**Elegir un run y enlazarlo.** En *Runs*, una fila de filtros (dataset, entorno, modelo, estrategia
+y un buscador de texto: cada palabra debe aparecer en la etiqueta, el modelo, el dataset, el entorno
+o la estrategia) acota la tabla y da el recuento «N of M runs». La primera columna es legible
+(modelo, precisión y fecha), y siguen el dataset, el estado (*Finished*, *Running*, *Failed*,
+*Stalled*), la métrica principal de validación (la mejor), la de test si existe, la duración y la
+frase del veredicto. Seleccionar una fila, o pulsar **Open** en un run en marcha, abre la página
+*Run* de ese run. La página *Run* tiene su propio selector, con búsqueda, en la cabecera. Los
+filtros se recuerdan al cambiar de página. La URL refleja el run activo: `/run?run=<sello>` (por
+ejemplo `/run?run=17102026_110000`). Los enlaces de antes, `?run=<sello>&tab=<sección>`, siguen
+funcionando: `overview` abre *Runs*; `live`, `inspector` y `run`, *Run*; `compare`, *Compare*;
+`benchmark`, *Predictor*; `data`, *Dataset*. Un enlace con un run o una sección que no existen cae
+en los valores por defecto. Encima de la tabla, una línea por dataset da el mejor resultado en test
+(con `paravit eval`) con la métrica principal de ese dataset, sin mezclar datasets. Los veredictos
+se cachean por ruta y fecha de modificación de los ficheros del run, así que 180 runs solo cuestan
+una lectura la primera vez.
 
-**Estimación frente a medida.** En *Cost model → Compare with runs*, el
+**Estimación frente a medida.** En *Predictor → Compare with runs*, el
 predictor analítico recibe de cada run su propia configuración, leída de su manifiesto (o de la
 línea `Configuración:`): modelo, resolución, canales, clases, tamaños de train y val, lote,
 precisión, estrategia, número de GPU y nombre de la GPU. Así PANDA a 512 px se estima con los
@@ -587,7 +596,7 @@ al vuelo), y la precisión del predictor por hardware y régimen está en
 **Rutas de los datos.** La web no lleva rutas fijas: busca BigEarthNet en los perfiles de
 `configs/machines/` (el activo por `PARAVIT_MACHINE` o por el host, y luego los demás). Si no
 encuentra el dataset en esta máquina, lo dice y muestra cifras incluidas en el código. Las clases
-y los nombres de *Run results* salen del manifiesto del run (que los escribe desde su `DatasetSpec`);
+y los nombres de la página *Run* salen del manifiesto del run (que los escribe desde su `DatasetSpec`);
 los grupos de ecosistema de las confusiones son solo de BigEarthNet.
 
 **La web conoce el dataset y la métrica de cada run.** Los metadatos salen del manifiesto del run
@@ -597,14 +606,14 @@ los grupos de ecosistema de las confusiones son solo de BigEarthNet.
 - **Etiqueta del run:** además de fecha, entorno, dataset, modelo y precisión, añade solo lo que
   no es el valor por defecto: `· ce_emd · seed 43 · train: karolinska · color 0.2 · 512px`
   (pérdida, semilla distinta de 42, hospital, aumentos de color, resolución distinta de 224). Así
-  dos runs se distinguen en la barra lateral, en las tablas y en *Compare*.
+  dos runs se distinguen en el selector, en las tablas y en *Compare*.
 - **Métrica principal por run** (la de `select_by`; si falta, la del dataset): **QWK** en PANDA,
-  **AUC** en MedMNIST y **F1** en BigEarthNet. Overview, Run results y Compare usan su nombre y
-  su valor, dibujan su curva (también `val_qwk`) y rotulan la pérdida real (BCE, CE, CE + EMD).
-  Los indicadores del Overview (mejor resultado, época más rápida) son del dataset del filtro
-  lateral o, si es «All», del run activo, y nunca mezclan F1 con QWK. Si el CSV de un run antiguo
-  no tiene la columna (p. ej. `val_auc`), se usa F1.
-- **Paneles por dataset:** solo se muestran los del dataset en curso. BigEarthNet conserva los
+  **AUC** en MedMNIST y **F1** en BigEarthNet. Runs, Run y Compare usan su nombre y su valor,
+  dibujan su curva (también `val_qwk`) y rotulan la pérdida real (BCE, CE, CE + EMD). La
+  comparación con el mejor run del dataset (en el resumen de *Run*) y la línea de test por dataset
+  de *Runs* nunca mezclan F1 con QWK. Si el CSV de un run antiguo no tiene la columna (p. ej.
+  `val_auc`), se usa F1.
+- **Paneles por dataset:** la página *Dataset* muestra solo los del dataset del run activo. BigEarthNet conserva los
   suyos (reparto, desequilibrio de clases, un parche por clase). Los demás tienen una vista
   genérica con lo que hay en `logs/`: tarea, clases (y si son ordenadas), tamaños de train y val
   del run, hospitales (`data.providers`), la distribución de clases de la validación y miniaturas
@@ -621,78 +630,42 @@ los grupos de ecosistema de las confusiones son solo de BigEarthNet.
   agrupa. La tabla pone la métrica justo después del nombre del run y añade columnas de semillas,
   hospitales, color y resolución; el radar usa las métricas que registraron los runs.
 
-### Seguir un entrenamiento en directo (Live)
+### La página Run: un run, del veredicto al detalle
 
-Mientras un run entrena, el proceso principal añade eventos a
-`logs/<entorno>/…/events_<DDMMYYYY_HHMMSS>.jsonl`, junto al `train_*.log` del mismo run. La sección
-**Live** los lee de forma incremental (solo lo nuevo en cada vuelta) y muestra:
+Arriba, un selector con búsqueda. Debajo, siempre visible, el **resumen**: el estado (punto de
+color y texto) con la frase del veredicto, cuatro cifras (mejor métrica de validación y su época,
+test si existe, duración o fin previsto, y energía si el run usó `--fn energy`), las alertas del
+veredicto (las tres primeras) y cómo queda frente al mejor run del mismo dataset («0.012 below the
+best PANDA run on validation (…)»). Si el run está en marcha, el resumen y la pestaña abierta se
+refrescan solos cada 5 s (solo ese bloque se vuelve a pintar) y hay una barra con las épocas hechas;
+al terminar el run, una última vuelta apaga el temporizador. El veredicto sale del flujo de eventos
+(`events_*.jsonl`, ver [eventos.md](eventos.md)) o, en los runs antiguos, de su CSV de épocas o de su
+log; el estado *Failed* solo se distingue con eventos.
 
-- **Estado**: *Running*, *Completed*, *Early stopped*, *Failed* o *Stalled* (el run no ha terminado
-  pero el fichero lleva más de N minutos sin cambios; por defecto 10, configurable en la propia
-  sección), con el dataset, el modelo y la estrategia.
-- **Progreso y ETA**: épocas hechas frente a las planificadas. El ETA es la media del tiempo de
-  época por las épocas que faltan, así que es una cota superior si hay *early stopping*.
-- **Indicadores**: épocas hechas, mejor valor de la métrica de selección y la última loss, F1 y AUC
-  de validación (con su variación respecto a la época anterior).
-- **Curvas**: loss de train y validación, F1 y AUC de validación por época y, si el entrenamiento
-  registra batches, la loss por batch.
-- **Configuración y entorno** del run (versiones, equipo, dispositivos) en un desplegable.
+Debajo, **una sola fila de pestañas** y, dentro de cada una, como máximo un control segmentado con
+sus vistas. Solo se calcula la pestaña abierta, y cada control pone primero las vistas con datos y
+al final las que no los tienen (marcadas «no data»); al elegir una, una frase dice la opción de
+entrenamiento que la genera (`--monitor`, `--layers confusion`, `--layers batch-monitor`,
+`--fn energy`…).
 
-Se elige el run en la lista (por defecto, el activo más reciente), el interruptor **Live** activa o
-pausa el refresco automático y **Refresh every** fija el intervalo (2, 5, 10 o 30 s). Solo se vuelve
-a pintar el contenido de la sección, no el resto de la página. Si se lanza un entrenamiento con la
-sección ya abierta, pulsar **Refresh now** para que aparezca en la lista. La web no entrena ni
-toca la GPU: solo lee el fichero.
+| Pestaña | Vistas |
+|---|---|
+| **Progress** | *Curves* (métrica principal con la época del mejor valor y su valor en test, y pérdida), *Pace* (segundos por época y, con `--layers batch-monitor`, rendimiento por lote: muestras/s, espera del DataLoader y tiempo de paso) y *System* (utilización, memoria, potencia, temperatura y reloj por GPU, CPU y RAM del proceso). |
+| **Errors** | *Confusion* y *Per class* (de `--layers confusion`), *ROC and PR* (con intervalos *bootstrap* al 95 %), *Calibration* (diagrama de fiabilidad, ECE, pendiente e intercepto), *Clinical* (punto de operación de una clase con sensibilidad, especificidad, VPP, VPN y matriz 2×2), *Subgroups* (solo con `groups.npz`), *Misclassified* (peores errores y matriz de confusión con imágenes) y *Samples* (galería con filtros y trayectoria por época). |
+| **Inside the model** | *Architecture* (la figura formal de la familia, coloreada por una métrica), *Layers* (mapas de calor por grupo de capas e histogramas), *Grad-CAM*, *Embeddings* (PCA o UMAP) y *Dynamics* (cartografía de datos y cambios de acierto entre épocas). |
+| **Details** | *Settings* (el comando para reproducir el run, tal como lo registró el manifiesto, y su configuración), *Test set* (resultados de `paravit eval`), *Alerts* (la lista completa y filtrable de alertas de salud) y *Log*. |
 
-### Analizar un run a fondo (Inspector)
+Las vistas por época (las de *Errors* salvo *Confusion* y *Per class*, y las de *Inside the model*
+salvo *Architecture* y *Layers*) usan un deslizador de época; por defecto sigue la última. Si el run
+tiene `test_preds_<ts>.npz` (de `eval --save-predictions`), *Errors* añade un selector de fuente,
+«Validation» (el monitor) o «Test» (la evaluación): en test funcionan *ROC and PR*, *Calibration*,
+*Clinical* y *Subgroups* sobre las predicciones de la evaluación; en tareas ordinales, *Clinical*
+añade la tabla de cortes «grado ≥ k». Los datos de inspección se generan con `--monitor`
+([inspeccion.md](inspeccion.md)) y se cachean por ruta y fecha de modificación.
 
-**Inspector** abre un run con flujo de eventos y/o directorio `inspect_<ts>/` (se generan con
-`--monitor`, ver [inspeccion.md](inspeccion.md)) y sirve tanto en vivo (mismo refresco que Live)
-como a posteriori. Un selector elige la vista; las vistas por época usan un deslizador de época
-(por defecto sigue la última):
+![Página Runs](img/web_runs.png)
 
-- **System**: utilización, memoria, potencia, temperatura y reloj por GPU; CPU y RAM del proceso;
-  medias, picos y energía aproximada (integral de la potencia muestreada).
-- **Performance**: muestras/s, tiempo de paso y espera del DataLoader. Más de un 30 % del tiempo
-  esperando datos se diagnostica como cuello de I/O.
-- **Predictions**: galería de miniaturas con borde verde (acierto) o rojo (fallo), filtros por
-  clase real y predicha, acierto, cambio respecto a la época anterior y orden por pérdida o
-  confianza; al elegir una muestra, su trayectoria por época y su Grad-CAM.
-- **Errors**: peores errores, matriz de confusión (conteos o normalizada) con las imágenes de la
-  celda elegida, y TP/FP/FN por clase.
-- **Curves**: ROC y PR por clase con macro y micro, F1/sensibilidad/especificidad frente al umbral,
-  tabla por clase y evolución del AUC y AP macro. Las métricas macro (y, si se pide, las de cada clase) llevan
-  intervalos de confianza *bootstrap* al 95 % con 200, 1000 o 2000 remuestras. Usa las probabilidades de toda la validación si
-  el run las guardó; si no, las del subconjunto (y lo indica).
-- **Clinical**: punto de operación de una clase (uno contra el resto en multiclase): umbral manual, el óptimo de
-  validación del run, sensibilidad objetivo (0,90 / 0,95…) o Youden; sensibilidad, especificidad, VPP, VPN, F1 y
-  matriz 2×2 con intervalos de confianza, prevalencia editable para VPP/VPN y ROC con el punto marcado.
-- **Calibration**: diagrama de fiabilidad, histograma de confianza, ECE/MCE/Brier, pendiente e intercepto de
-  calibración (pendiente < 1 = sobreconfianza), ECE adaptativa y por clase, y su evolución por época.
-- **Subgroups**: solo aparece si el run tiene `groups.npz` (ver [inspeccion.md](inspeccion.md)); métricas por
-  grupo con intervalos y la brecha entre el mejor y el peor.
-- **Dynamics**: cartografía de datos (fácil, ambigua, difícil) y cambios de acierto entre épocas;
-  las muestras «difíciles» son candidatas a etiqueta errónea.
-- **Embeddings**: proyección 2D (PCA, o UMAP si está instalado) coloreada por clase o acierto.
-- **Explain**: panel de Grad-CAM superpuesto (opacidad ajustable) y su evolución por época.
-- **Layers**: mapas de calor por grupo de capas de la norma del gradiente, la norma de los pesos y
-  el ratio de actualización (banda sana 1e-4 a 1e-2), e histogramas de pesos (o de gradientes, si el run los
-  trae) por época.
-- **Alerts**: lista cronológica de las alertas de salud del entrenamiento (NaN, divergencia, sobreajuste,
-  gradientes, cuello de I/O, GPU). Las activas salen como banner (rojo = crítica, ámbar = aviso) en la
-  cabecera del Inspector y de Live.
-
-Si el run tiene `test_preds_<ts>.npz` (de `eval --save-predictions`), arriba aparece un selector de
-fuente, «Validation (monitor)» o «Test (eval)». En test funcionan *Curves*, *Clinical*,
-*Calibration* y *Subgroups* sobre las predicciones de la evaluación; en tareas ordinales, *Clinical*
-añade la tabla de cortes «grado ≥ k».
-
-Cada vista indica cómo activar los datos que le faltan (`--monitor`, `monitor.layers: true`…). Solo
-se calcula la vista elegida y los `.npz` se cachean por ruta y fecha de modificación.
-
-![Overview del cuadro de mandos](img/dashboard_overview.png)
-
-![Run results](img/web_run.png)
+![Página Run](img/web_run.png)
 
 ![Compare](img/web_compare.png)
 
@@ -710,7 +683,7 @@ experimentos del TFG es el siguiente.
 3. **Entrenar.** `paravit train` lanza el entrenamiento con la estrategia y la instrumentación
    elegidas. En una máquina remota, `--dry-run` proporciona el comando exacto que hay que ejecutar.
 4. **Analizar.** Los artefactos del entrenamiento se importan en el cuadro de mandos si vienen de otra
-   máquina, y las secciones Run results, Compare y Cost model permiten estudiar el run,
+   máquina, y las páginas Run, Compare y Predictor permiten estudiar el run,
    compararlo con los demás y contrastar lo predicho con lo medido.
 
 ## 9. Las pruebas

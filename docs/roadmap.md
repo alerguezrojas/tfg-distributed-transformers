@@ -597,7 +597,10 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Web: pestaña *Live* que sigue un run en curso con lectura incremental del flujo.
 - [x] Web: rediseño profesional (tema nativo, paleta y estados coherentes, textos sobrios).
 - [x] Web, fase B del rediseño: módulo puro del veredicto de un run (`src/analysis/verdict.py`).
-      Pendiente: usarlo en las páginas (fase siguiente).
+- [x] Web, fases C y D del rediseño: navegación nativa (`st.navigation`, arriba), página *Runs*
+      (runs en marcha, mejor test por dataset, filtros y tabla con el veredicto de cada run) y
+      página *Run* única (resumen y cuatro pestañas) que sustituye a Live, Inspector y Run results.
+      Pendiente: Lanzar (fase E) y la frase inicial de Comparar y Predictor (fase F).
 - [x] Limpieza de la deuda de las trazas (docstrings, `LayerHooksDecorator`, *batch hooks* con
       `batch-table`, dependencias).
 - [x] Muestreo de sistema (evento `system`: GPU por NVML, CPU y RAM) y rendimiento por batch

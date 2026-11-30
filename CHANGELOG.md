@@ -6,6 +6,22 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Web, fases C y D del diseño de `docs/web_producto.md`: la navegación pasa a `st.navigation`
+  (arriba) con cinco páginas, **Runs**, **Run**, **Compare**, **Predictor** (antes *Cost model*) y
+  **Dataset**, y se retira `streamlit-option-menu` del código (queda en `pyproject.toml` hasta que
+  se regenere `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
+  épocas y botón *Open*, el mejor test de cada dataset en una línea y una tabla de runs
+  (selección de fila abre el run) con estado, métrica, test, duración y veredicto, con filtros
+  (dataset, entorno, modelo, estrategia, búsqueda) que se recuerdan al cambiar de página. **Run**
+  sustituye a Live, Inspector y Run results: selector con búsqueda, resumen siempre visible
+  (veredicto, cuatro cifras, alertas, comparación con el mejor run del dataset, refresco con
+  `st.fragment(run_every=…)` mientras entrena) y una fila de pestañas, *Progress*, *Errors*,
+  *Inside the model* y *Details*, con un control segmentado de vistas (las vistas sin datos al
+  final y una frase con la opción que las genera). Se quitan de la web los filtros y el selector
+  de la barra lateral, el banner de alertas (`ui/alert_banner.py`) y los paneles agregados del
+  Overview. Los enlaces `?run=…&tab=…` anteriores siguen funcionando. Los veredictos de los runs
+  se cachean por (ruta, mtime). Nuevos módulos puros `run_summary.py`, `runs_table.py` y
+  `run_details.py`.
 - Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
   `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
   entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa

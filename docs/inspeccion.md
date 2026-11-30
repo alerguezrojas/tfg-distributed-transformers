@@ -125,7 +125,7 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 
 ### Arquitectura en vivo (`src/training/architecture_monitor.py`)
 
-La vista **Inspector → Architecture** dibuja la red con la **figura formal de su familia**, la
+La vista **Run → Inside the model → Architecture** dibuja la red con la **figura formal de su familia**, la
 que usa el artículo original, con los números reales del modelo (nada está escrito a mano por
 modelo: salen de los módulos instanciados y de las formas medidas con un *forward* de una imagen
 de ceros en CPU, o con las que el monitor ya midió en el batch capturado). Familias con figura:
@@ -381,7 +381,7 @@ orden del split evaluado, lo necesario para rehacer cualquier análisis sin volv
 `src.analysis.io.load_predictions(path)` lo lee (`Predictions`). Con `--max-batches` el fichero
 contiene solo las muestras evaluadas.
 
-**Dónde vive para que la web lo vea.** El Inspector busca `test_preds_<ts>.npz` en la carpeta de
+**Dónde vive para que la web lo vea.** La web (pestaña *Errors* de *Run*) busca `test_preds_<ts>.npz` en la carpeta de
 logs del run (`logs/<output.env>/<run_subdir>/`), con el mismo sello `DDMMYYYY_HHMMSS` que
 `train_<ts>.log`. Basta `--save-predictions` **sin ruta** (en `paravit.py eval`,
 `--save-predictions-auto`). `eval` lo deduce como el *builder*: la carpeta del checkpoint es
@@ -431,11 +431,11 @@ Decisiones de método:
   supera el ruido hay que mirar los intervalos.
 - Los umbrales de punto de operación deben fijarse en validación y aplicarse a test.
 
-### Vistas clínicas del Inspector
+### Vistas clínicas (pestaña Errors de la página Run)
 
 La web usa estas funciones en cuatro sitios (`src/web/inspector_stats.py` reúne los helpers puros):
 
-- **Curves:** AUC, AP, F1, sensibilidad, especificidad y exactitud macro con IC95 (`metrics_with_ci`),
+- **ROC and PR:** AUC, AP, F1, sensibilidad, especificidad y exactitud macro con IC95 (`metrics_with_ci`),
   y opcionalmente IC por clase (un *bootstrap* por columna; en multiclase solo AUC y AP). Control de
   remuestras (200 / 1000 / 2000), semilla fija 0, resultados cacheados por (fichero, mtime,
   ajustes). Cada intervalo lleva la nota «95% CI, percentile bootstrap, n=…».
@@ -452,18 +452,17 @@ La web usa estas funciones en cuatro sitios (`src/web/inspector_stats.py` reúne
 - **Subgroups:** solo si existe `groups.npz`. Métricas por grupo con IC opcional y brecha máx-mín;
   se calculan sobre el subconjunto monitorizado (el que tiene los grupos alineados), así que los
   grupos pequeños son ruidosos (`min_size` los marca y los excluye de la brecha).
-- **Fuente de datos (validación o test):** si el run tiene `test_preds_<ts>.npz`, el Inspector
-  ofrece «Validation (monitor)» o «Test (eval)». En test funcionan *Curves*, *Clinical*,
-  *Calibration* y *Subgroups* (las variables `group__*` del `.npz`), con los mismos cálculos de
+- **Fuente de datos (validación o test):** si el run tiene `test_preds_<ts>.npz`, la pestaña
+  *Errors* ofrece «Validation» (el monitor) o «Test» (`eval`). En test funcionan *ROC and PR*,
+  *Clinical*, *Calibration* y *Subgroups* (las variables `group__*` del `.npz`), con los mismos cálculos de
   `src/analysis/` sobre `probs` y `targets`; el umbral por defecto es el guardado por `eval`. En
   tareas ordinales, *Clinical* añade la tabla de cortes «grado ≥ k» (`clinical_cutoffs`). No hay
-  *Predictions*, *Errors* (necesitan miniaturas y pérdida por muestra), *Dynamics*, *Embeddings* ni
-  *Explain*, ni evolución por época (una sola evaluación). Un run con solo `test_preds_*.npz` (sin
-  events ni `inspect_*`) también aparece en la lista. La web solo abre ficheros dentro de `logs/` y
+  *Samples* ni *Misclassified* (necesitan miniaturas y pérdida por muestra), y *Dynamics*,
+  *Embeddings* y *Grad-CAM* están en otra pestaña y solo leen el monitor, ni evolución por época
+  (una sola evaluación). Un run necesita su `train_<ts>.log` para aparecer en la web. La web solo abre ficheros dentro de `logs/` y
   carga el `.npz` con `allow_pickle=False`.
-- **Alerts:** lista cronológica de los eventos `alert` y banner con las alertas activas en la
-  cabecera del Inspector y de Live. Como no hay evento de «resuelta», *activa* se define por
-  recencia: la última de cada (`code`, `group`) emitida en la época actual o la anterior (con el
-  run terminado, todas las que saltaron). Rojo = `critical`, ámbar = `warning`.
+- **Alerts** (pestaña *Details*): lista cronológica y filtrable de los eventos `alert`. El resumen
+  de la página *Run* da una frase por código de alerta (`group_alerts`, las tres primeras), y el
+  veredicto solo cambia de estado con las graves (ver `src/analysis/verdict.py`).
 - **Layers:** si el run trae histogramas de gradientes (`kind: "gradients"`) aparece un selector
   Weights / Gradients.
