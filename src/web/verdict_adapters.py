@@ -55,6 +55,37 @@ def snapshot_from_state(state: RunState) -> RunSnapshot:
         total_time_s=_float(end.get("total_time_s")))
 
 
+def snapshot_from_rows(rows: list[dict], metric: MetricInfo, planned: int | None, *,
+                       ended: bool = True, last_event_time: float | None = None,
+                       test_metric: float | None = None) -> RunSnapshot:
+    """Snapshot of a run that has only its epoch table (older runs: CSV or parsed log).
+
+    ``rows`` carry the epoch table's columns (``epoch_time_s`` of the CSV or ``epoch_time`` of
+    the parsed log). A run still being written (``ended=False``) is judged by ``last_event_time``
+    (the file's modification time).
+    """
+    points = [EpochPoint(
+        epoch=int(_float(r.get("epoch")) or i + 1),
+        train_loss=_float(r.get("train_loss")), val_loss=_float(r.get("val_loss")),
+        metric=_float(r.get(metric.column)),
+        epoch_time_s=_float(r.get("epoch_time_s", r.get("epoch_time"))),
+    ) for i, r in enumerate(rows)]
+    planned = planned or len(points)
+    return RunSnapshot(
+        epochs=points, metric_name=metric.name, planned_epochs=planned, ended=ended,
+        end_status="completed" if ended else None, early_stopped=ended and len(points) < planned,
+        last_event_time=last_event_time, test_metric=test_metric)
+
+
+def _rows_metric(rows: list[dict], meta: RunMeta | None,
+                 metric: MetricInfo | None = None) -> MetricInfo:
+    """The run's main metric, or the macro F1 when the table lacks its column."""
+    metric = metric or (meta.metric if meta else F1)
+    if not any(_float(r.get(metric.column)) is not None for r in rows):
+        return F1
+    return metric
+
+
 def snapshot_from_csv(csv_path: Path | str, meta: RunMeta | None = None, *,
                       test_metric: float | None = None) -> RunSnapshot:
     """Snapshot of a finished run that only has its ``epoch_metrics_*.csv`` (older runs).
@@ -65,15 +96,19 @@ def snapshot_from_csv(csv_path: Path | str, meta: RunMeta | None = None, *,
     """
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    metric = meta.metric if meta else F1
-    if not any(_float(r.get(metric.column)) is not None for r in rows):
-        metric = F1
-    points = [EpochPoint(
-        epoch=int(_float(r.get("epoch")) or i + 1),
-        train_loss=_float(r.get("train_loss")), val_loss=_float(r.get("val_loss")),
-        metric=_float(r.get(metric.column)), epoch_time_s=_float(r.get("epoch_time_s")),
-    ) for i, r in enumerate(rows)]
-    planned = meta.epochs if meta and meta.epochs else len(points)
-    return RunSnapshot(
-        epochs=points, metric_name=metric.name, planned_epochs=planned, ended=True,
-        end_status="completed", early_stopped=len(points) < planned, test_metric=test_metric)
+    return snapshot_from_rows(rows, _rows_metric(rows, meta), meta.epochs if meta else None,
+                              test_metric=test_metric)
+
+
+def snapshot_from_frame(df, meta: RunMeta | None = None, *, metric: MetricInfo | None = None,
+                        ended: bool = True, last_event_time: float | None = None,
+                        test_metric: float | None = None) -> RunSnapshot:
+    """Same as :func:`snapshot_from_csv` for the epoch DataFrame the web loads (CSV or log).
+
+    ``metric`` overrides the one of ``meta`` (``RunInfo.main_metric`` knows the dataset's default
+    even when the run has no metadata)."""
+    rows = df.to_dict("records") if df is not None and not df.empty else []
+    return snapshot_from_rows(rows, _rows_metric(rows, meta, metric),
+                              meta.epochs if meta else None,
+                              ended=ended, last_event_time=last_event_time,
+                              test_metric=test_metric)

@@ -117,4 +117,4 @@ git push origin feature/critical-fixes
 
 Luego, en local, `git pull` y abrir el dashboard:
 `uv run streamlit run src/web/app.py` → **Compare** (los dos runs) y
-**Run results → Per-class** (F1 por clase, clases raras).
+**Run → Errors → Per class** (F1 por clase, clases raras).

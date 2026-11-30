@@ -67,8 +67,8 @@ predictor).
 
 ## Evento `alert`
 
-Lo emiten las reglas de salud del entrenamiento y lo muestran el banner de Live y del Inspector y
-la vista *Alerts*: `{"type": "alert", "level": "warning"|"critical", "code": str, "message": str,
+Lo emiten las reglas de salud del entrenamiento y las resume la página *Run* y las lista la
+vista *Alerts* (pestaña *Details*): `{"type": "alert", "level": "warning"|"critical", "code": str, "message": str,
 "epoch": int|null, "batch": int|null, "value": float|null, "threshold": float|null, "group":
 str|null}`. Códigos: `nan_loss` (el único `critical`), `loss_divergence`, `overfitting`,
 `grad_explosion`, `update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`,

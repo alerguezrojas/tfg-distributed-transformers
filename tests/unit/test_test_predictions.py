@@ -164,7 +164,6 @@ def test_predictions_as_epoch_feeds_the_monitor_views(tmp_path):
 
 
 def test_inspector_ctx_from_test(tmp_path):
-    from src.web.tabs.inspector import view_names
     from src.web.tabs.inspector._common import InspectorCtx
     path = _save(tmp_path / "logs" / "p.npz", ordinal=True,
                  groups={"centre": np.array(["a", "a", "b", "b"])})
@@ -173,7 +172,6 @@ def test_inspector_ctx_from_test(tmp_path):
     assert c.is_test and c.has_monitor and c.epoch == 0 and c.ordinal
     assert c.key == str(path) and c.epoch_mtime(0) > 0 and c.epoch_label == "test set"
     assert c.epoch_data().probs.shape == (4, 3) and list(c.groups) == ["centre"]
-    assert view_names(c) == ["Curves", "Clinical", "Calibration", "Subgroups"]
 
 
 def test_cutoffs_frame_matches_clinical_cutoffs():

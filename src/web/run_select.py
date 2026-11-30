@@ -1,9 +1,9 @@
 """Logic of the web that does not need Streamlit: choosing a run, linking to it, comparing
 datasets, counting GPUs.
 
-* ``filter_runs_by`` / ``run_rows``: the sidebar's run picker (search text + filters), meant
-  for hundreds of runs.
-* ``query_target`` / ``query_params_for``: direct links (``?run=<id>&tab=<page>``).
+* ``filter_runs_by`` / ``filter_options``: the filters and the search box of the Runs page,
+  meant for hundreds of runs.
+* ``query_target`` / ``query_params_for``: direct links (``?run=<id>`` and the older ``&tab=<page>``).
 * ``best_test_by_dataset``: best held-out test result per dataset, each with the main
   metric of its own task (QWK for PANDA, macro F1 for BigEarthNet, ...).
 * ``gpu_count``: how many GPUs a run used (to turn wall time into GPU time).
@@ -30,7 +30,7 @@ _AGG_KEY = {"f1": "f1_t05", "f1_optimal": "f1_opt", "auc": "auc", "qwk": "qwk"}
 _GPUS_RE = re.compile(r"(\d+)\s*GPUs")
 
 
-# ── Run picker ────────────────────────────────────────────────────────────────
+# ── Run filters ────────────────────────────────────────────────────────────────
 
 def run_id(run) -> str:
     """Stable id of a run (its timestamp, unique across ``logs/``): what the URL carries."""
@@ -63,12 +63,6 @@ def filter_runs_by(runs: Iterable, query: str = "", *, dataset: str | None = Non
     return out
 
 
-def run_rows(runs: Sequence) -> list[dict]:
-    """One table row per run for the picker (same order as ``runs``)."""
-    return [{"Run": r.label, "Dataset": r.dataset, "Model": r.model or "-",
-             "Strategy": r.mode, "Env": r.env} for r in runs]
-
-
 def filter_options(runs: Iterable, field: str) -> list[str]:
     """``["All", ...]`` with the distinct non-empty values of a RunInfo attribute."""
     return [ALL, *sorted({getattr(r, field) for r in runs if getattr(r, field)})]
@@ -86,7 +80,7 @@ def query_target(params: Mapping, runs: Sequence,
 
 
 def query_params_for(run, nav: str | None) -> dict[str, str]:
-    """Query string of the current view (the inverse of :func:`query_target`)."""
+    """Query string of a view (the inverse of :func:`query_target`)."""
     out: dict[str, str] = {}
     if run is not None:
         out["run"] = run_id(run)

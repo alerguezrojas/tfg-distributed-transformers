@@ -979,7 +979,7 @@ effb0_36_1536_s42,swinv2_36_1536_s42}/`; logs en `logs/verode/panda/single/` (Co
 
 ### Runs con el monitor de arquitectura (29-30/11/2026)
 
-Para que la vista Architecture del Inspector muestre la figura formal de cada red con datos reales,
+Para que la vista Architecture de la página Run muestre la figura formal de cada red con datos reales,
 se entrenaron en la V100 seis redes con la config base (`train_panda.yaml`, 16 tiles a 512 px,
 semilla 42, AMP) y `--monitor --trace simple --fn energy`: cada época guarda la actividad por
 bloque y etapa (norma, rango efectivo, gradientes) en `events_*.jsonl` e `inspect_*/`.

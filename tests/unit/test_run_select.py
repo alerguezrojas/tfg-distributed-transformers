@@ -8,7 +8,7 @@ from src.web.data_paths import bigearthnet_paths
 from src.web.run_registry import RunInfo
 from src.web.run_select import (
     ALL, filter_options, filter_runs_by, gpu_count, order_classes, query_params_for,
-    query_target, run_classes, run_rows, best_test_by_dataset)
+    query_target, run_classes, best_test_by_dataset)
 
 NAV = ["overview", "run", "compare"]
 
@@ -40,17 +40,16 @@ def test_search_matches_every_word_in_any_field():
     assert filter_runs_by(RUNS, "nada") == []
 
 
-def test_options_and_rows():
+def test_options():
     assert filter_options(RUNS, "dataset") == [ALL, "bigearthnet", "panda"]
-    rows = run_rows(RUNS)
-    assert len(rows) == 3 and rows[1]["Strategy"] == "ddp" and rows[1]["Run"] == RUNS[1].label
+    assert filter_options(RUNS, "mode") == [ALL, "ddp", "single"]
 
 
-def test_query_target_and_back():
-    label, tab = query_target({"run": "17102026_110000", "tab": "compare"}, RUNS, NAV)
-    assert label == RUNS[1].label and tab == "compare"
+def test_query_target():
     assert query_params_for(RUNS[1], "compare") == {"run": "17102026_110000", "tab": "compare"}
     assert query_params_for(None, "overview") == {"tab": "overview"}
+    label, tab = query_target({"run": "17102026_110000", "tab": "compare"}, RUNS, NAV)
+    assert label == RUNS[1].label and tab == "compare"
 
 
 def test_query_target_ignores_unknown_values():

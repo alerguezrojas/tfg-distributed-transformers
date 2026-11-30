@@ -1,5 +1,6 @@
-"""Página Inspector (AppTest) sobre runs sintéticos: cada vista debe renderizar sin excepciones
-para multiclass, multilabel y binary, y degradar con un mensaje cuando faltan datos."""
+"""Vistas de inspección dentro de la página Run (AppTest) sobre runs sintéticos: cada vista debe
+renderizar sin excepciones para multiclass, multilabel y binary, y degradar con una frase cuando
+faltan datos. Cada vista vive en una pestaña de Run y en su control segmentado."""
 import sys
 from pathlib import Path
 
@@ -36,13 +37,39 @@ def web_root(tmp_path):
     st.cache_data.clear()
 
 
-def _open(view: str) -> AppTest:
+TS = "25102026_120000"          # stamp of the synthetic run
+# Where each view lives on the Run page: (tab, option of the tab's segmented control).
+WHERE = {
+    "System": ("Progress", "System"), "Performance": ("Progress", "Pace"),
+    "Predictions": ("Errors", "Samples"), "Errors": ("Errors", "Misclassified"),
+    "Curves": ("Errors", "ROC and PR"), "Clinical": ("Errors", "Clinical"),
+    "Calibration": ("Errors", "Calibration"), "Subgroups": ("Errors", "Subgroups"),
+    "Dynamics": ("Inside the model", "Dynamics"), "Embeddings": ("Inside the model", "Embeddings"),
+    "Explain": ("Inside the model", "Grad-CAM"), "Layers": ("Inside the model", "Layers"),
+    "Architecture": ("Inside the model", "Architecture"), "Alerts": ("Details", "Alerts"),
+}
+
+
+def _page(tab: str | None = None) -> AppTest:
     at = AppTest.from_file(APP, default_timeout=90)
-    at.session_state["nav"] = "inspector"
+    at.query_params["tab"] = "run"
+    if tab:
+        at.session_state["run_tab"] = tab
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    at.segmented_control(key="insp_view").set_value(view).run()
     return at
+
+
+def _open(view: str) -> AppTest:
+    tab, option = WHERE[view]
+    at = _page(tab)
+    at.segmented_control(key=f"run_{tab}_{TS}").set_value(option).run()
+    return at
+
+
+def _options(view: str) -> list[str]:
+    tab, _ = WHERE[view]
+    return _page(tab).segmented_control(key=f"run_{tab}_{TS}").options
 
 
 @pytest.mark.parametrize("task", ["multiclass", "multilabel", "binary"])
@@ -55,6 +82,9 @@ def test_every_view_renders(web_root, task, view):
     assert not any("No inspection data" in i.value or "No system samples" in i.value
                    or "No per-layer" in i.value or "No throughput" in i.value
                    or "has no operating point" in i.value for i in at.info)
+    tab, option = WHERE[view]
+    assert not any(o.endswith("(no data)") for o in
+                   at.segmented_control(key=f"run_{tab}_{TS}").options if o.startswith(option))
 
 
 def test_epoch_slider_and_follow_toggle(web_root):
@@ -85,7 +115,7 @@ def test_run_without_inspection_degrades(web_root):
     for view in ("Predictions", "Curves", "Clinical", "Explain"):
         at = _open(view)
         assert not at.exception
-        assert any("--monitor" in i.value for i in at.info), view
+        assert any("--monitor" in c.value for c in at.caption), view
     assert not _open("System").exception
 
 
@@ -94,15 +124,12 @@ def test_inspection_without_events(web_root):
     for view in ("System", "Performance", "Layers", "Curves", "Clinical", "Calibration", "Alerts"):
         at = _open(view)
         assert not at.exception, view
-    assert any("does not have" in i.value for i in _open("Alerts").info)
+    assert any("events stream" in c.value for c in _open("Alerts").caption)
 
 
 def test_no_runs_message(web_root):
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.session_state["nav"] = "inspector"
-    at.run()
-    assert not at.exception
-    assert any("No runs with an event stream" in i.value for i in at.info)
+    at = _page()
+    assert any("No runs found" in i.value for i in at.info)
 
 
 def _texts(at):
@@ -178,17 +205,16 @@ def test_calibration_slope_and_class_table(web_root, task):
 
 def test_subgroups_only_with_groups_file(web_root):
     make_inspector_run(web_root)
-    at = _open("Predictions")
-    assert "Subgroups" not in at.segmented_control(key="insp_view").options
-    assert not at.exception
+    options = _options("Subgroups")
+    assert "Subgroups (no data)" in options and "Subgroups" not in options
+    assert options[-1] == "Subgroups (no data)"          # views without data go last
 
 
 @pytest.mark.parametrize("task", ["multiclass", "multilabel", "binary"])
 def test_subgroups_view(web_root, task):
     make_inspector_run(web_root, task=task, with_groups=True, m=120)
-    at = _open("Predictions")
-    assert "Subgroups" in at.segmented_control(key="insp_view").options
-    at.segmented_control(key="insp_view").set_value("Subgroups").run()
+    assert "Subgroups" in _options("Subgroups")
+    at = _open("Subgroups")
     assert not at.exception, [e.value for e in at.exception]
     assert any(str(df.value["Group"].iloc[0]) == "All samples" for df in at.dataframe)
     for var in ("age", "centre"):
@@ -200,19 +226,16 @@ def test_subgroups_view(web_root, task):
     assert not at.exception
 
 
-def test_alerts_banner_and_view(web_root):
+def test_alerts_in_the_summary_and_the_full_list_in_details(web_root):
     make_inspector_run(web_root, alerts=ALERTS)
     at = _open("Alerts")
     assert not at.exception, [e.value for e in at.exception]
-    assert any("pv-alert" in m.value and "NaN loss" in m.value and "Epoch 3" in m.value
-               for m in at.markdown)
-    assert any("pv-alert" in m.value and "Overfitting" in m.value and "Epoch 2" in m.value
-               for m in at.markdown)
     assert [m.value for m in at.metric if m.label == "Critical"] == ["1"]
     at.multiselect(key="insp_alert_level").set_value(["critical"]).run()
     assert not at.exception
-    # the banner is in the header: it is there in every view
-    assert any("NaN loss" in m.value for m in _open("Curves").markdown)
+    # the summary lists them in a sentence each, whatever the tab
+    summary = " ".join(m.value for m in _open("Curves").markdown)
+    assert "Loss became NaN at epoch 3" in summary and "Overfitting since epoch" in summary
 
 
 def test_alerts_view_without_alerts(web_root):
@@ -272,7 +295,7 @@ def test_architecture_view_without_events_explains_how(web_root):
     make_inspector_run(web_root)
     at = _open("Architecture")
     assert not at.exception
-    assert any("monitor.architecture" in i.value for i in at.info)
+    assert any("monitor.architecture" in c.value for c in at.caption)
 
 
 def test_layers_without_gradient_histograms_has_no_selector(web_root):
@@ -282,19 +305,37 @@ def test_layers_without_gradient_histograms_has_no_selector(web_root):
     assert not any(r.key == "insp_hist_kind" for r in at.radio)
 
 
-def test_live_shows_the_alert_banner(web_root):
-    make_inspector_run(web_root, alerts=ALERTS)
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.session_state["nav"] = "live"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    assert any("pv-alert" in m.value and "NaN loss" in m.value for m in at.markdown)
-    assert any("pv-alert" in m.value and "Overfitting" in m.value for m in at.markdown)
-
-
-def test_live_without_alerts_has_no_banner(web_root):
+def test_summary_has_no_alert_list_without_alerts(web_root):
     make_inspector_run(web_root)
-    at = AppTest.from_file(APP, default_timeout=60)
-    at.session_state["nav"] = "live"
-    at.run()
+    at = _page()
     assert not at.exception and not at.error
+    assert not any(c.value == "Alerts" for c in at.caption)
+
+
+def _with_test_predictions(folder):
+    import numpy as np
+    from src.analysis.io import save_predictions
+    probs = np.array([[.8, .1, .1], [.2, .7, .1], [.1, .2, .7], [.1, .6, .3]] * 5)
+    targets = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1]] * 5)
+    save_predictions(folder / f"test_preds_{TS}.npz", probs, targets, 0.4,
+                     ["a", "b", "c"], "multiclass")
+
+
+def test_errors_tab_offers_the_test_source_and_limits_its_views(web_root):
+    folder = make_inspector_run(web_root, task="multiclass")
+    _with_test_predictions(folder)
+    at = _page("Errors")
+    assert [s.key for s in at.segmented_control if s.key == f"run_source_{TS}"]
+    at.segmented_control(key=f"run_source_{TS}").set_value("Test").run()
+    assert not at.exception, [e.value for e in at.exception]
+    options = at.segmented_control(key=f"run_Errors_{TS}").options
+    ready = [o for o in options if not o.endswith("(no data)")]
+    assert ready == ["ROC and PR", "Calibration", "Clinical"]       # no groups.npz in test preds
+    at.segmented_control(key=f"run_Errors_{TS}").set_value("Samples").run()
+    assert any("validation source" in c.value for c in at.caption)
+
+
+def test_errors_tab_without_test_predictions_has_no_source_control(web_root):
+    make_inspector_run(web_root)
+    at = _page("Errors")
+    assert not any(s.key == f"run_source_{TS}" for s in at.segmented_control)

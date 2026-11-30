@@ -170,12 +170,7 @@ register_plotly_template()
 # rules work in light and dark mode.
 _CSS = """
 <style>
-  .block-container { padding-top: 2rem; padding-left: 2rem; padding-right: 2rem; max-width: 1400px; }
-
-  /* Sidebar: narrower than the default and resizable by hand. */
-  [data-testid="stSidebar"] { min-width: 300px; }
-  [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.6rem; }
-  [data-testid="stSidebar"] .nav-link i, [data-testid="stSidebar"] i.bi { display: none !important; }
+  .block-container { padding-top: 3.5rem; padding-left: 2rem; padding-right: 2rem; max-width: 1400px; }
 
   /* Cards: 1 px border, 6 px radius, no shadow. */
   [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 6px !important; box-shadow: none !important; }
@@ -199,22 +194,6 @@ _CSS = """
 
   /* Status: coloured dot and text. */
   .pv-status i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-
-  /* Compact metadata row. */
-  .pv-meta { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; font-size: 0.8rem; margin: 0 0 0.6rem; }
-  .pv-meta span { opacity: 0.65; margin-left: 1rem; }
-  .pv-meta span:first-child { margin-left: 0; }
-
-  /* Active run in the sidebar. */
-  .pv-active { font-size: 0.8rem; line-height: 1.3; padding: 0.4rem 0.6rem; border-radius: 4px;
-    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-    background: color-mix(in srgb, currentColor 5%, transparent); word-break: break-word; margin-bottom: 0.4rem; }
-
-  /* Alerts. */
-  .pv-alert { padding: 0.5rem 0.75rem; margin-bottom: 0.4rem; border-radius: 4px; border-left: 3px solid; font-size: 0.875rem;
-    background: color-mix(in srgb, currentColor 4%, transparent); }
-  .pv-alert b { display: block; }
-  .pv-alert span { opacity: 0.8; }
 </style>
 """
 
@@ -231,10 +210,3 @@ def kpi_strip(items: list[tuple[str, str]]) -> None:
         f"<div class='kpi'><div class='l'>{label}</div><div class='v'>{value}</div></div>"
         for label, value in items)
     st.markdown(f"<div class='kpi-strip'>{cells}</div>", unsafe_allow_html=True)
-
-
-def alert_html(level: str, title: str, detail: str) -> str:
-    """Alert block: bold title and one detail line, left border in the level's colour."""
-    color = BAD if level == "critical" else "#9A6700"
-    return (f"<div class='pv-alert' style='border-left-color:{color}'><b>{title}</b>"
-            f"<span>{detail}</span></div>")

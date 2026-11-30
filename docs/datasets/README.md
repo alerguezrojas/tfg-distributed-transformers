@@ -103,7 +103,7 @@ Diagramas UML del diseño (antes y después, patrones y secuencia de un entrenam
    la ficha.
 
 No hace falta tocar el entrenamiento, las estrategias distribuidas ni los decoradores.
-Con la ficha registrada, el dataset funciona también con el seguimiento en vivo, el Inspector,
+Con la ficha registrada, el dataset funciona también con el seguimiento en vivo, las pestañas de la página Run,
 las alertas y `paravit report` ([inspeccion.md](../inspeccion.md)), que solo consultan la ficha y
 la tarea. Si el dataset trae datos de los pacientes (sexo, edad, centro), conviene conservarlos:
 el análisis por subgrupos los leerá de un `groups.npz` junto a las predicciones (formato en

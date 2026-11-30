@@ -101,7 +101,7 @@ Para visualizar y comparar los entrenamientos de manera gráfica, ejecútese el 
 uv run paravit.py dashboard          # → http://localhost:8501
 ```
 
-![Panel web de ParaViT-Lab](docs/img/dashboard_overview.png)
+![Panel web de ParaViT-Lab](docs/img/web_runs.png)
 
 > Para un uso por línea de órdenes, `uv run paravit.py --help` enumera todos los subcomandos. Cada uno
 > admite la opción `--dry-run`, que muestra la orden exacta sin llegar a ejecutarla. (`uv run tfg.py`
