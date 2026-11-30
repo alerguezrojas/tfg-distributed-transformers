@@ -70,6 +70,8 @@ def series_entries(series: Sequence[Series], metric: MetricInfo,
     """One :class:`Entry` per series. ``tests`` maps a run's timestamp to its held-out value;
     a seed group averages the runs that have one. Series are named by what tells them apart."""
     names = distinct_labels([s.runs[0].short_name(with_seed=s.n == 1) for s in series])
+    names = [f"{name} ({s.runs[0].started})" if names.count(name) > 1 else name
+             for name, s in zip(names, series)]          # same setup, different day: add when
     out = []
     for s, name in zip(series, names):
         nums = [run_numbers(d, metric.column) for d in s.dfs]

@@ -1,10 +1,15 @@
 """The sentence that opens Compare (src/web/compare_headline.py) and the best of each column."""
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 
 from src.web.compare_headline import (Entry, Paired, compare_sentence, cost_clause,
-                                      distinct_labels, paired_difference, top_two)
+                                      distinct_labels, paired_difference, series_entries,
+                                      top_two)
 from src.web.compare_tables import best_positions
+from src.web.run_meta import QWK as QWK_METRIC
+from src.web.seed_agg import Series
 
 QWK = "QWK"
 NOT_PAIRED = "No paired test predictions to tell whether the gap is real."
@@ -138,3 +143,21 @@ def test_best_of_each_column_is_marked_and_ties_or_single_values_are_not():
         "Duration": ["1h", "2h", "3h"], "Best epoch": ["3", "9", "1"]})
     best = best_positions(frame, [3600.0, 7200.0, None])
     assert best == {"Best val QWK": {1}, "Energy (kWh)": {1}, "Duration": {0}}
+
+
+def _fake_run(ts, started, name="vit_tiny, AMP"):
+    return SimpleNamespace(timestamp=ts, started=started, short_name=lambda with_seed=True: name)
+
+
+def test_series_entries_carry_the_numbers_and_tell_same_setups_apart_by_start():
+    df = pd.DataFrame({"epoch": [1, 2], "val_qwk": [0.5, 0.6], "epoch_time": [10.0, 20.0],
+                       "energy_train_j": [3600.0, 3600.0]})
+    series = [Series("a", [_fake_run("1", "30 Nov 14:33")], [df]),
+              Series("b", [_fake_run("2", "30 Nov 18:51")], [df])]
+    entries = series_entries(series, QWK_METRIC, {"1": 0.8, "2": None})
+    assert [e.label for e in entries] == ["vit_tiny, AMP (30 Nov 14:33)",
+                                          "vit_tiny, AMP (30 Nov 18:51)"]
+    first = entries[0]
+    assert (first.val, first.test, first.time_s) == (0.6, 0.8, 30.0)
+    assert abs(first.energy_kwh - 0.002) < 1e-9
+    assert entries[1].test is None
