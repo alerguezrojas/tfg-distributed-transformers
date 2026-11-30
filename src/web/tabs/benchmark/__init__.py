@@ -21,7 +21,7 @@ from src.web.tabs.benchmark.ddp import render_ddp_analysis
 
 def render(ctx: DashboardContext) -> None:
     selected_run = ctx.selected_run
-    st.markdown("## Cost model")
+    st.markdown("## Predictor")
 
     benchmark_csvs = _get_benchmark_csvs()
     tab_estimate, tab_benchmark, tab_compare = st.tabs(

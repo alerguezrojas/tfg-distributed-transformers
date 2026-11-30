@@ -127,11 +127,7 @@ def test_run_state_from_events_and_log(tmp_path):
     assert run_state(SimpleNamespace(events_path=ev, log_path=log)) == "stalled"
 
 
-def test_status_text_and_alert_html():
+def test_status_text():
     assert theme.status_text("failed") == "● Failed"
     assert theme.style_status(theme.status_text("failed")).startswith("color: #D1242F")
     assert theme.style_status("other") == ""
-    html = theme.alert_html("critical", "GPU memory high", "Epoch 3, gpu0")
-    assert "GPU memory high" in html
-    assert "Epoch 3, gpu0" in html
-    assert theme.BAD in html

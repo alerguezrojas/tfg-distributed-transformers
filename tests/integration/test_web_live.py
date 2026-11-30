@@ -1,4 +1,5 @@
-"""Pestaña Live (AppTest) sobre un logs/ sintético con un run en curso, uno terminado y otro fallido."""
+"""Seguimiento de runs en la web (AppTest) sobre un logs/ sintético con un run en curso, uno
+terminado y otro fallido: cabecera de la página Run, tarjeta de "Running now" y botón Open."""
 import json
 import os
 import shutil
@@ -49,19 +50,28 @@ def live_root(tmp_path_factory):
     (folder / f"events_{_DONE}.jsonl").write_text(_finished("completed"), encoding="utf-8")
     (folder / f"events_{_FAILED}.jsonl").write_text(
         _finished("failed", error="CUDA out of memory"), encoding="utf-8")
-    old = helpers.ROOT
+    old = time.time() - 3600       # the logs of the finished runs were written long ago
+    for ts in (_DONE, _FAILED):
+        os.utime(folder / f"train_{ts}.log", (old, old))
+        os.utime(folder / f"events_{ts}.jsonl", (old, old))
+    old_root = helpers.ROOT
     helpers.ROOT = root
     st.cache_data.clear()
     yield root
-    helpers.ROOT = old
+    helpers.ROOT = old_root
     st.cache_data.clear()
 
 
-def _live(root: Path, ts: str | None = None) -> AppTest:
+def _labels(root: Path) -> dict[str, str]:
+    from src.web.run_registry import discover_runs
+    return {r.timestamp: r.label for r in discover_runs(root)}
+
+
+def _run_page(root: Path, ts: str | None = None) -> AppTest:
     at = AppTest.from_file(APP, default_timeout=60)
-    at.session_state["nav"] = "live"
+    at.query_params["tab"] = "run"
     if ts:
-        at.session_state["live_run"] = str(root / _FOLDER / f"events_{ts}.jsonl")
+        at.session_state["run_label"] = _labels(root)[ts]
     at.run()
     return at
 
@@ -70,59 +80,74 @@ def _metrics(at: AppTest) -> dict:
     return {m.label: m.value for m in at.metric}
 
 
-def test_live_defaults_to_the_active_run(live_root):
-    at = _live(live_root)
+def _status_line(at: AppTest) -> str:
+    return next(m.value for m in at.markdown if m.value.startswith("<span class='pv-status'>"))
+
+
+def test_run_page_defaults_to_the_newest_run_and_follows_it(live_root):
+    at = _run_page(live_root)
     assert not at.exception, [e.value for e in at.exception]
-    assert any(md.value == "## Live" for md in at.markdown)
-    run_sel = at.selectbox(key="live_run")
-    assert run_sel.value.endswith(f"events_{_RUNNING}.jsonl")        # active first
-    assert any("Running" in md.value for md in at.markdown)
+    assert at.selectbox(key="run_picker").value == _labels(live_root)[_RUNNING]
+    line = _status_line(at)
+    assert "Running" in line and "Epoch 2 of 5" in line
     m = _metrics(at)
-    assert m["Epochs"] == "2/5"
-    assert m["Best AUC"] == "0.780" and m["Val AUC"] == "0.780"
-    assert m["Val loss"] == "0.250"
-    assert at.toggle(key="live_on").value is True
-    assert list(at.selectbox(key="live_interval").options) == ["2 s", "5 s", "10 s", "30 s"]
+    assert m["Best val AUC (epoch 2)"] == "0.780"
+    assert "Expected end" in m or "Duration" in m
+    bar = at.get("progress")
+    assert bar and "2 of 5 epochs" in bar[0].proto.text
 
 
-def test_live_pause_still_renders(live_root):
-    at = _live(live_root)
-    at.toggle(key="live_on").set_value(False).run()
+def test_finished_run_shows_status_and_no_progress_bar(live_root):
+    at = _run_page(live_root, _DONE)
     assert not at.exception
-    assert _metrics(at)["Epochs"] == "2/5"
+    assert "Finished in" in _status_line(at)
+    assert not at.get("progress") and not at.error
 
 
-def test_live_finished_run_shows_status(live_root):
-    at = _live(live_root, _DONE)
+def test_failed_run_says_why(live_root):
+    at = _run_page(live_root, _FAILED)
     assert not at.exception
-    assert any("Finished" in md.value for md in at.markdown)
-    assert not at.error
+    line = _status_line(at)
+    assert "Failed" in line and "out of memory" in line
 
 
-def test_live_failed_run_shows_error(live_root):
-    at = _live(live_root, _FAILED)
-    assert not at.exception
-    assert any("Failed" in md.value for md in at.markdown)
-    assert any("CUDA out of memory" in e.value for e in at.error)
-
-
-def test_live_stalled_when_file_is_old(live_root):
+def test_stalled_when_file_is_old(live_root):
     folder = live_root / _FOLDER
     old = folder / "events_14102026_070000.jsonl"
     (folder / "train_14102026_070000.log").write_text("x\n", encoding="utf-8")
     shutil.copy(FIXTURE, old)
     past = time.time() - 3600
     os.utime(old, (past, past))
+    os.utime(folder / "train_14102026_070000.log", (past, past))
     try:
-        at = _live(live_root, "14102026_070000")
+        import streamlit as st
+        st.cache_data.clear()                      # the run list is cached for a minute
+        at = _run_page(live_root, "14102026_070000")
         assert not at.exception
-        assert any("Stalled" in md.value for md in at.markdown)
-        assert any("interrupted" in w.value for w in at.warning)
+        line = _status_line(at)
+        assert "Stalled" in line and "No updates since" in line
     finally:
         old.unlink()
+        (folder / "train_14102026_070000.log").unlink()
+        st.cache_data.clear()
 
 
-def test_live_without_events_shows_hint(tmp_path):
+def test_runs_page_lists_the_run_in_progress_and_open_goes_to_it(live_root):
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Running now" in m.value for m in at.markdown)
+    assert not any(c.value == "No run in progress." for c in at.caption)
+    card = " ".join(m.value for m in at.markdown)
+    assert "Running" in card and "Epoch 2 of 5" in card
+    assert any("2 of 5 epochs" in b.proto.text for b in at.get("progress"))
+    at.button(key=f"open_{_RUNNING}").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.session_state["run_label"] == _labels(live_root)[_RUNNING]
+    assert any(s.key == "run_picker" for s in at.selectbox)         # on the Run page now
+
+
+def test_no_runs_says_so(tmp_path):
     import streamlit as st
     from src.web.ui import helpers
 
@@ -131,9 +156,13 @@ def test_live_without_events_shows_hint(tmp_path):
     helpers.ROOT = tmp_path
     st.cache_data.clear()
     try:
-        at = _live(tmp_path)
-        assert not at.exception
-        assert any("No event files" in i.value for i in at.info)
+        runs = AppTest.from_file(APP, default_timeout=60)
+        runs.run()
+        assert not runs.exception
+        assert any("No runs found" in i.value for i in runs.info)
+        page = _run_page(tmp_path)
+        assert not page.exception
+        assert any("No runs found" in i.value for i in page.info)
     finally:
         helpers.ROOT = old
         st.cache_data.clear()
