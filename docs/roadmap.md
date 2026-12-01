@@ -17,6 +17,23 @@ arquitectura, la memoria del predictor con bytes guardados medidos, el ajuste de
 la V100 y la privacidad de los logs. Detalle en `CHANGELOG.md`. El autor dio el visto bueno a la
 web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
 
+**01/12/2026 (tras la reunión con el tutor), en `develop`.**
+- **Estudio por capas** ([estudio_capas.md](estudio_capas.md), PR #328) con los 8 runs de PANDA:
+  el paso real sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco el interior y sobre todo
+  arriba; no hubo colapso; las medidas por capa no adelantan el sobreajuste. De ahí sale un
+  cambio: la alerta de sobreajuste es informativa si la métrica de selección sigue mejorando.
+- **Inventario del modo deep** ([inspeccion.md](inspeccion.md)): `--trace deep` triplica el tiempo
+  de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
+- **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank; PR #327,
+  [estudio](research/modelos_elasticos.md)): lo que mejor encaja con ViT y el predictor es MatViT o
+  HydraViT; experimento mínimo propuesto (coste de los submodelos sin entrenar, MatViT pequeño en
+  MedMNIST, validación en T4 y V100).
+- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md), PR #329): fase 1 hecha (Runs, Run y mapas
+  por capa; `paravit web`, puerto 8600); fase 2 (*Inside the model*) en curso. Streamlit sigue
+  hasta la paridad.
+- Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
+  trabajar entre varias personas la coordinará otro profesor.
+
 **Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
 eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
 configs sin rutas (las pone el perfil de máquina), docs sin usuario del clúster y gitleaks en CI sobre
@@ -136,11 +153,13 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** ajustes de la web que pida el autor tras revisarla; nueva línea de
-activaciones por capa y modo deep (Fase 4, propuesta del autor el 30/11); validación externa de las semillas 43 y 44; modelo de tres
-términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
-Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
-dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
+**Siguiente:** web v2 fase 2 (*Inside the model*) y después Compare y Launch; de la línea por capas,
+el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
+monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
+(coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
+de tres términos para fp32; término de I/O.
+Pendiente del autor o del tutor: confirmar el experimento mínimo de modelos elásticos; cómo se
+colaborará en el repositorio (lo coordina otro profesor); el dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
 clave SSH sin contraseña de VERODE (acceso a toda la cuenta de GitHub) por una *deploy key* de un
 solo repo y activar `enforce_admins` en `main`; usar el correo `noreply` de GitHub en los commits;
 revocar el `GH_TOKEN` antiguo de los Secrets de Kaggle si sigue existiendo.
