@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
+  AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
+  experimento mínimo publicable (reunión del 01/12/2026).
+
 ## [1.6.0] - 2026-11-30
 
 ### Añadido

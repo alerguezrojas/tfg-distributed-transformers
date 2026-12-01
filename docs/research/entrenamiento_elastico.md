@@ -4,6 +4,9 @@
 > Las referencias se han abierto una a una (página oficial, DOI o arXiv). Las cifras son **las que
 > dan los propios autores**; lo que es interpretación nuestra va marcado como tal y lo que no se
 > pudo comprobar, como *no verificado* (resumen en el apartado 6).
+>
+> Para la elasticidad del *modelo* (submodelos anidados: MatFormer, Flextron, AmoebaLLM, FlexRank) véase
+> [`modelos_elasticos.md`](modelos_elasticos.md).
 
 ## 1. Qué es el entrenamiento elástico
 
