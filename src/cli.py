@@ -933,6 +933,22 @@ def dashboard(
     _run(cmd, dry_run)
 
 
+@app.command()
+def web(
+    port: int = typer.Option(8600, help="Port of the web v2 server (always on 127.0.0.1)."),
+) -> None:
+    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
+    The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
+    from src.api.app import DIST, dist_ready, serve
+
+    if not dist_ready():
+        console.print(f"[yellow]The frontend is not built ({DIST} is missing). The API still "
+                      "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
+                      "--frozen-lockfile && pnpm build")
+    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (API docs: /docs)")
+    serve(port)
+
+
 def _run_row(r) -> dict:
     """Summarise a RunInfo for the `runs` table: the best validation value of the run's main
     metric (QWK for PANDA, AUC for MedMNIST, F1 otherwise; from the epoch CSV) and the

@@ -250,3 +250,7 @@ id_ed25519*
 .claude/settings.local.json
 
 /jobs/
+
+# Frontend (web v2)
+node_modules/
+!frontend/src/lib/
