@@ -94,9 +94,13 @@ def check_loss_divergence(val_losses: list[float], factor: float = 2.0) -> Findi
 
 
 def check_overfitting(train_losses: list[float], val_losses: list[float],
-                      epochs: int = 3) -> Finding | None:
+                      epochs: int = 3, best_epochs_ago: int | None = None) -> Finding | None:
     """Warning: validation loss rose in each of the last ``epochs`` epochs while the
-    training loss fell in each of them (needs ``epochs + 1`` points of both)."""
+    training loss fell in each of them (needs ``epochs + 1`` points of both).
+
+    ``best_epochs_ago`` is how long ago the selection metric reached its best (0 = this
+    epoch). If that happened during the rise, the message says so: the kept checkpoint is
+    chosen by that metric and is not affected (docs/estudio_capas.md, result 5)."""
     n = epochs + 1
     if epochs < 1 or len(val_losses) < n or len(train_losses) < n:
         return None
@@ -106,10 +110,16 @@ def check_overfitting(train_losses: list[float], val_losses: list[float],
     rising = all(b > a for a, b in zip(val, val[1:]))
     falling = all(b < a for a, b in zip(train, train[1:]))
     if rising and falling:
+        note = ""
+        if best_epochs_ago is not None and 0 <= best_epochs_ago < epochs:
+            when = "this epoch" if best_epochs_ago == 0 else (
+                f"{best_epochs_ago} epoch{'' if best_epochs_ago == 1 else 's'} ago")
+            note = (f" The selection metric still reached a new best {when}, so the kept "
+                    "checkpoint is not affected.")
         return Finding("overfitting", "warning",
                        f"Validation loss rose for {epochs} epochs in a row "
                        f"({val[0]:.4g} -> {val[-1]:.4g}) while the training loss fell "
-                       f"({train[0]:.4g} -> {train[-1]:.4g}).", val[-1], float(epochs))
+                       f"({train[0]:.4g} -> {train[-1]:.4g}).{note}", val[-1], float(epochs))
     return None
 
 
@@ -223,6 +233,7 @@ class AlertMonitor(TrainingListener):
         self._throughput: list[float] = []
         self._grads: dict[str, deque] = {}
         self._ratios: dict[str, deque] = {}
+        self._last_best: int | None = None      # epoch of the latest new best (is_best)
         self._loss_finite: bool | None = None   # of the latest batch (None: no batch hook)
         self._warned = False
         self.emitted: list[dict] = []       # alerts written so far (for tests / summaries)
@@ -262,6 +273,8 @@ class AlertMonitor(TrainingListener):
 
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):
         try:
+            if is_best:
+                self._last_best = epoch
             self._epoch_end(epoch, train_m, val_m)
         except Exception as exc:  # noqa: BLE001 — never stop the training
             self._warn(f"epoch {epoch} rules failed", exc)
@@ -281,7 +294,8 @@ class AlertMonitor(TrainingListener):
                 self._val, cfg["loss_divergence_factor"])] if f], epoch)
             self._update("overfitting", [f for f in [check_overfitting(
                 [t for t, _ in self._pairs], [v for _, v in self._pairs],
-                int(cfg["overfit_epochs"]))] if f], epoch)
+                int(cfg["overfit_epochs"]),
+                None if self._last_best is None else epoch - self._last_best)] if f], epoch)
             self._update("dataloader_bound", [f for f in [check_dataloader_bound(
                 train_m.get("data_wait_frac"), cfg["data_wait_frac"])] if f], epoch)
             sps = train_m.get("samples_per_s")

@@ -16,6 +16,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
   experimento mínimo publicable (reunión del 01/12/2026).
 
+### Cambiado
+
+- La alerta de sobreajuste ya no marca el run como problema si la métrica de selección sigue
+  mejorando después de que suba la pérdida de validación: el veredicto la cuenta como informativa
+  y el mensaje de la alerta lo dice. Sale del estudio por capas, donde en PANDA el QWK mejora
+  6-9 épocas después del mínimo de la pérdida.
+
 ## [1.6.0] - 2026-11-30
 
 ### Añadido

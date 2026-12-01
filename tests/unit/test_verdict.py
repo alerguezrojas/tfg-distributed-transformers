@@ -214,7 +214,9 @@ def test_snapshot_from_state():
     assert [e.metric for e in snap.epochs] == [0.5, 0.6, 0.7]
     assert snap.planned_epochs == 4
     v = verdict(snap, NOW)
-    assert v.state is State.RUNNING_PROBLEM
+    # The overfitting alert comes while QWK (the selection metric) still improves: informative.
+    assert v.state is State.RUNNING_IMPROVING
+    assert v.problems[0].startswith("Val loss rising since epoch 1")
     assert v.best_epoch == 3
 
 
@@ -257,3 +259,21 @@ def test_snapshot_from_frame_of_a_run_still_written_and_of_an_empty_table():
     assert verdict(snap, NOW).state is State.RUNNING_IMPROVING
     empty = snapshot_from_frame(pd.DataFrame(), ended=False)
     assert empty.epochs == [] and verdict(empty, NOW).state is State.NO_DATA
+
+
+def test_overfitting_while_the_selection_metric_improves_is_informative():
+    # PANDA (docs/estudio_capas.md): val loss rises from epoch 5 while QWK keeps improving.
+    alerts = [_alert("overfitting", 7, threshold=3.0)]
+    v = verdict(_snap([0.5, 0.6, 0.7, 0.72, 0.75, 0.78, 0.8], alerts=alerts), NOW)
+    assert v.state is State.RUNNING_IMPROVING
+    assert v.problems == ("Val loss rising since epoch 5 while the selection metric still "
+                          "improves (best at epoch 7); the kept checkpoint is not affected",)
+
+
+def test_overfitting_after_the_best_epoch_is_still_a_problem():
+    alerts = [_alert("overfitting", 7, threshold=3.0)]
+    v = verdict(_snap([0.5, 0.6, 0.8, 0.7, 0.7, 0.69, 0.68], alerts=alerts), NOW)
+    assert v.state is State.RUNNING_PROBLEM
+    assert v.problems[0].startswith("Overfitting since epoch 5")
+    assert group_alerts(alerts, best_epoch=3)[0].startswith("Overfitting")
+    assert group_alerts(alerts, best_epoch=5)[0].startswith("Val loss rising")

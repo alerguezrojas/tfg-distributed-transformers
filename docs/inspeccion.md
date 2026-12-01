@@ -287,6 +287,12 @@ repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de i
 `loss_divergence`, `grad_explosion`). Si el run recorta el gradiente (`training.grad_clip`), los
 picos de gradiente pasan a informativos ("Gradient spikes ... (clipped to 1, so harmless)"):
 el recorte evita que dañen el entrenamiento.
+Del mismo modo, `overfitting` pasa a informativa si la métrica de selección (QWK, F1...) alcanzó
+su mejor valor después de que empezara a subir la pérdida de validación: el checkpoint que se guarda
+se elige por esa métrica y no se ve afectado ("Val loss rising since epoch N while the selection
+metric still improves..."). En PANDA el QWK sigue mejorando 6-9 épocas después del mínimo de la
+pérdida ([estudio_capas.md](estudio_capas.md), resultado 5). La alerta sigue siendo `warning` en
+el flujo de eventos, y su mensaje lo indica ("The selection metric still reached a new best...").
 
 ## Directorio de inspección
 
