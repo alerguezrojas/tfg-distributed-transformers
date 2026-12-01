@@ -9,7 +9,8 @@ Alert kinds (``src/training/alerts.py``) are split in two:
 
 * **serious** (``SERIOUS_KINDS``): the run is going wrong. ``nan_loss`` (training diverged),
   ``loss_divergence`` (val loss far above its best), ``overfitting`` (val loss rising while
-  train falls) and ``grad_explosion``. One in the last two epochs makes a running run
+  train falls; informative when the selection metric still reached its best after the rise
+  began, see ``_harmless_overfit``) and ``grad_explosion`` (informative with gradient clipping). One in the last two epochs makes a running run
   ``RUNNING_PROBLEM``.
 * **informative** (everything else): ``update_ratio_out_of_range`` (LLRD and LR decay make the
   low groups sit at ~1e-6, and norm layers go out of range routinely), ``dataloader_bound``,
@@ -198,17 +199,26 @@ def _harmless_overfit(alert: dict, best_epoch: int | None) -> bool:
     return start is not None and best_epoch >= start
 
 
+def _all_harmless(alerts: list[dict], best_epoch: int | None) -> bool:
+    """Every overfitting alert came while the selection metric still improved. The monitor
+    re-arms the alert as soon as the loss stops rising for one epoch, so a run can have a
+    harmless alert and, later, a real one."""
+    return bool(alerts) and all(_harmless_overfit(a, best_epoch) for a in alerts)
+
+
 def _overfitting(alerts: list[dict], best_epoch: int | None = None) -> str:
     """'Overfitting since epoch 11 (val loss up 3 epochs while train loss falls)', or, when the
-    selection metric still improves, a milder phrase that says so."""
-    first = _first(alerts)
+    selection metric still improved during every rise, a milder phrase that says so."""
+    if _all_harmless(alerts, best_epoch):
+        start = _rise_start(_first(alerts))
+        since = f" since epoch {start}" if start is not None else ""
+        return (f"Val loss rising{since} while the selection metric still improves (best at "
+                f"epoch {best_epoch}); the kept checkpoint is not affected")
+    first = _first([a for a in alerts if not _harmless_overfit(a, best_epoch)])
     n = first.get("threshold")
     n = int(n) if _num(n) else None
     start = _rise_start(first)
     since = f" since epoch {start}" if start is not None else ""
-    if _harmless_overfit(first, best_epoch):
-        return (f"Val loss rising{since} while the selection metric still improves (best at "
-                f"epoch {best_epoch}); the kept checkpoint is not affected")
     rising = f"up {n} epochs" if n else "up several epochs"
     return f"Overfitting{since} (val loss {rising} while train loss falls)"
 
@@ -240,7 +250,8 @@ def _serious_alert(alert: dict, grad_clip: float | None, best_epoch: int | None)
 
 def _rank(code: str, alerts: list[dict], grad_clip: float | None,
           best_epoch: int | None) -> tuple:
-    serious = _serious_alert(_first(alerts), grad_clip, best_epoch)
+    serious = _serious(code, grad_clip) and not (code == "overfitting"
+                                                  and _all_harmless(alerts, best_epoch))
     return (not serious, _PRIORITY.index(code) if code in _PRIORITY else len(_PRIORITY), code)
 
 

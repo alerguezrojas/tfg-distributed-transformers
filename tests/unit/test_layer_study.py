@@ -135,3 +135,11 @@ def test_summary_by_epoch_aligns_every_metric():
     assert set(ls.ALL_METRICS) <= set(out)
     assert out["act_rms"][2] - out["act_rms"][0] == pytest.approx(math.log10(3), rel=1e-6)
     assert all(len(v) == 3 for v in out.values())
+
+
+def test_llrd_check_sorts_blocks_by_number_not_by_log_order():
+    ev = _events()
+    for e in ev:
+        if e["type"] == "layers":
+            e["groups"] = e["groups"][:1] + e["groups"][1:-1][::-1] + e["groups"][-1:]
+    assert ls.llrd_check(ev, decay=0.75).fraction == pytest.approx(1.0)

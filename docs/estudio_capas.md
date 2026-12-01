@@ -63,7 +63,8 @@ así que ‖Δw‖ mezcla la tasa con el tamaño del bloque. Para comprobarlo ta
   conserva en todos.
 - **Entropía de la atención:** cambio medio entre −0,05 (ViT-B) y 0 (Swin).
 - **Dónde cambia:** en ViT-B, el RMS de la activación del último bloque sube un factor ~3 en las
-  épocas 2-6 y luego vuelve, y la atención de los bloques 9-11 se concentra (entropía −0,1). En
+  épocas 2-6 y luego vuelve, y la atención de los bloques 8-10 (numerados desde 0) se concentra
+  (entropía −0,08 a −0,10); la del último bloque apenas se mueve (+0,04). En
   Swin-T y SwinV2-T, la etapa que más cambia es la tercera (rango 0,39 → 0,54) o la última
   (0,25 → 0,41).
 
@@ -80,7 +81,9 @@ las representaciones del preentrenamiento, que es lo que se busca con LLRD. El m
 | Rango efectivo (fracción) | 0,25 (SwinV2-T, última etapa, época 1) | 0,05 |
 | Entropía media de la atención | 0,47 (SwinV2-T, último bloque) | 0,2 |
 
-Los mínimos ya estaban en la época 1 (vienen del preentrenamiento) y, si cambian, suben. Ningún
+Los mínimos ya estaban en la época 1 (vienen del preentrenamiento). En los transformers suben con
+el ajuste; en ConvNeXt-T (tercera etapa, 0,49 → 0,44) y EfficientNet-B0 (0,53 → 0,49) bajan un
+poco, lejos aún del umbral. Ningún
 run se acerca a los umbrales. **Consecuencia:** con estos datos no se pueden calibrar los umbrales
 de la alerta de colapso, porque no hay ningún caso de colapso; se mantienen como regla práctica.
 Calibrarlos necesitaría provocarlo a propósito (por ejemplo, tasa alta sin calentamiento ni LLRD
@@ -104,8 +107,8 @@ El caso más claro es ViT-B, el único run que divergió:
   En ViT sigue casi exactamente a la pérdida de entrenamiento (correlación entre épocas de 0,96 en
   ViT-B y 0,89 en ViT-S): cuando el modelo memoriza el entrenamiento (pérdida 0,02), los gradientes
   se apagan. No dice nada que no diga ya la curva de entrenamiento.
-- Las "explosiones" de las épocas 13-15 son picos de hasta 300 veces la mediana reciente, pero la
-  mediana es ya diminuta y el recorte a 1 los limita: son un síntoma tardío de la memorización, no
+- Las "explosiones" de las épocas 13-15 son picos de entre 100 y 2.400 veces la mediana reciente,
+  pero esa mediana es ya diminuta y el recorte a 1 los limita: son un síntoma tardío de la memorización, no
   un aviso.
 - En las CNN y en Swin la relación es la contraria (correlación entre −0,55 y −0,98: el gradiente
   crece al bajar la pérdida). Una explicación posible es la invariancia de escala que dan las
@@ -133,7 +136,9 @@ El modelo se vuelve demasiado seguro (la entropía cruzada castiga eso) pero sig
 los grados, que es lo que mide el QWK. La alerta de sobreajuste solo mira la pérdida, así que en
 cuatro modelos (cinco runs, contando los dos de Swin-T) avisa de un problema cuando el criterio con el que se elige el modelo sigue mejorando. La
 selección por QWK (`select_by: qwk`) es la correcta; la alerta debería mirar también la métrica de
-selección (propuesta abajo).
+selección. **Hecho en este mismo cambio:** el veredicto de la web la cuenta como informativa en
+ese caso y el mensaje de la alerta lo dice cuando ya lo sabe en ese momento
+([inspeccion.md](inspeccion.md), apartado del veredicto).
 
 ## Limitaciones
 
@@ -145,8 +150,8 @@ LLRD desde pesos preentrenados; un entrenamiento desde cero o sin LLRD puede com
 - [ ] Llevar el mapa capa × época y la comprobación del LLRD a la web nueva (página Run).
 - [ ] Añadir el número de parámetros de cada grupo a los eventos `layers`, para comprobar el LLRD
       en ResNet y repartir el de Swin y ConvNeXt por bloque.
-- [ ] Alerta de sobreajuste que tenga en cuenta la métrica de selección (rebajarla a aviso
-      informativo si esa métrica sigue mejorando).
+- [x] Alerta de sobreajuste que tenga en cuenta la métrica de selección (informativa si esa
+      métrica sigue mejorando; 01/12/2026).
 - [ ] Provocar un colapso a propósito para calibrar los umbrales de rango y entropía.
 - [ ] Activaciones muertas o saturadas por capa (nueva medida en el monitor).
 - [ ] Inventario del modo deep (`--trace deep`) y su sobrecoste medido.

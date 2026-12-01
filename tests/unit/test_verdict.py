@@ -277,3 +277,11 @@ def test_overfitting_after_the_best_epoch_is_still_a_problem():
     assert v.problems[0].startswith("Overfitting since epoch 5")
     assert group_alerts(alerts, best_epoch=3)[0].startswith("Overfitting")
     assert group_alerts(alerts, best_epoch=5)[0].startswith("Val loss rising")
+
+
+def test_a_later_real_overfitting_is_not_hidden_by_an_earlier_harmless_one():
+    # Best at 7: the alert at 7 (rise from 5) is harmless, the one at 12 (rise from 10) is not.
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("overfitting", 12, threshold=3.0)]
+    out = group_alerts(alerts, best_epoch=7)
+    assert out == ["Overfitting since epoch 10 (val loss up 3 epochs while train loss falls)"]
+    assert group_alerts(alerts, best_epoch=10)[0].startswith("Val loss rising since epoch 5")

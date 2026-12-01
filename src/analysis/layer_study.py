@@ -220,11 +220,17 @@ def is_llrd_unit(name: str) -> bool:
     return bool(_UNIT_RE.search(name))
 
 
+def _unit_key(name: str) -> tuple[int, ...]:
+    """Depth order of an LLRD block from its name (``blocks.7`` -> (7,), ``layer2.1`` -> (2, 1)),
+    so the check does not rely on the order in which the groups were logged."""
+    return tuple(int(x) for x in re.findall(r"\d+", _UNIT_RE.search(name).group(2)))
+
+
 def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.0,
                skip_epochs: int = 1) -> LLRDCheck | None:
     """Compare the step size per block (median after ``skip_epochs`` warm-up epochs) with the
-    LLRD schedule. Only groups that are one LLRD block count (:func:`is_llrd_unit`), taken in
-    depth order; the schedule sets a ratio of ``decay ** scale`` between consecutive blocks
+    LLRD schedule. Only groups that are one LLRD block count (:func:`is_llrd_unit`), sorted by
+    their block number; the schedule sets a ratio of ``decay ** scale`` between consecutive blocks
     (``scale`` is 1 in a ViT and ``12 / blocks`` in other timm models, see
     ``build_llrd_optimizer``). ``None`` with fewer than three blocks or a decay outside (0, 1).
     """
@@ -235,7 +241,8 @@ def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.
         return None
     after = [e for e in np.unique(s.epoch) if e > skip_epochs] or list(np.unique(s.epoch))
     prof = depth_profile(s, after)
-    y = [v for n, v in zip(s.names, prof) if is_llrd_unit(n)]
+    units = sorted((_unit_key(n), v) for n, v in zip(s.names, prof) if is_llrd_unit(n))
+    y = [v for _, v in units]
     if len(y) < 3 or not all(math.isfinite(v) and v > 0 for v in y):
         return None
     x = np.arange(len(y), dtype=float)

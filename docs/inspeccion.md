@@ -292,7 +292,11 @@ su mejor valor después de que empezara a subir la pérdida de validación: el c
 se elige por esa métrica y no se ve afectado ("Val loss rising since epoch N while the selection
 metric still improves..."). En PANDA el QWK sigue mejorando 6-9 épocas después del mínimo de la
 pérdida ([estudio_capas.md](estudio_capas.md), resultado 5). La alerta sigue siendo `warning` en
-el flujo de eventos, y su mensaje lo indica ("The selection metric still reached a new best...").
+el flujo de eventos. Su mensaje lo indica ("The selection metric still reached a new best...")
+solo si la nueva mejor época ya ha llegado cuando salta; el veredicto usa la mejor época de todo el
+run, así que puede darla por informativa aunque el mensaje no lleve la nota. Con varias alertas de
+sobreajuste en el mismo run (se rearman en cuanto la pérdida deja de subir una época), basta una
+que no cumpla la condición para que cuente como grave.
 
 ## Directorio de inspección
 
