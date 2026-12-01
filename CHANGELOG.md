@@ -27,6 +27,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
+  sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
+  profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
 - La alerta de sobreajuste ya no marca el run como problema si la métrica de selección sigue
   mejorando después de que suba la pérdida de validación: el veredicto la cuenta como informativa
   y el mensaje de la alerta lo dice. Sale del estudio por capas, donde en PANDA el QWK mejora
