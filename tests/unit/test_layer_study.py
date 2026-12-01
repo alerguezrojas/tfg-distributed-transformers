@@ -143,3 +143,10 @@ def test_llrd_check_sorts_blocks_by_number_not_by_log_order():
         if e["type"] == "layers":
             e["groups"] = e["groups"][:1] + e["groups"][1:-1][::-1] + e["groups"][-1:]
     assert ls.llrd_check(ev, decay=0.75).fraction == pytest.approx(1.0)
+
+
+def test_llrd_profile_lists_blocks_in_order_with_their_step():
+    names, steps = ls.llrd_profile(_events())
+    assert names == sorted(names, key=lambda n: int(n.rsplit(".", 1)[1]))
+    assert all(ls.is_llrd_unit(n) for n in names) and len(steps) == len(names)
+    assert ls.llrd_profile([]) == ([], pytest.approx([]))

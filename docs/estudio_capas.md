@@ -147,7 +147,8 @@ LLRD desde pesos preentrenados; un entrenamiento desde cero o sin LLRD puede com
 
 ## Siguientes pasos
 
-- [ ] Llevar el mapa capa × época y la comprobación del LLRD a la web nueva (página Run).
+- [x] Llevar el mapa capa × época y la comprobación del LLRD a la web nueva (página Run; 01/12,
+      pestañas *Layer x epoch* y *LLRD check* de *Inside the model*, [web_v2.md](web_v2.md)).
 - [ ] Añadir el número de parámetros de cada grupo a los eventos `layers`, para comprobar el LLRD
       en ResNet y repartir el de Swin y ConvNeXt por bloque.
 - [x] Alerta de sobreajuste que tenga en cuenta la métrica de selección (informativa si esa

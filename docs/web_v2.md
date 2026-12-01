@@ -79,6 +79,22 @@ Las capas van en orden de profundidad (el de los eventos); las de activaciones s
 nodos de la figura de la arquitectura (sin atención ni MLP sueltos). El tiempo es la época
 fraccionaria y se adelgaza a 300 columnas como máximo.
 
+### Endpoints de la fase 2 (*Inside the model*)
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/layer-study` | Mapas capa × época de cada estadística (`layer_study.series`/`epoch_matrix`), con los valores y el cambio frente a la primera época (`change`: log10 del cociente en las métricas log, diferencia en las demás); comprobación del LLRD (`llrd_check`, solo ViT; si no aplica, la razón) y lecturas (`readings`) |
+| `GET /api/runs/{run_id}/architecture?metric=&sample=&block=` | Figura formal como SVG (la de `arch_figure.render_svg`, leída de la spec del modelo real, con el texto en el color de la página), tabla por etapa, lectura de la captura (`diagnose`), métricas disponibles y lista de capturas (la última por defecto) |
+| `GET /api/runs/{run_id}/attention?sample=` | Entropía de atención 0-1 por bloque y cabeza de una captura |
+| `GET /api/runs/{run_id}/histograms?kind=&group=` | Histogramas de un grupo (pesos o gradientes) en todas las épocas, con las épocas a apilar |
+| `GET /api/runs/{run_id}/alerts` | Tabla cronológica (`alert_frame`) y el resumen agrupado del veredicto |
+
+La figura se dibuja en el servidor y el frontend solo la inserta: la geometría sale de la spec del
+modelo (nada inventado) y no hay una segunda implementación en TypeScript. Sin monitor, los
+endpoints responden con `available: false` y una razón, o con listas vacías, y la página dice que
+el run no lo registró. Un parámetro fuera de rango (`sample`, `block`, `metric`, `group`) da 422.
+La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` fija el tema.
+
 ## 5. Desarrollar y construir
 
 ```bash
@@ -101,9 +117,9 @@ tests y build.
 
 ## 6. Plan por fases
 
-1. **Runs + Run + Layers** (esta fase): tabla de runs con orden y filtro; página de run con
+1. **Runs + Run + Layers** (hecha): tabla de runs con orden y filtro; página de run con
    veredicto, métricas, curvas y mapas de calor por capa.
-2. **Inside the model completo**: la figura de la arquitectura coloreada, atención por cabeza,
+2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
    histogramas de pesos y gradientes, alertas.
 3. **Compare**: veredicto de comparación, tabla de valores finales y *bootstrap* emparejado.
 4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el

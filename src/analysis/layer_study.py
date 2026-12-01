@@ -226,6 +226,20 @@ def _unit_key(name: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", _UNIT_RE.search(name).group(2)))
 
 
+def llrd_profile(events: Iterable[dict[str, Any]], skip_epochs: int = 1
+                 ) -> tuple[list[str], np.ndarray]:
+    """(names, step): the LLRD blocks sorted by block number and their median step size ‖Δw‖
+    after ``skip_epochs`` warm-up epochs (all epochs when none is left). Only groups that are
+    one LLRD block count (:func:`is_llrd_unit`)."""
+    s = group_series(events, STEP)
+    if s.empty:
+        return [], np.empty(0)
+    after = [e for e in np.unique(s.epoch) if e > skip_epochs] or list(np.unique(s.epoch))
+    prof = depth_profile(s, after)
+    units = sorted((_unit_key(n), n, v) for n, v in zip(s.names, prof) if is_llrd_unit(n))
+    return [n for _, n, _ in units], np.array([v for _, _, v in units], dtype=float)
+
+
 def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.0,
                skip_epochs: int = 1) -> LLRDCheck | None:
     """Compare the step size per block (median after ``skip_epochs`` warm-up epochs) with the
@@ -236,17 +250,11 @@ def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.
     """
     if not 0 < decay < 1:
         return None
-    s = group_series(events, STEP)
-    if s.empty:
+    _, steps = llrd_profile(events, skip_epochs)
+    if len(steps) < 3 or not (np.isfinite(steps).all() and (steps > 0).all()):
         return None
-    after = [e for e in np.unique(s.epoch) if e > skip_epochs] or list(np.unique(s.epoch))
-    prof = depth_profile(s, after)
-    units = sorted((_unit_key(n), v) for n, v in zip(s.names, prof) if is_llrd_unit(n))
-    y = [v for _, v in units]
-    if len(y) < 3 or not all(math.isfinite(v) and v > 0 for v in y):
-        return None
-    x = np.arange(len(y), dtype=float)
-    y = np.log10(y)
+    x = np.arange(len(steps), dtype=float)
+    y = np.log10(steps)
     slope, intercept = np.polyfit(x, y, 1)
     resid = y - (slope * x + intercept)
     ss = float(((y - y.mean()) ** 2).sum())

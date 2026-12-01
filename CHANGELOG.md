@@ -12,6 +12,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
   paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
   sobreajuste respecto a las curvas.
+- **Web v2, fase 2** (*Inside the model* en la página Run, [`docs/web_v2.md`](docs/web_v2.md)):
+  mapa capa × época de cada estadística (valores o cambio frente a la época 1), comprobación del
+  LLRD (solo ViT, con la razón cuando no aplica), lecturas, figura formal de la arquitectura
+  coloreada por métrica con deslizador de captura, entropía de atención por cabeza, histogramas de
+  pesos y gradientes por época y alertas con el resumen agrupado del veredicto. Endpoints
+  `layer-study`, `architecture` (SVG de `arch_figure`), `attention`, `histograms` y `alerts`;
+  `layer_study.llrd_profile`; la pestaña se enlaza con `?tab=` y el tema con `?theme=`. Cierra el
+  mapa capa × época de `docs/estudio_capas.md`.
 - Inventario de las opciones de inspección por capa con su sobrecoste medido en la 3060 Ti
   (`docs/inspeccion.md`, datos en `docs/research/datos/sobrecoste_inspeccion.csv`): `--trace deep`
   triplica el tiempo de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.

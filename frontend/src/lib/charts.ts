@@ -59,15 +59,15 @@ export function heatData(h: LayerHeatmap): HeatData {
   return { cells, min, max };
 }
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function sci(v: number): string {
+export function sci(v: number): string {
   return v === 0 ? "0" : Math.abs(v) < 0.01 || Math.abs(v) >= 1000 ? v.toExponential(2) : v.toPrecision(3);
 }
 
-function fmtScale(v: number, log: boolean): string {
+export function fmtScale(v: number, log: boolean): string {
   return log ? `1e${Math.round(v)}` : Number(v).toPrecision(2);
 }
 
