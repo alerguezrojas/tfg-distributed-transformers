@@ -195,6 +195,39 @@ proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
   en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
   esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
+## Inventario de las opciones por capa y su coste (01/12/2026)
+
+Hay cuatro sistemas que miden cosas por capa. Se solapan en parte y cuestan muy distinto:
+
+| Opción | Qué mide | Dónde lo deja | Cuándo | Sobrecoste medido |
+|---|---|---|---|---|
+| `--monitor` con `monitor.layers` | norma del gradiente y de los pesos y ratio actualización/peso por grupo de parámetros | eventos `layers` (los lee la web) | cada `log_batch_every` batches | +9 % (todo `--monitor`) |
+| `--monitor` con `monitor.architecture`/`attention` | RMS de activación y gradiente, cambio relativo y rango efectivo por bloque; entropía por cabeza | eventos `architecture`/`activations` (web) | un batch capturado | incluido en el +9 % |
+| `--trace deep --inspect grad-monitor` | media, desviación y máximo de la salida de **cada módulo hoja**, fracción de valores con \|x\| < 1e-6, norma del gradiente por módulo y por parámetro | solo el log de texto | **todos** los batches | **×3,0** |
+| `… batch-table`, `anomalies`, `model-summary` | tabla por capa cada N batches; avisos de "neuronas muertas", gradiente que se desvanece o explota; resumen de torchinfo | log de texto | cada N batches / fin de época / inicio | sin coste extra apreciable sobre `grad-monitor` |
+| `--layers hooks` | media de \|activación\| de cada `nn.Linear` | log de texto | cada 5 épocas | +8 % |
+
+Medida: DermaMNIST, ViT-Ti a 224, lote 128, RTX 3060 Ti, tiempo de entrenamiento de la época 2,
+dos repeticiones por opción (12,1-12,2 s sin nada; 36,6-37,6 s con `grad-monitor`). Ninguna opción
+cambia el resultado: AUC de validación 0,9099 en las 12 ejecuciones. Datos:
+[`research/datos/sobrecoste_inspeccion.csv`](research/datos/sobrecoste_inspeccion.csv).
+
+**Lectura:**
+
+- El modo deep triplica el tiempo porque pone *hooks* en los 280 módulos hoja y llama a `.item()`
+  en cada uno y en cada batch, con lo que sincroniza la GPU cientos de veces por paso. El monitor
+  mide algo parecido solo en el batch capturado y por eso cuesta diez veces menos.
+- La fracción de "neuronas muertas" del modo deep es por elemento (\|x\| < 1e-6) y a la salida de
+  capas lineales; en ViT da 0,0 % en todas las capas, así que no informa. Una medida útil sería por
+  neurona (una unidad del MLP que no se activa con ninguna entrada) y tras la activación.
+- `--layers hooks` repite, con menos información, lo que da el monitor de arquitectura.
+- Recomendación: el monitor (eventos, web) es la vía principal. El modo deep queda para depurar
+  en consola, y conviene que muestree (cada N batches) en vez de medir todos. `--layers hooks` es
+  candidata a retirarse. La medida de activaciones muertas o saturadas, si se añade, va al monitor.
+
+El análisis conjunto de estos datos en varios runs (LLRD, cambios por profundidad, colapso y
+si anticipan problemas) está en [estudio_capas.md](estudio_capas.md).
+
 ## Alertas
 
 `src/training/alerts.py`. Reglas puras (`check_*`, sin torch) y un `AlertMonitor`
@@ -284,6 +317,16 @@ repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de i
 `loss_divergence`, `grad_explosion`). Si el run recorta el gradiente (`training.grad_clip`), los
 picos de gradiente pasan a informativos ("Gradient spikes ... (clipped to 1, so harmless)"):
 el recorte evita que dañen el entrenamiento.
+Del mismo modo, `overfitting` pasa a informativa si la métrica de selección (QWK, F1...) alcanzó
+su mejor valor después de que empezara a subir la pérdida de validación: el checkpoint que se guarda
+se elige por esa métrica y no se ve afectado ("Val loss rising since epoch N while the selection
+metric still improves..."). En PANDA el QWK sigue mejorando 6-9 épocas después del mínimo de la
+pérdida ([estudio_capas.md](estudio_capas.md), resultado 5). La alerta sigue siendo `warning` en
+el flujo de eventos. Su mensaje lo indica ("The selection metric still reached a new best...")
+solo si la nueva mejor época ya ha llegado cuando salta; el veredicto usa la mejor época de todo el
+run, así que puede darla por informativa aunque el mensaje no lleve la nota. Con varias alertas de
+sobreajuste en el mismo run (se rearman en cuanto la pérdida deja de subir una época), basta una
+que no cumpla la condición para que cuente como grave.
 
 ## Directorio de inspección
 

@@ -1,0 +1,13 @@
+option,flags,repeat,run,train_s_epoch2,epoch_s_epoch2,samples_per_s,val_auc
+simple,--trace simple,1,01122026_142132,12.2,13.13,575.7,0.9099
+monitor,--trace simple --monitor,1,01122026_142205,13.14,13.99,545.2,0.9099
+deep_grad,--trace deep --inspect grad-monitor,1,01122026_142241,37.62,40.97,186.4,0.9099
+deep_tabla,"--trace deep --inspect grad-monitor,batch-table",1,01122026_142409,37.69,40.88,186.1,0.9099
+deep_todo,"--trace deep --inspect model-summary,grad-monitor,batch-table,anomalies",1,01122026_142536,35.75,38.72,196.2,0.9099
+hooks,--trace simple --layers hooks,1,01122026_142701,13.28,14.11,528.5,0.9099
+simple,--trace simple,2,01122026_142734,12.14,12.99,578.2,0.9099
+monitor,--trace simple --monitor,2,01122026_142805,13.36,14.26,535.1,0.9099
+deep_grad,--trace deep --inspect grad-monitor,2,01122026_142840,36.61,39.62,191.5,0.9099
+deep_tabla,"--trace deep --inspect grad-monitor,batch-table",2,01122026_143003,35.14,38.17,199.6,0.9099
+deep_todo,"--trace deep --inspect model-summary,grad-monitor,batch-table,anomalies",2,01122026_143125,35.26,38.39,198.9,0.9099
+hooks,--trace simple --layers hooks,2,01122026_143247,13.02,13.83,538.9,0.9099
