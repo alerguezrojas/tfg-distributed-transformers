@@ -208,9 +208,9 @@ def attention_view(state: RunState | None, sample: int | None) -> schemas.Attent
     if not pts:
         return schemas.AttentionEntropy(
             available=False, reason="This run has no activation samples (they need the monitor).")
-    idx = len(pts) - 1 if sample is None else sample
-    if not 0 <= idx < len(pts):
-        raise BadParameter(f"sample {sample} out of range (0-{len(pts) - 1})")
+    idx = len(acts) - 1 if sample is None else sample      # samples() is one per event
+    if not 0 <= idx < len(acts):
+        raise BadParameter(f"sample {sample} out of range (0-{len(acts) - 1})")
     blocks, z = entropy_matrix(acts[idx])
     if not blocks:
         return schemas.AttentionEntropy(
@@ -260,8 +260,13 @@ def _int(v: float) -> int | None:
     return None if isinstance(v, float) and math.isnan(v) else int(v)
 
 
+def _is_nat(t: Any) -> bool:
+    """pandas' missing timestamp (NaT) has no ``timestamp()`` worth calling."""
+    return type(t).__name__ == "NaTType"
+
+
 def _iso(t: Any) -> str | None:
-    return None if t is None or t != t else (
+    return None if t is None or (isinstance(t, float) and math.isnan(t)) or _is_nat(t) else (
         datetime.fromtimestamp(t.timestamp(), timezone.utc).isoformat(timespec="seconds"))
 
 

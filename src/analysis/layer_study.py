@@ -248,7 +248,7 @@ def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.
     (``scale`` is 1 in a ViT and ``12 / blocks`` in other timm models, see
     ``build_llrd_optimizer``). ``None`` with fewer than three blocks or a decay outside (0, 1).
     """
-    if not 0 < decay < 1:
+    if decay <= 0 or decay >= 1:
         return None
     _, steps = llrd_profile(events, skip_epochs)
     if len(steps) < 3 or not (np.isfinite(steps).all() and (steps > 0).all()):
