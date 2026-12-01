@@ -18,6 +18,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
+  sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
+  profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
+
 - `load_epoch_frame` pasa de `src/web/ui/helpers.py` a `src/web/log_parser.py` y
   `run_summary.snapshot` es público, para que la API reutilice ambos sin Streamlit.
 

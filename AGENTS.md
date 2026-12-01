@@ -54,7 +54,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `configs/` | YAML de entrenamiento (índice en `configs/README.md`) |
 | `logs/{env}/[{dataset}/]{mode}/{model}/` | Artefactos de cada run (se commitean); `checkpoints/<env>/.../<sello>/{best,last}.pt` no |
 | `tests/unit`, `tests/integration` | pytest, todo en CPU |
-| `CONTRIBUTING.md`, `.github/` | Normas de trabajo, plantillas de PR e issues, CI, CodeQL, Dependabot |
+| `.github/` | Plantillas de PR e issues, CI, CodeQL, Dependabot |
 
 ## Invariantes de diseño (no romper)
 
@@ -125,5 +125,5 @@ documentador, investigador, explorador); `CLAUDE.md` explica cuándo usar cada u
 Índice completo en [`docs/README.md`](docs/README.md). Lo más consultado:
 [arquitectura](docs/arquitectura.md) · [modelo de rendimiento](docs/performance_model.md) ·
 [infraestructura](docs/infraestructura.md) · [datasets](docs/datasets/README.md) · [modelos](docs/modelos/README.md) · [roadmap](docs/roadmap.md) ·
-[guía de uso](docs/guia_de_uso.md) · [primeros pasos](docs/primeros_pasos.md) (para quien se incorpora) ·
-[CONTRIBUTING](CONTRIBUTING.md).
+[guía de uso](docs/guia_de_uso.md) · [primeros pasos](docs/primeros_pasos.md) (instalar y primer
+entrenamiento).
