@@ -13,6 +13,7 @@
 | [flujo_ia.md](flujo_ia.md) | Cómo se trabaja con IA: agentes, skills, hooks, permisos y controles |
 | [SECURITY.md](../SECURITY.md) | Política de seguridad: cómo informar de una vulnerabilidad y reglas del proyecto (secretos, `torch.load`, datos médicos) |
 | [inspeccion.md](inspeccion.md) | Qué captura la inspección del entrenamiento (sistema, rendimiento, predicciones por muestra, Grad-CAM, capas) y en qué formato |
+| [estudio_capas.md](estudio_capas.md) | Estudio por capas de los runs con monitor (01/12/2026): el LLRD se cumple, qué cambia dentro de la red al ajustar, sin colapso, y si las medidas por capa avisan antes que las curvas (no) |
 | [eventos.md](eventos.md) | Esquema del flujo de eventos de cada run (`events_*.jsonl`): contrato entre el entrenamiento y la web |
 | [research/inventario_herramientas_observabilidad.md](research/inventario_herramientas_observabilidad.md) | Inventario funcionalidad a funcionalidad de W&B, TensorBoard, Comet, Aim, ClearML, FiftyOne, Lightning y otras: qué muestran, matriz comparativa, requisitos de imagen médica y lista priorizada para el proyecto |
 | [research/observabilidad_entrenamiento.md](research/observabilidad_entrenamiento.md) | Seguimiento en vivo, formatos de eventos e interpretabilidad de ViT en imagen médica: qué usa el sector y qué encaja aquí |

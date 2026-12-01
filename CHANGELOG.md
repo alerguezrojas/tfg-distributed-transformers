@@ -6,6 +6,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- Estudio por capas de los ocho runs de PANDA con monitor (`docs/estudio_capas.md`): módulo puro
+  `src/analysis/layer_study.py` (series capa × tiempo, mapas capa × época, perfiles por
+  profundidad, comprobación del LLRD con el tamaño real del paso y lecturas de rango y atención) y
+  `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
+  paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
+  sobreajuste respecto a las curvas.
+- Inventario de las opciones de inspección por capa con su sobrecoste medido en la 3060 Ti
+  (`docs/inspeccion.md`, datos en `docs/research/datos/sobrecoste_inspeccion.csv`): `--trace deep`
+  triplica el tiempo de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
 - **Web v2, fase 1** ([`docs/web_v2.md`](docs/web_v2.md)): API FastAPI en `src/api/` (solo lectura
   de `logs/`, sin torch, solo 127.0.0.1) con `GET /api/runs`, `/api/runs/{id}` y
   `/api/runs/{id}/layers`, que reutiliza la lógica de `src/web/`; frontend en `frontend/` (Vite,
@@ -21,7 +30,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
   sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
   profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
-
+- La alerta de sobreajuste ya no marca el run como problema si la métrica de selección sigue
+  mejorando después de que suba la pérdida de validación: el veredicto la cuenta como informativa
+  y el mensaje de la alerta lo dice. Sale del estudio por capas, donde en PANDA el QWK mejora
+  6-9 épocas después del mínimo de la pérdida.
 - `load_epoch_frame` pasa de `src/web/ui/helpers.py` a `src/web/log_parser.py` y
   `run_summary.snapshot` es público, para que la API reutilice ambos sin Streamlit.
 
