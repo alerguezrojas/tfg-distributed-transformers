@@ -75,6 +75,7 @@ export interface paths {
          * Architecture figure coloured by a metric
          * @description The formal figure of the network (SVG, from the spec read off the real model), coloured by
          *     ``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.
+         *     The scale is a single-hue blue; ``theme=dark`` inverts it so that "more" is the lighter end.
          */
         get: operations["get_architecture_api_runs__run_id__architecture_get"];
         put?: never;
@@ -806,6 +807,7 @@ export interface operations {
                 metric?: string | null;
                 sample?: number | null;
                 block?: number | null;
+                theme?: "light" | "dark";
             };
             header?: never;
             path: {

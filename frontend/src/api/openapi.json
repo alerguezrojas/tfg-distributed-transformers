@@ -1437,7 +1437,7 @@
     },
     "/api/runs/{run_id}/architecture": {
       "get": {
-        "description": "The formal figure of the network (SVG, from the spec read off the real model), coloured by\n``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.",
+        "description": "The formal figure of the network (SVG, from the spec read off the real model), coloured by\n``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.\nThe scale is a single-hue blue; ``theme=dark`` inverts it so that \"more\" is the lighter end.",
         "operationId": "get_architecture_api_runs__run_id__architecture_get",
         "parameters": [
           {
@@ -1497,6 +1497,20 @@
                 }
               ],
               "title": "Block"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "default": "light",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "title": "Theme",
+              "type": "string"
             }
           }
         ],

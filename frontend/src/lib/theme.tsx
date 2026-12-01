@@ -2,45 +2,68 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 const KEY = "paravit-theme";
 
+export type ThemeMode = "system" | "light" | "dark";
+
 interface ThemeValue {
+  /** What the person chose: follow the system, or force light or dark. */
+  mode: ThemeMode;
+  setMode: (mode: ThemeMode) => void;
+  /** What is actually shown (the system's preference resolved), for the charts. */
   dark: boolean;
-  toggle: () => void;
 }
 
-const ThemeContext = createContext<ThemeValue>({ dark: false, toggle: () => {} });
+const ThemeContext = createContext<ThemeValue>({ mode: "system", setMode: () => {}, dark: false });
 
-function initialDark(): boolean {
+function initialMode(): ThemeMode {
   // ?theme=dark|light wins over the saved choice (to link to or screenshot a given look).
   const asked = new URLSearchParams(typeof location === "object" ? location.search : "").get("theme");
-  if (asked === "dark" || asked === "light") return asked === "dark";
+  if (asked === "dark" || asked === "light") return asked;
   try {
     const saved = localStorage.getItem(KEY);
-    if (saved) return saved === "dark";
+    if (saved === "dark" || saved === "light") return saved;
   } catch {
     // storage unavailable: follow the system
   }
-  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  return "system";
+}
+
+function systemDark(): boolean {
+  return typeof matchMedia === "function" && !!matchMedia("(prefers-color-scheme: dark)")?.matches;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(initialDark);
+  const [mode, setModeState] = useState<ThemeMode>(initialMode);
+  const [system, setSystem] = useState(systemDark);
 
+  // Follow the system while "System" is chosen.
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-
-  const toggle = useCallback(() => {
-    setDark((d) => {
-      try {
-        localStorage.setItem(KEY, d ? "light" : "dark");
-      } catch {
-        // not persisted
-      }
-      return !d;
-    });
+    if (typeof matchMedia !== "function") return;
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    if (!query || typeof query.addEventListener !== "function") return;
+    const onChange = () => setSystem(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
   }, []);
 
-  const value = useMemo(() => ({ dark, toggle }), [dark, toggle]);
+  // The tokens in index.css react to <html data-theme>; without it they follow the system.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (mode === "system") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", mode);
+  }, [mode]);
+
+  const setMode = useCallback((next: ThemeMode) => {
+    setModeState(next);
+    try {
+      if (next === "system") localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, next);
+    } catch {
+      // not persisted
+    }
+  }, []);
+
+  const dark = mode === "system" ? system : mode === "dark";
+  const value = useMemo(() => ({ mode, setMode, dark }), [mode, setMode, dark]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

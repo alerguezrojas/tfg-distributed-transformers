@@ -22,7 +22,8 @@ interface Props {
   label: string;
 }
 
-/** Thin wrapper over an ECharts instance: resizes with its box and disposes on unmount. */
+/** Thin wrapper over an ECharts instance: resizes with its box and disposes on unmount.
+ * ``height`` already includes the X axis, so the box never scrolls inside. */
 export function EChart({ option, height, label }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -43,6 +44,14 @@ export function EChart({ option, height, label }: Props) {
 
   useEffect(() => {
     chart.current?.setOption(option, true);
+    // The canvas measures text once: draw again when the Plex fonts have finished loading.
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) chart.current?.setOption(option, true);
+    });
+    return () => {
+      live = false;
+    };
   }, [option]);
 
   return <div ref={ref} role="img" aria-label={label} style={{ height, width: "100%" }} />;

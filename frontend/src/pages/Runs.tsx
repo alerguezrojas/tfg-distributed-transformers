@@ -1,21 +1,39 @@
 import { useQuery } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Badge, Card, Input, Select, toneOf } from "../components/ui/primitives";
+import { Input, Panel, Select, Status, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
-import { distinct, filterRuns, NO_FILTER, sortRuns, type RunFilter, type SortDir, type SortKey } from "../lib/runs";
+import {
+  distinct,
+  filterRuns,
+  NO_FILTER,
+  sortRuns,
+  splitTitle,
+  type RunFilter,
+  type SortDir,
+  type SortKey,
+} from "../lib/runs";
 import { cn, fmtDate, fmtDuration, fmtMetric } from "../lib/utils";
 
-const COLUMNS: { key: SortKey | null; label: string; align?: "right" }[] = [
-  { key: null, label: "Run" },
-  { key: "dataset", label: "Dataset" },
-  { key: "env", label: "Env" },
-  { key: "started_at", label: "Started" },
+interface Column {
+  key: SortKey | null;
+  label: string;
+  align?: "right";
+  /** Tailwind classes that hide the column on narrow screens. */
+  hide?: string;
+}
+
+const COLUMNS: Column[] = [
   { key: "state", label: "Status" },
+  { key: null, label: "Run" },
+  { key: "dataset", label: "Dataset", hide: "max-lg:hidden" },
+  { key: "env", label: "Env", hide: "max-xl:hidden" },
+  { key: "started_at", label: "Started", align: "right", hide: "max-md:hidden" },
   { key: "best_val", label: "Best val", align: "right" },
-  { key: "test", label: "Test", align: "right" },
-  { key: "duration_s", label: "Duration", align: "right" },
-  { key: null, label: "Verdict" },
+  { key: "test", label: "Test", align: "right", hide: "max-sm:hidden" },
+  { key: "duration_s", label: "Duration", align: "right", hide: "max-lg:hidden" },
+  { key: null, label: "Verdict", hide: "max-xl:hidden" },
 ];
 
 export function RunsPage() {
@@ -28,71 +46,92 @@ export function RunsPage() {
     [data, filter, sort],
   );
 
-  if (isPending) return <p className="text-muted-foreground">Loading runs...</p>;
-  if (error) return <p className="text-error">Could not load the runs: {error.message}</p>;
+  if (isPending) return <p className="text-ink-2">Loading runs...</p>;
+  if (error) return <p>Could not load the runs: {error.message}</p>;
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Runs</h1>
-          <p className="text-sm text-muted-foreground">
-            {rows.length} of {data.length} runs found under logs/
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h1 className="text-xl font-semibold">Runs</h1>
+        <p className="tnum text-ui text-ink-2">
+          {rows.length === data.length ? `${data.length} runs` : `${rows.length} of ${data.length} runs`}
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-48 flex-1 sm:max-w-72">
+          <Search
+            aria-hidden
+            size={14}
+            strokeWidth={1.5}
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
+          />
           <Input
             type="search"
             placeholder="Filter runs"
             aria-label="Filter runs"
+            className="w-full pl-8"
             value={filter.text}
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
-          <Select
-            aria-label="Dataset"
-            value={filter.dataset}
-            onChange={(e) => setFilter({ ...filter, dataset: e.target.value })}
-          >
-            <option value="">All datasets</option>
-            {distinct(data, (r) => r.dataset).map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Status"
-            value={filter.state}
-            onChange={(e) => setFilter({ ...filter, state: e.target.value })}
-          >
-            <option value="">All states</option>
-            {distinct(data, (r) => r.state).map((s) => (
-              <option key={s} value={s}>
-                {data.find((r) => r.state === s)?.state_label ?? s}
-              </option>
-            ))}
-          </Select>
         </div>
+        <Select
+          aria-label="Dataset"
+          value={filter.dataset}
+          onChange={(e) => setFilter({ ...filter, dataset: e.target.value })}
+        >
+          <option value="">All datasets</option>
+          {distinct(data, (r) => r.dataset).map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Status"
+          value={filter.state}
+          onChange={(e) => setFilter({ ...filter, state: e.target.value })}
+        >
+          <option value="">All states</option>
+          {distinct(data, (r) => r.state).map((s) => (
+            <option key={s} value={s}>
+              {data.find((r) => r.state === s)?.state_label ?? s}
+            </option>
+          ))}
+        </Select>
       </div>
 
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <Panel className="max-h-[calc(100vh-13rem)] min-h-40 overflow-auto">
+        <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
+            <tr>
               {COLUMNS.map((c) => (
                 <th
                   key={c.label}
                   scope="col"
-                  className={cn("px-3 py-2 font-medium whitespace-nowrap", c.align === "right" && "text-right")}
+                  className={cn(
+                    "sticky top-0 z-10 h-8 border-b border-rule bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2",
+                    c.align === "right" && "text-right",
+                    c.hide,
+                  )}
                   aria-sort={
                     c.key && sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined
                   }
                 >
                   {c.key ? (
-                    <button type="button" onClick={() => toggleSort(c.key!)} className="hover:text-foreground">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(c.key!)}
+                      className="inline-flex cursor-pointer items-center gap-1 hover:text-ink"
+                    >
                       {c.label}
-                      {sort.key === c.key ? (sort.dir === "asc" ? " ↑" : " ↓") : ""}
+                      {sort.key === c.key &&
+                        (sort.dir === "asc" ? (
+                          <ArrowUp aria-hidden size={12} strokeWidth={1.5} />
+                        ) : (
+                          <ArrowDown aria-hidden size={12} strokeWidth={1.5} />
+                        ))}
                     </button>
                   ) : (
                     c.label
@@ -107,39 +146,46 @@ export function RunsPage() {
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={COLUMNS.length} className="px-3 py-6 text-center text-muted-foreground">
+                <td colSpan={COLUMNS.length} className="px-3 py-6 text-center text-ink-2">
                   No run matches the filter.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </Card>
+      </Panel>
     </div>
   );
 }
 
+const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.label, c.hide]));
+const CELL = "h-9 border-b border-rule px-3 group-last:border-b-0 whitespace-nowrap";
+
 function RunTableRow({ run }: { run: RunRow }) {
+  const { name, details } = splitTitle(run.title);
   return (
-    <tr className="border-b border-border last:border-0 hover:bg-muted/60">
-      <td className="px-3 py-2">
-        <Link to={`/runs/${run.id}`} className="font-medium text-primary hover:underline">
-          {run.title}
+    <tr className="group hover:bg-surface-2">
+      <td className={cn(CELL, HIDE["Status"])}>
+        <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
+      </td>
+      <td className={cn(CELL, "max-w-80 min-w-40 truncate")}>
+        <Link to={`/runs/${run.id}`} className="text-ink hover:text-accent hover:underline">
+          {name}
         </Link>
+        {details && <span className="ml-2 text-ink-2">{details}</span>}
       </td>
-      <td className="px-3 py-2">{run.dataset}</td>
-      <td className="px-3 py-2">{run.env}</td>
-      <td className="px-3 py-2 whitespace-nowrap">{fmtDate(run.started_at)}</td>
-      <td className="px-3 py-2">
-        <Badge tone={toneOf(run.tone)}>{run.state_label}</Badge>
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">
-        <span className="mr-1 text-xs text-muted-foreground">{run.metric_name}</span>
+      <td className={cn(CELL, HIDE["Dataset"])}>{run.dataset}</td>
+      <td className={cn(CELL, HIDE["Env"], "text-ink-2")}>{run.env}</td>
+      <td className={cn(CELL, HIDE["Started"], "text-right font-mono text-xs")}>{fmtDate(run.started_at)}</td>
+      <td className={cn(CELL, HIDE["Best val"], "text-right font-mono text-xs")}>
+        <span className="mr-1.5 text-[11px] tracking-[.04em] text-ink-3 uppercase">{run.metric_name}</span>
         {fmtMetric(run.best_val)}
       </td>
-      <td className="px-3 py-2 text-right tabular-nums">{fmtMetric(run.test)}</td>
-      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{fmtDuration(run.duration_s)}</td>
-      <td className="px-3 py-2 text-muted-foreground">{run.verdict}</td>
+      <td className={cn(CELL, HIDE["Test"], "text-right font-mono text-xs")}>{fmtMetric(run.test)}</td>
+      <td className={cn(CELL, HIDE["Duration"], "text-right font-mono text-xs")}>{fmtDuration(run.duration_s)}</td>
+      <td className={cn(CELL, HIDE["Verdict"], "w-full max-w-0 min-w-48 truncate text-ink-2")} title={run.verdict}>
+        {run.verdict}
+      </td>
     </tr>
   );
 }

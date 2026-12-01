@@ -1,13 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "../../lib/api";
-import { themeFor } from "../../lib/charts";
-import { attentionOption } from "../../lib/insideCharts";
+import { heatHeight, themeFor } from "../../lib/charts";
+import { attentionOption, attentionScale } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
+import { ScaleBar } from "../ScaleBar";
+import { Panel } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus, sampleText } from "./common";
-
-const ROW_PX = 22;
 
 interface Props {
   runId: string;
@@ -41,7 +41,10 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
           />
         </div>
       )}
-      <EChart option={option} height={Math.max(260, data.blocks.length * ROW_PX + 130)} label="Attention entropy per block and head" />
+      <Panel className="flex flex-col gap-2 px-4 py-3">
+        <EChart option={option} height={heatHeight(data.blocks.length)} label="Attention entropy per block and head" />
+        <ScaleBar scale={attentionScale(themeFor(dark))} label="Attention entropy (0-1)" />
+      </Panel>
       <HowToRead>{data.how_to_read}</HowToRead>
     </div>
   );

@@ -2,10 +2,26 @@
 // number comes from the API (src/api/inside.py).
 import type { EChartsCoreOption } from "echarts/core";
 import type { AttentionEntropy, EpochMap, HistogramSet, LlrdStudy } from "./api";
-import { type ChartTheme, HEAT_COLORS, esc, fmtScale, sci } from "./charts";
+import {
+  type ChartTheme,
+  type HeatScale,
+  SANS,
+  axisLabel,
+  axisLine,
+  axisName,
+  esc,
+  gridLines,
+  heatFrame,
+  heatSeries,
+  heatVisualMap,
+  legendStyle,
+  rampAt,
+  scaleTicks,
+  sci,
+  tooltipStyle,
+} from "./charts";
 
-/** Diverging palette for a change against a reference: blue = lower, red = higher. */
-export const DIVERGING_COLORS = ["#2166ac", "#67a9cf", "#d1e5f0", "#e5e7eb", "#fddbc7", "#ef8a62", "#b2182b"];
+const Y_LABEL = 120;
 
 export type MapMode = "values" | "change";
 
@@ -47,20 +63,32 @@ function signed(v: number): string {
   return `${v >= 0 ? "+" : ""}${v.toPrecision(2)}`;
 }
 
-const AXIS_BOTTOM = 72;
+/** Colour scale of a layer x epoch map: sequential for the values, diverging for the change. */
+export function epochScale(m: EpochMap, mode: MapMode, t: ChartTheme): HeatScale {
+  const { min, max } = epochCells(m, mode);
+  const change = mode === "change";
+  return {
+    colors: change ? t.diverging : t.heat,
+    ticks: scaleTicks(min, max, { log: mode === "values" && m.log, signed: change }),
+  };
+}
 
 /** Layer x epoch map (first layer on top). "change" colours how far each layer moved from the
  * first epoch, on a diverging scale centred at zero. */
 export function epochMapOption(m: EpochMap, mode: MapMode, t: ChartTheme): EChartsCoreOption {
   const { cells, min, max } = epochCells(m, mode);
-  const logScale = mode === "values" && m.log;
   const change = mode === "change";
   const step = Math.max(1, Math.ceil(m.epochs.length / 15));
   return {
-    animation: false,
-    textStyle: { color: t.muted },
-    grid: { left: 96, right: 24, top: 12, bottom: AXIS_BOTTOM },
+    ...heatFrame(t, {
+      left: Y_LABEL,
+      xName: "Epoch",
+      xLabels: m.epochs.map(String),
+      xInterval: (i: number) => i % step === 0,
+      yData: m.layers,
+    }),
     tooltip: {
+      ...tooltipStyle(t),
       position: "top",
       formatter: (p: { data: [number, number, number, number, number | null] }) => {
         const [xi, yi, , raw, delta] = p.data;
@@ -68,73 +96,62 @@ export function epochMapOption(m: EpochMap, mode: MapMode, t: ChartTheme): EChar
         return `${esc(m.layers[yi] ?? "")}<br/>epoch ${m.epochs[xi]}<br/>${esc(m.label)}: <b>${sci(raw)}</b>${extra}`;
       },
     },
-    xAxis: {
-      type: "category",
-      data: m.epochs.map(String),
-      name: "Epoch",
-      nameLocation: "middle",
-      nameGap: 28,
-      axisLabel: { color: t.muted, interval: (i: number) => i % step === 0 },
-      axisLine: { lineStyle: { color: t.grid } },
-    },
-    yAxis: {
-      type: "category",
-      data: m.layers,
-      inverse: true,
-      axisLabel: { color: t.muted, fontSize: 11 },
-      axisLine: { lineStyle: { color: t.grid } },
-    },
-    visualMap: {
-      type: "continuous",
-      min,
-      max,
-      dimension: 2,
-      orient: "horizontal",
-      left: "center",
-      bottom: 0,
-      itemWidth: 12,
-      itemHeight: 220,
-      calculable: false,
-      textStyle: { color: t.muted },
-      text: change ? [signed(max), signed(min)] : [fmtScale(max, logScale), fmtScale(min, logScale)],
-      formatter: (v: number) => (change ? signed(v) : fmtScale(v, logScale)),
-      inRange: { color: change ? DIVERGING_COLORS : HEAT_COLORS },
-    },
-    series: [
-      { type: "heatmap", data: cells, progressive: 0, emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } },
-    ],
+    visualMap: heatVisualMap(t, min, max, change ? t.diverging : t.heat),
+    series: heatSeries(t, cells),
   };
 }
 
 /** log10 step size per block against the straight line the LLRD schedule sets. */
 export function llrdOption(l: LlrdStudy, t: ChartTheme): EChartsCoreOption {
+  const measured = t.series[0] ?? t.ink;
   return {
     animation: false,
-    color: t.series,
-    textStyle: { color: t.muted },
-    grid: { left: 64, right: 16, top: 36, bottom: 44 },
-    legend: { top: 0, textStyle: { color: t.muted }, icon: "roundRect" },
-    tooltip: { trigger: "axis" },
+    textStyle: { fontFamily: SANS, color: t.ink2 },
+    grid: { left: 64, right: 16, top: 32, bottom: 44 },
+    legend: legendStyle(t),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "axis",
+      axisPointer: { type: "cross", lineStyle: { color: t.ruleStrong, type: "solid" }, crossStyle: { color: t.ruleStrong, type: "solid" } },
+    },
     xAxis: {
       type: "category",
       data: l.blocks,
       name: "Block (input to output)",
       nameLocation: "middle",
       nameGap: 30,
-      axisLine: { lineStyle: { color: t.grid } },
-      axisLabel: { color: t.muted },
+      ...axisName(t),
+      ...axisLine(t),
+      axisLabel: axisLabel(t),
     },
     yAxis: {
       type: "value",
       name: "log10 ||dw|| per step",
-      nameTextStyle: { color: t.muted },
+      ...axisName(t),
       scale: true,
-      axisLabel: { color: t.muted },
-      splitLine: { lineStyle: { color: t.grid } },
+      axisLabel: axisLabel(t),
+      ...axisLine(t),
+      ...gridLines(t),
     },
     series: [
-      { type: "line", name: "Measured", data: l.measured, symbolSize: 8, lineStyle: { width: 0 } },
-      { type: "line", name: "LLRD schedule", data: l.schedule, showSymbol: false, lineStyle: { width: 2, type: "dashed" } },
+      {
+        type: "line",
+        name: "Measured",
+        data: l.measured,
+        symbol: "circle",
+        symbolSize: 8,
+        color: measured,
+        itemStyle: { color: measured, borderColor: t.surface, borderWidth: 2 },
+        lineStyle: { width: 0 },
+      },
+      {
+        type: "line",
+        name: "LLRD schedule",
+        data: l.schedule,
+        symbol: "none",
+        color: t.ink3,
+        lineStyle: { width: 2, color: t.ink3, join: "round", cap: "round" },
+      },
     ],
   };
 }
@@ -148,49 +165,27 @@ export function attentionOption(a: AttentionEntropy, t: ChartTheme): EChartsCore
     }),
   );
   return {
-    animation: false,
-    textStyle: { color: t.muted },
-    grid: { left: 120, right: 24, top: 12, bottom: AXIS_BOTTOM },
+    ...heatFrame(t, {
+      left: Y_LABEL,
+      xName: "Head",
+      xLabels: Array.from({ length: a.heads }, (_, h) => `h${h}`),
+      xInterval: () => true,
+      yData: a.blocks,
+    }),
     tooltip: {
+      ...tooltipStyle(t),
       position: "top",
       formatter: (p: { data: [number, number, number] }) =>
         `${esc(a.blocks[p.data[1]] ?? "")}, head ${p.data[0]}<br/>entropy <b>${p.data[2].toFixed(3)}</b>`,
     },
-    xAxis: {
-      type: "category",
-      data: Array.from({ length: a.heads }, (_, h) => `h${h}`),
-      name: "Head",
-      nameLocation: "middle",
-      nameGap: 28,
-      axisLabel: { color: t.muted },
-      axisLine: { lineStyle: { color: t.grid } },
-    },
-    yAxis: {
-      type: "category",
-      data: a.blocks,
-      inverse: true,
-      axisLabel: { color: t.muted, fontSize: 11 },
-      axisLine: { lineStyle: { color: t.grid } },
-    },
-    visualMap: {
-      type: "continuous",
-      min: 0,
-      max: 1,
-      dimension: 2,
-      orient: "horizontal",
-      left: "center",
-      bottom: 0,
-      itemWidth: 12,
-      itemHeight: 220,
-      calculable: false,
-      textStyle: { color: t.muted },
-      text: ["1", "0"],
-      inRange: { color: HEAT_COLORS },
-    },
-    series: [
-      { type: "heatmap", data: cells, progressive: 0, emphasis: { itemStyle: { borderColor: t.text, borderWidth: 1 } } },
-    ],
+    visualMap: heatVisualMap(t, 0, 1),
+    series: heatSeries(t, cells),
   };
+}
+
+/** Entropy is a 0-1 sequential scale. */
+export function attentionScale(t: ChartTheme): HeatScale {
+  return { colors: t.heat, ticks: scaleTicks(0, 1) };
 }
 
 function centers(edges: number[]): number[] {
@@ -210,26 +205,28 @@ export function histogramOption(h: HistogramSet, epoch: number, t: ChartTheme): 
   return {
     animation: false,
     color: t.series,
-    textStyle: { color: t.muted },
+    textStyle: { fontFamily: SANS, color: t.ink2 },
     grid: { left: 64, right: 16, top: 16, bottom: 44 },
-    tooltip: { trigger: "axis" },
+    tooltip: { ...tooltipStyle(t), trigger: "axis", axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, type: "solid" } } },
     xAxis: {
       type: "category",
       data: xs.map(tick),
       name: valueAxisName(h),
       nameLocation: "middle",
       nameGap: 30,
-      axisLabel: { color: t.muted, interval: Math.max(0, Math.ceil(xs.length / 8) - 1) },
-      axisLine: { lineStyle: { color: t.grid } },
+      ...axisName(t),
+      axisLabel: axisLabel(t, { interval: Math.max(0, Math.ceil(xs.length / 8) - 1) }),
+      ...axisLine(t),
     },
     yAxis: {
       type: "value",
       name: "Count",
-      nameTextStyle: { color: t.muted },
-      axisLabel: { color: t.muted },
-      splitLine: { lineStyle: { color: t.grid } },
+      ...axisName(t),
+      axisLabel: axisLabel(t),
+      ...axisLine(t),
+      ...gridLines(t),
     },
-    series: [{ type: "bar", data: point ? point.counts : [], barCategoryGap: "5%" }],
+    series: [{ type: "bar", data: point ? point.counts : [], barCategoryGap: "5%", itemStyle: { color: t.series[0] } }],
   };
 }
 
@@ -243,17 +240,18 @@ export function ridgeOption(h: HistogramSet, t: ChartTheme): EChartsCoreOption {
   const last = Math.max(1, shown.length - 1);
   return {
     animation: false,
-    textStyle: { color: t.muted },
+    textStyle: { fontFamily: SANS, color: t.ink2 },
     grid: { left: 64, right: 16, top: 16, bottom: 44 },
-    tooltip: { trigger: "item", formatter: (p: { seriesName: string }) => esc(p.seriesName) },
+    tooltip: { ...tooltipStyle(t), trigger: "item", formatter: (p: { seriesName: string }) => esc(p.seriesName) },
     xAxis: {
       type: "value",
       scale: true,
       name: valueAxisName(h),
       nameLocation: "middle",
       nameGap: 30,
-      axisLabel: { color: t.muted, formatter: (v: number) => tick(v) },
-      axisLine: { lineStyle: { color: t.grid } },
+      ...axisName(t),
+      axisLabel: axisLabel(t, { formatter: (v: number) => tick(v) }),
+      ...axisLine(t),
       splitLine: { show: false },
     },
     yAxis: {
@@ -261,16 +259,17 @@ export function ridgeOption(h: HistogramSet, t: ChartTheme): EChartsCoreOption {
       min: 0,
       max: (shown.length - 1) * RIDGE_GAP + 1.1,
       interval: RIDGE_GAP,
-      axisLabel: { color: t.muted, formatter: (v: number) => String(shown[Math.round(v / RIDGE_GAP)]?.epoch ?? "") },
+      axisLabel: axisLabel(t, { formatter: (v: number) => String(shown[Math.round(v / RIDGE_GAP)]?.epoch ?? "") }),
       name: "Epoch",
-      nameTextStyle: { color: t.muted },
-      splitLine: { lineStyle: { color: t.grid } },
+      ...axisName(t),
+      ...axisLine(t),
+      ...gridLines(t),
     },
     series: shown.map((s, n) => ({
       type: "line",
       name: `epoch ${s.epoch}`,
       showSymbol: false,
-      lineStyle: { width: 1.5, color: HEAT_COLORS[Math.round((n / last) * (HEAT_COLORS.length - 1))] },
+      lineStyle: { width: 1.5, join: "round", color: rampAt(t.heat, 0.3 + 0.7 * (n / last)) },
       data: centers(s.edges).map((x, i) => [x, n * RIDGE_GAP + (s.counts[i] ?? 0) / peak]),
     })),
   };
