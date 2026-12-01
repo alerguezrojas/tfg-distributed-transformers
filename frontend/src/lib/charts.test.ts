@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HEATMAP } from "../test/fixtures";
+import { EPOCH_MAP, HEATMAP } from "../test/fixtures";
+import { epochCells, epochMapOption } from "./insideCharts";
 import { heatData, heatmapOption, LIGHT } from "./charts";
 
 describe("heatData", () => {
@@ -37,5 +38,26 @@ describe("heatmapOption", () => {
     expect(opt.yAxis.data).toEqual(["blocks.0", "blocks.1"]);
     expect(opt.yAxis.inverse).toBe(true);
     expect(opt.xAxis.data).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("epochCells", () => {
+  it("plots log10 of the values and skips missing and non-positive ones", () => {
+    const { cells, min } = epochCells(EPOCH_MAP, "values");
+    expect(cells).toHaveLength(4);
+    expect(cells[0]).toEqual([0, 0, -1, 0.1, 0]);
+    expect(min).toBeCloseTo(-3);
+  });
+
+  it("plots the change on a range symmetric around zero", () => {
+    const { cells, min, max } = epochCells(EPOCH_MAP, "change");
+    expect(cells.map((c) => c[2])).toEqual([0, -1, -2, 0]);
+    expect([min, max]).toEqual([-2, 2]);
+  });
+
+  it("builds an option with the epochs as columns and the layers as rows", () => {
+    const o = epochMapOption(EPOCH_MAP, "change", LIGHT) as { xAxis: { data: string[] }; yAxis: { data: string[] } };
+    expect(o.xAxis.data).toEqual(["1", "2", "3"]);
+    expect(o.yAxis.data).toEqual(["blocks.0", "blocks.1"]);
   });
 });

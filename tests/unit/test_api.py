@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.api.app import ROOT, create_app  # noqa: E402
 from src.api.service import LAYER_METRICS, valid_run_id  # noqa: E402
+from src.api import inside  # noqa: E402
+from src.web.events_reader import RunState  # noqa: E402
 
 STAMP = "01122026_100000"
 BLOCKS = [f"backbone.blocks.{i}" for i in range(3)]
@@ -25,7 +27,7 @@ def _events(n_epochs: int = 3, *, with_layers: bool = True) -> list[dict]:
     evs = [_ev("run_start", run_id=STAMP, dataset="medmnist_breast", task="binary", ordinal=False,
                classes=["malignant"], model="vit_tiny_patch16_224", mode="single", world_size=1,
                select_metric="auc", epochs=n_epochs,
-               config={"training": {"epochs": n_epochs, "lr": 0.0001}})]
+               config={"training": {"epochs": n_epochs, "lr": 0.0001, "llrd_decay": 0.75}})]
     if with_layers:
         evs.append(_ev("architecture", nodes=[{"id": b, "kind": "block"} for b in BLOCKS]))
     for ep in range(1, n_epochs + 1):
@@ -40,6 +42,13 @@ def _events(n_epochs: int = 3, *, with_layers: bool = True) -> list[dict]:
             modules += [{"id": b + ".attn", "act_rms": 0.1} for b in BLOCKS]    # sub-modules
             attention = [{"id": b, "entropy": [0.2 * ep, 0.4]} for b in BLOCKS]
             evs.append(_ev("activations", epoch=ep, batch=1, modules=modules, attention=attention))
+        if with_layers:
+            for kind in ("weights", "gradients"):
+                groups = [{"name": b, "edges": [-1.0, 0.0, 1.0 * ep], "counts": [3.0, 5.0]} for b in BLOCKS]
+                evs.append(_ev("histograms", epoch=ep, kind=kind, groups=groups))
+            if ep == 2:
+                evs.append(_ev("alert", level="warning", code="grad_explosion", group="total",
+                               epoch=ep, batch=7, value=9.5, threshold=3.0, message="Gradient norm spike"))
         evs.append(_ev("epoch_end", epoch=ep, epochs=n_epochs, epoch_time_s=2.0,
                        train={"loss": 1.0 / ep}, val={"loss": 1.1 / ep, "auc": 0.5 + 0.1 * ep},
                        best=0.5 + 0.1 * ep, is_best=True))
@@ -112,6 +121,105 @@ def test_run_without_layer_events(tmp_path):
     assert c.get(f"/api/runs/{STAMP}/layers").json()["metrics"] == []
 
 
+def test_layer_study_maps_and_readings(client):
+    d = client.get(f"/api/runs/{STAMP}/layer-study").json()
+    by_key = {m["key"]: m for m in d["maps"]}
+    assert {"grad_norm", "step_norm", "act_rms", "attn_entropy"} <= set(by_key)
+    g = by_key["grad_norm"]
+    assert g["epochs"] == [1, 2, 3] and g["layers"] == ["blocks.0", "blocks.1", "blocks.2"]
+    assert g["values"][0] == pytest.approx([1e-1, 1e-2, 1e-3])          # row per layer, column per epoch
+    assert g["change"][0] == pytest.approx([0.0, -1.0, -2.0])           # log10 ratio vs epoch 1
+    assert g["log"] is True and g["change_label"] == "log10 ratio vs epoch 1"
+    e = by_key["attn_entropy"]
+    assert e["log"] is False and e["change_label"] == "difference vs epoch 1"
+    assert e["change"][0] == pytest.approx([0.0, 0.1, 0.2])             # mean entropy 0.3, 0.4, 0.5
+    assert all(m["how_to_read"] for m in d["maps"])
+    assert {r["code"] for r in d["readings"]} >= {"min_rank", "min_entropy"}
+
+
+def test_llrd_says_why_it_does_not_apply(client):
+    llrd = client.get(f"/api/runs/{STAMP}/layer-study").json()["llrd"]     # toy run has no spec
+    assert llrd["applicable"] is False and "ViT" in llrd["reason"] and llrd["decay"] == 0.75
+
+
+def _vit_state(decay):
+    state = RunState()
+    for ev in _events():
+        if ev["type"] == "architecture":
+            ev = {**ev, "spec": {"family": "vit", "table": []}}
+        if ev["type"] == "run_start":
+            ev["config"]["training"]["llrd_decay"] = decay
+        state.apply(ev)
+    return state
+
+
+def test_llrd_check_of_a_vit():
+    state = _vit_state(0.75)
+    llrd = inside.llrd_study(state, inside._events(state))
+    assert llrd.applicable and llrd.blocks == ["blocks.0", "blocks.1", "blocks.2"]
+    assert len(llrd.measured) == len(llrd.schedule) == 3
+    assert llrd.expected == pytest.approx(0.1249387, abs=1e-6)          # -log10(0.75)
+    assert llrd.sentence.startswith("Step size follows ") and "R\u00b2" in llrd.sentence
+    assert not inside.llrd_study(_vit_state(None), []).applicable        # no decay configured
+    assert "learning-rate decay" in inside.llrd_study(_vit_state(None), []).reason
+
+
+def test_architecture_without_spec_falls_back_to_the_node_table(client):
+    d = client.get(f"/api/runs/{STAMP}/architecture").json()
+    assert d["available"] and d["has_spec"] is False and d["svg"] is None
+    assert [s["epoch"] for s in d["samples"]] == [1, 2, 3] and d["sample"] == 2
+    assert d["metric"] == "act_rms" and "generic table" in d["note"]
+    assert [r["Module"] for r in d["table"]] == ["blocks.0", "blocks.1", "blocks.2"]
+    first = client.get(f"/api/runs/{STAMP}/architecture?sample=0&metric=grad_rms").json()
+    assert first["sample"] == 0 and first["metric"] == "grad_rms"
+    assert client.get(f"/api/runs/{STAMP}/architecture?sample=9").status_code == 422
+    assert client.get(f"/api/runs/{STAMP}/architecture?metric=nope").status_code == 422
+
+
+def test_attention_entropy_per_head(client):
+    d = client.get(f"/api/runs/{STAMP}/attention?sample=1").json()
+    assert d["available"] and d["blocks"] == ["blocks.0", "blocks.1", "blocks.2"] and d["heads"] == 2
+    assert d["z"][0] == pytest.approx([0.4, 0.4]) and d["how_to_read"]
+    assert client.get(f"/api/runs/{STAMP}/attention?sample=7").status_code == 422
+
+
+def test_histograms_by_epoch(client):
+    d = client.get(f"/api/runs/{STAMP}/histograms").json()
+    assert d["kinds"] == ["weights", "gradients"] and d["data"]["kind"] == "weights"
+    assert d["data"]["groups"] == BLOCKS and d["data"]["group"] == BLOCKS[len(BLOCKS) // 2]
+    assert d["data"]["epochs"] == [1, 2, 3] and d["data"]["series"][2]["edges"] == [-1.0, 0.0, 3.0]
+    g = client.get(f"/api/runs/{STAMP}/histograms?kind=gradients&group={BLOCKS[1]}").json()
+    assert g["data"]["kind"] == "gradients" and g["data"]["group"] == BLOCKS[1]
+    assert client.get(f"/api/runs/{STAMP}/histograms?group=nope").status_code == 422
+    assert client.get(f"/api/runs/{STAMP}/histograms?kind=nope").status_code == 422
+
+
+def test_alerts_table_and_summary(client):
+    d = client.get(f"/api/runs/{STAMP}/alerts").json()
+    assert d["n_warning"] == 1 and d["n_critical"] == 0
+    a = d["alerts"][0]
+    assert (a["code"], a["group"], a["epoch"], a["batch"], a["value"]) == ("grad_explosion", "total", 2, 7, 9.5)
+    assert a["time"].endswith("+00:00") and d["summary"]
+
+
+def test_inside_endpoints_degrade_without_the_monitor(tmp_path):
+    _make_run(tmp_path, with_layers=False)
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    study = c.get(f"/api/runs/{STAMP}/layer-study").json()
+    assert study["maps"] == [] and study["readings"] == [] and "no layer events" in study["llrd"]["reason"]
+    assert c.get(f"/api/runs/{STAMP}/architecture").json()["available"] is False
+    assert c.get(f"/api/runs/{STAMP}/attention").json()["available"] is False
+    assert c.get(f"/api/runs/{STAMP}/histograms").json() == {
+        "run_id": STAMP, "kinds": [], "data": None, "how_to_read": ""}
+    assert c.get(f"/api/runs/{STAMP}/alerts").json()["alerts"] == []
+
+
+@pytest.mark.parametrize("path", ["layer-study", "architecture", "attention", "histograms", "alerts"])
+def test_inside_endpoints_reject_unknown_runs(client, path):
+    assert client.get(f"/api/runs/99999999_999999/{path}").status_code == 404
+    assert client.get(f"/api/runs/..%2f..%2fetc/{path}").status_code == 404
+
+
 @pytest.mark.parametrize("run_id", ["99999999_999999", "..%2f..%2fetc%2fpasswd", "abc", "%2e%2e"])
 def test_unknown_or_malicious_ids_are_404(client, run_id):
     assert client.get(f"/api/runs/{run_id}").status_code == 404
@@ -158,3 +266,17 @@ def test_frontend_openapi_is_in_sync():
     spec = ROOT / "frontend" / "src" / "api" / "openapi.json"
     assert json.loads(spec.read_text(encoding="utf-8")) == create_app().openapi(), \
         "run `pnpm gen:api` in frontend/"
+
+
+def test_architecture_svg_escapes_quotes_in_the_model_name():
+    from src.web.arch_figure import _attr
+    assert _attr('x" onload="alert(1)') == "x&quot; onload=&quot;alert(1)"
+    assert _attr("a<b&c") == "a&lt;b&amp;c"
+
+
+def test_histograms_default_to_a_middle_block():
+    from src.api.inside import _default_group
+    groups = ["backbone.cls_token", "backbone.patch_embed"] + [f"backbone.blocks.{i}" for i in range(12)]
+    assert _default_group(groups) == "backbone.blocks.6"
+    assert _default_group(["backbone.layer1.0", "backbone.layer1.1", "head.1"]) == "backbone.layer1.1"
+    assert _default_group(["a", "b"]) == "a"

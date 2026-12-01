@@ -123,11 +123,13 @@ QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/singl
 `events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
 `~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
 
-**Web v2 (01/12/2026, fase 1 hecha; [`web_v2.md`](web_v2.md)).** A petición del autor, una web
+**Web v2 (01/12/2026, fases 1 y 2 hechas; [`web_v2.md`](web_v2.md)).** A petición del autor, una web
 nueva (FastAPI + React) en paralelo a Streamlit, que se mantiene hasta la paridad. Fase 1 (PR de
 `feature/web-v2-fase1`): API `src/api/`, `paravit web`, páginas Runs y Run con mapas de calor por
-capa y job de CI del frontend. Siguientes fases: Inside the model completo, Compare, Launch con
-SSE, Predictor y Dataset, y retirar Streamlit.
+capa y job de CI del frontend. Fase 2 (`feature/web-v2-fase2`): *Inside the model* en la página
+Run (mapa capa × época, comprobación del LLRD, lecturas, figura de la arquitectura coloreada,
+atención por cabeza, histogramas y alertas). Siguientes fases: Compare, Launch con SSE, Predictor
+y Dataset, y retirar Streamlit.
 
 **La web como producto (30/11/2026, hecha; [`web_producto.md`](web_producto.md)).** El autor la
 veía más profesional pero difícil de interpretar ("vomita datos") y pidió lanzar entrenamientos
@@ -699,8 +701,9 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
 - [x] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
       (01/12, `inspeccion.md`: `--trace deep` triplica el tiempo, `--monitor` +9 %, `--layers
       hooks` +8 %; su fracción de neuronas muertas no informa en ViT).
-- [ ] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
-      web (página *Run*), con su lectura.
+- [x] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
+      web (página *Run*), con su lectura (01/12, web v2 fase 2: valores o cambio frente a la época 1,
+      comprobación del LLRD y lecturas).
 - [x] Comparar arquitecturas (ViT, Swin, ConvNeXt) con los runs de PANDA: qué bloques cambian y
       cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
       paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).

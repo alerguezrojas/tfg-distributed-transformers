@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import schemas
+from src.api import inside, schemas
 from src.api.service import RunStore
 
 HOST = "127.0.0.1"
@@ -54,6 +54,66 @@ def get_run(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunDet
 def get_run_layers(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunLayers:
     """Layer x time matrices of the ``layers`` and ``activations`` events of the run."""
     return store.layers(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/layer-study", response_model=schemas.LayerStudy,
+            summary="Layer x epoch maps, LLRD check and readings")
+def get_layer_study(run_id: str, store: RunStore = Depends(get_store)) -> schemas.LayerStudy:
+    """Every per-layer statistic as a layer x epoch matrix with its change against the first
+    epoch, the layer-wise LR decay check (ViT only) and a few plain readings."""
+    run = _run_or_404(store, run_id)
+    return inside.layer_study(run.timestamp, store.state(run))
+
+
+def _unprocessable(exc: inside.BadParameter) -> HTTPException:
+    return HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/runs/{run_id}/architecture", response_model=schemas.ArchitectureView,
+            summary="Architecture figure coloured by a metric")
+def get_architecture(run_id: str, metric: str | None = None,
+                     sample: int | None = Query(default=None, ge=0),
+                     block: int | None = Query(default=None, ge=0),
+                     store: RunStore = Depends(get_store)) -> schemas.ArchitectureView:
+    """The formal figure of the network (SVG, from the spec read off the real model), coloured by
+    ``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail."""
+    run = _run_or_404(store, run_id)
+    try:
+        return inside.architecture_view(store.state(run), metric, sample, block)
+    except inside.BadParameter as exc:
+        raise _unprocessable(exc) from exc
+
+
+@router.get("/runs/{run_id}/attention", response_model=schemas.AttentionEntropy,
+            summary="Attention entropy per block and head")
+def get_attention(run_id: str, sample: int | None = Query(default=None, ge=0),
+                  store: RunStore = Depends(get_store)) -> schemas.AttentionEntropy:
+    """Blocks x heads entropy at capture ``sample`` (default: the latest)."""
+    run = _run_or_404(store, run_id)
+    try:
+        return inside.attention_view(store.state(run), sample)
+    except inside.BadParameter as exc:
+        raise _unprocessable(exc) from exc
+
+
+@router.get("/runs/{run_id}/histograms", response_model=schemas.RunHistograms,
+            summary="Weight and gradient histograms by epoch")
+def get_histograms(run_id: str, kind: str | None = None, group: str | None = None,
+                   store: RunStore = Depends(get_store)) -> schemas.RunHistograms:
+    """The histograms of one layer ``group`` at every epoch, for ``kind`` weights or gradients."""
+    run = _run_or_404(store, run_id)
+    try:
+        return inside.histograms_view(run.timestamp, store.state(run), kind, group)
+    except inside.BadParameter as exc:
+        raise _unprocessable(exc) from exc
+
+
+@router.get("/runs/{run_id}/alerts", response_model=schemas.RunAlerts, summary="Health alerts")
+def get_alerts(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunAlerts:
+    """Chronological alerts of the run and the verdict's grouped summary of them."""
+    run = _run_or_404(store, run_id)
+    summary = list(store.summary(run).verdict.problems)
+    return inside.alerts_view(run.timestamp, store.state(run), summary)
 
 
 class SPAStaticFiles(StaticFiles):

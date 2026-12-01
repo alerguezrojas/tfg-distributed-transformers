@@ -19,7 +19,13 @@ import re
 from xml.sax.saxutils import escape
 
 from src.models.arch_format import fmt_shape
-from src.web.architecture_view import color_range, scaled
+from src.web.architecture_view import color_range, fmt_params, scaled
+
+
+def _attr(s: str) -> str:
+    """Text for an attribute value in double quotes (``escape`` leaves quotes alone)."""
+    return escape(s, {'"': "&quot;", "'": "&#39;"})
+
 
 MAX_WIDTH = 1100
 _FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
@@ -42,6 +48,18 @@ _VIRIDIS = ["#440154", "#482878", "#3E4989", "#31688E", "#26828E", "#1F9E89", "#
             "#6ECE58", "#B5DE2B", "#FDE725"]
 _NO_DATA = "#8A9099"
 _FILL_OPACITY = 0.20
+
+
+def caption(arch: dict, spec: dict | None) -> str:
+    """One line under the figure: model, family, trainable parameters and input size."""
+    total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
+    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
+    text = (f"{arch.get('model') or 'Model'}, {fam}, {fmt_params(total)} trainable parameters"
+            + (f", input {arch['img_size']} px" if arch.get("img_size") else ""))
+    if spec:
+        text += (". The figure follows the paper of the family and is read off the real model. "
+                 "The colour is the metric at the chosen sample.")
+    return text
 
 
 def viridis(t: float) -> str:
@@ -667,7 +685,7 @@ def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
                "{.paravit-arch{color:#E5E7EB}}</style>")
     root_style = f"font-family:{_FONT}" + (f";{style}" if style else "")
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" class="paravit-arch" role="img" '
-            f'aria-label="{escape(str(spec.get("model") or "architecture"))}" '
+            f'aria-label="{_attr(str(spec.get("model") or "architecture"))}" '
             f'viewBox="0 0 {f.width} {height}" width="{f.width}" height="{height}" '
             f'style="{root_style}">{css}'
             '<defs><marker id="av-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '

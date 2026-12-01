@@ -10,6 +10,9 @@ interface ThemeValue {
 const ThemeContext = createContext<ThemeValue>({ dark: false, toggle: () => {} });
 
 function initialDark(): boolean {
+  // ?theme=dark|light wins over the saved choice (to link to or screenshot a given look).
+  const asked = new URLSearchParams(typeof location === "object" ? location.search : "").get("theme");
+  if (asked === "dark" || asked === "light") return asked === "dark";
   try {
     const saved = localStorage.getItem(KEY);
     if (saved) return saved === "dark";

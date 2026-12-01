@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { EChart } from "../components/EChart";
+import { InsideSection } from "../components/InsideSection";
 import { LayersSection } from "../components/LayersSection";
 import { Badge, Card, CardBody, CardHeader, CardTitle, toneOf } from "../components/ui/primitives";
 import { ApiError, api, type RunDetail } from "../lib/api";
@@ -87,18 +88,8 @@ function RunView({ detail }: { detail: RunDetail }) {
         </Card>
       </div>
 
-      {detail.has_layers ? (
-        <LayersSection runId={run.id} />
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Layers</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <p className="text-muted-foreground">This run did not record layer statistics.</p>
-          </CardBody>
-        </Card>
-      )}
+      {detail.has_layers && <LayersSection runId={run.id} />}
+      <InsideSection runId={run.id} hasLayers={detail.has_layers} />
 
       <Card>
         <CardHeader>

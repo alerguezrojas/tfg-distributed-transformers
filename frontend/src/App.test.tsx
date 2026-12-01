@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "./App";
-import { runDetail, runLayers, runRow } from "./test/fixtures";
+import { layerStudy, runAlerts, runDetail, runLayers, runRow } from "./test/fixtures";
 import { ThemeProvider } from "./lib/theme";
 
 // ECharts needs a canvas, which jsdom does not have: the charts are checked in charts.test.ts.
@@ -87,10 +87,52 @@ describe("Run page", () => {
     expect(screen.queryByText(/log scale/)).not.toBeInTheDocument();
   });
 
-  it("says so when the run recorded no layer statistics", async () => {
-    mockApi({ "/api/runs/01122026_100000": { ...runDetail(), has_layers: false } });
+  it("says so when the run was trained without the monitor, and still offers the alerts", async () => {
+    mockApi({
+      "/api/runs/01122026_100000": { ...runDetail(), has_layers: false },
+      "/api/runs/01122026_100000/alerts": { ...runAlerts(), alerts: [], summary: [] },
+    });
     renderAt("/runs/01122026_100000");
-    expect(await screen.findByText("This run did not record layer statistics.")).toBeInTheDocument();
+    expect(await screen.findByText(/trained without the monitor/)).toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(await screen.findByText("No alerts in this run.")).toBeInTheDocument();
+  });
+
+  it("shows the readings, the LLRD check and the alerts of Inside the model", async () => {
+    mockApi({
+      "/api/runs/01122026_100000": runDetail(),
+      "/api/runs/01122026_100000/layers": runLayers(),
+      "/api/runs/01122026_100000/layer-study": layerStudy(),
+      "/api/runs/01122026_100000/alerts": runAlerts(),
+    });
+    renderAt("/runs/01122026_100000");
+    expect(await screen.findByText("Lowest effective rank at the end: 0.03.")).toBeInTheDocument();
+    expect(screen.getByText("Warning")).toBeInTheDocument();
+
+    expect(await screen.findByRole("button", { name: "Change vs epoch 1" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change vs epoch 1" }));
+    expect(screen.getByText(/log10 ratio vs epoch 1/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "LLRD check" }));
+    expect(await screen.findByText(/Step size follows 80% of the LLRD schedule/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Alerts" }));
+    expect(await screen.findByText("Gradient spikes from epoch 2")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "grad_explosion" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Critical" }));
+    expect(screen.queryByText("Gradient norm spike")).not.toBeInTheDocument();
+  });
+
+  it("explains why the LLRD check does not apply", async () => {
+    const study = layerStudy();
+    study.llrd = { applicable: false, reason: "Only a ViT has one group per block.", blocks: [], measured: [], schedule: [] };
+    mockApi({
+      "/api/runs/01122026_100000": runDetail(),
+      "/api/runs/01122026_100000/layers": runLayers(),
+      "/api/runs/01122026_100000/layer-study": study,
+    });
+    renderAt("/runs/01122026_100000?tab=llrd");
+    expect(await screen.findByText("Only a ViT has one group per block.")).toBeInTheDocument();
   });
 
   it("handles an unknown run", async () => {

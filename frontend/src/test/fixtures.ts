@@ -1,4 +1,4 @@
-import type { LayerHeatmap, RunDetail, RunLayers, RunRow } from "../lib/api";
+import type { EpochMap, LayerStudy, LayerHeatmap, RunAlerts, RunDetail, RunLayers, RunRow } from "../lib/api";
 
 export function runRow(over: Partial<RunRow> = {}): RunRow {
   return {
@@ -60,5 +60,60 @@ export function runDetail(): RunDetail {
       { epoch: 2, train_loss: 0.5, val_loss: 0.6, val_metric: 0.8, epoch_time_s: 2 },
     ],
     has_layers: true,
+  };
+}
+
+export const EPOCH_MAP: EpochMap = {
+  key: "grad_norm",
+  label: "Weight-gradient norm",
+  log: true,
+  unit_range: false,
+  how_to_read: "How hard each layer is being pushed.",
+  change_label: "log10 ratio vs epoch 1",
+  epochs: [1, 2, 3],
+  layers: ["blocks.0", "blocks.1"],
+  values: [
+    [0.1, 0.01, 0.001],
+    [0.2, null, 0],
+  ],
+  change: [
+    [0, -1, -2],
+    [0, null, null],
+  ],
+};
+
+export function layerStudy(): LayerStudy {
+  return {
+    run_id: "01122026_100000",
+    maps: [EPOCH_MAP, { ...EPOCH_MAP, key: "weight_norm", label: "Weight norm", log: false, change_label: "difference vs epoch 1" }],
+    llrd: {
+      applicable: true,
+      decay: 0.75,
+      blocks: ["blocks.0", "blocks.1", "blocks.2"],
+      measured: [-3, -2.9, -2.8],
+      schedule: [-3, -2.9, -2.8],
+      slope: 0.1,
+      expected: 0.125,
+      fraction: 0.8,
+      r2: 0.99,
+      sentence: "Step size follows 80% of the LLRD schedule (R\u00b2 0.99).",
+    },
+    readings: [
+      { code: "min_rank", level: "warning", message: "Lowest effective rank at the end: 0.03.", value: 0.03 },
+      { code: "min_entropy", level: "info", message: "Lowest mean attention entropy: 0.50.", value: 0.5 },
+    ],
+  };
+}
+
+export function runAlerts(): RunAlerts {
+  return {
+    run_id: "01122026_100000",
+    summary: ["Gradient spikes from epoch 2"],
+    n_critical: 0,
+    n_warning: 1,
+    kept: 500,
+    alerts: [
+      { time: "2026-12-01T10:00:00+00:00", level: "warning", code: "grad_explosion", group: "total", epoch: 2, batch: 7, value: 9.5, threshold: 3, message: "Gradient norm spike" },
+    ],
   };
 }

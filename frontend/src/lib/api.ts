@@ -4,6 +4,22 @@ export type RunRow = components["schemas"]["RunRow"];
 export type RunDetail = components["schemas"]["RunDetail"];
 export type RunLayers = components["schemas"]["RunLayers"];
 export type LayerHeatmap = components["schemas"]["LayerHeatmap"];
+export type EpochMap = components["schemas"]["EpochMap"];
+export type LayerStudy = components["schemas"]["LayerStudy"];
+export type LlrdStudy = components["schemas"]["LlrdStudy"];
+export type ArchitectureView = components["schemas"]["ArchitectureView"];
+export type AttentionEntropy = components["schemas"]["AttentionEntropy"];
+export type RunHistograms = components["schemas"]["RunHistograms"];
+export type HistogramSet = components["schemas"]["HistogramSet"];
+export type RunAlerts = components["schemas"]["RunAlerts"];
+export type AlertRow = components["schemas"]["AlertRow"];
+export type SamplePoint = components["schemas"]["SamplePoint"];
+
+export interface ArchitectureParams {
+  metric?: string;
+  sample?: number | null;
+  block?: number | null;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -28,8 +44,25 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+function query(params: Record<string, string | number | null | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, String(v));
+  const text = q.toString();
+  return text ? `?${text}` : "";
+}
+
+const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
+
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
-  layers: (id: string) => getJson<RunLayers>(`/api/runs/${encodeURIComponent(id)}/layers`),
+  layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
+  layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),
+  architecture: (id: string, p: ArchitectureParams) =>
+    getJson<ArchitectureView>(runPath(id, "architecture") + query({ metric: p.metric, sample: p.sample, block: p.block })),
+  attention: (id: string, sample: number | null) =>
+    getJson<AttentionEntropy>(runPath(id, "attention") + query({ sample })),
+  histograms: (id: string, kind?: string, group?: string) =>
+    getJson<RunHistograms>(runPath(id, "histograms") + query({ kind, group })),
+  alerts: (id: string) => getJson<RunAlerts>(runPath(id, "alerts")),
 };
