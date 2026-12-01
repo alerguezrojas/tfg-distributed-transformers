@@ -186,7 +186,7 @@ def test_attention_entropy_per_head(client):
 def test_histograms_by_epoch(client):
     d = client.get(f"/api/runs/{STAMP}/histograms").json()
     assert d["kinds"] == ["weights", "gradients"] and d["data"]["kind"] == "weights"
-    assert d["data"]["groups"] == BLOCKS and d["data"]["group"] == BLOCKS[0]
+    assert d["data"]["groups"] == BLOCKS and d["data"]["group"] == BLOCKS[len(BLOCKS) // 2]
     assert d["data"]["epochs"] == [1, 2, 3] and d["data"]["series"][2]["edges"] == [-1.0, 0.0, 3.0]
     g = client.get(f"/api/runs/{STAMP}/histograms?kind=gradients&group={BLOCKS[1]}").json()
     assert g["data"]["kind"] == "gradients" and g["data"]["group"] == BLOCKS[1]
@@ -266,3 +266,17 @@ def test_frontend_openapi_is_in_sync():
     spec = ROOT / "frontend" / "src" / "api" / "openapi.json"
     assert json.loads(spec.read_text(encoding="utf-8")) == create_app().openapi(), \
         "run `pnpm gen:api` in frontend/"
+
+
+def test_architecture_svg_escapes_quotes_in_the_model_name():
+    from src.web.arch_figure import _attr
+    assert _attr('x" onload="alert(1)') == "x&quot; onload=&quot;alert(1)"
+    assert _attr("a<b&c") == "a&lt;b&amp;c"
+
+
+def test_histograms_default_to_a_middle_block():
+    from src.api.inside import _default_group
+    groups = ["backbone.cls_token", "backbone.patch_embed"] + [f"backbone.blocks.{i}" for i in range(12)]
+    assert _default_group(groups) == "backbone.blocks.6"
+    assert _default_group(["backbone.layer1.0", "backbone.layer1.1", "head.1"]) == "backbone.layer1.1"
+    assert _default_group(["a", "b"]) == "a"

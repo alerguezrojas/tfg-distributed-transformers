@@ -21,6 +21,12 @@ from xml.sax.saxutils import escape
 from src.models.arch_format import fmt_shape
 from src.web.architecture_view import color_range, fmt_params, scaled
 
+
+def _attr(s: str) -> str:
+    """Text for an attribute value in double quotes (``escape`` leaves quotes alone)."""
+    return escape(s, {'"': "&quot;", "'": "&#39;"})
+
+
 MAX_WIDTH = 1100
 _FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 FAMILY_LABEL = {"vit": "Vision Transformer", "swin": "Swin Transformer",
@@ -679,7 +685,7 @@ def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
                "{.paravit-arch{color:#E5E7EB}}</style>")
     root_style = f"font-family:{_FONT}" + (f";{style}" if style else "")
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" class="paravit-arch" role="img" '
-            f'aria-label="{escape(str(spec.get("model") or "architecture"))}" '
+            f'aria-label="{_attr(str(spec.get("model") or "architecture"))}" '
             f'viewBox="0 0 {f.width} {height}" width="{f.width}" height="{height}" '
             f'style="{root_style}">{css}'
             '<defs><marker id="av-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '

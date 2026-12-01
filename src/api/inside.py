@@ -7,6 +7,7 @@ con una razón legible cuando falta lo que necesita.
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -44,6 +45,13 @@ HISTOGRAM_HOW = ("Left, the distribution of one layer group at the chosen epoch.
 
 class BadParameter(ValueError):
     """A query parameter outside what the run offers (the route answers 422)."""
+
+
+def _default_group(groups: list[str]) -> str:
+    """The middle block (``blocks.N``, ``layers.N``, ``stages.N``, ``layerX.Y``) when there is
+    one: the first group is usually a token or the stem, the least telling."""
+    blocks = [g for g in groups if re.search(r"(^|\.)(blocks|layers|stages|layer\d+)\.\d+$", g)]
+    return blocks[len(blocks) // 2] if blocks else groups[0]
 
 
 def _events(state: RunState | None) -> list[dict[str, Any]]:
@@ -234,7 +242,7 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
     groups = list(per_epoch[epochs[-1]])
     if group is not None and group not in groups:
         raise BadParameter(f"unknown group {group!r}")
-    g = group or groups[0]
+    g = group or _default_group(groups)
     series = [schemas.HistogramEpoch(epoch=e, edges=[float(v) for v in per_epoch[e][g][0]],
                                      counts=[float(v) for v in per_epoch[e][g][1]])
               for e in epochs if g in per_epoch[e]]
