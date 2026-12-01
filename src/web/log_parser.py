@@ -261,3 +261,29 @@ def _to_df(rows: list[dict]) -> pd.DataFrame:
         if col not in df.columns:
             df[col] = float("nan") if col != "epoch" else None
     return df
+
+
+def load_epoch_frame(log_path: str, epoch_csv: str | None) -> pd.DataFrame:
+    """Epoch table of a run: the epoch CSV when it exists (completed with the energy columns of the
+    log), else the parsed log."""
+    if epoch_csv and Path(epoch_csv).exists():
+        df = pd.read_csv(epoch_csv)
+        if not df.empty:
+            if "epoch_time_s" in df.columns:
+                df = df.rename(columns={"epoch_time_s": "epoch_time"})
+            # Energy/power and timings only live in the log (they are not
+            # written to the epoch_metrics CSV). If the log exists, we merge
+            # them by epoch so the energy panel also shows up with the CSV.
+            _energy_cols = ["energy_train_j", "energy_eval_j", "energy_eval_wh",
+                            "power_train_w", "power_eval_w", "time_train_s", "time_eval_s"]
+            missing = [c for c in _energy_cols if c not in df.columns
+                       or not df[c].notna().any()]
+            if missing and log_path and Path(log_path).exists():
+                log_df = parse_log(Path(log_path))
+                merge_cols = [c for c in missing if c in log_df.columns]
+                if merge_cols and "epoch" in log_df.columns:
+                    df = df.merge(
+                        log_df[["epoch", *merge_cols]], on="epoch", how="left"
+                    )
+            return df
+    return parse_log(Path(log_path))
