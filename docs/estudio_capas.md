@@ -154,7 +154,7 @@ LLRD desde pesos preentrenados; un entrenamiento desde cero o sin LLRD puede com
       métrica sigue mejorando; 01/12/2026).
 - [ ] Provocar un colapso a propósito para calibrar los umbrales de rango y entropía.
 - [ ] Activaciones muertas o saturadas por capa (nueva medida en el monitor).
-- [ ] Inventario del modo deep (`--trace deep`) y su sobrecoste medido.
+- [x] Inventario del modo deep (`--trace deep`) y su sobrecoste medido ([inspeccion.md](inspeccion.md)).
 
 ## Reproducir
 

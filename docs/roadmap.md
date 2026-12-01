@@ -671,8 +671,9 @@ monitor de arquitectura con `act_rms`, `grad_rms`, `rel_update`, `eff_rank` y en
 atención por bloque, [inspeccion.md](inspeccion.md)) y convertirlo en análisis con conclusiones.
 Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/11 y los del 30/11).
 
-- [ ] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
-      (sobrecoste por época medido); dejarlo en `inspeccion.md`.
+- [x] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
+      (01/12, `inspeccion.md`: `--trace deep` triplica el tiempo, `--monitor` +9 %, `--layers
+      hooks` +8 %; su fracción de neuronas muertas no informa en ViT).
 - [ ] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
       web (página *Run*), con su lectura.
 - [x] Comparar arquitecturas (ViT, Swin, ConvNeXt) con los runs de PANDA: qué bloques cambian y

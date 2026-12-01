@@ -12,6 +12,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
   paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
   sobreajuste respecto a las curvas.
+- Inventario de las opciones de inspección por capa con su sobrecoste medido en la 3060 Ti
+  (`docs/inspeccion.md`, datos en `docs/research/datos/sobrecoste_inspeccion.csv`): `--trace deep`
+  triplica el tiempo de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
 - `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
   AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
   experimento mínimo publicable (reunión del 01/12/2026).
