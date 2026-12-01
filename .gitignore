@@ -253,3 +253,4 @@ id_ed25519*
 
 # Frontend (web v2)
 node_modules/
+!frontend/src/lib/
