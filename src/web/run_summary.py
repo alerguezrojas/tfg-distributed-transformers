@@ -95,7 +95,7 @@ def _duration(snapshot: RunSnapshot) -> float | None:
     return float(sum(times)) if times else None
 
 
-def _snapshot(run, df: pd.DataFrame | None, state: RunState | None, status: str,
+def snapshot(run, df: pd.DataFrame | None, state: RunState | None, status: str,
               now: float) -> RunSnapshot:
     if state is not None and (state.run_start or state.epoch_ends):
         return snapshot_from_state(state)
@@ -117,7 +117,7 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
     """Summary of ``run``: from ``state`` (its events) when it has any, else from ``df``."""
     now = time.time() if now is None else now
     status = run_state(run, now)
-    snap = _snapshot(run, df, state, status, now)
+    snap = snapshot(run, df, state, status, now)
     if snap.metric_name != run.main_metric.name:
         test = None                     # the table fell back to F1: do not mix it with the test's
     snap.test_metric = test

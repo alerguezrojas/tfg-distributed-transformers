@@ -1,0 +1,64 @@
+import type { LayerHeatmap, RunDetail, RunLayers, RunRow } from "../lib/api";
+
+export function runRow(over: Partial<RunRow> = {}): RunRow {
+  return {
+    id: "01122026_100000",
+    title: "vit_tiny, AMP (1 Dec 10:00)",
+    started_at: "2026-12-01T10:00:00",
+    dataset: "medmnist_breast",
+    env: "local",
+    mode: "single",
+    model: "vit_tiny_patch16_224",
+    precision: "amp",
+    state: "completed",
+    state_label: "Finished",
+    tone: "ok",
+    verdict: "Finished in 2 min. Best val AUC 0.915.",
+    metric_name: "AUC",
+    best_val: 0.915,
+    test: null,
+    duration_s: 120,
+    energy_kwh: null,
+    epochs_done: 3,
+    planned_epochs: 3,
+    ...over,
+  };
+}
+
+export const HEATMAP: LayerHeatmap = {
+  key: "grad_norm",
+  label: "Weight-gradient norm",
+  source: "layers",
+  log: true,
+  unit_range: false,
+  how_to_read: "How hard each layer is being pushed.",
+  x: [0.5, 1.5, 2.5],
+  y: ["blocks.0", "blocks.1"],
+  z: [
+    [0.1, 0.01, 0.001],
+    [0.2, null, 0],
+  ],
+};
+
+export function runLayers(): RunLayers {
+  return {
+    run_id: "01122026_100000",
+    metrics: [HEATMAP, { ...HEATMAP, key: "weight_norm", label: "Weight norm", log: false }],
+  };
+}
+
+export function runDetail(): RunDetail {
+  return {
+    run: runRow(),
+    verdict: { headline: "Finished in 2 min. Best val AUC 0.915.", tone: "ok", problems: ["Overfitting since epoch 2"], best_epoch: 3, best_metric: 0.915 },
+    metric_name: "AUC",
+    metric_long_name: "ROC AUC (macro)",
+    command: null,
+    settings: [{ name: "training.lr", value: "0.0001" }],
+    curves: [
+      { epoch: 1, train_loss: 1, val_loss: 1.1, val_metric: 0.6, epoch_time_s: 2 },
+      { epoch: 2, train_loss: 0.5, val_loss: 0.6, val_metric: 0.8, epoch_time_s: 2 },
+    ],
+    has_layers: true,
+  };
+}

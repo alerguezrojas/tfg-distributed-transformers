@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colour tokens: light by default, `.dark` on <html> switches them (index.html, ThemeToggle). */
+:root {
+  --background: #fafafa;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --muted: #f4f4f5;
+  --muted-foreground: #62626b;
+  --border: #e4e4e7;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --ok: #15803d;
+  --info: #1d4ed8;
+  --warn: #a16207;
+  --error: #b91c1c;
+}
+
+.dark {
+  --background: #0e0e11;
+  --foreground: #ececef;
+  --card: #16161a;
+  --muted: #1f1f25;
+  --muted-foreground: #9a9aa5;
+  --border: #2b2b33;
+  --primary: #6c9bff;
+  --primary-foreground: #0e0e11;
+  --ok: #4ade80;
+  --info: #6c9bff;
+  --warn: #facc15;
+  --error: #f87171;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ok: var(--ok);
+  --color-info: var(--info);
+  --color-warn: var(--warn);
+  --color-error: var(--error);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

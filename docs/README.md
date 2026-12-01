@@ -27,6 +27,7 @@
 | [research/herramientas_comparables.md](research/herramientas_comparables.md) | Herramientas que visualizan la arquitectura de un modelo (Netron, torchview, BertViz, nnsight…), estadísticas por capa para diagnosticar el entrenamiento, simuladores y estimadores de coste 2023-2026 (Proteus, Echo, Lumos, xMem…) y 11 mejoras priorizadas para el proyecto |
 | [research/frontend_referencias.md](research/frontend_referencias.md) | Cómo resuelven el frontend W&B, MLflow, TensorBoard, Aim, ClearML y Neptune, tokens de Primer y Carbon, y guía de tema, CSS, plantilla Plotly y redacción para el panel Streamlit |
 | [web_producto.md](web_producto.md) | Diseño de la web como producto (30/11/2026): estructura por preguntas, veredicto de cada run, lanzamiento de entrenamientos desde la web (`src/jobs/`) y fases |
+| [web_v2.md](web_v2.md) | Web v2 (1/12/2026): FastAPI + React en paralelo a Streamlit, por qué ahora, qué se reutiliza, pila, arquitectura, cómo desarrollar y plan por fases |
 | [research/frontend_stack.md](research/frontend_stack.md) | Pila de frontend para el panel y el lanzamiento de entrenamientos: Streamlit 1.67 frente a componentes de terceros, FastAPI con React, NiceGUI, Reflex, Panel y Dash, cómo lanzan ClearML, Ray y SkyPilot, patrones de UX, seguridad del lanzador y plan por fases |
 | [resultados_tfg.md](resultados_tfg.md) | Resultados experimentales hasta la entrega (histórico) |
 | [historial_tfg.md](historial_tfg.md) | Bitácora del desarrollo hasta `v1.0-tfg` (congelada) |
