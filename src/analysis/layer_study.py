@@ -240,6 +240,15 @@ def llrd_profile(events: Iterable[dict[str, Any]], skip_epochs: int = 1
     return [n for _, n, _ in units], np.array([v for _, _, v in units], dtype=float)
 
 
+def is_valid_decay(decay) -> bool:
+    """A layer-wise LR decay that shapes the schedule: a finite number in (0, 1)."""
+    try:
+        d = float(decay)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(d) and 0.0 < d < 1.0
+
+
 def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.0,
                skip_epochs: int = 1) -> LLRDCheck | None:
     """Compare the step size per block (median after ``skip_epochs`` warm-up epochs) with the
@@ -248,7 +257,7 @@ def llrd_check(events: Iterable[dict[str, Any]], decay: float, scale: float = 1.
     (``scale`` is 1 in a ViT and ``12 / blocks`` in other timm models, see
     ``build_llrd_optimizer``). ``None`` with fewer than three blocks or a decay outside (0, 1).
     """
-    if decay <= 0 or decay >= 1:
+    if not is_valid_decay(decay):
         return None
     _, steps = llrd_profile(events, skip_epochs)
     if len(steps) < 3 or not (np.isfinite(steps).all() and (steps > 0).all()):

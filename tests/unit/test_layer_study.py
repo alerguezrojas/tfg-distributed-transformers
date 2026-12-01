@@ -150,3 +150,8 @@ def test_llrd_profile_lists_blocks_in_order_with_their_step():
     assert names == sorted(names, key=lambda n: int(n.rsplit(".", 1)[1]))
     assert all(ls.is_llrd_unit(n) for n in names) and len(steps) == len(names)
     assert ls.llrd_profile([]) == ([], pytest.approx([]))
+
+
+def test_is_valid_decay():
+    assert ls.is_valid_decay(0.75) and ls.is_valid_decay("0.5")
+    assert not any(ls.is_valid_decay(d) for d in (0, 1, 1.5, -0.1, None, "x", float("nan")))

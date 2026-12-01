@@ -105,7 +105,7 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
     if state is None or not state.layers:
         return no("This run has no layer events, so the step size per block is unknown.")
     decay = _llrd_decay(state)
-    if decay is None or not 0 < decay < 1:
+    if decay is None or not ls.is_valid_decay(decay):
         return no("This run did not use layer-wise learning-rate decay (training.llrd_decay is "
                   "not set).", decay)
     family = _spec_family(state)
