@@ -12,6 +12,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
   paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
   sobreajuste respecto a las curvas.
+- `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
+  AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
+  experimento mínimo publicable (reunión del 01/12/2026).
 
 ## [1.6.0] - 2026-11-30
 
