@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 30/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 01/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Versión 1.6.0 (30/11/2026), en `main`.** Recoge lo hecho después de la 1.5.0 (26/11): la web
@@ -105,6 +105,12 @@ SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0 con `--monitor` (16 tiles a 51
 QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/single/`; los
 `events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
 `~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
+
+**Web v2 (01/12/2026, fase 1 hecha; [`web_v2.md`](web_v2.md)).** A petición del autor, una web
+nueva (FastAPI + React) en paralelo a Streamlit, que se mantiene hasta la paridad. Fase 1 (PR de
+`feature/web-v2-fase1`): API `src/api/`, `paravit web`, páginas Runs y Run con mapas de calor por
+capa y job de CI del frontend. Siguientes fases: Inside the model completo, Compare, Launch con
+SSE, Predictor y Dataset, y retirar Streamlit.
 
 **La web como producto (30/11/2026, hecha; [`web_producto.md`](web_producto.md)).** El autor la
 veía más profesional pero difícil de interpretar ("vomita datos") y pidió lanzar entrenamientos

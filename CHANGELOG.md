@@ -4,6 +4,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Web v2, fase 1** ([`docs/web_v2.md`](docs/web_v2.md)): API FastAPI en `src/api/` (solo lectura
+  de `logs/`, sin torch, solo 127.0.0.1) con `GET /api/runs`, `/api/runs/{id}` y
+  `/api/runs/{id}/layers`, que reutiliza la lógica de `src/web/`; frontend en `frontend/` (Vite,
+  React 19, TypeScript estricto, TanStack Query, Tailwind 4, ECharts) con las páginas Runs y Run,
+  esta con mapas de calor capa × tiempo de las estadísticas de pesos y activaciones; comando
+  `paravit web`; job `frontend` en el CI. La web Streamlit se mantiene hasta la paridad.
+
+### Cambiado
+
+- `load_epoch_frame` pasa de `src/web/ui/helpers.py` a `src/web/log_parser.py` y
+  `run_summary.snapshot` es público, para que la API reutilice ambos sin Streamlit.
+
 ## [1.6.0] - 2026-11-30
 
 ### Añadido
