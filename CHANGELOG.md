@@ -12,6 +12,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   React 19, TypeScript estricto, TanStack Query, Tailwind 4, ECharts) con las páginas Runs y Run,
   esta con mapas de calor capa × tiempo de las estadísticas de pesos y activaciones; comando
   `paravit web`; job `frontend` en el CI. La web Streamlit se mantiene hasta la paridad.
+- `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
+  AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
+  experimento mínimo publicable (reunión del 01/12/2026).
 
 ### Cambiado
 
