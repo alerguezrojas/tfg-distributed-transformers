@@ -28,9 +28,10 @@ web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
   [estudio](research/modelos_elasticos.md)): lo que mejor encaja con ViT y el predictor es MatViT o
   HydraViT; experimento mínimo propuesto (coste de los submodelos sin entrenar, MatViT pequeño en
   MedMNIST, validación en T4 y V100).
-- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md), PR #329): fase 1 hecha (Runs, Run y mapas
-  por capa; `paravit web`, puerto 8600); fase 2 (*Inside the model*) en curso. Streamlit sigue
-  hasta la paridad.
+- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md), PR #329): fases 1 y 2 hechas (Runs, Run,
+  mapas por capa y *Inside the model*: mapa capa × época, comprobación del LLRD, figura formal de
+  la arquitectura, atención, histogramas y alertas; PR #332). `paravit web`, puerto 8600.
+  Streamlit sigue hasta la paridad.
 - Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
   trabajar entre varias personas la coordinará otro profesor.
 
@@ -155,7 +156,7 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** web v2 fase 2 (*Inside the model*) y después Compare y Launch; de la línea por capas,
+**Siguiente:** web v2 fase 3 (Compare) y 4 (Launch), tras la opinión del autor sobre la nueva web; de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
