@@ -4,6 +4,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- Estudio por capas de los ocho runs de PANDA con monitor (`docs/estudio_capas.md`): módulo puro
+  `src/analysis/layer_study.py` (series capa × tiempo, mapas capa × época, perfiles por
+  profundidad, comprobación del LLRD con el tamaño real del paso y lecturas de rango y atención) y
+  `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
+  paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
+  sobreajuste respecto a las curvas.
+
 ## [1.6.0] - 2026-11-30
 
 ### Añadido

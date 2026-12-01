@@ -675,13 +675,17 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
       (sobrecoste por época medido); dejarlo en `inspeccion.md`.
 - [ ] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
       web (página *Run*), con su lectura.
-- [ ] Comparar arquitecturas (ViT, Swin, ConvNeXt) y resoluciones con los runs de PANDA: qué
-      bloques cambian y cuándo, y si el LLRD hace lo que se espera.
+- [x] Comparar arquitecturas (ViT, Swin, ConvNeXt) con los runs de PANDA: qué bloques cambian y
+      cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
+      paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).
+      Falta comparar resoluciones.
 - [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
       umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
 - [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
-- [ ] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
-      validación; si no, decirlo.
+- [x] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
+      validación; si no, decirlo (01/12: no en los 8 runs de PANDA; el gradiente por bloque sigue a
+      la pérdida de entrenamiento. Hallazgo lateral: la alerta de sobreajuste salta mientras el QWK
+      sigue mejorando).
 
 ### Fase 5 — Predictor v2 (caja gris)
 - [x] FLOPs y parámetros automáticos para cualquier modelo de timm (`torch.utils.flop_counter`):

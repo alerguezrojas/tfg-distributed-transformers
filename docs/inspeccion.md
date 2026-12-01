@@ -195,6 +195,9 @@ proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
   en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
   esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
+El análisis conjunto de estos datos en varios runs (LLRD, cambios por profundidad, colapso y
+si anticipan problemas) está en [estudio_capas.md](estudio_capas.md).
+
 ## Alertas
 
 `src/training/alerts.py`. Reglas puras (`check_*`, sin torch) y un `AlertMonitor`
