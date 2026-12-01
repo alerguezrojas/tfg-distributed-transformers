@@ -185,7 +185,8 @@ def _rise_start(alert: dict) -> int | None:
     epoch, n = _alert_epoch(alert), alert.get("threshold")
     if epoch is None:
         return None
-    return max(epoch - int(n) + 1, 1) if _num(n) else epoch
+    n = int(n) if _num(n) else 0
+    return max(epoch - n + 1, 1) if n >= 1 else epoch
 
 
 def _harmless_overfit(alert: dict, best_epoch: int | None) -> bool:

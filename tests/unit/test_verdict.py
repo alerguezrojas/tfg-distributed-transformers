@@ -285,3 +285,10 @@ def test_a_later_real_overfitting_is_not_hidden_by_an_earlier_harmless_one():
     out = group_alerts(alerts, best_epoch=7)
     assert out == ["Overfitting since epoch 10 (val loss up 3 epochs while train loss falls)"]
     assert group_alerts(alerts, best_epoch=10)[0].startswith("Val loss rising since epoch 5")
+
+
+def test_rise_start_with_a_fractional_or_missing_threshold_is_the_alert_epoch():
+    alerts = [_alert("overfitting", 4, threshold=0.5)]
+    assert group_alerts(alerts)[0].startswith("Overfitting since epoch 4")
+    assert group_alerts(alerts, best_epoch=4)[0].startswith("Val loss rising since epoch 4")
+    assert not group_alerts(alerts, best_epoch=3)[0].startswith("Val loss rising")
