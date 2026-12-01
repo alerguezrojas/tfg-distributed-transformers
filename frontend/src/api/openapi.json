@@ -1,0 +1,603 @@
+{
+  "components": {
+    "schemas": {
+      "EpochCurvePoint": {
+        "properties": {
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "epoch_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Time S"
+          },
+          "train_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Loss"
+          },
+          "val_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Loss"
+          },
+          "val_metric": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Main validation metric (see metric_name).",
+            "title": "Val Metric"
+          }
+        },
+        "required": [
+          "epoch"
+        ],
+        "title": "EpochCurvePoint",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LayerHeatmap": {
+        "description": "One metric as a layer x time matrix: ``z[i][j]`` is layer ``y[i]`` at time ``x[j]``.",
+        "properties": {
+          "how_to_read": {
+            "title": "How To Read",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "log": {
+            "description": "A log colour scale reads better (values span decades).",
+            "title": "Log",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Event the values come from: layers | activations.",
+            "title": "Source",
+            "type": "string"
+          },
+          "unit_range": {
+            "description": "Values live in [0, 1]: use a fixed colour range.",
+            "title": "Unit Range",
+            "type": "boolean"
+          },
+          "x": {
+            "description": "Time as a fractional epoch (epoch - 1 + batch / batches).",
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "description": "Layers in depth order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Y",
+            "type": "array"
+          },
+          "z": {
+            "description": "Row per layer; null where there is no value.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Z",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "source",
+          "log",
+          "unit_range",
+          "how_to_read",
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "LayerHeatmap",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/EpochCurvePoint"
+            },
+            "title": "Curves",
+            "type": "array"
+          },
+          "has_layers": {
+            "description": "The run has layer or activation events (see /layers).",
+            "title": "Has Layers",
+            "type": "boolean"
+          },
+          "metric_long_name": {
+            "title": "Metric Long Name",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunRow"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/Setting"
+            },
+            "title": "Settings",
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/VerdictOut"
+          }
+        },
+        "required": [
+          "run",
+          "verdict",
+          "metric_name",
+          "metric_long_name",
+          "settings",
+          "curves",
+          "has_layers"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunLayers": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/LayerHeatmap"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "metrics"
+        ],
+        "title": "RunLayers",
+        "type": "object"
+      },
+      "RunRow": {
+        "description": "One row of the Runs table.",
+        "properties": {
+          "best_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Val"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "epochs_done": {
+            "default": 0,
+            "title": "Epochs Done",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Stable run id (the run's timestamp); safe to use in a URL.",
+            "title": "Id",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Training strategy folder: single, ddp, ...",
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "planned_epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Epochs"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "Start time, ISO 8601 (local time, no zone).",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "description": "running | completed | early_stopped | failed | interrupted | stalled | waiting | unknown",
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "title": {
+            "description": "What was trained, e.g. 'vit_base, AMP (29 Nov 22:35)'.",
+            "title": "Title",
+            "type": "string"
+          },
+          "tone": {
+            "description": "Verdict tone: ok | info | warn | error.",
+            "title": "Tone",
+            "type": "string"
+          },
+          "verdict": {
+            "description": "One-sentence verdict.",
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "started_at",
+          "dataset",
+          "env",
+          "mode",
+          "model",
+          "precision",
+          "state",
+          "state_label",
+          "tone",
+          "verdict",
+          "metric_name"
+        ],
+        "title": "RunRow",
+        "type": "object"
+      },
+      "Setting": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "Setting",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerdictOut": {
+        "properties": {
+          "best_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Epoch"
+          },
+          "best_metric": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Metric"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "headline",
+          "tone"
+        ],
+        "title": "VerdictOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Read-only API over the logs/ of a ParaViT-Lab project.",
+    "title": "ParaViT-Lab API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/runs": {
+      "get": {
+        "description": "Every run found under ``logs/``, newest first, with a one-sentence verdict.",
+        "operationId": "list_runs_api_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunRow"
+                  },
+                  "title": "Response List Runs Api Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runs table",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}": {
+      "get": {
+        "description": "Configuration, final metrics, verdict and per-epoch curves of one run.",
+        "operationId": "get_run_api_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run summary",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/layers": {
+      "get": {
+        "description": "Layer x time matrices of the ``layers`` and ``activations`` events of the run.",
+        "operationId": "get_run_layers_api_runs__run_id__layers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunLayers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layer heatmaps",
+        "tags": [
+          "runs"
+        ]
+      }
+    }
+  }
+}
