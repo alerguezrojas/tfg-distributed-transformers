@@ -90,8 +90,8 @@ def test_settle_state(status, done, planned, marker, expected):
     assert settle_state(status, done, planned, marker) == expected
 
 
-def test_log_only_run_with_fewer_epochs_than_planned_is_early_stopped(tmp_path):
-    log = _log(tmp_path, stopped_at=None)               # sin línea [Early stopping]
+def test_log_only_run_with_early_stopping_line_and_missing_epochs_is_early_stopped(tmp_path):
+    log = _log(tmp_path, stopped_at=12)
     s = summarize(_run(log), _frame(12), None, None, NOW)
     assert s.state == "early_stopped" and "early stopped at epoch 12" in s.verdict.headline
 
@@ -100,6 +100,39 @@ def test_log_only_run_that_did_all_its_epochs_is_completed(tmp_path):
     log = _log(tmp_path, planned=15, stopped_at=15)
     s = summarize(_run(log), _frame(15), None, None, NOW)
     assert s.state == "completed" and "early stopped" not in s.verdict.headline
+
+
+# Log sin marcas de final: early stopped solo con "[Early stopping]"; si no, interrumpido
+
+def _cut_log(tmp_path, *, finished=False, stopped_at=None):
+    log = _log(tmp_path, planned=5, stopped_at=stopped_at, ts="27052026_211432")
+    if finished:
+        with log.open("a") as f:
+            f.write("2026-05-28 [INFO ] Entrenamiento completado — mejor Val F1: 0.6\n")
+    return log
+
+
+def test_log_cut_before_the_end_is_interrupted_not_early_stopped(tmp_path):
+    s = summarize(_run(_cut_log(tmp_path)), _frame(4), None, None, NOW)
+    assert s.state == "interrupted" and (s.epochs_done, s.planned_epochs) == (4, 5)
+    assert "interrupted after 4 epochs" in s.verdict.headline
+    assert "early stopped" not in s.verdict.headline
+
+
+def test_log_with_early_stopping_line_or_completion_line_keeps_its_state(tmp_path):
+    early = summarize(_run(_cut_log(tmp_path, stopped_at=4)), _frame(4), None, None, NOW)
+    assert early.state == "early_stopped"
+    done = summarize(_run(_cut_log(tmp_path, finished=True)), _frame(4), None, None, NOW)
+    assert done.state == "completed"
+
+
+@pytest.mark.parametrize("marker,finished,expected", [
+    (False, False, "interrupted"), (True, False, "early_stopped"),
+    (False, True, "completed")])
+def test_settle_state_of_a_log_only_run(marker, finished, expected):
+    assert settle_state("completed", 4, 5, marker, log_only=True,
+                        finished_marker=finished) == expected
+    assert settle_state("completed", 5, 5, False, log_only=True) == "completed"
 
 
 # 4. Parámetros de los tokens
@@ -118,9 +151,19 @@ def _spec(table_params, total):
 def test_old_spec_with_zero_token_params_adds_up_to_the_total():
     spec = _spec(0, 1_000_150)
     rows = stage_rows(spec)
-    assert rows[1]["Parameters"] == "1.00 M" and "final norm" in rows[1]["Operator"]
+    assert rows[1]["Parameters"] == "1.00 M"
     done = complete_spec(spec)
     assert sum(r["params"] for r in done["table"]) == 1_000_150
+    assert done["nodes"][0]["params"] == 1_000_000
+
+
+def test_old_spec_separates_the_final_norm_from_the_tokens():
+    spec = _spec(0, 1_000_150 + 1536)
+    spec["nodes"].append({"key": "norm", "kind": "norm", "params": 1536, "lines": ["LayerNorm"]})
+    rows = {r["Stage"]: r["Parameters"] for r in stage_rows(spec)}
+    assert rows["Tokens"] == "1.00 M" and rows["Final norm"] == "1.5 k" and "Other" not in rows
+    done = complete_spec(spec)
+    assert [r["stage"] for r in done["table"]][-2:] == ["Final norm", "Head"]
     assert done["nodes"][0]["params"] == 1_000_000
     assert spec["table"][1]["params"] == 0                      # a copy: the input is untouched
 

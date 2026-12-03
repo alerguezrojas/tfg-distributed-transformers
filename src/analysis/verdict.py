@@ -295,9 +295,27 @@ def _grouped(alerts: list[dict], grad_clip: float | None,
     for a in alerts:
         by_code.setdefault(str(a.get("code", "alert")), []).append(a)
     order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch, alerts))
-    return [(_describe(code, by_code[code], grad_clip, best_epoch, alerts),
-             "info" if _rank(code, by_code[code], grad_clip, best_epoch, alerts)[0] else "serious")
-            for code in order]
+    both = {"overfitting", "loss_divergence"} <= by_code.keys() and all(
+        _all_harmless(by_code[c], alerts, best_epoch) for c in ("overfitting", "loss_divergence"))
+    out = []
+    for code in order:
+        if both and code == "loss_divergence":
+            continue                  # told with the overfitting that brought it
+        text = _merged(by_code, alerts, best_epoch) if both and code == "overfitting" \
+            else _describe(code, by_code[code], grad_clip, best_epoch, alerts)
+        out.append((text, "info" if _rank(code, by_code[code], grad_clip, best_epoch, alerts)[0]
+                    else "serious"))
+    return out
+
+
+def _merged(by_code: dict[str, list[dict]], alerts: list[dict], best_epoch: int | None) -> str:
+    """One phrase for a harmless overfitting and the harmless divergence of the same rise."""
+    start = _rise_start(_first(by_code["overfitting"]))
+    div = min(e for e in map(_alert_epoch, by_code["loss_divergence"]) if e is not None)
+    since = f" from epoch {start}" if start is not None else ""
+    return (f"Validation loss rose{since} and diverged at epoch {div}, while the selection "
+            f"metric kept improving (best at epoch {best_epoch}); the kept checkpoint is not "
+            "affected")
 
 
 def group_alerts(alerts: list[dict], grad_clip: float | None = None,

@@ -106,10 +106,11 @@ def block_count(spec: dict[str, Any]) -> int:
 def complete_spec(spec: dict[str, Any]) -> dict[str, Any]:
     """``spec`` with its parameter counts made to add up to the model total (a copy).
 
-    Runs recorded before the token parameters were counted wrote 0 for them (and the final norm
-    had no row of its own). The difference between ``spec["params"]`` and the rows goes to the
-    ``Tokens`` row and node (``with the final norm``), or to a row of its own when there is no
-    such row. A spec that already adds up is returned unchanged."""
+    Runs recorded before the token parameters were counted wrote 0 for them, and the final norm
+    (a node of the spec) had no row of its own. The difference between ``spec["params"]`` and the
+    rows is split: the final norm gets its row (its parameters are in the node), the rest goes to
+    the ``Tokens`` row and node, or to an ``Other`` row when there is no such row. A spec that
+    already adds up is returned unchanged."""
     rows = [dict(r) for r in _dicts(spec.get("table"))]
     total = spec.get("params")
     if not (isinstance(total, (int, float)) and rows):
@@ -117,15 +118,22 @@ def complete_spec(spec: dict[str, Any]) -> dict[str, Any]:
     rest = int(total) - sum(int(_finite(r.get("params"))) for r in rows)
     if rest <= 0:
         return spec
-    tokens = next((r for r in rows if r.get("stage") == "Tokens" and not r.get("params")), None)
     nodes = [dict(n) for n in _dicts(spec.get("nodes"))]
-    if tokens is not None:
+    norm = next((n for n in nodes if n.get("kind") == "norm" and _finite(n.get("params")) > 0), None)
+    if norm is not None and int(norm["params"]) <= rest:
+        at = next((i for i, r in enumerate(rows) if r.get("stage") == "Head"), len(rows))
+        lines = norm.get("lines") or []
+        rows.insert(at, {"stage": "Final norm", "operator": lines[0] if lines else "norm",
+                         "shape": None, "blocks": None, "params": int(norm["params"]),
+                         "ids": norm.get("ids") or []})
+        rest -= int(norm["params"])
+    tokens = next((r for r in rows if r.get("stage") == "Tokens" and not r.get("params")), None)
+    if rest > 0 and tokens is not None:
         tokens["params"] = rest
-        tokens["operator"] = f"{tokens.get('operator') or '-'} (with the final norm)"
         for n in nodes:
             if n.get("key") == "tokens" and not n.get("params"):
                 n["params"] = rest
-    else:
+    elif rest > 0:
         rows.append({"stage": "Other", "operator": "Parameters outside the stages above",
                      "shape": None, "blocks": None, "params": rest})
     return {**spec, "table": rows, "nodes": nodes or spec.get("nodes")}

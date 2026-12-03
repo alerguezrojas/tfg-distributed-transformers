@@ -341,12 +341,11 @@ def test_vit_b_divergence_that_the_metric_survived_is_informative():
     alerts = [_alert("loss_divergence", 10, value=2.03, threshold=1.97),
               _alert("overfitting", 11, threshold=3.0)]
     v = verdict(_snap(qwk, alerts=alerts, ended=True, end_status="completed"), NOW)
-    assert v.levels == ("info", "info")
-    assert sorted(v.problems) == sorted([
-        "Validation loss rose far above its best at epoch 10, but the selection metric still "
-        "improved (best at epoch 14); the kept checkpoint is not affected",
-        "Val loss rising since epoch 9 while the selection metric still improves (best at "
-        "epoch 14); the kept checkpoint is not affected"])
+    assert v.levels == ("info",)
+    # One sentence for the two alerts of the same rise.
+    assert v.problems == (
+        "Validation loss rose from epoch 9 and diverged at epoch 10, while the selection metric "
+        "kept improving (best at epoch 14); the kept checkpoint is not affected",)
 
 
 def test_divergence_after_the_best_epoch_is_still_serious():

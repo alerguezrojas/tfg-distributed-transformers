@@ -249,6 +249,18 @@ def read_log_markers(log_path: str | Path, head_bytes: int = 16384,
     return (int(plan.group(1)) if plan else None), (int(stops[-1]) if stops else None)
 
 
+def log_finished(log_path: str | Path, tail_bytes: int = 16384) -> bool:
+    """Does the log end with ``Entrenamiento completado`` (the fit ran to its last epoch)? A log
+    that stops without it (and without ``[Early stopping]``) belongs to an interrupted run."""
+    try:
+        with open(log_path, "rb") as f:
+            size = f.seek(0, 2)
+            f.seek(max(size - tail_bytes, 0))
+            return b"Entrenamiento completado" in f.read()
+    except OSError:
+        return False
+
+
 _LEADING_INT = re.compile(r"\d+")
 
 

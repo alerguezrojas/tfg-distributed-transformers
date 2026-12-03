@@ -128,7 +128,7 @@ def _histograms(c: InspectorCtx) -> None:
     with right:
         ridge = go.Figure()
         shown = thin_epochs(epochs, _MAX_RIDGE)
-        peak = max(float(np.max(h[1])) for e in shown
+        peak = max(float(np.log1p(np.max(h[1]))) for e in shown
                    if (h := histograms_for_epoch(hist, e).get(group)) is not None) or 1.0
         for n, e in enumerate(shown):
             h = histograms_for_epoch(hist, e).get(group)
@@ -138,7 +138,7 @@ def _histograms(c: InspectorCtx) -> None:
             base = n * 0.6
             ridge.add_trace(go.Scatter(x=ctr, y=np.full_like(ctr, base), mode="lines",
                                        line={"width": 0}, showlegend=False, hoverinfo="skip"))
-            ridge.add_trace(go.Scatter(x=ctr, y=base + h[1] / peak, mode="lines", fill="tonexty",
+            ridge.add_trace(go.Scatter(x=ctr, y=base + np.log1p(h[1]) / peak, mode="lines", fill="tonexty",
                                        name=f"epoch {e}", line={"width": 1}))
         ridge.update_layout(height=320, title={"text": f"{short(group)}: {kind.lower()} by epoch"},
                             xaxis_title=f"{noun} value", yaxis={"showticklabels": False},

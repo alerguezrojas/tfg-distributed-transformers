@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from src.run_manifest import (
-    loss_name, read_config_line, read_log_markers, read_manifest, read_run_start,
+    log_finished, loss_name, read_config_line, read_log_markers, read_manifest, read_run_start,
 )
 
 #: Seed of the configs: runs with it do not mention it in their label.
@@ -108,6 +108,7 @@ class RunMeta:
     n_val: int | None = None
     command: str | None = None
     early_stop_epoch: int | None = None   # ``[Early stopping]`` line of the log
+    log_finished: bool = False            # ``Entrenamiento completado`` line of the log
     source: str = "path"               # manifest | events | log | path
 
     @property
@@ -250,6 +251,8 @@ def _merge_log(meta: RunMeta, log_path: Path | None) -> RunMeta:
         fill("batch_size", _num(batch, int))
     fill("epochs", planned)
     fill("early_stop_epoch", stopped)
+    if log_path and log_finished(log_path):
+        updates["log_finished"] = True
     if not updates:
         return meta
     from dataclasses import replace

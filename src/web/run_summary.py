@@ -123,7 +123,11 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
     status = run_state(run, now)
     snap = snapshot(run, df, state, status, now)
     if snap.ended:
-        status = settle_state(status, len(snap.epochs), snap.planned_epochs, snap.early_stopped)
+        meta = getattr(run, "meta", None)
+        status = settle_state(
+            status, len(snap.epochs), snap.planned_epochs, snap.early_stopped,
+            log_only=getattr(run, "events_path", None) is None,
+            finished_marker=bool(meta and meta.log_finished))
     if snap.metric_name != run.main_metric.name:
         test = None                     # the table fell back to F1: do not mix it with the test's
     snap.test_metric = test

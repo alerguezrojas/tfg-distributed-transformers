@@ -10,8 +10,8 @@ from __future__ import annotations
 import time
 
 from src.web.events_reader import (
-    COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FINAL_STATES, RUNNING, STALLED,
-    _TAIL_BYTES, parse_event,
+    COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FINAL_STATES, INTERRUPTED, RUNNING,
+    STALLED, _TAIL_BYTES, parse_event,
 )
 
 
@@ -54,15 +54,23 @@ def run_state(run, now: float | None = None,
 
 
 def settle_state(status: str, epochs_done: int, planned: int | None,
-                 early_marker: bool = False) -> str:
+                 early_marker: bool = False, *, log_only: bool = False,
+                 finished_marker: bool = False) -> str:
     """Final state of a run once its epochs are known.
 
-    A run without events has no end marker (``run_state`` says ``completed``) and one with
-    ``run_end`` may say ``early_stopped`` although it ran every planned epoch (the patience
-    ran out on the last one). Early stopped means fewer epochs than planned (or, with no plan
-    to compare, the ``[Early stopping]`` line of the log)."""
+    One with ``run_end`` may say ``early_stopped`` although it ran every planned epoch (the
+    patience ran out on the last one): early stopped means fewer epochs than planned.
+
+    A run with only a log (``log_only``) has no end marker, so ``run_state`` says ``completed``;
+    its lines decide. ``[Early stopping]`` with epochs missing (or no plan) is early stopped;
+    epochs missing with neither that line nor ``Entrenamiento completado`` is interrupted."""
     if status not in (COMPLETED, EARLY_STOPPED):
         return status
+    if log_only:
+        short = bool(planned) and epochs_done < planned
+        if early_marker:
+            return EARLY_STOPPED if short or not planned else COMPLETED
+        return INTERRUPTED if short and not finished_marker else COMPLETED
     if planned:
         return EARLY_STOPPED if epochs_done < planned else COMPLETED
     return EARLY_STOPPED if early_marker or status == EARLY_STOPPED else COMPLETED
