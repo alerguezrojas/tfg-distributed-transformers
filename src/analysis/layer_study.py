@@ -294,9 +294,9 @@ def fmt_fixed(x: float, *, signed: bool = False) -> str:
     """Two decimals, but never a false round number: ``0.997`` stays ``0.997`` (not ``1.00``)
     and a tiny negative is ``0.00`` (not ``-0.00``)."""
     text = f"{x:.2f}"
-    if float(text) == 0:
+    if text in ("0.00", "-0.00"):
         return "0.00"
-    if abs(float(text)) == 1.0 and abs(x) != 1.0:
+    if text in ("1.00", "-1.00") and not math.isclose(abs(x), 1.0):
         text = f"{x:.3f}"
     return f"+{text}" if signed and x > 0 else text
 
