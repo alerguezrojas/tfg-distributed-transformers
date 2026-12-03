@@ -6,10 +6,146 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
-- Docs: `docs/research/panda_soluciones_y_datasets.md` (29/11/2026): ingredientes de las soluciones
-  ganadoras de PANDA con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable
-  con el test oculto de Kaggle, plan priorizado con costes y datasets externos de próstata
-  (PAR, SICAPv2, Arvaniti, TCGA-PRAD, AGGC) con su descarga.
+- `docs/research/panda_soluciones_y_datasets.md`: ingredientes de las soluciones ganadoras de PANDA
+  con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable con el test
+  oculto de Kaggle, plan priorizado con costes y datasets externos de próstata (PAR, SICAPv2,
+  Arvaniti, TCGA-PRAD, AGGC) con su descarga.
+- Estudio por capas de los ocho runs de PANDA con monitor (`docs/estudio_capas.md`): módulo puro
+  `src/analysis/layer_study.py` (series capa × tiempo, mapas capa × época, perfiles por
+  profundidad, comprobación del LLRD con el tamaño real del paso y lecturas de rango y atención) y
+  `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
+  paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
+  sobreajuste respecto a las curvas.
+- **Web v2, fase 2** (*Inside the model* en la página Run, [`docs/web_v2.md`](docs/web_v2.md)):
+  mapa capa × época de cada estadística (valores o cambio frente a la época 1), comprobación del
+  LLRD (solo ViT, con la razón cuando no aplica), lecturas, figura formal de la arquitectura
+  coloreada por métrica con deslizador de captura, entropía de atención por cabeza, histogramas de
+  pesos y gradientes por época y alertas con el resumen agrupado del veredicto. Endpoints
+  `layer-study`, `architecture` (SVG de `arch_figure`), `attention`, `histograms` y `alerts`;
+  `layer_study.llrd_profile`; la pestaña se enlaza con `?tab=` y el tema con `?theme=`. Cierra el
+  mapa capa × época de `docs/estudio_capas.md`.
+- Inventario de las opciones de inspección por capa con su sobrecoste medido en la 3060 Ti
+  (`docs/inspeccion.md`, datos en `docs/research/datos/sobrecoste_inspeccion.csv`): `--trace deep`
+  triplica el tiempo de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
+- **Web v2, fase 1** ([`docs/web_v2.md`](docs/web_v2.md)): API FastAPI en `src/api/` (solo lectura
+  de `logs/`, sin torch, solo 127.0.0.1) con `GET /api/runs`, `/api/runs/{id}` y
+  `/api/runs/{id}/layers`, que reutiliza la lógica de `src/web/`; frontend en `frontend/` (Vite,
+  React 19, TypeScript estricto, TanStack Query, Tailwind 4, ECharts) con las páginas Runs y Run,
+  esta con mapas de calor capa × tiempo de las estadísticas de pesos y activaciones; comando
+  `paravit web`; job `frontend` en el CI. La web Streamlit se mantiene hasta la paridad.
+- `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
+  AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
+  experimento mínimo publicable (reunión del 01/12/2026).
+
+### Cambiado
+
+- Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
+  sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
+  profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
+- La alerta de sobreajuste ya no marca el run como problema si la métrica de selección sigue
+  mejorando después de que suba la pérdida de validación: el veredicto la cuenta como informativa
+  y el mensaje de la alerta lo dice. Sale del estudio por capas, donde en PANDA el QWK mejora
+  6-9 épocas después del mínimo de la pérdida.
+- `load_epoch_frame` pasa de `src/web/ui/helpers.py` a `src/web/log_parser.py` y
+  `run_summary.snapshot` es público, para que la API reutilice ambos sin Streamlit.
+
+## [1.6.0] - 2026-11-30
+
+### Añadido
+
+- Página **Launch** de la web (fase E de `docs/web_producto.md`): GPU detectadas con su memoria y
+  procesos, formulario (config, modelo, estrategia, GPU, épocas, lote, precisión, semilla, registro
+  Basic/Full/Custom y opciones `--set` permitidas), estimación en vivo con el error típico del
+  predictor en esa GPU, comprobaciones previas, comando exacto copiable, lanzamiento con
+  confirmación y lista de jobs con estado, enlace al run, salida y parada. La lógica pura está en
+  `src/web/launch_form.py`; la web sigue sin importar torch y todo pasa por `JobSpec.validate()`.
+- Web, fase F del diseño de `docs/web_producto.md`: **Compare** abre con una frase (quién es
+  mejor en la métrica principal, en test si todos tienen `eval` y si no en validación, por cuánto,
+  si la diferencia es real con el *bootstrap* emparejado de `src/analysis/compare.py` y
+  `compare_verdict` cuando hay `test_preds_*.npz`, y el coste en energía y tiempo) y una tabla de
+  valores finales con el mejor de cada columna resaltado y sin las columnas de ajustes idénticas.
+  **Predictor** abre con la respuesta para la configuración elegida (tiempo por época y total,
+  memoria por GPU, energía y error típico) y el historial del predictor en esa GPU; el resto va
+  detrás de un control segmentado (*Formulas*, *Quality*, *Scaling and cost*, *Benchmark*,
+  *Against real runs*). Lógica pura en `src/web/compare_headline.py`,
+  `src/web/predictor_summary.py` y `src/web/confusion_reading.py`.
+
+
+- Veredicto de un run (`src/analysis/verdict.py`, puro, y adaptadores en `src/web/verdict_adapters.py`):
+  `verdict(RunSnapshot, now)` resume un run en un estado (`RUNNING_IMPROVING`, `RUNNING_PLATEAU`,
+  `RUNNING_PROBLEM`, `STALLED`, `FINISHED`, `FAILED`, `NO_DATA`), un tono para el color, una frase en
+  inglés, los problemas (alertas agrupadas por tipo), la mejor época y el ETA. Distingue alertas
+  graves de informativas (el ruido de `update_ratio_out_of_range` no convierte un run en problema).
+  Fase B del rediseño de la web; las páginas aún no lo usan. Incluye `compare_verdict`.
+
+
+- Lanzador de entrenamientos en segundo plano (30/11/2026), fase A del diseño de la web de producto.
+  Biblioteca `src/jobs/` sin Streamlit ni torch: `JobSpec` con validación por lista blanca por campo
+  (config dentro de `configs/`, estrategia, modelo, rangos, conjuntos cerrados, `--set` solo con
+  claves permitidas) y `command()` que construye el argv con `build_train_cmd` (sin shell); `launch`,
+  `status`, `stop`, `list_jobs` y `attach_run` (el job vive en `jobs/<id>/` con `job.json`,
+  `output.log` y `exit.json`, escrito por un envoltorio, así el estado final no depende de quien
+  lanzó); `gpus()` con `nvidia-smi` (sin crear contexto CUDA) y `preflight` (config, dataset según
+  el perfil de máquina, GPU libres y sin otro job encima). CLI: `paravit train --detach [--gpus 0,1]`
+  y `paravit jobs list|status|stop|log`. Sin `--detach` el comportamiento no cambia. `jobs/` va en
+  `.gitignore`. El proceso se identifica por `boot_id` y hora de inicio (no por el PID solo); el job
+  inyecta `PARAVIT_JOB_ID`, que el manifiesto y el `run_start` del run registran como `job_id`
+  (solo si existe la variable) para enlazar job y run; `stop` alcanza también a los workers de DDP;
+  `--gpus` fija además `CUDA_DEVICE_ORDER=PCI_BUS_ID` y vale también sin `--detach`.
+- PANDA con 36 tiles a resolución completa, 1536 px (29/11/2026, V100, semilla 42, TTA): ConvNeXt-T
+  0,854, EfficientNet-B0 0,831 y SwinV2-T 0,849 de QWK de test. Las CNN se ponen al nivel de los
+  transformers (ConvNeXt-T sube de 0,796 con 16 tiles a 512 px), SwinV2-T no gana frente a 768 o
+  1024 px. El conjunto elegido en validación con los runs nuevos da 0,878-0,880 en test y no mejora
+  al de tres modelos (0,887; −0,010 [−0,025; +0,006]). Logs en `logs/verode/panda/single/`.
+- Seis runs de PANDA con el monitor de arquitectura (29-30/11/2026, V100, 16 tiles a 512 px): ViT-B,
+  Swin-T, SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0, para ver la figura formal de cada red
+  con datos reales en la vista Architecture. QWK de test en línea con los runs sin monitor.
+- Diagrama formal de arquitectura (29/11/2026): `src/models/arch_spec.py` extrae del modelo real
+  (ViT/DeiT/BEiT, Swin y SwinV2, ConvNeXt, ResNet, EfficientNet) su descripción con los números
+  instanciados y las formas de salida medidas, y `src/web/arch_figure.py` la dibuja en SVG como
+  la figura del artículo de cada familia (Dosovitskiy 2021, Liu 2021 y 2022, He 2016, Tan y Le 2019),
+  con el detalle del bloque y, en modo en vivo, color por métrica y una franja de celdas por
+  bloque. El evento `architecture` lleva la clave `spec` (sin *forward* propio). La vista
+  Architecture del Inspector sustituye la "serpiente" de cajas por la figura y la tabla por etapas;
+  los runs antiguos muestran la tabla genérica. Nuevo comando `paravit arch`
+  y catálogo de figuras en `docs/modelos/figuras/`.
+- Resultado de la cabeza auxiliar de Gleason (29/11/2026): tres semillas de ViT-B y SwinV2-T con
+  16 tiles a 512 px en Kaggle; no mejora el QWK de test (0,824 y 0,806 frente a 0,822 y 0,820 sin
+  ella). Logs en `logs/kaggle/panda/ddp/` y detalle en `docs/datasets/panda.md`.
+- Validación externa con los modelos de 36 tiles (29/11/2026): ViT-B 768 px, ViT-B 1024 px, Swin-T
+  1024 px y su conjunto (semilla 42, TTA × 8) en SICAPv2 (QWK del conjunto 0,916) y Arvaniti (0,476
+  en blanco, 0,627 con relleno repetido; TMA 80 con cada patólogo). Mejoran de forma significativa al
+  Swin-T de 16 tiles en Arvaniti. Detalle en `docs/datasets/sicapv2.md` y `arvaniti.md`.
+- Visualizador de arquitectura, rango efectivo (29/11/2026): `ArchitectureMonitor` emite `eff_rank` y
+  `eff_rank_frac` (exp de la entropía de los valores singulares de la salida centrada, tokens x
+  canales, de la primera imagen; Roy y Vetterli, 2007) en bloques y etapas, para detectar el
+  *rank collapse* (Dong et al., 2021). La vista lo ofrece como métrica (escala 0-1) y la lectura
+  automática avisa por debajo de 0,05 (`RANK_COLLAPSE`). Coste en ViT-B a 224 en CPU: ~50 ms por
+  batch capturado. Los pesos tras entrenar no cambian.
+- Validación externa de los modelos de PANDA (29/11/2026): datasets `sicapv2` y `arvaniti_tma`
+  (`src/data/sicapv2.py`, `arvaniti.py`, `external_prostate.py`), con el lector y la tarea ordinal de
+  PANDA (`external_spec`), partición solo `test` y las opciones `data.grade_column` (segundo
+  patólogo) y `data.splits` relativo a `data.root`. `scripts/prepare_sicapv2.py` y
+  `prepare_arvaniti.py` construyen mosaicos de 36 (o 16) tiles de 256 px a la escala física de PANDA
+  (~1,88 µm/px) y el CSV de etiquetas con el ISUP derivado del Gleason (portaobjetos en SICAPv2,
+  máscaras en Arvaniti). Configs `eval_sicapv2.yaml` y `eval_arvaniti.yaml`, fichas
+  `docs/datasets/sicapv2.md` y `arvaniti.md` y 37 tests. Primera comprobación con un Swin-T de
+  PANDA de 16 tiles: QWK 0,862 en SICAPv2 y 0,347 en Arvaniti. `prepare_arvaniti.py --fill repeat`
+  rellena el mosaico con copias D4 de los tiles del cilindro (QWK 0,419 en Arvaniti y 0,310 en el
+  TMA 80) y la ficha da el techo entre patólogos (QWK 0,658 en el TMA 80; 0,71 en el artículo).
+- PANDA, cabeza auxiliar de Gleason opt-in (`data.aux_gleason: true`, `training.aux_weight`, 0,5 por
+  defecto): el Dataset añade al objetivo el patrón primario y el secundario (4 clases cada uno), el
+  modelo tiene 6 + 8 salidas y la `Task` suma `aux_weight` x la CE de cada patrón a la pérdida ISUP
+  (`AuxHeadsLoss`). Probabilidades, métricas, umbral, predicciones guardadas, `eval` y `predict` solo ven
+  el ISUP; con la opción desactivada nada cambia. Config `configs/train_panda_36_gleason.yaml`.
+  Sin resultados todavía (`docs/datasets/panda.md`).
+- PANDA, tres semillas a 1024 px y conjunto de tres modelos (28-29/11/2026, V100): ViT-B con 36
+  tiles a 1024 px da 0,857 ± 0,008 con TTA (+0,005 frente a 768 px, no significativo; AUC +0,008,
+  sí); SwinV2-T a 1024 px, 0,855. El conjunto elegido en validación ViT-B 768 + ViT-B 1024 + Swin-T
+  1024 da QWK 0,887, 0,883 y 0,879 con tres semillas (+0,013 a +0,019 sobre el par anterior) y
+  0,891 con las nueve redes (`docs/datasets/panda.md`). Cola de 36 tiles a 1536 px en marcha
+  (`cluster/experiments/v100_panda36_1536.sh`; lote 8 con acumulación, que a 1536 px el de 16 no
+  cabe en 32 GB).
 - Predictor, baselines del throughput (`src/analysis/baselines.py`, `scripts/predictor_baselines.py`):
   solo FLOPs, roofline (pico y con eficiencia común), lineal en parámetros y regresión libre (con y sin hoja
   técnica) frente
@@ -23,6 +159,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   la arquitectura en vivo y estadísticas por capa (propuesta de grafo por familia, métricas por nodo y
   presupuesto de sobrecarga < 2 %), herramientas de estimación de coste 2023-2026 y 11 mejoras
   priorizadas.
+- **Arquitectura en vivo** (Inspector → *Architecture*): el modelo dibujado como un diagrama de
+  nodos (embedding, bloques o etapas, norma, cabeza) con sus partes (atención y MLP de un bloque
+  ViT, bloques de una etapa Swin, convoluciones de un bloque ResNet), coloreado por el RMS de las
+  activaciones, el de su gradiente, la actualización residual, la entropía de la atención por
+  cabeza o las estadísticas de pesos de `layers`; con deslizador para volver atrás en el tiempo,
+  mapa nodos × tiempo y una lectura automática (gradiente que se desvanece, bloques inactivos,
+  colapso de la atención). Eventos nuevos `architecture` y `activations` del
+  `ArchitectureMonitor` (`monitor.architecture`, activo con el monitor), que no cambia el
+  entrenamiento y hace la copia a CPU fuera del tiempo medido (`docs/inspeccion.md`).
 - PANDA, confirmación (27-28/11/2026, 5 entrenamientos más en la V100): con 36 tiles a 768 px,
   ViT-B y SwinV2-T suben el QWK +0,028 y +0,024 (significativos) frente a sus tres semillas de 16
   tiles; el conjunto de dos modelos repetido con runs independientes da 0,870 y 0,860 (0,869 el
@@ -53,6 +198,60 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Web, fases C y D del diseño de `docs/web_producto.md`: la navegación pasa a `st.navigation`
+  (arriba) con seis páginas, **Runs** (con botón *Launch a run*), **Run**, **Launch**, **Compare**, **Predictor** (antes *Cost model*) y
+  **Dataset**, y se retira la dependencia `streamlit-option-menu` (`pyproject.toml` y `uv.lock`). **Runs** sustituye al Overview: runs en marcha con veredicto, barra de
+  épocas y botón *Open*, el mejor test de cada dataset en una línea y una tabla de runs
+  (selección de fila abre el run) con estado, métrica, test, duración y veredicto, con filtros
+  (dataset, entorno, modelo, estrategia, búsqueda) que se recuerdan al cambiar de página. **Run**
+  sustituye a Live, Inspector y Run results: selector con búsqueda, resumen siempre visible
+  (veredicto, cuatro cifras, alertas, comparación con el mejor run del dataset, refresco con
+  `st.fragment(run_every=…)` mientras entrena) y una fila de pestañas, *Progress*, *Errors*,
+  *Inside the model* y *Details*, con un control segmentado de vistas (las vistas sin datos al
+  final y una frase con la opción que las genera). Se quitan de la web los filtros y el selector
+  de la barra lateral, el banner de alertas (`ui/alert_banner.py`) y los paneles agregados del
+  Overview. Los enlaces `?run=…&tab=…` anteriores siguen funcionando. Los veredictos de los runs
+  se cachean por (ruta, mtime). Nuevos módulos puros `run_summary.py`, `runs_table.py` y
+  `run_details.py`.
+- Diseño de la web como producto (30/11/2026, `docs/web_producto.md`, investigación en
+  `docs/research/frontend_stack.md`): estructura por preguntas, veredicto por run, lanzamiento de
+  entrenamientos desde la web con `src/jobs/`. El invariante "el terminal hace, la web mira" pasa
+  a "la web no entrena en su proceso" (`AGENTS.md`) y el panel escucha solo en 127.0.0.1
+  (`.streamlit/config.toml`, con test). Cola `cluster/experiments/v100_web_completo.sh` con runs que
+  registran todas las opciones, para que cada sección de la web tenga datos.
+- Rediseño profesional de la web (29/11/2026), tomando como referencia W&B, Neptune, ClearML, Aim,
+  Primer y Carbon (guía en `docs/research/frontend_referencias.md`). Tema nativo de Streamlit
+  (`[theme.light]` y `[theme.dark]` en `.streamlit/config.toml`) que sustituye la capa CSS manual del
+  modo oscuro (el modo sigue al sistema); CSS propio mínimo y único en `src/web/ui/theme.py`. Colores
+  con significado: train, val y test fijos en todas las gráficas, `run_color(run_id)` estable para
+  los runs de las vistas de comparación, paleta categórica coincidente con el TOML (test) y estado
+  del run (`run_status.py`) como punto de color y texto en todas las páginas. Gráficas: eje de
+  épocas entero, métricas acotadas en [0, 1] sin pasar de 1, marcadores en series cortas. Barra
+  lateral de ~300 px con filtros en un desplegable que da el recuento de runs. Compare sustituye el
+  radar por una tabla de métricas (mejor valor en negrita, diferencias frente a una referencia) y un
+  gráfico de puntos, y añade *Hide identical columns* a los ajustes. Alertas con título y una línea de
+  detalle. Textos de la interfaz sin emojis, "·", ";" ni "—", y los párrafos explicativos movidos a
+  `help=` o reducidos a una línea. La sección *Estimate/Benchmark* pasa a *Cost model* (las claves de
+  `?tab=` no cambian). Las etiquetas de run separan las marcas con comas en lugar de "·".
+
+
+- Sin emojis en la web ni en la documentación (29/11/2026): la lectura automática del diagrama de
+  arquitectura marca cada hallazgo con una etiqueta de texto en color (OK, Note, Warning) en vez de
+  iconos, y las marcas de verificación y aviso de `docs/` y `configs/` pasan a texto. `docs/historial_tfg.md` no se toca.
+
+- Predictor, memoria con los bytes guardados medidos (`estimate_vram_gb`): cuando el modelo tiene
+  `saved_gb_per_img`, pico = 16·P (+2·P con AMP) + K · saved · lote, con K = 0,99 en fp32, 0,52 en
+  AMP y 0,64 en AMP para Swin (sin término constante: el ajuste da pico de `max_memory_allocated`).
+  Calibrado con 150 medidas de 3060 Ti, T4 y V100 a 224-512 px (`memoria_bytes_guardados.csv`;
+  error medio 3,9 % en AMP y 2,3 % en fp32, antes 45 % y 24 %) y validado fuera de la muestra con la
+  sonda de 1536 px de la V100 (dos puntos con pico: ConvNeXt-T −9 %, EfficientNet-B0 +1,5 %, antes
+  −64 % y −90 %; SwinV2-T no cabe) y con los 10 OOM medidos de la 3060 Ti en fp32 (9 bien
+  clasificados, antes 2). También lo usan los modelos de `MODEL_TABLE`: cambia su VRAM (p. ej. resnet50
+  fp32 lote 96 en la T4: 8,61 GB frente a 8,64 medidos, antes 10,61) pero no el tiempo ni la
+  energía; se actualizan las cifras fijadas de `test_model_profile.py` y `test_performance_model.py`.
+  `paravit estimate` y la web dicen de dónde sale la memoria. Gradient checkpointing queda
+  pendiente (tres puntos, sin validación posible). Coste conocido: vit_large con lote 32 en la T4
+  (cabe, 13,78 GB) se predice OOM por 0,1 %. Sonda en `cluster/benchmark/probe_memoria.py`. Sección 3.1 de `docs/performance_model.md`.
 - Predictor, validación con 12 runs largos en la V100: potencia de entrenamiento 191 W medidos
   frente a 181 W predichos y 22 % de error en el tiempo a 768-1024 px, siempre por debajo; la
   potencia de evaluación depende del modelo (0,58-0,69 los ligeros, 0,86-0,93 Swin-T y ViT-B) y se
@@ -65,6 +264,73 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   entrenamientos; la energía de las predicciones en V100 salía un 45 % baja).
 - `cluster/README.md`: medidas del predictor en VERODE y dos trampas de su Slurm (`--gres` no
   vale; `--cpus-per-task` sin `-n 1` lanza varias copias del mismo comando).
+
+### Corregido
+
+- Revisión previa a la versión (30/11/2026): la web cargaba torch al arrancar porque
+  `arch_figure.py` importaba `fmt_shape` de `src/models/arch_spec.py`; ahora vive en
+  `src/models/arch_format.py`, sin torch, y el test recorre todos los módulos de `src/web/`. La
+  energía de evaluación usa la fracción de potencia medida de cada GPU (0,65 en la V100) también en
+  la tabla del *Predictor*, en la comparación con el benchmark y en `TimeEstimator`
+  (`eval_power_fraction_for`). `arch_spec` ya no compara floats con `==` y el docstring del monitor
+  de arquitectura dice que el rango efectivo sincroniza la GPU en el batch armado.
+- La traza deep (`--trace deep` o `--inspect`) no escribía `epoch_metrics_<ts>.csv`, así que la
+  web leía esos runs del log, sin QWK ni AUC de validación (Compare caía en el F1). Ahora la
+  escribe igual que la traza simple (`_write_epoch_csv`, con test).
+- Web, *Run → Errors → Confusion*: en las tareas de una sola etiqueta (PANDA, MedMNIST) se
+  mostraba la vista de multietiqueta (pares con *lift*, «Left class present, right class also
+  predicted»). Ahora muestra la matriz de confusión con el porcentaje por fila y las muestras de
+  cada celda, la diagonal destacada y una frase con la lectura («Most errors are between adjacent
+  grades: ISUP 2 predicted as ISUP 1 (18 % of ISUP 2)»; en ordinal, también el porcentaje de
+  errores a un grado). Multietiqueta sigue igual.
+- Web, resumen de *Run*: la frase de comparación decía «The best PANDA run on test so far» con solo
+  dos runs evaluados en `logs/`. Ahora dice de cuántos habla («Best test QWK among the 2 PANDA runs
+  evaluated here (0.021 above the next).») y señala los empates.
+
+- `--fn energy` con `--inspect batch-table` (traza deep con bucle propio) no medía la energía del
+  entrenamiento, solo la de la evaluación, y la web dejaba la energía vacía. Ahora se mide
+  también ese bucle, con el mismo nombre `Trainer.train_epoch` que lee la web (con test).
+- Veredicto de un run: los problemas se cuentan por importancia (el sobreajuste antes que los
+  picos de gradiente), los picos de gradiente son informativos si el run recorta el
+  gradiente (`training.grad_clip`; el ViT-B de PANDA mostraba "Gradient explosion (101
+  times)" como primer problema), y "improving over the last 3 epochs" solo se dice si hay
+  épocas anteriores con las que comparar.
+- `eval --output` y `--save-predictions` sin ruta dejaban el fichero en la raíz de `logs/`
+  cuando el checkpoint estaba fuera de `checkpoints/` (entrenado con `--set checkpoint.dir=...`),
+  y la web no lo asociaba al run. Ahora se busca la carpeta del run por su sello
+  (`find_run_dir` en `src/analysis/io.py`, con tests).
+- El cierre del entrenamiento con traza deep decía «mejor Val F1» aunque la métrica de selección
+  fuera AUC o QWK; ahora usa la misma etiqueta que la traza simple (con test).
+
+### Seguridad
+
+- Lanzador de jobs (SonarCloud, 30/11/2026): el envoltorio (`src/jobs/wrap.py`) ya no recibe nada
+  por argumentos. El lanzador lo arranca con la carpeta del job como directorio de trabajo; el
+  envoltorio comprueba que lo es (nombre con forma de id y `job.json` dentro) y ejecuta, desde la
+  raíz del repositorio, el comando que el lanzador guardó en ese `job.json`. `scripts/predictor_baselines.py --csv` recibe
+  solo un nombre de fichero y escribe en `docs/research/datos/`.
+- Privacidad de los logs (29/11/2026), tras una auditoría (sin credenciales en el historial; no se
+  reescribe): `run_*.json` y `events_*.jsonl` ya no llevan rutas personales ni el nombre de la
+  máquina. `anonymize_paths` (`src/run_manifest.py`, pura) deja `<data_root:NOMBRE>/resto` bajo un
+  `data_roots` de los perfiles y `<abs>/nombre` en el resto de rutas absolutas personales; `env.host`
+  guarda la etiqueta `output.env` y el `command` se anonimiza igual. La línea `Configuración:` de los
+  `.log` no lleva rutas y no se toca. `scripts/anonymize_logs.py` (idempotente, `--dry-run`,
+  `--root NOMBRE=RUTA`) limpió los 71 `run_*.json` ya commiteados.
+- Las configs de experimento ya no llevan rutas de datos: las pone el perfil de máquina
+  (`apply_profile` rellena lo que falta aunque la config sea de esa máquina) y los perfiles aceptan
+  `~` y `$VAR` (`verode.yaml` usa `~/datasets/...`). Docs sin usuario ni nodo de login del clúster,
+  clave SSH sin contraseña sustituida por una deploy key, clonado sin token (repo público),
+  licencia CDLA-Permissive-1.0 de BigEarthNet con su atribución, `vigia_verode.sh` sin rutas
+  absolutas, `.gitignore` con credenciales y job de gitleaks sobre todo el historial en CI.
+- Tras la revisión: `parse_profile` expande `~` y `$VAR` (`$USER` cae al usuario actual) y falla con
+  un mensaje claro si queda una variable sin definir o la ruta no es absoluta, así que la web y
+  los scripts leen ya valores expandidos (`local.yaml` usa `/media/$USER/SSD/...`). Un
+  `data.metadata` suelto (`metadata.parquet`) se resuelve junto al padre de `data.root` o dentro
+  (`resolve_metadata`, en `prepare_config`), también con `--data-root`/`--set data.root=`, con error
+  explícito si no está. `panda_oof.py` carga la config con `prepare_config` (`--machine`, `--set`).
+  Los argumentos de la línea de comandos se anonimizan uno a uno antes de entrecomillarlos (rutas
+  con espacios o paréntesis) y lo que cuelga del `$HOME` queda como `~/resto`. Los manifiestos ya
+  anonimizados como `<abs>/...` no se pueden recuperar y se dejan como están.
 
 ## [1.5.0] - 2026-11-26
 
@@ -838,7 +1104,9 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.2.0...v1.2.1

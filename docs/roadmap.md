@@ -6,18 +6,54 @@
 
 ## Estado actual
 
-> Actualizado el 28/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 01/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Versión 1.5.0 (26/11/2026), en `main`.** Recoge lo hecho después de la 1.4.0: la web compara la
-estimación con el tiempo real de cada run usando su manifiesto (PR #272, punto C2); el coste fijo
-por paso de la T4 medido con un barrido de lotes en Kaggle (20 ms; error del 15 % frente a los
-entrenamientos reales en 2 × T4; PR #273); los literales repetidos de SonarCloud (PR #274); la
-estrategia **`pipeline` (GPipe)** con micro-lotes (PR #276), medida en Kaggle (PR #279: ×1,38,
-×1,56 y ×1,64 frente a una T4 con 2, 4 y 8 micro-lotes, mismo QWK) y calibrada en el predictor
-(PR #282: coste fijo una vez por paso más 3,4 ms por micro-lote extra y potencia que crece con la
-fracción ocupada de cada GPU; en validación, tiempo −5 y −3 %, potencia +0,2 y −2 %); y el estudio
-del entrenamiento elástico (PR #280).
+**Versión 1.6.0 (30/11/2026), en `main`.** Recoge lo hecho después de la 1.5.0 (26/11): la web
+como producto (seis páginas por pregunta, veredicto de una frase por run y lanzamiento de
+entrenamientos desde el navegador con `src/jobs/`, PR #311-#322), los resultados de PANDA en la
+V100 (36 tiles, 1024 y 1536 px, cabeza de Gleason, validación externa), el diagrama formal de
+arquitectura, la memoria del predictor con bytes guardados medidos, el ajuste de tres términos de
+la V100 y la privacidad de los logs. Detalle en `CHANGELOG.md`. El autor dio el visto bueno a la
+web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
+
+**01/12/2026 (tras la reunión con el tutor), en `develop`.**
+- **Estudio por capas** ([estudio_capas.md](estudio_capas.md), PR #328) con los 8 runs de PANDA:
+  el paso real sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco el interior y sobre todo
+  arriba; no hubo colapso; las medidas por capa no adelantan el sobreajuste. De ahí sale un
+  cambio: la alerta de sobreajuste es informativa si la métrica de selección sigue mejorando.
+- **Inventario del modo deep** ([inspeccion.md](inspeccion.md)): `--trace deep` triplica el tiempo
+  de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
+- **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank; PR #327,
+  [estudio](research/modelos_elasticos.md)): lo que mejor encaja con ViT y el predictor es MatViT o
+  HydraViT; experimento mínimo propuesto (coste de los submodelos sin entrenar, MatViT pequeño en
+  MedMNIST, validación en T4 y V100).
+- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md), PR #329): fases 1 y 2 hechas (Runs, Run,
+  mapas por capa y *Inside the model*: mapa capa × época, comprobación del LLRD, figura formal de
+  la arquitectura, atención, histogramas y alertas; PR #332). `paravit web`, puerto 8600.
+  Streamlit sigue hasta la paridad.
+- **Rediseño visual de la web v2, a medias** (el autor dijo que la primera versión "olía a IA"):
+  rama `feature/web-v2-diseno`, sin PR. Hecho: tokens claro/oscuro, IBM Plex Sans y Mono
+  auto-alojadas, barra lateral, Runs y Run rediseñadas, gráficas con paleta validada (guía de
+  visualización), rampa azul y divergente, `render_svg(palette=...)`. Falta: adaptar
+  `AlertsView.tsx` y `ArchitectureViewPanel.tsx`, pasar `?theme=` a la figura, actualizar
+  `App.test.tsx`, typecheck/lint/vitest/build, capturas en claro y oscuro a 1440 y 400 px, sección
+  "Sistema visual" en `web_v2.md`, CHANGELOG y PR.
+- Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
+  trabajar entre varias personas la coordinará otro profesor.
+
+**Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
+eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
+configs sin rutas (las pone el perfil de máquina), docs sin usuario del clúster y gitleaks en CI sobre
+todo el historial. Pendiente (decisión del autor): el `hosts` de `local.yaml` y las rutas de ese perfil
+siguen siendo las de su PC.
+
+**Memoria del predictor (29/11/2026).** La sonda de 1536 px en la V100 mostró que la memoria por
+regla de FLOPs se quedaba 3-10 veces corta en CNN y a alta resolución. Ahora el pico sale de los
+bytes guardados medidos (`performance_model.md` §3.1): error medio 4 % en las 150 medidas de
+calibración y 5 % en la validación de 1536 px (dos puntos con pico; SwinV2-T no cabe, como en la medida) y
+9 de 10 OOM bien clasificados en la 3060 Ti. Pendiente:
+gradient checkpointing (la sonda da tres puntos, pocos para ajustarlo y validarlo).
 
 **Reunión del 24/11:** el tutor propone mirar el entrenamiento elástico y se ocupa de lo del
 dataset y de conseguir más máquinas. El estudio
@@ -50,14 +86,93 @@ QWK +0,028 y +0,024 (significativos) frente a 16 tiles; el conjunto de dos model
 independientes da 0,870 y 0,860, al nivel del de 8 modelos en QWK y mejor en exactitud y AUC.
 ViT-B con 36 tiles a 1024 px, 0,864 con TTA (una semilla).
 
-**En marcha en VERODE (desde el 28/11, 18:38; unas 17 h):** cola `v100_panda36_1024.sh` (sesión
-`v100q1024`): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T a 1024 px. Estado sin
-VPN en la rama `verode-estado`. Al volver: conjunto ViT-B 1024 + Swin-T 1024 con tres semillas.
+**29/11/2026.**
+- **PANDA, conjunto de tres modelos:** ViT-B con 36 tiles a 1024 px y tres semillas da 0,857 ± 0,008
+  (+0,005 frente a 768 px, no significativo; AUC sí). El conjunto elegido en validación ViT-B 768 +
+  ViT-B 1024 + Swin-T 1024 (TTA) da **QWK 0,887 / 0,883 / 0,879** con tres semillas, +0,013 a
+  +0,019 sobre el par anterior; con las nueve redes, 0,891. El hueco honesto con los ganadores del
+  concurso es de unas 0,02-0,04 (su test tenía etiquetas de expertos;
+  [estudio](research/panda_soluciones_y_datasets.md), PR #294).
+- **Predictor:** comparación con modelos de referencia (PR #292): el de tres términos no pierde con
+  ninguno (15 % con el modelo fuera, 27 % con la GPU fuera). Hueco nuevo: la **memoria** a alta
+  resolución en CNN (ConvNeXt-T y EfficientNet-B0 a 1536 px: 22,4 y 15,9 GiB medidos frente a 8,7 y
+  1,7 GB estimados).
+- **Web:** el diagrama de *Architecture* es ahora la figura formal de cada familia, con los números
+  leídos del modelo real (ViT, Swin/SwinV2, ConvNeXt, ResNet, EfficientNet; PR #305), `paravit arch`
+  y catálogo en `docs/modelos/figuras/`.
+  Antes, vista *Architecture* del Inspector (PR #296): el modelo como diagrama coloreado en vivo
+  por activaciones, gradientes, actualización residual, entropía de la atención y rango efectivo
+  (detector de *rank collapse*, Dong et al. 2021); ninguna
+  herramienta revisada lo hace ([estudio](research/herramientas_comparables.md), PR #293).
+- **Web:** rediseño profesional (PR #306): tema nativo claro y oscuro, colores fijos por split y por
+  run, estados con punto de color, nombres de run cortos, barra lateral de 300 px, Compare sin radar
+  y textos sobrios sin emojis ni separadores decorativos ([guía](research/frontend_referencias.md)).
+  Pendiente de la revisión visual del autor.
+- **PANDA, cabeza auxiliar de Gleason** (opt-in, PR #295): entrenada con tres semillas de ViT-B y SwinV2-T a 512 px (29/11/2026), no mejora (0,824 y 0,806 frente a 0,822 y 0,820 sin ella).
 
-**Siguiente:** resultados de la cola de 1024 px; modelo de tres términos para fp32 con las medidas de
-la V100; término de I/O con caché y decodificación en CPU; el paso 1 del entrenamiento elástico;
-FSDP2/ZeRO-1 y la vista de conjuntos en la web. Pendiente del autor o del tutor: si el
-entrenamiento elástico pasa a ser una línea de trabajo, el dataset nuevo y las máquinas.
+**Validación externa (29/11/2026, PRs #300 y #304):** SICAPv2 y Arvaniti preparados en el SSD
+(`mosaics_36x256` y `mosaics_16x256`) y probados con un Swin-T de 16 tiles (QWK 0,862 y 0,347).
+Con los tres modelos de 36 tiles de la semilla 42 y su conjunto (elegido en PANDA): SICAPv2 0,916;
+Arvaniti 0,476 (blanco) y 0,627 (relleno repetido), significativamente mejor que el de 16 tiles en
+todos los casos; en el TMA 80, 0,529 y 0,385 con cada patólogo frente a un techo entre patólogos
+de 0,658. Falta repetirlo con otras semillas.
+
+**36 tiles a 1536 px (29/11/2026, VERODE, terminado; `docs/datasets/panda.md`).** ConvNeXt-T
+0,854, EfficientNet-B0 0,831 y SwinV2-T 0,849 de QWK de test con TTA (semilla 42). Las CNN se
+ponen al nivel de los transformers (ConvNeXt-T sube de 0,796 con 16 tiles a 512 px); SwinV2-T no
+gana frente a 768 o 1024 px y tarda unas 5 h por run. El conjunto elegido en validación con los
+runs nuevos da 0,878-0,880 en test y **no mejora** al de tres modelos (0,887; −0,010, no
+significativo). Decisión: no repetir semillas a 1536 px; el conjunto de referencia sigue siendo
+ViT-B 768 + ViT-B 1024 + Swin-T 1024.
+
+**Runs con el monitor de arquitectura (29-30/11/2026, VERODE, terminados).** ViT-B, Swin-T,
+SwinV2-T, ConvNeXt-T, ResNet-50 y EfficientNet-B0 con `--monitor` (16 tiles a 512 px, semilla 42),
+QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/single/`; los
+`events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
+`~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
+
+**Web v2 (01/12/2026, fases 1 y 2 hechas; [`web_v2.md`](web_v2.md)).** A petición del autor, una web
+nueva (FastAPI + React) en paralelo a Streamlit, que se mantiene hasta la paridad. Fase 1 (PR de
+`feature/web-v2-fase1`): API `src/api/`, `paravit web`, páginas Runs y Run con mapas de calor por
+capa y job de CI del frontend. Fase 2 (`feature/web-v2-fase2`): *Inside the model* en la página
+Run (mapa capa × época, comprobación del LLRD, lecturas, figura de la arquitectura coloreada,
+atención por cabeza, histogramas y alertas). Siguientes fases: Compare, Launch con SSE, Predictor
+y Dataset, y retirar Streamlit.
+
+**La web como producto (30/11/2026, hecha; [`web_producto.md`](web_producto.md)).** El autor la
+veía más profesional pero difícil de interpretar ("vomita datos") y pidió lanzar entrenamientos
+desde ella sin quitar la CLI. Investigación en `research/frontend_stack.md`: se sigue en Streamlit y
+se ataca la estructura. Hecho en un día, por fases y con agentes en paralelo (PRs #311-#321):
+lanzador `src/jobs/` con `paravit train --detach` y `paravit jobs` (dos revisiones independientes:
+PID reutilizado y asociación job-run corregidos); veredicto de una frase por run
+(`src/analysis/verdict.py`); navegación nativa con seis páginas por pregunta (Runs, Run, Launch,
+Compare, Predictor, Dataset; Live, Inspector y Run results se funden en Run); Launch con hardware,
+estimación, comprobaciones y lanzamiento; Compare y Predictor abren con su conclusión; matriz de
+confusión con lectura para tareas de una etiqueta. El invariante pasa a "la web no entrena en su
+proceso" y el servidor escucha solo en 127.0.0.1. **Probado de extremo a extremo**: un MedMNIST
+lanzado desde el navegador (estimado 5 min, real 4) se siguió en Runs y Run hasta el final. Al
+usarla salieron y se corrigieron: test de `eval` sin carpeta con checkpoints fuera de
+`checkpoints/`, energía y `epoch_metrics` ausentes con la traza deep, y avisos de gradiente
+recortado tomados por problemas.
+
+**Runs con todas las opciones para la web (30/11/2026, terminados).** VERODE (cola
+`cluster/experiments/v100_web_completo.sh`): Swin-T y ViT-S en PANDA (QWK de test 0,833 y 0,812;
+diferencia no significativa), ViT-S en BigEarthNet demo (F1 de test 0,478 sobre el test completo:
+modelo de 8 épocas con 6.500 imágenes, solo para llenar la web) y benchmark con estudio de
+convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 0,772) y el run
+lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
+commitean). VERODE queda sin trabajos.
+
+**Siguiente:** web v2 fase 3 (Compare) y 4 (Launch), tras la opinión del autor sobre la nueva web; de la línea por capas,
+el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
+monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
+(coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
+de tres términos para fp32; término de I/O.
+Pendiente del autor o del tutor: confirmar el experimento mínimo de modelos elásticos; cómo se
+colaborará en el repositorio (lo coordina otro profesor); el dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
+clave SSH sin contraseña de VERODE (acceso a toda la cuenta de GitHub) por una *deploy key* de un
+solo repo y activar `enforce_admins` en `main`; usar el correo `noreply` de GitHub en los commits;
+revocar el `GH_TOKEN` antiguo de los Secrets de Kaggle si sigue existiendo.
 
 **Último bloque (23/11/2026, noche):** fase 3 de la web (primer bloque) y fase 4 de clúster
 (Slurm + Apptainer), el predictor de tres términos integrado y validado con entrenamientos reales,
@@ -128,7 +243,7 @@ Radboud y Karolinska): 10.616 biopsias de próstata (WSI `.tiff` de tres niveles
 ~25-33 k px de alto a ~0,45-0,49 µm/px) con grado ISUP 0-5 y el hospital de origen. Licencia
 CC BY-NC-SA 4.0. Karolinska concentra los grados bajos y Radboud los altos, y tiñen distinto:
 riesgo de que el modelo aprenda el centro (comprobarlo con *Subgroups*). Descarga en
-`/media/alejandro/SSD/datasets/panda/` (zip de 193 GB; `uvx --with six kaggle competitions download
+`/ruta/a/datasets/panda/` (zip de 193 GB; `uvx --with six kaggle competitions download
 -c prostate-cancer-grade-assessment`, token en `~/.kaggle/access_token`). Primer prototipo de
 preparación: mosaico de los 16 tiles de 256 px con más tejido del nivel 4× (1024 px, 80-90 % de
 tejido, <1 s por biopsia). Se presenta al tutor el 03/11/2026.
@@ -277,7 +392,7 @@ El benchmark ya usa los tamaños de partición del dataset de la config (PR #246
 de SwinV2-T y ViT-B, para confirmarlos y repetir el conjunto con runs que no intervinieron en la
 elección, y Swin-T con DDP en 2 × T4, el mismo run que el local en una GPU (comparación de
 estrategias). Predicciones de validación y test en `checkpoints/runs/panda_m_*/` (local) y en
-`/media/alejandro/SSD/kaggle-out/panda_models_512/results/` (Kaggle). Las colas locales están en
+`/ruta/a/kaggle-out/panda_models_512/results/` (Kaggle). Las colas locales están en
 `~/experimentos_paravit/cola_*.sh`. VERODE no es accesible sin la VPN de la ULL.
 
 **Plan de profesionalización (23/11/2026, a petición del autor).** El autor pidió más estrategias
@@ -446,6 +561,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] `AGENTS.md` + `CLAUDE.md` mínimo + `CHANGELOG.md`; el antiguo `CLAUDE.md` repartido en `docs/`.
 - [x] Checkpoints por run (20/11/2026): carpeta con sello de tiempo, `best.pt` + `last.pt` (`checkpoint.keep`), escritura atómica.
 - [ ] (Opcional) Integración con Zenodo para tener un DOI de cada release.
+- [x] Privacidad de logs, configs y docs (29/11/2026; ver «Estado actual»).
 - [x] Seguridad del repo: `SECURITY.md`, Dependabot, CodeQL, auditoría de dependencias en CI y gitleaks en pre-commit (PR pendiente de merge: el lock tiene ~250 avisos en dependencias, a resolver con Dependabot).
 
 ### Fase 2 — Abstracción dataset/tarea (hecha, 17/10/2026)
@@ -483,6 +599,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Mosaicos y `splits.csv` del dataset completo y línea base a 512 px (QWK 0,781 en test).
   - [x] `groups.npz` con `data_provider` (vista *Subgroups*) y pérdida ordinal (sin mejora clara con 3 semillas).
   - [x] Aumentos de color y entrenamiento por hospital (generalización entre centros).
+  - [x] Cabeza auxiliar de Gleason opt-in (`data.aux_gleason`, `training.aux_weight`; sin resultados).
+  - [x] Cabeza de Gleason con tres semillas (ViT-B y SwinV2-T, 16 tiles a 512 px, 29/11/2026): no mejora.
+  - [ ] (Baja prioridad) La cabeza de Gleason con 36 tiles.
   - [x] Tres semillas de base y ordinal; ordinal y color entrenando en un solo hospital.
   - [x] Herramienta de comparación estadística de grupos de runs (`paravit compare-preds`, `docs/guia_de_uso.md`): media ± std, conjunto y *bootstrap* emparejado desde `test_preds.npz`.
   - [x] Selección de conjuntos en validación (`paravit select-ensemble`, `docs/guia_de_uso.md`): `per-group` y `greedy`, una sola evaluación en test.
@@ -490,6 +609,12 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     forma significativa.
   - [x] Etiquetas ruidosas con OUSM (21/11/2026): no mejora el QWK.
   - [x] Limpieza de etiquetas fuera de pliegue (21/11/2026): empeora el QWK (−0,015).
+  - [x] Validación externa: SICAPv2 y Arvaniti/TMA de Zúrich con mosaicos a la escala de PANDA y
+    `eval.py` (29/11/2026; [sicapv2](datasets/sicapv2.md), [arvaniti](datasets/arvaniti.md)). Primera cifra con un
+    Swin-T de 16 tiles: QWK 0,862 y 0,347.
+  - [x] Validación externa con los modelos de 36 tiles y el conjunto de tres, semilla 42 (29/11/2026):
+    SICAPv2 0,916; Arvaniti 0,627 con relleno repetido.
+  - [ ] Validación externa de las semillas 43 y 44.
   - [x] Criba de modelos a 512 px (22/11/2026): Swin-T mejora el QWK de forma significativa
     (0,821 ± 0,011, tres semillas); ConvNeXt-T, DeiT-III, EVA-02 y EfficientNet empatan.
   - [x] Modelos grandes en Kaggle (ViT-B, ConvNeXt-S, SwinV2-T, EfficientNet-B3, MaxViT-T):
@@ -512,6 +637,19 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Flujo de eventos `events_*.jsonl` (esquema v1 en [eventos.md](eventos.md)): inicio con
       configuración y huella del entorno, épocas, batches, parada temprana y fin (también si falla).
 - [x] Web: pestaña *Live* que sigue un run en curso con lectura incremental del flujo.
+- [x] Web: rediseño profesional (tema nativo, paleta y estados coherentes, textos sobrios).
+- [x] Web, fase B del rediseño: módulo puro del veredicto de un run (`src/analysis/verdict.py`).
+- [x] Web, fases C y D del rediseño: navegación nativa (`st.navigation`, arriba), página *Runs*
+      (runs en marcha, mejor test por dataset, filtros y tabla con el veredicto de cada run) y
+      página *Run* única (resumen y cuatro pestañas) que sustituye a Live, Inspector y Run results.
+- [x] Web, fase F: *Compare* y *Predictor* abren con la conclusión (quién es mejor y si la
+      diferencia es real con el *bootstrap* emparejado; la respuesta para la configuración con el
+      error típico del predictor), la matriz de confusión de las tareas de una etiqueta con su
+      lectura, y la frase de comparación de *Run* dice de cuántos runs habla. Pendiente: la
+      revisión visual del autor.
+- [x] Web, fase E: página *Launch* (máquina, formulario, estimación, comprobaciones, comando,
+      lanzar y seguir los jobs). Pendiente: probar un entrenamiento corto lanzado, seguido y parado
+      desde el navegador en una GPU libre.
 - [x] Limpieza de la deuda de las trazas (docstrings, `LayerHooksDecorator`, *batch hooks* con
       `batch-table`, dependencias).
 - [x] Muestreo de sistema (evento `system`: GPU por NVML, CPU y RAM) y rendimiento por batch
@@ -542,6 +680,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         (`src/training/alerts.py`); lado web hecho (banner en Live e Inspector, vista
         *Alerts*).
   - [x] Histogramas de gradientes (evento `histograms` con `kind`; la web los muestra).
+  - [x] Arquitectura en vivo (29/11/2026): diagrama del modelo coloreado por activaciones,
+        gradientes, actualización residual y entropía de la atención (ViT y Swin), con lectura
+        automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
+        herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
+  - [ ] Rango efectivo de las representaciones y alerta de colapso de la atención.
   - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
@@ -556,6 +699,31 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Entorno portable para HPC (contenedor Apptainer) y plantillas Slurm multinodo (PR #261;
       la imagen está sin construir y falta probarlo en VERODE).
 
+### Línea: activaciones por capa y modo deep (propuesta del autor, 30/11/2026)
+
+Sacar partido a lo que ya mide el modo deep (`--trace deep`, `--inspect`, `LayerHooksDecorator` y el
+monitor de arquitectura con `act_rms`, `grad_rms`, `rel_update`, `eff_rank` y entropía de la
+atención por bloque, [inspeccion.md](inspeccion.md)) y convertirlo en análisis con conclusiones.
+Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/11 y los del 30/11).
+
+- [x] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
+      (01/12, `inspeccion.md`: `--trace deep` triplica el tiempo, `--monitor` +9 %, `--layers
+      hooks` +8 %; su fracción de neuronas muertas no informa en ViT).
+- [x] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
+      web (página *Run*), con su lectura (01/12, web v2 fase 2: valores o cambio frente a la época 1,
+      comprobación del LLRD y lecturas).
+- [x] Comparar arquitecturas (ViT, Swin, ConvNeXt) con los runs de PANDA: qué bloques cambian y
+      cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
+      paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).
+      Falta comparar resoluciones.
+- [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
+      umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
+- [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
+- [x] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
+      validación; si no, decirlo (01/12: no en los 8 runs de PANDA; el gradiente por bloque sigue a
+      la pérdida de entrenamiento. Hallazgo lateral: la alerta de sobreajuste salta mientras el QWK
+      sigue mejorando).
+
 ### Fase 5 — Predictor v2 (caja gris)
 - [x] FLOPs y parámetros automáticos para cualquier modelo de timm (`torch.utils.flop_counter`):
       `src/model_profile.py`; la memoria de activaciones de estos modelos se estima por regla
@@ -568,6 +736,11 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
     GPU (T4) y con modelos fuera de la calibración (23/11/2026; `performance_model.md`, sección 8).
   - [x] Integrar el término de memoria en `performance_model.py`: ancho de banda en `GPU_TABLE`,
     coeficientes por GPU y coste fijo por paso medido con barrido de lotes (PR #263, solo AMP).
+  - [x] Memoria con los bytes guardados medidos (29/11/2026): pico = estáticos + K·saved·lote,
+    calibrada con 150 medidas a 224-512 px y validada con la sonda de 1536 px de la V100
+    (`performance_model.md` §3.1). Pendiente: gradient checkpointing (sin datos para validarlo).
+  - [ ] Pasar las capacidades de `GPU_TABLE` (32/16/8 GB nominales) a las medidas (V100 34,08 GB,
+    T4 15,64, 3060 Ti 8,2): la frontera «cabe / no cabe» depende de ello (otro PR).
   - [ ] Tercera GPU para validar sin ajustarla (V100 de VERODE), el factor común de la T4 (reloj
     sostenido) y el término de tres partes en fp32.
   - [x] ¿Contención de CPU en Kaggle? Descartada (24/11/2026): con `num_workers=2` la época es más

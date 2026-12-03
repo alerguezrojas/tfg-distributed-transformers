@@ -89,6 +89,10 @@ class Trainer(BaseTrainer):
         self._current_epoch: int = 0
         self._batch_hooks: list = []
         self.last_grad_norm: float | None = None   # pre-clip norm of the last hooked batch
+        # True when the last backward ran through this loop's GradScaler (the loss was scaled):
+        # observers that read activation gradients (ArchitectureMonitor) unscale them only
+        # then. Loops of their own (--trace deep, heterogeneous) do not scale and leave it False.
+        self.last_backward_scaled: bool = False
 
         # ── Numeric precision (the practical Tensor-core switch) ───────────────
         # fp32 -> CUDA cores; tf32/amp/bf16 -> Tensor cores. autocast/GradScaler
@@ -186,6 +190,7 @@ class Trainer(BaseTrainer):
                     loss = self.criterion(logits, train_labels)
                 # La pérdida del micro-lote se divide entre el tamaño del grupo: el gradiente
                 # acumulado es la media del lote efectivo.
+                self.last_backward_scaled = self._scaler.is_enabled()
                 self._scaler.scale(loss / group_size if group_size > 1 else loss).backward()
             pre_clip = self._optimizer_step() if closes_group else None
 

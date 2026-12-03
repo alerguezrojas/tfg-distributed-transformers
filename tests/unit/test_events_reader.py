@@ -252,7 +252,7 @@ def test_discovery_puts_active_runs_first_then_newest(tmp_path):
     assert [f.active for f in found] == [True, True, False, False]
     first = found[0]
     assert (first.env, first.dataset, first.mode) == ("kaggle", "medmnist_chest", "ddp")
-    assert "[kaggle]" in first.label and "[ddp]" in first.label
+    assert "kaggle" in first.label and "ddp" in first.label
     assert discover_event_files(tmp_path / "empty") == []
 
 

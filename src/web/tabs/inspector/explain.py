@@ -37,26 +37,26 @@ def render(c: InspectorCtx) -> None:
     for k, pos in enumerate(panel):
         r = table.loc[int(pos)]
         img = cam_overlay(thumb_of(c, int(pos)), d.cam[k], alpha, _SIZE)
-        cards.append((img, f"#{pos} · explains {_cls(c, d, k)} · true: {r['true']} · "
+        cards.append((img, f"#{pos}, explains {_cls(c, d, k)}, true {r['true']}, "
                            f"{'right' if r['correct'] else 'wrong'}"))
     card_grid(cards, cols=4)
-    st.caption("Grad-CAM of the predicted class. ViT / DeiT: last block's patch tokens; CNN: last "
-               "4-D activation map. Warm colours = regions that raised the score.")
+    st.caption("Grad-CAM of the predicted class. ViT uses the patch tokens of the last block, "
+               "CNN the last activation map. Warm colours raised the score.")
 
     st.markdown("---")
     st.markdown("##### Evolution of one sample")
     pos = st.selectbox("Panel sample", panel.tolist(), key="insp_explain_pick",
-                       format_func=lambda p: f"#{p} · true: {table.at[int(p), 'true']}")
+                       format_func=lambda p: f"#{p}, true {table.at[int(p), 'true']}")
     k = int(np.nonzero(panel == pos)[0][0])
     strip = thin_epochs([e for e in c.epochs if e <= c.epoch], _STRIP)
     cols = st.columns(len(strip))
     for col, e in zip(cols, strip):
         de = c.epoch_data(e)
         if de is None or de.cam is None or k >= len(de.cam):
-            col.caption(f"epoch {e}: no map")
+            col.caption(f"Epoch {e}: no map")
             continue
         col.image(cam_overlay(thumb_of(c, int(pos)), de.cam[k], alpha, _SIZE),
-                  caption=f"epoch {e} · {_cls(c, de, k)}", width="stretch")
+                  caption=f"Epoch {e}, {_cls(c, de, k)}", width="stretch")
     if len(strip) < len([e for e in c.epochs if e <= c.epoch]):
         st.caption(f"Showing {len(strip)} evenly spaced epochs.")
     st.image(outcome_card(thumb_of(c, int(pos)), bool(table.at[int(pos), "correct"]), 96), width=96,

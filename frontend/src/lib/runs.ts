@@ -1,0 +1,42 @@
+import type { RunRow } from "./api";
+
+export type SortKey = "started_at" | "dataset" | "env" | "state" | "best_val" | "test" | "duration_s";
+export type SortDir = "asc" | "desc";
+
+export interface RunFilter {
+  text: string;
+  dataset: string; // "" = all
+  state: string; // "" = all
+}
+
+export const NO_FILTER: RunFilter = { text: "", dataset: "", state: "" };
+
+/** Runs matching the free text (title, model, dataset, env, verdict) and the two selectors. */
+export function filterRuns(runs: RunRow[], f: RunFilter): RunRow[] {
+  const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
+  return runs.filter((r) => {
+    if (f.dataset && r.dataset !== f.dataset) return false;
+    if (f.state && r.state !== f.state) return false;
+    const hay = `${r.title} ${r.model} ${r.dataset} ${r.env} ${r.verdict}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Sorted copy. Missing values go last whatever the direction. */
+export function sortRuns(runs: RunRow[], key: SortKey, dir: SortDir): RunRow[] {
+  const sign = dir === "asc" ? 1 : -1;
+  return [...runs].sort((a, b) => {
+    const x = a[key];
+    const y = b[key];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    if (x < y) return -sign;
+    if (x > y) return sign;
+    return 0;
+  });
+}
+
+export function distinct(runs: RunRow[], pick: (r: RunRow) => string): string[] {
+  return [...new Set(runs.map(pick))].sort();
+}

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from src.performance_model import EVAL_POWER_FRACTION
+from src.performance_model import eval_power_fraction_for
 
 # Fallback to the full BigEarthNet-S2 if the benchmark CSV does not carry the
 # real size (old CSVs without a #sizes block). New CSVs include n_train/n_val
@@ -64,7 +64,7 @@ class BenchmarkComparison:
         records = []
         for r in self.rows:
             def _fmt(v):
-                return f"{v:.2f}" if v is not None else "—"
+                return f"{v:.2f}" if v is not None else "-"
             err = r.error_pct
             aerr = r.analytic_error_pct
             records.append({
@@ -73,8 +73,8 @@ class BenchmarkComparison:
                 "Analytic": _fmt(r.analytic),
                 "Benchmark": _fmt(r.estimated),
                 "Real": _fmt(r.actual),
-                "Δ analytic %": f"{aerr:+.1f}%" if aerr is not None else "—",
-                "Δ benchmark %": f"{err:+.1f}%" if err is not None else "—",
+                "Δ analytic %": f"{aerr:+.1f}%" if aerr is not None else "-",
+                "Δ benchmark %": f"{err:+.1f}%" if err is not None else "-",
                 "Formula": r.formula,
             })
         return pd.DataFrame(records)
@@ -225,9 +225,10 @@ def build_comparison(
     est_eval_min = _scale(sec_eval / 60 if sec_eval is not None else None, _time_factor)
     est_total_min = _sum_opt(est_train_min, est_eval_min)
     # Energy = the benchmark's measured train power × the recomputed time (eval at
-    # EVAL_POWER_FRACTION), so both energy estimates use one consistent eval factor.
+    # the GPU's eval/train power ratio), so both energy estimates use one consistent eval factor.
+    _eval_frac = eval_power_fraction_for(gpu_name)
     _bench_e_train = avg_power * sec_train / 3600 if (avg_power and sec_train is not None) else None
-    _bench_e_eval = (avg_power * EVAL_POWER_FRACTION * sec_eval / 3600
+    _bench_e_eval = (avg_power * _eval_frac * sec_eval / 3600
                      if (avg_power and sec_eval is not None) else None)
 
     # Actual values from training
@@ -356,7 +357,7 @@ def build_comparison(
             analytic=_a_energy_train,
         ))
     if act_energy_eval_wh is not None or _a_energy_eval is not None or est_energy_eval_raw is not None:
-        _evf = f"{avg_power:.0f}W × {EVAL_POWER_FRACTION:g} × eval_time_h" if avg_power else "power × eval_time_h"
+        _evf = f"{avg_power:.0f}W × {_eval_frac:g} × eval_time_h" if avg_power else "power × eval_time_h"
         rows.append(ComparisonRow(
             metric="Energy eval / epoch",
             formula=_evf,
@@ -433,7 +434,7 @@ def build_comparison(
     if pred_f1 is not None or bench_f1 is not None or real_f1 is not None:
         rows.append(ComparisonRow(
             metric="Best Val F1",
-            formula="empirical prior F1_inf(N) = F1_full − k·log10(N_full/N)",
+            formula="empirical prior F1_inf(N) = F1_full − k*log10(N_full/N)",
             estimated=bench_f1,
             actual=real_f1,
             unit="F1",

@@ -41,10 +41,8 @@ Reutiliza el mismo subset que el estudio de speedup
 
 ### Celda 1 — repo + dependencias
 ```python
-# Repo privado → token de GitHub (fine-grained, Contents:Read) en Kaggle Secrets como GH_TOKEN.
-from kaggle_secrets import UserSecretsClient
-tok = UserSecretsClient().get_secret("GH_TOKEN")
-!git clone https://x-access-token:{tok}@github.com/alerguezrojas/tfg-distributed-transformers.git
+# El repo es público: se clona sin token.
+!git clone https://github.com/alerguezrojas/tfg-distributed-transformers.git
 %cd tfg-distributed-transformers
 !git checkout develop          # o main, según dónde esté integrado
 !pip -q install "timm>=1.0" rasterio pyarrow torchinfo nvidia-ml-py

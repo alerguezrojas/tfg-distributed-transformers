@@ -1,0 +1,131 @@
+# Web v2: FastAPI y React en paralelo a Streamlit
+
+> Decisión del 01/12/2026, a petición del autor ("profesionalizar la web con React o algo que haga
+> que valga la pena el salto"). Estado de cada fase en [`roadmap.md`](roadmap.md). La web actual
+> (Streamlit, [`web_producto.md`](web_producto.md)) se mantiene hasta que la nueva llegue a paridad.
+
+## 1. Por qué ahora
+
+[`research/frontend_stack.md`](research/frontend_stack.md) (§2.1 y §5.3-5.4) recomendaba no migrar
+mientras el problema fuera la estructura de la información, y esa estructura ya está resuelta
+(`web_producto.md`). Lo que cambia es el criterio de §5.3, "interacciones que Streamlit no ofrece":
+el estudio por capas (mapas de calor de capa × tiempo, la figura de la arquitectura coloreada,
+atención por cabeza) pide enlaces entre vistas, selección que viaja de un gráfico a otro y gráficas
+con miles de puntos, y ahí Streamlit repinta la página entera en cada gesto. Además el autor
+quiere una interfaz que se vea y se sienta como un producto.
+
+## 2. Qué se reutiliza
+
+Casi nada se escribe de nuevo. Todos los módulos de `src/web/*.py` salvo `app.py` y `ui/` no
+importan Streamlit y son la lógica de la web: `run_registry` (descubrir runs), `run_summary` y
+`analysis/verdict.py` (estado y veredicto), `run_meta`, `run_details`, `events_reader`,
+`inspector_data` (`layer_matrix`), `architecture_view`, `arch_figure`, `launch_form`… La API los
+llama y da forma JSON a lo que devuelven; no hay lógica duplicada. Dos retoques mínimos para poder
+hacerlo: `load_epoch_frame` (el cargador de la tabla de épocas) pasa de `ui/helpers.py` a
+`log_parser.py`, y `run_summary.snapshot` se hace público.
+
+## 3. Pila
+
+| Pieza | Elección (versión fijada) |
+|---|---|
+| Backend | FastAPI 0.165 + uvicorn 0.55 (`src/api/`), modelos Pydantic en las rutas |
+| Bundler y lenguaje | Vite 8, React 19.3, TypeScript 6 estricto, pnpm 11, Node 24 |
+| Datos y rutas | TanStack Query 5, React Router 7 |
+| Estilo | Tailwind 4 con componentes al estilo shadcn/ui copiados al proyecto (`components/ui/`) |
+| Gráficas | ECharts 6 (importación modular: mapas de calor y series largas) |
+| Tipos de la API | `openapi-typescript` a partir del OpenAPI de FastAPI (`pnpm gen:api`) |
+| Tests | Vitest + Testing Library en el frontend; pytest con `TestClient` en el backend |
+
+Las versiones exactas están en `frontend/package.json` y `frontend/pnpm-lock.yaml` (commiteado).
+`openapi-typescript` declara soporte de TypeScript 5 y se usa con la 6 sin problemas; si se
+quejara, basta fijar TypeScript 5.9.
+
+## 4. Arquitectura
+
+```
+logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
+                                                    |-- /api/*          JSON tipado (OpenAPI en /docs)
+                                                    '-- /               frontend/dist (SPA)
+```
+
+- **Un solo proceso**: `paravit web [--port 8600]` sirve la API en `/api` y el frontend construido
+  en `/` (cualquier ruta desconocida devuelve `index.html`, que resuelve React Router; `/api/*`
+  mantiene sus propios 404). Si falta `frontend/dist`, lo dice con el comando para construirlo.
+- **Solo 127.0.0.1**, sin opción de cambiar el host, y `TrustedHostMiddleware` rechaza cualquier
+  otro `Host` (también frente a DNS rebinding). Para usarla en un clúster, túnel SSH.
+- **Sin torch ni timm** (invariante de `AGENTS.md`): `tests/unit/test_api.py` lo comprueba
+  importando todo `src.api` en un proceso limpio (tampoco Streamlit).
+- **Identificador de run**: el sello de tiempo `DDMMYYYY_HHMMSS`, que ya es la clave con la que
+  `discover_runs` indexa los runs. Es seguro en una URL y estable. El id nunca construye una ruta:
+  se valida con una expresión regular y se busca en el registro ya descubierto; si no está, 404
+  (S8707 de SonarCloud). Limitación heredada: dos runs con el mismo sello en distintas carpetas
+  colisionan, como ya ocurría en la web actual.
+- **Caché**: el registro de runs se refresca cada 5 s; el estado plegado de los eventos y el
+  resumen se guardan por versión del fichero (mtime y tamaño), con la misma regla de runs recientes
+  que `ui/run_data.py`.
+- **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
+  `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
+  el OpenAPI del backend se desincroniza.
+
+### Endpoints de la fase 1
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs` | Filas de la tabla de runs: estado, veredicto de una frase, métrica principal, test, duración |
+| `GET /api/runs/{run_id}` | Cabecera (veredicto, problemas), ajustes, comando y curvas por época |
+| `GET /api/runs/{run_id}/layers` | Matrices capa × tiempo: `grad_norm`, `weight_norm`, `update_ratio` (evento `layers`); `act_rms`, `grad_rms`, `rel_update`, `eff_rank_frac` y entropía de atención media por bloque (evento `activations`). Cada una con su escala (log o 0-1) y una línea "How to read it" |
+
+Las capas van en orden de profundidad (el de los eventos); las de activaciones se limitan a los
+nodos de la figura de la arquitectura (sin atención ni MLP sueltos). El tiempo es la época
+fraccionaria y se adelgaza a 300 columnas como máximo.
+
+### Endpoints de la fase 2 (*Inside the model*)
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/layer-study` | Mapas capa × época de cada estadística (`layer_study.series`/`epoch_matrix`), con los valores y el cambio frente a la primera época (`change`: log10 del cociente en las métricas log, diferencia en las demás); comprobación del LLRD (`llrd_check`, solo ViT; si no aplica, la razón) y lecturas (`readings`) |
+| `GET /api/runs/{run_id}/architecture?metric=&sample=&block=` | Figura formal como SVG (la de `arch_figure.render_svg`, leída de la spec del modelo real, con el texto en el color de la página), tabla por etapa, lectura de la captura (`diagnose`), métricas disponibles y lista de capturas (la última por defecto) |
+| `GET /api/runs/{run_id}/attention?sample=` | Entropía de atención 0-1 por bloque y cabeza de una captura |
+| `GET /api/runs/{run_id}/histograms?kind=&group=` | Histogramas de un grupo (pesos o gradientes) en todas las épocas, con las épocas a apilar |
+| `GET /api/runs/{run_id}/alerts` | Tabla cronológica (`alert_frame`) y el resumen agrupado del veredicto |
+
+La figura se dibuja en el servidor y el frontend solo la inserta: la geometría sale de la spec del
+modelo (nada inventado) y no hay una segunda implementación en TypeScript. Sin monitor, los
+endpoints responden con `available: false` y una razón, o con listas vacías, y la página dice que
+el run no lo registró. Un parámetro fuera de rango (`sample`, `block`, `metric`, `group`) da 422.
+La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` fija el tema.
+
+## 5. Desarrollar y construir
+
+```bash
+# Backend (en la raíz del repositorio)
+uv sync
+uv run paravit.py web --port 8600            # API en /api, docs en /docs
+
+# Frontend (otra terminal)
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev                                     # Vite en 127.0.0.1:5173, proxy de /api al 8600
+pnpm test                                    # Vitest
+pnpm typecheck && pnpm lint
+pnpm build                                   # frontend/dist, lo que sirve `paravit web`
+pnpm gen:api                                 # tras tocar schemas.py o las rutas
+```
+
+El CI (`.github/workflows/ci.yml`, job `frontend`) ejecuta instalación congelada, typecheck, lint,
+tests y build.
+
+## 6. Plan por fases
+
+1. **Runs + Run + Layers** (hecha): tabla de runs con orden y filtro; página de run con
+   veredicto, métricas, curvas y mapas de calor por capa.
+2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
+   histogramas de pesos y gradientes, alertas.
+3. **Compare**: veredicto de comparación, tabla de valores finales y *bootstrap* emparejado.
+4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el
+   seguimiento en directo por SSE (la API deja de ser solo de lectura aquí).
+5. **Predictor y Dataset**.
+6. **Retirar Streamlit** cuando haya paridad y el autor lo apruebe.
+
+Paridad con la web actual significa que cada pregunta que responde hoy una página se contesta igual
+de bien en la nueva; no se borra `src/web/app.py` antes.

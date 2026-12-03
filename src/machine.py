@@ -11,6 +11,8 @@ the hostname > none. The name ``none`` (flag or variable) disables profiles, eve
 from __future__ import annotations
 
 import fnmatch
+import getpass
+import os
 import re
 import socket
 import sys
@@ -51,6 +53,37 @@ def available_profiles(machines_dir: Path | None = None) -> list[str]:
     return sorted(p.stem for p in d.glob("*.yaml")) if d.is_dir() else []
 
 
+def _expand(value):
+    """``~`` and ``$VAR`` of a profile path (so a profile can say ``~/datasets`` or
+    ``/media/$USER/SSD`` instead of the user of whoever wrote it); anything that is not a string
+    is returned as is. ``$USER`` falls back to the current user when the variable is not set."""
+    if not isinstance(value, str):
+        return value
+    if "USER" not in os.environ and ("$USER" in value or "${USER}" in value):
+        try:
+            user = getpass.getuser()
+        except (KeyError, OSError):
+            user = None
+        if user:
+            value = value.replace("${USER}", user).replace("$USER", user)
+    return os.path.expandvars(os.path.expanduser(value))
+
+
+def _expanded_path(name: str, label: str, value, *, absolute: bool):
+    """``_expand`` plus a clear failure if a variable stayed undefined or the path is not
+    absolute (``absolute=True``)."""
+    out = _expand(value)
+    if not isinstance(out, str):
+        return out
+    if "$" in out:
+        raise SystemExit(f"ERROR: perfil '{name}': {label}: variable de entorno sin definir en "
+                         f"{value!r}")
+    if absolute and not os.path.isabs(out):
+        raise SystemExit(f"ERROR: perfil '{name}': {label} debe ser una ruta absoluta (tras "
+                         f"expandir ~ y $VAR), no {value!r}")
+    return out
+
+
 def parse_profile(name: str, raw: Mapping) -> MachineProfile:
     """Validate the contents of a profile (a typo in a key fails instead of being ignored)."""
     unknown = set(raw) - _PROFILE_KEYS
@@ -60,10 +93,19 @@ def parse_profile(name: str, raw: Mapping) -> MachineProfile:
     roots = raw.get("data_roots") or {}
     if not isinstance(roots, dict):
         raise SystemExit(f"ERROR: perfil '{name}': data_roots debe ser un diccionario")
+    expanded_roots = {}
     for key, val in roots.items():
         if not isinstance(val, (str, dict)):
             raise SystemExit(f"ERROR: perfil '{name}': data_roots.{key} debe ser una ruta o un "
                              f"diccionario de claves de data")
+        label = f"data_roots.{key}"
+        if isinstance(val, str):
+            expanded_roots[key] = _expanded_path(name, label, val, absolute=True)
+        else:     # ``root`` and ``*_dir`` are folders (absolute); the rest is copied to data.<key>
+            expanded_roots[key] = {
+                k: _expanded_path(name, f"{label}.{k}", v,
+                                  absolute=k == "root" or k.endswith("_dir"))
+                for k, v in val.items()}
     hosts = raw.get("hosts") or []
     if not isinstance(hosts, list):
         raise SystemExit(f"ERROR: perfil '{name}': hosts debe ser una lista de patrones")
@@ -72,8 +114,9 @@ def parse_profile(name: str, raw: Mapping) -> MachineProfile:
                                 or workers < 0):
         raise SystemExit(f"ERROR: perfil '{name}': num_workers debe ser un entero >= 0")
     return MachineProfile(
-        name=name, env=raw.get("env"), data_roots=dict(roots),
-        checkpoint_dir=raw.get("checkpoint_dir"), num_workers=workers,
+        name=name, env=raw.get("env"), data_roots=expanded_roots,
+        checkpoint_dir=_expanded_path(name, "checkpoint_dir", raw.get("checkpoint_dir"),
+                                      absolute=False), num_workers=workers,
         hosts=tuple(str(h) for h in hosts))
 
 
@@ -121,22 +164,52 @@ def _dataset_entry(profile: MachineProfile, dataset: str):
     return None
 
 
+def data_root_paths(machines_dir: Path | None = None) -> dict[str, list[str]]:
+    """Label -> folders of every ``data_roots`` entry of every profile, for anonymising paths.
+
+    ``panda: /x`` gives ``panda``; ``bigearthnet: {root: /x, metadata_dir: /y}`` gives
+    ``bigearthnet`` and ``bigearthnet.metadata``. All profiles count, not only the active one:
+    a run translated from another machine's config can still carry that machine's paths.
+    """
+    out: dict[str, list[str]] = {}
+    for name in available_profiles(machines_dir):
+        try:
+            profile = load_profile(name, machines_dir)
+        except SystemExit:
+            continue
+        for dataset, entry in profile.data_roots.items():
+            items = {"root": entry} if isinstance(entry, str) else dict(entry)
+            for key, value in items.items():
+                value = _expand(value)
+                if not isinstance(value, str) or not os.path.isabs(value):
+                    continue
+                if key == "root":
+                    label = dataset
+                else:
+                    label = f"{dataset}.{key[:-4] if key.endswith('_dir') else key}"
+                out.setdefault(label, []).append(value)
+    return out
+
+
 def apply_profile(cfg: dict, profile: MachineProfile) -> list[str]:
     """Rewrite in place the machine-dependent keys of ``cfg``; return a line per change.
 
     A config whose ``output.env`` already is the profile's ``env`` belongs to this machine and
-    is left untouched. Otherwise the profile translates what is machine-specific (data paths,
-    ``checkpoint.dir``, ``env``) and only FILLS ``data.num_workers`` when the config has none.
+    keeps what it says; the profile only FILLS what it leaves out (a ``data`` key that is
+    missing, or a bare file name such as ``metadata.parquet`` that ``<key>_dir`` places), so a
+    config can omit the paths of the machine. Otherwise the profile translates what is
+    machine-specific (data paths, ``checkpoint.dir``, ``env``) and only FILLS ``data.num_workers``
+    when the config has none. Profile paths accept ``~`` and ``$VAR``.
 
     ``data_roots`` entry: a string sets ``data.root``; a mapping sets each ``data.<key>``
     verbatim, except ``<key>_dir``, which moves ``data.<key>`` to that folder keeping its file
     name (so ``metadata_dir`` serves both ``metadata.parquet`` and ``metadata_demo.parquet``).
     """
     changes: list[str] = []
-    if profile.env and (cfg.get("output") or {}).get("env") == profile.env:
-        return changes          # already this machine's config: nothing to translate or change
+    owned = bool(profile.env) and (cfg.get("output") or {}).get("env") == profile.env
 
     def put(section: str, key: str, value) -> None:
+        value = _expand(value)
         sec = cfg.setdefault(section, {})
         old = sec.get(key)
         if old != value:
@@ -150,10 +223,12 @@ def apply_profile(cfg: dict, profile: MachineProfile) -> list[str]:
     for key, value in (entry or {}).items():
         if key.endswith("_dir") and len(key) > 4:
             current = (cfg.get("data") or {}).get(key[:-4])
-            if current:
-                put("data", key[:-4], str(Path(str(value)) / Path(str(current)).name))
-        else:
+            if current and not (owned and Path(str(current)).parent != Path(".")):
+                put("data", key[:-4], str(Path(_expand(str(value))) / Path(str(current)).name))
+        elif not (owned and key in (cfg.get("data") or {})):
             put("data", key, value)
+    if owned:
+        return changes          # this machine's config: nothing else to translate or change
     if profile.num_workers is not None and "num_workers" not in (cfg.get("data") or {}):
         put("data", "num_workers", profile.num_workers)    # fills a gap, never overrides
     if profile.checkpoint_dir:

@@ -22,7 +22,7 @@ Se contrasta con la predicción del `DDPOptimizer` del feasibility (que corre en
 # <metadata_dir>/kaggle_subset_5000_1500/
 uv run python scripts/export_kaggle_subset.py --n-train 5000 --n-val 1500
 
-cd /media/alejandro/SSD/datasets/bigearthnet && zip -r -q kaggle_subset_5000_1500.zip kaggle_subset_5000_1500
+cd /ruta/a/datasets/bigearthnet && zip -r -q kaggle_subset_5000_1500.zip kaggle_subset_5000_1500
 ```
 
 Sube `kaggle_bigearthnet_demo.zip` como **Kaggle Dataset** (kaggle.com → Datasets

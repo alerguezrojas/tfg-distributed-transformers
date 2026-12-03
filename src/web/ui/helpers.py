@@ -13,7 +13,7 @@ from src.web.dataset_stats import (
     val_support_from_parquet, _canon_label,
 )
 from src.web.benchmark_parser import parse_benchmark_csv
-from src.web.log_parser import parse_log
+from src.web.log_parser import load_epoch_frame
 from src.web.perclass_parser import parse_perclass_csv
 from src.web.data_paths import BigEarthNetPaths, bigearthnet_paths
 from src.web.dataset_view import inspect_dir_of
@@ -28,27 +28,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @st.cache_data(ttl=30)
 def _load_df(log_path: str, epoch_csv: str | None) -> pd.DataFrame:
-    if epoch_csv and Path(epoch_csv).exists():
-        df = pd.read_csv(epoch_csv)
-        if not df.empty:
-            if "epoch_time_s" in df.columns:
-                df = df.rename(columns={"epoch_time_s": "epoch_time"})
-            # Energy/power and timings only live in the log (they are not
-            # written to the epoch_metrics CSV). If the log exists, we merge
-            # them by epoch so the energy panel also shows up with the CSV.
-            _energy_cols = ["energy_train_j", "energy_eval_j", "energy_eval_wh",
-                            "power_train_w", "power_eval_w", "time_train_s", "time_eval_s"]
-            missing = [c for c in _energy_cols if c not in df.columns
-                       or not df[c].notna().any()]
-            if missing and log_path and Path(log_path).exists():
-                log_df = parse_log(Path(log_path))
-                merge_cols = [c for c in missing if c in log_df.columns]
-                if merge_cols and "epoch" in log_df.columns:
-                    df = df.merge(
-                        log_df[["epoch", *merge_cols]], on="epoch", how="left"
-                    )
-            return df
-    return parse_log(Path(log_path))
+    return load_epoch_frame(log_path, epoch_csv)
 
 
 @st.cache_data(ttl=30)
@@ -73,7 +53,7 @@ def _get_benchmark_csvs() -> list[Path]:
 
 @st.cache_data(ttl=60)
 def _bench_label(path_str: str) -> str:
-    """Readable label for a benchmark CSV: 'env · model · DD/MM HH:MM'
+    """Readable label for a benchmark CSV: 'env model DD/MM HH:MM'
     instead of the raw date-based filename."""
     import re
     p = Path(path_str)
@@ -85,7 +65,7 @@ def _bench_label(path_str: str) -> str:
         model = "?"
     mt = re.search(r"(\d{2})(\d{2})\d{4}_(\d{2})(\d{2})", p.name)
     when = f"{mt.group(1)}/{mt.group(2)} {mt.group(3)}:{mt.group(4)}" if mt else p.stem
-    return f"{env} · {model} · {when}"
+    return f"{env} {model} {when}"
 
 
 @st.cache_data(ttl=30)
@@ -362,10 +342,10 @@ def _gpu_usage() -> dict | None:
 
 
 def _color_f1_cell(v: float) -> str:
-    # Muted, paper-grade tints (no bright fills).
+    # Text colour only, so it reads in both light and dark mode.
     if v >= 0.6:
-        return "background-color: #eaf1ec; color: #3a5a45"
+        return "color: #2E8B57; font-weight: 500"
     if v >= 0.3:
-        return "background-color: #f4efe1; color: #6b5320"
-    return "background-color: #f3e7e3; color: #6b3a30"
+        return "color: #C57B27; font-weight: 500"
+    return "color: #B0413E; font-weight: 500"
 

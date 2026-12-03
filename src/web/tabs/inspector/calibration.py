@@ -64,12 +64,11 @@ def render(c: InspectorCtx) -> None:
     k[2].metric("Brier", fmt(out["brier"], "{:.4f}"))
     k = st.columns(4)
     k[0].metric("Calibration slope", fmt(stats["slope"], "{:.2f}"),
-                help="Slope of the logistic recalibration logit P(y=1) = a + b·logit(p). "
-                     "1 is ideal; below 1 = overconfident, above 1 = underconfident "
-                     "(Van Calster et al., 2019).")
+                help="Slope of the logistic recalibration of the logit. 1 is ideal, below 1 "
+                     "is overconfident and above 1 underconfident (Van Calster et al., 2019).")
     k[1].metric("Intercept (CITL)", fmt(stats["intercept_citl"], "{:+.2f}"),
-                help="Calibration-in-the-large: intercept with the slope fixed at 1. 0 is ideal; "
-                     "positive = the event is more frequent than predicted.")
+                help="Calibration-in-the-large: intercept with the slope fixed at 1. 0 is ideal "
+                     "and positive means the event is more frequent than predicted.")
     k[2].metric("Adaptive ECE", fmt(extra["adaptive"]["ece"], "{:.4f}"),
                 help="ECE with equal-mass bins (Nixon et al., 2019): every bin weighs the same, "
                      "so a confident network does not hide behind empty bins.")
@@ -85,8 +84,8 @@ def render(c: InspectorCtx) -> None:
     st.caption("Multiclass: top-label confidence. Multi-label / binary: every (sample, class) is "
                "a yes/no prediction, with confidence max(p, 1-p)."
                if c.task == "multiclass" else
-               "Every (sample, class) is a yes/no prediction (positive when p ≥ 0.5) with "
-               "confidence max(p, 1-p), so the bins below 0.5 stay empty.")
+               "Every (sample, class) is a yes/no prediction (positive when p is at least 0.5) "
+               "with confidence max(p, 1-p), so the bins below 0.5 stay empty.")
 
     left, right = st.columns(2)
     with left:

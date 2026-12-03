@@ -13,6 +13,12 @@ anteriores siguen funcionando sin cambios.
 | `medmnist_path` | multiclase | 9 | 3 | [medmnist.md](medmnist.md) |
 | `medmnist_chest` | multi-etiqueta | 14 | 1 | [medmnist.md](medmnist.md) |
 | `panda` | multiclase | 6 | 3 | [panda.md](panda.md) |
+| `sicapv2` (solo evaluación) | multiclase | 6 | 3 | [sicapv2.md](sicapv2.md) |
+| `arvaniti_tma` (solo evaluación) | multiclase | 6 | 3 | [arvaniti.md](arvaniti.md) |
+
+`sicapv2` y `arvaniti_tma` son conjuntos de **validación externa** de los modelos de PANDA:
+reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con una partición solo
+`test` y mosaicos a la escala física de PANDA; no se entrenan.
 
 ## Qué decide la ficha y qué decide la tarea
 
@@ -97,7 +103,7 @@ Diagramas UML del diseño (antes y después, patrones y secuencia de un entrenam
    la ficha.
 
 No hace falta tocar el entrenamiento, las estrategias distribuidas ni los decoradores.
-Con la ficha registrada, el dataset funciona también con el seguimiento en vivo, el Inspector,
+Con la ficha registrada, el dataset funciona también con el seguimiento en vivo, las pestañas de la página Run,
 las alertas y `paravit report` ([inspeccion.md](../inspeccion.md)), que solo consultan la ficha y
 la tarea. Si el dataset trae datos de los pacientes (sexo, edad, centro), conviene conservarlos:
 el análisis por subgrupos los leerá de un `groups.npz` junto a las predicciones (formato en

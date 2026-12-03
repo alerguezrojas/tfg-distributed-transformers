@@ -26,7 +26,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.run_manifest import (  # noqa: E402
-    build_manifest, manifest_from_log, manifest_path, read_run_start, write_manifest)
+    anonymize_run_start, build_manifest, manifest_from_log, manifest_path, read_run_start, write_manifest)
+from src.machine import data_root_paths  # noqa: E402
 from src.web.run_registry import _env_mode_model_from_path  # noqa: E402
 
 _LOG_TS = re.compile(r"^train_(?:deep_)?(\d{8}_\d{6})\.log$")
@@ -82,7 +83,7 @@ def backfill(logs_root: Path, events_roots: list[Path] | None = None, *,
                 manifest["ordinal"] = facts["ordinal"]
             source = "log"
         if not dry_run:
-            write_manifest(target, manifest)
+            write_manifest(target, anonymize_run_start(manifest, data_root_paths()))
         done[source].append(target)
     return done
 

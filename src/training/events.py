@@ -13,9 +13,9 @@ with its readers and is documented in ``docs/eventos.md``. Only rank 0 writes it
 from __future__ import annotations
 
 import json
+import os
 import math
 import platform
-import socket
 import subprocess
 import threading
 import time
@@ -103,8 +103,12 @@ def _git_commit() -> str | None:
         return None
 
 
-def environment_fingerprint() -> dict:
-    """Host, library versions, code version and devices of this process."""
+def environment_fingerprint(host: str | None = None) -> dict:
+    """Environment label, library versions, code version and devices of this process.
+
+    ``host`` is the ``output.env`` label of the run, not the machine name: the event stream and
+    the manifest are committed and must not carry the hostname (SECURITY.md).
+    """
     import torch
     try:
         import timm
@@ -116,7 +120,7 @@ def environment_fingerprint() -> dict:
     else:
         devices = ["cpu"]
     return {
-        "host": socket.gethostname(),
+        "host": host or "unknown",
         "python": platform.python_version(),
         "torch": torch.__version__,
         "timm": timm_version,
@@ -161,6 +165,8 @@ class JsonlEventSink(TrainingListener):
         self._subscribers: list = []
         self._manifest_path = Path(manifest_path) if manifest_path else None
         self._command = command
+        # Set by ``src.jobs.runner`` for a detached job: ties the run to it (exact match).
+        self._job_id = os.environ.get("PARAVIT_JOB_ID") or None
 
     def _write_manifest(self, epochs: int) -> None:
         """A manifest that cannot be written must never stop a training run."""
@@ -168,11 +174,15 @@ class JsonlEventSink(TrainingListener):
             return
         try:
             write_manifest(self._manifest_path, build_manifest(
-                {k: _json_value(v) for k, v in {**self._run_info, "epochs": epochs}.items()},
+                {k: _json_value(v) for k, v in {**self._run_info, **self._job_field(),
+                                                "epochs": epochs}.items()},
                 command=self._command))
         except Exception as exc:  # noqa: BLE001
             warnings.warn(f"events: run manifest not written ({exc!r})", RuntimeWarning,
                           stacklevel=2)
+
+    def _job_field(self) -> dict:
+        return {"job_id": self._job_id} if self._job_id else {}
 
     def _write(self, event_type: str, **fields) -> None:
         record = {"v": SCHEMA_VERSION, "type": event_type, "time": time.time(),
@@ -226,7 +236,7 @@ class JsonlEventSink(TrainingListener):
 
     def on_fit_start(self, epochs):
         self._t_start = time.time()
-        self._write("run_start", **self._run_info, epochs=epochs)
+        self._write("run_start", **self._run_info, **self._job_field(), epochs=epochs)
         self._write_manifest(epochs)
         self._start_heartbeat()
 

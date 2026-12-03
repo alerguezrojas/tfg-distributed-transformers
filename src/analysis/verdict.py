@@ -1,0 +1,404 @@
+"""Run verdict: one sentence and one state that sum a run up (pure: no Streamlit, no torch, no I/O).
+
+The web opens each page with a conclusion instead of charts. The caller normalises whatever
+it has (the events stream, an ``epoch_metrics_*.csv``) into a :class:`RunSnapshot`
+(``src/web/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
+:class:`Verdict`. The text is English because the web UI is. Contract: ``docs/inspeccion.md``.
+
+Alert kinds (``src/training/alerts.py``) are split in two:
+
+* **serious** (``SERIOUS_KINDS``): the run is going wrong. ``nan_loss`` (training diverged),
+  ``loss_divergence`` (val loss far above its best), ``overfitting`` (val loss rising while
+  train falls; informative when the selection metric still reached its best after the rise
+  began, see ``_harmless_overfit``) and ``grad_explosion`` (informative with gradient clipping). One in the last two epochs makes a running run
+  ``RUNNING_PROBLEM``.
+* **informative** (everything else): ``update_ratio_out_of_range`` (LLRD and LR decay make the
+  low groups sit at ~1e-6, and norm layers go out of range routinely), ``dataloader_bound``,
+  ``gpu_memory_high``, ``gpu_temp_high`` and ``throughput_drop``. They are listed in
+  ``problems`` but never change the state.
+"""
+from __future__ import annotations
+
+import enum
+import math
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
+#: Order in which serious problems are told (the first one is the headline of RUNNING_PROBLEM):
+#: overfitting explains a diverging val loss, and gradient spikes are the least telling.
+_PRIORITY = ("nan_loss", "overfitting", "loss_divergence", "grad_explosion")
+_GRAD = "grad_explosion"
+#: An alert that is this many epochs old (or less) counts as recent.
+_RECENT_EPOCHS = 2
+_ETA_WINDOW = 3
+_MAX_ERROR_CHARS = 140
+
+_OOM_TEXT = "out of memory"
+
+
+class State(enum.Enum):
+    STARTING = "starting"
+    RUNNING_IMPROVING = "running_improving"
+    RUNNING_PLATEAU = "running_plateau"
+    RUNNING_PROBLEM = "running_problem"
+    STALLED = "stalled"
+    FINISHED = "finished"
+    FAILED = "failed"
+    NO_DATA = "no_data"
+
+
+_TONE = {
+    State.STARTING: "info", State.RUNNING_IMPROVING: "ok", State.RUNNING_PLATEAU: "info", State.RUNNING_PROBLEM: "warn",
+    State.STALLED: "warn", State.FINISHED: "ok", State.FAILED: "error", State.NO_DATA: "info",
+}
+
+
+@dataclass(frozen=True)
+class EpochPoint:
+    """One finished epoch. Any value may be ``None`` (older runs did not log everything)."""
+
+    epoch: int
+    train_loss: float | None = None
+    val_loss: float | None = None
+    metric: float | None = None
+    epoch_time_s: float | None = None
+
+
+@dataclass
+class RunSnapshot:
+    """What the verdict needs about a run, independent of where it was read from."""
+
+    epochs: list[EpochPoint] = field(default_factory=list)
+    metric_name: str = "metric"
+    higher_is_better: bool = True
+    planned_epochs: int | None = None
+    alerts: list[dict] = field(default_factory=list)      # ``alert`` events (docs/eventos.md)
+    ended: bool = False                                    # a ``run_end`` exists
+    end_status: str | None = None                          # completed | early_stopped | failed | interrupted
+    error: str | None = None
+    last_event_time: datetime | float | None = None        # datetime or epoch seconds
+    started_at: datetime | float | None = None
+    early_stopped: bool = False
+    test_metric: float | None = None
+    total_time_s: float | None = None                      # ``run_end``; else the sum of epoch times
+    grad_clip: float | None = None                         # training.grad_clip: spikes are clipped
+
+
+@dataclass(frozen=True)
+class Verdict:
+    state: State
+    tone: str                       # ok | info | warn | error
+    headline: str
+    problems: tuple[str, ...] = ()
+    best_epoch: int | None = None
+    best_metric: float | None = None
+    eta: datetime | None = None
+
+
+# ── Formatting ────────────────────────────────────────────────────────────────
+
+def _dt(value: datetime | float | None) -> datetime | None:
+    if value is None or isinstance(value, datetime):
+        return value
+    return datetime.fromtimestamp(float(value))
+
+
+def _clock(t: datetime) -> str:
+    return t.strftime("%H:%M")
+
+
+def _minutes(seconds: float) -> str:
+    """'45 s', '32 min', '1 h 05 min'."""
+    if seconds < 60:
+        return f"{round(seconds)} s"
+    total = round(seconds / 60)
+    if total < 60:
+        return f"{total} min"
+    return f"{total // 60} h {total % 60:02d} min"
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+# ── Metric series ─────────────────────────────────────────────────────────────
+
+def _series(snap: RunSnapshot) -> tuple[list[tuple[int, float]], str, bool]:
+    """(epoch, value) points of the main metric. A run that logged no metric at all falls
+    back to its validation loss (lower is better)."""
+    pts = [(e.epoch, float(e.metric)) for e in snap.epochs if _num(e.metric)]
+    if pts or not snap.epochs:
+        return pts, snap.metric_name, snap.higher_is_better
+    loss = [(e.epoch, float(e.val_loss)) for e in snap.epochs if _num(e.val_loss)]
+    return loss, "loss", False
+
+
+def _best(pts: list[tuple[int, float]], higher: bool) -> tuple[int, float] | None:
+    if not pts:
+        return None
+    pick = max if higher else min
+    return pick(pts, key=lambda p: p[1])      # the first best epoch wins a tie
+
+
+def _improving(pts: list[tuple[int, float]], higher: bool, k: int) -> bool:
+    """Did the last ``k`` epochs beat everything before them? With no earlier epoch, the
+    latest value must not be worse than the first."""
+    sign = 1.0 if higher else -1.0
+    vals = [sign * v for _, v in pts]
+    before, recent = vals[:-k], vals[-k:]
+    if not before:
+        return vals[-1] >= vals[0]
+    return max(recent) > max(before)
+
+
+def _eta(snap: RunSnapshot, now: datetime) -> datetime | None:
+    times = [float(e.epoch_time_s) for e in snap.epochs[-_ETA_WINDOW:] if _num(e.epoch_time_s)]
+    if not times or not snap.planned_epochs:
+        return None
+    left = max(snap.planned_epochs - len(snap.epochs), 0)
+    return now + timedelta(seconds=sum(times) / len(times) * left)
+
+
+# ── Alerts ────────────────────────────────────────────────────────────────────
+
+def _alert_epoch(alert: dict) -> int | None:
+    e = alert.get("epoch")
+    return int(e) if _num(e) else None
+
+
+_BASE_TEXT = {
+    "grad_explosion": "Gradient explosion",
+    "nan_loss": "Loss became NaN",
+    "loss_divergence": "Validation loss diverged",
+    "update_ratio_out_of_range": "Update/weight ratio out of range",
+}
+
+
+def _first(alerts: list[dict]) -> dict:
+    return min(alerts, key=lambda a: _alert_epoch(a) if _alert_epoch(a) is not None else 10**9)
+
+
+def _rise_start(alert: dict) -> int | None:
+    """Epoch at which the validation loss began to rise: the overfitting alert fires after
+    ``threshold`` rising epochs."""
+    epoch, n = _alert_epoch(alert), alert.get("threshold")
+    if epoch is None:
+        return None
+    n = int(n) if _num(n) else 0
+    return max(epoch - n + 1, 1) if n >= 1 else epoch
+
+
+def _harmless_overfit(alert: dict, best_epoch: int | None) -> bool:
+    """Overfitting by the loss while the selection metric still reached its best at or after
+    the start of the rise: the kept checkpoint (chosen by that metric) is not affected. Seen in
+    the PANDA runs, where QWK keeps improving 6-9 epochs past the val-loss minimum
+    (docs/estudio_capas.md, result 5)."""
+    if str(alert.get("code")) != "overfitting" or best_epoch is None:
+        return False
+    start = _rise_start(alert)
+    return start is not None and best_epoch >= start
+
+
+def _all_harmless(alerts: list[dict], best_epoch: int | None) -> bool:
+    """Every overfitting alert came while the selection metric still improved. The monitor
+    re-arms the alert as soon as the loss stops rising for one epoch, so a run can have a
+    harmless alert and, later, a real one."""
+    return bool(alerts) and all(_harmless_overfit(a, best_epoch) for a in alerts)
+
+
+def _overfitting(alerts: list[dict], best_epoch: int | None = None) -> str:
+    """'Overfitting since epoch 11 (val loss up 3 epochs while train loss falls)', or, when the
+    selection metric still improved during every rise, a milder phrase that says so."""
+    if _all_harmless(alerts, best_epoch):
+        start = _rise_start(_first(alerts))
+        since = f" since epoch {start}" if start is not None else ""
+        return (f"Val loss rising{since} while the selection metric still improves (best at "
+                f"epoch {best_epoch}); the kept checkpoint is not affected")
+    first = _first([a for a in alerts if not _harmless_overfit(a, best_epoch)])
+    n = first.get("threshold")
+    n = int(n) if _num(n) else None
+    start = _rise_start(first)
+    since = f" since epoch {start}" if start is not None else ""
+    rising = f"up {n} epochs" if n else "up several epochs"
+    return f"Overfitting{since} (val loss {rising} while train loss falls)"
+
+
+def _describe(code: str, alerts: list[dict], grad_clip: float | None = None,
+              best_epoch: int | None = None) -> str:
+    if code == "overfitting":
+        return _overfitting(alerts, best_epoch)
+    epochs = [e for e in map(_alert_epoch, alerts) if e is not None]
+    if code == _GRAD and grad_clip:
+        base = "Gradient spikes"
+        where = f" from epoch {min(epochs)}" if epochs else ""
+        times = "" if len(alerts) == 1 else f", {len(alerts)} times"
+        return f"{base}{where}{times} (clipped to {grad_clip:g}, so harmless)"
+    base = _BASE_TEXT.get(code) or code.replace("_", " ").capitalize()
+    text = f"{base} at epoch {min(epochs)}" if epochs else base
+    return text if len(alerts) == 1 else f"{text} ({len(alerts)} times)"
+
+
+def _serious(code: str, grad_clip: float | None) -> bool:
+    """Gradient spikes do no harm when the run clips the gradient norm."""
+    return code in SERIOUS_KINDS and not (code == _GRAD and grad_clip)
+
+
+def _serious_alert(alert: dict, grad_clip: float | None, best_epoch: int | None) -> bool:
+    return (_serious(str(alert.get("code")), grad_clip)
+            and not _harmless_overfit(alert, best_epoch))
+
+
+def _rank(code: str, alerts: list[dict], grad_clip: float | None,
+          best_epoch: int | None) -> tuple:
+    serious = _serious(code, grad_clip) and not (code == "overfitting"
+                                                  and _all_harmless(alerts, best_epoch))
+    return (not serious, _PRIORITY.index(code) if code in _PRIORITY else len(_PRIORITY), code)
+
+
+def group_alerts(alerts: list[dict], grad_clip: float | None = None,
+                 best_epoch: int | None = None) -> list[str]:
+    """One short phrase per alert code (repeats grouped), the most telling serious kinds first.
+    With ``grad_clip`` gradient spikes are informative (the update was clipped); with
+    ``best_epoch`` (of the selection metric) overfitting is informative when that metric still
+    improved after the validation loss began to rise."""
+    by_code: dict[str, list[dict]] = {}
+    for a in alerts:
+        by_code.setdefault(str(a.get("code", "alert")), []).append(a)
+    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch))
+    return [_describe(code, by_code[code], grad_clip, best_epoch) for code in order]
+
+
+def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None = None,
+                    best_epoch: int | None = None) -> bool:
+    for a in alerts:
+        if not _serious_alert(a, grad_clip, best_epoch):
+            continue
+        e = _alert_epoch(a)
+        if e is None or e >= last_epoch - (_RECENT_EPOCHS - 1):
+            return True
+    return False
+
+
+# ── Verdict per situation ─────────────────────────────────────────────────────
+
+def _failed(snap: RunSnapshot, problems: tuple[str, ...], best: tuple[int, float] | None) -> Verdict:
+    done = len(snap.epochs)
+    after = f"after {done} epoch{'' if done == 1 else 's'}"
+    err = " ".join((snap.error or "").split())
+    if snap.end_status == "interrupted":
+        text = f"Run interrupted {after}."
+    elif _OOM_TEXT in err.lower():
+        text = (f"Run failed {after}: the GPU ran out of memory (CUDA out of memory). "
+                "Try a smaller batch size.")
+    elif err:
+        text = f"Run failed {after}: {err[:_MAX_ERROR_CHARS]}"
+    else:
+        text = f"Run failed {after}."
+    return Verdict(State.FAILED, "error", text, problems, *(best or (None, None)))
+
+
+def _finished(snap: RunSnapshot, name: str, problems: tuple[str, ...],
+              best: tuple[int, float] | None) -> Verdict:
+    total = snap.total_time_s
+    if not _num(total):
+        total = sum(float(e.epoch_time_s) for e in snap.epochs if _num(e.epoch_time_s)) or None
+    text = f"Finished in {_minutes(total)}" if total else "Finished"
+    if (snap.early_stopped or snap.end_status == "early_stopped") and snap.epochs:
+        text += f" (early stopped at epoch {snap.epochs[-1].epoch})"
+    text += "."
+    if best:
+        text += f" Best val {name} {best[1]:.3f} at epoch {best[0]}"
+        if _num(snap.test_metric):
+            text += f"; test {snap.test_metric:.3f}"
+        text += "."
+    return Verdict(State.FINISHED, "ok", text, problems, *(best or (None, None)))
+
+
+def _stalled(last: datetime, now: datetime, problems: tuple[str, ...],
+             best: tuple[int, float] | None) -> Verdict:
+    ago = _minutes(max((now - last).total_seconds(), 0))
+    text = f"No updates since {_clock(last)} ({ago} ago)."
+    return Verdict(State.STALLED, "warn", text, problems, *(best or (None, None)))
+
+
+def _running(snap: RunSnapshot, now: datetime, problems: tuple[str, ...], plateau_epochs: int
+             ) -> Verdict:
+    pts, name, higher = _series(snap)
+    best = _best(pts, higher)
+    last_epoch = snap.epochs[-1].epoch
+    planned = f" of {snap.planned_epochs}" if snap.planned_epochs else ""
+    head = f"Epoch {last_epoch}{planned}."
+    best_kw = best or (None, None)
+    if _recent_serious(snap.alerts, last_epoch, snap.grad_clip, _loss_free(name, best)):
+        top = next((p for p in problems), "Training problem")
+        return Verdict(State.RUNNING_PROBLEM, "warn", f"{head} {top}.", problems, *best_kw)
+    if not pts:
+        return Verdict(State.RUNNING_PLATEAU, "info", f"{head} No metric logged yet.",
+                       problems, *best_kw)
+    eta = _eta(snap, now)
+    if _improving(pts, higher, plateau_epochs):
+        text = f"{head} Val {name} {pts[-1][1]:.3f}{_trend(len(pts), plateau_epochs)}."
+        if eta:
+            text += f" Expected to finish at {_clock(eta)}."
+        return Verdict(State.RUNNING_IMPROVING, "ok", text, problems, *best_kw, eta)
+    text = f"{head} No improvement since epoch {best[0]} (val {name} {best[1]:.3f})."
+    return Verdict(State.RUNNING_PLATEAU, "info", text, problems, *best_kw, eta)
+
+
+def _loss_free(name: str, best: tuple[int, float] | None) -> int | None:
+    """Best epoch of the selection metric, unless that metric is the loss itself (then a
+    rising loss can never come with a better metric)."""
+    return best[0] if best and name != "loss" else None
+
+
+def _trend(n_points: int, k: int) -> str:
+    """', improving over the last k epochs', said only when there is something before them."""
+    span = min(k, n_points - 1)
+    if span < 1:
+        return ""
+    if span == 1:
+        return ", improving"
+    return f", improving over the last {span} epochs"
+
+
+def _last_seen(snap: RunSnapshot) -> datetime | None:
+    return _dt(snap.last_event_time) or _dt(snap.started_at)
+
+
+def verdict(snapshot: RunSnapshot, now: datetime | float, *, stalled_after_s: float = 180,
+            plateau_epochs: int = 3) -> Verdict:
+    """Sums the run up. Order: ended (failed / finished) > stalled > no epochs > running."""
+    now_dt = _dt(now)
+    pts, name, higher = _series(snapshot)
+    best = _best(pts, higher)
+    problems = tuple(group_alerts(snapshot.alerts, snapshot.grad_clip, _loss_free(name, best)))
+    if snapshot.ended:
+        if snapshot.error or snapshot.end_status in ("failed", "interrupted"):
+            return _failed(snapshot, problems, best)
+        return _finished(snapshot, name, problems, best)
+    last = _last_seen(snapshot)
+    if last is not None and (now_dt - last).total_seconds() > stalled_after_s:
+        return _stalled(last, now_dt, problems, best)
+    if not snapshot.epochs:
+        started = _dt(snapshot.started_at)
+        if started is None:
+            return Verdict(State.NO_DATA, "info", "No data yet.")
+        return Verdict(State.STARTING, "info",
+                       f"Started at {_clock(started)}, first epoch not finished yet.", problems)
+    return _running(snapshot, now_dt, problems, plateau_epochs)
+
+
+# ── Comparing two runs ────────────────────────────────────────────────────────
+
+def compare_verdict(name_a: str, name_b: str, diff: float, ci_low: float, ci_high: float,
+                    metric: str = "test QWK") -> str:
+    """'A beats B on test QWK by +0.021 (95% CI +0.004 to +0.038)' or 'no significant
+    difference'. ``diff`` is A minus B; the interval is significant when it excludes 0."""
+    ci = f"(95% CI {ci_low:+.3f} to {ci_high:+.3f})"
+    if ci_low > 0:
+        return f"{name_a} beats {name_b} on {metric} by {diff:+.3f} {ci}"
+    if ci_high < 0:
+        return f"{name_b} beats {name_a} on {metric} by {-diff:+.3f} {ci}"
+    return (f"No significant difference between {name_a} and {name_b} on {metric} "
+            f"({diff:+.3f}, 95% CI {ci_low:+.3f} to {ci_high:+.3f})")

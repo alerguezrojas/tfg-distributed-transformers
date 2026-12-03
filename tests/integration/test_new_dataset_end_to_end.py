@@ -280,3 +280,29 @@ def test_run_writes_system_events_and_throughput_fields(tmp_path, monkeypatch, r
     assert events[-1]["type"] == "run_end"          # el sampler para antes del run_end
     for s in (e for e in events if e["type"] == "system"):
         assert {"gpus", "cpu_pct", "ram_used_pct", "proc_cpu_pct", "proc_rss_mb"} <= set(s)
+
+
+def test_energy_measures_the_deep_batch_table_loop(tmp_path, monkeypatch, registered):
+    # With batch-table the deep tracer trains in its own loop: --fn energy must measure it,
+    # or the run has no training energy (only the evaluation's).
+    spec = registered("toy_energy", ("a", "b"), "multiclass", channels=1)
+    monkeypatch.chdir(tmp_path)
+    cfg = {"data": {"name": spec.name, "num_workers": 0},
+           "model": {"name": "resnet18", "pretrained": False},
+           "training": {"epochs": 1, "batch_size": 8, "lr": 0.001},
+           "checkpoint": {"dir": str(tmp_path / "ckpt")}, "output": {"env": "test"}}
+    trainer = (TrainingSessionBuilder(cfg, torch.device("cpu"), timestamp="t")
+               .with_trace("deep").with_inspect("batch-table").with_fn("energy").build())
+    deep = trainer
+    while not hasattr(deep, "_train_epoch_deep"):
+        deep = deep._trainer
+    assert hasattr(deep._train_epoch_deep, "__wrapped__")
+
+
+def test_deep_trace_writes_the_epoch_csv(tmp_path, monkeypatch, registered):
+    # The web reads epoch_metrics_<ts>.csv for the main metric (QWK/AUC); deep runs had none.
+    spec = registered("toy_deepcsv", ("a", "b", "c"), "multiclass", channels=1)
+    _, log_dir = _train(tmp_path, monkeypatch, spec, epochs=2, inspect=("model-summary",))
+    epochs = pd.read_csv(log_dir / "epoch_metrics_t.csv")
+    assert list(epochs["epoch"]) == [1, 2]
+    assert "val_qwk" in epochs.columns

@@ -15,7 +15,7 @@ Resumen en cuatro líneas:
 1. Los ganadores no usaron nada exótico: una EfficientNet sobre un mosaico de 36-64 tiles con más
    resolución de la que usamos nosotros, etiquetas limpiadas, y conjuntos de modelos diversos. Los
    propios autores dicen que modelos simples puntúan 0,91-0,92 en el privado.
-2. **El 0,94 de Kaggle no es comparable con nuestro 0,86**: su test tenía etiquetas de consenso de
+2. **El 0,94 de Kaggle no es comparable con nuestro 0,88**: su test tenía etiquetas de consenso de
    expertos; el nuestro tiene las mismas etiquetas ruidosas que el entrenamiento. La cifra
    comparable es el QWK de validación cruzada (0,86-0,90 según los equipos).
 3. El plan con mejor relación mejora/coste empieza por tres comprobaciones sin entrenar (duplicados,
@@ -131,7 +131,7 @@ resolución elegidas por atención, y la atención repartía pesos a menos de 10
   con la posibilidad de que haya biopsias duplicadas entre partes (nuestra partición es por
   biopsia; ver 2.4).
 - Dos modelos con el mismo "error de modelo" puntúan más bajo si el test está más ruidoso. Por eso,
-  el 0,86 de nuestro conjunto de ocho arquitecturas y el 0,94 de PND **no están en la misma escala**.
+  el 0,88 de nuestro conjunto de tres modelos y el 0,94 de PND **no están en la misma escala**.
   No se puede afirmar "estamos a 0,08 de los ganadores".
 - Por la misma razón, una mejora real de la **limpieza de etiquetas** puede no aparecer en nuestro
   test: un modelo que imita mejor las etiquetas ruidosas se parece más a ellas. Lo que midió
@@ -149,11 +149,14 @@ resolución elegidas por atención, y la atención repartía pesos a menos de 10
 | CV de PND | **No publicada**; avisan de que un CV de 1,0 en Radboud solo daría ~0,85 en Radboud en el test [2] | [2] |
 | Acuerdo estudiantes-expertos en Radboud | 0,853 | [2] |
 | Acuerdo entre uropatólogos de referencia | 0,926 (UE interna), 0,907 (EE. UU.) | [1] |
-| Nuestro conjunto de 8 arquitecturas (test propio) | 0,858 | [`datasets/panda.md`](../datasets/panda.md) |
+| Nuestro conjunto de 8 arquitecturas, 16 tiles (test propio) | 0,858 | [`datasets/panda.md`](../datasets/panda.md) |
+| Nuestro conjunto de 3 modelos, 36 tiles y TTA (test propio, 3 semillas; 01/12/2026) | 0,879-0,887 | [`datasets/panda.md`](../datasets/panda.md) |
 
 Lectura propia: los valores de CV que dan los equipos (0,86-0,90, medidos contra etiquetas
-ruidosas, a menudo con duplicados repartidos entre *folds*) son lo más cercano a nuestro 0,86-0,87.
-**El hueco honesto con los mejores ronda 0,02-0,04**, no 0,08.
+ruidosas, a menudo con duplicados repartidos entre *folds*) son lo más cercano a nuestro 0,88 (conjunto de tres
+modelos con 36 tiles y TTA; era 0,86 cuando se escribió este estudio, el 29/11/2026). **El hueco
+honesto con los mejores ronda 0,01-0,03**, no 0,06-0,08; con validación externa con etiquetas de
+expertos, SICAPv2 da 0,916 al conjunto.
 
 Por centro, ningún equipo publica QWK de validación por centro. Lo que hay es el QWK global de
 validación externa en [1] (0,862 EE. UU., 0,868 Europa). Para ParaViT-Lab, el QWK por centro propio

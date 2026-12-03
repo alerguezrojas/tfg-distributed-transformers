@@ -8,7 +8,7 @@
 # batch_size es POR GPU. Con world_size=2 → batch global = 48×2 = 96,
 # igual que el single → comparación justa (mismo trabajo por epoch).
 #
-# ⚠ NO sirve para "2 procesos en 1 sola GPU": NCCL exige 1 rank = 1 GPU
+# Atención: NO sirve para "2 procesos en 1 sola GPU": NCCL exige 1 rank = 1 GPU
 #   física ("Duplicate GPU detected" si dos ranks comparten device). En Verode,
 #   con una única V100 usable, la comparación distribuida posible es el
 #   heterogéneo V100+CPU (gloo): configs/train_heterogeneous_ddp_demo.yaml.
@@ -22,8 +22,7 @@
 # (el dataset allí vive en /kaggle/input/...).
 
 data:
-  root: "/home/bejeque/alu0101317038/datasets/bigearthnet/BigEarthNet-S2"
-  metadata: "/home/bejeque/alu0101317038/datasets/bigearthnet/metadata_demo.parquet"
+  metadata: "metadata_demo.parquet"
   num_workers: 8
 
 model:

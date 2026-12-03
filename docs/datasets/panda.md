@@ -24,7 +24,7 @@ la partición es propia. El zip pesa 193 GB.
 
 ```bash
 # Token de Kaggle en ~/.kaggle/access_token
-uvx --with six kaggle competitions download -c prostate-cancer-grade-assessment -p /media/alejandro/SSD/datasets/panda
+uvx --with six kaggle competitions download -c prostate-cancer-grade-assessment -p /ruta/a/datasets/panda
 ```
 
 ## Preparación (offline)
@@ -35,7 +35,7 @@ menos blanco) y se pegan en un mosaico 4×4 de 1024 px. Si la imagen tiene menos
 completa con tiles blancos.
 
 ```bash
-uv run python scripts/prepare_panda.py --root /media/alejandro/SSD/datasets/panda --workers 8 --make-splits
+uv run python scripts/prepare_panda.py --root /ruta/a/datasets/panda --workers 8 --make-splits
 ```
 
 - Sale `<root>/mosaics_l1_16x256/<image_id>.jpg` (JPEG calidad 95 sin submuestreo de color: ocupa
@@ -92,6 +92,49 @@ desconocido da un error claro. Experimento: entrenar en un hospital y evaluar en
 `configs/train_panda_radboud.yaml` (train/val Radboud, test Karolinska) y
 `configs/train_panda_karolinska.yaml` (al revés); la caída de QWK respecto al test mixto mide la
 sensibilidad al centro.
+
+### Cabeza auxiliar de Gleason (`data.aux_gleason`)
+
+Opción desactivada por defecto, tomada de las soluciones punteras del concurso (una segunda
+pérdida sobre el patrón de Gleason; `docs/research/panda_soluciones_y_datasets.md`). `train.csv`
+trae `gleason_score` (`3+4`, `4+3`, `negative`…, el patrón dominante y el segundo); con
+`data.aux_gleason: true` el modelo aprende también esos dos patrones:
+
+- **Codificación** (`encode_gleason`): cada patrón es una de 4 clases, `0` sin cáncer, `1` patrón 3,
+  `2` patrón 4 y `3` patrón 5. `0+0` y `negative` (la grafía de Radboud) dan `(0, 0)`; cualquier otro
+  valor (patrones 1-2, texto raro) es un `ValueError`, no una etiqueta inventada. Los 11 valores
+  reales del fichero están cubiertos.
+- **Objetivo y modelo:** el objetivo de cada muestra pasa a `[ISUP (6) | primario (4) | secundario (4)]`
+  y la cabeza del modelo tiene 6 + 8 salidas (`spec.head_outputs`). `PandaDataset.targets` sigue
+  siendo solo el ISUP, que es lo que leen las herramientas de inspección.
+- **Pérdida:** `loss_ISUP + aux_weight · (CE primario + CE secundario)`, con `training.aux_weight`
+  (0,5 por defecto) y `loss_ISUP` la que elija `training.loss` (`ce` o `ce_emd`). Se aplica a
+  `MultiClassTask(aux_sizes=…)`, sin tocar el `Trainer`; funciona con mixup y OUSM, y el suavizado de
+  etiquetas solo afecta a la parte ISUP.
+- **Solo ISUP fuera de la pérdida:** probabilidades, objetivos duros, métricas (QWK incluido), umbral,
+  predicciones guardadas, TTA, `eval`, `predict` y la web usan solo las 6 primeras columnas
+  (`Task.main_logits` / `main_targets`).
+- **`eval` y `predict`:** un checkpoint entrenado con la opción necesita la misma `data.aux_gleason`
+  al cargarlo (si no, los pesos de la cabeza no encajan y el error lo dice).
+
+Config: `configs/train_panda_36_gleason.yaml` (la de 36 tiles con la opción activa). No disponible
+en el modo heterogéneo (rechaza cualquier tarea multiclase).
+
+**Resultado (29/11/2026): no mejora.** Tres semillas de ViT-B/16 y de SwinV2-T con 16 tiles a
+512 px en Kaggle (2 × T4, DDP, `configs/train_panda.yaml` con `data.aux_gleason: true` y el peso
+auxiliar por defecto; lote `gleason_aux_512` de `kaggle/panda_train/run.py`), comparadas con los
+mismos modelos sin la cabeza ("Confirmación con más semillas"). QWK de test, sin TTA:
+
+| Modelo | Semilla 42 | Semilla 43 | Semilla 44 | Media ± desv. | Sin cabeza (media) |
+|---|---|---|---|---|---|
+| ViT-B/16 | 0,839 | 0,809 | 0,823 | 0,824 ± 0,015 | 0,822 ± 0,003 |
+| SwinV2-T | 0,804 | 0,787 | 0,827 | 0,806 ± 0,020 | 0,820 ± 0,017 |
+
+ViT-B queda igual (+0,002) y SwinV2-T algo por debajo (−0,014), las dos diferencias dentro de la
+variación entre semillas. La señal del patrón de Gleason ya está en la etiqueta ISUP que se
+aprende; con 16 tiles el modelo no saca provecho de supervisarla por separado. No se ha probado con
+36 tiles (`train_panda_36_gleason.yaml`): con este resultado, no es prioritario. Logs:
+`logs/kaggle/panda/ddp/{vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/train_29112026_*`.
 
 ## Línea base (02/11/2026)
 
@@ -347,7 +390,7 @@ El umbral de 1,5 se fijó antes de ver ningún resultado. Hay dos sesgos conocid
   marcarse más. Por eso hay que mirar la tasa de marcadas por grado y por hospital que imprime
   `clean`.
 
-Los ficheros viven en `/media/alejandro/SSD/paravit-oof/` y la cola, en
+Los ficheros viven en `/ruta/a/paravit-oof/` y la cola, en
 `~/experimentos_paravit/cola_oof.sh`. Después se entrenan tres semillas con `train_clean.yaml` y
 se comparan con las tres semillas base sobre el mismo test.
 
@@ -837,10 +880,123 @@ SwinV2-T ganan +0,024-0,028 de QWK y Swin-T necesita además más detalle por ti
 con la TTA y un conjunto de dos arquitecturas distintas, el QWK de test queda en 0,860-0,870 con
 runs independientes, frente a 0,794 de la línea base de noviembre.
 
-Datos: predicciones en `/media/alejandro/SSD/paravit-checkpoints/verode_runs/<run>/` (copia de
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/<run>/` (copia de
 `~/paravit_runs/` de VERODE, donde quedan los checkpoints); logs en
 `logs/verode/panda/single/{swin_tiny_patch4_window7_224,vit_base_patch16_224.augreg2_in21k_ft_in1k,swinv2_tiny_window8_256}/`
 (`train_26112026_{203408,214254,222303,232857}`, `train_27112026_*` y `train_28112026_*`).
+
+### Tres semillas a 1024 px y un conjunto de tres modelos (28-29/11/2026)
+
+Cola `cluster/experiments/v100_panda36_1024.sh` en la V100 (28/11 18:38 → 29/11 10:07, sin
+fallos): semillas 43 y 44 de ViT-B con 36 tiles a 1024 px y SwinV2-T con 36 tiles a 1024 px
+(semilla 42). Todo con TTA × 8 y el mismo test.
+
+**ViT-B: 1024 px frente a 768 px** (tres semillas por grupo, TTA):
+
+| Grupo | Semillas 42 / 43 / 44 | QWK | Exact. | AUC ISUP ≥ 1 | Conjunto de las 3 semillas |
+|---|---|---|---|---|---|
+| ViT-B, 36 tiles, 1024 px | 0,864 / 0,858 / 0,848 | 0,857 ± 0,008 | 0,744 | 0,976 | 0,879 |
+| ViT-B, 36 tiles, 768 px | 0,851 / 0,855 / 0,851 | 0,852 ± 0,002 | 0,734 | 0,967 | 0,871 |
+| Diferencia [IC 95 %] | | +0,005 [−0,010; +0,020] | +0,010 [−0,004; +0,024] | **+0,008 [+0,004; +0,014]** | |
+
+- **Más detalle por tile apenas mueve el QWK de ViT-B** (+0,005, no significativo), aunque sí el
+  AUC de ISUP ≥ 1. El 0,864 de la semilla 42 era el mejor caso, no la media.
+- **SwinV2-T a 1024 px** (una semilla): 0,847 sin TTA y 0,855 con TTA, frente a 0,849 ± 0,006 a
+  768 px. Tampoco cambia mucho.
+
+**Conjunto de tres modelos.** Con la elección por grupos (`scripts/select_ensemble.py --method
+per-group`: el mejor run de cada grupo en validación, y se añaden grupos mientras sube el QWK de
+validación), sobre los 16 runs de 36 tiles (ViT-B a 768 y 1024 px, Swin-T a 768 y 1024 px, SwinV2-T
+a 768 y 1024 px), el conjunto elegido es **ViT-B a 768 px + ViT-B a 1024 px + Swin-T a 1024 px**
+(QWK de validación 0,880; la selección voraz se queda en dos modelos con 0,879). Se repite con las
+otras semillas, que no intervinieron en la elección (TTA, *bootstrap* emparejado del conjunto
+frente al par anterior de la misma semilla):
+
+| Semilla | Tres modelos | Par anterior (ViT-B 768 + Swin-T 1024) | Diferencia QWK [IC 95 %] | Exact. | AUC ISUP ≥ 1 |
+|---|---|---|---|---|---|
+| 42 (elegida) | **0,887** | 0,869 | **+0,018 [+0,001; +0,036]** | +0,011 | +0,005 |
+| 43 | **0,883** | 0,870 | +0,013 [−0,003; +0,030] | **+0,016** | +0,002 |
+| 44 | **0,879** | 0,860 | **+0,019 [+0,006; +0,031]** | **+0,019** | +0,003 |
+
+- **El tercer modelo suma de forma consistente:** +0,013 a +0,019 de QWK en las tres semillas
+  (significativo en dos), con mejor exactitud y AUC. El conjunto de tres queda en **0,879-0,887**.
+- Promediando las nueve redes (los tres grupos con sus tres semillas) se llega a **0,891**
+  (exactitud 0,785, AUC 0,984), +0,009 [−0,000; +0,020] sobre las seis del par. Es una cota de lo
+  que dan más semillas, no una elección en validación.
+- **Lo que no vale como comparación con el concurso:** el test de Kaggle tenía etiquetas de
+  consenso de expertos y el nuestro tiene las mismas etiquetas ruidosas que el entrenamiento; los
+  equipos punteros declaraban un QWK de validación cruzada de 0,86-0,90
+  ([research/panda_soluciones_y_datasets.md](../research/panda_soluciones_y_datasets.md)).
+
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/{vitb36_1024_s43,
+vitb36_1024_s44,swinv2_36_1024_s42}/`; logs en
+`logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/train_{28112026_183905,29112026_011107}.log`
+y `logs/verode/panda/single/swinv2_tiny_window8_256/train_29112026_074745.log`.
+
+### 36 tiles a resolución completa: 1536 px (29/11/2026)
+
+Cola `cluster/experiments/v100_panda36_1536.sh` en la V100 (29/11 05:00 → 22:34, sin fallos):
+mosaicos de 36 tiles a su tamaño real (1536 px, sin reducir), como las soluciones punteras del
+concurso, con ConvNeXt-T, EfficientNet-B0 y SwinV2-T (semilla 42). El lote de 16 no cabe en 32 GB:
+lote 8 con dos pasos de acumulación (mismo lote efectivo) y, en SwinV2-T, *gradient checkpointing*.
+
+| Modelo (semilla 42) | s/época | QWK val (TTA) | QWK test | QWK test (TTA) | Referencia |
+|---|---|---|---|---|---|
+| ConvNeXt-T | 605 | 0,863 | 0,851 | **0,854** | 16 tiles a 512 px: 0,796 ± 0,009 (sin TTA) |
+| EfficientNet-B0 | 375 | 0,838 | 0,817 | 0,831 | 16 tiles a 512 px: 0,781 (sin TTA, una semilla) |
+| SwinV2-T | 1.210 | 0,860 | 0,842 | 0,849 | 36 tiles: 0,849 ± 0,006 a 768 px, 0,855 a 1024 px (TTA) |
+
+- **Las CNN ganan mucho con la biopsia a resolución completa:** ConvNeXt-T pasa de 0,796 a 0,851
+  (sin TTA) y queda al nivel de los mejores transformers con 36 tiles. EfficientNet-B0, de 0,781 a
+  0,817. Son una semilla y el salto mezcla dos cambios (36 tiles en vez de 16 y 1536 px en vez de
+  512), así que no separa qué parte viene del tejido y qué parte del detalle.
+- **SwinV2-T no gana nada con 1536 px** frente a 768 o 1024 px y cuesta 1.210 s por época (con
+  *gradient checkpointing*), unas 5 h por run.
+
+**Conjunto, elegido solo con la validación** (`scripts/select_ensemble.py`, TTA, sobre los 19 runs
+de 36 tiles, los de 768, 1024 y 1536 px; *bootstrap* emparejado frente al conjunto de tres de la
+semilla 42 del apartado anterior, 0,887):
+
+| Selección | Miembros | QWK val | QWK test | Exact. | AUC ISUP ≥ 1 | QWK − 0,887 [IC 95 %] |
+|---|---|---|---|---|---|---|
+| Por grupos | ViT-B 768 + ConvNeXt-T 1536 + SwinV2-T 1536 | 0,888 | 0,878 | 0,767 | 0,985 | −0,010 [−0,025; +0,006] |
+| Voraz (hasta 6) | los mismos + ViT-B 1024 (s43), SwinV2-T 1536 dos veces | 0,893 | 0,880 | 0,774 | 0,987 | −0,008 [−0,023; +0,008] |
+
+- **No mejora al conjunto de tres de 768 y 1024 px.** La validación elige los runs nuevos (sube de
+  0,880 a 0,888-0,893), pero en test el QWK baja un poco (no significativo) y solo el AUC de
+  ISUP ≥ 1 sube (+0,003 y +0,004, significativo). Con 19 candidatos la elección empieza a ajustarse
+  a la validación: el conjunto de referencia sigue siendo el de 0,879-0,887.
+- **Conclusión:** a 1536 px las CNN se ponen al nivel de los transformers, lo que da diversidad
+  de arquitecturas, pero el resultado en test no sube y cada run cuesta 2-5 h en la V100. No
+  merece repetir semillas a esta resolución.
+- El predictor se quedaba muy corto en memoria a esta resolución (estimó 8,7 GB para ConvNeXt-T y
+  1,7 GB para EfficientNet-B0 a lote 8; la sonda en la V100 dio 22,4 y 15,9 GiB); de ahí salió el
+  modelo de memoria por bytes guardados (`docs/performance_model.md` §3.1).
+
+Datos: predicciones en `/ruta/a/paravit-checkpoints/verode_runs/{convnext36_1536_s42,
+effb0_36_1536_s42,swinv2_36_1536_s42}/`; logs en `logs/verode/panda/single/` (ConvNeXt-T
+`29112026_114300`, EfficientNet-B0 `29112026_145530`, SwinV2-T `29112026_164316`).
+
+### Runs con el monitor de arquitectura (29-30/11/2026)
+
+Para que la vista Architecture de la página Run muestre la figura formal de cada red con datos reales,
+se entrenaron en la V100 seis redes con la config base (`train_panda.yaml`, 16 tiles a 512 px,
+semilla 42, AMP) y `--monitor --trace simple --fn energy`: cada época guarda la actividad por
+bloque y etapa (norma, rango efectivo, gradientes) en `events_*.jsonl` e `inspect_*/`.
+
+| Modelo | s/época | QWK test | Misma red sin monitor (semilla 42, 16 tiles) | Sello |
+|---|---|---|---|---|
+| ViT-B | 194 | 0,826 | 0,822 ± 0,003 (tres semillas, Kaggle) | `29112026_223539` |
+| SwinV2-T | 126 | 0,824 | 0,820 ± 0,017 (tres semillas, Kaggle) | `30112026_004311` |
+| Swin-T | 111 | 0,821 | 0,830 (3060 Ti) | `30112026_000123` |
+| ConvNeXt-T | 84 | 0,790 | 0,798 (3060 Ti) | `30112026_012855` |
+| EfficientNet-B0 | 55 | 0,774 | 0,781 (3060 Ti) | `30112026_023926` |
+| ResNet-50 | 104 | 0,694 | 0,706 (3060 Ti) | `30112026_020049` |
+
+Los QWK quedan dentro de la variación entre semillas de los runs sin monitor y el orden de las
+arquitecturas se mantiene. ConvNeXt-T paró en la época 14 por *early stopping*. Los logs, métricas y
+manifiestos están en `logs/verode/panda/single/<modelo>/`. Los `events_*.jsonl` e `inspect_*/` no se
+commitean (`.gitignore`); quedan en la copia local y en `~/paravit_diag/logs/verode/` de VERODE.
 
 ### Aumento en test (TTA): giros y volteos (26/11/2026)
 

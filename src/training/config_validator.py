@@ -260,6 +260,11 @@ def _check_loss(train: dict, spec: DatasetSpec | None, errors: list) -> None:
             errors.append(f"training.ousm_k ({k}) must be smaller than "
                           f"training.batch_size ({train['batch_size']})")
 
+    if "aux_weight" in train:
+        w = train["aux_weight"]
+        if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or w < 0:
+            errors.append(f"training.aux_weight must be a finite number >= 0, got {w!r}")
+
     if "pos_weight" not in train:
         return
     pw = train["pos_weight"]
@@ -327,7 +332,7 @@ def _raise(errors: list) -> None:
 # monitor.* (docs/inspeccion.md): key → (type, minimum)
 _MONITOR_KEYS: dict[str, tuple[type, float | None]] = {
     "enabled": (bool, None), "embeddings": (bool, None), "layers": (bool, None),
-    "samples": (int, 1), "every": (int, 1), "seed": (int, 0), "thumbnail": (int, 8),
+    "architecture": (bool, None), "attention": (bool, None), "samples": (int, 1), "every": (int, 1), "seed": (int, 0), "thumbnail": (int, 8),
     "gradcam": (int, 0), "full_val_max": (int, 0), "system_interval_s": (float, 0),
 }
 

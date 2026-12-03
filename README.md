@@ -101,7 +101,7 @@ Para visualizar y comparar los entrenamientos de manera gráfica, ejecútese el 
 uv run paravit.py dashboard          # → http://localhost:8501
 ```
 
-![Panel web de ParaViT-Lab](docs/img/dashboard_overview.png)
+![Panel web de ParaViT-Lab](docs/img/web_runs.png)
 
 > Para un uso por línea de órdenes, `uv run paravit.py --help` enumera todos los subcomandos. Cada uno
 > admite la opción `--dry-run`, que muestra la orden exacta sin llegar a ejecutarla. (`uv run tfg.py`
@@ -119,12 +119,7 @@ uv run paravit.py dashboard          # → http://localhost:8501
 - Versión entregada como TFG: etiqueta [`v1.0-tfg`](https://github.com/alerguezrojas/tfg-distributed-transformers/releases/tag/v1.0-tfg);
   cambios desde entonces en el [CHANGELOG](CHANGELOG.md).
 
-## Colaborar
-
-Para incorporarse al proyecto: [primeros pasos](docs/primeros_pasos.md) (instalación, un primer
-entrenamiento pequeño y cómo comparar modelos de forma justa) y [CONTRIBUTING.md](CONTRIBUTING.md)
-(ramas, commits, pull requests y revisión). Los fallos y las propuestas se abren como *issues*; las
-vulnerabilidades, por el aviso privado de [SECURITY.md](SECURITY.md).
+Las vulnerabilidades se informan por el aviso privado de [SECURITY.md](SECURITY.md).
 
 ## Diseño
 

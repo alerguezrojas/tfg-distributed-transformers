@@ -4,12 +4,12 @@
 # Comparar su QWK de test con el del test mixto mide cuánto cae el modelo al cambiar de centro.
 # PANDA, grado ISUP de biopsias de próstata (multiclase ordinal, 6 clases) — RTX 3060 Ti local.
 # Antes hay que preparar los mosaicos y la partición (una sola vez):
-#   uv run python scripts/prepare_panda.py --root /media/alejandro/SSD/datasets/panda --workers 8 --make-splits
+#   uv run python scripts/prepare_panda.py --root /ruta/a/datasets/panda --workers 8 --make-splits
 # El mosaico es de 1024 px; el Dataset lo reescala a data.image_size.
 
 data:
   name: panda
-  root: "/media/alejandro/SSD/datasets/panda"   # train.csv, splits.csv y mosaics_l1_16x256/
+  # root: lo pone el perfil de máquina (configs/machines/); carpeta con train.csv, splits.csv y mosaics_l1_16x256/
   image_size: 512
   num_workers: 4
   providers:

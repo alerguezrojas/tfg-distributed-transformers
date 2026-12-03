@@ -32,10 +32,10 @@ def mean_std(values: Iterable[float]) -> tuple[float, float, int]:
 
 
 def fmt_mean_std(values: Iterable[float], digits: int = 4) -> str:
-    """'0.7216 ± 0.0112', just the value for a single run, '—' for none."""
+    """'0.7216 ± 0.0112', just the value for a single run, '-' for none."""
     mean, std, n = mean_std(values)
     if n == 0:
-        return "—"
+        return "-"
     return f"{mean:.{digits}f}" if n == 1 else f"{mean:.{digits}f} ± {std:.{digits}f}"
 
 

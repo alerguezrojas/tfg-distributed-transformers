@@ -541,16 +541,33 @@ def active_alerts(alerts: Iterable[dict[str, Any]], current_epoch: int | None = 
     return out
 
 
-def alert_line(ev: dict[str, Any]) -> str:
-    """One banner line: ``epoch 3 · loss_divergence · message``."""
-    parts = []
+_ACRONYMS = {"gpu": "GPU", "nan": "NaN", "cpu": "CPU", "io": "I/O"}
+
+
+def alert_title(ev: dict[str, Any]) -> str:
+    """Readable name of an alert code: ``gpu_memory_high`` -> ``GPU memory high``."""
+    words = str(ev.get("code") or "alert").split("_")
+    words = [_ACRONYMS.get(w, w) for w in words]
+    return " ".join(words)[:1].upper() + " ".join(words)[1:]
+
+
+def alert_detail(ev: dict[str, Any]) -> str:
+    """One detail line: ``Epoch 3, gpu0. message`` (each part only when present)."""
+    head = []
     ep = ev.get("epoch")
     if isinstance(ep, (int, float)) and not isinstance(ep, bool):
-        parts.append(f"epoch {int(ep)}")
-    parts.append(str(ev.get("code", "alert")) + (f" [{_group(ev)}]" if _group(ev) else ""))
-    if ev.get("message"):
-        parts.append(str(ev["message"]))
-    return " · ".join(parts)
+        head.append(f"Epoch {int(ep)}")
+    if _group(ev):
+        head.append(_group(ev))
+    msg = str(ev["message"]) if ev.get("message") else ""
+    text = ", ".join(head)
+    return f"{text}. {msg}" if text and msg else text or msg
+
+
+def alert_line(ev: dict[str, Any]) -> str:
+    """Title and detail in one line: ``Loss divergence: Epoch 3. message``."""
+    detail = alert_detail(ev)
+    return f"{alert_title(ev)}: {detail}" if detail else alert_title(ev)
 
 
 def events_have(state: Any) -> dict[str, bool]:
