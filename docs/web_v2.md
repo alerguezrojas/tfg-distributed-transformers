@@ -177,3 +177,10 @@ significa algo y estados completos (carga, vacío, error). Los valores viven en
 
 Paridad con la web actual significa que cada pregunta que responde hoy una página se contesta igual
 de bien en la nueva; no se borra `src/web/app.py` antes.
+
+## Datos mostrados: reglas que conviene recordar
+
+- **Duración:** `run_end.total_time_s` si el run tiene eventos (reloj de pared, evaluación incluida); si no, la suma de las épocas de su tabla. Es la misma regla en la tabla, la cabecera y el veredicto.
+- **Estado:** `early_stopped` solo si hizo menos épocas que las planificadas; con todas hechas es `completed` aunque la paciencia se agotara en la última.
+- **Ordenar por Best val / Test** agrupa por métrica (QWK, AUC y F1 no se comparan) y lo avisa sobre la tabla.
+- **Posición en el mapa capa x tiempo:** `(epoca - 1) + (batch - 1) / n`; una captura nunca cae en la época siguiente.

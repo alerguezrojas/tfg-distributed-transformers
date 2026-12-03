@@ -35,6 +35,9 @@ web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
 - **Rediseño visual de la web v2, terminado** (el autor dijo que la primera versión "olía a IA"):
   PR de `feature/web-v2-diseno` a `develop`, pendiente de revisión. Sistema visual documentado en
   `docs/web_v2.md`; comprobado en claro y oscuro a 1440 y 400 px.
+- **Auditoría de datos de la web v2, corregida** (`fix/web-datos`): un revisor recalculó desde
+  `logs/` lo que muestra la web; 15 hallazgos y los menores arreglados, con tests (detalle en el
+  CHANGELOG, *Corregido*).
 - Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
   trabajar entre varias personas la coordinará otro profesor.
 
