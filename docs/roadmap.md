@@ -32,6 +32,13 @@ web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
   mapas por capa y *Inside the model*: mapa capa × época, comprobación del LLRD, figura formal de
   la arquitectura, atención, histogramas y alertas; PR #332). `paravit web`, puerto 8600.
   Streamlit sigue hasta la paridad.
+- **Rediseño visual de la web v2, a medias** (el autor dijo que la primera versión "olía a IA"):
+  rama `feature/web-v2-diseno`, sin PR. Hecho: tokens claro/oscuro, IBM Plex Sans y Mono
+  auto-alojadas, barra lateral, Runs y Run rediseñadas, gráficas con paleta validada (guía de
+  visualización), rampa azul y divergente, `render_svg(palette=...)`. Falta: adaptar
+  `AlertsView.tsx` y `ArchitectureViewPanel.tsx`, pasar `?theme=` a la figura, actualizar
+  `App.test.tsx`, typecheck/lint/vitest/build, capturas en claro y oscuro a 1440 y 400 px, sección
+  "Sistema visual" en `web_v2.md`, CHANGELOG y PR.
 - Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
   trabajar entre varias personas la coordinará otro profesor.
 
