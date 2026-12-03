@@ -369,6 +369,18 @@ export interface components {
              */
             log: boolean;
             /**
+             * Omitted Layers
+             * @description Layers with no value at any epoch: not in `layers`.
+             * @default []
+             */
+            omitted_layers: string[];
+            /**
+             * Omitted Note
+             * @description Why `omitted_layers` have no value.
+             * @default
+             */
+            omitted_note: string;
+            /**
              * Unit Range
              * @description Values live in [0, 1]: use a fixed colour range.
              */

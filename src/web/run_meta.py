@@ -19,7 +19,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from src.run_manifest import loss_name, read_config_line, read_manifest, read_run_start
+from src.run_manifest import (
+    loss_name, read_config_line, read_log_markers, read_manifest, read_run_start,
+)
 
 #: Seed of the configs: runs with it do not mention it in their label.
 DEFAULT_SEED = 42
@@ -105,6 +107,7 @@ class RunMeta:
     n_train: int | None = None
     n_val: int | None = None
     command: str | None = None
+    early_stop_epoch: int | None = None   # ``[Early stopping]`` line of the log
     source: str = "path"               # manifest | events | log | path
 
     @property
@@ -223,26 +226,30 @@ def _from_run_start(d: Mapping, source: str, fallback_dataset: str) -> RunMeta:
 
 
 def _merge_log(meta: RunMeta, log_path: Path | None) -> RunMeta:
-    """Fill the gaps of ``meta`` from the log's ``Configuración:`` line."""
+    """Fill the gaps of ``meta`` from the log: the ``Configuración:`` line, then the
+    ``Iniciando entrenamiento — N epochs`` and ``[Early stopping]`` lines (the only plan that
+    the oldest BigEarthNet logs have)."""
     cfg = read_config_line(log_path) if log_path else {}
-    if not cfg:
-        return meta
+    planned, stopped = read_log_markers(log_path) if log_path else (None, None)
     updates: dict[str, Any] = {}
 
     def fill(field: str, value: Any) -> None:
         if value is not None and getattr(meta, field) in (None, ()):
             updates[field] = value
 
-    fill("seed", _num(cfg.get("seed") if cfg.get("seed") != "None" else None, int))
-    fill("loss", loss_name(cfg.get("loss")))
-    fill("ousm_k", _num(cfg.get("ousm"), int) or None)
-    fill("precision", cfg.get("precision"))
-    fill("lr", _num(cfg.get("lr")))
-    fill("epochs", _num(cfg.get("epochs"), int))
-    fill("n_train", _num(cfg.get("train"), int))
-    fill("n_val", _num(cfg.get("val"), int))
-    batch = (cfg.get("batch") or "").split("/")[0]
-    fill("batch_size", _num(batch, int))
+    if cfg:
+        fill("seed", _num(cfg.get("seed") if cfg.get("seed") != "None" else None, int))
+        fill("loss", loss_name(cfg.get("loss")))
+        fill("ousm_k", _num(cfg.get("ousm"), int) or None)
+        fill("precision", cfg.get("precision"))
+        fill("lr", _num(cfg.get("lr")))
+        fill("epochs", _num(cfg.get("epochs"), int))
+        fill("n_train", _num(cfg.get("train"), int))
+        fill("n_val", _num(cfg.get("val"), int))
+        batch = (cfg.get("batch") or "").split("/")[0]
+        fill("batch_size", _num(batch, int))
+    fill("epochs", planned)
+    fill("early_stop_epoch", stopped)
     if not updates:
         return meta
     from dataclasses import replace

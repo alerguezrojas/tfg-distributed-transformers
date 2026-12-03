@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.api.app import ROOT, create_app  # noqa: E402
 from src.api.service import LAYER_METRICS, valid_run_id  # noqa: E402
+from src.analysis import layer_study as ls  # noqa: E402
 from src.api import inside  # noqa: E402
 from src.web.events_reader import RunState  # noqa: E402
 
@@ -107,7 +108,8 @@ def test_layers_heatmaps_in_depth_order(client):
     assert set(by_key) == {m.key for m in LAYER_METRICS}
     g = by_key["grad_norm"]
     assert g["y"] == ["blocks.0", "blocks.1", "blocks.2"] and g["log"] is True
-    assert g["x"] == [0.5, 1.5, 2.5]                      # (epoch - 1) + batch 5 / 10 batches
+    # (epoch - 1) + (batch - 1) / 10 batches: a capture stays inside its own epoch
+    assert g["x"] == [0.4, 1.4, 2.4]
     assert g["z"][0][0] == pytest.approx(1e-1) and g["z"][2][2] == pytest.approx(1e-5)
     # activations keep only the architecture's nodes (no ".attn" sub-modules)
     assert by_key["act_rms"]["y"] == ["blocks.0", "blocks.1", "blocks.2"]
@@ -188,10 +190,13 @@ def test_attention_entropy_per_head(client):
 def test_histograms_by_epoch(client):
     d = client.get(f"/api/runs/{STAMP}/histograms").json()
     assert d["kinds"] == ["weights", "gradients"] and d["data"]["kind"] == "weights"
-    assert d["data"]["groups"] == BLOCKS and d["data"]["group"] == BLOCKS[len(BLOCKS) // 2]
+    shown = [b.removeprefix("backbone.") for b in BLOCKS]          # no ``backbone.`` prefix
+    assert d["data"]["groups"] == shown and d["data"]["group"] == shown[len(shown) // 2]
     assert d["data"]["epochs"] == [1, 2, 3] and d["data"]["series"][2]["edges"] == [-1.0, 0.0, 3.0]
     g = client.get(f"/api/runs/{STAMP}/histograms?kind=gradients&group={BLOCKS[1]}").json()
-    assert g["data"]["kind"] == "gradients" and g["data"]["group"] == BLOCKS[1]
+    assert g["data"]["kind"] == "gradients" and g["data"]["group"] == shown[1]
+    same = client.get(f"/api/runs/{STAMP}/histograms?group={shown[1]}").json()   # either spelling
+    assert same["data"]["group"] == shown[1]
     assert client.get(f"/api/runs/{STAMP}/histograms?group=nope").status_code == 422
     assert client.get(f"/api/runs/{STAMP}/histograms?kind=nope").status_code == 422
 
@@ -282,3 +287,60 @@ def test_histograms_default_to_a_middle_block():
     assert _default_group(groups) == "backbone.blocks.6"
     assert _default_group(["backbone.layer1.0", "backbone.layer1.1", "head.1"]) == "backbone.layer1.1"
     assert _default_group(["a", "b"]) == "a"
+
+
+# ── Auditoría de datos (fix/web-datos) ─────────────────────────────────────
+
+def test_run_page_names_the_metric_the_table_and_verdict_use(tmp_path):
+    # MedMNIST run of October: its epoch CSV has no val_auc, the table falls back to the F1.
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    folder.mkdir(parents=True)
+    (folder / f"train_{STAMP}.log").write_text("Iniciando entrenamiento — 2 epochs\n", encoding="utf-8")
+    (folder / f"epoch_metrics_{STAMP}.csv").write_text(
+        "epoch,train_loss,val_loss,train_f1,val_f1,epoch_time_s\n1,0.5,0.4,0.1,0.039,10\n"
+        "2,0.4,0.3,0.1,0.05,10\n", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "no-dist"), base_url="http://127.0.0.1")
+    d = c.get(f"/api/runs/{STAMP}").json()
+    assert d["run"]["metric_name"] == "F1" and d["metric_name"] == "F1"
+    assert d["metric_long_name"] == "F1 (macro)"
+    assert d["curves"][0]["val_metric"] == pytest.approx(0.039)
+
+
+def test_weight_norm_is_on_a_log_scale_like_in_the_study_and_streamlit(client):
+    by_key = {m["key"]: m for m in client.get(f"/api/runs/{STAMP}/layers").json()["metrics"]}
+    assert by_key["weight_norm"]["log"] is True
+    assert "weight_norm" in ls.LOG_METRICS
+
+
+def test_layer_study_leaves_out_layers_without_a_value():
+    # Blocks that change shape have no rel_update: a row of NaNs is not drawn, and it is said.
+    def act(ep):
+        mods = [{"id": f"backbone.blocks.{i}", "rel_update": 0.3 if i != 1 else None,
+                 "eff_rank_frac": 0.4} for i in range(3)]
+        return _ev("activations", epoch=ep, batch=1, modules=mods)
+    maps = {m.key: m for m in inside.epoch_maps([act(1), act(2)])}
+    m = maps["rel_update"]
+    assert m.layers == ["blocks.0", "blocks.2"] and m.omitted_layers == ["blocks.1"]
+    assert len(m.values) == 2 and len(m.change) == 2 and "shape" in m.omitted_note
+    assert maps["eff_rank_frac"].omitted_layers == []
+
+
+def test_attention_entropy_over_time_does_not_depend_on_the_nodes():
+    # A Swin's nodes are its stages, its attention is per block: the map must still appear.
+    from src.api.service import LAYER_METRICS as METRICS, _heatmap
+    state = RunState()
+    state.architecture = {"nodes": [{"id": "backbone.layers.0", "kind": "stage"}]}
+    state.activations = [
+        _ev("activations", epoch=1, batch=1, modules=[],
+            attention=[{"id": f"backbone.layers.0.blocks.{i}", "entropy": [0.3, 0.5]}
+                       for i in range(2)])]
+    hm = _heatmap(next(m for m in METRICS if m.key == "entropy"), state)
+    assert hm is not None and hm.y == ["layers.0.blocks.0", "layers.0.blocks.1"]
+
+
+def test_alert_groups_are_shown_without_the_backbone_prefix():
+    state = RunState()
+    state.alerts = [_ev("alert", level="warning", code="update_ratio_out_of_range",
+                        group="backbone.norm", epoch=1, batch=3)]
+    d = inside.alerts_view(STAMP, state, [])
+    assert d.alerts[0].group == "norm"

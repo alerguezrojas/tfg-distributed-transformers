@@ -9,8 +9,9 @@ Alert kinds (``src/training/alerts.py``) are split in two:
 
 * **serious** (``SERIOUS_KINDS``): the run is going wrong. ``nan_loss`` (training diverged),
   ``loss_divergence`` (val loss far above its best), ``overfitting`` (val loss rising while
-  train falls; informative when the selection metric still reached its best after the rise
-  began, see ``_harmless_overfit``) and ``grad_explosion`` (informative with gradient clipping). One in the last two epochs makes a running run
+  train falls) and ``grad_explosion`` (informative with gradient clipping). Overfitting and loss divergence are informative too when the
+  selection metric reached its best strictly after the rise began (``_harmless``: the kept
+  checkpoint is not affected). One in the last two epochs makes a running run
   ``RUNNING_PROBLEM``.
 * **informative** (everything else): ``update_ratio_out_of_range`` (LLRD and LR decay make the
   low groups sit at ~1e-6, and norm layers go out of range routinely), ``dataloader_bound``,
@@ -29,6 +30,8 @@ SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_e
 #: overfitting explains a diverging val loss, and gradient spikes are the least telling.
 _PRIORITY = ("nan_loss", "overfitting", "loss_divergence", "grad_explosion")
 _GRAD = "grad_explosion"
+#: Alerts that come from the validation loss rising: harmless when the selection metric still improved.
+_LOSS_KINDS = ("overfitting", "loss_divergence")
 #: An alert that is this many epochs old (or less) counts as recent.
 _RECENT_EPOCHS = 2
 _ETA_WINDOW = 3
@@ -191,33 +194,44 @@ def _rise_start(alert: dict) -> int | None:
     return max(epoch - n + 1, 1) if n >= 1 else epoch
 
 
-def _harmless_overfit(alert: dict, best_epoch: int | None) -> bool:
-    """Overfitting by the loss while the selection metric still reached its best at or after
-    the start of the rise: the kept checkpoint (chosen by that metric) is not affected. Seen in
-    the PANDA runs, where QWK keeps improving 6-9 epochs past the val-loss minimum
-    (docs/estudio_capas.md, result 5)."""
-    if str(alert.get("code")) != "overfitting" or best_epoch is None:
+def _rise_floor(alert: dict, alerts: list[dict]) -> int | None:
+    """Epoch from which the validation loss was already rising when ``alert`` fired: the start
+    of the earliest overfitting rise, or the alert's own epoch for a divergence with none."""
+    starts = [_rise_start(a) for a in alerts if str(a.get("code")) == "overfitting"]
+    starts = [x for x in starts if x is not None]
+    own = _alert_epoch(alert)
+    return min([*starts, *([own] if own is not None else [])], default=None)
+
+
+def _harmless(alert: dict, alerts: list[dict], best_epoch: int | None) -> bool:
+    """Overfitting (or the divergence it brings) while the selection metric reached its best
+    strictly after the loss began to rise: the metric kept improving through the rise, so the
+    kept checkpoint (chosen by that metric) is not affected. Seen in the PANDA runs, where QWK
+    keeps improving 6-9 epochs past the val-loss minimum (docs/estudio_capas.md, result 5).
+    A best at the very epoch the rise began improved nothing after it."""
+    if str(alert.get("code")) not in _LOSS_KINDS or best_epoch is None:
         return False
-    start = _rise_start(alert)
-    return start is not None and best_epoch >= start
+    start = _rise_start(alert) if str(alert.get("code")) == "overfitting" \
+        else _rise_floor(alert, alerts)
+    return start is not None and best_epoch > start
 
 
-def _all_harmless(alerts: list[dict], best_epoch: int | None) -> bool:
-    """Every overfitting alert came while the selection metric still improved. The monitor
-    re-arms the alert as soon as the loss stops rising for one epoch, so a run can have a
-    harmless alert and, later, a real one."""
-    return bool(alerts) and all(_harmless_overfit(a, best_epoch) for a in alerts)
+def _all_harmless(group: list[dict], alerts: list[dict], best_epoch: int | None) -> bool:
+    """Every alert of the group (one code) came while the selection metric still improved. The
+    monitor re-arms the overfitting alert as soon as the loss stops rising for one epoch, so a
+    run can have a harmless alert and, later, a real one."""
+    return bool(group) and all(_harmless(a, alerts, best_epoch) for a in group)
 
 
-def _overfitting(alerts: list[dict], best_epoch: int | None = None) -> str:
+def _overfitting(group: list[dict], alerts: list[dict], best_epoch: int | None = None) -> str:
     """'Overfitting since epoch 11 (val loss up 3 epochs while train loss falls)', or, when the
     selection metric still improved during every rise, a milder phrase that says so."""
-    if _all_harmless(alerts, best_epoch):
-        start = _rise_start(_first(alerts))
+    if _all_harmless(group, alerts, best_epoch):
+        start = _rise_start(_first(group))
         since = f" since epoch {start}" if start is not None else ""
         return (f"Val loss rising{since} while the selection metric still improves (best at "
                 f"epoch {best_epoch}); the kept checkpoint is not affected")
-    first = _first([a for a in alerts if not _harmless_overfit(a, best_epoch)])
+    first = _first([a for a in group if not _harmless(a, alerts, best_epoch)])
     n = first.get("threshold")
     n = int(n) if _num(n) else None
     start = _rise_start(first)
@@ -226,19 +240,32 @@ def _overfitting(alerts: list[dict], best_epoch: int | None = None) -> str:
     return f"Overfitting{since} (val loss {rising} while train loss falls)"
 
 
-def _describe(code: str, alerts: list[dict], grad_clip: float | None = None,
-              best_epoch: int | None = None) -> str:
+def _describe(code: str, group: list[dict], grad_clip: float | None = None,
+              best_epoch: int | None = None, alerts: list[dict] | None = None) -> str:
+    alerts = group if alerts is None else alerts
     if code == "overfitting":
-        return _overfitting(alerts, best_epoch)
-    epochs = [e for e in map(_alert_epoch, alerts) if e is not None]
+        return _overfitting(group, alerts, best_epoch)
+    epochs = [e for e in map(_alert_epoch, group) if e is not None]
+    if code == "loss_divergence" and _all_harmless(group, alerts, best_epoch):
+        at = f" at epoch {min(epochs)}" if epochs else ""
+        return (f"Validation loss rose far above its best{at}, but the selection metric still "
+                f"improved (best at epoch {best_epoch}); the kept checkpoint is not affected")
     if code == _GRAD and grad_clip:
         base = "Gradient spikes"
         where = f" from epoch {min(epochs)}" if epochs else ""
-        times = "" if len(alerts) == 1 else f", {len(alerts)} times"
+        times = "" if len(group) == 1 else f", {len(group)} times"
         return f"{base}{where}{times} (clipped to {grad_clip:g}, so harmless)"
     base = _BASE_TEXT.get(code) or code.replace("_", " ").capitalize()
-    text = f"{base} at epoch {min(epochs)}" if epochs else base
-    return text if len(alerts) == 1 else f"{text} ({len(alerts)} times)"
+    n = len(group)
+    if not epochs:
+        return base if n == 1 else f"{base} ({n} times)"
+    first, last = min(epochs), max(epochs)
+    if n == 1:
+        return f"{base} at epoch {first}"
+    if first == last:
+        return f"{base} at epoch {first} ({n} times)"
+    # A repeated alert is told by where it starts, never as if it were all at the first epoch.
+    return f"{base} from epoch {first} to {last} ({n} times)"
 
 
 def _serious(code: str, grad_clip: float | None) -> bool:
@@ -246,15 +273,17 @@ def _serious(code: str, grad_clip: float | None) -> bool:
     return code in SERIOUS_KINDS and not (code == _GRAD and grad_clip)
 
 
-def _serious_alert(alert: dict, grad_clip: float | None, best_epoch: int | None) -> bool:
+def _serious_alert(alert: dict, grad_clip: float | None, best_epoch: int | None,
+                   alerts: list[dict] | None = None) -> bool:
     return (_serious(str(alert.get("code")), grad_clip)
-            and not _harmless_overfit(alert, best_epoch))
+            and not _harmless(alert, alerts if alerts is not None else [alert], best_epoch))
 
 
-def _rank(code: str, alerts: list[dict], grad_clip: float | None,
-          best_epoch: int | None) -> tuple:
-    serious = _serious(code, grad_clip) and not (code == "overfitting"
-                                                  and _all_harmless(alerts, best_epoch))
+def _rank(code: str, group: list[dict], grad_clip: float | None, best_epoch: int | None,
+          alerts: list[dict] | None = None) -> tuple:
+    alerts = group if alerts is None else alerts
+    serious = _serious(code, grad_clip) and not (code in _LOSS_KINDS
+                                                  and _all_harmless(group, alerts, best_epoch))
     return (not serious, _PRIORITY.index(code) if code in _PRIORITY else len(_PRIORITY), code)
 
 
@@ -265,9 +294,9 @@ def _grouped(alerts: list[dict], grad_clip: float | None,
     by_code: dict[str, list[dict]] = {}
     for a in alerts:
         by_code.setdefault(str(a.get("code", "alert")), []).append(a)
-    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch))
-    return [(_describe(code, by_code[code], grad_clip, best_epoch),
-             "info" if _rank(code, by_code[code], grad_clip, best_epoch)[0] else "serious")
+    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch, alerts))
+    return [(_describe(code, by_code[code], grad_clip, best_epoch, alerts),
+             "info" if _rank(code, by_code[code], grad_clip, best_epoch, alerts)[0] else "serious")
             for code in order]
 
 
@@ -275,8 +304,8 @@ def group_alerts(alerts: list[dict], grad_clip: float | None = None,
                  best_epoch: int | None = None) -> list[str]:
     """One short phrase per alert code (repeats grouped), the most telling serious kinds first.
     With ``grad_clip`` gradient spikes are informative (the update was clipped); with
-    ``best_epoch`` (of the selection metric) overfitting is informative when that metric still
-    improved after the validation loss began to rise."""
+    ``best_epoch`` (of the selection metric) overfitting and loss divergence are informative when
+    that metric reached its best after the validation loss began to rise."""
     return [text for text, _ in _grouped(alerts, grad_clip, best_epoch)]
 
 
@@ -291,7 +320,7 @@ def problem_levels(snapshot: RunSnapshot) -> list[str]:
 def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None = None,
                     best_epoch: int | None = None) -> bool:
     for a in alerts:
-        if not _serious_alert(a, grad_clip, best_epoch):
+        if not _serious_alert(a, grad_clip, best_epoch, alerts):
             continue
         e = _alert_epoch(a)
         if e is None or e >= last_epoch - (_RECENT_EPOCHS - 1):
@@ -317,13 +346,21 @@ def _failed(snap: RunSnapshot, problems: tuple[str, ...], best: tuple[int, float
     return Verdict(State.FAILED, "error", text, problems, *(best or (None, None)))
 
 
+def stopped_early(snap: RunSnapshot) -> bool:
+    """Did early stopping cut the run short? A run that did all its planned epochs is a
+    completed run even when the patience ran out on the last one."""
+    if not snap.epochs or not (snap.early_stopped or snap.end_status == "early_stopped"):
+        return False
+    return not (snap.planned_epochs and snap.epochs[-1].epoch >= snap.planned_epochs)
+
+
 def _finished(snap: RunSnapshot, name: str, problems: tuple[str, ...],
               best: tuple[int, float] | None) -> Verdict:
     total = snap.total_time_s
     if not _num(total):
         total = sum(float(e.epoch_time_s) for e in snap.epochs if _num(e.epoch_time_s)) or None
     text = f"Finished in {_minutes(total)}" if total else "Finished"
-    if (snap.early_stopped or snap.end_status == "early_stopped") and snap.epochs:
+    if stopped_early(snap):
         text += f" (early stopped at epoch {snap.epochs[-1].epoch})"
     text += "."
     if best:

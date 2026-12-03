@@ -25,6 +25,7 @@ from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
+from src.web.run_meta import F1
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 
@@ -56,7 +57,7 @@ LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("grad_norm", "Weight-gradient norm", "layers", True, False,
                 "How hard each layer is being pushed. Very small values in the first layers "
                 "mean the gradient vanishes on its way back; a bright band means it dominates."),
-    LayerMetric("weight_norm", "Weight norm", "layers", False, False,
+    LayerMetric("weight_norm", "Weight norm", "layers", True, False,
                 "Size of each layer's weights. It should drift slowly; a layer that grows or "
                 "shrinks quickly is being rewritten by training."),
     LayerMetric("update_ratio", "Update ratio", "layers", True, False,
@@ -78,6 +79,13 @@ LAYER_METRICS: tuple[LayerMetric, ...] = (
                 "How spread each block's attention is, averaged over heads (0 to 1). Near 0 the "
                 "heads look at one token; near 1 the attention is still uniform."),
 )
+
+
+def _long_name(name: str, run: RunInfo) -> str:
+    """Axis title of the metric the summary used: the run's own metric, or the F1 it fell back to
+    when its epoch table lacks that metric's column (older runs)."""
+    main = run.main_metric
+    return main.long_name if name == main.name else F1.long_name
 
 
 def valid_run_id(run_id: str) -> bool:
@@ -201,7 +209,6 @@ class RunStore:
         s = self.summary(run)
         state = self.state(run)
         snap = snapshot(run, self._frame(run), state, s.state, time.time())
-        metric = run.main_metric
         v = s.verdict
         return schemas.RunDetail(
             run=self.row(run, s),
@@ -209,7 +216,7 @@ class RunStore:
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
                 problem_levels=list(v.levels),
                 best_epoch=v.best_epoch, best_metric=_num(v.best_metric)),
-            metric_name=metric.name, metric_long_name=metric.long_name,
+            metric_name=s.metric_name, metric_long_name=_long_name(s.metric_name, run),
             command=command_of(run),
             settings=[schemas.Setting(name=n, value=val)
                       for n, val in run_settings(run, state.run_start if state else None)],
@@ -231,7 +238,9 @@ def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:
     if m.source == "layers":
         events: list[dict] = list(state.layers)
     else:
-        nodes = [n["id"] for n in drawable_nodes(state.architecture)] if state.architecture else None
+        # Attention is measured per block, and the nodes of a Swin are its stages: no filter.
+        nodes = ([n["id"] for n in drawable_nodes(state.architecture)]
+                 if state.architecture and m.key != "entropy" else None)
         events = as_layer_events(state.activations, m.key, nodes)
     x, groups, z = layer_matrix(events, m.key, _batches_per_epoch(state), _MAX_COLUMNS)
     if not groups or not np.isfinite(z).any():

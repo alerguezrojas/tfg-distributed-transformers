@@ -10,7 +10,8 @@ from __future__ import annotations
 import time
 
 from src.web.events_reader import (
-    COMPLETED, DEFAULT_STALLED_AFTER_S, FINAL_STATES, RUNNING, STALLED, _TAIL_BYTES, parse_event,
+    COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FINAL_STATES, RUNNING, STALLED,
+    _TAIL_BYTES, parse_event,
 )
 
 
@@ -50,3 +51,18 @@ def run_state(run, now: float | None = None,
     if age <= stalled_after_s:
         return RUNNING
     return STALLED if events is not None else COMPLETED
+
+
+def settle_state(status: str, epochs_done: int, planned: int | None,
+                 early_marker: bool = False) -> str:
+    """Final state of a run once its epochs are known.
+
+    A run without events has no end marker (``run_state`` says ``completed``) and one with
+    ``run_end`` may say ``early_stopped`` although it ran every planned epoch (the patience
+    ran out on the last one). Early stopped means fewer epochs than planned (or, with no plan
+    to compare, the ``[Early stopping]`` line of the log)."""
+    if status not in (COMPLETED, EARLY_STOPPED):
+        return status
+    if planned:
+        return EARLY_STOPPED if epochs_done < planned else COMPLETED
+    return EARLY_STOPPED if early_marker or status == EARLY_STOPPED else COMPLETED

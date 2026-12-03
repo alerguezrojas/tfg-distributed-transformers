@@ -218,15 +218,25 @@ export function histogramOption(h: HistogramSet, epoch: number, t: ChartTheme): 
       axisLabel: axisLabel(t, { interval: Math.max(0, Math.ceil(xs.length / 8) - 1) }),
       ...axisLine(t),
     },
+    // Counts are often concentrated in a bin or two (a weight tensor is almost all in the middle
+    // one): a log axis keeps the tails readable. Empty bins have no bar on it.
     yAxis: {
-      type: "value",
-      name: "Count",
+      type: "log",
+      logBase: 10,
+      name: "Count (log scale)",
       ...axisName(t),
       axisLabel: axisLabel(t),
       ...axisLine(t),
       ...gridLines(t),
     },
-    series: [{ type: "bar", data: point ? point.counts : [], barCategoryGap: "5%", itemStyle: { color: t.series[0] } }],
+    series: [
+      {
+        type: "bar",
+        data: point ? point.counts.map((c) => (c > 0 ? c : null)) : [],
+        barCategoryGap: "5%",
+        itemStyle: { color: t.series[0] },
+      },
+    ],
   };
 }
 

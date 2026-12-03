@@ -150,8 +150,17 @@ export function sci(v: number): string {
   return v === 0 ? "0" : Math.abs(v) < 0.01 || Math.abs(v) >= 1000 ? v.toExponential(2) : v.toPrecision(3);
 }
 
+/** A real value as short text: two significant digits, scientific outside 0.01-1000
+ * (``1.4``, ``3.2e-5``). A log colour scale labels its ends with these, not with the decade. */
+export function fmtValue(v: number, digits = 2): string {
+  if (v === 0) return "0";
+  const abs = Math.abs(v);
+  if (abs < 0.01 || abs >= 1000) return v.toExponential(digits - 1).replace("e+", "e");
+  return Number(v.toPrecision(digits)).toString();
+}
+
 export function fmtScale(v: number, log: boolean): string {
-  return log ? `1e${Math.round(v)}` : Number(v).toPrecision(2);
+  return log ? fmtValue(10 ** v) : Number(v).toPrecision(2);
 }
 
 export interface ScaleTick {
@@ -160,26 +169,32 @@ export interface ScaleTick {
   label: string;
 }
 
-/** At most ``max`` ticks for a colour scale from ``min`` to ``max``: powers of ten on a log scale
- * (``min``/``max`` are then exponents), even steps otherwise; ``signed`` puts a sign on them. */
+/** At most ``max`` ticks for a colour scale from ``min`` to ``max``. On a log scale
+ * (``min``/``max`` are then exponents) the two ends carry the real values and the powers of ten
+ * between them are marked when they do not crowd an end; otherwise even steps. ``signed`` puts
+ * a sign on them. */
 export function scaleTicks(min: number, max: number, opts: { log?: boolean; signed?: boolean } = {}): ScaleTick[] {
   const span = max - min;
   if (!(span > 0)) return [];
   const fmt = (v: number) => {
-    if (opts.log && !opts.signed) return `1e${Math.round(v)}`;
     const text = Number(v.toPrecision(2)).toString();
     return opts.signed && v > 0 ? `+${text}` : text;
   };
   const frac = (v: number) => (v - min) / span;
   if (opts.log && !opts.signed) {
-    const lo = Math.ceil(min - 1e-9);
-    const hi = Math.floor(max + 1e-9);
-    if (hi >= lo) {
-      const step = Math.max(1, Math.ceil((hi - lo) / 4));
-      const out: ScaleTick[] = [];
-      for (let e = lo; e <= hi; e += step) out.push({ frac: frac(e), label: fmt(e) });
-      return out;
+    let lo = fmtValue(10 ** min);
+    const hi = fmtValue(10 ** max);
+    if (lo === hi) lo = fmtValue(10 ** min, 3);
+    const out: ScaleTick[] = [{ frac: 0, label: lo }];
+    const first = Math.ceil(min - 1e-9);
+    const last = Math.floor(max + 1e-9);
+    const step = Math.max(1, Math.ceil((last - first) / 3));
+    for (let e = first; e <= last; e += step) {
+      const f = frac(e);
+      if (f > 0.12 && f < 0.88) out.push({ frac: f, label: fmtValue(10 ** e, 1) });
     }
+    out.push({ frac: 1, label: fmtValue(10 ** max) === lo ? fmtValue(10 ** max, 3) : hi });
+    return out;
   }
   return [0, 0.25, 0.5, 0.75, 1].map((f) => ({ frac: f, label: fmt(min + f * span) }));
 }
@@ -271,7 +286,9 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
       formatter: (p: { data: [number, number, number, number] }) => {
         const [xi, yi, , raw] = p.data;
         const x = h.x[xi] ?? 0;
-        return `${esc(h.y[yi] ?? "")}<br/>epoch ${(x + 1).toFixed(1)}<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
+        // x is the position inside the run: epoch ``floor(x) + 1``, ``x - floor(x)`` of the way through.
+        const pct = Math.round((x - Math.floor(x)) * 100);
+        return `${esc(h.y[yi] ?? "")}<br/>epoch ${Math.floor(x) + 1} (${pct}% in)<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
       },
     },
     visualMap: heatVisualMap(t, min, max),

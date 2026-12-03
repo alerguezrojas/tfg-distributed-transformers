@@ -8,6 +8,7 @@ import {
   distinct,
   filterRuns,
   NO_FILTER,
+  mixedMetrics,
   sortRuns,
   splitTitle,
   type RunFilter,
@@ -45,6 +46,8 @@ export function RunsPage() {
     () => sortRuns(filterRuns(data ?? [], filter), sort.key, sort.dir),
     [data, filter, sort],
   );
+
+  const mixed = useMemo(() => mixedMetrics(rows, sort.key), [rows, sort.key]);
 
   if (isPending) return <p className="text-ink-2">Loading runs...</p>;
   if (error) return <p>Could not load the runs: {error.message}</p>;
@@ -102,6 +105,12 @@ export function RunsPage() {
         </Select>
       </div>
 
+      {mixed.length > 0 && (
+        <p className="text-ui text-ink-2">
+          Sorted by {COLUMNS.find((c) => c.key === sort.key)?.label} within each metric ({mixed.join(", ")}): a QWK, an
+          AUC and an F1 are not comparable. Filter by dataset to rank runs of one metric.
+        </p>
+      )}
       <Panel className="max-h-[calc(100vh-13rem)] min-h-40 overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>

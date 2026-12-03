@@ -100,6 +100,9 @@ class EpochMap(BaseModel):
     epochs: list[int]
     layers: list[str] = Field(description="Layers in depth order (first layer first).")
     values: list[list[float | None]] = Field(description="Row per layer, column per epoch.")
+    omitted_layers: list[str] = Field(
+        default=[], description="Layers with no value at any epoch: not in `layers`.")
+    omitted_note: str = Field(default="", description="Why `omitted_layers` have no value.")
     change: list[list[float | None]] = Field(
         description="Same shape as `values`: log10(value / value at the first epoch) for log "
                     "metrics, difference otherwise.")

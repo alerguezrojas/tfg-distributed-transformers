@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runRow } from "../test/fixtures";
-import { distinct, filterRuns, NO_FILTER, sortRuns, splitTitle } from "./runs";
+import { distinct, filterRuns, mixedMetrics, NO_FILTER, sortRuns, splitTitle } from "./runs";
 
 const a = runRow({ id: "a", model: "resnet50", dataset: "panda", best_val: 0.8, started_at: "2026-11-01T10:00:00" });
 const b = runRow({ id: "b", model: "vit_tiny", dataset: "medmnist_breast", best_val: 0.9, started_at: "2026-11-02T10:00:00" });
@@ -28,6 +28,23 @@ describe("sortRuns", () => {
     const input = [a, b, c];
     sortRuns(input, "started_at", "desc");
     expect(input.map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("sorting by a metric column", () => {
+  const qwk = runRow({ id: "q", metric_name: "QWK", best_val: 0.82, test: 0.8 });
+  const auc = runRow({ id: "u", metric_name: "AUC", best_val: 0.97, test: 0.96 });
+  const f1 = runRow({ id: "f", metric_name: "F1", best_val: 0.55, test: null });
+  it("sorts within each metric instead of mixing QWK, AUC and F1", () => {
+    expect(sortRuns([qwk, auc, f1], "best_val", "desc").map((r) => r.id)).toEqual(["u", "f", "q"]);
+    const two = runRow({ id: "q2", metric_name: "QWK", best_val: 0.9 });
+    expect(sortRuns([qwk, auc, two], "best_val", "desc").map((r) => r.id)).toEqual(["u", "q2", "q"]);
+  });
+  it("names the metrics that would be mixed, only for the metric columns", () => {
+    expect(mixedMetrics([qwk, auc, f1], "best_val")).toEqual(["AUC", "F1", "QWK"]);
+    expect(mixedMetrics([qwk, auc, f1], "test")).toEqual(["AUC", "QWK"]);
+    expect(mixedMetrics([qwk, auc, f1], "duration_s")).toEqual([]);
+    expect(mixedMetrics([qwk], "best_val")).toEqual([]);
   });
 });
 

@@ -95,7 +95,8 @@ def _time_heatmap(state, acts: list, nodes: list, metric: str, label: str, sourc
                   log: bool) -> None:
     ids = [n["id"] for n in nodes]
     if source == "activations":
-        events = as_layer_events(acts, metric, ids)
+        # Attention is measured per block, and the nodes of a Swin are its stages: no filter.
+        events = as_layer_events(acts, metric, None if metric == "entropy" else ids)
     else:
         events = [{"epoch": e.get("epoch"), "batch": e.get("batch"),
                    "groups": [g for g in e.get("groups") or [] if g.get("name") in ids]}

@@ -58,7 +58,8 @@ def snapshot_from_state(state: RunState) -> RunSnapshot:
 
 def snapshot_from_rows(rows: list[dict], metric: MetricInfo, planned: int | None, *,
                        ended: bool = True, last_event_time: float | None = None,
-                       test_metric: float | None = None) -> RunSnapshot:
+                       test_metric: float | None = None,
+                       early_stop_epoch: int | None = None) -> RunSnapshot:
     """Snapshot of a run that has only its epoch table (older runs: CSV or parsed log).
 
     ``rows`` carry the epoch table's columns (``epoch_time_s`` of the CSV or ``epoch_time`` of
@@ -71,10 +72,12 @@ def snapshot_from_rows(rows: list[dict], metric: MetricInfo, planned: int | None
         metric=_float(r.get(metric.column)),
         epoch_time_s=_float(r.get("epoch_time_s", r.get("epoch_time"))),
     ) for i, r in enumerate(rows)]
+    # Early stopped = fewer epochs than planned; with no plan, the log's own marker decides.
+    early = ended and (len(points) < planned if planned else early_stop_epoch is not None)
     planned = planned or len(points)
     return RunSnapshot(
         epochs=points, metric_name=metric.name, planned_epochs=planned, ended=ended,
-        end_status="completed" if ended else None, early_stopped=ended and len(points) < planned,
+        end_status="completed" if ended else None, early_stopped=early,
         last_event_time=last_event_time, test_metric=test_metric)
 
 
@@ -98,7 +101,8 @@ def snapshot_from_csv(csv_path: Path | str, meta: RunMeta | None = None, *,
     with Path(csv_path).open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     return snapshot_from_rows(rows, _rows_metric(rows, meta), meta.epochs if meta else None,
-                              test_metric=test_metric)
+                              test_metric=test_metric,
+                              early_stop_epoch=meta.early_stop_epoch if meta else None)
 
 
 def snapshot_from_frame(df, meta: RunMeta | None = None, *, metric: MetricInfo | None = None,
@@ -112,4 +116,5 @@ def snapshot_from_frame(df, meta: RunMeta | None = None, *, metric: MetricInfo |
     return snapshot_from_rows(rows, _rows_metric(rows, meta, metric),
                               meta.epochs if meta else None,
                               ended=ended, last_event_time=last_event_time,
-                              test_metric=test_metric)
+                              test_metric=test_metric,
+                              early_stop_epoch=meta.early_stop_epoch if meta else None)
