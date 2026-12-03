@@ -633,6 +633,18 @@ export interface components {
             mode: string;
             /** Model */
             model: string;
+            /**
+             * Note
+             * @description What the row adds to its other columns: the first problem of the verdict (or the reason a run failed); empty if none.
+             * @default
+             */
+            note: string;
+            /**
+             * Note Level
+             * @description serious | info | '' (no note).
+             * @default
+             */
+            note_level: string;
             /** Planned Epochs */
             planned_epochs?: number | null;
             /** Precision */
@@ -702,6 +714,11 @@ export interface components {
             best_metric?: number | null;
             /** Headline */
             headline: string;
+            /**
+             * Problem Levels
+             * @default []
+             */
+            problem_levels: string[];
             /**
              * Problems
              * @default []

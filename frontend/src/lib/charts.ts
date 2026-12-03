@@ -27,7 +27,7 @@ const BLUES = ["#CCE3FD", "#9DC8F7", "#6AABF1", "#338CED", "#2370CD", "#1757AC",
 export const LIGHT: ChartTheme = {
   ink: "#15181c",
   ink2: "#59616b",
-  ink3: "#8a929b",
+  ink3: "#666e77",
   rule: "#e2e5e8",
   ruleStrong: "#c9ced4",
   surface: "#ffffff",
@@ -40,7 +40,7 @@ export const LIGHT: ChartTheme = {
 export const DARK: ChartTheme = {
   ink: "#e6e8eb",
   ink2: "#9aa3ad",
-  ink3: "#6b737c",
+  ink3: "#838b95",
   rule: "#262b31",
   ruleStrong: "#3a4048",
   surface: "#16191d",
@@ -214,13 +214,16 @@ export function heatFrame(t: ChartTheme, opts: { left: number; xName: string; xL
   };
 }
 
-export function heatSeries(t: ChartTheme, cells: unknown[]) {
+/** Above this many columns the cells touch: a 1 px gap per cell would read as bars. */
+export const DENSE_COLUMNS = 60;
+
+export function heatSeries(t: ChartTheme, cells: unknown[], columns = 0) {
   return [
     {
       type: "heatmap" as const,
       data: cells,
       progressive: 0,
-      itemStyle: { borderColor: t.surface, borderWidth: 1 },
+      itemStyle: { borderColor: t.surface, borderWidth: columns > DENSE_COLUMNS ? 0 : 1 },
       emphasis: { itemStyle: { borderColor: t.ink, borderWidth: 1 } },
     },
   ];
@@ -272,7 +275,7 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
       },
     },
     visualMap: heatVisualMap(t, min, max),
-    series: heatSeries(t, cells),
+    series: heatSeries(t, cells, h.x.length),
   };
 }
 
@@ -371,7 +374,7 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, best: number
               symbol: "none",
               animation: false,
               lineStyle: { color: t.ruleStrong, width: 1, type: "solid" as const },
-              label: { formatter: "best", color: t.ink2, fontFamily: SANS, fontSize: 11, position: "insideEndTop" as const },
+              label: { formatter: "best", color: t.ink2, fontFamily: SANS, fontSize: 11, position: "end" as const, rotate: 0, distance: 4 },
               data: [{ xAxis: best }],
             }
           : undefined,

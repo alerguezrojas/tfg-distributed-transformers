@@ -179,12 +179,17 @@ class RunStore:
 
     def row(self, run: RunInfo, s: RunSummary | None = None) -> schemas.RunRow:
         s = s or self.summary(run)
+        v = s.verdict
+        note, level = (v.problems[0], v.levels[0] if v.levels else "info") if v.problems else ("", "")
+        if not note and s.state == "failed":
+            note, level = v.headline, "serious"
         return schemas.RunRow(
             id=run.timestamp, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
             state_label=STATE_LABELS.get(s.state, STATE_LABELS["unknown"]),
-            tone=s.verdict.tone, verdict=s.verdict.headline, metric_name=s.metric_name,
+            tone=v.tone, verdict=v.headline, note=note, note_level=level,
+            metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
             energy_kwh=_num(s.energy_kwh), epochs_done=s.epochs_done,
             planned_epochs=s.planned_epochs)
@@ -202,6 +207,7 @@ class RunStore:
             run=self.row(run, s),
             verdict=schemas.VerdictOut(
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
+                problem_levels=list(v.levels),
                 best_epoch=v.best_epoch, best_metric=_num(v.best_metric)),
             metric_name=metric.name, metric_long_name=metric.long_name,
             command=command_of(run),

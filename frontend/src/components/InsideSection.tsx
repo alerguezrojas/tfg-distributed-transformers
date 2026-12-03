@@ -7,12 +7,14 @@ import { ArchitecturePanel } from "./inside/ArchitectureViewPanel";
 import { AttentionPanel } from "./inside/AttentionView";
 import { EpochMapView } from "./inside/EpochMapView";
 import { HistogramsPanel } from "./inside/HistogramsView";
+import { LayerTimeView } from "./inside/LayerTimeView";
 import { LlrdView } from "./inside/LlrdView";
 import { Notice, queryStatus } from "./inside/common";
 import { LevelList, Section, Tabs, type Tone } from "./ui/primitives";
 
 const MONITOR_TABS = [
   ["epoch-map", "Layer x epoch"],
+  ["layer-time", "Layer x time"],
   ["llrd", "LLRD check"],
   ["architecture", "Architecture"],
   ["attention", "Attention"],
@@ -65,6 +67,8 @@ function TabPanel(p: { tab: TabId; runId: string; sample: number | null; onSampl
     case "epoch-map":
     case "llrd":
       return <StudyPanel tab={p.tab} runId={p.runId} />;
+    case "layer-time":
+      return <LayerTimeView runId={p.runId} />;
     case "architecture":
       return <ArchitecturePanel runId={p.runId} sample={p.sample} onSample={p.onSample} />;
     case "attention":

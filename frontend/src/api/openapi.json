@@ -1116,6 +1116,18 @@
             "title": "Model",
             "type": "string"
           },
+          "note": {
+            "default": "",
+            "description": "What the row adds to its other columns: the first problem of the verdict (or the reason a run failed); empty if none.",
+            "title": "Note",
+            "type": "string"
+          },
+          "note_level": {
+            "default": "",
+            "description": "serious | info | '' (no note).",
+            "title": "Note Level",
+            "type": "string"
+          },
           "planned_epochs": {
             "anyOf": [
               {
@@ -1293,6 +1305,14 @@
           "headline": {
             "title": "Headline",
             "type": "string"
+          },
+          "problem_levels": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problem Levels",
+            "type": "array"
           },
           "problems": {
             "default": [],

@@ -4,7 +4,6 @@ import { Link, useParams } from "react-router-dom";
 import { ChartPanel } from "../components/ChartPanel";
 import { EChart } from "../components/EChart";
 import { InsideSection } from "../components/InsideSection";
-import { LayersSection } from "../components/LayersSection";
 import { EmptyState, LevelList, Panel, Section, Status, toneOf } from "../components/ui/primitives";
 import { ApiError, api, type RunDetail } from "../lib/api";
 import { curveRows, lossOption, metricOption, themeFor } from "../lib/charts";
@@ -45,7 +44,11 @@ function RunView({ detail }: { detail: RunDetail }) {
   const { name } = splitTitle(run.title);
   const strategy = detail.settings.find((s) => s.name === "Strategy")?.value ?? run.mode;
   const meta = [run.dataset, strategy, run.env, `started ${fmtDate(run.started_at)}`];
-  const problems = verdict.problems.map((text) => ({ level: verdict.tone === "error" ? ("error" as const) : ("warn" as const), text }));
+  // Serious problems get the warning icon (critical if the run failed); the rest are notes.
+  const problems = verdict.problems.map((text, i) => ({
+    level: verdict.problem_levels[i] !== "serious" ? ("info" as const) : verdict.tone === "error" ? ("error" as const) : ("warn" as const),
+    text,
+  }));
 
   return (
     <div className="flex flex-col gap-8">
@@ -98,7 +101,6 @@ function RunView({ detail }: { detail: RunDetail }) {
         </p>
       </Section>
 
-      {detail.has_layers && <LayersSection runId={run.id} />}
       <InsideSection runId={run.id} hasLayers={detail.has_layers} />
 
       <Section title="Configuration" description={`Started ${fmtDate(run.started_at)} on ${run.env}.`}>

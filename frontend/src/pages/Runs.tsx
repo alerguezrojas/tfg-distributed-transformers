@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Input, Panel, Select, Status, toneOf } from "../components/ui/primitives";
+import { Input, LevelIcon, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import {
   distinct,
@@ -25,7 +25,7 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { key: "state", label: "Status" },
+  { key: "state", label: "Status", hide: "max-sm:hidden" },
   { key: null, label: "Run" },
   { key: "dataset", label: "Dataset", hide: "max-lg:hidden" },
   { key: "env", label: "Env", hide: "max-xl:hidden" },
@@ -33,7 +33,7 @@ const COLUMNS: Column[] = [
   { key: "best_val", label: "Best val", align: "right" },
   { key: "test", label: "Test", align: "right", hide: "max-sm:hidden" },
   { key: "duration_s", label: "Duration", align: "right", hide: "max-lg:hidden" },
-  { key: null, label: "Verdict", hide: "max-xl:hidden" },
+  { key: null, label: "Notes", hide: "max-xl:hidden" },
 ];
 
 export function RunsPage() {
@@ -168,7 +168,9 @@ function RunTableRow({ run }: { run: RunRow }) {
       <td className={cn(CELL, HIDE["Status"])}>
         <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
       </td>
-      <td className={cn(CELL, "max-w-80 min-w-40 truncate")}>
+      <td className={cn(CELL, "max-w-60 min-w-40 truncate")}>
+        {/* Narrow screens: the status column is hidden and only its dot stays, before the name. */}
+        <StatusDot tone={toneOf(run.tone)} label={run.state_label} className="mr-2 sm:hidden" />
         <Link to={`/runs/${run.id}`} className="text-ink hover:text-accent hover:underline">
           {name}
         </Link>
@@ -183,8 +185,13 @@ function RunTableRow({ run }: { run: RunRow }) {
       </td>
       <td className={cn(CELL, HIDE["Test"], "text-right font-mono text-xs")}>{fmtMetric(run.test)}</td>
       <td className={cn(CELL, HIDE["Duration"], "text-right font-mono text-xs")}>{fmtDuration(run.duration_s)}</td>
-      <td className={cn(CELL, HIDE["Verdict"], "w-full max-w-0 min-w-48 truncate text-ink-2")} title={run.verdict}>
-        {run.verdict}
+      <td className={cn(CELL, HIDE["Notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
+        {run.note && (
+          <span className="flex items-center gap-2">
+            <LevelIcon level={run.note_level === "serious" ? (run.tone === "error" ? "error" : "warn") : "info"} />
+            <span className="truncate">{run.note}</span>
+          </span>
+        )}
       </td>
     </tr>
   );

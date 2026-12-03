@@ -56,6 +56,24 @@ describe("Runs page", () => {
     expect(screen.getByText(/1 of 2 runs/)).toBeInTheDocument();
   });
 
+  it("shows the first problem as a note with its level icon, and nothing when there is none", async () => {
+    mockApi({
+      "/api/runs": [
+        runRow({ id: "a", title: "resnet50 (1 Dec)", note: "Validation loss diverged at epoch 4", note_level: "serious" }),
+        runRow({ id: "b", title: "vit_tiny (2 Dec)", note: "Update/weight ratio out of range", note_level: "info" }),
+        runRow({ id: "c", title: "vit_small (3 Dec)" }),
+      ],
+    });
+    renderAt("/runs");
+    const row = (await screen.findByRole("link", { name: "resnet50" })).closest("tr")!;
+    expect(within(row).getByText("Validation loss diverged at epoch 4")).toHaveAttribute("class", expect.stringContaining("truncate"));
+    expect(within(row).getByRole("img", { name: "Warning" })).toBeInTheDocument();
+    const info = screen.getByRole("link", { name: "vit_tiny" }).closest("tr")!;
+    expect(within(info).getByRole("img", { name: "Note" })).toBeInTheDocument();
+    const none = screen.getByRole("link", { name: "vit_small" }).closest("tr")!;
+    expect(within(none).queryByRole("img", { name: /Warning|Note/ })).not.toBeInTheDocument();
+  });
+
   it("sorts by a column when its header is clicked", async () => {
     mockApi({ "/api/runs": rows });
     renderAt("/runs");
@@ -74,9 +92,13 @@ describe("Run page", () => {
       "/api/runs/01122026_100000": runDetail(),
       "/api/runs/01122026_100000/layers": runLayers(),
     });
-    renderAt("/runs/01122026_100000");
+    renderAt("/runs/01122026_100000?tab=layer-time");
     expect(await screen.findByText("Finished in 2 min. Best val AUC 0.915.")).toBeInTheDocument();
     expect(screen.getByText("Overfitting since epoch 2")).toBeInTheDocument();
+    // The serious problem carries the warning icon; the informative one, the note icon.
+    const level = (text: string) => within(screen.getByText(text).closest("li")!).getByRole("img");
+    expect(level("Overfitting since epoch 2")).toHaveAttribute("aria-label", "Warning");
+    expect(level("Update/weight ratio out of range at epoch 3")).toHaveAttribute("aria-label", "Note");
     expect(screen.getByText("0.915", { selector: "dd" })).toBeInTheDocument();
 
     expect(await screen.findByRole("button", { name: "Weight-gradient norm" })).toBeInTheDocument();

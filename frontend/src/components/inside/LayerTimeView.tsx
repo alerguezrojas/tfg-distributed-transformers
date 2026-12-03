@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { api } from "../lib/api";
-import { heatHeight, heatmapOption, heatScale, themeFor } from "../lib/charts";
-import { useTheme } from "../lib/theme";
-import { EChart } from "./EChart";
-import { HowToRead, Notice } from "./inside/common";
-import { ScaleBar } from "./ScaleBar";
-import { Panel, Section, Segmented } from "./ui/primitives";
+import { api } from "../../lib/api";
+import { heatHeight, heatmapOption, heatScale, themeFor } from "../../lib/charts";
+import { useTheme } from "../../lib/theme";
+import { EChart } from "../EChart";
+import { HowToRead, Notice } from "./common";
+import { ScaleBar } from "../ScaleBar";
+import { Panel, Segmented } from "../ui/primitives";
 
-export function LayersSection({ runId }: { runId: string }) {
+/** Layer x time: each column is one monitor capture (about 700 in a long run), not an epoch. */
+export function LayerTimeView({ runId }: { runId: string }) {
   const { dark } = useTheme();
   const { data, error, isPending } = useQuery({ queryKey: ["layers", runId], queryFn: () => api.layers(runId) });
   const [selected, setSelected] = useState<string | null>(null);
@@ -19,7 +20,7 @@ export function LayersSection({ runId }: { runId: string }) {
   const scale = useMemo(() => (current ? heatScale(current, themeFor(dark)) : null), [current, dark]);
 
   let body;
-  if (isPending) body = <p className="text-ink-2">Loading layer statistics...</p>;
+  if (isPending) body = <p className="text-ink-2">Loading the layer statistics...</p>;
   else if (error) body = <Notice>Could not load the layers: {error.message}</Notice>;
   else if (!current || !option || !scale) {
     body = <Notice>This run did not record layer statistics.</Notice>;
@@ -49,9 +50,5 @@ export function LayersSection({ runId }: { runId: string }) {
     );
   }
 
-  return (
-    <Section title="Layers" description="Per-layer statistics over training, in depth order.">
-      {body}
-    </Section>
-  );
+  return body;
 }

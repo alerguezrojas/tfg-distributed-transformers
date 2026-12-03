@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { EPOCH_MAP, HEATMAP } from "../test/fixtures";
 import { epochCells, epochMapOption } from "./insideCharts";
 import { readFileSync } from "node:fs";
-import { DARK, heatData, heatmapOption, LIGHT, type ChartTheme } from "./charts";
+import { DARK, DENSE_COLUMNS, heatData, heatmapOption, heatSeries, LIGHT, lossOption, type ChartTheme } from "./charts";
+import { runDetail } from "../test/fixtures";
 
 describe("heatData", () => {
   it("plots log10 and skips missing and non-positive values on a log scale", () => {
@@ -87,5 +88,47 @@ describe("tokens of index.css and palettes of charts.ts", () => {
   it("the system-dark media block repeats the forced-dark one", () => {
     const media = block(':root:not([data-theme="light"])');
     expect(media).toEqual(block(':root[data-theme="dark"]'));
+  });
+});
+
+describe("contrast of the text tokens", () => {
+  const css = readFileSync("src/index.css", "utf8");
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const pick = (open: string, name: string) => {
+    const start = css.indexOf(open);
+    const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
+    return new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(body)![1]!;
+  };
+  it.each([
+    ["light", ":root {"],
+    ["dark", ':root[data-theme="dark"]'],
+  ])("ink-3 reaches 4.5:1 on page, surface and surface-2 (%s)", (_n, open) => {
+    for (const bg of ["page", "surface", "surface-2"]) {
+      expect(ratio(pick(open, "ink-3"), pick(open, bg))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe("charts shape", () => {
+  it("heatmaps with many columns have contiguous cells", () => {
+    const border = (cols: number) => (heatSeries(LIGHT, [], cols)[0]!.itemStyle as { borderWidth: number }).borderWidth;
+    expect(border(DENSE_COLUMNS)).toBe(1);
+    expect(border(DENSE_COLUMNS + 1)).toBe(0);
+  });
+
+  it("curves draw the best epoch as a line labelled best", () => {
+    const opt = lossOption(runDetail(), LIGHT) as { series: { markLine?: { data: { xAxis: number }[]; label: { formatter: string } } }[] };
+    expect(opt.series[0]?.markLine?.data[0]?.xAxis).toBe(3);
+    expect(opt.series[0]?.markLine?.label.formatter).toBe("best");
   });
 });

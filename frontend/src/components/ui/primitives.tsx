@@ -64,8 +64,8 @@ export function toneOf(tone: string): Tone {
   return tone in DOT ? (tone as Tone) : "neutral";
 }
 
-export function StatusDot({ tone, className }: { tone: Tone; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT[tone], className)} />;
+export function StatusDot({ tone, label, className }: { tone: Tone; label?: string; className?: string }) {
+  return <span {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} className={cn("inline-block size-2 shrink-0 rounded-full", DOT[tone], className)} />;
 }
 
 /** Dot plus label. */
@@ -86,15 +86,20 @@ const LEVEL_ICON: Record<Tone, { icon: LucideIcon; className: string; label: str
   neutral: { icon: Info, className: "text-ink-3", label: "Note" },
 };
 
+/** Level icon (critical, warning or note) with its accessible name. */
+export function LevelIcon({ level, className }: { level: Tone; className?: string }) {
+  const { icon: Icon, className: cls, label } = LEVEL_ICON[level];
+  return <Icon aria-label={label} role="img" size={16} strokeWidth={1.5} className={cn("shrink-0", cls, className)} />;
+}
+
 /** Compact list with a level icon per line; the text is in ink, never in the level's colour. */
 export function LevelList({ items, className }: { items: { level: Tone; text: ReactNode }[]; className?: string }) {
   return (
     <ul className={cn("flex flex-col gap-1.5", className)}>
       {items.map((it, i) => {
-        const { icon: Icon, className: cls, label } = LEVEL_ICON[it.level];
         return (
           <li key={i} className="flex items-start gap-2">
-            <Icon aria-label={label} role="img" size={16} strokeWidth={1.5} className={cn("mt-0.5 shrink-0", cls)} />
+            <LevelIcon level={it.level} className="mt-0.5" />
             <span>{it.text}</span>
           </li>
         );

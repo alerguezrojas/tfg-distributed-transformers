@@ -39,7 +39,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   tokens claro y oscuro, IBM Plex auto-alojada, barra lateral, tablas densas, estado con punto o
   icono, gráficas con la paleta validada (serie, rampa azul y divergente) y figura de la
   arquitectura según el tema (`?theme=`). Alertas y Arquitectura de *Inside the model* adaptadas al
-  sistema; una gráfica ya no desborda la página a 400 px. Test que compara los tokens de
+  sistema; una gráfica ya no desborda la página a 400 px. Segunda pasada: el mapa capa x tiempo
+  pasa a *Inside the model* (pestaña "Layer x time") y con muchas columnas no lleva bordes entre
+  celdas; la columna "Notes" de Runs sustituye a "Verdict" (primer problema con su icono, con
+  puntos suspensivos); la API da el nivel de cada problema (`problem_levels`, `note` y
+  `note_level`) y el icono de aviso queda para los graves; línea de la mejor época en las curvas;
+  `ink-3` con contraste 4,5:1; ECharts se carga bajo demanda (trozo de Run de 610 a 32 kB). Test que compara los tokens de
   `index.css` con las paletas de `charts.ts`.
 - Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
   sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
