@@ -6,6 +6,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- `docs/research/skills_terceros.md`: revisión de seguridad de once skills de terceros para Claude Code
+  (diseño y seguridad), con la decisión de cuáles se usan y cómo.
 - Estudio por capas de los ocho runs de PANDA con monitor (`docs/estudio_capas.md`): módulo puro
   `src/analysis/layer_study.py` (series capa × tiempo, mapas capa × época, perfiles por
   profundidad, comprobación del LLRD con el tamaño real del paso y lecturas de rango y atención) y
