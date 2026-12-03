@@ -2,7 +2,7 @@
 
 Guía para incorporarse al proyecto sin conocerlo. Siguiéndola en orden, en una o dos horas tendrán
 el entorno listo, un entrenamiento pequeño hecho y visto en la web, y sabrán dónde mirar para
-todo lo demás. Las normas de trabajo (ramas, PR, commits) están en [CONTRIBUTING.md](../CONTRIBUTING.md).
+todo lo demás. Las normas de trabajo (ramas, PR, commits) están en [AGENTS.md](../AGENTS.md).
 
 ## 1. Qué es y qué no es
 

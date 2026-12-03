@@ -1,0 +1,1802 @@
+{
+  "components": {
+    "schemas": {
+      "AlertRow": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "level": {
+            "description": "critical | warning",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO 8601, UTC.",
+            "title": "Time"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "level",
+          "code",
+          "group",
+          "message"
+        ],
+        "title": "AlertRow",
+        "type": "object"
+      },
+      "ArchMetric": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "log": {
+            "title": "Log",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Event the values come from: activations | layers.",
+            "title": "Source",
+            "type": "string"
+          },
+          "unit_range": {
+            "title": "Unit Range",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "source",
+          "log",
+          "unit_range"
+        ],
+        "title": "ArchMetric",
+        "type": "object"
+      },
+      "ArchitectureView": {
+        "description": "The formal figure of the network (SVG read off the real model), coloured by one metric of\none sample, with the table by stage and a plain reading of the sample.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-based block of the detail that was drawn.",
+            "title": "Block"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "findings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "has_spec": {
+            "default": false,
+            "title": "Has Spec",
+            "type": "boolean"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric"
+          },
+          "metrics": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArchMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "n_blocks": {
+            "default": 0,
+            "description": "Blocks the detail of the figure can show (0: none).",
+            "title": "N Blocks",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Index in `samples` that was drawn.",
+            "title": "Sample"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SamplePoint"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "svg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inline SVG; text takes the page colour.",
+            "title": "Svg"
+          },
+          "table": {
+            "default": [],
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Table",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ArchitectureView",
+        "type": "object"
+      },
+      "AttentionEntropy": {
+        "description": "Attention entropy (0-1) per block and head at one sample.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "blocks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "heads": {
+            "default": 0,
+            "title": "Heads",
+            "type": "integer"
+          },
+          "how_to_read": {
+            "default": "",
+            "title": "How To Read",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SamplePoint"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "z": {
+            "default": [],
+            "description": "Row per block, column per head.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Z",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "AttentionEntropy",
+        "type": "object"
+      },
+      "EpochCurvePoint": {
+        "properties": {
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "epoch_time_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Time S"
+          },
+          "train_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Loss"
+          },
+          "val_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val Loss"
+          },
+          "val_metric": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Main validation metric (see metric_name).",
+            "title": "Val Metric"
+          }
+        },
+        "required": [
+          "epoch"
+        ],
+        "title": "EpochCurvePoint",
+        "type": "object"
+      },
+      "EpochMap": {
+        "description": "One statistic as a layer x epoch matrix (median of the captures of each epoch).",
+        "properties": {
+          "change": {
+            "description": "Same shape as `values`: log10(value / value at the first epoch) for log metrics, difference otherwise.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Change",
+            "type": "array"
+          },
+          "change_label": {
+            "description": "What `change` holds, e.g. 'log10 ratio vs epoch 1'.",
+            "title": "Change Label",
+            "type": "string"
+          },
+          "epochs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "how_to_read": {
+            "title": "How To Read",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "layers": {
+            "description": "Layers in depth order (first layer first).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "log": {
+            "description": "Log metric: the change is a log10 ratio, the colours are log10.",
+            "title": "Log",
+            "type": "boolean"
+          },
+          "omitted_layers": {
+            "default": [],
+            "description": "Layers with no value at any epoch: not in `layers`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Omitted Layers",
+            "type": "array"
+          },
+          "omitted_note": {
+            "default": "",
+            "description": "Why `omitted_layers` have no value.",
+            "title": "Omitted Note",
+            "type": "string"
+          },
+          "unit_range": {
+            "description": "Values live in [0, 1]: use a fixed colour range.",
+            "title": "Unit Range",
+            "type": "boolean"
+          },
+          "values": {
+            "description": "Row per layer, column per epoch.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "log",
+          "unit_range",
+          "how_to_read",
+          "change_label",
+          "epochs",
+          "layers",
+          "values",
+          "change"
+        ],
+        "title": "EpochMap",
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "level": {
+            "description": "ok | info | warn",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistogramEpoch": {
+        "properties": {
+          "counts": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "edges",
+          "counts"
+        ],
+        "title": "HistogramEpoch",
+        "type": "object"
+      },
+      "HistogramSet": {
+        "properties": {
+          "epochs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "kind": {
+            "description": "weights | gradients",
+            "title": "Kind",
+            "type": "string"
+          },
+          "ridge_epochs": {
+            "description": "Epochs to stack in the by-epoch view (thinned).",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ridge Epochs",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramEpoch"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "groups",
+          "group",
+          "epochs",
+          "ridge_epochs",
+          "series"
+        ],
+        "title": "HistogramSet",
+        "type": "object"
+      },
+      "LayerHeatmap": {
+        "description": "One metric as a layer x time matrix: ``z[i][j]`` is layer ``y[i]`` at time ``x[j]``.",
+        "properties": {
+          "how_to_read": {
+            "title": "How To Read",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "log": {
+            "description": "A log colour scale reads better (values span decades).",
+            "title": "Log",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "Event the values come from: layers | activations.",
+            "title": "Source",
+            "type": "string"
+          },
+          "unit_range": {
+            "description": "Values live in [0, 1]: use a fixed colour range.",
+            "title": "Unit Range",
+            "type": "boolean"
+          },
+          "x": {
+            "description": "Time as a fractional epoch (epoch - 1 + batch / batches).",
+            "items": {
+              "type": "number"
+            },
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "description": "Layers in depth order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Y",
+            "type": "array"
+          },
+          "z": {
+            "description": "Row per layer; null where there is no value.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Z",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "source",
+          "log",
+          "unit_range",
+          "how_to_read",
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "LayerHeatmap",
+        "type": "object"
+      },
+      "LayerStudy": {
+        "properties": {
+          "llrd": {
+            "$ref": "#/components/schemas/LlrdStudy"
+          },
+          "maps": {
+            "items": {
+              "$ref": "#/components/schemas/EpochMap"
+            },
+            "title": "Maps",
+            "type": "array"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Reading"
+            },
+            "title": "Readings",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "maps",
+          "llrd",
+          "readings"
+        ],
+        "title": "LayerStudy",
+        "type": "object"
+      },
+      "LlrdStudy": {
+        "description": "Step size per block against the layer-wise LR decay schedule.",
+        "properties": {
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "blocks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "decay": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decay"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "slope / expected (1 = follows the LR).",
+            "title": "Fraction"
+          },
+          "measured": {
+            "default": [],
+            "description": "log10 of the step size ||dw|| per block.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Measured",
+            "type": "array"
+          },
+          "r2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "R2"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it does not apply (when it does not).",
+            "title": "Reason"
+          },
+          "schedule": {
+            "default": [],
+            "description": "The LLRD line, same length as `measured`.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Schedule",
+            "type": "array"
+          },
+          "sentence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentence"
+          },
+          "slope": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope"
+          }
+        },
+        "required": [
+          "applicable"
+        ],
+        "title": "LlrdStudy",
+        "type": "object"
+      },
+      "Reading": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "level": {
+            "description": "info | warning",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "level",
+          "message"
+        ],
+        "title": "Reading",
+        "type": "object"
+      },
+      "RunAlerts": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRow"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "kept": {
+            "description": "Most recent alerts the reader keeps.",
+            "title": "Kept",
+            "type": "integer"
+          },
+          "n_critical": {
+            "title": "N Critical",
+            "type": "integer"
+          },
+          "n_warning": {
+            "title": "N Warning",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
+            "description": "The verdict's grouped phrases, one per alert code.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "summary",
+          "n_critical",
+          "n_warning",
+          "kept",
+          "alerts"
+        ],
+        "title": "RunAlerts",
+        "type": "object"
+      },
+      "RunDetail": {
+        "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/EpochCurvePoint"
+            },
+            "title": "Curves",
+            "type": "array"
+          },
+          "has_layers": {
+            "description": "The run has layer or activation events (see /layers).",
+            "title": "Has Layers",
+            "type": "boolean"
+          },
+          "metric_long_name": {
+            "title": "Metric Long Name",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunRow"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/Setting"
+            },
+            "title": "Settings",
+            "type": "array"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/VerdictOut"
+          }
+        },
+        "required": [
+          "run",
+          "verdict",
+          "metric_name",
+          "metric_long_name",
+          "settings",
+          "curves",
+          "has_layers"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunHistograms": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistogramSet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "how_to_read": {
+            "default": "",
+            "title": "How To Read",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "Kinds of histogram the run has (weights, gradients).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "kinds"
+        ],
+        "title": "RunHistograms",
+        "type": "object"
+      },
+      "RunLayers": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/LayerHeatmap"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "metrics"
+        ],
+        "title": "RunLayers",
+        "type": "object"
+      },
+      "RunRow": {
+        "description": "One row of the Runs table.",
+        "properties": {
+          "best_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Val"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "energy_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kwh"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "epochs_done": {
+            "default": 0,
+            "title": "Epochs Done",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Stable run id (the run's timestamp); safe to use in a URL.",
+            "title": "Id",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "mode": {
+            "description": "Training strategy folder: single, ddp, ...",
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "What the row adds to its other columns: the first problem of the verdict (or the reason a run failed); empty if none.",
+            "title": "Note",
+            "type": "string"
+          },
+          "note_level": {
+            "default": "",
+            "description": "serious | info | '' (no note).",
+            "title": "Note Level",
+            "type": "string"
+          },
+          "planned_epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Epochs"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "Start time, ISO 8601 (local time, no zone).",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "description": "running | completed | early_stopped | failed | interrupted | stalled | waiting | unknown",
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "title": {
+            "description": "What was trained, e.g. 'vit_base, AMP (29 Nov 22:35)'.",
+            "title": "Title",
+            "type": "string"
+          },
+          "tone": {
+            "description": "Verdict tone: ok | info | warn | error.",
+            "title": "Tone",
+            "type": "string"
+          },
+          "verdict": {
+            "description": "One-sentence verdict.",
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "started_at",
+          "dataset",
+          "env",
+          "mode",
+          "model",
+          "precision",
+          "state",
+          "state_label",
+          "tone",
+          "verdict",
+          "metric_name"
+        ],
+        "title": "RunRow",
+        "type": "object"
+      },
+      "SamplePoint": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "batch"
+        ],
+        "title": "SamplePoint",
+        "type": "object"
+      },
+      "Setting": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "Setting",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerdictOut": {
+        "properties": {
+          "best_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Epoch"
+          },
+          "best_metric": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Metric"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "problem_levels": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problem Levels",
+            "type": "array"
+          },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "tone": {
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "headline",
+          "tone"
+        ],
+        "title": "VerdictOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Read-only API over the logs/ of a ParaViT-Lab project.",
+    "title": "ParaViT-Lab API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/runs": {
+      "get": {
+        "description": "Every run found under ``logs/``, newest first, with a one-sentence verdict.",
+        "operationId": "list_runs_api_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RunRow"
+                  },
+                  "title": "Response List Runs Api Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runs table",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}": {
+      "get": {
+        "description": "Configuration, final metrics, verdict and per-epoch curves of one run.",
+        "operationId": "get_run_api_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run summary",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/alerts": {
+      "get": {
+        "description": "Chronological alerts of the run and the verdict's grouped summary of them.",
+        "operationId": "get_alerts_api_runs__run_id__alerts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunAlerts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Health alerts",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/architecture": {
+      "get": {
+        "description": "The formal figure of the network (SVG, from the spec read off the real model), coloured by\n``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.\nThe scale is a single-hue blue; ``theme=dark`` inverts it so that \"more\" is the lighter end.",
+        "operationId": "get_architecture_api_runs__run_id__architecture_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "metric",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metric"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sample"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Block"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme",
+            "required": false,
+            "schema": {
+              "default": "light",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "title": "Theme",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchitectureView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Architecture figure coloured by a metric",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/attention": {
+      "get": {
+        "description": "Blocks x heads entropy at capture ``sample`` (default: the latest).",
+        "operationId": "get_attention_api_runs__run_id__attention_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sample"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttentionEntropy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attention entropy per block and head",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/histograms": {
+      "get": {
+        "description": "The histograms of one layer ``group`` at every epoch, for ``kind`` weights or gradients.",
+        "operationId": "get_histograms_api_runs__run_id__histograms_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHistograms"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Weight and gradient histograms by epoch",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/layer-study": {
+      "get": {
+        "description": "Every per-layer statistic as a layer x epoch matrix with its change against the first\nepoch, the layer-wise LR decay check (ViT only) and a few plain readings.",
+        "operationId": "get_layer_study_api_runs__run_id__layer_study_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerStudy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layer x epoch maps, LLRD check and readings",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/layers": {
+      "get": {
+        "description": "Layer x time matrices of the ``layers`` and ``activations`` events of the run.",
+        "operationId": "get_run_layers_api_runs__run_id__layers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunLayers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Layer heatmaps",
+        "tags": [
+          "runs"
+        ]
+      }
+    }
+  }
+}

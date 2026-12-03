@@ -201,3 +201,23 @@ def test_block_detail_says_which_block_its_values_are(specs):
     assert "Values of block 1 of 3" in _texts(first)
     assert first != render_svg(vit, vals)
     assert not any(t.startswith("Values of block") for t in _texts(render_svg(vit)))
+
+
+def test_palette_changes_the_scale_and_defaults_to_viridis(specs):
+    from src.web.arch_figure import PALETTES, ramp
+
+    spec = specs["vit"]
+    values = _values(spec)
+    default = render_svg(spec, values).upper()
+    assert default == render_svg(spec, values, palette="viridis").upper()
+    for name, stops in (("blue", PALETTES["blue"]), ("blue-dark", PALETTES["blue-dark"])):
+        svg = render_svg(spec, values, palette=name).upper()
+        assert stops[0] in svg and stops[-1] in svg            # the legend bar spans the ramp
+        assert "#440154" not in svg and "#FDE725" not in svg   # no viridis left
+    assert ramp(0.0, PALETTES["blue-dark"]) == "#0E3D7E" and ramp(1.0, PALETTES["blue-dark"]) == "#CCE3FD"
+    assert ramp(0.5, PALETTES["blue"]) == "#338CED"            # the middle stop of seven
+
+
+def test_inherit_theme_takes_the_page_font(specs):
+    assert "font-family:inherit" in render_svg(specs["vit"], theme="inherit")
+    assert "font-family:inherit" not in render_svg(specs["vit"])

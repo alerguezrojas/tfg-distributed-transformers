@@ -4,6 +4,85 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
+### Añadido
+
+- `docs/research/skills_terceros.md`: revisión de seguridad de once skills de terceros para Claude Code
+  (diseño y seguridad), con la decisión de cuáles se usan y cómo.
+- `docs/research/panda_soluciones_y_datasets.md`: ingredientes de las soluciones ganadoras de PANDA
+  con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable con el test
+  oculto de Kaggle, plan priorizado con costes y datasets externos de próstata (PAR, SICAPv2,
+  Arvaniti, TCGA-PRAD, AGGC) con su descarga.
+- Estudio por capas de los ocho runs de PANDA con monitor (`docs/estudio_capas.md`): módulo puro
+  `src/analysis/layer_study.py` (series capa × tiempo, mapas capa × época, perfiles por
+  profundidad, comprobación del LLRD con el tamaño real del paso y lecturas de rango y atención) y
+  `scripts/layer_study.py` (tabla `docs/research/datos/estudio_capas.csv` y cuatro figuras). El
+  paso sigue al LLRD al 92-96 % en ViT, no hubo colapso y las medidas por capa no adelantan el
+  sobreajuste respecto a las curvas.
+- **Web v2, fase 2** (*Inside the model* en la página Run, [`docs/web_v2.md`](docs/web_v2.md)):
+  mapa capa × época de cada estadística (valores o cambio frente a la época 1), comprobación del
+  LLRD (solo ViT, con la razón cuando no aplica), lecturas, figura formal de la arquitectura
+  coloreada por métrica con deslizador de captura, entropía de atención por cabeza, histogramas de
+  pesos y gradientes por época y alertas con el resumen agrupado del veredicto. Endpoints
+  `layer-study`, `architecture` (SVG de `arch_figure`), `attention`, `histograms` y `alerts`;
+  `layer_study.llrd_profile`; la pestaña se enlaza con `?tab=` y el tema con `?theme=`. Cierra el
+  mapa capa × época de `docs/estudio_capas.md`.
+- Inventario de las opciones de inspección por capa con su sobrecoste medido en la 3060 Ti
+  (`docs/inspeccion.md`, datos en `docs/research/datos/sobrecoste_inspeccion.csv`): `--trace deep`
+  triplica el tiempo de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
+- **Web v2, fase 1** ([`docs/web_v2.md`](docs/web_v2.md)): API FastAPI en `src/api/` (solo lectura
+  de `logs/`, sin torch, solo 127.0.0.1) con `GET /api/runs`, `/api/runs/{id}` y
+  `/api/runs/{id}/layers`, que reutiliza la lógica de `src/web/`; frontend en `frontend/` (Vite,
+  React 19, TypeScript estricto, TanStack Query, Tailwind 4, ECharts) con las páginas Runs y Run,
+  esta con mapas de calor capa × tiempo de las estadísticas de pesos y activaciones; comando
+  `paravit web`; job `frontend` en el CI. La web Streamlit se mantiene hasta la paridad.
+- `docs/research/modelos_elasticos.md`: estudio de modelos elásticos y anidados (MatFormer, Flextron,
+  AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
+  experimento mínimo publicable (reunión del 01/12/2026).
+
+### Corregido
+
+- **Auditoría de datos de la web v2** (rama `fix/web-datos`; los datos se recalcularon desde los
+  ficheros crudos de `logs/`): los BigEarthNet antiguos ya no dicen "17/17" (el plan sale de
+  `Iniciando entrenamiento — N epochs` y de `[Early stopping]`); el estado de un run sin eventos
+  es `early_stopped` si hizo menos épocas que las planificadas y `completed` si las hizo todas
+  (también con `run_end` en `early_stopped`); la página del run rotula la métrica que usan la
+  tabla y el veredicto (no un F1 como AUC); la fila *Tokens* de ViT cuenta `cls_token` y
+  `pos_embed` y la tabla cuadra con el total (los runs ya grabados muestran la diferencia); el
+  mapa capa x tiempo no llama "época 16" a la última captura de la 15; las escalas log rotulan
+  los valores reales; `weight_norm` va en log; histogramas con eje de conteos log; sin filas
+  vacías en el mapa capa x época (se avisa de cuáles); mapa de entropía capa x tiempo también en
+  Swin; ordenar por *Best val* o *Test* agrupa por métrica y lo avisa; veredicto: sin "early
+  stopped" con 15/15, sin problemas contradictorios (la divergencia de la loss es informativa si
+  la métrica de selección mejoró después), "mejora" exige un mejor estrictamente posterior al
+  inicio de la subida, rangos de épocas ("from epoch 1 to 6") y "similar size" solo hasta 10x.
+  Menores: tooltip "geometric mean", "R² 0.997", sin "-0.00", sin prefijo `backbone.`, ridge con
+  las épocas dibujadas, lecturas que dicen de dónde sale cada número, duración documentada.
+
+### Cambiado
+
+- **Rediseño visual de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), sección "Sistema visual"):
+  tokens claro y oscuro, IBM Plex auto-alojada, barra lateral, tablas densas, estado con punto o
+  icono, gráficas con la paleta validada (serie, rampa azul y divergente) y figura de la
+  arquitectura según el tema (`?theme=`). Alertas y Arquitectura de *Inside the model* adaptadas al
+  sistema; una gráfica ya no desborda la página a 400 px. Segunda pasada: el mapa capa x tiempo
+  pasa a *Inside the model* (pestaña "Layer x time") y con muchas columnas no lleva bordes entre
+  celdas; la columna "Notes" de Runs sustituye a "Verdict" (primer problema con su icono, con
+  puntos suspensivos); la API da el nivel de cada problema (`problem_levels`, `note` y
+  `note_level`) y el icono de aviso queda para los graves; línea de la mejor época en las curvas;
+  `ink-3` con contraste 4,5:1; ECharts se carga bajo demanda (trozo de Run de 610 a 32 kB). Test que compara los tokens de
+  `index.css` con las paletas de `charts.ts`.
+- Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
+  sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
+  profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
+- La alerta de sobreajuste ya no marca el run como problema si la métrica de selección sigue
+  mejorando después de que suba la pérdida de validación: el veredicto la cuenta como informativa
+  y el mensaje de la alerta lo dice. Sale del estudio por capas, donde en PANDA el QWK mejora
+  6-9 épocas después del mínimo de la pérdida.
+- `load_epoch_frame` pasa de `src/web/ui/helpers.py` a `src/web/log_parser.py` y
+  `run_summary.snapshot` es público, para que la API reutilice ambos sin Streamlit.
+
 ## [1.6.0] - 2026-11-30
 
 ### Añadido
@@ -1059,7 +1138,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.3.0...v1.4.0

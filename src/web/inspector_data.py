@@ -263,8 +263,8 @@ def layer_matrix(layer_events: Iterable[dict[str, Any]], metric: str,
     """Group × time matrix of one layer statistic.
 
     Returns ``(x, groups, Z)``: ``x`` = fractional epoch of each ``layers`` event
-    (``epoch - 1 + batch / n_batches``; ``n_batches`` from ``batches_per_epoch`` or, failing
-    that, the largest batch index seen in that epoch), ``groups`` in order of first appearance
+    (``epoch - 1 + (batch - 1) / n_batches``: batches count from 1, so a capture stays in its
+    epoch; ``n_batches`` from ``batches_per_epoch`` or, failing that, the largest batch index seen in that epoch), ``groups`` in order of first appearance
     and ``Z`` of shape (groups, len(x)) with NaN where a group is missing. At most ``max_cols``
     columns: longer series are thinned evenly.
     """
@@ -286,7 +286,10 @@ def layer_matrix(layer_events: Iterable[dict[str, Any]], metric: str,
     for e in events:
         ep, b = e.get("epoch"), e.get("batch")
         n = (batches_per_epoch or {}).get(ep) or seen_max.get(ep) or 1
-        xs.append((ep - 1) + min(_num(b) / n, 1.0) if isinstance(ep, int) else float("nan"))
+        # ``batch`` counts from 1: the last capture of an epoch (b = n) still lies inside it,
+        # so its position stays below ``ep`` and the label ``floor(x) + 1`` is its own epoch.
+        xs.append((ep - 1) + min(max(_num(b) - 1, 0.0) / n, 1.0) if isinstance(ep, int)
+                  else float("nan"))
         col = np.full(len(groups), np.nan)
         for g in e["groups"]:
             if g.get("name") in index:

@@ -314,3 +314,18 @@ def test_update_ratio_bounds_must_be_ordered():
     cfg["monitor"] = {"alerts": {"update_ratio_min": 0.5}}        # default max 0.1
     with pytest.raises(ConfigError, match="update_ratio_min must be <"):
         validate_config(cfg)
+
+
+def test_overfitting_says_when_the_selection_metric_still_improves():
+    train, val = [1.0, 0.9, 0.8, 0.7], [0.5, 0.6, 0.7, 0.8]
+    assert "still reached" not in A.check_overfitting(train, val, 3).message
+    assert "still reached" not in A.check_overfitting(train, val, 3, best_epochs_ago=3).message
+    assert "a new best 2 epochs ago" in A.check_overfitting(train, val, 3, 2).message
+    assert "a new best this epoch" in A.check_overfitting(train, val, 3, 0).message
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    for i, (t, v) in enumerate(zip(train, val), 1):
+        mon.on_epoch_start(i, 10)
+        mon.on_epoch_end(i, 10, {"loss": t}, {"loss": v}, 0.0, True, 1.0)   # metric keeps improving
+    (alert,) = sink.alerts()
+    assert alert["level"] == "warning" and "a new best this epoch" in alert["message"]

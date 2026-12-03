@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.analysis.verdict import (
-    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, verdict,
+    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, problem_levels, verdict,
 )
 from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
@@ -111,7 +111,7 @@ def test_alert_grouping():
     out = group_alerts(alerts)
     # Overfitting is told first: it explains the run; gradient spikes are the least telling.
     assert out[0] == "Overfitting since epoch 12 (val loss up 3 epochs while train loss falls)"
-    assert out[1] == "Gradient explosion at epoch 15 (2 times)"
+    assert out[1] == "Gradient explosion from epoch 15 to 16 (2 times)"
     assert out[2] == "Throughput drop at epoch 3"
 
 
@@ -214,7 +214,9 @@ def test_snapshot_from_state():
     assert [e.metric for e in snap.epochs] == [0.5, 0.6, 0.7]
     assert snap.planned_epochs == 4
     v = verdict(snap, NOW)
-    assert v.state is State.RUNNING_PROBLEM
+    # The overfitting alert comes while QWK (the selection metric) still improves: informative.
+    assert v.state is State.RUNNING_IMPROVING
+    assert v.problems[0].startswith("Val loss rising since epoch 1")
     assert v.best_epoch == 3
 
 
@@ -257,3 +259,113 @@ def test_snapshot_from_frame_of_a_run_still_written_and_of_an_empty_table():
     assert verdict(snap, NOW).state is State.RUNNING_IMPROVING
     empty = snapshot_from_frame(pd.DataFrame(), ended=False)
     assert empty.epochs == [] and verdict(empty, NOW).state is State.NO_DATA
+
+
+def test_overfitting_while_the_selection_metric_improves_is_informative():
+    # PANDA (docs/estudio_capas.md): val loss rises from epoch 5 while QWK keeps improving.
+    alerts = [_alert("overfitting", 7, threshold=3.0)]
+    v = verdict(_snap([0.5, 0.6, 0.7, 0.72, 0.75, 0.78, 0.8], alerts=alerts), NOW)
+    assert v.state is State.RUNNING_IMPROVING
+    assert v.problems == ("Val loss rising since epoch 5 while the selection metric still "
+                          "improves (best at epoch 7); the kept checkpoint is not affected",)
+
+
+def test_overfitting_after_the_best_epoch_is_still_a_problem():
+    alerts = [_alert("overfitting", 7, threshold=3.0)]
+    v = verdict(_snap([0.5, 0.6, 0.8, 0.7, 0.7, 0.69, 0.68], alerts=alerts), NOW)
+    assert v.state is State.RUNNING_PROBLEM
+    assert v.problems[0].startswith("Overfitting since epoch 5")
+    assert group_alerts(alerts, best_epoch=3)[0].startswith("Overfitting")
+    assert group_alerts(alerts, best_epoch=6)[0].startswith("Val loss rising")
+    # A best at the very epoch the rise began improved nothing after it.
+    assert group_alerts(alerts, best_epoch=5)[0].startswith("Overfitting")
+
+
+def test_a_later_real_overfitting_is_not_hidden_by_an_earlier_harmless_one():
+    # Best at 7: the alert at 7 (rise from 5) is harmless, the one at 12 (rise from 10) is not.
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("overfitting", 12, threshold=3.0)]
+    out = group_alerts(alerts, best_epoch=7)
+    assert out == ["Overfitting since epoch 10 (val loss up 3 epochs while train loss falls)"]
+    assert group_alerts(alerts, best_epoch=11)[0].startswith("Val loss rising since epoch 5")
+
+
+def test_rise_start_with_a_fractional_or_missing_threshold_is_the_alert_epoch():
+    alerts = [_alert("overfitting", 4, threshold=0.5)]
+    assert group_alerts(alerts)[0].startswith("Overfitting since epoch 4")
+    assert group_alerts(alerts, best_epoch=5)[0].startswith("Val loss rising since epoch 4")
+    assert not group_alerts(alerts, best_epoch=4)[0].startswith("Val loss rising")
+
+
+def test_problem_levels_tell_serious_from_informative():
+    # Overfitting after the best epoch is serious; clipped spikes and the update ratio are notes.
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("grad_explosion", 7),
+              _alert("update_ratio_out_of_range", 7, group="norm")]
+    snap = _snap([0.5, 0.6, 0.8, 0.7, 0.7, 0.69, 0.68], alerts=alerts)
+    snap.grad_clip = 1.0
+    v = verdict(snap, NOW)
+    levels = problem_levels(snap)
+    assert len(levels) == len(v.problems) == 3
+    assert levels[0] == "serious" and v.problems[0].startswith("Overfitting")
+    assert set(levels[1:]) == {"info"}
+
+
+def test_overfitting_while_the_metric_still_improves_is_informative():
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("nan_loss", 2)]
+    snap = _snap([0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9], alerts=alerts)
+    assert problem_levels(snap) == ["serious", "info"]  # NaN first; the harmless overfit last
+
+
+def test_unclipped_gradient_spikes_are_serious():
+    snap = _snap([0.5, 0.6], alerts=[_alert("grad_explosion", 2)])
+    assert problem_levels(snap) == ["serious"]
+
+
+# ── Data audit of the web v2 (fix/web-datos) ────────────────────────────────
+
+def _finished_snap(n, planned, **kw):
+    return _snap([0.5 + 0.01 * i for i in range(n)], planned=planned, ended=True,
+                 end_status="early_stopped", early_stopped=True, **kw)
+
+
+def test_early_stop_on_the_last_planned_epoch_is_a_completed_run():
+    v = verdict(_finished_snap(15, 15), NOW)
+    assert "early stopped" not in v.headline
+    cut = verdict(_finished_snap(12, 15), NOW)
+    assert "early stopped at epoch 12" in cut.headline
+
+
+def test_vit_b_divergence_that_the_metric_survived_is_informative():
+    # logs 29112026_223539: QWK peaks at epoch 14, val loss diverges at 10 and overfits from 9.
+    qwk = [0.70, 0.71, 0.77, 0.76, 0.79, 0.80, 0.80, 0.80, 0.806, 0.804, 0.810, 0.819, 0.819,
+           0.828, 0.816]
+    alerts = [_alert("loss_divergence", 10, value=2.03, threshold=1.97),
+              _alert("overfitting", 11, threshold=3.0)]
+    v = verdict(_snap(qwk, alerts=alerts, ended=True, end_status="completed"), NOW)
+    assert v.levels == ("info",)
+    # One sentence for the two alerts of the same rise.
+    assert v.problems == (
+        "Validation loss rose from epoch 9 and diverged at epoch 10, while the selection metric "
+        "kept improving (best at epoch 14); the kept checkpoint is not affected",)
+
+
+def test_divergence_after_the_best_epoch_is_still_serious():
+    alerts = [_alert("loss_divergence", 10)]
+    v = verdict(_snap([0.5, 0.6, 0.7, 0.8, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7], alerts=alerts), NOW)
+    assert v.levels == ("serious",)
+    assert v.problems[0] == "Validation loss diverged at epoch 10"
+
+
+def test_best_at_the_start_of_the_rise_is_not_still_improving():
+    # Kaggle ViT-S 23112026_222556: the rise starts at 7, QWK peaks at 7 and never beats it.
+    qwk = [0.59, 0.68, 0.72, 0.77, 0.75, 0.79, 0.80, 0.77, 0.77, 0.78, 0.80, 0.797]
+    v = verdict(_snap(qwk, alerts=[_alert("overfitting", 9, threshold=3.0)]), NOW)
+    assert v.levels == ("serious",)
+    assert v.problems[0].startswith("Overfitting since epoch 7")
+
+
+def test_repeated_alert_over_several_epochs_says_where_it_starts_and_ends():
+    alerts = [_alert("update_ratio_out_of_range", e) for e in (1, 1, 2, 3, 6)]
+    out = group_alerts(alerts)
+    assert out == ["Update/weight ratio out of range from epoch 1 to 6 (5 times)"]
+    same = [_alert("update_ratio_out_of_range", 1)] * 2
+    assert group_alerts(same) == ["Update/weight ratio out of range at epoch 1 (2 times)"]

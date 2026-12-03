@@ -235,7 +235,9 @@ def test_alerts_in_the_summary_and_the_full_list_in_details(web_root):
     assert not at.exception
     # the summary lists them in a sentence each, whatever the tab
     summary = " ".join(m.value for m in _open("Curves").markdown)
-    assert "Loss became NaN at epoch 3" in summary and "Overfitting since epoch" in summary
+    assert "Loss became NaN at epoch 3" in summary
+    # the fixture's AUC improves every epoch: the overfitting alert is told as harmless
+    assert "Val loss rising since epoch 2 while the selection metric still improves" in summary
 
 
 def test_alerts_view_without_alerts(web_root):

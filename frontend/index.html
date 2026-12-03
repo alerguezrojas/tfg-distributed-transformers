@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ParaViT-Lab</title>
+    <script>
+      // Apply the theme before the first paint (no flash): ?theme= wins over the saved choice;
+      // without either the CSS follows the system. Storage may be unavailable.
+      try {
+        var asked = new URLSearchParams(location.search).get("theme");
+        var t = asked === "dark" || asked === "light" ? asked : localStorage.getItem("paravit-theme");
+        if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

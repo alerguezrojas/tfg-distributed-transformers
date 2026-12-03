@@ -123,7 +123,7 @@ etiquetas (eliminar o reetiquetar muestras en las que el patólogo parece habers
 
 | Equipo (puesto privado) | Entrada | Modelo y pérdida | Ruido de etiquetas |
 |---|---|---|---|
-| PND (1.º) [4] | 64 tiles de 192 px del nivel 1 en entrenamiento; 36 tiles de 256 px en uno de los modelos en inferencia | EfficientNet-B0/B1 (`avgpool`, *mixup*) | EfficientNet-B1 en 5 pliegues; con las predicciones fuera de pliegue se eliminan muestras (umbral 16; un segundo modelo quita además el 20 % de las etiquetas de Radboud) |
+| PND (1.º) [4] | 64 tiles de 192 px del nivel 1 en entrenamiento; 36 tiles de 256 px en uno de los modelos en inferencia | EfficientNet-B0/B1 (`avgpool`, *mixup*) | EfficientNet-B1 en 5 pliegues; con las predicciones fuera de pliegue se eliminan muestras (umbral 1,6 según sus diapositivas, ver [panda_soluciones_y_datasets.md](panda_soluciones_y_datasets.md); un segundo modelo quita además el 20 % de las etiquetas de Radboud) |
 | 6.º (analokmaus) [5] | 64 tiles de 224 px | SE-ResNeXt50, regresión ordinal con pérdida CORAL | OUSM (excluye las muestras de mayor pérdida del lote); 10 semillas para marcar ruido; mejor: ratio 0,10 y OUSM (k=1) |
 | ChienYiChi (8.º) [6] | 16, 20 o 36 tiles de 256 px | EfficientNet-B0/B4, ResNeXt50 con NetVLAD; probaron clasificación, regresión y regresión ordinal | Las mejores corridas fueron de **regresión**; mejor QWK privado 0,920 (B0, 36 tiles) |
 | Iafoss (11.º) [7] | *Concatenate tile pooling*: tiles de la imagen reducida, seleccionados por cantidad de tejido | CNN sobre mosaico; preentrenamiento a baja resolución | Autodestilación progresiva de etiquetas y eliminación de ruidosas [3] |

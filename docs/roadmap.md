@@ -6,16 +6,31 @@
 
 ## Estado actual
 
-> Actualizado el 30/11/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 03/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Versión 1.6.0 (30/11/2026), en `main`.** Recoge lo hecho después de la 1.5.0 (26/11): la web
-como producto (seis páginas por pregunta, veredicto de una frase por run y lanzamiento de
-entrenamientos desde el navegador con `src/jobs/`, PR #311-#322), los resultados de PANDA en la
-V100 (36 tiles, 1024 y 1536 px, cabeza de Gleason, validación externa), el diagrama formal de
-arquitectura, la memoria del predictor con bytes guardados medidos, el ajuste de tres términos de
-la V100 y la privacidad de los logs. Detalle en `CHANGELOG.md`. El autor dio el visto bueno a la
-web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
+**Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
+- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
+  Run con *Inside the model* (mapas capa × época y capa × tiempo, comprobación del LLRD, figura
+  formal de la arquitectura, atención, histogramas y alertas), rediseño visual con sistema propio
+  (el autor dijo que la primera versión "olía a IA"; PR #337) y **auditoría de datos**: un revisor
+  recalculó desde `logs/` lo que muestra la web, 15 fallos corregidos y reverificados (PR #338).
+  Streamlit sigue hasta la paridad.
+- **Estudio por capas** ([estudio_capas.md](estudio_capas.md)): el paso real sigue al LLRD al
+  92-96 % en ViT; el ajuste fino cambia poco el interior y sobre todo arriba; sin colapso; las
+  medidas por capa no adelantan el sobreajuste. La alerta de sobreajuste es informativa si la
+  métrica de selección sigue mejorando. Inventario del modo deep: `--trace deep` triplica el
+  tiempo, `--monitor` +9 %, `--layers hooks` +8 % ([inspeccion.md](inspeccion.md)).
+- **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank;
+  [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
+  propuesto, pendiente de que el tutor lo confirme.
+- **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
+  hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
+- **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías
+  de Impeccable y Trail of Bits se usan como texto revisado. Auditoría de seguridad de la API sin
+  bloqueantes; refuerzos pendientes en la incidencia #336.
+- Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`): la forma de trabajar entre
+  varias personas la coordinarán el tutor y otros profesores.
 
 **Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
 eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
@@ -106,6 +121,14 @@ QWK de test en línea con los runs sin monitor. Logs en `logs/verode/panda/singl
 `events_*.jsonl` e `inspect_*/` (no se commitean) están en la copia local y en
 `~/paravit_diag/logs/verode/` de VERODE. Sirven para ver la figura formal en vivo en la web.
 
+**Web v2 (01/12/2026, fases 1 y 2 hechas; [`web_v2.md`](web_v2.md)).** A petición del autor, una web
+nueva (FastAPI + React) en paralelo a Streamlit, que se mantiene hasta la paridad. Fase 1 (PR de
+`feature/web-v2-fase1`): API `src/api/`, `paravit web`, páginas Runs y Run con mapas de calor por
+capa y job de CI del frontend. Fase 2 (`feature/web-v2-fase2`): *Inside the model* en la página
+Run (mapa capa × época, comprobación del LLRD, lecturas, figura de la arquitectura coloreada,
+atención por cabeza, histogramas y alertas). Siguientes fases: Compare, Launch con SSE, Predictor
+y Dataset, y retirar Streamlit.
+
 **La web como producto (30/11/2026, hecha; [`web_producto.md`](web_producto.md)).** El autor la
 veía más profesional pero difícil de interpretar ("vomita datos") y pidió lanzar entrenamientos
 desde ella sin quitar la CLI. Investigación en `research/frontend_stack.md`: se sigue en Streamlit y
@@ -130,11 +153,13 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** ajustes de la web que pida el autor tras revisarla; nueva línea de
-activaciones por capa y modo deep (Fase 4, propuesta del autor el 30/11); validación externa de las semillas 43 y 44; modelo de tres
-términos para fp32; término de I/O; paso 1 del entrenamiento elástico.
-Pendiente del autor o del tutor: si el entrenamiento elástico pasa a ser una línea de trabajo, el
-dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
+**Siguiente:** opinión del autor sobre la web v2 rediseñada; refuerzos de seguridad de la API (#336); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
+monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
+(coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
+de tres términos para fp32; término de I/O.
+Pendiente del autor o del tutor: confirmar el experimento mínimo de modelos elásticos; cómo se
+colaborará en el repositorio (lo coordina otro profesor); el dataset nuevo y las máquinas. De la auditoría de privacidad, tres decisiones del autor: sustituir la
 clave SSH sin contraseña de VERODE (acceso a toda la cuenta de GitHub) por una *deploy key* de un
 solo repo y activar `enforce_admins` en `main`; usar el correo `noreply` de GitHub en los commits;
 revocar el `GH_TOKEN` antiguo de los Secrets de Kaggle si sigue existiendo.
@@ -671,17 +696,23 @@ monitor de arquitectura con `act_rms`, `grad_rms`, `rel_update`, `eff_rank` y en
 atención por bloque, [inspeccion.md](inspeccion.md)) y convertirlo en análisis con conclusiones.
 Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/11 y los del 30/11).
 
-- [ ] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
-      (sobrecoste por época medido); dejarlo en `inspeccion.md`.
-- [ ] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
-      web (página *Run*), con su lectura.
-- [ ] Comparar arquitecturas (ViT, Swin, ConvNeXt) y resoluciones con los runs de PANDA: qué
-      bloques cambian y cuándo, y si el LLRD hace lo que se espera.
+- [x] Inventario del modo deep: qué mide cada opción, qué se solapa, qué se guarda y cuánto cuesta
+      (01/12, `inspeccion.md`: `--trace deep` triplica el tiempo, `--monitor` +9 %, `--layers
+      hooks` +8 %; su fracción de neuronas muertas no informa en ViT).
+- [x] Dinámica por capa a lo largo del entrenamiento: mapa capa × época de cada estadística en la
+      web (página *Run*), con su lectura (01/12, web v2 fase 2: valores o cambio frente a la época 1,
+      comprobación del LLRD y lecturas).
+- [x] Comparar arquitecturas (ViT, Swin, ConvNeXt) con los runs de PANDA: qué bloques cambian y
+      cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
+      paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).
+      Falta comparar resoluciones.
 - [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
       umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
 - [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
-- [ ] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
-      validación; si no, decirlo.
+- [x] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
+      validación; si no, decirlo (01/12: no en los 8 runs de PANDA; el gradiente por bloque sigue a
+      la pérdida de entrenamiento. Hallazgo lateral: la alerta de sobreajuste salta mientras el QWK
+      sigue mejorando).
 
 ### Fase 5 — Predictor v2 (caja gris)
 - [x] FLOPs y parámetros automáticos para cualquier modelo de timm (`torch.utils.flop_counter`):

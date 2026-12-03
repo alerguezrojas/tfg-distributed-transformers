@@ -15,10 +15,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.web.arch_figure import FAMILY_LABEL, render_svg
+from src.web.arch_figure import caption, render_svg
 from src.web.architecture_view import (
     NODE_METRICS, UNIT_METRICS, as_layer_events, block_count, diagnose, drawable_nodes, entropy_matrix,
-    fmt_params, generic_rows, nearest_layers, samples, short, spec_of, stage_rows, values,
+    generic_rows, nearest_layers, samples, short, spec_of, stage_rows, values,
 )
 from src.web.inspector_data import layer_matrix
 from src.web.tabs.inspector._common import InspectorCtx
@@ -58,14 +58,7 @@ def _show_architecture(spec: dict | None, arch: dict, vals: dict | None = None,
 
 
 def _caption(arch: dict, spec: dict | None) -> None:
-    total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
-    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
-    text = (f"**{arch.get('model') or 'Model'}**, {fam}, {fmt_params(total)} trainable parameters"
-            + (f", input {arch['img_size']} px" if arch.get("img_size") else ""))
-    if spec:
-        text += (". The figure follows the paper of the family and is read off the real model. "
-                 "The colour is the metric at the chosen sample.")
-    st.caption(text + ("" if spec else "."))
+    st.caption(caption(arch, spec) + ("" if spec else "."))
     if spec is None:
         st.info(NO_SPEC)
 
@@ -102,7 +95,8 @@ def _time_heatmap(state, acts: list, nodes: list, metric: str, label: str, sourc
                   log: bool) -> None:
     ids = [n["id"] for n in nodes]
     if source == "activations":
-        events = as_layer_events(acts, metric, ids)
+        # Attention is measured per block, and the nodes of a Swin are its stages: no filter.
+        events = as_layer_events(acts, metric, None if metric == "entropy" else ids)
     else:
         events = [{"epoch": e.get("epoch"), "batch": e.get("batch"),
                    "groups": [g for g in e.get("groups") or [] if g.get("name") in ids]}

@@ -49,6 +49,35 @@ jobs:
       - name: Run test suite
         run: uv run pytest -q
 
+  # Frontend de la web v2 (frontend/, docs/web_v2.md): instalación congelada, tipos, lint, tests y build.
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+          package_json_file: frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+
   # Auditoría de dependencias con vulnerabilidades conocidas (base OSV/PyPI). Bloquea el PR.
   # Sin avisos aceptados desde la 1.2.0 (setuptools 84.2.1 cierra los dos que se ignoraban).
   # Ignorar un aviso: añadir `--ignore-vuln <ID>` con su motivo en este comentario.

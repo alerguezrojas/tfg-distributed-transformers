@@ -19,7 +19,13 @@ import re
 from xml.sax.saxutils import escape
 
 from src.models.arch_format import fmt_shape
-from src.web.architecture_view import color_range, scaled
+from src.web.architecture_view import color_range, fmt_params, scaled
+
+
+def _attr(s: str) -> str:
+    """Text for an attribute value in double quotes (``escape`` leaves quotes alone)."""
+    return escape(s, {'"': "&quot;", "'": "&#39;"})
+
 
 MAX_WIDTH = 1100
 _FONT = "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
@@ -40,18 +46,39 @@ _FLOW_KIND = {"input": "input", "embed": "embed", "tokens": "embed", "stack": "b
               "stage": "block", "norm": "norm", "head": "head"}
 _VIRIDIS = ["#440154", "#482878", "#3E4989", "#31688E", "#26828E", "#1F9E89", "#35B779",
             "#6ECE58", "#B5DE2B", "#FDE725"]
+# Secuencial de un solo tono (azul claro a oscuro) de la web v2; "blue-dark" es la misma rampa
+# invertida, para que en fondo oscuro "más" sea más luminoso.
+_BLUE = ["#CCE3FD", "#9DC8F7", "#6AABF1", "#338CED", "#2370CD", "#1757AC", "#0E3D7E"]
+PALETTES = {"viridis": _VIRIDIS, "blue": _BLUE, "blue-dark": _BLUE[::-1]}
 _NO_DATA = "#8A9099"
 _FILL_OPACITY = 0.20
 
 
-def viridis(t: float) -> str:
-    """Colour of the viridis scale at ``t`` in [0, 1] (linear between ten stops)."""
-    t = min(max(t, 0.0), 1.0) * (len(_VIRIDIS) - 1)
-    i = min(int(t), len(_VIRIDIS) - 2)
-    a, b = _VIRIDIS[i], _VIRIDIS[i + 1]
+def caption(arch: dict, spec: dict | None) -> str:
+    """One line under the figure: model, family, trainable parameters and input size."""
+    total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
+    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
+    text = (f"{arch.get('model') or 'Model'}, {fam}, {fmt_params(total)} trainable parameters"
+            + (f", input {arch['img_size']} px" if arch.get("img_size") else ""))
+    if spec:
+        text += (". The figure follows the paper of the family and is read off the real model. "
+                 "The colour is the metric at the chosen sample.")
+    return text
+
+
+def ramp(t: float, stops: list[str]) -> str:
+    """Colour at ``t`` in [0, 1] of a scale given by its ``stops`` (linear between them)."""
+    t = min(max(t, 0.0), 1.0) * (len(stops) - 1)
+    i = min(int(t), len(stops) - 2)
+    a, b = stops[i], stops[i + 1]
     f = t - i
     return "#" + "".join(f"{round(int(a[k:k + 2], 16) * (1 - f) + int(b[k:k + 2], 16) * f):02X}"
                          for k in (1, 3, 5))
+
+
+def viridis(t: float) -> str:
+    """Colour of the viridis scale at ``t`` in [0, 1] (linear between ten stops)."""
+    return ramp(t, _VIRIDIS)
 
 
 def _ink_on(fill: str) -> str:
@@ -103,7 +130,8 @@ def _tick(v: float, log: bool) -> str:
 class _Painter:
     """Colour of a stage or block from the metric values of the modules it groups."""
 
-    def __init__(self, values, log, vmin, vmax):
+    def __init__(self, values, log, vmin, vmax, palette="viridis"):
+        self.stops = PALETTES[palette]
         self.values = {k: float(v) for k, v in (values or {}).items()
                        if isinstance(v, (int, float)) and math.isfinite(v)}
         self.log = log
@@ -112,6 +140,9 @@ class _Painter:
             self.lo, self.hi = float(vmin), float(vmax)
         else:
             self.lo, self.hi = color_range(self.values.values(), log)
+
+    def color(self, t: float) -> str:
+        return ramp(t, self.stops)
 
     def fill(self, ids, name: str | None = None) -> tuple[str, str, str] | None:
         """``(fill, ink, tooltip)`` for the mean value over ``ids`` (None: no value for any).
@@ -126,11 +157,12 @@ class _Painter:
         t = scaled(v, self.log, self.lo, self.hi)
         if t is None:
             return None
-        c = viridis(t)
+        c = self.color(t)
         if len(vals) == 1 and ids and len(ids) == 1:
             tip = f"{ids[0]}: {v:.4g}"
         else:
-            tip = f"{name or 'mean'} (mean of {len(vals)} modules): {v:.4g}"
+            kind = "geometric mean" if self.log else "mean"
+            tip = f"{name or kind} ({kind} of {len(vals)} modules): {v:.4g}"
         return c, _ink_on(c), tip
 
 
@@ -349,7 +381,7 @@ def _legend(f, painter, label, x, y):
         f.text(x, y, label or "Metric", 11, anchor="start", weight="600")
         for i in range(n):
             f.add(f'<rect x="{x + bw * i / n:.1f}" y="{y + 8}" width="{bw / n + 0.6:.1f}" '
-                  f'height="10" fill="{viridis(i / (n - 1))}"/>')
+                  f'height="10" fill="{painter.color(i / (n - 1))}"/>')
         f.add(f'<rect x="{x}" y="{y + 8}" width="{bw}" height="10" fill="none" '
               'stroke="currentColor" stroke-opacity="0.5" stroke-width="0.5"/>')
         f.text(x, y + 32, _tick(painter.lo, painter.log), 10, anchor="start", opacity=0.8)
@@ -635,17 +667,18 @@ _THEME_STYLE = {
 
 def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
                vmin: float | None = None, vmax: float | None = None, label: str = "",
-               theme: str = "auto", block: int | None = None) -> str:
+               theme: str = "auto", block: int | None = None, palette: str = "viridis") -> str:
     """The figure of ``spec`` as an SVG string.
 
     ``values`` is ``{module id: number}`` of one metric (live mode: stages and blocks are
-    coloured on a viridis scale, ``log`` for a log10 scale, ``vmin``/``vmax`` fix the range, and
+    coloured on a ``palette`` scale, ``log`` for a log10 scale, ``vmin``/``vmax`` fix the range, and
     ``label`` titles the legend). ``theme``: ``light``/``dark`` fix the text colour, ``auto``
     follows the viewer's colour scheme (for files) and ``inherit`` takes the colour of the page.
     ``block`` (0-based; default the last) picks the block whose values colour the operations of
-    the block detail (Norm, attention, MLP); the figure says which one it is.
+    the block detail (Norm, attention, MLP); the figure says which one it is. ``palette``
+    (``viridis`` by default, ``blue`` or ``blue-dark``) is the scale of the colours.
     """
-    painter = _Painter(values, log, vmin, vmax)
+    painter = _Painter(values, log, vmin, vmax, palette)
     f = _Svg(MAX_WIDTH)
     f.live = painter.active
     y = _header(f, spec)
@@ -665,9 +698,10 @@ def render_svg(spec: dict, values: dict | None = None, *, log: bool = False,
     if theme == "auto":
         css = ("<style>.paravit-arch{color:#1F2933}@media (prefers-color-scheme:dark)"
                "{.paravit-arch{color:#E5E7EB}}</style>")
-    root_style = f"font-family:{_FONT}" + (f";{style}" if style else "")
+    font = "inherit" if theme == "inherit" else _FONT        # "inherit": the page's own typeface
+    root_style = f"font-family:{font}" + (f";{style}" if style else "")
     head = (f'<svg xmlns="http://www.w3.org/2000/svg" class="paravit-arch" role="img" '
-            f'aria-label="{escape(str(spec.get("model") or "architecture"))}" '
+            f'aria-label="{_attr(str(spec.get("model") or "architecture"))}" '
             f'viewBox="0 0 {f.width} {height}" width="{f.width}" height="{height}" '
             f'style="{root_style}">{css}'
             '<defs><marker id="av-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '

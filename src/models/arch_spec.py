@@ -253,6 +253,10 @@ def _block_ops(blk: nn.Module, pre: bool, attn_label: str, attn_sub: str, ids_at
     return ops, skips
 
 
+#: Bare ``nn.Parameter`` s of a timm ViT that no module owns.
+_TOKEN_PARAMS = ("cls_token", "dist_token", "reg_token", "pos_embed")
+
+
 def _vit_tokens(b: nn.Module) -> tuple[list[str], str | None]:
     """Special tokens and the position encoding of a ViT, from the attributes it has."""
     special = []
@@ -311,6 +315,9 @@ def _vit(ctx: _Ctx) -> dict:
                     ctx.shape("patch_embed", "nc"), patch=patch, dim=dim, n_patches=n_patches)
     tokens = _node("tokens", "tokens", "Tokens and position", [", ".join(special) or None, pos],
                    ctx, ids=token_ids, special=special, pos=pos, prefix_tokens=prefix_tokens)
+    # Bare parameters (class token, register tokens, position embedding): no module to count.
+    tokens["params"] = sum(int(getattr(b, g).numel()) for g in _TOKEN_PARAMS
+                           if isinstance(getattr(b, g, None), torch.Tensor))
     encoder = _node("encoder", "stack", "Transformer Encoder",
                     [f"{heads} heads, MLP {hidden}", "post-norm" if postnorm else "pre-norm"],
                     ctx, b.blocks, "blocks", enc_shape, ids=block_ids, repeat=depth,
@@ -324,10 +331,12 @@ def _vit(ctx: _Ctx) -> dict:
         _row("Patch embedding", f"Conv {patch}×{patch}, stride {patch}, {dim} channels",
              patches["shape"], None, patches["params"], patches["ids"]),
         _row("Tokens", ", ".join(x for x in (", ".join(special), pos) if x) or "-",
-             tokens_shape, None, 0, tokens["ids"]),
+             tokens_shape, None, tokens["params"], tokens["ids"]),
         _row("Transformer encoder", f"{depth} × (MHA {heads} heads + MLP {hidden}, "
              f"{'post' if postnorm else 'pre'}-norm)", enc_shape, depth, encoder["params"],
              block_ids),
+        *[_row("Final norm", n["lines"][0], tokens_shape, None, n["params"], n["ids"])
+          for n in nodes if n["key"] == "norm"],
         _head_row(head),
     ]
     extra = {"patch": patch, "dim": dim, "depth": depth, "heads": heads, "mlp_hidden": hidden,

@@ -5,6 +5,10 @@
 > quitar la línea de comandos") y de la investigación
 > [`research/frontend_stack.md`](research/frontend_stack.md). Estado de cada fase en
 > [`roadmap.md`](roadmap.md).
+>
+> **Actualización (01/12/2026):** el autor pidió una web más profesional y se abre una **web v2**
+> (FastAPI + React) en paralelo, que reutiliza esta lógica: [`web_v2.md`](web_v2.md). Esta web
+> sigue en uso hasta que la nueva llegue a paridad.
 
 ## 1. Diagnóstico
 
