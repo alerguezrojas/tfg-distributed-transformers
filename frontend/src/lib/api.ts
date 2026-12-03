@@ -19,6 +19,7 @@ export interface ArchitectureParams {
   metric?: string;
   sample?: number | null;
   block?: number | null;
+  theme?: "light" | "dark";
 }
 
 export class ApiError extends Error {
@@ -59,7 +60,7 @@ export const api = {
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),
   architecture: (id: string, p: ArchitectureParams) =>
-    getJson<ArchitectureView>(runPath(id, "architecture") + query({ metric: p.metric, sample: p.sample, block: p.block })),
+    getJson<ArchitectureView>(runPath(id, "architecture") + query({ metric: p.metric, sample: p.sample, block: p.block, theme: p.theme })),
   attention: (id: string, sample: number | null) =>
     getJson<AttentionEntropy>(runPath(id, "attention") + query({ sample })),
   histograms: (id: string, kind?: string, group?: string) =>

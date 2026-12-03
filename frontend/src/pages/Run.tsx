@@ -84,7 +84,7 @@ function RunView({ detail }: { detail: RunDetail }) {
       </dl>
 
       <Section title="Training curves" description="Loss and the validation metric after each epoch.">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
           <ChartPanel title="Loss" table={curveRows(detail, "loss")}>
             <EChart option={loss} height={300} label="Training and validation loss per epoch" />
           </ChartPanel>

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../lib/api";
-import { Badge, Button, Select } from "../ui/primitives";
+import { Panel, Segmented, Select, Status, TD, TH } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
 
 const fmtNum = (v: number | null | undefined) => (v == null ? "-" : Number(v.toPrecision(4)).toString());
@@ -25,26 +25,29 @@ export function AlertsPanel({ runId }: { runId: string }) {
           <div>
             <h3 className="mb-1 text-sm font-semibold">Summary</h3>
             {d.summary.length ? (
-              <ul className="list-disc pl-5 text-sm">
+              <ul className="list-disc pl-5">
                 {d.summary.map((s) => (
                   <li key={s}>{s}</li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">The verdict has nothing to add.</p>
+              <p className="text-ui text-ink-2">The verdict has nothing to add.</p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <p className="text-sm tabular-nums">
+            <p className="tnum">
               {d.alerts.length} alerts: {d.n_critical} critical, {d.n_warning} warnings
             </p>
-            <div role="group" aria-label="Alert level" className="flex gap-2">
-              {(["all", "critical", "warning"] as const).map((l) => (
-                <Button key={l} active={level === l} onClick={() => setLevel(l)}>
-                  {l === "all" ? "All" : l[0]?.toUpperCase() + l.slice(1)}
-                </Button>
-              ))}
-            </div>
+            <Segmented
+              label="Alert level"
+              value={level}
+              onChange={setLevel}
+              options={[
+                { value: "all", label: "All" },
+                { value: "critical", label: "Critical" },
+                { value: "warning", label: "Warning" },
+              ]}
+            />
             <Select aria-label="Alert code" value={code} onChange={(e) => setCode(e.target.value)}>
               <option value="all">All codes</option>
               {codes.map((c) => (
@@ -54,12 +57,12 @@ export function AlertsPanel({ runId }: { runId: string }) {
               ))}
             </Select>
           </div>
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-card text-muted-foreground">
+          <Panel className="max-h-96 overflow-auto">
+            <table className="w-full border-separate border-spacing-0 text-ui">
+              <thead>
                 <tr>
                   {["Time (UTC)", "Level", "Code", "Group", "Epoch", "Batch", "Value", "Threshold", "Message"].map((h) => (
-                    <th key={h} className="border-b border-border px-2 py-1 font-medium whitespace-nowrap">
+                    <th key={h} scope="col" className={TH}>
                       {h}
                     </th>
                   ))}
@@ -67,24 +70,33 @@ export function AlertsPanel({ runId }: { runId: string }) {
               </thead>
               <tbody>
                 {rows.map((a, i) => (
-                  <tr key={i} className="border-b border-border last:border-0 align-top">
-                    <td className="px-2 py-1 whitespace-nowrap tabular-nums">{a.time?.replace("T", " ").replace("+00:00", "") ?? "-"}</td>
-                    <td className="px-2 py-1">
-                      <Badge tone={a.level === "critical" ? "error" : "warn"}>{a.level}</Badge>
+                  <tr key={i} className="group hover:bg-surface-2">
+                    <td className={`${TD} whitespace-nowrap`}>{a.time?.replace("T", " ").replace("+00:00", "") ?? "-"}</td>
+                    <td className={TD}>
+                      <Status tone={a.level === "critical" ? "error" : "warn"}>
+                        {a.level === "critical" ? "Critical" : "Warning"}
+                      </Status>
                     </td>
-                    <td className="px-2 py-1 whitespace-nowrap">{a.code}</td>
-                    <td className="px-2 py-1 whitespace-nowrap">{a.group || "-"}</td>
-                    <td className="px-2 py-1 tabular-nums">{a.epoch ?? "-"}</td>
-                    <td className="px-2 py-1 tabular-nums">{a.batch ?? "-"}</td>
-                    <td className="px-2 py-1 tabular-nums">{fmtNum(a.value)}</td>
-                    <td className="px-2 py-1 tabular-nums">{fmtNum(a.threshold)}</td>
-                    <td className="px-2 py-1">{a.message}</td>
+                    <td className={`${TD} whitespace-nowrap font-mono text-xs`}>{a.code}</td>
+                    <td className={`${TD} whitespace-nowrap`}>{a.group || "-"}</td>
+                    <td className={TD}>{a.epoch ?? "-"}</td>
+                    <td className={TD}>{a.batch ?? "-"}</td>
+                    <td className={TD}>{fmtNum(a.value)}</td>
+                    <td className={TD}>{fmtNum(a.threshold)}</td>
+                    <td className={`${TD} min-w-72`}>{a.message}</td>
                   </tr>
                 ))}
+                {!rows.length && (
+                  <tr>
+                    <td colSpan={9} className="px-3 py-6 text-center text-ink-2">
+                      No alert matches the filter.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
-          </div>
-          <p className="text-xs text-muted-foreground">
+          </Panel>
+          <p className="text-ui text-ink-2">
             {rows.length} of {d.alerts.length} shown, oldest first. The most recent {d.kept} alerts are kept.
           </p>
         </>

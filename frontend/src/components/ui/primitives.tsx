@@ -16,6 +16,11 @@ export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("rounded-panel border border-rule bg-surface", className)} {...p} />;
 }
 
+/** Dense table: 32 px sticky header on surface-2, 36 px rows, 1 px rules (Runs and Inside use it). */
+export const TH =
+  "sticky top-0 z-10 h-8 border-b border-rule bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
+export const TD = "border-b border-rule px-3 py-1.5 align-top group-last:border-b-0";
+
 /** A page section: 14 px semibold title, 13 px description, then its content. */
 export function Section({
   title,

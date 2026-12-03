@@ -47,19 +47,19 @@ describe("Runs page", () => {
   it("lists the runs with a link to each and filters them", async () => {
     mockApi({ "/api/runs": rows });
     renderAt("/");
-    const link = await screen.findByRole("link", { name: "resnet50 (1 Dec)" });
+    const link = await screen.findByRole("link", { name: "resnet50" });
     expect(link).toHaveAttribute("href", "/runs/a");
-    expect(screen.getByRole("link", { name: "vit_tiny (2 Dec)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "vit_tiny" })).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Filter runs"), "resnet");
-    expect(screen.queryByRole("link", { name: "vit_tiny (2 Dec)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "vit_tiny" })).not.toBeInTheDocument();
     expect(screen.getByText(/1 of 2 runs/)).toBeInTheDocument();
   });
 
   it("sorts by a column when its header is clicked", async () => {
     mockApi({ "/api/runs": rows });
     renderAt("/runs");
-    await screen.findByRole("link", { name: "resnet50 (1 Dec)" });
+    await screen.findByRole("link", { name: "resnet50" });
     await userEvent.click(screen.getByRole("button", { name: "Best val" }));
     const first = () => within(screen.getAllByRole("row")[1]!).getAllByRole("link")[0];
     expect(first()).toHaveTextContent("vit_tiny"); // descending: 0.9 first
@@ -80,7 +80,7 @@ describe("Run page", () => {
     expect(screen.getByText("0.915", { selector: "dd" })).toBeInTheDocument();
 
     expect(await screen.findByRole("button", { name: "Weight-gradient norm" })).toBeInTheDocument();
-    expect(screen.getByText(/How to read it/)).toBeInTheDocument();
+    expect(screen.getAllByText(/How to read it/).length).toBeGreaterThan(0);
     expect(screen.getByText(/log scale/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Weight norm" }));
@@ -107,11 +107,11 @@ describe("Run page", () => {
     });
     renderAt("/runs/01122026_100000");
     expect(await screen.findByText("Lowest effective rank at the end: 0.03.")).toBeInTheDocument();
-    expect(screen.getByText("Warning")).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: "Warning" }).length).toBeGreaterThan(0);
 
     expect(await screen.findByRole("button", { name: "Change vs epoch 1" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change vs epoch 1" }));
-    expect(screen.getByText(/log10 ratio vs epoch 1/)).toBeInTheDocument();
+    expect(screen.getAllByText(/log10 ratio vs epoch 1/).length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole("tab", { name: "LLRD check" }));
     expect(await screen.findByText(/Step size follows 80% of the LLRD schedule/)).toBeInTheDocument();

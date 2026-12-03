@@ -35,6 +35,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- **Rediseño visual de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), sección "Sistema visual"):
+  tokens claro y oscuro, IBM Plex auto-alojada, barra lateral, tablas densas, estado con punto o
+  icono, gráficas con la paleta validada (serie, rampa azul y divergente) y figura de la
+  arquitectura según el tema (`?theme=`). Alertas y Arquitectura de *Inside the model* adaptadas al
+  sistema; una gráfica ya no desborda la página a 400 px. Test que compara los tokens de
+  `index.css` con las paletas de `charts.ts`.
 - Se retira de momento `CONTRIBUTING.md` (normas para colaboradores y ramas `tfg/<nombre>`) y la
   sección "Colaborar" del README: la forma de trabajar entre varias personas se decidirá con el
   profesor que la coordine. Las normas de ramas y commits siguen en `AGENTS.md`.
