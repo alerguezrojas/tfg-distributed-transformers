@@ -6,40 +6,31 @@
 
 ## Estado actual
 
-> Actualizado el 01/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 03/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Versión 1.6.0 (30/11/2026), en `main`.** Recoge lo hecho después de la 1.5.0 (26/11): la web
-como producto (seis páginas por pregunta, veredicto de una frase por run y lanzamiento de
-entrenamientos desde el navegador con `src/jobs/`, PR #311-#322), los resultados de PANDA en la
-V100 (36 tiles, 1024 y 1536 px, cabeza de Gleason, validación externa), el diagrama formal de
-arquitectura, la memoria del predictor con bytes guardados medidos, el ajuste de tres términos de
-la V100 y la privacidad de los logs. Detalle en `CHANGELOG.md`. El autor dio el visto bueno a la
-web por encima; los cambios que pida tras revisarla irán a la 1.6.x.
-
-**01/12/2026 (tras la reunión con el tutor), en `develop`.**
-- **Estudio por capas** ([estudio_capas.md](estudio_capas.md), PR #328) con los 8 runs de PANDA:
-  el paso real sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco el interior y sobre todo
-  arriba; no hubo colapso; las medidas por capa no adelantan el sobreajuste. De ahí sale un
-  cambio: la alerta de sobreajuste es informativa si la métrica de selección sigue mejorando.
-- **Inventario del modo deep** ([inspeccion.md](inspeccion.md)): `--trace deep` triplica el tiempo
-  de entrenamiento, `--monitor` añade un 9 % y `--layers hooks` un 8 %.
-- **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank; PR #327,
-  [estudio](research/modelos_elasticos.md)): lo que mejor encaja con ViT y el predictor es MatViT o
-  HydraViT; experimento mínimo propuesto (coste de los submodelos sin entrenar, MatViT pequeño en
-  MedMNIST, validación en T4 y V100).
-- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md), PR #329): fases 1 y 2 hechas (Runs, Run,
-  mapas por capa y *Inside the model*: mapa capa × época, comprobación del LLRD, figura formal de
-  la arquitectura, atención, histogramas y alertas; PR #332). `paravit web`, puerto 8600.
+**Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
+- **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
+  Run con *Inside the model* (mapas capa × época y capa × tiempo, comprobación del LLRD, figura
+  formal de la arquitectura, atención, histogramas y alertas), rediseño visual con sistema propio
+  (el autor dijo que la primera versión "olía a IA"; PR #337) y **auditoría de datos**: un revisor
+  recalculó desde `logs/` lo que muestra la web, 15 fallos corregidos y reverificados (PR #338).
   Streamlit sigue hasta la paridad.
-- **Rediseño visual de la web v2, terminado** (el autor dijo que la primera versión "olía a IA"):
-  PR de `feature/web-v2-diseno` a `develop`, pendiente de revisión. Sistema visual documentado en
-  `docs/web_v2.md`; comprobado en claro y oscuro a 1440 y 400 px.
-- **Auditoría de datos de la web v2, corregida** (`fix/web-datos`): un revisor recalculó desde
-  `logs/` lo que muestra la web; 15 hallazgos y los menores arreglados, con tests (detalle en el
-  CHANGELOG, *Corregido*).
-- Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`, PR #330): la forma de
-  trabajar entre varias personas la coordinará otro profesor.
+- **Estudio por capas** ([estudio_capas.md](estudio_capas.md)): el paso real sigue al LLRD al
+  92-96 % en ViT; el ajuste fino cambia poco el interior y sobre todo arriba; sin colapso; las
+  medidas por capa no adelantan el sobreajuste. La alerta de sobreajuste es informativa si la
+  métrica de selección sigue mejorando. Inventario del modo deep: `--trace deep` triplica el
+  tiempo, `--monitor` +9 %, `--layers hooks` +8 % ([inspeccion.md](inspeccion.md)).
+- **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank;
+  [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
+  propuesto, pendiente de que el tutor lo confirme.
+- **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
+  hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
+- **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías
+  de Impeccable y Trail of Bits se usan como texto revisado. Auditoría de seguridad de la API sin
+  bloqueantes; refuerzos pendientes en la incidencia #336.
+- Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`): la forma de trabajar entre
+  varias personas la coordinarán el tutor y otros profesores.
 
 **Privacidad (29/11/2026).** Auditoría sin secretos en el historial. Hacia delante: manifiestos y
 eventos sin rutas personales ni hostname, logs ya commiteados limpiados (`scripts/anonymize_logs.py`),
@@ -162,7 +153,7 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** web v2 fase 3 (Compare) y 4 (Launch), tras la opinión del autor sobre la nueva web; de la línea por capas,
+**Siguiente:** opinión del autor sobre la web v2 rediseñada; refuerzos de seguridad de la API (#336); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
