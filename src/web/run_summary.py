@@ -19,7 +19,7 @@ from src.analysis.verdict import RunSnapshot, Verdict, verdict
 from src.web.events_reader import RUNNING, EventsFollower, RunState
 from src.web.eval_parser import parse_eval_csv
 from src.web.run_select import metric_from_aggregate
-from src.web.run_status import run_state
+from src.web.run_status import run_state, settle_state
 from src.web.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 _TRAIN_ENERGY_J, _EVAL_ENERGY_WH = "energy_train_j", "energy_eval_wh"
@@ -33,7 +33,7 @@ class RunSummary:
     best: float | None = None           # best validation value of the main metric
     best_epoch: int | None = None
     test: float | None = None           # held-out test value of the same metric
-    duration_s: float | None = None
+    duration_s: float | None = None     # see ``_duration`` for where it comes from
     energy_kwh: float | None = None
     epochs_done: int = 0
     planned_epochs: int | None = None
@@ -89,6 +89,10 @@ def energy_kwh(df: pd.DataFrame | None) -> float | None:
 
 
 def _duration(snapshot: RunSnapshot) -> float | None:
+    """Duration shown everywhere in the web (table, run header, verdict): the ``run_end``
+    ``total_time_s`` when the run has events (wall clock of the whole run, evaluation included),
+    else the sum of the epoch times of its table. The two differ by the time outside the epochs,
+    so compare durations of runs of the same kind; the verdict uses the same rule."""
     if snapshot.total_time_s:
         return float(snapshot.total_time_s)
     times = [e.epoch_time_s for e in snapshot.epochs if e.epoch_time_s is not None]
@@ -118,6 +122,12 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
     now = time.time() if now is None else now
     status = run_state(run, now)
     snap = snapshot(run, df, state, status, now)
+    if snap.ended:
+        meta = getattr(run, "meta", None)
+        status = settle_state(
+            status, len(snap.epochs), snap.planned_epochs, snap.early_stopped,
+            log_only=getattr(run, "events_path", None) is None,
+            finished_marker=bool(meta and meta.log_finished))
     if snap.metric_name != run.main_metric.name:
         test = None                     # the table fell back to F1: do not mix it with the test's
     snap.test_metric = test

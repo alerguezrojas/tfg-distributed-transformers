@@ -35,12 +35,18 @@ UNIT_METRICS = ("entropy", "eff_rank_frac")
 ENTROPY_COLLAPSE = 0.15       # mean normalised entropy below: heads look at ~one token
 ENTROPY_UNIFORM = 0.97        # above in every block: attention not yet selective
 VANISHING_RATIO = 100.0       # activation-gradient RMS first-vs-last block
+SIMILAR_RATIO = 10.0          # up to this factor the gradient "has a similar size" in every block
 RANK_COLLAPSE = 0.05          # effective-rank fraction below: the tokens span ~one direction
 DEAD_UPDATE = 1e-3            # relative update below: the block barely changes its input
 
 
 def _num(v: Any) -> float:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else math.nan
+
+
+def _finite(v: Any) -> float:
+    x = _num(v)
+    return x if math.isfinite(x) else 0.0
 
 
 def short(node_id: str) -> str:
@@ -86,7 +92,7 @@ def spec_of(arch: dict[str, Any] | None) -> dict[str, Any] | None:
     spec = arch.get("spec") if isinstance(arch, dict) else None
     ok = isinstance(spec, dict) and isinstance(spec.get("family"), str) \
         and isinstance(spec.get("table"), list)
-    return spec if ok else None
+    return complete_spec(spec) if ok else None
 
 
 def block_count(spec: dict[str, Any]) -> int:
@@ -97,13 +103,50 @@ def block_count(spec: dict[str, Any]) -> int:
     return max((len(o.get("ids") or []) for c in cols for o in _dicts(c.get("ops"))), default=0)
 
 
+def complete_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """``spec`` with its parameter counts made to add up to the model total (a copy).
+
+    Runs recorded before the token parameters were counted wrote 0 for them, and the final norm
+    (a node of the spec) had no row of its own. The difference between ``spec["params"]`` and the
+    rows is split: the final norm gets its row (its parameters are in the node), the rest goes to
+    the ``Tokens`` row and node, or to an ``Other`` row when there is no such row. A spec that
+    already adds up is returned unchanged."""
+    rows = [dict(r) for r in _dicts(spec.get("table"))]
+    total = spec.get("params")
+    if not (isinstance(total, (int, float)) and rows):
+        return spec
+    rest = int(total) - sum(int(_finite(r.get("params"))) for r in rows)
+    if rest <= 0:
+        return spec
+    nodes = [dict(n) for n in _dicts(spec.get("nodes"))]
+    norm = next((n for n in nodes if n.get("kind") == "norm" and _finite(n.get("params")) > 0), None)
+    if norm is not None and int(norm["params"]) <= rest:
+        at = next((i for i, r in enumerate(rows) if r.get("stage") == "Head"), len(rows))
+        lines = norm.get("lines") or []
+        rows.insert(at, {"stage": "Final norm", "operator": lines[0] if lines else "norm",
+                         "shape": None, "blocks": None, "params": int(norm["params"]),
+                         "ids": norm.get("ids") or []})
+        rest -= int(norm["params"])
+    tokens = next((r for r in rows if r.get("stage") == "Tokens" and not r.get("params")), None)
+    if rest > 0 and tokens is not None:
+        tokens["params"] = rest
+        for n in nodes:
+            if n.get("key") == "tokens" and not n.get("params"):
+                n["params"] = rest
+    elif rest > 0:
+        rows.append({"stage": "Other", "operator": "Parameters outside the stages above",
+                     "shape": None, "blocks": None, "params": rest})
+    return {**spec, "table": rows, "nodes": nodes or spec.get("nodes")}
+
+
 def stage_rows(spec: dict[str, Any]) -> list[dict[str, Any]]:
     """The by-stage table under the figure: stage, operator, measured output shape, blocks,
-    parameters (``Stage`` is the row label of the spec)."""
+    parameters (``Stage`` is the row label of the spec). The rows add up to the model total
+    (see :func:`complete_spec`)."""
     return [{"Stage": r.get("stage"), "Operator": r.get("operator"),
              "Output shape": r.get("shape") or "-", "Blocks": "" if r.get("blocks") is None else str(r["blocks"]),
              "Parameters": fmt_params(r.get("params"))}
-            for r in _dicts(spec.get("table"))]
+            for r in _dicts(complete_spec(spec).get("table"))]
 
 
 def generic_rows(arch: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -231,9 +274,17 @@ def diagnose(arch: dict[str, Any] | None, act: dict[str, Any] | None,
         elif ratio < 1 / VANISHING_RATIO:
             found.append(("warn", f"The gradient grows {1 / ratio:.0f}× from the last block to "
                                   "the first: check the learning rate and normalisation."))
+        elif ratio > SIMILAR_RATIO:
+            found.append(("info", f"The gradient reaching the first block is {ratio:.0f}× "
+                                  "smaller than at the last one: within two orders of magnitude, "
+                                  "so not a vanishing gradient, but early blocks get less."))
+        elif ratio < 1 / SIMILAR_RATIO:
+            found.append(("info", f"The gradient grows {1 / ratio:.0f}× from the last block to "
+                                  "the first: within two orders of magnitude, so not an "
+                                  "explosion, but early blocks get more."))
         else:
             found.append(("ok", "The gradient reaches every block with a similar size "
-                                f"(last/first = {ratio:.2g})."))
+                                f"(within 10×; last/first = {ratio:.2g})."))
     upd = values("rel_update", act, None)
     idle = [short(i) for i in order if i in upd and upd[i] < DEAD_UPDATE]
     if idle:
@@ -253,7 +304,7 @@ def diagnose(arch: dict[str, Any] | None, act: dict[str, Any] | None,
         elif not low:
             lo_id = min(ent, key=ent.get)
             found.append(("ok", f"Attention is selective without collapsing (lowest mean "
-                                f"entropy {ent[lo_id]:.2f} in {short(lo_id)})."))
+                                f"entropy {ent[lo_id]:.2f} in {short(lo_id)}, at this sample)."))
     rank = values("eff_rank_frac", act, None)
     rank = {i: rank[i] for i in order if i in rank}
     if rank:
@@ -265,7 +316,7 @@ def diagnose(arch: dict[str, Any] | None, act: dict[str, Any] | None,
         else:
             lo_id = min(rank, key=rank.get)
             found.append(("ok", "No rank collapse: every block keeps its tokens diverse (lowest "
-                                f"effective-rank fraction {rank[lo_id]:.2f} in {short(lo_id)})."))
+                                f"effective-rank fraction {rank[lo_id]:.2f} in {short(lo_id)}, at this sample)."))
     ratios = values("update_ratio", None, layers_ev)
     off = [short(i) for i, v in ratios.items() if v > 0.1 or v < 1e-7]
     if off:

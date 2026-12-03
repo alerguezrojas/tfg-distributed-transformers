@@ -224,6 +224,43 @@ def read_config_line(log_path: str | Path, head_bytes: int = 16384) -> dict[str,
         return {}
 
 
+_PLAN_LINE = re.compile(r"Iniciando entrenamiento[^\n]*?(\d+) epochs")
+_EARLY_LINE = re.compile(r"\[Early stopping\][^\n]*?Parado en epoch (\d+)")
+
+
+def read_log_markers(log_path: str | Path, head_bytes: int = 16384,
+                     tail_bytes: int = 16384) -> tuple[int | None, int | None]:
+    """``(planned epochs, early-stop epoch)`` from the log's own lines, None for what is absent.
+
+    ``Iniciando entrenamiento — N epochs`` opens the log and ``[Early stopping] ... Parado en
+    epoch N`` is among its last lines. Older BigEarthNet runs have no ``Configuración:`` line
+    and these two are all their log says about the plan.
+    """
+    try:
+        with open(log_path, "rb") as f:
+            head = f.read(head_bytes).decode("utf-8", errors="replace")
+            size = f.seek(0, 2)
+            f.seek(max(size - tail_bytes, 0))
+            tail = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None, None
+    plan = _PLAN_LINE.search(head)
+    stops = _EARLY_LINE.findall(tail)
+    return (int(plan.group(1)) if plan else None), (int(stops[-1]) if stops else None)
+
+
+def log_finished(log_path: str | Path, tail_bytes: int = 16384) -> bool:
+    """Does the log end with ``Entrenamiento completado`` (the fit ran to its last epoch)? A log
+    that stops without it (and without ``[Early stopping]``) belongs to an interrupted run."""
+    try:
+        with open(log_path, "rb") as f:
+            size = f.seek(0, 2)
+            f.seek(max(size - tail_bytes, 0))
+            return b"Entrenamiento completado" in f.read()
+    except OSError:
+        return False
+
+
 _LEADING_INT = re.compile(r"\d+")
 
 

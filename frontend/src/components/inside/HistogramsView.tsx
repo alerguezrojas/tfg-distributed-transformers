@@ -8,6 +8,12 @@ import { EChart } from "../EChart";
 import { Panel, Segmented, Select } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus } from "./common";
 
+/** Which epochs the stacked view draws, when it cannot draw them all. */
+export function shownEpochsNote(all: number[], shown: number[]): string {
+  if (shown.length >= all.length) return "Epoch by epoch: every epoch is shown.";
+  return `Epoch by epoch: ${shown.length} of ${all.length} epochs are drawn (${shown.join(", ")}); the rest are skipped to keep the lines apart.`;
+}
+
 export function HistogramsPanel({ runId }: { runId: string }) {
   const { dark } = useTheme();
   const [kind, setKind] = useState<string | undefined>(undefined);
@@ -68,6 +74,7 @@ export function HistogramsPanel({ runId }: { runId: string }) {
           <EChart option={ridge} height={300} label={`${set.group} ${set.kind} epoch by epoch`} />
         </Panel>
       </div>
+      <p className="text-ui text-ink-2">{shownEpochsNote(set.epochs, set.ridge_epochs)}</p>
       <HowToRead>{q.data.how_to_read}</HowToRead>
     </div>
   );

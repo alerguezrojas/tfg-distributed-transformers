@@ -47,6 +47,12 @@ class BadParameter(ValueError):
     """A query parameter outside what the run offers (the route answers 422)."""
 
 
+_OMITTED_NOTE = {
+    "rel_update": "Blocks that change the shape of their input (downsampling, a wider stage) have "
+                  "no residual update to compare, so they are not drawn.",
+}
+
+
 def _default_group(groups: list[str]) -> str:
     """The middle block (``blocks.N``, ``layers.N``, ``stages.N``, ``layerX.Y``) when there is
     one: the first group is usually a token or the stem, the least telling."""
@@ -77,12 +83,19 @@ def epoch_maps(events: list[dict[str, Any]]) -> list[schemas.EpochMap]:
         moved = np.array([ls.change(s, first, int(e)) for e in epochs])
         meta = _BY_STUDY_KEY[key]
         log = key in ls.LOG_METRICS
+        # A layer with no value at any epoch would be an empty row: leave it out and say so.
+        has = np.isfinite(mat).any(axis=0)
+        names = [short(n) for n in s.names]
+        omitted = [n for n, h in zip(names, has) if not h]
+        mat, moved = mat[:, has], moved[:, has]
         out.append(schemas.EpochMap(
             key=key, label=meta.label, log=log, unit_range=meta.unit_range,
             how_to_read=meta.how_to_read,
             change_label=f"log10 ratio vs epoch {first}" if log else f"difference vs epoch {first}",
-            epochs=[int(e) for e in epochs], layers=[short(n) for n in s.names],
-            values=_grid(mat.T), change=_grid(moved.T)))
+            epochs=[int(e) for e in epochs], layers=[n for n, h in zip(names, has) if h],
+            values=_grid(mat.T), change=_grid(moved.T), omitted_layers=omitted,
+            omitted_note=_OMITTED_NOTE.get(key, "These layers have no value for this statistic.")
+            if omitted else ""))
     return out
 
 
@@ -127,7 +140,7 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
         measured=[float(v) for v in measured], schedule=[float(v) for v in schedule],
         slope=_num(chk.slope), expected=_num(chk.expected), fraction=_num(chk.fraction),
         r2=_num(chk.r2),
-        sentence=f"Step size follows {chk.fraction:.0%} of the LLRD schedule (R² {chk.r2:.2f}).")
+        sentence=f"Step size follows {chk.fraction:.0%} of the LLRD schedule (R² {ls.fmt_fixed(chk.r2)}).")
 
 
 def layer_study(run_id: str, state: RunState | None) -> schemas.LayerStudy:
@@ -241,15 +254,17 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
         return schemas.RunHistograms(run_id=run_id, kinds=list(by_kind))
     epochs = list(per_epoch)
     groups = list(per_epoch[epochs[-1]])
-    if group is not None and group not in groups:
+    # The groups are shown without the ``backbone.`` prefix; the query takes either spelling.
+    by_shown = {short(n): n for n in groups}
+    if group is not None and group not in by_shown and group not in groups:
         raise BadParameter(f"unknown group {group!r}")
-    g = group or _default_group(groups)
+    g = by_shown.get(group, group) if group is not None else _default_group(groups)
     series = [schemas.HistogramEpoch(epoch=e, edges=[float(v) for v in per_epoch[e][g][0]],
                                      counts=[float(v) for v in per_epoch[e][g][1]])
               for e in epochs if g in per_epoch[e]]
     return schemas.RunHistograms(
         run_id=run_id, kinds=list(by_kind), how_to_read=HISTOGRAM_HOW,
-        data=schemas.HistogramSet(kind=chosen, groups=groups, group=g,
+        data=schemas.HistogramSet(kind=chosen, groups=[short(n) for n in groups], group=short(g),
                                   epochs=[s.epoch for s in series],
                                   ridge_epochs=thin_epochs([s.epoch for s in series], _RIDGE_EPOCHS),
                                   series=series))
@@ -274,7 +289,8 @@ def _iso(t: Any) -> str | None:
 def alerts_view(run_id: str, state: RunState | None, summary: list[str]) -> schemas.RunAlerts:
     df = alert_frame(state.alerts if state is not None else [])
     rows = [schemas.AlertRow(
-        time=_iso(r.time), level=r.level, code=r.code, group=r.group, epoch=_int(r.epoch),
+        time=_iso(r.time), level=r.level, code=r.code,
+        group=short(r.group) if isinstance(r.group, str) else r.group, epoch=_int(r.epoch),
         batch=_int(r.batch), value=_num(r.value), threshold=_num(r.threshold), message=r.message)
         for r in df.itertuples()]
     n_crit = sum(r.level == "critical" for r in rows)

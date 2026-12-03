@@ -73,6 +73,8 @@ export const EPOCH_MAP: EpochMap = {
   how_to_read: "How hard each layer is being pushed.",
   change_label: "log10 ratio vs epoch 1",
   epochs: [1, 2, 3],
+  omitted_layers: [],
+  omitted_note: "",
   layers: ["blocks.0", "blocks.1"],
   values: [
     [0.1, 0.01, 0.001],

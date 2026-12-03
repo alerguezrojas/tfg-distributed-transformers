@@ -48,6 +48,11 @@ export function EpochMapView({ study }: { study: LayerStudy }) {
           label={mode === "change" ? current.change_label : current.log ? `${current.label} (log10)` : current.label}
         />
       </Panel>
+      {current.omitted_layers.length > 0 && (
+        <p className="text-ui text-ink-2">
+          Not drawn ({current.omitted_layers.length}): {current.omitted_layers.join(", ")}. {current.omitted_note}
+        </p>
+      )}
       <HowToRead>
         Each row is a layer (first layer on top) and each column an epoch: the median of the captures taken in it.{" "}
         {mode === "values"

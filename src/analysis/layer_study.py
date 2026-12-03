@@ -290,6 +290,22 @@ RANK_COLLAPSE_FRAC = 0.05
 ENTROPY_LOW = 0.2
 
 
+def fmt_fixed(x: float, *, signed: bool = False) -> str:
+    """Two decimals, but never a false round number: ``0.997`` stays ``0.997`` (not ``1.00``)
+    and a tiny negative is ``0.00`` (not ``-0.00``)."""
+    text = f"{x:.2f}"
+    if text in ("0.00", "-0.00"):
+        return "0.00"
+    if text in ("1.00", "-1.00") and not math.isclose(abs(x), 1.0):
+        text = f"{x:.3f}"
+    return f"+{text}" if signed and x > 0 else text
+
+
+def _clean(name: str) -> str:
+    """Layer name as the web shows it (without the ``backbone.`` prefix)."""
+    return name.removeprefix("backbone.")
+
+
 def readings(events: Iterable[dict[str, Any]]) -> list[Reading]:
     """Plain readings of the per-layer statistics at the end of the run: lowest effective rank,
     lowest attention entropy and how both moved since the first epoch."""
@@ -302,12 +318,13 @@ def readings(events: Iterable[dict[str, Any]]) -> list[Reading]:
             j = int(np.nanargmin(end))
             level = "warning" if end[j] < RANK_COLLAPSE_FRAC else "info"
             out.append(Reading("min_rank", level,
-                               f"Lowest effective rank at the end: {end[j]:.2f} of the maximum "
-                               f"in {rank.names[j]}.", float(end[j])))
+                               "Lowest effective rank in the last epoch (median of its captures): "
+                               f"{fmt_fixed(end[j])} of the maximum in {_clean(rank.names[j])}.",
+                               float(end[j])))
             moved = change(rank)
             if np.isfinite(moved).any():
                 out.append(Reading("rank_change", "info",
-                                   f"Effective rank moved {np.nanmean(moved):+.2f} on average "
+                                   f"Effective rank moved {fmt_fixed(np.nanmean(moved), signed=True)} on average "
                                    "per block since the first epoch.", float(np.nanmean(moved))))
     ent = entropy_series(events)
     if not ent.empty:
@@ -316,8 +333,9 @@ def readings(events: Iterable[dict[str, Any]]) -> list[Reading]:
             j = int(np.nanargmin(end))
             level = "warning" if end[j] < ENTROPY_LOW else "info"
             out.append(Reading("min_entropy", level,
-                               f"Lowest mean attention entropy at the end: {end[j]:.2f} in "
-                               f"{ent.names[j]}.", float(end[j])))
+                               "Lowest mean attention entropy in the last epoch (median of its "
+                               f"captures): {fmt_fixed(end[j])} in {_clean(ent.names[j])}.",
+                               float(end[j])))
     return out
 
 

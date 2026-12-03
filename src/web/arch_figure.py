@@ -161,7 +161,8 @@ class _Painter:
         if len(vals) == 1 and ids and len(ids) == 1:
             tip = f"{ids[0]}: {v:.4g}"
         else:
-            tip = f"{name or 'mean'} (mean of {len(vals)} modules): {v:.4g}"
+            kind = "geometric mean" if self.log else "mean"
+            tip = f"{name or kind} ({kind} of {len(vals)} modules): {v:.4g}"
         return c, _ink_on(c), tip
 
 

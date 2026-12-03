@@ -218,25 +218,36 @@ export function histogramOption(h: HistogramSet, epoch: number, t: ChartTheme): 
       axisLabel: axisLabel(t, { interval: Math.max(0, Math.ceil(xs.length / 8) - 1) }),
       ...axisLine(t),
     },
+    // Counts are often concentrated in a bin or two (a weight tensor is almost all in the middle
+    // one): a log axis keeps the tails readable. Empty bins have no bar on it.
     yAxis: {
-      type: "value",
-      name: "Count",
+      type: "log",
+      logBase: 10,
+      name: "Count (log scale)",
       ...axisName(t),
       axisLabel: axisLabel(t),
       ...axisLine(t),
       ...gridLines(t),
     },
-    series: [{ type: "bar", data: point ? point.counts : [], barCategoryGap: "5%", itemStyle: { color: t.series[0] } }],
+    series: [
+      {
+        type: "bar",
+        data: point ? point.counts.map((c) => (c > 0 ? c : null)) : [],
+        barCategoryGap: "5%",
+        itemStyle: { color: t.series[0] },
+      },
+    ],
   };
 }
 
 const RIDGE_GAP = 0.6;
 
 /** The same group epoch after epoch: one line per epoch, first epoch at the bottom, all scaled
- * by the tallest bin of the set so the widening or shifting of the distribution shows. */
+ * by the tallest bin of the set (log of the count) so the widening or shifting of the distribution shows. */
 export function ridgeOption(h: HistogramSet, t: ChartTheme): EChartsCoreOption {
   const shown = h.series.filter((s) => h.ridge_epochs.includes(s.epoch));
-  const peak = Math.max(1, ...shown.flatMap((s) => s.counts));
+  // Counts on a log scale, like the bar chart: one tall bin would flatten every other line.
+  const peak = Math.log1p(Math.max(1, ...shown.flatMap((s) => s.counts)));
   const last = Math.max(1, shown.length - 1);
   return {
     animation: false,
@@ -270,7 +281,7 @@ export function ridgeOption(h: HistogramSet, t: ChartTheme): EChartsCoreOption {
       name: `epoch ${s.epoch}`,
       showSymbol: false,
       lineStyle: { width: 1.5, join: "round", color: rampAt(t.heat, 0.3 + 0.7 * (n / last)) },
-      data: centers(s.edges).map((x, i) => [x, n * RIDGE_GAP + (s.counts[i] ?? 0) / peak]),
+      data: centers(s.edges).map((x, i) => [x, n * RIDGE_GAP + Math.log1p(s.counts[i] ?? 0) / peak]),
     })),
   };
 }

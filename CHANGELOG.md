@@ -39,6 +39,25 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   AmoebaLLM, FlexRank y equivalentes para ViT), su encaje con el `Trainer` y el predictor y un
   experimento mínimo publicable (reunión del 01/12/2026).
 
+### Corregido
+
+- **Auditoría de datos de la web v2** (rama `fix/web-datos`; los datos se recalcularon desde los
+  ficheros crudos de `logs/`): los BigEarthNet antiguos ya no dicen "17/17" (el plan sale de
+  `Iniciando entrenamiento — N epochs` y de `[Early stopping]`); el estado de un run sin eventos
+  es `early_stopped` si hizo menos épocas que las planificadas y `completed` si las hizo todas
+  (también con `run_end` en `early_stopped`); la página del run rotula la métrica que usan la
+  tabla y el veredicto (no un F1 como AUC); la fila *Tokens* de ViT cuenta `cls_token` y
+  `pos_embed` y la tabla cuadra con el total (los runs ya grabados muestran la diferencia); el
+  mapa capa x tiempo no llama "época 16" a la última captura de la 15; las escalas log rotulan
+  los valores reales; `weight_norm` va en log; histogramas con eje de conteos log; sin filas
+  vacías en el mapa capa x época (se avisa de cuáles); mapa de entropía capa x tiempo también en
+  Swin; ordenar por *Best val* o *Test* agrupa por métrica y lo avisa; veredicto: sin "early
+  stopped" con 15/15, sin problemas contradictorios (la divergencia de la loss es informativa si
+  la métrica de selección mejoró después), "mejora" exige un mejor estrictamente posterior al
+  inicio de la subida, rangos de épocas ("from epoch 1 to 6") y "similar size" solo hasta 10x.
+  Menores: tooltip "geometric mean", "R² 0.997", sin "-0.00", sin prefijo `backbone.`, ridge con
+  las épocas dibujadas, lecturas que dicen de dónde sale cada número, duración documentada.
+
 ### Cambiado
 
 - **Rediseño visual de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), sección "Sistema visual"):

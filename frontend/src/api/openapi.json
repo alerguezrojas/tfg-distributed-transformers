@@ -468,6 +468,21 @@
             "title": "Log",
             "type": "boolean"
           },
+          "omitted_layers": {
+            "default": [],
+            "description": "Layers with no value at any epoch: not in `layers`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Omitted Layers",
+            "type": "array"
+          },
+          "omitted_note": {
+            "default": "",
+            "description": "Why `omitted_layers` have no value.",
+            "title": "Omitted Note",
+            "type": "string"
+          },
           "unit_range": {
             "description": "Values live in [0, 1]: use a fixed colour range.",
             "title": "Unit Range",

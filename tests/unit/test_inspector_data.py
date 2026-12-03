@@ -61,7 +61,7 @@ def test_layer_matrix_orders_and_thins():
            {"epoch": 1, "batch": 10, "groups": [{"name": "a", "grad_norm": 3.0}]},
            {"epoch": 2, "batch": 10, "groups": [{"name": "b", "grad_norm": 4.0}]}]
     x, groups, z = d.layer_matrix(evs, "grad_norm", {1: 10, 2: 10})
-    assert groups == ["a", "b"] and x.tolist() == [0.5, 1.0, 2.0]
+    assert groups == ["a", "b"] and x.tolist() == pytest.approx([0.4, 0.9, 1.9])   # (epoch - 1) + (batch - 1) / n
     assert z[0].tolist()[:2] == [1.0, 3.0] and np.isnan(z[0, 2]) and np.isnan(z[1, 1])
     many = [{"epoch": 1, "batch": i, "groups": [{"name": "a", "grad_norm": 1.0}]}
             for i in range(1, 1001)]

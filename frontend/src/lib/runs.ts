@@ -22,15 +22,32 @@ export function filterRuns(runs: RunRow[], f: RunFilter): RunRow[] {
   });
 }
 
-/** Sorted copy. Missing values go last whatever the direction. */
+/** Columns whose number is in the run's own metric (QWK, AUC, F1): runs of different metrics
+ * are not comparable, so these sort within each metric. */
+export const PER_METRIC_KEYS: SortKey[] = ["best_val", "test"];
+
+/** Metrics present in ``runs`` (sorted), when sorting by ``key`` would mix more than one. */
+export function mixedMetrics(runs: RunRow[], key: SortKey): string[] {
+  if (!PER_METRIC_KEYS.includes(key)) return [];
+  const names = distinct(
+    runs.filter((r) => r[key] != null),
+    (r) => r.metric_name,
+  );
+  return names.length > 1 ? names : [];
+}
+
+/** Sorted copy. Missing values go last whatever the direction. The metric columns sort within
+ * each metric (groups in alphabetical order), never across them. */
 export function sortRuns(runs: RunRow[], key: SortKey, dir: SortDir): RunRow[] {
   const sign = dir === "asc" ? 1 : -1;
+  const grouped = PER_METRIC_KEYS.includes(key);
   return [...runs].sort((a, b) => {
     const x = a[key];
     const y = b[key];
     if (x == null && y == null) return 0;
     if (x == null) return 1;
     if (y == null) return -1;
+    if (grouped && a.metric_name !== b.metric_name) return a.metric_name < b.metric_name ? -1 : 1;
     if (x < y) return -sign;
     if (x > y) return sign;
     return 0;

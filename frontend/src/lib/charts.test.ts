@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { EPOCH_MAP, HEATMAP } from "../test/fixtures";
-import { epochCells, epochMapOption } from "./insideCharts";
+import { epochCells, epochMapOption, histogramOption } from "./insideCharts";
+import { shownEpochsNote } from "../components/inside/HistogramsView";
 import { readFileSync } from "node:fs";
-import { DARK, DENSE_COLUMNS, heatData, heatmapOption, heatSeries, LIGHT, lossOption, type ChartTheme } from "./charts";
+import { DARK, DENSE_COLUMNS, fmtValue, heatData, heatmapOption, heatSeries, LIGHT, lossOption, scaleTicks, type ChartTheme } from "./charts";
 import { runDetail } from "../test/fixtures";
 
 describe("heatData", () => {
@@ -130,5 +131,66 @@ describe("charts shape", () => {
     const opt = lossOption(runDetail(), LIGHT) as { series: { markLine?: { data: { xAxis: number }[]; label: { formatter: string } } }[] };
     expect(opt.series[0]?.markLine?.data[0]?.xAxis).toBe(3);
     expect(opt.series[0]?.markLine?.label.formatter).toBe("best");
+  });
+});
+
+describe("log colour scale labels", () => {
+  it("labels the ends with the real values, not the decade", () => {
+    // Swin rel_update, 1.38 to 1.61: both ends used to read "1e0".
+    const ticks = scaleTicks(Math.log10(1.38), Math.log10(1.61), { log: true });
+    expect(ticks.map((t) => t.label)).toEqual(["1.4", "1.6"]);
+    expect(ticks.map((t) => t.frac)).toEqual([0, 1]);
+  });
+  it("keeps the powers of ten in between, away from the ends", () => {
+    const labels = scaleTicks(-5.2, -1.1, { log: true }).map((t) => t.label);
+    expect(labels[0]).toBe("6.3e-6");
+    expect(labels).toContain("1e-4");
+    expect(labels[labels.length - 1]).toBe("0.079");
+  });
+  it("tells two ends apart when they round alike", () => {
+    const [lo, hi] = scaleTicks(Math.log10(1.401), Math.log10(1.449), { log: true });
+    expect(lo?.label).not.toBe(hi?.label);
+  });
+  it("formats values short", () => {
+    expect(fmtValue(0.00001234)).toBe("1.2e-5");
+    expect(fmtValue(407)).toBe("410");
+  });
+});
+
+describe("layer x time heatmap tooltip", () => {
+  it("names the epoch a capture belongs to, never the next one", () => {
+    const h = { ...HEATMAP, x: [0.4, 14.9], y: ["a"], z: [[0.1, 0.2]] };
+    const opt = heatmapOption(h, LIGHT) as unknown as {
+      xAxis: { data: string[] };
+      tooltip: { formatter: (p: { data: number[] }) => string };
+    };
+    expect(opt.xAxis.data).toEqual(["1", "15"]);
+    const text = opt.tooltip.formatter({ data: [1, 0, -0.7, 0.2] });
+    expect(text).toContain("epoch 15 (90% in)");
+    expect(text).not.toContain("16");
+  });
+});
+
+describe("histograms", () => {
+  const set = {
+    kind: "weights",
+    groups: ["blocks.6"],
+    group: "blocks.6",
+    epochs: [1],
+    ridge_epochs: [1],
+    series: [{ epoch: 1, edges: [-1, -0.5, 0, 0.5, 1], counts: [3, 12, 9876, 0] }],
+  };
+  it("counts on a log axis, so a bin holding 99% of them does not flatten the tails", () => {
+    const opt = histogramOption(set, 1, LIGHT) as unknown as {
+      yAxis: { type: string };
+      series: { data: (number | null)[] }[];
+    };
+    expect(opt.yAxis.type).toBe("log");
+    expect(opt.series[0]?.data).toEqual([3, 12, 9876, null]); // an empty bin has no bar on a log axis
+  });
+  it("says which epochs the stacked view draws", () => {
+    const all = Array.from({ length: 15 }, (_, i) => i + 1);
+    expect(shownEpochsNote(all, all)).toContain("every epoch");
+    expect(shownEpochsNote(all, all.filter((e) => e !== 8))).toContain("14 of 15 epochs");
   });
 });
