@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.analysis.verdict import (
-    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, verdict,
+    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, problem_levels, verdict,
 )
 from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
@@ -292,3 +292,27 @@ def test_rise_start_with_a_fractional_or_missing_threshold_is_the_alert_epoch():
     assert group_alerts(alerts)[0].startswith("Overfitting since epoch 4")
     assert group_alerts(alerts, best_epoch=4)[0].startswith("Val loss rising since epoch 4")
     assert not group_alerts(alerts, best_epoch=3)[0].startswith("Val loss rising")
+
+
+def test_problem_levels_tell_serious_from_informative():
+    # Overfitting after the best epoch is serious; clipped spikes and the update ratio are notes.
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("grad_explosion", 7),
+              _alert("update_ratio_out_of_range", 7, group="norm")]
+    snap = _snap([0.5, 0.6, 0.8, 0.7, 0.7, 0.69, 0.68], alerts=alerts)
+    snap.grad_clip = 1.0
+    v = verdict(snap, NOW)
+    levels = problem_levels(snap)
+    assert len(levels) == len(v.problems) == 3
+    assert levels[0] == "serious" and v.problems[0].startswith("Overfitting")
+    assert set(levels[1:]) == {"info"}
+
+
+def test_overfitting_while_the_metric_still_improves_is_informative():
+    alerts = [_alert("overfitting", 7, threshold=3.0), _alert("nan_loss", 2)]
+    snap = _snap([0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9], alerts=alerts)
+    assert problem_levels(snap) == ["serious", "info"]  # NaN first; the harmless overfit last
+
+
+def test_unclipped_gradient_spikes_are_serious():
+    snap = _snap([0.5, 0.6], alerts=[_alert("grad_explosion", 2)])
+    assert problem_levels(snap) == ["serious"]

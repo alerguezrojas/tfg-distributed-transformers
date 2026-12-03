@@ -152,7 +152,7 @@ def arch_metrics(arch: dict[str, Any]) -> list[schemas.ArchMetric]:
 
 
 def architecture_view(state: RunState | None, metric: str | None, sample: int | None,
-                      block: int | None) -> schemas.ArchitectureView:
+                      block: int | None, dark: bool = False) -> schemas.ArchitectureView:
     arch = state.architecture if state is not None else None
     if not arch:
         return schemas.ArchitectureView(
@@ -187,7 +187,8 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     if spec is not None:
         unit = chosen in UNIT_METRICS
         svg = render_svg(spec, vals or None, log=log, label=label, theme="inherit", block=used,
-                         vmin=0.0 if unit else None, vmax=1.0 if unit else None)
+                         vmin=0.0 if unit else None, vmax=1.0 if unit else None,
+                         palette="blue-dark" if dark else "blue")
     table = [{k: "" if v is None else str(v) for k, v in row.items()}
              for row in (stage_rows(spec) if spec else generic_rows(arch))]
     if spec is None:

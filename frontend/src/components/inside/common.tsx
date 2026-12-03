@@ -1,23 +1,25 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { SamplePoint } from "../../lib/api";
+import { EmptyState } from "../ui/primitives";
 
+/** One line under each chart, in ink-2 (not bold). */
 export function HowToRead({ children }: { children: ReactNode }) {
   return (
-    <p className="text-sm text-muted-foreground">
-      <span className="font-medium text-foreground">How to read it. </span>
-      {children}
+    <p className="max-w-4xl text-ui text-ink-2">
+      How to read it. {children}
     </p>
   );
 }
 
-export function Notice({ children }: { children: ReactNode }) {
-  return <p className="text-muted-foreground">{children}</p>;
+/** A sober empty or explanatory block: icon, one sentence and, if useful, the command. */
+export function Notice({ children, command }: { children: ReactNode; command?: string }) {
+  return <EmptyState command={command}>{children}</EmptyState>;
 }
 
 /** Loading and error lines shared by every view; ``null`` when the data is there. */
 export function queryStatus(q: { isPending: boolean; error: Error | null }, what: string): ReactNode {
-  if (q.isPending) return <Notice>Loading {what}...</Notice>;
-  if (q.error) return <p className="text-error">Could not load {what}: {q.error.message}</p>;
+  if (q.isPending) return <p className="text-ink-2">Loading {what}...</p>;
+  if (q.error) return <Notice>Could not load {what}: {q.error.message}</Notice>;
   return null;
 }
 
@@ -42,9 +44,9 @@ export function Slider({ label, max, value, text, onCommit }: SliderProps) {
   }, [draft, onCommit]);
   const shown = draft ?? value;
   return (
-    <label className="flex min-w-56 flex-1 flex-col gap-1 text-sm">
-      <span className="text-muted-foreground">
-        {label}: <span className="text-foreground tabular-nums">{text(shown)}</span>
+    <label className="flex min-w-56 flex-1 flex-col gap-1 text-ui">
+      <span className="text-ink-2">
+        {label}: <span className="font-mono text-xs text-ink">{text(shown)}</span>
       </span>
       <input
         type="range"
@@ -53,7 +55,7 @@ export function Slider({ label, max, value, text, onCommit }: SliderProps) {
         step={1}
         value={shown}
         onChange={(e) => setDraft(Number(e.target.value))}
-        className="accent-primary"
+        className="accent-accent"
       />
     </label>
   );

@@ -20,7 +20,7 @@ export function AppRoutes() {
         <Route
           path="runs/:id"
           element={
-            <Suspense fallback={<p className="text-muted-foreground">Loading...</p>}>
+            <Suspense fallback={<p className="text-ink-2">Loading...</p>}>
               <RunPage />
             </Suspense>
           }

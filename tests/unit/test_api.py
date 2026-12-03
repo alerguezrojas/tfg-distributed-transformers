@@ -85,6 +85,7 @@ def test_runs_table_row(client):
     assert row["state"] == "completed" and row["state_label"] == "Finished"
     assert row["metric_name"] == "AUC" and row["best_val"] == pytest.approx(0.8)
     assert row["epochs_done"] == 3 and row["verdict"]
+    assert row["note_level"] in ("", "serious", "info") and bool(row["note"]) == bool(row["note_level"])
     assert row["started_at"] == "2026-12-01T10:00:00"
 
 
@@ -95,6 +96,7 @@ def test_run_detail_has_curves_and_settings(client):
     assert d["curves"][0]["train_loss"] == pytest.approx(1.0)
     assert d["curves"][2]["val_metric"] == pytest.approx(0.8)
     assert d["verdict"]["best_epoch"] == 3
+    assert len(d["verdict"]["problem_levels"]) == len(d["verdict"]["problems"])
     assert {"name": "training.lr", "value": "0.0001"} in d["settings"]
 
 

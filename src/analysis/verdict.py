@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import enum
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
@@ -94,6 +94,8 @@ class Verdict:
     best_epoch: int | None = None
     best_metric: float | None = None
     eta: datetime | None = None
+    #: "serious" or "info" for each of ``problems`` (same order); filled by :func:`verdict`.
+    levels: tuple[str, ...] = ()
 
 
 # ── Formatting ────────────────────────────────────────────────────────────────
@@ -256,17 +258,34 @@ def _rank(code: str, alerts: list[dict], grad_clip: float | None,
     return (not serious, _PRIORITY.index(code) if code in _PRIORITY else len(_PRIORITY), code)
 
 
+def _grouped(alerts: list[dict], grad_clip: float | None,
+             best_epoch: int | None) -> list[tuple[str, str]]:
+    """``(phrase, level)`` per alert code, the most telling serious kinds first. The level is
+    ``"serious"`` or ``"info"`` by the same rule that orders them (see ``_rank``)."""
+    by_code: dict[str, list[dict]] = {}
+    for a in alerts:
+        by_code.setdefault(str(a.get("code", "alert")), []).append(a)
+    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch))
+    return [(_describe(code, by_code[code], grad_clip, best_epoch),
+             "info" if _rank(code, by_code[code], grad_clip, best_epoch)[0] else "serious")
+            for code in order]
+
+
 def group_alerts(alerts: list[dict], grad_clip: float | None = None,
                  best_epoch: int | None = None) -> list[str]:
     """One short phrase per alert code (repeats grouped), the most telling serious kinds first.
     With ``grad_clip`` gradient spikes are informative (the update was clipped); with
     ``best_epoch`` (of the selection metric) overfitting is informative when that metric still
     improved after the validation loss began to rise."""
-    by_code: dict[str, list[dict]] = {}
-    for a in alerts:
-        by_code.setdefault(str(a.get("code", "alert")), []).append(a)
-    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], grad_clip, best_epoch))
-    return [_describe(code, by_code[code], grad_clip, best_epoch) for code in order]
+    return [text for text, _ in _grouped(alerts, grad_clip, best_epoch)]
+
+
+def problem_levels(snapshot: RunSnapshot) -> list[str]:
+    """Level (``"serious"`` or ``"info"``) of each phrase of ``verdict(snapshot).problems``, in
+    the same order, so that the web can tell a real problem from a note."""
+    pts, name, higher = _series(snapshot)
+    best = _loss_free(name, _best(pts, higher))
+    return [level for _, level in _grouped(snapshot.alerts, snapshot.grad_clip, best)]
 
 
 def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None = None,
@@ -369,6 +388,12 @@ def _last_seen(snap: RunSnapshot) -> datetime | None:
 def verdict(snapshot: RunSnapshot, now: datetime | float, *, stalled_after_s: float = 180,
             plateau_epochs: int = 3) -> Verdict:
     """Sums the run up. Order: ended (failed / finished) > stalled > no epochs > running."""
+    v = _verdict(snapshot, now, stalled_after_s, plateau_epochs)
+    return replace(v, levels=tuple(problem_levels(snapshot)[:len(v.problems)]))
+
+
+def _verdict(snapshot: RunSnapshot, now: datetime | float, stalled_after_s: float,
+             plateau_epochs: int) -> Verdict:
     now_dt = _dt(now)
     pts, name, higher = _series(snapshot)
     best = _best(pts, higher)

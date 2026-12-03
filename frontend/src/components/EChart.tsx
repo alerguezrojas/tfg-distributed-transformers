@@ -1,20 +1,9 @@
-import { BarChart, HeatmapChart, LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
-import * as echarts from "echarts/core";
+import { Suspense, lazy } from "react";
 import type { EChartsCoreOption } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
-import { useEffect, useRef } from "react";
 
-echarts.use([
-  BarChart,
-  HeatmapChart,
-  LineChart,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  VisualMapComponent,
-  CanvasRenderer,
-]);
+// ECharts is the heaviest dependency (about 600 kB): it loads in its own chunk, when the first
+// chart is drawn, so the Runs page and the shell do not pay for it.
+const Canvas = lazy(() => import("./EChartCanvas"));
 
 interface Props {
   option: EChartsCoreOption;
@@ -22,28 +11,12 @@ interface Props {
   label: string;
 }
 
-/** Thin wrapper over an ECharts instance: resizes with its box and disposes on unmount. */
-export function EChart({ option, height, label }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts | null>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const c = echarts.init(el);
-    chart.current = c;
-    const ro = new ResizeObserver(() => c.resize());
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      c.dispose();
-      chart.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    chart.current?.setOption(option, true);
-  }, [option]);
-
-  return <div ref={ref} role="img" aria-label={label} style={{ height, width: "100%" }} />;
+/** A chart box: ``height`` already includes the X axis, so the box never scrolls inside. The
+ * box keeps its height while the library loads, so the page does not jump. */
+export function EChart(props: Props) {
+  return (
+    <Suspense fallback={<div role="img" aria-label={props.label} style={{ height: props.height, width: "100%" }} />}>
+      <Canvas {...props} />
+    </Suspense>
+  );
 }

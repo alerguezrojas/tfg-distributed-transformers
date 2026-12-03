@@ -7,6 +7,7 @@ el frontend construido (``frontend/dist``) como SPA en ``/``.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
@@ -74,12 +75,14 @@ def _unprocessable(exc: inside.BadParameter) -> HTTPException:
 def get_architecture(run_id: str, metric: str | None = None,
                      sample: int | None = Query(default=None, ge=0),
                      block: int | None = Query(default=None, ge=0),
+                     theme: Literal["light", "dark"] = "light",
                      store: RunStore = Depends(get_store)) -> schemas.ArchitectureView:
     """The formal figure of the network (SVG, from the spec read off the real model), coloured by
-    ``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail."""
+    ``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.
+    The scale is a single-hue blue; ``theme=dark`` inverts it so that "more" is the lighter end."""
     run = _run_or_404(store, run_id)
     try:
-        return inside.architecture_view(store.state(run), metric, sample, block)
+        return inside.architecture_view(store.state(run), metric, sample, block, theme == "dark")
     except inside.BadParameter as exc:
         raise _unprocessable(exc) from exc
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runRow } from "../test/fixtures";
-import { distinct, filterRuns, NO_FILTER, sortRuns } from "./runs";
+import { distinct, filterRuns, NO_FILTER, sortRuns, splitTitle } from "./runs";
 
 const a = runRow({ id: "a", model: "resnet50", dataset: "panda", best_val: 0.8, started_at: "2026-11-01T10:00:00" });
 const b = runRow({ id: "b", model: "vit_tiny", dataset: "medmnist_breast", best_val: 0.9, started_at: "2026-11-02T10:00:00" });
@@ -28,6 +28,14 @@ describe("sortRuns", () => {
     const input = [a, b, c];
     sortRuns(input, "started_at", "desc");
     expect(input.map((r) => r.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("splitTitle", () => {
+  it("separates the name from the details and drops the date", () => {
+    expect(splitTitle("vit_base, AMP, 512 px (1 Dec 10:00)")).toEqual({ name: "vit_base", details: "AMP, 512 px" });
+    expect(splitTitle("resnet50 (1 Dec)")).toEqual({ name: "resnet50", details: "" });
+    expect(splitTitle("plain")).toEqual({ name: "plain", details: "" });
   });
 });
 

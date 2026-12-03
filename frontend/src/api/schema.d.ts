@@ -75,6 +75,7 @@ export interface paths {
          * Architecture figure coloured by a metric
          * @description The formal figure of the network (SVG, from the spec read off the real model), coloured by
          *     ``metric`` at capture ``sample`` (default: the latest); ``block`` picks the block of the detail.
+         *     The scale is a single-hue blue; ``theme=dark`` inverts it so that "more" is the lighter end.
          */
         get: operations["get_architecture_api_runs__run_id__architecture_get"];
         put?: never;
@@ -632,6 +633,18 @@ export interface components {
             mode: string;
             /** Model */
             model: string;
+            /**
+             * Note
+             * @description What the row adds to its other columns: the first problem of the verdict (or the reason a run failed); empty if none.
+             * @default
+             */
+            note: string;
+            /**
+             * Note Level
+             * @description serious | info | '' (no note).
+             * @default
+             */
+            note_level: string;
             /** Planned Epochs */
             planned_epochs?: number | null;
             /** Precision */
@@ -701,6 +714,11 @@ export interface components {
             best_metric?: number | null;
             /** Headline */
             headline: string;
+            /**
+             * Problem Levels
+             * @default []
+             */
+            problem_levels: string[];
             /**
              * Problems
              * @default []
@@ -806,6 +824,7 @@ export interface operations {
                 metric?: string | null;
                 sample?: number | null;
                 block?: number | null;
+                theme?: "light" | "dark";
             };
             header?: never;
             path: {

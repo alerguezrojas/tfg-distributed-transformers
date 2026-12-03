@@ -21,6 +21,9 @@ class RunRow(BaseModel):
     state_label: str
     tone: str = Field(description="Verdict tone: ok | info | warn | error.")
     verdict: str = Field(description="One-sentence verdict.")
+    note: str = Field(default="", description="What the row adds to its other columns: the first "
+                      "problem of the verdict (or the reason a run failed); empty if none.")
+    note_level: str = Field(default="", description="serious | info | '' (no note).")
     metric_name: str
     best_val: float | None = None
     test: float | None = None
@@ -39,6 +42,8 @@ class VerdictOut(BaseModel):
     headline: str
     tone: str
     problems: list[str] = []
+    # "serious" or "info" for each problem, in the same order (analysis/verdict.problem_levels).
+    problem_levels: list[str] = []
     best_epoch: int | None = None
     best_metric: float | None = None
 

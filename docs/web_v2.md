@@ -115,6 +115,54 @@ pnpm gen:api                                 # tras tocar schemas.py o las rutas
 El CI (`.github/workflows/ci.yml`, job `frontend`) ejecuta instalación congelada, typecheck, lint,
 tests y build.
 
+## 5b. Sistema visual
+
+Instrumento de laboratorio: denso, sobrio y legible. Una sola familia tipográfica, color solo donde
+significa algo y estados completos (carga, vacío, error). Los valores viven en
+`frontend/src/index.css` y los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
+
+- **Tokens** (claro por defecto; el oscuro sigue al sistema, o se fuerza con `?theme=dark|light` o el
+  selector de la barra lateral): `page`, `surface`, `surface-2`, `ink`, `ink-2`, `ink-3`, `rule`,
+  `rule-strong`, `accent` (petróleo, `#0b6e7a` en claro y `#3db3bf` en oscuro) y los de estado
+  `good`, `warning`, `serious`, `critical`. El acento es solo para enlaces, pestaña o ítem
+  seleccionado, foco y acción principal.
+- **Tipografía**: IBM Plex Sans (interfaz) e IBM Plex Mono (cifras, códigos, rutas), auto-alojadas
+  con `@fontsource`. Escala fija de 12 / 13 (base) / 14 / 16 / 20 / 24 px; cifras tabulares en
+  tablas y ejes. Las etiquetas pequeñas van en mayúsculas de 12 px con tracking.
+- **Forma**: radio de 4 px en controles y 6 px en paneles, reglas de 1 px, sin sombras (solo el
+  tooltip de las gráficas).
+- **Estado**: siempre un punto o un icono más una etiqueta; el texto se queda en `ink`. Nunca se
+  usa el color de una serie para un estado.
+- **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`): serie categórica en orden fijo (validación
+  azul, test naranja, después verde y violeta; el color sigue a la entidad), entrenamiento en gris;
+  rampa secuencial azul para magnitudes (en oscuro el extremo claro es "más") y divergente azul a
+  rojo con gris neutro para cambios. Canvas no lee variables CSS, así que `LIGHT` y `DARK` repiten
+  los tokens y `charts.test.ts` comprueba que coinciden con `index.css`. Cada gráfica lleva su "How
+  to read it" y, las de curvas, la alternativa en tabla. La figura de la arquitectura recibe
+  `?theme=` y el servidor la dibuja con la paleta del tema (`render_svg(palette=...)`).
+- **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
+  largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
+  *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
+  La línea de la mejor época se dibuja con `markLine` (filete `rule-strong`, etiqueta "best").
+- **Nivel de los problemas del veredicto**: icono de aviso solo para los graves y de nota para los
+  informativos (`problem_levels` en `RunDetail.verdict`, calculado en `analysis/verdict.py` con la
+  misma regla que ordena los problemas). La columna "Notes" de Runs muestra solo el primero (o el
+  motivo del fallo), truncado con puntos suspensivos y el texto completo en `title`; por debajo de
+  640 px el estado queda como un punto con su etiqueta en `aria-label`.
+- **Contraste**: todos los tokens de texto, `ink-3` incluido, llegan a 4,5:1 sobre `page`,
+  `surface` y `surface-2` en los dos temas (lo comprueba `charts.test.ts`).
+- **Peso**: ECharts ya se importaba por módulos (`echarts/core` con los gráficos, componentes y
+  renderer usados) y pesa ~600 kB por sí mismo; se carga bajo demanda (`EChart.tsx` hace `lazy` de
+  `EChartCanvas.tsx`), de modo que la página Runs y el trozo de Run no lo descargan (el trozo de
+  Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
+- **Panel o no**: un `Panel` (borde y fondo `surface`) solo contiene gráficas y tablas. Los
+  resúmenes, lecturas y descripciones van directos sobre la página, separados por reglas y
+  espacio, no en tarjetas anidadas.
+- **Tablas**: cabecera fija de 32 px sobre `surface-2`, filas de 36 px, reglas de 1 px y, en
+  estrecho, columnas secundarias ocultas o desplazamiento horizontal dentro del panel (`TH`/`TD`).
+- **Responsive**: la barra lateral pasa a cabecera por debajo de `md`; las rejillas de dos columnas
+  usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
+
 ## 6. Plan por fases
 
 1. **Runs + Run + Layers** (hecha): tabla de runs con orden y filtro; página de run con

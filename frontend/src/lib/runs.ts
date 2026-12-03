@@ -37,6 +37,14 @@ export function sortRuns(runs: RunRow[], key: SortKey, dir: SortDir): RunRow[] {
   });
 }
 
+/** 'vit_base, AMP, 512 px (1 Dec 10:00)' -> name 'vit_base', details 'AMP, 512 px' (the date is
+ * a column of its own). */
+export function splitTitle(title: string): { name: string; details: string } {
+  const bare = title.replace(/\s*\([^()]*\)\s*$/, "");
+  const cut = bare.indexOf(", ");
+  return cut < 0 ? { name: bare, details: "" } : { name: bare.slice(0, cut), details: bare.slice(cut + 2) };
+}
+
 export function distinct(runs: RunRow[], pick: (r: RunRow) => string): string[] {
   return [...new Set(runs.map(pick))].sort();
 }

@@ -5,7 +5,7 @@ import { themeFor } from "../../lib/charts";
 import { histogramOption, ridgeOption } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
-import { Button, Select } from "../ui/primitives";
+import { Panel, Segmented, Select } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus } from "./common";
 
 export function HistogramsPanel({ runId }: { runId: string }) {
@@ -33,16 +33,15 @@ export function HistogramsPanel({ runId }: { runId: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         {q.data.kinds.length > 1 && (
-          <div role="group" aria-label="Histogram of" className="flex gap-2">
-            {q.data.kinds.map((k) => (
-              <Button key={k} active={k === set.kind} onClick={() => setKind(k)}>
-                {k === "weights" ? "Weights" : "Gradients"}
-              </Button>
-            ))}
-          </div>
+          <Segmented
+            label="Histogram of"
+            options={q.data.kinds.map((k) => ({ value: k, label: k === "weights" ? "Weights" : "Gradients" }))}
+            value={set.kind}
+            onChange={setKind}
+          />
         )}
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Layer group</span>
+        <label className="flex flex-col gap-1 text-ui">
+          <span className="text-ink-2">Layer group</span>
           <Select value={set.group} onChange={(e) => setGroup(e.target.value)}>
             {set.groups.map((g) => (
               <option key={g} value={g}>
@@ -62,8 +61,12 @@ export function HistogramsPanel({ runId }: { runId: string }) {
         )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <EChart option={bars} height={300} label={`${set.group} ${set.kind} at epoch ${epoch}`} />
-        <EChart option={ridge} height={300} label={`${set.group} ${set.kind} epoch by epoch`} />
+        <Panel className="px-4 py-3">
+          <EChart option={bars} height={300} label={`${set.group} ${set.kind} at epoch ${epoch}`} />
+        </Panel>
+        <Panel className="px-4 py-3">
+          <EChart option={ridge} height={300} label={`${set.group} ${set.kind} epoch by epoch`} />
+        </Panel>
       </div>
       <HowToRead>{q.data.how_to_read}</HowToRead>
     </div>
