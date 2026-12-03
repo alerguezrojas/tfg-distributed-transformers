@@ -6,6 +6,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- `docs/research/skills_terceros.md`: revisión de seguridad de once skills de terceros para Claude Code
+  (diseño y seguridad), con la decisión de cuáles se usan y cómo.
 - `docs/research/panda_soluciones_y_datasets.md`: ingredientes de las soluciones ganadoras de PANDA
   con fuentes abiertas (diapositivas de PND, documento del 2.º), qué es comparable con el test
   oculto de Kaggle, plan priorizado con costes y datasets externos de próstata (PAR, SICAPv2,
