@@ -67,10 +67,10 @@ export function HistogramsPanel({ runId }: { runId: string }) {
         )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="px-4 py-3">
+        <Panel className="px-5 py-4 sm:px-6">
           <EChart option={bars} height={300} label={`${set.group} ${set.kind} at epoch ${epoch}`} />
         </Panel>
-        <Panel className="px-4 py-3">
+        <Panel className="px-5 py-4 sm:px-6">
           <EChart option={ridge} height={300} label={`${set.group} ${set.kind} epoch by epoch`} />
         </Panel>
       </div>

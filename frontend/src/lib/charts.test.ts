@@ -3,7 +3,7 @@ import { EPOCH_MAP, HEATMAP } from "../test/fixtures";
 import { epochCells, epochMapOption, histogramOption } from "./insideCharts";
 import { shownEpochsNote } from "../components/inside/HistogramsView";
 import { readFileSync } from "node:fs";
-import { DARK, DENSE_COLUMNS, fmtValue, heatData, heatmapOption, heatSeries, LIGHT, lossOption, scaleTicks, type ChartTheme } from "./charts";
+import { DARK, DENSE_COLUMNS, fmtValue, heatData, heatmapOption, heatSeries, LIGHT, lossOption, lossShadeFrom, metricOption, scaleTicks, type ChartTheme } from "./charts";
 import { runDetail } from "../test/fixtures";
 
 describe("heatData", () => {
@@ -78,6 +78,10 @@ describe("tokens of index.css and palettes of charts.ts", () => {
     expect(t.ink2).toBe(tokens["ink-2"]);
     expect(t.ink3).toBe(tokens["ink-3"]);
     expect(t.rule).toBe(tokens["rule"]);
+    expect(t.ruleSoft).toBe(tokens["rule-soft"]);
+    expect(t.accent).toBe(tokens["accent"]);
+    expect(t.valLoss).toBe(tokens["val-loss"]);
+    expect(t.train).toBe(tokens["train"]);
     expect(t.ruleStrong).toBe(tokens["rule-strong"]);
     expect(t.surface).toBe(tokens["surface"]);
     expect(t.surface2).toBe(tokens["surface-2"]);
@@ -110,12 +114,33 @@ describe("contrast of the text tokens", () => {
     const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
     return new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(body)![1]!;
   };
-  it.each([
+  const THEMES = [
     ["light", ":root {"],
     ["dark", ':root[data-theme="dark"]'],
-  ])("ink-3 reaches 4.5:1 on page, surface and surface-2 (%s)", (_n, open) => {
-    for (const bg of ["page", "surface", "surface-2"]) {
-      expect(ratio(pick(open, "ink-3"), pick(open, bg))).toBeGreaterThanOrEqual(4.5);
+  ] as const;
+  it.each(THEMES)("ink and ink-2 reach 4.5:1 on page, surface and surface-2 (%s)", (_n, open) => {
+    for (const fg of ["ink", "ink-2", "ink-3", "accent"]) {
+      for (const bg of ["page", "surface", "surface-2"]) {
+        expect(ratio(pick(open, fg), pick(open, bg)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it.each(THEMES)("state text reaches 4.5:1 on its soft tint, and the dark block's text on it (%s)", (_n, open) => {
+    for (const [fg, bg] of [
+      ["good", "good-soft"],
+      ["warning", "warning-soft"],
+      ["critical", "critical-soft"],
+      ["accent", "accent-soft"],
+      ["ink-2", "surface-2"],
+      ["slab-ink", "slab"],
+      ["slab-ink-2", "slab"],
+    ]) {
+      expect(ratio(pick(open, fg!), pick(open, bg!)), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it.each(THEMES)("the curves are visible on the surface, 3:1 (%s)", (_n, open) => {
+    for (const line of ["accent", "val-loss", "train"]) {
+      expect(ratio(pick(open, line), pick(open, "surface")), line).toBeGreaterThanOrEqual(3);
     }
   });
 });
@@ -127,10 +152,65 @@ describe("charts shape", () => {
     expect(border(DENSE_COLUMNS + 1)).toBe(0);
   });
 
-  it("curves draw the best epoch as a line labelled best", () => {
-    const opt = lossOption(runDetail(), LIGHT) as { series: { markLine?: { data: { xAxis: number }[]; label: { formatter: string } } }[] };
+  it("the metric curve marks the best epoch with a point carrying its value", () => {
+    const d = runDetail();
+    d.curves.push({ epoch: 3, train_loss: 0.3, val_loss: 0.5, val_metric: 0.915, epoch_time_s: 2 });
+    const opt = metricOption(d, LIGHT) as unknown as {
+      series: { markPoint?: { data: { coord: number[] }[]; label: { formatter: string } }; markLine?: { data: { xAxis: number }[] } }[];
+    };
+    expect(opt.series[0]?.markPoint?.data[0]?.coord).toEqual([3, 0.915]);
+    expect(opt.series[0]?.markPoint?.label.formatter).toBe("0.915");
     expect(opt.series[0]?.markLine?.data[0]?.xAxis).toBe(3);
-    expect(opt.series[0]?.markLine?.label.formatter).toBe("best");
+  });
+
+  it("the loss curves are validation in pink and training dashed in grey, with no best marker", () => {
+    const opt = lossOption(runDetail(), LIGHT) as unknown as {
+      series: { name: string; color: string; lineStyle: { type: unknown }; markPoint?: unknown; markArea?: unknown }[];
+    };
+    expect(opt.series.map((s) => [s.name, s.color])).toEqual([
+      ["Validation", LIGHT.valLoss],
+      ["Train", LIGHT.train],
+    ]);
+    expect(opt.series[1]?.lineStyle.type).toEqual([6, 6]);
+    expect(opt.series[0]?.markPoint).toBeUndefined();
+    expect(opt.series[0]?.markArea).toBeUndefined();
+  });
+
+  it("the loss curve shades from the given epoch to the last one", () => {
+    const opt = lossOption(runDetail(), LIGHT, 1) as unknown as { series: { markArea?: { data: { xAxis: number }[][] } }[] };
+    expect(opt.series[0]?.markArea?.data[0]?.map((p) => p.xAxis)).toEqual([1, 2]);
+  });
+});
+
+describe("lossShadeFrom", () => {
+  const curve = (vals: number[]) => vals.map((v, i) => ({ epoch: i + 1, train_loss: 1, val_loss: v, val_metric: 0.5, epoch_time_s: 1 }));
+  const detail = (problems: string[], vals: number[]) => ({
+    curves: curve(vals),
+    verdict: { ...runDetail().verdict, problems, problem_levels: problems.map(() => "info") },
+  });
+
+  it("starts at the epoch the verdict names when the validation loss really ends higher", () => {
+    const d = detail(["Validation loss rose from epoch 3 and diverged at epoch 4, while the metric kept improving"], [1, 0.8, 0.7, 1.2, 2]);
+    expect(lossShadeFrom(d)).toBe(3);
+  });
+
+  it("understands the overfitting wording ('since epoch N')", () => {
+    expect(lossShadeFrom(detail(["Overfitting since epoch 2 (val loss up 3 epochs while train loss falls)"], [1, 0.7, 0.9, 1.1]))).toBe(2);
+  });
+
+  it("does not shade without a loss problem in the verdict", () => {
+    expect(lossShadeFrom(detail(["Gradient spikes from epoch 2, 5 times"], [1, 0.8, 1.5, 2]))).toBeNull();
+    expect(lossShadeFrom(detail([], [1, 0.8, 1.5, 2]))).toBeNull();
+  });
+
+  it("does not shade when the data do not back the epoch (unknown epoch, or the loss ends lower)", () => {
+    expect(lossShadeFrom(detail(["Validation loss rose from epoch 9"], [1, 0.8, 0.9]))).toBeNull();
+    expect(lossShadeFrom(detail(["Validation loss rose from epoch 2"], [1, 0.9, 0.8, 0.7]))).toBeNull();
+    expect(lossShadeFrom(detail(["Validation loss rose from epoch 3"], [1, 0.9, 0.8]))).toBeNull(); // nothing after it
+  });
+
+  it("does not shade a loss problem with no epoch in it", () => {
+    expect(lossShadeFrom(detail(["Validation loss diverged"], [1, 0.8, 1.5, 2]))).toBeNull();
   });
 });
 

@@ -33,7 +33,7 @@ export function LayerTimeView({ runId }: { runId: string }) {
           value={current.key}
           onChange={setSelected}
         />
-        <Panel className="flex flex-col gap-2 px-4 py-3">
+        <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
           <EChart
             option={option}
             height={heatHeight(current.y.length)}

@@ -173,7 +173,7 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** elegir la dirección de diseño de la página Run e implementarla (con nueva auditoría de datos); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** dirección "H" elegida e implementada en la web v2 (PR de `feat/web-diseno-h`); falta el visor de casos y la sección por clase (necesitan endpoints) y repetir la auditoría de datos; web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo

@@ -6,6 +6,8 @@ import { RunsPage } from "./pages/Runs";
 
 // The Run page pulls in ECharts: it loads on demand, so the Runs table opens fast.
 const RunPage = lazy(() => import("./pages/Run").then((m) => ({ default: m.RunPage })));
+const RunOverview = lazy(() => import("./pages/RunOverview").then((m) => ({ default: m.RunOverview })));
+const RunInside = lazy(() => import("./pages/RunInside").then((m) => ({ default: m.RunInside })));
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { staleTime: 10_000, refetchOnWindowFocus: false } } });
@@ -20,11 +22,28 @@ export function AppRoutes() {
         <Route
           path="runs/:id"
           element={
-            <Suspense fallback={<p className="text-ink-2">Loading...</p>}>
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
               <RunPage />
             </Suspense>
           }
-        />
+        >
+          <Route
+            index
+            element={
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+                <RunOverview />
+              </Suspense>
+            }
+          />
+          <Route
+            path="inside"
+            element={
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+                <RunInside />
+              </Suspense>
+            }
+          />
+        </Route>
         <Route path="*" element={<Navigate to="/runs" replace />} />
       </Route>
     </Routes>
