@@ -61,6 +61,10 @@ export function runDetail(): RunDetail {
       { epoch: 1, train_loss: 1, val_loss: 1.1, val_metric: 0.6, epoch_time_s: 2 },
       { epoch: 2, train_loss: 0.5, val_loss: 0.6, val_metric: 0.8, epoch_time_s: 2 },
     ],
+    val_metrics: [
+      { key: "val_auc", label: "AUC", higher_is_better: true, values: [0.6, 0.8] },
+      { key: "val_acc", label: "Accuracy", higher_is_better: true, values: [0.55, 0.7] },
+    ],
     has_layers: true,
   };
 }

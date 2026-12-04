@@ -4,6 +4,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **API de la web v2 para la página Run rediseñada** ([`docs/web_v2.md`](docs/web_v2.md)):
+  `RunDetail.val_metrics` (todas las métricas `val_*` por época, la principal primero),
+  `GET /api/runs/{id}/classes` (matriz de confusión, recall por clase, exactitud y `within_one`
+  de la validación completa), `GET /api/runs/{id}/cases` (casos del panel de Grad-CAM con su
+  predicción) y `GET /api/runs/{id}/cases/{k}/image` (imagen original o miniatura, con el mapa
+  de Grad-CAM superpuesto con una LUT magma en NumPy). Resolver de imágenes de PANDA en
+  `src/web/case_images.py` (orden de validación igual al de `PandaDataset`: por `image_id`).
+
 ### Cambiado
 
 - **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
