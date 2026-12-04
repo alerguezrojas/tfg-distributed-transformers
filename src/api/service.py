@@ -26,7 +26,7 @@ from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1
+from src.web.run_meta import F1, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 
@@ -231,10 +231,10 @@ class RunStore:
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
-            val_metrics=self._val_metrics(run, s.metric_name, [e.epoch for e in snap.epochs]),
+            val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs]),
             has_layers=bool(state and (state.layers or state.activations)))
 
-    def _val_metrics(self, run: RunInfo, main: str, epochs: list[int]) -> list[schemas.MetricSeries]:
+    def _val_metrics(self, run: RunInfo, epochs: list[int]) -> list[schemas.MetricSeries]:
         """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
         one value per epoch of ``curves`` (looked up by epoch number). Only the CSV: without one
         the list is empty."""
@@ -244,7 +244,8 @@ class RunStore:
         if "epoch" not in frame.columns:
             return []
         keys = [c for c in frame.columns if c.startswith("val_") and c != "val_loss"]
-        keys.sort(key=lambda c: c != f"val_{main.lower()}")      # stable: the main one first
+        main = resolve_metric(run.main_metric, frame).column
+        keys.sort(key=lambda c: c != main)                       # stable: the main one first
         rows = frame.set_index("epoch")
         out = []
         for key in keys:

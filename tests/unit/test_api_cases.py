@@ -267,3 +267,29 @@ def test_real_run_cases(real_client):
     assert c12["probs"][3] == pytest.approx(0.839, abs=1e-3)
     r = real_client.get(f"/api/runs/{REAL}/cases/0/image?layer=cam&epoch=14")
     assert r.status_code == 200 and max(Image.open(io.BytesIO(r.content)).size) <= 512
+
+
+def test_splits_anonymised_in_manifest(tmp_path):
+    _panda_tree(tmp_path)
+    for name in ("<data_root:panda>/splits.csv", "<abs>/splits.csv", "/other/machine/splits.csv"):
+        assert case_images.splits_file(tmp_path, {"splits": name}) == tmp_path / "splits.csv"
+    assert case_images.val_partition(tmp_path, {"splits": "<abs>/splits.csv"})
+
+
+def test_biopsies_dropped_when_partition_does_not_match(tmp_path):
+    """A CSV whose grades disagree with the run's labels gives no sample id (never another biopsy's)."""
+    _make_run(tmp_path)
+    d = next(tmp_path.rglob(f"inspect_{STAMP}"))
+    monitor = cases._monitor(d)
+    labels = monitor.targets[monitor.panel].argmax(axis=1)
+    good = [case_images.Biopsy(f"id{k}", int(g), None, None) for k, g in enumerate(labels)]
+    assert cases._consistent(d, monitor, good)
+    bad = [case_images.Biopsy("x", (int(labels[0]) + 1) % N_CLASSES, None, None), *good[1:]]
+    assert not cases._consistent(d, monitor, bad)
+    assert not cases._consistent(d, monitor, [None, *good[1:]])
+
+
+def test_cam_default_epoch_matches_cases(make_client):
+    c = make_client()
+    assert c.get(f"/api/runs/{STAMP}/cases").json()["epoch"] == 2
+    assert c.get(f"/api/runs/{STAMP}/cases/0/image?layer=cam").status_code == 200

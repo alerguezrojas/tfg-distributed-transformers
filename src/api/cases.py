@@ -9,6 +9,8 @@ Sin torch ni matplotlib: el mapa de color es una LUT de NumPy y las imágenes se
 from __future__ import annotations
 
 import io
+import re
+import threading
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -16,7 +18,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from src.analysis.io import MonitorSet, list_epochs, load_epoch, load_monitor_set
+from src.analysis.io import MonitorSet, load_epoch, load_groups, load_monitor_set
 from src.api import schemas
 from src.api.service import _num
 from src.run_manifest import read_manifest
@@ -57,11 +59,22 @@ def magma(x: np.ndarray) -> np.ndarray:
 
 # ── Reading the inspection folder ──────────────────────────────────────────────────────────
 
-def _epochs_with(directory: Path, key: str) -> list[int]:
+_EPOCH_FILE = re.compile(r"^epoch_(\d+)\.npz$")
+
+
+def _epoch_files(directory: Path) -> dict[int, Path]:
+    """The ``epoch_NNN.npz`` that exist in ``directory``: epoch -> path. A value of the request
+    is only ever looked up here, never formatted into a file name."""
+    if not directory.is_dir():
+        return {}
+    return {int(m.group(1)): f for f in sorted(directory.iterdir())
+            if (m := _EPOCH_FILE.match(f.name))}
+
+
+def _epochs_with(files: dict[int, Path], key: str) -> list[int]:
     """Epochs whose ``.npz`` holds ``key`` (only the zip directory is read, not the arrays)."""
     out = []
-    for e in list_epochs(directory):
-        path = directory / f"epoch_{e:03d}.npz"
+    for e, path in files.items():
         try:
             if too_large_note(path):
                 continue
@@ -83,24 +96,28 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
 
 
-def _epoch(directory: Path, epoch: int):
-    path = directory / f"epoch_{epoch:03d}.npz"
+def _epoch(directory: Path, files: dict[int, Path], epoch: int):
+    path = files.get(epoch)
+    if path is None:
+        raise BadEpoch(f"Epoch {epoch} has no stored data")
     note = too_large_note(path)
     if note:
         raise BadEpoch(note)
     try:
-        return load_epoch(directory, epoch)
+        return load_epoch(directory, next(e for e in files if e == epoch))
     except (OSError, ValueError) as exc:
         raise BadEpoch(f"Epoch {epoch} has no readable inspection data") from exc
 
 
 def _choose(epochs: list[int], epoch: int | None, best: int | None) -> int:
-    """``epoch`` if given (it must be in ``epochs``), else the best epoch if it has data, else the last."""
+    """``epoch`` if given (it must be in ``epochs``), else the best epoch if it has data, else the
+    last. The result is an element of ``epochs``, not the value that came in."""
     if epoch is not None:
-        if epoch not in epochs:
+        found = [e for e in epochs if e == epoch]
+        if not found:
             raise BadEpoch(f"Epoch {epoch} has no stored data (epochs with data: "
-                           f"{epochs[0]}-{epochs[-1]})")
-        return epoch
+                           f"{epochs[0]}-{epochs[-1]})" if epochs else f"Epoch {epoch} has no stored data")
+        return found[0]
     return best if best in epochs else epochs[-1]
 
 
@@ -137,21 +154,22 @@ def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> sch
     classes, ordinal, reason = _single_label(run, monitor)
     if reason:
         return schemas.ClassReport(available=False, reason=reason, ordinal=ordinal)
-    epochs = _epochs_with(directory, "val_probs")
+    files = _epoch_files(directory)
+    epochs = _epochs_with(files, "val_probs")
     if not epochs:
         return schemas.ClassReport(
             available=False, ordinal=ordinal, classes=classes,
             reason="No epoch stored the full validation predictions (the monitor skips them when "
                    "the validation set is too large).")
     chosen = _choose(epochs, epoch, best_epoch)
-    data = _epoch(directory, chosen)
+    data = _epoch(directory, files, chosen)
     if data.val_probs is None or data.val_targets is None:
         raise BadEpoch(f"Epoch {chosen} has no full-validation predictions")
     n = data.val_probs.shape[1]
     confusion, exact, within = _scores(data.val_probs, data.val_targets, ordinal, n)
     first = (chosen, exact, within)
     if epochs[0] != chosen:
-        f = _epoch(directory, epochs[0])
+        f = _epoch(directory, files, epochs[0])
         first = None
         if f.val_probs is not None and f.val_targets is not None:
             _, fe, fw = _scores(f.val_probs, f.val_targets, ordinal, n)
@@ -174,6 +192,7 @@ class _Partitions:
 
     def __init__(self, size: int = 4) -> None:
         self._size, self._items = size, OrderedDict()
+        self._lock = threading.Lock()
 
     def get(self, root: Path, data_cfg: dict) -> list[case_images.Biopsy] | None:
         splits = case_images.splits_file(root, data_cfg)
@@ -182,11 +201,12 @@ class _Partitions:
         except OSError:
             return None
         key = (str(root), str(splits), repr(data_cfg.get("providers")), stamp)
-        if key not in self._items:
-            self._items[key] = case_images.val_partition(root, data_cfg)
-            while len(self._items) > self._size:
-                self._items.popitem(last=False)
-        return self._items[key]
+        with self._lock:
+            if key not in self._items:
+                self._items[key] = case_images.val_partition(root, data_cfg)
+                while len(self._items) > self._size:
+                    self._items.popitem(last=False)
+            return self._items[key]
 
 
 _PARTITIONS = _Partitions()
@@ -200,7 +220,7 @@ def _data_config(run: RunInfo, state: Any) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _biopsies(run: RunInfo, state: Any, monitor: MonitorSet):
+def _biopsies(run: RunInfo, state: Any, directory: Path, monitor: MonitorSet):
     """``(root, data_cfg, biopsy of each panel case or None)`` for a PANDA run whose data is here."""
     if run.dataset != case_images.DATASET:
         return None, {}, None
@@ -215,7 +235,28 @@ def _biopsies(run: RunInfo, state: Any, monitor: MonitorSet):
     for p in monitor.panel:
         pos = int(monitor.indices[int(p)])
         out.append(part[pos] if pos < len(part) else None)
+    if not _consistent(directory, monitor, out):
+        return root, cfg, None
     return root, cfg, out
+
+
+def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
+    """The rebuilt partition is the run's: each case's label (and centre, when ``groups.npz`` has
+    it) matches the CSV. If not, no sample id is shown rather than another biopsy's."""
+    panel = monitor.panel.astype(np.int64)
+    labels = monitor.targets[panel].argmax(axis=1)
+    try:
+        groups = load_groups(directory, len(monitor.indices)) or {}
+    except (OSError, ValueError):
+        groups = {}
+    centres = groups.get("data_provider")
+    for k, bio in enumerate(bios):
+        if bio is None or (bio.grade is not None and bio.grade != int(labels[k])):
+            return False
+        if centres is not None and bio.provider is not None and \
+                str(centres[int(panel[k])]).lower() != bio.provider.lower():
+            return False
+    return True
 
 
 def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None) -> schemas.CaseSet:
@@ -232,13 +273,14 @@ def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None
     if monitor.panel is None or len(monitor.panel) == 0:
         return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
                                reason="The monitor stored no Grad-CAM panel for this run.")
-    epochs = _epochs_with(directory, "probs")
+    files = _epoch_files(directory)
+    epochs = _epochs_with(files, "probs")
     if not epochs:
         return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
                                reason="No epoch has stored predictions.")
     chosen = _choose(epochs, epoch, best_epoch)
-    data = _epoch(directory, chosen)
-    root, cfg, bios = _biopsies(run, state, monitor)
+    data = _epoch(directory, files, chosen)
+    root, cfg, bios = _biopsies(run, state, directory, monitor)
     panel = monitor.panel.astype(np.int64)
     labels = monitor.targets[panel].argmax(axis=1)
     probs = data.probs[panel].astype(np.float32)
@@ -280,16 +322,16 @@ def overlay(tissue: np.ndarray, cam: np.ndarray) -> np.ndarray:
     return np.clip(out.round(), 0, 255).astype(np.uint8)
 
 
-def _tissue(run: RunInfo, state: Any, monitor: MonitorSet, k: int) -> np.ndarray:
+def _tissue(run: RunInfo, state: Any, directory: Path, monitor: MonitorSet, k: int) -> np.ndarray:
     """The case's original image if its dataset is here, else its enlarged monitor thumbnail."""
-    root, cfg, bios = _biopsies(run, state, monitor)
+    root, cfg, bios = _biopsies(run, state, directory, monitor)
     bio = bios[k] if bios else None
     path = case_images.mosaic_path(root, cfg, bio.image_id) if root and bio else None
-    if path is not None:
+    if path is not None and not too_large_note(path):
         try:
             with Image.open(path) as im:
                 return np.asarray(_fit(im.convert("RGB")))
-        except (OSError, ValueError):
+        except (OSError, ValueError, Image.DecompressionBombError):
             pass                                    # unreadable mosaic: the thumbnail will do
     if monitor.thumbs is None:
         raise NotFound("This run stored no thumbnails")
@@ -302,14 +344,18 @@ class _ImageCache:
 
     def __init__(self, size: int = _MAX_IMAGES) -> None:
         self._size, self._items = size, OrderedDict()
+        self._lock = threading.Lock()
 
     def get(self, key, make) -> bytes:
-        if key in self._items:
-            self._items.move_to_end(key)
-            return self._items[key]
-        value = self._items[key] = make()
-        while len(self._items) > self._size:
-            self._items.popitem(last=False)
+        with self._lock:
+            if key in self._items:
+                self._items.move_to_end(key)
+                return self._items[key]
+        value = make()
+        with self._lock:
+            self._items[key] = value
+            while len(self._items) > self._size:
+                self._items.popitem(last=False)
         return value
 
 
@@ -329,20 +375,24 @@ def case_image(run: RunInfo, state: Any, best_epoch: int | None, k: int, layer: 
         raise NotFound("This run has no Grad-CAM panel")
     if not 0 <= k < len(monitor.panel):
         raise NotFound(f"Case {k} is not in the panel (0-{len(monitor.panel) - 1})")
-    chosen = None
+    _, _, reason = _single_label(run, monitor)
+    if reason:
+        raise NotFound(reason)
+    chosen, paths = None, [directory / "monitor_set.npz"]
+    files = _epoch_files(directory)
     if layer == "cam":
-        epochs = _epochs_with(directory, "cam")
+        epochs = _epochs_with(files, "probs")          # the same epochs as /cases
         if not epochs:
-            raise NotFound("No epoch stored Grad-CAM maps")
+            raise NotFound("No epoch stored predictions")
         chosen = _choose(epochs, epoch, best_epoch)
-    files = [directory / "monitor_set.npz"] + ([directory / f"epoch_{chosen:03d}.npz"] if chosen else [])
-    key = (str(directory), k, layer, chosen, tuple(f.stat().st_mtime_ns for f in files),
+        paths.append(files[chosen])
+    key = (str(directory), k, layer, chosen, tuple(f.stat().st_mtime_ns for f in paths),
            case_images.panda_root())
 
     def make() -> bytes:
-        tissue = _tissue(run, state, monitor, k)
+        tissue = _tissue(run, state, directory, monitor, k)
         if chosen is not None:
-            data = _epoch(directory, chosen)
+            data = _epoch(directory, files, chosen)
             if data.cam is None or k >= len(data.cam):
                 raise NotFound(f"Epoch {chosen} stored no Grad-CAM map for case {k}")
             tissue = overlay(tissue, data.cam[k])

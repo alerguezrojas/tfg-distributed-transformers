@@ -27,6 +27,7 @@ DEFAULT_SPLITS = "splits.csv"
 @dataclass(frozen=True)
 class Biopsy:
     image_id: str
+    grade: int | None
     gleason: str | None
     provider: str | None
 
@@ -52,8 +53,16 @@ def _providers(data_cfg: dict, split: str) -> list[str] | None:
 
 
 def splits_file(root: Path, data_cfg: dict) -> Path:
-    """The splits CSV of the run (``data.splits``, ``splits.csv`` by default)."""
-    return _under(root, data_cfg.get("splits"), DEFAULT_SPLITS)
+    """The splits CSV of the run (``data.splits``, ``splits.csv`` by default). A path of another
+    machine, or anonymised in the manifest (``<data_root:panda>/x.csv``, ``<abs>/x.csv``), is
+    taken as its file name under ``root``."""
+    name = data_cfg.get("splits")
+    if not name:
+        return root / DEFAULT_SPLITS
+    path = _under(root, name, DEFAULT_SPLITS)
+    if str(name).startswith("<") or (Path(str(name)).is_absolute() and not path.is_file()):
+        return root / Path(str(name)).name
+    return path
 
 
 def val_partition(root: Path, data_cfg: dict) -> list[Biopsy] | None:
@@ -72,8 +81,9 @@ def val_partition(root: Path, data_cfg: dict) -> list[Biopsy] | None:
         return None
     gleason = meta["gleason_score"] if "gleason_score" in meta else [None] * len(meta)
     provider = meta["data_provider"] if "data_provider" in meta else [None] * len(meta)
-    return [Biopsy(str(i), _text(g), _text(p))
-            for i, g, p in zip(meta["image_id"], gleason, provider)]
+    grade = meta["isup_grade"] if "isup_grade" in meta else [None] * len(meta)
+    return [Biopsy(str(i), None if pd.isna(u) else int(u), _text(g), _text(p))
+            for i, u, g, p in zip(meta["image_id"], grade, gleason, provider)]
 
 
 def mosaic_path(root: Path, data_cfg: dict, image_id: str) -> Path | None:
@@ -81,7 +91,8 @@ def mosaic_path(root: Path, data_cfg: dict, image_id: str) -> Path | None:
     value with a separator is refused anyway: only a file name is ever joined to the folder."""
     if not image_id or Path(image_id).name != image_id:
         return None
-    folder = _under(root, data_cfg.get("mosaics"), DEFAULT_MOSAIC_DIR)
+    name = str(data_cfg.get("mosaics") or "")
+    folder = _under(root, None if name.startswith("<") else name, DEFAULT_MOSAIC_DIR)
     if not folder.is_dir():             # an absolute path of another machine: the profile's root
         folder = root / (Path(str(data_cfg.get("mosaics") or DEFAULT_MOSAIC_DIR)).name)
     path = folder / f"{image_id}{MOSAIC_EXT}"
