@@ -6,8 +6,27 @@
 
 ## Estado actual
 
-> Actualizado el 03/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 04/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**Cerrado el 04/12/2026 (después de la 1.7.0, en `develop`).**
+- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
+  pasar a `main` en la próxima versión; entradas en `CHANGELOG.md`, *Unreleased*): CSP con el hash
+  del script inline calculado con un parser de HTML, cabeceras `nosniff`, `Referrer-Policy` y
+  `X-Frame-Options`, sin `/docs` ni `/redoc` (se mantiene `/openapi.json`), degradación ante
+  especificaciones de arquitectura mal formadas, tope de 1 GB por fichero leído
+  (`PARAVIT_WEB_MAX_BYTES`, también en las lecturas de log de Streamlit) e ids únicos cuando dos
+  runs comparten sello (sufijo derivado de la carpeta y etiqueta desambiguada).
+- **Diseño de la web v2.** Hay un lienzo de diseño privado con siete direcciones para la página Run,
+  todas con datos reales del run de ViT-B en VERODE del 29/11 (QWK 0,828). A-C las rechazó el autor
+  ("huelen a IA"); D (estilo Apple) y E (ficha de modelo estilo Hugging Face); F y G, inspiradas en
+  referencias de las galerías Godly (ahora recent.design) y Framer. G incluye un visor de los 16
+  casos de validación del panel de Grad-CAM, con la predicción real de la época 14. Pendiente: que
+  el autor elija dirección; después se implementa en `frontend/` y se repite la auditoría de datos.
+- **Hallazgo de datos.** Ese run de ViT-B se entrenó con los mosaicos de 16 teselas
+  (`mosaics_l1_16x256`, valor por defecto de `data.mosaics`), no con los de 36. Los ids de validación
+  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"`, en el
+  orden de `train.csv`.
 
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
@@ -154,7 +173,7 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** opinión del autor sobre la web v2 rediseñada; web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** elegir la dirección de diseño de la página Run e implementarla (con nueva auditoría de datos); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
