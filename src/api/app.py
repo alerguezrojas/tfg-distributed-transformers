@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
@@ -29,8 +29,29 @@ ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "frontend" / "dist"
 _ALLOWED_HOSTS = [HOST, "localhost"]
 
-# <script> without ``src`` (the inline theme script of index.html): its text is what CSP hashes.
-_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+
+class _InlineScripts(HTMLParser):
+    """Text of every ``<script>`` without ``src`` (the inline theme script of index.html): what
+    the CSP hashes. An HTML parser, not a regex, so any valid end tag (``</script >``) counts."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.scripts: list[str] = []
+        self._current: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and not any(name == "src" for name, _ in attrs):
+            self._current = []
+
+    def handle_data(self, data: str) -> None:
+        if self._current is not None:
+            self._current.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._current is not None:
+            self.scripts.append("".join(self._current))
+            self._current = None
+
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
@@ -133,8 +154,11 @@ def inline_script_hashes(dist: Path) -> list[str]:
         html = (dist / "index.html").read_text(encoding="utf-8")
     except OSError:
         return []
+    parser = _InlineScripts()
+    parser.feed(html)
+    parser.close()
     return ["'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'"
-            for code in _INLINE_SCRIPT.findall(html) if code.strip()]
+            for code in parser.scripts if code.strip()]
 
 
 def content_security_policy(script_hashes: list[str]) -> str:

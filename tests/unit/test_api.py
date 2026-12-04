@@ -389,6 +389,20 @@ def test_csp_hash_follows_the_script_and_without_dist_has_none(tmp_path):
     assert "script-src 'self';" in c.get("/api/runs").headers["content-security-policy"]
 
 
+def test_csp_hash_reads_scripts_with_an_html_parser(tmp_path):
+    import base64
+    import hashlib
+
+    from src.api.app import inline_script_hashes
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(
+        '<script type="module" src="/a.js"></script><SCRIPT>var t = "<b>";</script >'
+        "<script>  </script>", encoding="utf-8")
+    digest = base64.b64encode(hashlib.sha256(b'var t = "<b>";').digest()).decode()
+    assert inline_script_hashes(dist) == [f"'sha256-{digest}'"]   # src and blank ones skipped
+
+
 def test_swagger_pages_are_gone_but_openapi_stays(client):
     assert client.get("/docs").status_code == 404
     assert client.get("/redoc").status_code == 404
