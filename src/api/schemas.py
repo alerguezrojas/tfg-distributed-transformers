@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 class RunRow(BaseModel):
     """One row of the Runs table."""
 
-    id: str = Field(description="Stable run id (the run's timestamp); safe to use in a URL.")
+    id: str = Field(description="Stable run id: the run's timestamp, plus '-' and a folder tag when another run shares it; safe to use in a URL.")
     title: str = Field(description="What was trained, e.g. 'vit_base, AMP (29 Nov 22:35)'.")
     started_at: str = Field(description="Start time, ISO 8601 (local time, no zone).")
     dataset: str

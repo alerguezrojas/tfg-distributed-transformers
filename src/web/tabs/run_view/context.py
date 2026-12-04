@@ -105,8 +105,8 @@ def epoch_controls(c: InspectorCtx, run) -> None:
         st.caption(f"Epoch {c.epochs[0]}, the only one inspected.")
         return
     a, b = st.columns([1, 4], vertical_alignment="center")
-    if a.toggle("Latest epoch", value=True, key=f"insp_follow_{run.timestamp}"):
+    if a.toggle("Latest epoch", value=True, key=f"insp_follow_{run.run_id}"):
         b.caption(f"Epoch {c.epochs[-1]}, following new epochs.")
     else:
         c.epoch = b.select_slider("Epoch", c.epochs, value=c.epochs[-1],
-                                  key=f"insp_epoch_{run.timestamp}")
+                                  key=f"insp_epoch_{run.run_id}")

@@ -43,6 +43,10 @@ HISTOGRAM_HOW = ("Left, the distribution of one layer group at the chosen epoch.
                  "spike at zero show it stops learning.")
 
 
+# What a hand-edited or truncated ``architecture`` event can raise while the figure is built.
+_MALFORMED = (KeyError, TypeError, ValueError, AttributeError)
+
+
 class BadParameter(ValueError):
     """A query parameter outside what the run offers (the route answers 422)."""
 
@@ -173,7 +177,12 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
             reason="This run has no architecture description. It needs the monitor (monitor.enabled) "
                    "with monitor.architecture on, which samples one training batch every "
                    "training.log_batch_every batches.")
-    spec = spec_of(arch)
+    malformed = False
+    try:
+        spec = spec_of(arch)
+        n_blocks = block_count(spec) if spec else 0
+    except _MALFORMED:                  # a corrupt spec in the events file must not give a 500
+        spec, n_blocks, malformed = None, 0, True
     metrics = arch_metrics(arch)
     chosen = metric or metrics[0].key
     if chosen not in {m.key for m in metrics}:
@@ -187,7 +196,6 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     act = acts[idx] if pts else None
     lay = nearest_layers(state.layers, *pts[idx]) if pts else None
     vals = values(chosen, act, lay) if pts else {}
-    n_blocks = block_count(spec) if spec else 0
     if block is not None and not 0 <= block < max(n_blocks, 1):
         raise BadParameter(f"block {block} out of range")
     used = (n_blocks - 1 if block is None else block) if n_blocks >= 2 else None
@@ -196,24 +204,43 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
         note = "The architecture is known but no batch has been sampled yet."
     elif source == "layers" and not vals:
         note = "No layers event for this sample (it needs monitor.layers)."
-    svg = None
+    svg, rows = None, None
     if spec is not None:
         unit = chosen in UNIT_METRICS
-        svg = render_svg(spec, vals or None, log=log, label=label, theme="inherit", block=used,
-                         vmin=0.0 if unit else None, vmax=1.0 if unit else None,
-                         palette="blue-dark" if dark else "blue")
-    table = [{k: "" if v is None else str(v) for k, v in row.items()}
-             for row in (stage_rows(spec) if spec else generic_rows(arch))]
-    if spec is None:
+        try:
+            svg = render_svg(spec, vals or None, log=log, label=label, theme="inherit", block=used,
+                             vmin=0.0 if unit else None, vmax=1.0 if unit else None,
+                             palette="blue-dark" if dark else "blue")
+            rows = stage_rows(spec)
+        except _MALFORMED:
+            svg, spec, malformed = None, None, True
+    if rows is None:
+        try:
+            rows = generic_rows(arch)
+        except _MALFORMED:
+            rows = []
+    table = [{k: "" if v is None else str(v) for k, v in row.items()} for row in rows]
+    if malformed:
+        note = ("The formal specification of the network recorded in this run is malformed, so "
+                "the figure cannot be drawn: only the generic table of modules is shown. "
+                + (note or "")).strip()
+    elif spec is None:
         note = ("This run has no formal specification of the network (it was recorded before the "
                 "figure existed, or building it failed): only the generic table of modules is "
                 "shown. " + (note or "")).strip()
+    try:
+        cap = caption(arch, spec)
+        findings = [schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)]
+    except _MALFORMED:
+        cap, findings = "", []
+        note = ((note or "") + " The architecture description of this run is malformed: its "
+                "caption and findings are left out.").strip()
     return schemas.ArchitectureView(
-        available=True, model=arch.get("model"), caption=caption(arch, spec),
+        available=True, model=arch.get("model"), caption=cap,
         has_spec=spec is not None, samples=_sample_points(pts), sample=idx if pts else None,
         metrics=metrics, metric=chosen, n_blocks=n_blocks, block=used, note=note, svg=svg,
         table=table,
-        findings=[schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)])
+        findings=findings)
 
 
 def attention_view(state: RunState | None, sample: int | None) -> schemas.AttentionEntropy:

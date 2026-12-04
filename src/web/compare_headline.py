@@ -78,7 +78,7 @@ def series_entries(series: Sequence[Series], metric: MetricInfo,
         out.append(Entry(
             label=name if s.n == 1 else f"{name} \u00d7{s.n}",
             val=_mean(n.get("best") for n in nums),
-            test=_mean(tests.get(r.timestamp) for r in s.runs),
+            test=_mean(tests.get(r.run_id) for r in s.runs),
             time_s=_mean(n.get("duration_s") for n in nums),
             energy_kwh=_mean(energy_kwh(d) for d in s.dfs)))
     return out

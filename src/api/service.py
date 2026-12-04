@@ -29,7 +29,7 @@ from src.web.run_meta import F1
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 
-_RUN_ID = re.compile(r"\d{8}_\d{6}")
+_RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
 _BUCKET_S = 30               # resolution of the "no writes for a while" check
 _MAX_CACHED = 512
@@ -41,6 +41,10 @@ STATE_LABELS = {
     "failed": "Failed", "interrupted": "Interrupted", "stalled": "Stalled",
     "waiting": "Waiting", "unknown": "Unknown",
 }
+
+
+DUPLICATE_NOTE = ("Another run in a different folder has the same timestamp; this one's id carries "
+                  "a tag from its folder.")
 
 
 @dataclass(frozen=True)
@@ -141,7 +145,7 @@ class RunStore:
     def runs(self) -> list[RunInfo]:
         now = time.monotonic()
         if now - self._loaded_at > self._ttl:
-            self._runs = {r.timestamp: r for r in discover_runs(self.root)}
+            self._runs = {r.run_id: r for r in discover_runs(self.root)}
             self._loaded_at = now
         return list(self._runs.values())
 
@@ -177,7 +181,7 @@ class RunStore:
         paths = [run.events_path, run.log_path, run.epoch_csv_path, *run.test_csv_paths]
         times = tuple(_mtime(p) for p in paths)
         recent = now - max(times) < _RECENT_S
-        key = (run.timestamp, *times, int(now // _BUCKET_S) if recent else 0)
+        key = (run.run_id, *times, int(now // _BUCKET_S) if recent else 0)
         if key not in self._summaries:
             test = held_out_metric(run, parse_eval_csv)
             self._summaries.put(key, summarize(run, self._frame(run), self.state(run), test, now))
@@ -191,8 +195,10 @@ class RunStore:
         note, level = (v.problems[0], v.levels[0] if v.levels else "info") if v.problems else ("", "")
         if not note and s.state == "failed":
             note, level = v.headline, "serious"
+        if run.dup_tag and not note:
+            note, level = DUPLICATE_NOTE, "info"
         return schemas.RunRow(
-            id=run.timestamp, title=f"{run.short_name()} ({run.started})",
+            id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
             state_label=STATE_LABELS.get(s.state, STATE_LABELS["unknown"]),
@@ -230,7 +236,7 @@ class RunStore:
         state = self.state(run)
         metrics = [] if state is None else [
             hm for m in LAYER_METRICS if (hm := _heatmap(m, state)) is not None]
-        return schemas.RunLayers(run_id=run.timestamp, metrics=metrics)
+        return schemas.RunLayers(run_id=run.run_id, metrics=metrics)
 
 
 def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:

@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from src.web.run_details import command_of, run_settings
+from src.web.size_limit import too_large_note
 from src.web.tabs.inspector import alerts
 from src.web.tabs.run.curves import _test_callout
 from src.web.tabs.run_view.context import RunCtx
@@ -33,7 +34,11 @@ def _log(rc: RunCtx) -> None:
     if anomalies:
         st.warning(f"{len(anomalies)} log lines report anomalies.")
         st.code("\n".join(anomalies[:5]), language="text")
-    term = st.text_input("Filter log lines", "", key=f"run_log_filter_{rc.run.timestamp}")
+    term = st.text_input("Filter log lines", "", key=f"run_log_filter_{rc.run.run_id}")
+    note = too_large_note(rc.run.log_path)
+    if note:
+        st.warning(note)
+        return
     try:
         lines = rc.run.log_path.read_text(errors="replace").splitlines()
     except OSError as exc:

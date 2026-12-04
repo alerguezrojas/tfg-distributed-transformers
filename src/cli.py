@@ -945,7 +945,7 @@ def web(
         console.print(f"[yellow]The frontend is not built ({DIST} is missing). The API still "
                       "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
                       "--frozen-lockfile && pnpm build")
-    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (API docs: /docs)")
+    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (OpenAPI schema: /openapi.json)")
     serve(port)
 
 

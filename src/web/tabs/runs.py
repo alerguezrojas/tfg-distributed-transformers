@@ -49,7 +49,7 @@ def _running_card(ctx: DashboardContext, run, s: RunSummary) -> None:
                       f"{s.verdict.headline}", unsafe_allow_html=True)
         if s.planned_epochs:
             bar.progress(s.progress or 0.0, text=f"{s.epochs_done} of {s.planned_epochs} epochs")
-        if action.button("Open", key=f"open_{run.timestamp}"):
+        if action.button("Open", key=f"open_{run.run_id}"):
             open_run(ctx, run)
 
 
@@ -90,7 +90,7 @@ def _filters(runs) -> list:
 def table_key(shown: list) -> str:
     """Key of the table widget: it changes with the runs shown, so a filter drops the selection
     (row numbers refer to the rows on screen)."""
-    return "runs_table_" + hashlib.md5("".join(r.timestamp for r in shown).encode()).hexdigest()[:8]
+    return "runs_table_" + hashlib.md5("".join(r.run_id for r in shown).encode()).hexdigest()[:8]
 
 
 def _table(ctx: DashboardContext, shown: list) -> None:

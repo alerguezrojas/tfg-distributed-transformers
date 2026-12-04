@@ -34,7 +34,7 @@ _GPUS_RE = re.compile(r"(\d+)\s*GPUs")
 
 def run_id(run) -> str:
     """Stable id of a run (its timestamp, unique across ``logs/``): what the URL carries."""
-    return run.timestamp
+    return run.run_id
 
 
 def _is_all(value: str | None) -> bool:

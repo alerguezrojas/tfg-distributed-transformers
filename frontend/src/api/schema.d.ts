@@ -633,7 +633,7 @@ export interface components {
             epochs_done: number;
             /**
              * Id
-             * @description Stable run id (the run's timestamp); safe to use in a URL.
+             * @description Stable run id: the run's timestamp, plus '-' and a folder tag when another run shares it; safe to use in a URL.
              */
             id: string;
             /** Metric Name */

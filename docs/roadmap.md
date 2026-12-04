@@ -28,7 +28,8 @@
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías
   de Impeccable y Trail of Bits se usan como texto revisado. Auditoría de seguridad de la API sin
-  bloqueantes; refuerzos pendientes en la incidencia #336.
+  bloqueantes; refuerzos aplicados (cabeceras CSP, sin `/docs`, tope de tamaño, sellos duplicados;
+  incidencia #336).
 - Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`): la forma de trabajar entre
   varias personas la coordinarán el tutor y otros profesores.
 
@@ -153,7 +154,7 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** opinión del autor sobre la web v2 rediseñada; refuerzos de seguridad de la API (#336); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** opinión del autor sobre la web v2 rediseñada; web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo

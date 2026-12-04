@@ -19,7 +19,7 @@ _MULTICLASS = "multiclass"
 
 def held_out_values(series: list[Series], metric: MetricInfo) -> dict[str, float | None]:
     """``{timestamp: held-out value of the page's metric}`` of every selected run."""
-    return {r.timestamp: held_out_metric(r, lambda p: _load_test_aggregate(str(p)), metric.key)
+    return {r.run_id: held_out_metric(r, lambda p: _load_test_aggregate(str(p)), metric.key)
             for s in series for r in s.runs}
 
 

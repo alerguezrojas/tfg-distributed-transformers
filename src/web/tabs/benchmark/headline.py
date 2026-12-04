@@ -66,6 +66,6 @@ def show_prediction(slot, plan: Plan, error_pct: float | None = None) -> None:
 def show_validation(line_slot, note_slot, plan: Plan, gpu_name: str) -> None:
     """The line again with the typical error, and the predictor's record on this GPU under it.
     Checking the real runs takes a while the first time, so the page draws before it."""
-    errors = errors_on(gpu_name, tuple(r.timestamp for r in _get_runs()))
+    errors = errors_on(gpu_name, tuple(r.run_id for r in _get_runs()))
     show_prediction(line_slot, plan, typical_error(errors))
     note_slot.caption(validation_sentence(errors, gpu_name))

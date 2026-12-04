@@ -48,5 +48,5 @@ def run_summary(run) -> RunSummary:
 
 
 def run_summaries(runs) -> dict[str, RunSummary]:
-    """``{timestamp: summary}`` of every run."""
-    return {r.timestamp: run_summary(r) for r in runs}
+    """``{run id: summary}`` of every run."""
+    return {r.run_id: run_summary(r) for r in runs}

@@ -6,11 +6,15 @@ el frontend construido (``frontend/dist``) como SPA en ``/``.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
@@ -24,6 +28,30 @@ DEFAULT_PORT = 8600
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "frontend" / "dist"
 _ALLOWED_HOSTS = [HOST, "localhost"]
+
+
+class _InlineScripts(HTMLParser):
+    """Text of every ``<script>`` without ``src`` (the inline theme script of index.html): what
+    the CSP hashes. An HTML parser, not a regex, so any valid end tag (``</script >``) counts."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.scripts: list[str] = []
+        self._current: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and not any(name == "src" for name, _ in attrs):
+            self._current = []
+
+    def handle_data(self, data: str) -> None:
+        if self._current is not None:
+            self._current.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._current is not None:
+            self.scripts.append("".join(self._current))
+            self._current = None
+
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
@@ -63,7 +91,7 @@ def get_layer_study(run_id: str, store: RunStore = Depends(get_store)) -> schema
     """Every per-layer statistic as a layer x epoch matrix with its change against the first
     epoch, the layer-wise LR decay check (ViT only) and a few plain readings."""
     run = _run_or_404(store, run_id)
-    return inside.layer_study(run.timestamp, store.state(run))
+    return inside.layer_study(run.run_id, store.state(run))
 
 
 def _unprocessable(exc: inside.BadParameter) -> HTTPException:
@@ -106,7 +134,7 @@ def get_histograms(run_id: str, kind: str | None = None, group: str | None = Non
     """The histograms of one layer ``group`` at every epoch, for ``kind`` weights or gradients."""
     run = _run_or_404(store, run_id)
     try:
-        return inside.histograms_view(run.timestamp, store.state(run), kind, group)
+        return inside.histograms_view(run.run_id, store.state(run), kind, group)
     except inside.BadParameter as exc:
         raise _unprocessable(exc) from exc
 
@@ -116,7 +144,58 @@ def get_alerts(run_id: str, store: RunStore = Depends(get_store)) -> schemas.Run
     """Chronological alerts of the run and the verdict's grouped summary of them."""
     run = _run_or_404(store, run_id)
     summary = list(store.summary(run).verdict.problems)
-    return inside.alerts_view(run.timestamp, store.state(run), summary)
+    return inside.alerts_view(run.run_id, store.state(run), summary)
+
+
+def inline_script_hashes(dist: Path) -> list[str]:
+    """CSP sources (``'sha256-...'``) of the inline scripts of ``dist/index.html``. Computed from
+    the built page when the app starts, so changing the theme script needs no edit here."""
+    try:
+        html = (dist / "index.html").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    parser = _InlineScripts()
+    parser.feed(html)
+    parser.close()
+    return ["'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'"
+            for code in parser.scripts if code.strip()]
+
+
+def content_security_policy(script_hashes: list[str]) -> str:
+    """The CSP of every response: the page and the API are the same origin and nothing is loaded
+    from elsewhere (fonts are self-hosted; ECharts and React set inline styles, hence
+    ``style-src 'unsafe-inline'``). It is the safety net of the one ``dangerouslySetInnerHTML``
+    (the architecture figure)."""
+    return "; ".join([
+        "default-src 'self'",
+        " ".join(["script-src 'self'", *script_hashes]),
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "connect-src 'self'",
+    ])
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Adds the security headers to every response (docs/web_v2.md, section Seguridad)."""
+
+    def __init__(self, app, csp: str) -> None:
+        super().__init__(app)
+        self._headers = {
+            "Content-Security-Policy": csp,
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+        }
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        for name, value in self._headers.items():
+            response.headers[name] = value
+        return response
 
 
 class SPAStaticFiles(StaticFiles):
@@ -136,13 +215,17 @@ class SPAStaticFiles(StaticFiles):
 
 def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
     """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``."""
-    app = FastAPI(title="ParaViT-Lab API", version="0.1.0",
+    # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
+    # /openapi.json stays (``pnpm gen:api`` reads it).
+    app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="Read-only API over the logs/ of a ParaViT-Lab project.")
     app.state.store = RunStore(root or ROOT)
+    dist = DIST if dist is None else dist
+    app.add_middleware(SecurityHeadersMiddleware,
+                       csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
     app.include_router(router)
 
-    dist = DIST if dist is None else dist
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
     return app
