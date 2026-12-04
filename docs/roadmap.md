@@ -25,8 +25,11 @@
   el autor elija dirección; después se implementa en `frontend/` y se repite la auditoría de datos.
 - **Hallazgo de datos.** Ese run de ViT-B se entrenó con los mosaicos de 16 teselas
   (`mosaics_l1_16x256`, valor por defecto de `data.mosaics`), no con los de 36. Los ids de validación
-  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"`, en el
-  orden de `train.csv`.
+  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` y
+  **ordenado por `image_id`** (el orden de `PandaDataset`, no el de `train.csv`).
+- **API para la página Run rediseñada** (rama `feat/api-casos-clases`): `val_metrics`, `/classes`,
+  `/cases` y `/cases/{k}/image` (ver `web_v2.md`). Comprobado con el run del 29/11: época 14,
+  exactitud 0,6755 y `within_one` 0,9033; caso 0 = `00a7fb88…` (Gleason 4+3). Falta el frontend.
 
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y

@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import inside, schemas
+from src.api import cases, inside, schemas
 from src.api.service import RunStore
 
 HOST = "127.0.0.1"
@@ -145,6 +145,51 @@ def get_alerts(run_id: str, store: RunStore = Depends(get_store)) -> schemas.Run
     run = _run_or_404(store, run_id)
     summary = list(store.summary(run).verdict.problems)
     return inside.alerts_view(run.run_id, store.state(run), summary)
+
+
+@router.get("/runs/{run_id}/classes", response_model=schemas.ClassReport,
+            summary="Confusion matrix and per-class recall")
+def get_classes(run_id: str, epoch: int | None = Query(default=None, ge=0),
+                store: RunStore = Depends(get_store)) -> schemas.ClassReport:
+    """Confusion matrix, recall per class and exact / within-one scores of the full validation
+    set at ``epoch`` (default: the best epoch if it has data, else the last one)."""
+    run = _run_or_404(store, run_id)
+    try:
+        return cases.class_report(run, store.summary(run).verdict.best_epoch, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/cases", response_model=schemas.CaseSet,
+            summary="Samples of the Grad-CAM panel")
+def get_cases(run_id: str, epoch: int | None = Query(default=None, ge=0),
+              store: RunStore = Depends(get_store)) -> schemas.CaseSet:
+    """The samples the monitor follows with Grad-CAM, with their prediction at ``epoch``
+    (default: the best epoch if it has data, else the last one)."""
+    run = _run_or_404(store, run_id)
+    try:
+        return cases.case_set(run, store.state(run), store.summary(run).verdict.best_epoch, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/cases/{k}/image", summary="Image of one case",
+            response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
+def get_case_image(run_id: str, k: int, layer: str = "tissue",
+                   epoch: int | None = Query(default=None, ge=0),
+                   store: RunStore = Depends(get_store)) -> Response:
+    """JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset
+    is on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM
+    map of ``epoch`` (default: the best one) on it."""
+    run = _run_or_404(store, run_id)
+    try:
+        data = cases.case_image(run, store.state(run), store.summary(run).verdict.best_epoch,
+                                k, layer, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except cases.NotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(content=data, media_type="image/jpeg")
 
 
 def inline_script_hashes(dist: Path) -> list[str]:

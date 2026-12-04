@@ -100,12 +100,33 @@ encontró bloqueantes; estos son los refuerzos aplicados:
 | Ruta | Respuesta |
 |---|---|
 | `GET /api/runs` | Filas de la tabla de runs: estado, veredicto de una frase, métrica principal, test, duración |
-| `GET /api/runs/{run_id}` | Cabecera (veredicto, problemas), ajustes, comando y curvas por época |
+| `GET /api/runs/{run_id}` | Cabecera (veredicto, problemas), ajustes, comando y curvas por época; `val_metrics`: cada columna `val_*` del CSV de épocas salvo `val_loss` (con `label`, `higher_is_better` y un valor por época de `curves`), la métrica principal primero; vacía sin CSV |
 | `GET /api/runs/{run_id}/layers` | Matrices capa × tiempo: `grad_norm`, `weight_norm`, `update_ratio` (evento `layers`); `act_rms`, `grad_rms`, `rel_update`, `eff_rank_frac` y entropía de atención media por bloque (evento `activations`). Cada una con su escala (log o 0-1) y una línea "How to read it" |
 
 Las capas van en orden de profundidad (el de los eventos); las de activaciones se limitan a los
 nodos de la figura de la arquitectura (sin atención ni MLP sueltos). El tiempo es la época
 fraccionaria y se adelgaza a 300 columnas como máximo.
+
+### Endpoints de la página Run: clases y casos
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/classes?epoch=` | `ClassReport`: matriz de confusión (filas = etiqueta real), soporte y recall por clase, exactitud y, si la tarea es ordinal, `within_one` (a una clase como mucho); `first` da lo mismo en la primera época con datos, para las deltas. Sale de `val_probs`/`val_targets` de `inspect_<sello>/epoch_NNN.npz` (la validación completa, solo si el monitor la guardó) |
+| `GET /api/runs/{run_id}/cases?epoch=` | `CaseSet`: los casos del panel de Grad-CAM (`index` = posición en `panel`) con etiqueta, predicción y probabilidades de la época; en PANDA también `sample_id`, `detail` (`Gleason 4+3`) y `provider` |
+| `GET /api/runs/{run_id}/cases/{k}/image?layer=tissue\|cam&epoch=` | JPEG de 512 px como mucho. `tissue`: la imagen original si el dataset está en esta máquina (`image_source: "dataset"`), si no la miniatura de 64 px ampliada a 256 px. `cam`: el mapa de la época ampliado (bicúbico) sobre `tissue` con `alpha = 0,75·c^1,2` y color magma(0,25 + 0,75·c), con una LUT de NumPy (sin matplotlib) |
+
+Solo tareas de una etiqueta (multiclase, ordinal o no); con multietiqueta o binaria, `available:
+false` y una razón. Sin `epoch`, la época es la mejor del veredicto si tiene datos, si no la última;
+una época sin `.npz` da 400 (`k` fuera de rango, 404; `layer` no válido, 400). Los `.npz` respetan el
+tope de `size_limit` y las imágenes se cachean (LRU de 64).
+
+**Imágenes originales (PANDA).** `src/web/case_images.py` (puro, sin torch) reconstruye la partición
+de validación como `PandaDataset`: `train.csv` unido a `splits.csv` por `image_id`, solo `split ==
+"val"`, los centros de `data.providers.val` si los hay y **ordenado por `image_id`** (no por el
+orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaico está en
+`data.mosaics` (por omisión `mosaics_l1_16x256`) bajo la raíz `data_roots.panda` de los perfiles de
+máquina. Un test comprueba que el orden coincide con el del Dataset. Con otros datasets (o sin los
+datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null`.
 
 ### Endpoints de la fase 2 (*Inside the model*)
 

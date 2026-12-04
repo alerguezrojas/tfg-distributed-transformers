@@ -20,6 +20,7 @@ import numpy as np
 
 from src.api import schemas
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
+from src.web.compare_tables import METRIC_LABELS
 from src.web.eval_parser import parse_eval_csv
 from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
@@ -230,7 +231,28 @@ class RunStore:
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
+            val_metrics=self._val_metrics(run, s.metric_name, [e.epoch for e in snap.epochs]),
             has_layers=bool(state and (state.layers or state.activations)))
+
+    def _val_metrics(self, run: RunInfo, main: str, epochs: list[int]) -> list[schemas.MetricSeries]:
+        """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
+        one value per epoch of ``curves`` (looked up by epoch number). Only the CSV: without one
+        the list is empty."""
+        if run.epoch_csv_path is None:
+            return []
+        frame = self._frame(run)
+        if "epoch" not in frame.columns:
+            return []
+        keys = [c for c in frame.columns if c.startswith("val_") and c != "val_loss"]
+        keys.sort(key=lambda c: c != f"val_{main.lower()}")      # stable: the main one first
+        rows = frame.set_index("epoch")
+        out = []
+        for key in keys:
+            by_epoch = {int(e): _num(v) for e, v in rows[key].items() if _num(e) is not None}
+            out.append(schemas.MetricSeries(
+                key=key, label=METRIC_LABELS.get(key, key[4:].replace("_", " ").capitalize()),
+                higher_is_better=True, values=[by_epoch.get(e) for e in epochs]))
+        return out
 
     def layers(self, run: RunInfo) -> schemas.RunLayers:
         state = self.state(run)

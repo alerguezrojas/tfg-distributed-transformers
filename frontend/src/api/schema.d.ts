@@ -106,6 +106,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Samples of the Grad-CAM panel
+         * @description The samples the monitor follows with Grad-CAM, with their prediction at ``epoch``
+         *     (default: the best epoch if it has data, else the last one).
+         */
+        get: operations["get_cases_api_runs__run_id__cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/cases/{k}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of one case
+         * @description JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset
+         *     is on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM
+         *     map of ``epoch`` (default: the best one) on it.
+         */
+        get: operations["get_case_image_api_runs__run_id__cases__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confusion matrix and per-class recall
+         * @description Confusion matrix, recall per class and exact / within-one scores of the full validation
+         *     set at ``epoch`` (default: the best epoch if it has data, else the last one).
+         */
+        get: operations["get_classes_api_runs__run_id__classes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -319,6 +383,153 @@ export interface components {
              */
             z: (number | null)[][];
         };
+        /** Case */
+        Case: {
+            /**
+             * Detail
+             * @description Extra description of the sample, e.g. 'Gleason 4+3'.
+             */
+            detail?: string | null;
+            /**
+             * Has Cam
+             * @description The epoch stored a Grad-CAM map for this case.
+             */
+            has_cam: boolean;
+            /**
+             * Index
+             * @description Position k in the Grad-CAM panel.
+             */
+            index: number;
+            /**
+             * Label
+             * @description True class (index in `classes`).
+             */
+            label: number;
+            /**
+             * Pred
+             * @description Predicted class at the chosen epoch.
+             */
+            pred: number;
+            /**
+             * Probs
+             * @description Class probabilities at the chosen epoch.
+             */
+            probs: number[];
+            /**
+             * Provider
+             * @description Centre that provided the sample.
+             */
+            provider?: string | null;
+            /**
+             * Sample Id
+             * @description Id of the sample in its dataset, if known.
+             */
+            sample_id?: string | null;
+        };
+        /**
+         * CaseSet
+         * @description The samples of the Grad-CAM panel with their prediction at one epoch.
+         */
+        CaseSet: {
+            /** Available */
+            available: boolean;
+            /**
+             * Cases
+             * @default []
+             */
+            cases: components["schemas"]["Case"][];
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /** Epoch */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Epochs with stored predictions.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Image Source
+             * @description dataset (original images on this machine) | thumbnail (64 px thumbnails from the monitor).
+             * @default thumbnail
+             */
+            image_source: string;
+            /**
+             * Ordinal
+             * @default false
+             */
+            ordinal: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * ClassReport
+         * @description Confusion matrix and per-class recall of the full validation set at one epoch.
+         */
+        ClassReport: {
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Confusion
+             * @description Row = true class, column = predicted.
+             * @default []
+             */
+            confusion: number[][];
+            /**
+             * Epoch
+             * @description Epoch the numbers are from.
+             */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Epochs with full-validation data.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Exact
+             * @description Share of exact matches.
+             */
+            exact?: number | null;
+            /** @description Scores of the first epoch with data, for the deltas. */
+            first?: components["schemas"]["FirstEpochScores"] | null;
+            /**
+             * Ordinal
+             * @description The classes are ordered (e.g. ISUP grades).
+             * @default false
+             */
+            ordinal: boolean;
+            /**
+             * Reason
+             * @description Why it is not available (when it is not).
+             */
+            reason?: string | null;
+            /**
+             * Recall
+             * @description Recall of each class; null without samples.
+             * @default []
+             */
+            recall: (number | null)[];
+            /**
+             * Support
+             * @description Samples of each true class.
+             * @default []
+             */
+            support: number[];
+            /**
+             * Within One
+             * @description Share within one class of the truth; only for ordinal tasks.
+             */
+            within_one?: number | null;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -400,6 +611,15 @@ export interface components {
             level: string;
             /** Message */
             message: string;
+        };
+        /** FirstEpochScores */
+        FirstEpochScores: {
+            /** Epoch */
+            epoch: number;
+            /** Exact */
+            exact: number;
+            /** Within One */
+            within_one?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -533,6 +753,29 @@ export interface components {
             /** Slope */
             slope?: number | null;
         };
+        /**
+         * MetricSeries
+         * @description One validation metric per epoch, aligned with ``RunDetail.curves``.
+         */
+        MetricSeries: {
+            /** Higher Is Better */
+            higher_is_better: boolean;
+            /**
+             * Key
+             * @description Column of the epoch table, e.g. 'val_qwk'.
+             */
+            key: string;
+            /**
+             * Label
+             * @description Short name, e.g. 'QWK'.
+             */
+            label: string;
+            /**
+             * Values
+             * @description One value per entry of `curves`; null where missing.
+             */
+            values: (number | null)[];
+        };
         /** Reading */
         Reading: {
             /** Code */
@@ -586,6 +829,12 @@ export interface components {
             run: components["schemas"]["RunRow"];
             /** Settings */
             settings: components["schemas"]["Setting"][];
+            /**
+             * Val Metrics
+             * @description Every val_* column of the epoch table except val_loss (which is in `curves`), the main metric first; empty without an epoch table.
+             * @default []
+             */
+            val_metrics: components["schemas"]["MetricSeries"][];
             verdict: components["schemas"]["VerdictOut"];
         };
         /** RunHistograms */
@@ -886,6 +1135,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttentionEntropy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cases_api_runs__run_id__cases_get: {
+        parameters: {
+            query?: {
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_case_image_api_runs__run_id__cases__k__image_get: {
+        parameters: {
+            query?: {
+                layer?: string;
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                k: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_classes_api_runs__run_id__classes_get: {
+        parameters: {
+            query?: {
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassReport"];
                 };
             };
             /** @description Validation Error */

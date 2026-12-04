@@ -56,6 +56,15 @@ class EpochCurvePoint(BaseModel):
     epoch_time_s: float | None = None
 
 
+class MetricSeries(BaseModel):
+    """One validation metric per epoch, aligned with ``RunDetail.curves``."""
+
+    key: str = Field(description="Column of the epoch table, e.g. 'val_qwk'.")
+    label: str = Field(description="Short name, e.g. 'QWK'.")
+    higher_is_better: bool
+    values: list[float | None] = Field(description="One value per entry of `curves`; null where missing.")
+
+
 class RunDetail(BaseModel):
     run: RunRow
     verdict: VerdictOut
@@ -64,6 +73,9 @@ class RunDetail(BaseModel):
     command: str | None = None
     settings: list[Setting]
     curves: list[EpochCurvePoint]
+    val_metrics: list[MetricSeries] = Field(
+        default=[], description="Every val_* column of the epoch table except val_loss (which is in "
+                                "`curves`), the main metric first; empty without an epoch table.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
 
 
@@ -231,3 +243,55 @@ class RunAlerts(BaseModel):
     n_warning: int
     kept: int = Field(description="Most recent alerts the reader keeps.")
     alerts: list[AlertRow]
+
+
+# ── Classes and cases (the Run page's class report and Grad-CAM panel) ─────────────────────
+
+class FirstEpochScores(BaseModel):
+    epoch: int
+    exact: float
+    within_one: float | None = None
+
+
+class ClassReport(BaseModel):
+    """Confusion matrix and per-class recall of the full validation set at one epoch."""
+
+    available: bool
+    reason: str | None = Field(default=None, description="Why it is not available (when it is not).")
+    epoch: int | None = Field(default=None, description="Epoch the numbers are from.")
+    epochs: list[int] = Field(default=[], description="Epochs with full-validation data.")
+    classes: list[str] = []
+    ordinal: bool = Field(default=False, description="The classes are ordered (e.g. ISUP grades).")
+    confusion: list[list[int]] = Field(default=[], description="Row = true class, column = predicted.")
+    support: list[int] = Field(default=[], description="Samples of each true class.")
+    recall: list[float | None] = Field(default=[], description="Recall of each class; null without samples.")
+    exact: float | None = Field(default=None, description="Share of exact matches.")
+    within_one: float | None = Field(
+        default=None, description="Share within one class of the truth; only for ordinal tasks.")
+    first: FirstEpochScores | None = Field(
+        default=None, description="Scores of the first epoch with data, for the deltas.")
+
+
+class Case(BaseModel):
+    index: int = Field(description="Position k in the Grad-CAM panel.")
+    sample_id: str | None = Field(default=None, description="Id of the sample in its dataset, if known.")
+    label: int = Field(description="True class (index in `classes`).")
+    pred: int = Field(description="Predicted class at the chosen epoch.")
+    probs: list[float] = Field(description="Class probabilities at the chosen epoch.")
+    detail: str | None = Field(default=None, description="Extra description of the sample, e.g. 'Gleason 4+3'.")
+    provider: str | None = Field(default=None, description="Centre that provided the sample.")
+    has_cam: bool = Field(description="The epoch stored a Grad-CAM map for this case.")
+
+
+class CaseSet(BaseModel):
+    """The samples of the Grad-CAM panel with their prediction at one epoch."""
+
+    available: bool
+    reason: str | None = None
+    epoch: int | None = None
+    epochs: list[int] = Field(default=[], description="Epochs with stored predictions.")
+    classes: list[str] = []
+    ordinal: bool = False
+    image_source: str = Field(default="thumbnail", description="dataset (original images on this "
+                              "machine) | thumbnail (64 px thumbnails from the monitor).")
+    cases: list[Case] = []

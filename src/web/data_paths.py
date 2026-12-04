@@ -46,15 +46,31 @@ def _profiles(environ, machines_dir: Path) -> list[MachineProfile]:
     return out
 
 
+def _entry(profile: MachineProfile, dataset: str) -> dict | None:
+    """The ``data_roots`` entry of ``dataset`` as a mapping (a bare path becomes ``{"root": path}``)."""
+    entry = profile.data_roots.get(dataset)
+    if isinstance(entry, str):
+        entry = {"root": entry}
+    return entry if isinstance(entry, dict) else None
+
+
+def dataset_root(dataset: str, environ=None, machines_dir: Path | None = None) -> Path | None:
+    """First existing ``data_roots.<dataset>`` folder among the profiles (active one first), or None."""
+    environ = os.environ if environ is None else environ
+    for profile in _profiles(environ, Path(machines_dir) if machines_dir else MACHINES_DIR):
+        entry = _entry(profile, dataset)
+        if entry and entry.get("root") and Path(str(entry["root"])).is_dir():
+            return Path(str(entry["root"]))
+    return None
+
+
 def bigearthnet_paths(environ=None, machines_dir: Path | None = None) -> BigEarthNetPaths:
     """First existing metadata file and image root among the profiles' ``data_roots``."""
     environ = os.environ if environ is None else environ
     meta = root = None
     for profile in _profiles(environ, Path(machines_dir) if machines_dir else MACHINES_DIR):
-        entry = profile.data_roots.get(DATASET)
-        if isinstance(entry, str):
-            entry = {"root": entry}
-        if not isinstance(entry, dict):
+        entry = _entry(profile, DATASET)
+        if entry is None:
             continue
         if root is None and entry.get("root") and Path(str(entry["root"])).is_dir():
             root = str(entry["root"])

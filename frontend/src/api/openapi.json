@@ -352,6 +352,288 @@
         "title": "AttentionEntropy",
         "type": "object"
       },
+      "Case": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Extra description of the sample, e.g. 'Gleason 4+3'.",
+            "title": "Detail"
+          },
+          "has_cam": {
+            "description": "The epoch stored a Grad-CAM map for this case.",
+            "title": "Has Cam",
+            "type": "boolean"
+          },
+          "index": {
+            "description": "Position k in the Grad-CAM panel.",
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "description": "True class (index in `classes`).",
+            "title": "Label",
+            "type": "integer"
+          },
+          "pred": {
+            "description": "Predicted class at the chosen epoch.",
+            "title": "Pred",
+            "type": "integer"
+          },
+          "probs": {
+            "description": "Class probabilities at the chosen epoch.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Probs",
+            "type": "array"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Centre that provided the sample.",
+            "title": "Provider"
+          },
+          "sample_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the sample in its dataset, if known.",
+            "title": "Sample Id"
+          }
+        },
+        "required": [
+          "index",
+          "label",
+          "pred",
+          "probs",
+          "has_cam"
+        ],
+        "title": "Case",
+        "type": "object"
+      },
+      "CaseSet": {
+        "description": "The samples of the Grad-CAM panel with their prediction at one epoch.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "cases": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Case"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Epochs with stored predictions.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "image_source": {
+            "default": "thumbnail",
+            "description": "dataset (original images on this machine) | thumbnail (64 px thumbnails from the monitor).",
+            "title": "Image Source",
+            "type": "string"
+          },
+          "ordinal": {
+            "default": false,
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "CaseSet",
+        "type": "object"
+      },
+      "ClassReport": {
+        "description": "Confusion matrix and per-class recall of the full validation set at one epoch.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "confusion": {
+            "default": [],
+            "description": "Row = true class, column = predicted.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Confusion",
+            "type": "array"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Epoch the numbers are from.",
+            "title": "Epoch"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Epochs with full-validation data.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "exact": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of exact matches.",
+            "title": "Exact"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstEpochScores"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scores of the first epoch with data, for the deltas."
+          },
+          "ordinal": {
+            "default": false,
+            "description": "The classes are ordered (e.g. ISUP grades).",
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not available (when it is not).",
+            "title": "Reason"
+          },
+          "recall": {
+            "default": [],
+            "description": "Recall of each class; null without samples.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Recall",
+            "type": "array"
+          },
+          "support": {
+            "default": [],
+            "description": "Samples of each true class.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Support",
+            "type": "array"
+          },
+          "within_one": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share within one class of the truth; only for ordinal tasks.",
+            "title": "Within One"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ClassReport",
+        "type": "object"
+      },
       "EpochCurvePoint": {
         "properties": {
           "epoch": {
@@ -539,6 +821,35 @@
           "message"
         ],
         "title": "Finding",
+        "type": "object"
+      },
+      "FirstEpochScores": {
+        "properties": {
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "exact": {
+            "title": "Exact",
+            "type": "number"
+          },
+          "within_one": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within One"
+          }
+        },
+        "required": [
+          "epoch",
+          "exact"
+        ],
+        "title": "FirstEpochScores",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -866,6 +1177,48 @@
         "title": "LlrdStudy",
         "type": "object"
       },
+      "MetricSeries": {
+        "description": "One validation metric per epoch, aligned with ``RunDetail.curves``.",
+        "properties": {
+          "higher_is_better": {
+            "title": "Higher Is Better",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Column of the epoch table, e.g. 'val_qwk'.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Short name, e.g. 'QWK'.",
+            "title": "Label",
+            "type": "string"
+          },
+          "values": {
+            "description": "One value per entry of `curves`; null where missing.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "higher_is_better",
+          "values"
+        ],
+        "title": "MetricSeries",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "code": {
@@ -988,6 +1341,15 @@
               "$ref": "#/components/schemas/Setting"
             },
             "title": "Settings",
+            "type": "array"
+          },
+          "val_metrics": {
+            "default": [],
+            "description": "Every val_* column of the epoch table except val_loss (which is in `curves`), the main metric first; empty without an epoch table.",
+            "items": {
+              "$ref": "#/components/schemas/MetricSeries"
+            },
+            "title": "Val Metrics",
             "type": "array"
           },
           "verdict": {
@@ -1632,6 +1994,201 @@
           }
         },
         "summary": "Attention entropy per block and head",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/cases": {
+      "get": {
+        "description": "The samples the monitor follows with Grad-CAM, with their prediction at ``epoch``\n(default: the best epoch if it has data, else the last one).",
+        "operationId": "get_cases_api_runs__run_id__cases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Epoch"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Samples of the Grad-CAM panel",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/cases/{k}/image": {
+      "get": {
+        "description": "JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset\nis on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM\nmap of ``epoch`` (default: the best one) on it.",
+        "operationId": "get_case_image_api_runs__run_id__cases__k__image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "k",
+            "required": true,
+            "schema": {
+              "title": "K",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layer",
+            "required": false,
+            "schema": {
+              "default": "tissue",
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Epoch"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Image of one case",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/classes": {
+      "get": {
+        "description": "Confusion matrix, recall per class and exact / within-one scores of the full validation\nset at ``epoch`` (default: the best epoch if it has data, else the last one).",
+        "operationId": "get_classes_api_runs__run_id__classes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Epoch"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confusion matrix and per-class recall",
         "tags": [
           "runs"
         ]
