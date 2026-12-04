@@ -10,7 +10,7 @@ import { HistogramsPanel } from "./inside/HistogramsView";
 import { LayerTimeView } from "./inside/LayerTimeView";
 import { LlrdView } from "./inside/LlrdView";
 import { Notice, queryStatus } from "./inside/common";
-import { LevelList, Section, Tabs, type Tone } from "./ui/primitives";
+import { LevelList, Panel, Tabs, type Tone } from "./ui/primitives";
 
 const MONITOR_TABS = [
   ["epoch-map", "Layer x epoch"],
@@ -23,8 +23,8 @@ const MONITOR_TABS = [
 ] as const;
 type TabId = (typeof MONITOR_TABS)[number][0];
 
-/** "Inside the model": per-layer study, architecture figure, attention, histograms and alerts.
- * Without the monitor (``hasLayers`` false) only the alerts remain. */
+/** The body of the "Inside the model" page: per-layer study, architecture figure, attention,
+ * histograms and alerts. Without the monitor (``hasLayers`` false) only the alerts remain. */
 export function InsideSection({ runId, hasLayers }: { runId: string; hasLayers: boolean }) {
   const [params, setParams] = useSearchParams();
   const [sample, setSample] = useState<number | null>(null);
@@ -44,7 +44,7 @@ export function InsideSection({ runId, hasLayers }: { runId: string; hasLayers: 
     );
 
   return (
-    <Section title="Inside the model" description="What each layer did during training, from the monitor's samples of the run.">
+    <div className="flex flex-col gap-6">
       {!hasLayers && (
         <Notice command="--monitor">
           This run was trained without the monitor, so it has no per-layer statistics, architecture figure, attention
@@ -58,7 +58,7 @@ export function InsideSection({ runId, hasLayers }: { runId: string; hasLayers: 
           <TabPanel tab={tab} runId={runId} sample={sample} onSample={setSample} />
         </div>
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -92,11 +92,11 @@ function Readings({ runId }: { runId: string }) {
   const readings = q.data?.readings ?? [];
   if (!readings.length) return null;
   return (
-    <div>
-      <h3 className="mb-1.5 text-ui font-medium">Readings</h3>
+    <Panel className="px-6 py-5">
+      <h3 className="mb-2 text-base font-semibold">Readings</h3>
       <LevelList
         items={readings.map((r) => ({ level: (r.level === "warning" ? "warn" : "info") as Tone, text: r.message }))}
       />
-    </div>
+    </Panel>
   );
 }

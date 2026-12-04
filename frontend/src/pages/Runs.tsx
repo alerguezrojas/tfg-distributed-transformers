@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Input, LevelIcon, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
+import { Page } from "../components/Layout";
+import { Input, LevelIcon, PageTitle, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import {
   distinct,
@@ -49,17 +50,29 @@ export function RunsPage() {
 
   const mixed = useMemo(() => mixedMetrics(rows, sort.key), [rows, sort.key]);
 
-  if (isPending) return <p className="text-ink-2">Loading runs...</p>;
-  if (error) return <p>Could not load the runs: {error.message}</p>;
+  if (isPending) {
+    return (
+      <Page>
+        <p className="text-ink-2">Loading runs...</p>
+      </Page>
+    );
+  }
+  if (error) {
+    return (
+      <Page>
+        <p>Could not load the runs: {error.message}</p>
+      </Page>
+    );
+  }
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h1 className="text-xl font-semibold">Runs</h1>
-        <p className="tnum text-ui text-ink-2">
+    <Page className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <PageTitle>Runs</PageTitle>
+        <p className="tnum text-base text-ink-2">
           {rows.length === data.length ? `${data.length} runs` : `${rows.length} of ${data.length} runs`}
         </p>
       </div>
@@ -70,13 +83,13 @@ export function RunsPage() {
             aria-hidden
             size={14}
             strokeWidth={1.5}
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-3"
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-2"
           />
           <Input
             type="search"
             placeholder="Filter runs"
             aria-label="Filter runs"
-            className="w-full pl-8"
+            className="w-full pl-9"
             value={filter.text}
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
@@ -111,7 +124,7 @@ export function RunsPage() {
           AUC and an F1 are not comparable. Filter by dataset to rank runs of one metric.
         </p>
       )}
-      <Panel className="max-h-[calc(100vh-13rem)] min-h-40 overflow-auto">
+      <Panel className="max-h-[calc(100vh-16rem)] min-h-40 overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
@@ -120,7 +133,7 @@ export function RunsPage() {
                   key={c.label}
                   scope="col"
                   className={cn(
-                    "sticky top-0 z-10 h-8 border-b border-rule bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2",
+                    "sticky top-0 z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
                     c.align === "right" && "text-right",
                     c.hide,
                   )}
@@ -163,12 +176,12 @@ export function RunsPage() {
           </tbody>
         </table>
       </Panel>
-    </div>
+    </Page>
   );
 }
 
 const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.label, c.hide]));
-const CELL = "h-9 border-b border-rule px-3 group-last:border-b-0 whitespace-nowrap";
+const CELL = "h-12 border-b border-rule-soft px-3 first:pl-6 last:pr-6 group-last:border-b-0 whitespace-nowrap";
 
 function RunTableRow({ run }: { run: RunRow }) {
   const { name, details } = splitTitle(run.title);
@@ -180,20 +193,20 @@ function RunTableRow({ run }: { run: RunRow }) {
       <td className={cn(CELL, "max-w-60 min-w-40 truncate")}>
         {/* Narrow screens: the status column is hidden and only its dot stays, before the name. */}
         <StatusDot tone={toneOf(run.tone)} label={run.state_label} className="mr-2 sm:hidden" />
-        <Link to={`/runs/${run.id}`} className="text-ink hover:text-accent hover:underline">
+        <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-accent hover:underline">
           {name}
         </Link>
         {details && <span className="ml-2 text-ink-2">{details}</span>}
       </td>
       <td className={cn(CELL, HIDE["Dataset"])}>{run.dataset}</td>
       <td className={cn(CELL, HIDE["Env"], "text-ink-2")}>{run.env}</td>
-      <td className={cn(CELL, HIDE["Started"], "text-right font-mono text-xs")}>{fmtDate(run.started_at)}</td>
-      <td className={cn(CELL, HIDE["Best val"], "text-right font-mono text-xs")}>
-        <span className="mr-1.5 text-[11px] tracking-[.04em] text-ink-3 uppercase">{run.metric_name}</span>
+      <td className={cn(CELL, HIDE["Started"], "text-right")}>{fmtDate(run.started_at)}</td>
+      <td className={cn(CELL, HIDE["Best val"], "text-right")}>
+        <span className="mr-1.5 text-ink-2">{run.metric_name}</span>
         {fmtMetric(run.best_val)}
       </td>
-      <td className={cn(CELL, HIDE["Test"], "text-right font-mono text-xs")}>{fmtMetric(run.test)}</td>
-      <td className={cn(CELL, HIDE["Duration"], "text-right font-mono text-xs")}>{fmtDuration(run.duration_s)}</td>
+      <td className={cn(CELL, HIDE["Test"], "text-right")}>{fmtMetric(run.test)}</td>
+      <td className={cn(CELL, HIDE["Duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
       <td className={cn(CELL, HIDE["Notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
         {run.note && (
           <span className="flex items-center gap-2">

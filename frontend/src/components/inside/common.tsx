@@ -46,7 +46,7 @@ export function Slider({ label, max, value, text, onCommit }: SliderProps) {
   return (
     <label className="flex min-w-56 flex-1 flex-col gap-1 text-ui">
       <span className="text-ink-2">
-        {label}: <span className="font-mono text-xs text-ink">{text(shown)}</span>
+        {label}: <span className="text-ink">{text(shown)}</span>
       </span>
       <input
         type="range"

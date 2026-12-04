@@ -77,7 +77,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                         {a.level === "critical" ? "Critical" : "Warning"}
                       </Status>
                     </td>
-                    <td className={`${TD} whitespace-nowrap font-mono text-xs`}>{a.code}</td>
+                    <td className={`${TD} whitespace-nowrap text-ui`}>{a.code}</td>
                     <td className={`${TD} whitespace-nowrap`}>{a.group || "-"}</td>
                     <td className={TD}>{a.epoch ?? "-"}</td>
                     <td className={TD}>{a.batch ?? "-"}</td>

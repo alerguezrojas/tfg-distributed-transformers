@@ -1,8 +1,7 @@
 import type { EChartsCoreOption } from "echarts/core";
 import type { LayerHeatmap, RunDetail } from "./api";
 
-export const SANS = '"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif';
-export const MONO = '"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace';
+export const SANS = '"Geist Variable", ui-sans-serif, system-ui, sans-serif';
 
 /** Colours of the charts. Canvas cannot read CSS variables, so they repeat the tokens of
  * src/index.css (charts.test.ts checks that they stay equal). */
@@ -11,43 +10,54 @@ export interface ChartTheme {
   ink2: string;
   ink3: string;
   rule: string;
+  ruleSoft: string;
   ruleStrong: string;
   surface: string;
   surface2: string;
+  accent: string;
+  /** Validation loss (pink) and training (grey): the curves of the Loss tab. */
+  valLoss: string;
+  train: string;
   /** Categorical series, in the fixed order of the system: validation, test, then the rest. */
   series: string[];
   /** Sequential single-hue ramp, low to high (in dark the light end is "more"). */
   heat: string[];
-  /** Diverging blue (lower) to red (higher) around a neutral grey. */
+  /** Diverging violet (lower) to orange (higher) around a neutral grey. */
   diverging: string[];
 }
 
-const BLUES = ["#CCE3FD", "#9DC8F7", "#6AABF1", "#338CED", "#2370CD", "#1757AC", "#0E3D7E"];
-
 export const LIGHT: ChartTheme = {
-  ink: "#15181c",
-  ink2: "#59616b",
-  ink3: "#666e77",
-  rule: "#e2e5e8",
-  ruleStrong: "#c9ced4",
+  ink: "#1d1d1f",
+  ink2: "#6e6e73",
+  ink3: "#6e6e73",
+  rule: "#e3e3e8",
+  ruleSoft: "#ededf0",
+  ruleStrong: "#c9c9d2",
   surface: "#ffffff",
-  surface2: "#f0f2f4",
-  series: ["#257de0", "#f47230", "#00b894", "#6a4ce2"],
-  heat: BLUES,
-  diverging: ["#1757ac", "#338ced", "#a9cdf6", "#efefef", "#f5b3a6", "#e5604f", "#b5281c"],
+  surface2: "#f2f2f5",
+  accent: "#4c3fb0",
+  valLoss: "#d2557f",
+  train: "#8e90a0",
+  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f"],
+  heat: ["#f1effb", "#d9d4f5", "#b9b0f2", "#8e80e0", "#6a5bcb", "#4c3fb0", "#2c2470"],
+  diverging: ["#2c2470", "#4c3fb0", "#b9b0f2", "#efeef2", "#f2b79a", "#d9692f", "#a33a0b"],
 };
 
 export const DARK: ChartTheme = {
-  ink: "#e6e8eb",
-  ink2: "#9aa3ad",
-  ink3: "#838b95",
-  rule: "#262b31",
-  ruleStrong: "#3a4048",
-  surface: "#16191d",
-  surface2: "#1c2025",
-  series: ["#338ced", "#e76624", "#00a888", "#9887ef"],
-  heat: [...BLUES].reverse(),
-  diverging: ["#8fc1f7", "#2f7fd6", "#2a4768", "#383838", "#6b3530", "#d4503f", "#f7a596"],
+  ink: "#edebf5",
+  ink2: "#a9a5bd",
+  ink3: "#a9a5bd",
+  rule: "#2a2735",
+  ruleSoft: "#221f2c",
+  ruleStrong: "#3d394d",
+  surface: "#18161f",
+  surface2: "#211f2b",
+  accent: "#a99df2",
+  valLoss: "#ea7fa3",
+  train: "#8f91a6",
+  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3"],
+  heat: ["#241f3a", "#352c6e", "#4c3fb0", "#7c6fe0", "#a99df2", "#d4cef9", "#f2efff"],
+  diverging: ["#c6bef8", "#7c6fe0", "#3a3270", "#34323c", "#6e3a22", "#d9692f", "#f7b394"],
 };
 
 export function themeFor(dark: boolean): ChartTheme {
@@ -68,25 +78,25 @@ export function rampAt(colors: string[], frac: number): string {
 
 // -- Pieces shared by every chart -------------------------------------------------------------
 
-/** Tooltip: surface background, rule border, Plex Mono values, the faintest shadow. */
+/** Tooltip: surface background, rule border, Geist, the faintest shadow. */
 export function tooltipStyle(t: ChartTheme) {
   return {
     backgroundColor: t.surface,
     borderColor: t.rule,
     borderWidth: 1,
     padding: [6, 8],
-    textStyle: { color: t.ink, fontFamily: MONO, fontSize: 12 },
-    extraCssText: "box-shadow:0 1px 3px rgba(0,0,0,.12);border-radius:4px;",
+    textStyle: { color: t.ink, fontFamily: SANS, fontSize: 13 },
+    extraCssText: "box-shadow:0 1px 3px rgba(0,0,0,.14);border-radius:12px;",
   };
 }
 
-/** Axis text: 11 px Plex Mono in ink-2. */
+/** Axis text: 13 px Geist in ink-2. */
 export function axisLabel(t: ChartTheme, extra: Record<string, unknown> = {}) {
-  return { color: t.ink2, fontFamily: MONO, fontSize: 11, ...extra };
+  return { color: t.ink2, fontFamily: SANS, fontSize: 13, ...extra };
 }
 
 export function axisName(t: ChartTheme) {
-  return { nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 11 } };
+  return { nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13 } };
 }
 
 /** Axis line and ticks in rule-strong. */
@@ -94,9 +104,9 @@ export function axisLine(t: ChartTheme) {
   return { axisLine: { lineStyle: { color: t.ruleStrong } }, axisTick: { lineStyle: { color: t.ruleStrong } } };
 }
 
-/** Horizontal grid lines: 1 px solid rules. */
+/** Horizontal grid lines: 1 px, almost invisible (rule-soft). */
 export function gridLines(t: ChartTheme) {
-  return { splitLine: { show: true, lineStyle: { color: t.rule, width: 1, type: "solid" as const } } };
+  return { splitLine: { show: true, lineStyle: { color: t.ruleSoft, width: 1, type: "solid" as const } } };
 }
 
 /** Legend at the top left, small. */
@@ -108,7 +118,7 @@ export function legendStyle(t: ChartTheme) {
     itemHeight: 3,
     itemGap: 16,
     icon: "rect",
-    textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12 },
+    textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13 },
   };
 }
 
@@ -303,39 +313,66 @@ type Point = number | null | undefined;
 interface Line {
   /** Legend and tooltip name. */
   name: string;
-  /** Label at the end of the line (the direct label). */
-  short: string;
   color: string;
   data: Point[];
+  /** Training is drawn dashed. */
+  dashed?: boolean;
 }
 
-/** Loss: training is context (grey), validation is slot 1 of the palette. */
-export function lossOption(d: RunDetail, t: ChartTheme): EChartsCoreOption {
+interface CurveMarks {
+  /** The best epoch and its value, drawn as a ringed point with the value above it. */
+  best?: { epoch: number; value: number } | null;
+  /** Epochs (inclusive) shaded where the validation loss rises. */
+  shade?: [number, number] | null;
+}
+
+/** First epoch of the shaded stretch of the Loss tab, or ``null`` when it must not be drawn.
+ * The shade only appears when the verdict itself reports the validation loss rising: a problem
+ * whose text speaks of the validation loss (or of overfitting) and names an epoch ("from epoch
+ * 9", "since epoch 2", "at epoch 10"). That epoch must be one of the curve's and the validation
+ * loss must really end above its value there; otherwise it is not drawn (a shade that the data
+ * do not back would say more than the verdict). The stretch runs to the last epoch. */
+export function lossShadeFrom(d: Pick<RunDetail, "curves" | "verdict">): number | null {
+  const talksAboutLoss = /\b(val(?:idation)?\s+loss|overfitting)\b/i;
+  const epochOf = /\b(?:from|since|at)\s+epoch\s+(\d+)/i;
+  for (const text of d.verdict.problems) {
+    if (!talksAboutLoss.test(text)) continue;
+    const epoch = Number(epochOf.exec(text)?.[1]);
+    if (!Number.isFinite(epoch)) continue;
+    const known = d.curves.filter((c) => c.val_loss != null);
+    const start = known.find((c) => c.epoch === epoch)?.val_loss;
+    const end = known[known.length - 1];
+    if (start == null || !end || end.epoch <= epoch || (end.val_loss ?? 0) <= start) continue;
+    return epoch;
+  }
+  return null;
+}
+
+/** Loss: training is context (grey, dashed), validation is pink. ``shade`` marks the epochs from
+ * which the validation loss rises (see :func:`lossShadeFrom`). */
+export function lossOption(d: RunDetail, t: ChartTheme, shade: number | null = null): EChartsCoreOption {
   const epochs = d.curves.map((c) => c.epoch);
+  const last = epochs[epochs.length - 1];
   return lineOption(
     epochs,
     [
-      { name: "Train loss", short: "train", color: t.ink3, data: d.curves.map((c) => c.train_loss) },
-      { name: "Validation loss", short: "val", color: t.series[0] ?? t.ink, data: d.curves.map((c) => c.val_loss) },
+      { name: "Validation", color: t.valLoss, data: d.curves.map((c) => c.val_loss) },
+      { name: "Train", color: t.train, data: d.curves.map((c) => c.train_loss), dashed: true },
     ],
     t,
-    d.verdict.best_epoch ?? null,
+    { shade: shade != null && last != null ? [shade, last] : null },
   );
 }
 
+/** The main validation metric, with its best epoch marked. */
 export function metricOption(d: RunDetail, t: ChartTheme): EChartsCoreOption {
+  const best = d.verdict.best_epoch;
+  const value = d.curves.find((c) => c.epoch === best)?.val_metric;
   return lineOption(
     d.curves.map((c) => c.epoch),
-    [
-      {
-        name: `Validation ${d.metric_name}`,
-        short: "val",
-        color: t.series[0] ?? t.ink,
-        data: d.curves.map((c) => c.val_metric),
-      },
-    ],
+    [{ name: `Validation ${d.metric_name}`, color: t.accent, data: d.curves.map((c) => c.val_metric) }],
     t,
-    d.verdict.best_epoch ?? null,
+    { best: best != null && value != null ? { epoch: best, value } : null },
   );
 }
 
@@ -354,65 +391,79 @@ export function curveRows(d: RunDetail, kind: "loss" | "metric"): { header: stri
   };
 }
 
-function lineOption(epochs: number[], lines: Line[], t: ChartTheme, best: number | null): EChartsCoreOption {
-  const series = lines.map((l, n) => {
-    const pts = epochs.flatMap((e, i) => {
+function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: CurveMarks = {}): EChartsCoreOption {
+  const { best, shade } = marks;
+  const series = lines.map((l, n) => ({
+    type: "line" as const,
+    name: l.name,
+    data: epochs.flatMap((e, i) => {
       const v = l.data[i];
       return v == null ? [] : [[e, v] as [number, number]];
-    });
-    const last = pts.length - 1;
-    // Only the last point carries a marker: 8 px, ringed in the colour of the surface.
-    const data = pts.map((p, i) =>
-      i === last
-        ? { value: p, symbol: "circle", symbolSize: 8, itemStyle: { color: l.color, borderColor: t.surface, borderWidth: 2 } }
-        : p,
-    );
-    return {
-      type: "line" as const,
-      name: l.name,
-      data,
-      symbol: "none",
+    }),
+    symbol: "none",
+    color: l.color,
+    itemStyle: { color: l.color },
+    lineStyle: {
+      width: 2.5,
       color: l.color,
-      itemStyle: { color: l.color },
-      lineStyle: { width: 2, color: l.color, join: "round" as const, cap: "round" as const },
-      emphasis: { disabled: true },
-      endLabel: {
-        show: true,
-        formatter: l.short,
-        color: t.ink2,
-        fontFamily: SANS,
-        fontSize: 11,
-        distance: 10,
-      },
-      markLine:
-        n === 0 && best != null
-          ? {
-              silent: true,
-              symbol: "none",
-              animation: false,
-              lineStyle: { color: t.ruleStrong, width: 1, type: "solid" as const },
-              label: { formatter: "best", color: t.ink2, fontFamily: SANS, fontSize: 11, position: "end" as const, rotate: 0, distance: 4 },
-              data: [{ xAxis: best }],
-            }
-          : undefined,
-    };
-  });
+      type: l.dashed ? ([6, 6] as number[]) : ("solid" as const),
+      join: "round" as const,
+      cap: "round" as const,
+    },
+    emphasis: { disabled: true },
+    markPoint:
+      n === 0 && best
+        ? {
+            silent: true,
+            animation: false,
+            symbol: "circle",
+            symbolSize: 12,
+            itemStyle: { color: l.color, borderColor: t.surface, borderWidth: 2.5 },
+            label: {
+              show: true,
+              position: "top" as const,
+              distance: 6,
+              color: t.ink,
+              fontFamily: SANS,
+              fontSize: 14,
+              fontWeight: 600,
+              formatter: best.value.toFixed(3),
+            },
+            data: [{ coord: [best.epoch, best.value] }],
+          }
+        : undefined,
+    markLine:
+      n === 0 && best
+        ? {
+            silent: true,
+            symbol: "none",
+            animation: false,
+            lineStyle: { color: l.color, opacity: 0.3, width: 1, type: [3, 4] as number[] },
+            label: { show: false },
+            data: [{ xAxis: best.epoch }],
+          }
+        : undefined,
+    markArea:
+      n === 0 && shade
+        ? {
+            silent: true,
+            animation: false,
+            itemStyle: { color: t.valLoss, opacity: 0.07 },
+            data: [[{ xAxis: shade[0] }, { xAxis: shade[1] }]],
+          }
+        : undefined,
+  }));
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { left: 56, right: 52, top: 32, bottom: 40 },
-    legend: legendStyle(t),
+    grid: { left: 52, right: 24, top: lines.length > 1 ? 40 : 28, bottom: 40 },
+    legend: lines.length > 1 ? { ...legendStyle(t), itemWidth: 18, itemHeight: 3 } : { show: false },
     tooltip: {
       ...tooltipStyle(t),
       trigger: "axis",
-      axisPointer: {
-        type: "cross",
-        lineStyle: { color: t.ruleStrong, width: 1, type: "solid" },
-        crossStyle: { color: t.ruleStrong, width: 1, type: "solid" },
-        label: { backgroundColor: t.surface2, color: t.ink, fontFamily: MONO, fontSize: 11, borderColor: t.rule, borderWidth: 1 },
-      },
+      axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1, type: "solid" } },
       formatter: (ps: { value: [number, number]; marker: string; seriesName: string }[]) => {
-        const head = `epoch ${ps[0]?.value[0] ?? ""}`;
+        const head = `Epoch ${ps[0]?.value[0] ?? ""}`;
         return [head, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(4)}</b>`)].join("<br/>");
       },
     },
@@ -426,14 +477,16 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, best: number
       max: "dataMax",
       minInterval: 1,
       axisLabel: axisLabel(t),
-      ...axisLine(t),
+      axisLine: { show: false },
+      axisTick: { show: false },
       splitLine: { show: false },
     },
     yAxis: {
       type: "value",
       scale: true,
       axisLabel: axisLabel(t),
-      ...axisLine(t),
+      axisLine: { show: false },
+      axisTick: { show: false },
       ...gridLines(t),
     },
     series,

@@ -4,6 +4,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
+  auto-alojada en lugar de IBM Plex, tokens claros y oscuros nuevos, superficies redondeadas,
+  controles en píldora y barra superior en lugar de la lateral. La página Run se divide en
+  *Overview* (`/runs/:id`: cabecera, banda de cifras, curvas con punto de la mejor época y
+  sombreado de la pérdida, bloque oscuro con la pila isométrica y el mapa de calor del RMS de
+  activación por bloque, detalles) e *Inside the model* (`/runs/:id/inside`). La página Runs usa el
+  mismo sistema. Tests de Vitest para el recorrido por bloque, el sombreado y las rutas.
+
 ### Seguridad
 
 - **Web v2: refuerzos de la auditoría de la API** (incidencia #336, [`docs/web_v2.md`](docs/web_v2.md)):
