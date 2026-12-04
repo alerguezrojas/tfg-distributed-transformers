@@ -17,19 +17,29 @@
   especificaciones de arquitectura mal formadas, tope de 1 GB por fichero leído
   (`PARAVIT_WEB_MAX_BYTES`, también en las lecturas de log de Streamlit) e ids únicos cuando dos
   runs comparten sello (sufijo derivado de la carpeta y etiqueta desambiguada).
-- **Diseño de la web v2.** Hay un lienzo de diseño privado con siete direcciones para la página Run,
-  todas con datos reales del run de ViT-B en VERODE del 29/11 (QWK 0,828). A-C las rechazó el autor
-  ("huelen a IA"); D (estilo Apple) y E (ficha de modelo estilo Hugging Face); F y G, inspiradas en
-  referencias de las galerías Godly (ahora recent.design) y Framer. G incluye un visor de los 16
-  casos de validación del panel de Grad-CAM, con la predicción real de la época 14. Pendiente: que
-  el autor elija dirección; después se implementa en `frontend/` y se repite la auditoría de datos.
+- **Diseño "H" de la web v2, aprobado por el autor el 04/12/2026.** En un lienzo de diseño privado
+  (fuera del repo) se probaron ocho direcciones para la página Run con datos reales del run de ViT-B
+  en VERODE del 29/11 (QWK 0,828): A-C rechazadas ("huelen a IA"); gustaron D (estilo Apple), F y G,
+  y se fundieron en **H**. Secciones de H: cabecera con titular; banda de cifras con la mejora desde
+  la época 1; visor de los 16 casos de validación del panel de Grad-CAM (etiqueta, predicción,
+  probabilidades por clase y capa tejido/atención); curvas en una ventana con pestañas y la nota del
+  sobreajuste informativo; bloque oscuro *Inside the model* (pila isométrica de bloques + mapa de
+  calor de `act_rms`); grado a grado (biopsia de ejemplo y recall por clase + matriz de confusión);
+  detalles del run.
+  - **Frontend (PR #346, mergeado):** sistema visual H en toda la web v2 (Geist autoalojada, tokens
+    claros y oscuros, barra superior en vez de lateral); Run dividida en Overview (`/runs/:id`) e
+    Inside the model (`/runs/:id/inside`) con cabecera, banda de cifras, curvas con pestañas, bloque
+    oscuro y detalles.
+  - **API (PR #345):** `RunDetail.val_metrics`, `/classes` (confusión, recall, exactitud,
+    `within_one` y primera época), `/cases` y `/cases/{k}/image?layer=tissue|cam` (mosaico original
+    de PANDA si está en la máquina y cuadra con el run; si no, la miniatura del monitor; Grad-CAM con
+    LUT magma en NumPy). Revisado por el agente revisor y con sus hallazgos aplicados. Comprobado con
+    el run del 29/11: época 14, exactitud 0,6755 y `within_one` 0,9033; caso 0 = `00a7fb88…`
+    (Gleason 4+3).
 - **Hallazgo de datos.** Ese run de ViT-B se entrenó con los mosaicos de 16 teselas
   (`mosaics_l1_16x256`, valor por defecto de `data.mosaics`), no con los de 36. Los ids de validación
-  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` y
-  **ordenado por `image_id`** (el orden de `PandaDataset`, no el de `train.csv`).
-- **API para la página Run rediseñada** (rama `feat/api-casos-clases`): `val_metrics`, `/classes`,
-  `/cases` y `/cases/{k}/image` (ver `web_v2.md`). Comprobado con el run del 29/11: época 14,
-  exactitud 0,6755 y `within_one` 0,9033; caso 0 = `00a7fb88…` (Gleason 4+3). Falta el frontend.
+  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` (y
+  `data.providers.val`) y **ordenado por `image_id`** (el orden de `PandaDataset`).
 
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
@@ -176,7 +186,12 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** dirección "H" elegida e implementada en la web v2 (PR de `feat/web-diseno-h`); falta el visor de casos y la sección por clase (necesitan endpoints) y repetir la auditoría de datos; web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** completar el diseño H en `frontend/` con la API del PR #345: (1) visor de casos con
+Grad-CAM y sección grado a grado (ejemplo por clase con su recall + matriz de confusión); (2) delta
+desde la época 1 en `KpiStrip` (con `val_metrics` y `within_one`); (3) nombres legibles en la
+cabecera ("ViT-B/16 on PANDA" en vez del id de timm); (4) detalles del run como resumen + desplegable
+con todos los ajustes; (5) auditoría de datos del revisor sobre la web nueva y enseñársela al autor
+(`paravit web`, puerto 8600). Después: web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
