@@ -44,7 +44,7 @@ quejara, basta fijar TypeScript 5.9.
 
 ```
 logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
-                                                    |-- /api/*          JSON tipado (OpenAPI en /docs)
+                                                    |-- /api/*          JSON tipado (esquema OpenAPI en /openapi.json)
                                                     '-- /               frontend/dist (SPA)
 ```
 
@@ -58,14 +58,42 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
 - **Identificador de run**: el sello de tiempo `DDMMYYYY_HHMMSS`, que ya es la clave con la que
   `discover_runs` indexa los runs. Es seguro en una URL y estable. El id nunca construye una ruta:
   se valida con una expresión regular y se busca en el registro ya descubierto; si no está, 404
-  (S8707 de SonarCloud). Limitación heredada: dos runs con el mismo sello en distintas carpetas
-  colisionan, como ya ocurría en la web actual.
+  (S8707 de SonarCloud). Si dos runs de carpetas distintas comparten sello, cada uno es un run y su
+  id lleva un sufijo de cuatro hexadecimales derivado de su carpeta
+  (`DDMMYYYY_HHMMSS-a1b2`, regex `\d{8}_\d{6}(?:-[0-9a-f]{4})?`), estable mientras la carpeta no
+  se mueva; el sello suelto de un sello repetido es ambiguo y da 404. `discover_runs` empareja los
+  artefactos (CSV, eventos, tests) dentro de la carpeta de su `train_*.log`, y la tabla de runs
+  avisa del duplicado (columna de nota en la web v2, *Summary* en Streamlit).
 - **Caché**: el registro de runs se refresca cada 5 s; el estado plegado de los eventos y el
   resumen se guardan por versión del fichero (mtime y tamaño), con la misma regla de runs recientes
   que `ui/run_data.py`.
 - **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
   `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
   el OpenAPI del backend se desincroniza.
+
+### Seguridad
+
+La auditoría de la incidencia #336 (listas `insecure-defaults` y `sharp-edges` de Trail of Bits) no
+encontró bloqueantes; estos son los refuerzos aplicados:
+
+- **Cabeceras en todas las respuestas** (`SecurityHeadersMiddleware` en `src/api/app.py`):
+  `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` y
+  `X-Frame-Options: DENY`. La CSP es la red de seguridad del único `dangerouslySetInnerHTML` (la
+  figura de arquitectura):
+  `default-src 'self'; script-src 'self' 'sha256-<script de tema>'; style-src 'self'
+  'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none';
+  frame-ancestors 'none'; connect-src 'self'`. El hash del script inline de tema se calcula al
+  arrancar a partir de `frontend/dist/index.html`, así que no se rompe si el script cambia.
+  `style-src 'unsafe-inline'` hace falta por los estilos que escriben React y ECharts. Se comprobó
+  en Chrome sin ventana, con la consola abierta, en Runs y en Run (las siete pestañas de *Inside
+  the model*, tema claro y oscuro): sin violaciones.
+- **Sin `/docs` ni `/redoc`**: cargaban Swagger UI desde un CDN sin SRI en el origen de la API.
+  `/openapi.json` se mantiene (`pnpm gen:api` lo lee).
+- **Un spec de arquitectura mal formado no da 500**: `architecture_view` degrada a `svg=null` con
+  una nota y la tabla genérica de módulos.
+- **Tope de tamaño** (`src/web/size_limit.py`, compartido con Streamlit): un `events_*.jsonl` o un
+  `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
+  el run se muestra como *Too large for the web*, con el motivo.
 
 ### Endpoints de la fase 1
 
@@ -100,7 +128,7 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 ```bash
 # Backend (en la raíz del repositorio)
 uv sync
-uv run paravit.py web --port 8600            # API en /api, docs en /docs
+uv run paravit.py web --port 8600            # API en /api, esquema en /openapi.json
 
 # Frontend (otra terminal)
 cd frontend

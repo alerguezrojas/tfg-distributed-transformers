@@ -146,7 +146,7 @@ def test_best_of_each_column_is_marked_and_ties_or_single_values_are_not():
 
 
 def _fake_run(ts, started, name="vit_tiny, AMP"):
-    return SimpleNamespace(timestamp=ts, started=started, short_name=lambda with_seed=True: name)
+    return SimpleNamespace(timestamp=ts, run_id=ts, started=started, short_name=lambda with_seed=True: name)
 
 
 def test_series_entries_carry_the_numbers_and_tell_same_setups_apart_by_start():

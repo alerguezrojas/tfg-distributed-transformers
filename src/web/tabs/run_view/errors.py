@@ -69,7 +69,7 @@ def _choose_source(rc: RunCtx) -> None:
     has_val = rc.ic(VAL_SOURCE).has_monitor
     rc.source = st.segmented_control(
         "Source", [VAL_SOURCE, TEST_SOURCE], default=VAL_SOURCE if has_val else TEST_SOURCE,
-        key=f"run_source_{rc.run.timestamp}", label_visibility="collapsed",
+        key=f"run_source_{rc.run.run_id}", label_visibility="collapsed",
         help="Validation is the monitor, per epoch. Test is the evaluation saved by "
              "`eval --save-predictions`.") or VAL_SOURCE
 

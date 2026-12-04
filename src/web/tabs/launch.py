@@ -74,7 +74,7 @@ def _gb(mb: float) -> str:
 
 def _run_link(runs, stamp: str | None) -> str | None:
     """Query string that opens the run of ``stamp``, or ``None`` if it is not listed yet."""
-    run = next((r for r in runs if r.timestamp == stamp), None) if stamp else None
+    run = next((r for r in runs if r.run_id == stamp), None) if stamp else None
     return "?" + urlencode(run_select.query_params_for(run, "run")) if run else None
 
 

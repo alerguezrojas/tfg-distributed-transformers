@@ -46,7 +46,7 @@ def render(ctx: DashboardContext) -> None:
     # run) — e.g. the whole 5-strategy Kaggle session in one click.
     _active = ctx.run
     _siblings = [r.label for g in group_runs(pool)
-                 if _active is not None and any(x.timestamp == _active.timestamp for x in g)
+                 if _active is not None and any(x.run_id == _active.run_id for x in g)
                  for r in g]
     _latest = pool[0]
     _session = [r.label for r in pool

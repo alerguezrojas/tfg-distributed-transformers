@@ -197,7 +197,7 @@ def _hex_rgba(color: str, alpha: float) -> str:
 
 def series_color(s) -> str:
     """Colour of a comparison series: its run's colour (a seed group has its own)."""
-    key = s.runs[0].timestamp if s.n == 1 else s.label
+    key = s.runs[0].run_id if s.n == 1 else s.label
     return theme.run_color(key)
 
 

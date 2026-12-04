@@ -4,6 +4,25 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Seguridad
+
+- **Web v2: refuerzos de la auditoría de la API** (incidencia #336, [`docs/web_v2.md`](docs/web_v2.md)):
+  cabeceras `Content-Security-Policy` (con el hash del script de tema calculado de
+  `frontend/dist/index.html` al arrancar), `X-Content-Type-Options`, `Referrer-Policy` y
+  `X-Frame-Options` en todas las respuestas; comprobado en Chrome sin violaciones en Runs y en
+  Run. Se quitan `/docs` y `/redoc` (Swagger desde un CDN sin SRI); `/openapi.json` se mantiene.
+- Tope de tamaño al leer `events_*.jsonl` y `train_*.log` (`src/web/size_limit.py`, 1 GB, cambiable
+  con `PARAVIT_WEB_MAX_BYTES`): el run se marca como demasiado grande para la web, también en
+  Streamlit, en vez de leerse entero.
+
+### Corregido
+
+- Un spec de arquitectura mal formado en los eventos ya no da un 500 en
+  `/api/runs/{id}/architecture`: se degrada a `svg=null` con una nota.
+- Dos runs con el mismo sello `DDMMYYYY_HHMMSS` en carpetas distintas ya no se pisan:
+  `discover_runs` empareja los artefactos dentro de la carpeta de cada `train_*.log` y les da un
+  `run_id` con sufijo de carpeta (`DDMMYYYY_HHMMSS-a1b2`); la tabla de runs lo avisa.
+
 ## [1.7.0] - 2026-12-03
 
 ### Añadido
