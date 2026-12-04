@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.analysis.verdict import RunSnapshot, Verdict, verdict
+from src.analysis.verdict import RunSnapshot, State, Verdict, verdict
 from src.web.events_reader import RUNNING, EventsFollower, RunState
 from src.web.eval_parser import parse_eval_csv
 from src.web.run_select import metric_from_aggregate
@@ -54,9 +54,10 @@ class RunSummary:
         return self.verdict.eta if self.running else None
 
 
-def fold_events(path: Path | str) -> RunState:
-    """The whole events file folded into a state (one read; the Run page follows it instead)."""
-    follower = EventsFollower(path)
+def fold_events(path: Path | str, max_bytes: int | None = None) -> RunState:
+    """The whole events file folded into a state (one read; the Run page follows it instead).
+    Over the size limit it is not read: ``state.too_large`` says why."""
+    follower = EventsFollower(path, max_bytes)
     follower.poll()
     return follower.state
 
@@ -116,10 +117,21 @@ def _mtime(run) -> float | None:
         return None
 
 
+def _too_large_summary(run, note: str) -> RunSummary:
+    """Summary of a run whose events or log are over the size limit (see ``size_limit``)."""
+    out = Verdict(state=State.NO_DATA, tone="warn", headline="Too large for the web",
+                  problems=(note,), levels=("serious",))
+    return RunSummary(state="unknown", verdict=out, metric_name=run.main_metric.name)
+
+
 def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None,
               test: float | None = None, now: float | None = None) -> RunSummary:
     """Summary of ``run``: from ``state`` (its events) when it has any, else from ``df``."""
     now = time.time() if now is None else now
+    big = (state.too_large if state is not None else "") or (
+        df.attrs.get("too_large", "") if df is not None else "")
+    if big:
+        return _too_large_summary(run, big)
     status = run_state(run, now)
     snap = snapshot(run, df, state, status, now)
     if snap.ended:
