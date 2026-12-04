@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+
+export interface Kpi {
+  label: string;
+  value: string;
+  /** A short line under the value ("epoch 14 of 15"). */
+  note?: ReactNode;
+  /** Change against a reference ("+0.132 since epoch 1"): drawn in the good colour. Optional on
+   * purpose: the strip is ready for it, the page does not compute it yet. */
+  delta?: { text: string; reference: string };
+}
+
+/** The figures of a run in one rounded surface, separated by thin rules. */
+export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
+  return (
+    <section
+      aria-label={label}
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] overflow-hidden rounded-surface bg-surface"
+    >
+      {items.map((k) => (
+        <div key={k.label} className="px-6 py-6 shadow-[inset_-1px_0_0_var(--rule-soft)] sm:px-7">
+          <div className="text-ui text-ink-2">{k.label}</div>
+          <div className="mt-0.5 text-[clamp(30px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.025em] text-accent">{k.value}</div>
+          {k.delta ? (
+            <div className="text-[13px] text-ink-2">
+              <span className="font-semibold text-good">{k.delta.text}</span> {k.delta.reference}
+            </div>
+          ) : (
+            k.note && <div className="text-[13px] text-ink-2">{k.note}</div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}

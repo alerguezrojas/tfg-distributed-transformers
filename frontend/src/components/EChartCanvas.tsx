@@ -1,5 +1,13 @@
 import { BarChart, HeatmapChart, LineChart } from "echarts/charts";
-import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, VisualMapComponent } from "echarts/components";
+import {
+  GridComponent,
+  LegendComponent,
+  MarkAreaComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from "echarts/components";
 import * as echarts from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -11,7 +19,9 @@ echarts.use([
   LineChart,
   GridComponent,
   LegendComponent,
+  MarkAreaComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TooltipComponent,
   VisualMapComponent,
   CanvasRenderer,
@@ -45,7 +55,7 @@ export default function EChartCanvas({ option, height, label }: Props) {
 
   useEffect(() => {
     chart.current?.setOption(option, true);
-    // The canvas measures text once: draw again when the Plex fonts have finished loading.
+    // The canvas measures text once: draw again when the Geist font have finished loading.
     let live = true;
     void document.fonts?.ready.then(() => {
       if (live) chart.current?.setOption(option, true);

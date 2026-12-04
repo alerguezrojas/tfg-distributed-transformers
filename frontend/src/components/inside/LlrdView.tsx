@@ -14,7 +14,7 @@ export function LlrdView({ llrd }: { llrd: LlrdStudy }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm">{llrd.sentence}</p>
-      <Panel className="px-4 py-3">
+      <Panel className="px-5 py-4 sm:px-6">
         <EChart option={option} height={300} label="Step size per block against the LLRD schedule" />
       </Panel>
       <HowToRead>

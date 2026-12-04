@@ -41,7 +41,7 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
           />
         </div>
       )}
-      <Panel className="flex flex-col gap-2 px-4 py-3">
+      <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
         <EChart option={option} height={heatHeight(data.blocks.length)} label="Attention entropy per block and head" />
         <ScaleBar scale={attentionScale(themeFor(dark))} label="Attention entropy (0-1)" />
       </Panel>

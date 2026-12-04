@@ -166,29 +166,44 @@ tests y build.
 
 ## 5b. Sistema visual
 
-Instrumento de laboratorio: denso, sobrio y legible. Una sola familia tipográfica, color solo donde
-significa algo y estados completos (carga, vacío, error). Los valores viven en
-`frontend/src/index.css` y los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
+Dirección **H**, aprobada por el autor el 04/12/2026 tras rechazar otras por "oler a IA": superficies
+blancas redondeadas sobre un gris muy claro, un solo acento violeta, un bloque oscuro para *Inside
+the model*, cifras grandes y casi nada de ornamento. Los valores viven en `frontend/src/index.css` y
+los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 
 - **Tokens** (claro por defecto; el oscuro sigue al sistema, o se fuerza con `?theme=dark|light` o el
-  selector de la barra lateral): `page`, `surface`, `surface-2`, `ink`, `ink-2`, `ink-3`, `rule`,
-  `rule-strong`, `accent` (petróleo, `#0b6e7a` en claro y `#3db3bf` en oscuro) y los de estado
-  `good`, `warning`, `serious`, `critical`. El acento es solo para enlaces, pestaña o ítem
-  seleccionado, foco y acción principal.
-- **Tipografía**: IBM Plex Sans (interfaz) e IBM Plex Mono (cifras, códigos, rutas), auto-alojadas
-  con `@fontsource`. Escala fija de 12 / 13 (base) / 14 / 16 / 20 / 24 px; cifras tabulares en
-  tablas y ejes. Las etiquetas pequeñas van en mayúsculas de 12 px con tracking.
-- **Forma**: radio de 4 px en controles y 6 px en paneles, reglas de 1 px, sin sombras (solo el
-  tooltip de las gráficas).
-- **Estado**: siempre un punto o un icono más una etiqueta; el texto se queda en `ink`. Nunca se
-  usa el color de una serie para un estado.
-- **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`): serie categórica en orden fijo (validación
-  azul, test naranja, después verde y violeta; el color sigue a la entidad), entrenamiento en gris;
-  rampa secuencial azul para magnitudes (en oscuro el extremo claro es "más") y divergente azul a
-  rojo con gris neutro para cambios. Canvas no lee variables CSS, así que `LIGHT` y `DARK` repiten
-  los tokens y `charts.test.ts` comprueba que coinciden con `index.css`. Cada gráfica lleva su "How
-  to read it" y, las de curvas, la alternativa en tabla. La figura de la arquitectura recibe
-  `?theme=` y el servidor la dibuja con la paleta del tema (`render_svg(palette=...)`).
+  selector de la barra superior): `page #F5F5F7`, `surface #FFFFFF`, `surface-2 #F2F2F5`, `ink
+  #1D1D1F`, `ink-2 #6E6E73` (`ink-3` es un alias del mismo valor), `rule #E3E3E8`, `rule-soft
+  #EDEDF0`, `accent #4C3FB0`, `good #1F7A4D` sobre `#EEF7F1`, `critical #B23A0A` sobre `#FDF0E8`,
+  `val-loss #D2557F`, `train #8E90A0` y el bloque oscuro `slab #17151F` con texto `#EDEBF5` y
+  secundario `#B4B0C8`. El acento es para enlaces, selección, foco, cifras destacadas y notas.
+- **Tema oscuro**: mismo violeta con matiz, subido de luminosidad (`page #0F0E14`, `surface
+  #18161F`, `surface-2 #211F2B`, `ink #EDEBF5`, `ink-2 #A9A5BD`, `accent #A99DF2`) y los tonos de
+  estado aclarados sobre tintes oscuros. El bloque oscuro se aclara un punto (`#1D1A2C`) para no
+  perderse sobre la página. `charts.test.ts` comprueba 4,5:1 en `ink`, `ink-2`, `accent`, cada
+  estado sobre su tinte y el texto del bloque oscuro, y 3:1 en las curvas, en los dos temas.
+- **Tipografía**: Geist variable, auto-alojada con `@fontsource-variable/geist` (CSP `font-src
+  'self'`; sustituye a IBM Plex). Cifras tabulares. Monoespaciada solo para comandos y código. Sin
+  etiquetas en mayúsculas, sin cadenas con punto medio y sin flechas en los enlaces.
+- **Forma**: superficies grandes de 24 px, el bloque oscuro de 32 px, imágenes de 14-16 px y
+  botones, filtros y segmentados en píldora. Sin sombras salvo el realce de la píldora activa y el
+  tooltip; las superficies no llevan borde.
+- **Estado**: un punto en las tablas, o una píldora con tinte suave (`StatePill`) en la barra del
+  run; los avisos del veredicto van en una nota con icono de información (de aviso solo los graves).
+- **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`): métrica de validación en el acento, pérdida
+  de validación en rosa, entrenamiento en gris discontinuo; rejilla casi invisible, punto de la mejor
+  época con su valor y, en la pestaña Loss, sombreado donde sube la pérdida (solo si el veredicto lo
+  dice: `lossShadeFrom`). Rampas violeta para magnitudes y violeta a naranja para cambios. Canvas no
+  lee variables CSS, así que `LIGHT` y `DARK` repiten los tokens y `charts.test.ts` comprueba que
+  coinciden con `index.css`. Cada gráfica de curvas lleva su alternativa en tabla.
+- **Página Run**: `/runs/:id` es el *Overview* y `/runs/:id/inside` es *Inside the model*, con una
+  subbarra (título, estado y pestañas). El *Overview* tiene cabecera, banda de cifras (`KpiStrip`,
+  preparada para añadir "delta desde la época 1"), *How it learned*, el bloque oscuro y *Run
+  details*. El bloque oscuro solo aparece con `has_layers` y mapa `act_rms`: la pila isométrica
+  ilumina cada bloque por su recorrido (máximo menos mínimo del RMS de activación a lo largo de las
+  épocas, en valores crudos y lineales, normalizado al mayor del run; en escala logarítmica los
+  bloques de RMS pequeño se iluminarían tanto como los grandes) y el mapa de calor usa el mismo
+  mapa como fracción del máximo (`lib/blocks.ts`). El texto se genera de los datos.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
@@ -209,7 +224,7 @@ significa algo y estados completos (carga, vacío, error). Los valores viven en
   espacio, no en tarjetas anidadas.
 - **Tablas**: cabecera fija de 32 px sobre `surface-2`, filas de 36 px, reglas de 1 px y, en
   estrecho, columnas secundarias ocultas o desplazamiento horizontal dentro del panel (`TH`/`TD`).
-- **Responsive**: la barra lateral pasa a cabecera por debajo de `md`; las rejillas de dos columnas
+- **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
   usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
 
 ## 6. Plan por fases
