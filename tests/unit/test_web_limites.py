@@ -158,3 +158,44 @@ def test_the_runs_table_warns_about_duplicated_stamps(tmp_path):
     summaries = {r.run_id: summarize(r, None, fold_events(r.events_path)) for r in runs}
     rows = table_rows(runs, summaries)
     assert all("same timestamp" in row["Summary"] for row in rows)
+
+
+def test_a_huge_log_does_not_hide_a_run_with_readable_events(tmp_path):
+    ev = tmp_path / f"events_{STAMP}.jsonl"
+    _events_file(ev)
+    big = pd.DataFrame()
+    big.attrs["too_large"] = "x.log is 2.0 GB, too large for the web."
+    s = summarize(_run(tmp_path, ev), big, fold_events(ev), now=1_800_000_000.0)
+    assert s.verdict.headline != "Too large for the web" and s.epochs_done == 3
+
+
+def test_log_lines_skip_a_log_over_the_limit(tmp_path, monkeypatch):
+    from src.web.ui.helpers import _read_log_tail, log_lines
+    log = tmp_path / f"train_{STAMP}.log"
+    log.write_text("a\nb\n" * 50, encoding="utf-8")
+    assert len(log_lines(log)) == 100
+    monkeypatch.setenv(size_limit.ENV_VAR, "20")
+    assert log_lines(log) == [] and _read_log_tail(log) == ""
+
+
+def _dup_in_envs(root):
+    for env in ("local", "verode"):
+        folder = root / "logs" / env / "single" / "vit_tiny_patch16_224"
+        folder.mkdir(parents=True)
+        (folder / f"train_{STAMP}.log").write_text("x\n", encoding="utf-8")
+
+
+def test_duplicated_runs_of_the_same_model_in_two_envs_have_distinct_labels(tmp_path):
+    _dup_in_envs(tmp_path)
+    runs = discover_runs(tmp_path)
+    assert len({r.label for r in runs}) == 2 and len({r.run_id for r in runs}) == 2
+    assert all(r.label.endswith(f"[{r.dup_tag}]") for r in runs)
+    assert len({r.seed_group_key for r in runs}) == 2
+
+
+def test_a_tag_collision_lengthens_the_tag(tmp_path, monkeypatch):
+    import src.web.run_registry as reg
+    monkeypatch.setattr(reg, "_ID_TAG_LEN", 0)          # every 0-digit tag collides
+    _dup_in_envs(tmp_path)
+    runs = reg.discover_runs(tmp_path)
+    assert len({r.run_id for r in runs}) == 2

@@ -465,3 +465,11 @@ def test_run_ids_accept_the_folder_tag_only_in_its_shape():
     for bad in ("01122026_100000-", "01122026_100000-A1B2", "01122026_100000-a1b2c",
                 "01122026_100000-../x"):
         assert not valid_run_id(bad)
+
+
+def test_corrupt_nodes_do_not_break_the_caption_or_the_findings():
+    state = RunState()
+    state.architecture = {"model": "m", "family": "vit",
+                          "nodes": [{"id": "a", "kind": "block", "params": "many"}]}
+    view = inside.architecture_view(state, None, None, None)
+    assert view.available and view.caption == "" and "malformed" in view.note

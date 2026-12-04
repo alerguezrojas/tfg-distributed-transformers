@@ -228,12 +228,19 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
         note = ("This run has no formal specification of the network (it was recorded before the "
                 "figure existed, or building it failed): only the generic table of modules is "
                 "shown. " + (note or "")).strip()
+    try:
+        cap = caption(arch, spec)
+        findings = [schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)]
+    except _MALFORMED:
+        cap, findings = "", []
+        note = ((note or "") + " The architecture description of this run is malformed: its "
+                "caption and findings are left out.").strip()
     return schemas.ArchitectureView(
-        available=True, model=arch.get("model"), caption=caption(arch, spec),
+        available=True, model=arch.get("model"), caption=cap,
         has_spec=spec is not None, samples=_sample_points(pts), sample=idx if pts else None,
         metrics=metrics, metric=chosen, n_blocks=n_blocks, block=used, note=note, svg=svg,
         table=table,
-        findings=[schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)])
+        findings=findings)
 
 
 def attention_view(state: RunState | None, sample: int | None) -> schemas.AttentionEntropy:

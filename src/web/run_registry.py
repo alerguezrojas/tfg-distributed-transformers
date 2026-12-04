@@ -132,7 +132,8 @@ class RunInfo:
         """Display label and key of the run in the web: short start date and short name,
         e.g. '10 Jun 21:18 vit_base, ddp, AMP'. Two runs that would share it get their
         seconds (a timestamp is unique per run)."""
-        return f"{self.started} {self.short_name()}"
+        base = f"{self.started} {self.short_name()}"
+        return f"{base} [{self.dup_tag}]" if self.dup_tag else base
 
     def _tags(self, with_seed: bool = True) -> list[str]:
         return self.meta.tags(with_seed=with_seed) if self.meta else []
@@ -146,7 +147,7 @@ class RunInfo:
     def seed_group_key(self) -> tuple:
         """Equal for runs that differ at most in the seed (never shared by a run that
         does not record its seed)."""
-        extra = self.meta.group_key(self.timestamp) if self.meta else ("single", self.timestamp)
+        extra = self.meta.group_key(self.run_id) if self.meta else ("single", self.run_id)
         return (self.env, self.dataset, self.model, self.mode, self.trace_mode, *extra)
 
     @property
@@ -258,11 +259,16 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
         r.unassigned_test_csv_paths = loose
 
     # Same stamp in several folders: each gets a tag from its folder (stable while it stays put).
+    # If two folders share the 4-digit tag, the tag grows until every id is distinct.
     for twins in by_stamp.values():
         if len(twins) > 1:
-            for r in twins:
-                folder = r.log_path.parent.relative_to(logs_root).as_posix()
-                r.dup_tag = hashlib.sha1(folder.encode()).hexdigest()[:_ID_TAG_LEN]
+            digests = [hashlib.sha1(r.log_path.parent.relative_to(logs_root).as_posix().encode(),
+                                    usedforsecurity=False).hexdigest() for r in twins]
+            n = _ID_TAG_LEN
+            while len({d[:n] for d in digests}) < len(twins) and n < 40:
+                n += 1
+            for r, d in zip(twins, digests):
+                r.dup_tag = d[:n]
 
     for r in runs.values():
         r.meta = load_run_meta(r)

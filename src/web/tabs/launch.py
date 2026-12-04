@@ -74,7 +74,8 @@ def _gb(mb: float) -> str:
 
 def _run_link(runs, stamp: str | None) -> str | None:
     """Query string that opens the run of ``stamp``, or ``None`` if it is not listed yet."""
-    run = next((r for r in runs if r.run_id == stamp), None) if stamp else None
+    # A job knows the stamp only: with a duplicated one, the newest run of that stamp.
+    run = next((r for r in runs if r.run_id == stamp or r.timestamp == stamp), None) if stamp else None
     return "?" + urlencode(run_select.query_params_for(run, "run")) if run else None
 
 

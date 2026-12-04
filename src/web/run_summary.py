@@ -128,8 +128,10 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
               test: float | None = None, now: float | None = None) -> RunSummary:
     """Summary of ``run``: from ``state`` (its events) when it has any, else from ``df``."""
     now = time.time() if now is None else now
+    readable = state is not None and bool(state.run_start or state.epoch_ends)
+    # A huge log must not hide a run whose events can be read.
     big = (state.too_large if state is not None else "") or (
-        df.attrs.get("too_large", "") if df is not None else "")
+        "" if readable or df is None else df.attrs.get("too_large", ""))
     if big:
         return _too_large_summary(run, big)
     status = run_state(run, now)
