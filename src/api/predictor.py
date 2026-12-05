@@ -87,6 +87,16 @@ class Predictor:
         profiles = profiles or ProfileStore()
         return cls(store, profiles, RunEngine(store, profiles, describe_throughput))
 
+    def known_models(self) -> set[str]:
+        """Models the page may profile: the curated table and every model a run used. Any other
+        name is refused before a child process is started, so a request (even one a foreign page
+        fires at 127.0.0.1) cannot make the server build arbitrary models."""
+        names = set(MODEL_TABLE)
+        for r in self.store.runs():
+            if r.model:
+                names.update((r.model, r.model.split(".", 1)[0]))
+        return names
+
 
 # ── Options and validation ─────────────────────────────────────────────────────────────────
 
@@ -116,11 +126,13 @@ def _in_range(name: str, value: float, bounds: tuple) -> None:
         raise BadParams(f"{name} must be between {bounds[0]} and {bounds[1]}.")
 
 
-def check(p: schemas.PredictorParams) -> schemas.PredictorParams:
+def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.PredictorParams:
     """The parameters themselves when every one is inside its whitelist or range; ``BadParams``
     otherwise. A data-parallel or split run needs a GPU count; a single run is forced to one."""
     if not _MODEL_NAME.fullmatch(p.model):
         raise BadParams("Not a model name.")
+    if known is not None and p.model not in known and p.model.split(".", 1)[0] not in known:
+        raise BadParams(f"Unknown model '{p.model}': pick one of the table or one a run used.")
     known = gpu_spec(p.gpu)     # a run's own name ("Tesla V100-PCIE-32GB") resolves to its table entry
     if known is not None and known.name in GPU_TABLE:
         p = p.model_copy(update={"gpu": known.name})
@@ -181,7 +193,7 @@ def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
 
 
 def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.PredictionView:
-    p = check(params)
+    p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     pred = _predict(p, spec)
     if pred is None:
@@ -222,7 +234,7 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
 # ── Quality ────────────────────────────────────────────────────────────────────────────────
 
 def quality(predictor: Predictor, params: schemas.PredictorParams) -> schemas.QualityView:
-    p = check(params)
+    p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     q = predict_quality(p.model, dataset_size=p.train, epochs=p.epochs, calibrated=spec.calibrated)
     snap = predictor.engine.snapshot()
@@ -259,7 +271,7 @@ def _costs(total_hours: float, gpu_name: str) -> list[schemas.CostRow]:
 
 
 def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.PredictorScalingView:
-    p = check(params)
+    p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
     used = p.strategy if p.strategy in DISTRIBUTED else "ddp"
     note = ("" if p.strategy in DISTRIBUTED else

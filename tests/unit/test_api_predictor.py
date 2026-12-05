@@ -109,6 +109,12 @@ def test_every_parameter_is_checked(client, query):
         assert client.get(f"/api/predictor/{route}?{query}").status_code == 422
 
 
+def test_an_unknown_model_is_refused_before_any_profiling(client, calls):
+    r = client.get("/api/predictor/estimate?model=resnet18")
+    assert r.status_code == 422 and "Unknown model" in r.json()["detail"]
+    assert calls == []
+
+
 def test_a_model_that_cannot_be_profiled_is_422_not_500(client):
     r = client.get("/api/predictor/estimate?model=not_a_model")
     assert r.status_code == 422 and "not_a_model" in r.json()["detail"]
