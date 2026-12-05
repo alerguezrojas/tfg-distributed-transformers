@@ -23,7 +23,7 @@ from pathlib import Path
 from src.api.profiles import ProfileStore
 from src.performance_model import gpu_spec
 from src.run_manifest import read_config_line, read_manifest
-from src.web.i18n import get_lang, use_lang
+from src.i18n import get_lang, use_lang
 from src.web.benchmark_parser import parse_benchmark_csv
 from src.web.run_estimate import estimate_run, inputs_from_run
 from src.web.run_prediction import (

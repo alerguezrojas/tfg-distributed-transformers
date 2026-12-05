@@ -17,7 +17,7 @@ import pandas as pd
 from src.api import schemas
 from src.api.service import _num
 from src.web.events_reader import RunState
-from src.web.i18n import cat, tr
+from src.i18n import cat, tr
 from src.web.inspector_data import (
     batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames,
 )

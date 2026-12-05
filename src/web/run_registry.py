@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from src.web.i18n import is_es
+from src.i18n import is_es
 from src.web.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
 
 _TIMESTAMP_RE = re.compile(r"(\d{8}_\d{6})")

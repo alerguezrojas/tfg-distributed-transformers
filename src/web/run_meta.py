@@ -22,7 +22,7 @@ from typing import Any
 from src.run_manifest import (
     log_finished, loss_name, read_config_line, read_log_markers, read_manifest, read_run_start,
 )
-from src.web.i18n import tr
+from src.i18n import tr
 
 #: Seed of the configs: runs with it do not mention it in their label.
 DEFAULT_SEED = 42

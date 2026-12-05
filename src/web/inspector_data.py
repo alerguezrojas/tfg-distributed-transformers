@@ -21,7 +21,7 @@ from src.analysis.io import (
     EpochData, MonitorSet, Predictions, list_test_predictions, load_predictions,
 )
 from src.web.events_reader import DEFAULT_STALLED_AFTER_S, discover_event_files
-from src.web.i18n import pct as pct_text, tr
+from src.i18n import pct as pct_text, tr
 from src.web.run_registry import (
     _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
 )

@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from src.web.i18n import cat, pct, tr
+from src.i18n import cat, pct, tr
 
 #: Metrics a node can be coloured by: key → (label, source event, log scale).
 NODE_METRICS: dict[str, tuple[str, str, bool]] = {

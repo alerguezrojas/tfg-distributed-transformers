@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.api import schemas
-from src.web.i18n import cat, fmt_int, tr
+from src.i18n import cat, fmt_int, tr
 from src.api.predictor_runs import (
     IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, typical_abs_error,
 )

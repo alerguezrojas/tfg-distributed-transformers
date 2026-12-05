@@ -22,7 +22,7 @@ from src.web.architecture_view import (
     nearest_layers, node_label, samples, short, spec_of, stage_rows, values,
 )
 from src.web.events_reader import MAX_ALERTS, RunState
-from src.web.i18n import pct as pct_text, tr
+from src.i18n import pct as pct_text, tr
 from src.web.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
 
 _RIDGE_EPOCHS = 14

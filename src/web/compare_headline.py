@@ -17,7 +17,7 @@ import numpy as np
 from src.analysis.compare import METRICS, check_aligned, paired_bootstrap
 from src.analysis.io import load_predictions
 from src.analysis.verdict import compare_verdict
-from src.web.i18n import is_es, tr
+from src.i18n import is_es, tr
 from src.web.run_meta import MetricInfo
 from src.web.run_summary import energy_kwh, held_out_metric
 from src.web.seed_agg import Series, mean_std, run_numbers

@@ -27,7 +27,7 @@ import math
 from dataclasses import dataclass, field
 
 # Language of the notes (docs/web_idiomas.md): a ContextVar read, so the module stays pure.
-from src.web.i18n import fmt_int, is_es, pct as pct_text, tr
+from src.i18n import fmt_int, is_es, pct as pct_text, tr
 
 # ── Calibration constants (fitted to the real Kaggle 2×T4 measurements) ──────────
 # vit_base on a T4, fp32, gave r_c ≈ 26 img/s. With FLOPs_train = 3 × 17.6 GFLOP

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.web.i18n import is_es, tr
+from src.i18n import is_es, tr
 
 from src.performance_model import (
     BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, MFU, SYNC_FORMULA, THROUGHPUT_MEASURED,

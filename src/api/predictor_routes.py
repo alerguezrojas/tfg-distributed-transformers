@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from src.web.i18n import tr
+from src.i18n import tr
 from src.api import predictor, schemas
 from src.api.service import RunStore
 

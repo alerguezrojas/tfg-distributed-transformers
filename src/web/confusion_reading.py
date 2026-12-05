@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from src.web.i18n import tr
+from src.i18n import tr
 
 #: Tasks where each sample has one true class, so the stored matrix is a confusion matrix.
 SINGLE_LABEL_TASKS = ("multiclass", "binary")

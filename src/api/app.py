@@ -22,8 +22,8 @@ from starlette.types import Scope
 
 from src.api import cases, compare, errors, inside, predictor, predictor_routes, schemas, training
 from src.api.service import RunStore
-from src.web import i18n
-from src.web.i18n import tr
+from src import i18n
+from src.i18n import tr
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8600
@@ -306,7 +306,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 class LanguageMiddleware:
     """Pone el idioma de la cabecera ``X-Paravit-Lang`` (``en`` o ``es``; otro valor, inglés) en
-    el ``ContextVar`` de ``src/web/i18n.py`` mientras dura la petición y lo restaura al acabar.
+    el ``ContextVar`` de ``src/i18n.py`` mientras dura la petición y lo restaura al acabar.
     ASGI puro, para que el valor llegue tal cual a los endpoints (síncronos, en un hilo)."""
 
     def __init__(self, app) -> None:

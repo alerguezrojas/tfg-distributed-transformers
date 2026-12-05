@@ -10,7 +10,7 @@ from pathlib import Path
 
 from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
 from src.web.compare_summary import precision_of
-from src.web.i18n import cat, tr
+from src.i18n import cat, tr
 from src.web.run_registry import RunInfo
 
 #: Strategies that run on several workers (the ones drawn against the perfect-scaling line).

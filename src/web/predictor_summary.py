@@ -11,7 +11,7 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from src.web.i18n import tr
+from src.i18n import tr
 from src.web.runs_table import duration_text
 
 _VENDOR_PREFIXES = ("NVIDIA ", "Tesla ", "GeForce ")

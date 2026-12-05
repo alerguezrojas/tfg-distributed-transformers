@@ -1,6 +1,6 @@
 """Idioma de las frases que genera el servidor (``X-Paravit-Lang``, docs/web_idiomas.md §3).
 
-Cubre: el helper ``src/web/i18n.py`` (idioma por petición, formatos), el middleware, que ninguna
+Cubre: el helper ``src/i18n.py`` (idioma por petición, formatos), el middleware, que ninguna
 caché de texto sirva el idioma equivocado y un barrido en español de los endpoints de la API que
 falla si queda una frase en inglés fuera de los términos que el glosario conserva.
 """
@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.analysis.verdict import compare_verdict  # noqa: E402
 from src.api.app import create_app  # noqa: E402
-from src.web import i18n  # noqa: E402
-from src.web.i18n import fmt_int, get_lang, normalize, tr, use_lang  # noqa: E402
+from src import i18n  # noqa: E402
+from src.i18n import fmt_int, get_lang, normalize, tr, use_lang  # noqa: E402
 from tests.unit import test_api, test_api_compare, test_api_errors  # noqa: E402
 
 ES = {"X-Paravit-Lang": "es"}

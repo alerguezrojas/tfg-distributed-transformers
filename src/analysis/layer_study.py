@@ -20,7 +20,7 @@ from typing import Any, Iterable
 
 import numpy as np
 
-from src.web.i18n import tr
+from src.i18n import tr
 
 #: Statistics of the ``activations`` events (per block or stage).
 ACTIVATION_METRICS = ("act_rms", "grad_rms", "rel_update", "eff_rank_frac")

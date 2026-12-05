@@ -8,7 +8,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 - **Idiomas de la web v2, parte 2 (servidor)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): la API
   responde en el idioma de la cabecera `X-Paravit-Lang` (`en` por omisión, `es`). Nuevo
-  `src/web/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y
+  `src/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y
   middleware en `src/api/app.py`. Se traducen veredictos, resúmenes de run, notas, alertas, estados,
   motivos de "no disponible", Compare (`CompareColumn.label`), Predictor (filas de fórmulas, notas,
   errores de parámetros), mapas de capas, lectura de Errors y 404. Las cachés de texto incluyen el

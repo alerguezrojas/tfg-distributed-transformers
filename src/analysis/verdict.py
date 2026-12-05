@@ -3,7 +3,7 @@
 The web opens each page with a conclusion instead of charts. The caller normalises whatever
 it has (the events stream, an ``epoch_metrics_*.csv``) into a :class:`RunSnapshot`
 (``src/web/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
-:class:`Verdict`. The text is English unless the request asks for Spanish (``src/web/i18n.py``: the API sets the
+:class:`Verdict`. The text is English unless the request asks for Spanish (``src/i18n.py``: the API sets the
 language, Streamlit does not). Contract: ``docs/inspeccion.md``.
 
 Alert kinds (``src/training/alerts.py``) are split in two:
@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from src.web.i18n import tr
+from src.i18n import tr
 
 SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
 #: Order in which serious problems are told (the first one is the headline of RUNNING_PROBLEM):

@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from src.web.i18n import tr
+from src.i18n import tr
 
 DEFAULT_MAX_BYTES = 1 << 30         # 1 GiB
 ENV_VAR = "PARAVIT_WEB_MAX_BYTES"

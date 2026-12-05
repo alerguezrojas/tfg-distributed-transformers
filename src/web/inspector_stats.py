@@ -16,7 +16,7 @@ import pandas as pd
 
 from src.analysis.bootstrap import metrics_with_ci
 from src.analysis.curves import roc_curve
-from src.web.i18n import fmt_int, tr
+from src.i18n import fmt_int, tr
 from src.analysis.operating_point import (
     operating_point, predictive_values, threshold_for_sensitivity, youden_threshold,
 )

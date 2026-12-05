@@ -20,7 +20,7 @@ from xml.sax.saxutils import escape
 
 from src.models.arch_format import fmt_shape
 from src.web.architecture_view import color_range, fmt_params, scaled
-from src.web.i18n import tr
+from src.i18n import tr
 
 
 def _attr(s: str) -> str:

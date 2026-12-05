@@ -18,7 +18,7 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from src.web.i18n import cat, tr
+from src.i18n import cat, tr
 from src.performance_model import (
     THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, ModelSpec, gpu_spec, predict,
 )

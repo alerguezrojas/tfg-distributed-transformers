@@ -12,7 +12,7 @@ from collections.abc import Callable, Sequence
 import pandas as pd
 
 from src.web.compare_headline import Entry
-from src.web.i18n import is_es, tr
+from src.i18n import is_es, tr
 from src.web.compare_tables import best_positions, hide_identical_columns
 from src.web.run_meta import AUC, MetricInfo
 from src.web.run_registry import RunInfo

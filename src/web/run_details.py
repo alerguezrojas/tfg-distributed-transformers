@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from src.run_manifest import read_config_line, read_manifest
-from src.web.i18n import fmt_int, tr
+from src.i18n import fmt_int, tr
 
 Row = tuple[str, str]
 

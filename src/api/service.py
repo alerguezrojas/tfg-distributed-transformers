@@ -31,7 +31,7 @@ from src.web.run_details import command_of, run_settings
 from src.web.run_meta import F1, long_name_text, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
-from src.web.i18n import get_lang, tr
+from src.i18n import get_lang, tr
 
 _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state

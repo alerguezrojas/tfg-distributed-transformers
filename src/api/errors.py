@@ -43,7 +43,7 @@ from src.web.compare_headline import test_preds_path
 from src.web.confusion_matrix_parser import parse_confusion_matrix_csv, top_confusions_by_lift
 from src.web.confusion_reading import is_single_label, matrix_in_order, read_matrix
 from src.web.dataset_view import inspect_dir_of
-from src.web.i18n import fmt_int, get_lang, tr
+from src.i18n import fmt_int, get_lang, tr
 from src.web.inspector_data import prediction_table, resolve_inspect_dir
 from src.web.inspector_stats import (
     DEFAULT_SEED, bin_groups, ci_note, class_ci, clinical_report, interpret_citl,

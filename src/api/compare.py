@@ -29,7 +29,7 @@ from src.web.compare_speedup import (
     note_text, predicted_2gpu_speedup, speedup_notes,
 )
 from src.web.compare_summary import column_label, summary_frame, table_layout
-from src.web.i18n import cat, get_lang, tr
+from src.i18n import cat, get_lang, tr
 from src.web.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
 from src.web.eval_parser import parse_eval_csv
 from src.web.log_parser import load_epoch_frame

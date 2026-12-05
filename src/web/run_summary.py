@@ -17,7 +17,7 @@ import pandas as pd
 
 from src.analysis.verdict import RunSnapshot, State, Verdict, verdict
 from src.web.events_reader import RUNNING, EventsFollower, RunState
-from src.web.i18n import tr
+from src.i18n import tr
 from src.web.eval_parser import parse_eval_csv
 from src.web.run_select import metric_from_aggregate
 from src.web.run_status import run_state, settle_state
