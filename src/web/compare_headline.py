@@ -17,6 +17,7 @@ import numpy as np
 from src.analysis.compare import METRICS, check_aligned, paired_bootstrap
 from src.analysis.io import load_predictions
 from src.analysis.verdict import compare_verdict
+from src.web.i18n import is_es, tr
 from src.web.run_meta import MetricInfo
 from src.web.run_summary import energy_kwh, held_out_metric
 from src.web.seed_agg import Series, mean_std, run_numbers
@@ -112,9 +113,23 @@ def paired_difference(probs_a: Sequence[np.ndarray], probs_b: Sequence[np.ndarra
     return Paired(res["diff"], res["lo"], res["hi"], f"test {name}")
 
 
+_NOUN_ES = {"energy": "energía", "training time": "tiempo de entrenamiento"}
+
+
 def _relative(a: float, b: float, noun: str) -> str:
     """'half the energy', '12 % more time', 'about the same energy' of ``a`` against ``b``."""
     ratio = a / b
+    if is_es():
+        n = _NOUN_ES[noun]
+        if _HALF[0] <= ratio <= _HALF[1]:
+            return f"la mitad de {n}"
+        if _DOUBLE[0] <= ratio <= _DOUBLE[1]:
+            return f"el doble de {n}"
+        delta = (ratio - 1.0) * _PERCENT
+        if abs(delta) < _SAME_COST:
+            return ("una energía parecida" if noun == "energy"
+                    else "un tiempo de entrenamiento parecido")
+        return f"un {abs(delta):.0f} % {'menos' if delta < 0 else 'más'} de {n}"
     if _HALF[0] <= ratio <= _HALF[1]:
         return f"half the {noun}"
     if _DOUBLE[0] <= ratio <= _DOUBLE[1]:
@@ -134,7 +149,8 @@ def cost_clause(best: Entry, other: Entry) -> str | None:
             parts.append(_relative(a, b, noun))
     if not parts:
         return None
-    return f"Compared with {other.label}, it used {' and '.join(parts)}."
+    return tr("Compared with {o}, it used {p}.", "Frente a {o}, usó {p}.", o=other.label,
+              p=tr(" and ", " y ").join(parts))
 
 
 def basis_of(entries: Sequence[Entry]) -> str:
@@ -159,22 +175,41 @@ def top_two(entries: Sequence[Entry]) -> tuple[Entry, Entry] | None:
     return (order[0], order[1]) if len(order) >= 2 else None
 
 
+def _where(basis: str, metric: str) -> str:
+    """'test QWK' / 'QWK de test' (basis ``test`` or ``validation``)."""
+    return tr("{b} {m}", "{m} de {b}", b=basis if not is_es() else
+              ("test" if basis == _TEST else "validación"), m=metric)
+
+
+def metric_phrase(text: str) -> str:
+    """A paired metric ('test QWK', 'test accuracy') as it reads in the language of the request."""
+    if not is_es() or not text.startswith(f"{_TEST} "):
+        return text
+    name = text[len(_TEST) + 1:]
+    return f"{'exactitud' if name == 'accuracy' else name} de test"
+
+
 def _lead(best: Entry, second: Entry, basis: str, metric: str, gap: float, n: int) -> str:
-    where = f"{basis} {metric}"
+    where = _where(basis, metric)
     if gap < TIE:
-        return f"{best.label} and {second.label} tie on {where}."
-    among = "" if n == 2 else f", the best of {n} runs"
-    return f"{best.label} leads on {where} by {gap:.3f} over {second.label}{among}."
+        return tr("{a} and {b} tie on {w}.", "{a} y {b} empatan en {w}.", a=best.label,
+                  b=second.label, w=where)
+    among = "" if n == 2 else tr(", the best of {n} runs", ", el mejor de {n} runs", n=n)
+    return tr("{a} leads on {w} by {g:.3f} over {b}{among}.",
+              "{a} lidera en {w} por {g:.3f} sobre {b}{among}.", a=best.label, w=where, g=gap,
+              b=second.label, among=among)
 
 
-_NOT_PAIRED = "No paired test predictions to tell whether the gap is real."
+def _not_paired() -> str:
+    return tr("No paired test predictions to tell whether the gap is real.",
+              "No hay predicciones de test emparejadas para saber si la diferencia es real.")
 
 
 def _verdict(best: Entry, second: Entry, paired: Paired, n: int) -> str:
     """The bootstrap's verdict of the two best series ('A beats B on test QWK by +0.021 ...')."""
     say = compare_verdict(best.label, second.label, paired.diff, paired.lo, paired.hi,
-                          paired.metric)
-    return say if n == 2 else f"Best of {n} runs: {say}"
+                          metric_phrase(paired.metric))
+    return say if n == 2 else tr("Best of {n} runs: {s}", "Mejor de {n} runs: {s}", n=n, s=say)
 
 
 def compare_sentence(entries: Sequence[Entry], metric: str, paired: Paired | None = None,
@@ -196,11 +231,13 @@ def compare_sentence(entries: Sequence[Entry], metric: str, paired: Paired | Non
         gap = _value(best, basis) - _value(second, basis)
         sentences = [_lead(best, second, basis, metric, gap, len(order))]
         if basis == _VALIDATION and any(e.test is not None for e in entries):
-            sentences.append("Compared on validation, as not every run has test results.")
+            sentences.append(tr("Compared on validation, as not every run has test results.",
+                                "Se compara en validación porque no todos los runs tienen "
+                                "resultados de test."))
         if paired is not None and basis == _TEST:
             sentences.append(_verdict(best, second, paired, 2) + ".")
         else:
-            sentences.append(_NOT_PAIRED)
+            sentences.append(_not_paired())
     cost = cost_clause(best, second)
     if cost:
         sentences.append(cost)

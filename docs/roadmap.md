@@ -22,7 +22,9 @@
   *Launch* y la paleta de órdenes.
 - **Web v2, idiomas, parte 1 (frontend)** (rama `feat/web-idiomas-frontend`; depende del PR #356 con el
   diseño): selector English/Español, 1066 textos en `frontend/src/i18n/` y cabecera `X-Paravit-Lang`.
-  Falta la parte 2: las frases que construye el servidor (veredictos, notas, columnas de Compare).
+  **Parte 2 hecha** (rama `feat/web-idiomas-servidor`): la API responde en el idioma de la cabecera
+  (veredictos, notas, Compare, Predictor, Errors) con prueba de barrido en español. Queda traducir
+  solo lo que el servidor reciba de nuevo en fases futuras (Launch, Dataset).
 - **Web v2, fase 3a: pestañas Training y Log de la página Run y refresco en directo** (rama
   `feat/web-run-training-log`; entradas en `CHANGELOG.md`). *Training* (curvas completas, ritmo y
   sistema, con tabla y CSV por gráfica), *Log* (ajustes completos y log filtrable) y refresco cada

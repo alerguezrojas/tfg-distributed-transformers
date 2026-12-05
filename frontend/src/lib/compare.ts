@@ -234,6 +234,13 @@ const STATUS_TONE: Record<string, "ok" | "warn" | "error" | "info"> = {
   Interrupted: "warn",
   Stalled: "warn",
   Running: "info",
+  // The server writes the state in the language of the request.
+  Terminado: "ok",
+  "Parada temprana": "ok",
+  Fallido: "error",
+  Interrumpido: "warn",
+  Parado: "warn",
+  "En curso": "info",
 };
 
 export function statusTone(label: string): "ok" | "warn" | "error" | "info" | "neutral" {
@@ -260,7 +267,7 @@ export function cellText(view: CompareView, names: string[], row: number, col: n
 export function tableData(view: CompareView, names: string[]): { header: string[]; rows: string[][] } {
   const cols = view.table.columns.flatMap((c, i) => (c.empty ? [] : [i]));
   return {
-    header: cols.map((i) => view.table.columns[i]!.key),
+    header: cols.map((i) => view.table.columns[i]!.label || view.table.columns[i]!.key),
     rows: view.table.rows.map((_, r) => cols.map((c) => cellText(view, names, r, c))),
   };
 }

@@ -19,14 +19,14 @@ export function FinalTable({ view, names, hide }: { view: CompareView; names: st
         <thead>
           <tr>
             {cols.map((c, k) => {
-              const key = view.table.columns[c]!.key;
+              const { key, label } = view.table.columns[c]!;
               return (
                 <th
                   key={key}
                   scope="col"
                   className={cn(TH, "h-10", k === 0 && "left-0 z-20 pl-6", TEXT_COLUMNS.has(key) ? "text-left" : "text-right")}
                 >
-                  {key}
+                  {label || key}
                 </th>
               );
             })}

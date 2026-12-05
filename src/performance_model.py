@@ -26,6 +26,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+# Language of the notes (docs/web_idiomas.md): a ContextVar read, so the module stays pure.
+from src.web.i18n import fmt_int, is_es, pct as pct_text, tr
+
 # ── Calibration constants (fitted to the real Kaggle 2×T4 measurements) ──────────
 # vit_base on a T4, fp32, gave r_c ≈ 26 img/s. With FLOPs_train = 3 × 17.6 GFLOP
 # and the T4's 8.1 fp32 TFLOPS that pins MFU = 26·52.8e9/8.1e12 ≈ 0.17.
@@ -867,63 +870,104 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
 
     notes: list[str] = []
     if strategy == "model_parallel":
-        notes.append("Model parallelism does not accelerate (≈1×); it exists to fit "
-                     "models too big for one GPU.")
+        notes.append(tr("Model parallelism does not accelerate (≈1×); it exists to fit "
+                        "models too big for one GPU.",
+                        "El paralelismo de modelo no acelera (≈1×); sirve para que quepan "
+                        "modelos demasiado grandes para una GPU."))
     if strategy in SPLIT_STRATEGIES and n_gpus > 2:
-        notes.append(f"The implementation (ModelParallelViT) splits the model into 2 stages; "
-                     f"{n_gpus} stages is the formula only, not something it can run.")
+        notes.append(tr("The implementation (ModelParallelViT) splits the model into 2 stages; "
+                        "{n} stages is the formula only, not something it can run.",
+                        "La implementación (ModelParallelViT) parte el modelo en 2 etapas; {n} "
+                        "etapas es solo la fórmula, no algo que pueda ejecutar.", n=n_gpus))
     if strategy == "pipeline":
-        notes.append(f"GPipe with {n_gpus} stages and {micro} micro-batches: each GPU idles "
-                     f"{(n_gpus - 1) / (micro + n_gpus - 1):.0%} of the step (bubble). Balanced "
-                     f"stages assumed; time and power calibrated on 2 × T4 only.")
+        notes.append(tr("GPipe with {n} stages and {m} micro-batches: each GPU idles {b} of the "
+                        "step (bubble). Balanced stages assumed; time and power calibrated on "
+                        "2 × T4 only.",
+                        "GPipe con {n} etapas y {m} micro-batches: cada GPU está parada el {b} del "
+                        "paso (burbuja). Se suponen etapas equilibradas; tiempo y potencia "
+                        "calibrados solo en 2 × T4.", n=n_gpus, m=micro,
+                        b=pct_text(f"{100 * (n_gpus - 1) / (micro + n_gpus - 1):.0f}")))
     if strategy in SPLIT_STRATEGIES and n_gpus > 1 and (gpu.name != _T4 or precision != "amp"):
-        notes.append("The split strategies' power (and the pipeline's cost per micro-batch) are "
-                     "calibrated on 2 × Tesla T4 with AMP only; here they are extrapolated.")
+        notes.append(tr("The split strategies' power (and the pipeline's cost per micro-batch) "
+                        "are calibrated on 2 × Tesla T4 with AMP only; here they are extrapolated.",
+                        "La potencia de las estrategias con el modelo partido (y el coste del "
+                        "pipeline por micro-batch) está calibrada solo en 2 × Tesla T4 con AMP; "
+                        "aquí se extrapola."))
     if strategy == "heterogeneous":
-        notes.append("Synchronous DDP runs at the pace of the slowest worker (the CPU); "
-                     "imbalanced hardware penalizes.")
+        notes.append(tr("Synchronous DDP runs at the pace of the slowest worker (the CPU); "
+                        "imbalanced hardware penalizes.",
+                        "El DDP síncrono avanza al ritmo del worker más lento (la CPU); el "
+                        "hardware desequilibrado penaliza."))
     if not fits:
         usable = gpu.vram_gb * USABLE_VRAM_FRACTION
-        notes.append(f"OOM: needs ~{vram:.1f} GB but only ~{usable:.1f} GB of the "
-                     f"{gpu.vram_gb:.0f} GB is usable (PyTorch reserves ~8%). "
-                     f"Largest batch that fits: {rec_b}.")
+        notes.append(tr("OOM: needs ~{v:.1f} GB but only ~{u:.1f} GB of the {t:.0f} GB is usable "
+                        "(PyTorch reserves ~8%). Largest batch that fits: {b}.",
+                        "OOM: necesita ~{v:.1f} GB pero solo ~{u:.1f} GB de los {t:.0f} GB son "
+                        "utilizables (PyTorch reserva ~8 %). Mayor batch que cabe: {b}.",
+                        v=vram, u=usable, t=gpu.vram_gb, b=rec_b))
     if not model.calibrated:
         if uses_saved_memory_model(model):
-            mem_src = ("not calibrated on its own runs; activation memory from the measured "
-                       "saved bytes (fitted on 3 GPUs, 224-512 px: error ≈ 5 % there, ≈ 10 % "
-                       "at 1536 px)")
+            mem_src = tr("not calibrated on its own runs; activation memory from the measured "
+                         "saved bytes (fitted on 3 GPUs, 224-512 px: error ≈ 5 % there, ≈ 10 % "
+                         "at 1536 px)",
+                         "no calibrado con runs propios; memoria de activaciones a partir de los "
+                         "bytes guardados medidos (ajustada en 3 GPU, 224-512 px: error ≈ 5 % "
+                         "ahí, ≈ 10 % a 1536 px)")
         else:
-            mem_src = "activation memory estimated, not calibrated — treat VRAM/OOM as a rough estimate"
-        notes.append(f"Model profiled automatically ({model.params_m:.1f}M params, "
-                     f"{model.gflops_fwd:.2f} GFLOPs measured); {mem_src}.")
+            mem_src = tr("activation memory estimated, not calibrated — treat VRAM/OOM as a rough "
+                         "estimate",
+                         "memoria de activaciones estimada, sin calibrar: tomar VRAM/OOM como una "
+                         "estimación aproximada")
+        notes.append(tr("Model profiled automatically ({p:.1f}M params, {f:.2f} GFLOPs measured); "
+                        "{m}.",
+                        "Modelo perfilado automáticamente ({p:.1f} M de parámetros, {f:.2f} "
+                        "GFLOPs medidos); {m}.", p=model.params_m, f=model.gflops_fwd, m=mem_src))
     if tp_model == THROUGHPUT_MFU and (not model.calibrated or precision in MIXED_PRECISIONS):
-        notes.append(f"Compute throughput from FLOPs only (MFU {MFU}, calibrated on vit_base): "
-                     f"architectures that move much memory per FLOP (Swin, CNNs, "
-                     f"EfficientNet) run slower than this, so time and energy are rough.")
+        notes.append(tr("Compute throughput from FLOPs only (MFU {mfu}, calibrated on vit_base): "
+                        "architectures that move much memory per FLOP (Swin, CNNs, EfficientNet) "
+                        "run slower than this, so time and energy are rough.",
+                        "Throughput de cómputo calculado solo a partir de los FLOPs (MFU {mfu}, "
+                        "calibrado con vit_base): las arquitecturas que mueven mucha memoria por "
+                        "FLOP (Swin, CNN, EfficientNet) van más lentas que esto, así que el "
+                        "tiempo y la energía son aproximados.", mfu=MFU))
     if tp_model == THROUGHPUT_THREE_TERM and not tp_calibrated:
-        notes.append(f"Throughput from the three-term model transferred to {gpu.name} by its "
-                     f"datasheet (TFLOPS, bandwidth), not measured on it: the relative cost of "
-                     f"architectures holds (~11 % on a T4), the absolute speed may be "
-                     f"optimistic (×1.5 on a T4).")
+        notes.append(tr("Throughput from the three-term model transferred to {g} by its "
+                        "datasheet (TFLOPS, bandwidth), not measured on it: the relative cost of "
+                        "architectures holds (~11 % on a T4), the absolute speed may be "
+                        "optimistic (×1.5 on a T4).",
+                        "Throughput del modelo de tres términos trasladado a {g} por su hoja de "
+                        "especificaciones (TFLOPS, ancho de banda), sin medirlo en ella: el coste "
+                        "relativo de las arquitecturas se mantiene (~11 % en una T4), pero la "
+                        "velocidad absoluta puede ser optimista (×1.5 en una T4).", g=gpu.name))
     if strategy == "ddp" and n_gpus > 1:
         _, bw_measured = allreduce_bandwidth(gpu)
         if not bw_measured:
-            notes.append(f"Gradient sync uses a nominal interconnect bandwidth for {gpu.name} "
-                         f"(not measured here, derated ×{NOMINAL_ALLREDUCE_DERATE}); the measured "
-                         f"T4 pair on Kaggle sustained a quarter of its nominal, so the sync "
-                         f"time may be optimistic. Measure it with scripts/measure_allreduce.py.")
+            notes.append(tr("Gradient sync uses a nominal interconnect bandwidth for {g} (not "
+                            "measured here, derated ×{d}); the measured T4 pair on Kaggle "
+                            "sustained a quarter of its nominal, so the sync time may be "
+                            "optimistic. Measure it with scripts/measure_allreduce.py.",
+                            "La sincronización de gradientes usa un ancho de banda nominal de "
+                            "interconexión para {g} (no medido aquí, reducido ×{d}); el par de T4 "
+                            "medido en Kaggle sostuvo una cuarta parte del nominal, así que el "
+                            "tiempo de sincronización puede ser optimista. Medirlo con "
+                            "scripts/measure_allreduce.py.", g=gpu.name, d=NOMINAL_ALLREDUCE_DERATE))
     if not gpu.power_calibrated:
-        notes.append(f"Energy uses a TDP-fallback power for {gpu.name} (≈"
-                     f"{gpu.train_power_w:.0f} W/GPU, not measured here) — treat it as "
-                     f"a rough estimate.")
+        notes.append(tr("Energy uses a TDP-fallback power for {g} (≈{w:.0f} W/GPU, not measured "
+                        "here) — treat it as a rough estimate.",
+                        "La energía usa una potencia de respaldo basada en el TDP para {g} "
+                        "(≈{w:.0f} W/GPU, no medida aquí): tomarla como una estimación "
+                        "aproximada.", g=gpu.name, w=gpu.train_power_w))
     # When a Tensor-core precision shrinks compute below the disk floor, the epoch goes
     # I/O-bound: time stops dropping and the per-GPU energy stays high. On a RAM-cached
     # dataset (e.g. the demo subset) the real run stays compute-bound and uses roughly
     # half this — flag it so the time/energy are read as a conservative upper bound.
     if precision != "fp32" and ep.bottleneck == "io":
-        notes.append("I/O floor active under this precision: if the dataset is RAM-cached "
-                     "the real run stays compute-bound and uses ~half this time/energy — "
-                     "pass a measured throughput (rc/rio) to calibrate.")
+        notes.append(tr("I/O floor active under this precision: if the dataset is RAM-cached "
+                        "the real run stays compute-bound and uses ~half this time/energy — "
+                        "pass a measured throughput (rc/rio) to calibrate.",
+                        "Suelo de E/S activo con esta precisión: si el dataset está en la caché "
+                        "de RAM, el run real sigue limitado por cómputo y usa ~la mitad de este "
+                        "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar."))
 
     return Prediction(
         strategy=strategy, model_name=model.name, gpu_name=gpu.name, n_gpus=n_gpus,
@@ -1043,6 +1087,9 @@ def _learning_curve(f_inf: float, best_epoch: int, epochs: list[int]
     return val, train
 
 
+_CONF_ES = {"low": "baja", "medium": "media", "high": "alta"}
+
+
 def predict_quality(model_name: str, dataset_size: int = N_FULL_TRAIN,
                     epochs: int = 30, calibrated: bool = True) -> QualityPrediction | None:
     """Empirical-prior quality estimate (best Val F1 + a learning curve).
@@ -1067,18 +1114,27 @@ def predict_quality(model_name: str, dataset_size: int = N_FULL_TRAIN,
 
     frac = dataset_size / N_FULL_TRAIN
     notes = [
-        f"Empirical prior anchored to documented {fam} runs on BigEarthNet-S2; "
-        f"confidence {conf}.",
-        f"Dataset = {int(dataset_size):,} train images "
-        f"({frac*100:.0f}% of the full {N_FULL_TRAIN:,}).",
+        tr("Empirical prior anchored to documented {fam} runs on BigEarthNet-S2; confidence "
+           "{conf}.", "Prior empírico anclado a runs documentados de {fam} en BigEarthNet-S2; "
+           "confianza {conf}.", fam=fam, conf=_CONF_ES.get(conf, conf) if is_es() else conf),
+        tr("Dataset = {n} train images ({p}% of the full {t}).",
+           "Dataset = {n} imágenes de entrenamiento ({p} % del total de {t}).",
+           n=fmt_int(int(dataset_size)), p=f"{frac*100:.0f}", t=fmt_int(N_FULL_TRAIN)),
     ]
     if not calibrated:
-        notes.append(f"Model outside the curated table: the {fam} prior is the nearest "
-                     f"family, not a run of this architecture — confidence forced to low.")
+        notes.append(tr("Model outside the curated table: the {fam} prior is the nearest family, "
+                        "not a run of this architecture — confidence forced to low.",
+                        "Modelo fuera de la tabla curada: el prior de {fam} es la familia más "
+                        "cercana, no un run de esta arquitectura; confianza forzada a baja.",
+                        fam=fam))
     if frac < 0.9:
-        notes.append(f"Smaller dataset lowers the expected F1 (full-set plateau ≈ {f_full:.2f}).")
-    notes.append("This is a planning prior, not a measurement — run the convergence "
-                 "study for a measured estimate.")
+        notes.append(tr("Smaller dataset lowers the expected F1 (full-set plateau ≈ {f:.2f}).",
+                        "Un dataset más pequeño baja el F1 esperado (meseta con el conjunto "
+                        "completo ≈ {f:.2f}).", f=f_full))
+    notes.append(tr("This is a planning prior, not a measurement — run the convergence study for "
+                    "a measured estimate.",
+                    "Es un prior de planificación, no una medida: ejecutar el estudio de "
+                    "convergencia para obtener una estimación medida."))
 
     return QualityPrediction(
         model_name=model_name, dataset_size=int(dataset_size),

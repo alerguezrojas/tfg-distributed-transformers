@@ -379,7 +379,7 @@ export const en = {
   "inside.omitted": "Not drawn ({n}): {names}. {note}",
   "inside.mapHow": "Each row is a layer (first layer on top) and each column an epoch: the median of the captures taken in it.",
   "inside.logScale": "Colours are on a log scale: each step is a factor of ten.",
-  "inside.changeHow": "Colours show how far each layer moved from the first epoch ({label}); red is higher, blue lower{extra}.",
+  "inside.changeHow": "Colours show how far each layer moved from the first epoch ({label}); orange is higher, violet lower{extra}.",
   "inside.changeLog": ", and +1 means ten times larger",
   "inside.tipEpoch": "epoch {n}",
   "inside.colourScale": "Colour scale: {label}",

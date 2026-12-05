@@ -17,6 +17,7 @@ import pandas as pd
 
 from src.analysis.verdict import RunSnapshot, State, Verdict, verdict
 from src.web.events_reader import RUNNING, EventsFollower, RunState
+from src.web.i18n import tr
 from src.web.eval_parser import parse_eval_csv
 from src.web.run_select import metric_from_aggregate
 from src.web.run_status import run_state, settle_state
@@ -119,7 +120,7 @@ def _mtime(run) -> float | None:
 
 def _too_large_summary(run, note: str) -> RunSummary:
     """Summary of a run whose events or log are over the size limit (see ``size_limit``)."""
-    out = Verdict(state=State.NO_DATA, tone="warn", headline="Too large for the web",
+    out = Verdict(state=State.NO_DATA, tone="warn", headline=tr("Too large for the web", "Demasiado grande para la web"),
                   problems=(note,), levels=("serious",))
     return RunSummary(state="unknown", verdict=out, metric_name=run.main_metric.name)
 

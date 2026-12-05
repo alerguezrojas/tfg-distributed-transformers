@@ -1680,7 +1680,14 @@
             "type": "boolean"
           },
           "key": {
+            "description": "Stable name of the column (English).",
             "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "description": "Header in the language of the request.",
+            "title": "Label",
             "type": "string"
           },
           "result": {
@@ -7564,6 +7571,17 @@
           "headline": {
             "title": "Headline",
             "type": "string"
+          },
+          "loss_rise_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Rise From"
           },
           "problem_levels": {
             "default": [],

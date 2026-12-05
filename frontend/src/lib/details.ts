@@ -44,9 +44,10 @@ export function devicesLabel(devices: string[]): string {
   return [...counts].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(", ");
 }
 
-/** '7,433 and 1,593' -> '7,433 train, 1,593 validation'. */
+/** '7,433 and 1,593' (or '7 433 y 1 593', as the server writes it in Spanish) -> '7,433 train,
+ * 1,593 validation'. */
 function samples(text: string): string {
-  const m = /^([\d,]+) and ([\d,]+)$/.exec(text);
+  const m = /^([\d,\u202f ]+) (?:and|y) ([\d,\u202f ]+)$/.exec(text);
   return m ? t("details.samples", { train: m[1] ?? "", val: m[2] ?? "" }) : text;
 }
 
@@ -61,14 +62,14 @@ export function detailRows(detail: RunDetail): DetailRow[] {
     if (value) rows.push([label, value]);
   };
 
-  const id = setting(detail, "model.name", "Model") ?? run.model;
+  const id = setting(detail, "model.name", "Model", "Modelo") ?? run.model;
   if (id) add(t("details.model"), modelName(id) === id ? id : `${modelName(id)} (${id})`);
 
   // Only the model input: `data.size` is the resolution of the source files (MedMNIST stores 28 px
   // and resizes to 224), so it is not what the model sees.
   const side = setting(detail, "model.img_size", "data.image_size");
   add(t("details.input"), side ? `${side} × ${side} px` : undefined);
-  add(t("details.data"), samples(setting(detail, "Train and val samples") ?? ""));
+  add(t("details.data"), samples(setting(detail, "Train and val samples", "Muestras de entrenamiento y validación") ?? ""));
 
   const lr = setting(detail, "training.lr", "lr");
   if (lr) {
@@ -105,7 +106,7 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   }
   if (run.energy_kwh != null) add(t("details.energy"), fmtEnergy(run.energy_kwh));
   if (verdict.best_epoch != null) add(t("details.bestEpoch"), t("details.bestEpochValue", { epoch: verdict.best_epoch, metric: detail.metric_name }));
-  add(t("details.seed"), setting(detail, "Seed", "training.seed", "seed"));
+  add(t("details.seed"), setting(detail, "Seed", "Semilla", "training.seed", "seed"));
   return rows;
 }
 

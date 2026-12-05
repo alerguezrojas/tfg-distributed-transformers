@@ -17,6 +17,7 @@ import pandas as pd
 from src.api import schemas
 from src.api.service import _num
 from src.web.events_reader import RunState
+from src.web.i18n import cat, tr
 from src.web.inspector_data import (
     batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames,
 )
@@ -38,6 +39,16 @@ NEEDS_EPOCH = "No epoch has finished yet."
 NEEDS_PACE = "Needs an epoch time or --layers batch-monitor."
 NEEDS_SYSTEM = "Needs --trace with monitor.system_interval_s above 0."
 NEEDS_BATCH = "Per batch: needs --layers batch-monitor."
+_NEEDS_ES = {
+    NEEDS_EPOCH: "Todavía no ha terminado ninguna época.",
+    NEEDS_PACE: "Se necesita el tiempo por época o `--layers batch-monitor`.",
+    NEEDS_SYSTEM: "Se necesita `--trace` con `monitor.system_interval_s` mayor que 0.",
+    NEEDS_BATCH: "Por batch: se necesita `--layers batch-monitor`.",
+}
+
+
+def _needs(en: str) -> str:
+    return cat(en, _NEEDS_ES)
 
 _GPU_FIELDS = ("util_pct", "mem_used_mb", "power_w", "temp_c")
 _HOST_FIELDS = ("cpu_pct", "ram_used_pct", "proc_cpu_pct", "proc_rss_mb")
@@ -70,7 +81,7 @@ def _curves(frame: pd.DataFrame, epochs: list[int]) -> schemas.TrainingCurves:
     if has_values(frame, "lr") and "epoch" in frame.columns:
         by_epoch = {int(e): _num(v) for e, v in zip(frame["epoch"], frame["lr"]) if _num(e) is not None}
         lr = [by_epoch.get(e) for e in epochs]
-    return schemas.TrainingCurves(available=bool(epochs), needs=NEEDS_EPOCH, epochs=epochs, lr=lr)
+    return schemas.TrainingCurves(available=bool(epochs), needs=_needs(NEEDS_EPOCH), epochs=epochs, lr=lr)
 
 
 # ── Pace ───────────────────────────────────────────────────────────────────────────────────
@@ -95,7 +106,7 @@ def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
     perf = epoch_performance(state.epoch_ends) if state is not None else pd.DataFrame()
     batches = batch_performance(state.batch_rows()) if state is not None else pd.DataFrame()
     if not times and perf.empty and batches.empty:
-        return schemas.TrainingPace(available=False, needs=NEEDS_PACE)
+        return schemas.TrainingPace(available=False, needs=_needs(NEEDS_PACE))
 
     per_epoch = {int(e): (sps, wait) for e, sps, wait in
                  zip(perf["epoch"], perf["samples_per_s"], perf["data_wait_frac"])
@@ -132,16 +143,16 @@ def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
             samples_per_s=_col(batches, "samples_per_s", idx), step_time_s=_col(batches, "step_time_s", idx),
             data_time_s=_col(batches, "data_time_s", idx))
     return schemas.TrainingPace(
-        available=True, needs=NEEDS_PACE, epochs=pace_epochs, batches=pace_batches, kpis=kpis,
+        available=True, needs=_needs(NEEDS_PACE), epochs=pace_epochs, batches=pace_batches, kpis=kpis,
         diagnosis=schemas.PaceDiagnosis(level=level, text=text),
-        batch_hint="" if pace_batches else NEEDS_BATCH)
+        batch_hint="" if pace_batches else _needs(NEEDS_BATCH))
 
 
 # ── System ─────────────────────────────────────────────────────────────────────────────────
 
 def _system(state: RunState | None) -> schemas.TrainingSystem:
     if state is None or not state.systems:
-        return schemas.TrainingSystem(available=False, needs=NEEDS_SYSTEM)
+        return schemas.TrainingSystem(available=False, needs=_needs(NEEDS_SYSTEM))
     gpu, host = system_frames(state.systems)
     thinned = False
     gpus: list[schemas.SystemGpu] = []
@@ -172,7 +183,7 @@ def _system(state: RunState | None) -> schemas.TrainingSystem:
         host_out = schemas.SystemHost(t_s=[float(host["t_s"].iloc[i]) for i in idx],
                                       **{f: _col(host, f, idx) for f in _HOST_FIELDS})
     return schemas.TrainingSystem(
-        available=True, needs=NEEDS_SYSTEM, n_samples=len(state.systems), thinned=thinned, gpus=gpus,
+        available=True, needs=_needs(NEEDS_SYSTEM), n_samples=len(state.systems), thinned=thinned, gpus=gpus,
         summary=summary, total_energy_wh=_num(sum(energy.values())) if energy else None,
         mean_total_power_w=total_power, host=host_out)
 
@@ -194,7 +205,7 @@ def log_view(run: RunInfo, lines: int = DEFAULT_LOG_LINES) -> schemas.RunLog:
     """
     path = run.log_path          # from the discovered RunInfo, never from the request
     if not path.is_file():
-        return schemas.RunLog(available=False, name=path.name, note="This run has no log file.")
+        return schemas.RunLog(available=False, name=path.name, note=tr("This run has no log file.", "Este run no tiene fichero de log."))
     note = too_large_note(path)
     if note:
         return schemas.RunLog(available=False, name=path.name, note=note, size_bytes=path.stat().st_size)
@@ -214,7 +225,7 @@ def log_view(run: RunInfo, lines: int = DEFAULT_LOG_LINES) -> schemas.RunLog:
                 tail.append(line[:_MAX_LINE_CHARS])
         size = path.stat().st_size
     except OSError as exc:
-        return schemas.RunLog(available=False, name=path.name, note=f"The log cannot be read: {exc.strerror}")
+        return schemas.RunLog(available=False, name=path.name, note=tr("The log cannot be read: {e}", "No se puede leer el log: {e}", e=exc.strerror))
     return schemas.RunLog(
         available=True, name=path.name, lines=list(tail), first_line=total - len(tail) + 1,
         total_lines=total, truncated=total > len(tail), size_bytes=size, anomalies=hits,

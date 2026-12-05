@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.api import schemas
+from src.web.i18n import cat, fmt_int, tr
 from src.api.predictor_runs import (
     IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, typical_abs_error,
 )
@@ -56,6 +57,11 @@ PRESETS = (
     schemas.DatasetPreset(id="panda", label="PANDA, project split", train=7433, val=1593,
                           in_chans=3, num_classes=6),
 )
+_PRESET_LABEL_ES = {
+    "BigEarthNet, 5,000-image subset": "BigEarthNet, subconjunto de 5\u202f000 imágenes",
+    "BigEarthNet, full train split": "BigEarthNet, split de entrenamiento completo",
+    "PANDA, project split": "PANDA, split del proyecto",
+}
 CUSTOM = "custom"
 DEFAULT = schemas.PredictorParams(
     model="vit_base_patch16_224", gpu="Tesla T4", strategy="ddp", n_gpus=2,
@@ -118,21 +124,31 @@ def options(store: RunStore) -> schemas.PredictorOptions:
                 for m in MODEL_TABLE.values()],
         seen_models=seen, gpus=[_gpu_option(n) for n in GPU_TABLE],
         strategies=list(STRATEGIES), precisions=list(PRECISIONS), disks=list(DISKS),
-        img_sizes=list(IMG_SIZES), datasets=list(PRESETS), defaults=DEFAULT, limits=LIMITS)
+        img_sizes=list(IMG_SIZES),
+        datasets=[d.model_copy(update={"label": cat(d.label, _PRESET_LABEL_ES)}) for d in PRESETS],
+        defaults=DEFAULT, limits=LIMITS)
+
+
+def _not_modelled() -> str:
+    return tr("The predictor does not model this configuration.",
+              "El predictor no modela esta configuración.")
 
 
 def _in_range(name: str, value: float, bounds: tuple) -> None:
     if not bounds[0] <= value <= bounds[1]:
-        raise BadParams(f"{name} must be between {bounds[0]} and {bounds[1]}.")
+        raise BadParams(tr("{n} must be between {a} and {b}.", "{n} debe estar entre {a} y {b}.",
+                           n=name, a=bounds[0], b=bounds[1]))
 
 
 def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.PredictorParams:
     """The parameters themselves when every one is inside its whitelist or range; ``BadParams``
     otherwise. A data-parallel or split run needs a GPU count; a single run is forced to one."""
     if not _MODEL_NAME.fullmatch(p.model):
-        raise BadParams("Not a model name.")
+        raise BadParams(tr("Not a model name.", "No es un nombre de modelo."))
     if known is not None and p.model not in known and p.model.split(".", 1)[0] not in known:
-        raise BadParams(f"Unknown model '{p.model}': pick one of the table or one a run used.")
+        raise BadParams(tr("Unknown model '{m}': pick one of the table or one a run used.",
+                           "Modelo '{m}' desconocido: elegir uno de la tabla o uno que haya usado "
+                           "un run.", m=p.model))
     known = gpu_spec(p.gpu)     # a run's own name ("Tesla V100-PCIE-32GB") resolves to its table entry
     if known is not None and known.name in GPU_TABLE:
         p = p.model_copy(update={"gpu": known.name})
@@ -142,7 +158,7 @@ def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.
             ("img_size", p.img_size, IMG_SIZES),
             ("dataset", p.dataset, [*(d.id for d in PRESETS), CUSTOM])):
         if value not in allowed:
-            raise BadParams(f"Unknown {name}.")
+            raise BadParams(tr("Unknown {n}.", "{n} desconocido.", n=name))
     _in_range("n_gpus", p.n_gpus, LIMITS.n_gpus)
     _in_range("batch", p.batch, LIMITS.batch)
     _in_range("epochs", p.epochs, LIMITS.epochs)
@@ -161,7 +177,8 @@ def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.
 def model_card(profiles: ProfileStore, p: schemas.PredictorParams) -> ModelSpec:
     spec = profiles.model(p.model, p.in_chans, p.num_classes, p.img_size)
     if spec is None:
-        raise CannotProfile(f"timm cannot build or profile '{p.model}'.")
+        raise CannotProfile(tr("timm cannot build or profile '{m}'.",
+                               "timm no puede construir ni perfilar '{m}'.", m=p.model))
     return spec
 
 
@@ -186,7 +203,8 @@ def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
     median = typical_abs_error(errors)
     sentence = validation_sentence(errors, target.name if target else gpu)
     if snap.running:
-        sentence += f" Still checking the runs ({snap.done} of {snap.total})."
+        sentence += tr(" Still checking the runs ({d} of {t}).",
+                       " Aún se están comprobando los runs ({d} de {t}).", d=snap.done, t=snap.total)
     return schemas.PredictorTrust(gpu=gpu, n_runs=len(errors), median_abs_pct=median,
                                   sentence=sentence, done=snap.done, total=snap.total,
                                   running=snap.running)
@@ -197,7 +215,7 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
     spec = model_card(predictor.profiles, p)
     pred = _predict(p, spec)
     if pred is None:
-        raise BadParams("The predictor does not model this configuration.")
+        raise BadParams(_not_modelled())
     gpu = GPU_TABLE[p.gpu]
     n_trust = trust(predictor, p.gpu)
     plan = Plan(model=p.model, gpu=p.gpu, n_gpus=p.n_gpus, strategy=p.strategy,
@@ -227,7 +245,7 @@ def estimate(predictor: Predictor, params: schemas.PredictorParams) -> schemas.P
         energy_rows=rows(tables.energy_rows(p.gpu, p.epochs, pred, p.n_gpus)),
         assumptions=tables.assumptions(spec, gpu, p.precision, p.disk, p.disk == "nfs", pred),
         energy_note=tables.energy_note(p.strategy, p.n_gpus, pred).strip(),
-        energy_caption=tables.ENERGY_CAPTION, notes=list(pred.notes),
+        energy_caption=tables.energy_caption(), notes=list(pred.notes),
         calibrated_with_rc=pred.calibrated, trust=n_trust)
 
 
@@ -239,10 +257,14 @@ def quality(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Qu
     q = predict_quality(p.model, dataset_size=p.train, epochs=p.epochs, calibrated=spec.calibrated)
     snap = predictor.engine.snapshot()
     on_bigearthnet = p.dataset.startswith(PRIOR_DATASET)
-    note = ("Anchored to BigEarthNet runs of this model family and scaled to the dataset size."
+    note = (tr("Anchored to BigEarthNet runs of this model family and scaled to the dataset size.",
+               "Anclado a runs de BigEarthNet de esta familia de modelos y escalado al tamaño del "
+               "dataset.")
             if on_bigearthnet else
-            "The prior is anchored to BigEarthNet runs: for another dataset it is only a "
-            "starting point, not something to compare with.")
+            tr("The prior is anchored to BigEarthNet runs: for another dataset it is only a "
+               "starting point, not something to compare with.",
+               "El prior está anclado a runs de BigEarthNet: para otro dataset es solo un punto "
+               "de partida, no algo con lo que comparar."))
     return schemas.QualityView(
         prior_applies=on_bigearthnet, prior_note=note, expected_best_f1=q.expected_best_f1,
         band=q.band, confidence=q.confidence, best_epoch=q.best_epoch,
@@ -275,8 +297,10 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
     spec = model_card(predictor.profiles, p)
     used = p.strategy if p.strategy in DISTRIBUTED else "ddp"
     note = ("" if p.strategy in DISTRIBUTED else
-            f"{p.strategy.replace('_', ' ').capitalize()} does not scale with data parallelism; "
-            "the points show what the same job would do with DDP.")
+            tr("{s} does not scale with data parallelism; the points show what the same job "
+               "would do with DDP.",
+               "{s} no escala con paralelismo de datos; los puntos muestran lo que haría el mismo "
+               "trabajo con DDP.", s=p.strategy.replace("_", " ").capitalize()))
     points = []
     for n in SCALING_GPUS:
         pr = _predict(p, spec, n_gpus=n, strategy=used)
@@ -289,7 +313,7 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
             energy_total_wh=pr.energy_total_wh))
     chosen = _predict(p, spec)
     if chosen is None:
-        raise BadParams("The predictor does not model this configuration.")
+        raise BadParams(_not_modelled())
     hours = chosen.time_total_s / 3600 * (p.n_gpus if p.strategy in DISTRIBUTED else 1)
     return schemas.PredictorScalingView(strategy_used=used, note=note, points=points, gpu_hours=hours,
                                cost=_costs(hours, p.gpu))
@@ -305,7 +329,7 @@ def _bench_label(path: Path, meta: Mapping) -> str:
     when = re.search(r"(\d{2})(\d{2})(\d{4})_(\d{2})(\d{2})", path.name)
     stamp = f"{when[1]}/{when[2]}/{when[3]} {when[4]}:{when[5]}" if when else path.stem
     gpu = str(meta.get("hardware_name", "?"))
-    return f"{str(meta.get('model_name', '?'))} on {gpu}, {stamp}"
+    return tr("{m} on {g}, {s}", "{m} en {g}, {s}", m=str(meta.get("model_name", "?")), g=gpu, s=stamp)
 
 
 def _env_of(path: Path, root: Path) -> str:
@@ -416,22 +440,28 @@ def _details(meta: Mapping) -> list[str]:
     out = []
     gpu = meta.get("gpu") or {}
     if gpu.get("cuda_cores"):
-        out.append(f"{gpu.get('architecture', '-')}, compute capability "
-                   f"{gpu.get('compute_capability', '-')}, {gpu.get('sm_count', '-')} SMs, "
-                   f"{int(float(gpu['cuda_cores'])):,} CUDA cores, "
-                   f"{int(float(gpu.get('tensor_cores', 0) or 0)):,} Tensor cores")
+        out.append(tr("{a}, compute capability {c}, {s} SMs, {cc} CUDA cores, {t} Tensor cores",
+                      "{a}, compute capability {c}, {s} SM, {cc} núcleos CUDA, {t} Tensor Cores",
+                      a=gpu.get("architecture", "-"), c=gpu.get("compute_capability", "-"),
+                      s=gpu.get("sm_count", "-"), cc=fmt_int(float(gpu["cuda_cores"])),
+                      t=fmt_int(float(gpu.get("tensor_cores", 0) or 0))))
     cpu = meta.get("cpu") or {}
     if cpu:
-        out.append(f"CPU: {cpu.get('logical_cores', '-')} logical and {cpu.get('physical_cores', '-')} "
-                   f"physical cores, {cpu.get('ram_total_gb', '-')} GB RAM")
+        out.append(tr("CPU: {l} logical and {p} physical cores, {r} GB RAM",
+                      "CPU: {l} núcleos lógicos y {p} físicos, {r} GB de RAM",
+                      l=cpu.get("logical_cores", "-"), p=cpu.get("physical_cores", "-"),
+                      r=cpu.get("ram_total_gb", "-")))
     disk = meta.get("disk") or {}
     if disk:
-        out.append(f"Disk: {disk.get('type', '-')}, NFS {disk.get('is_nfs', 'no')}, "
-                   f"{disk.get('read_mb_per_s', '-')} MB/s")
+        out.append(tr("Disk: {t}, NFS {n}, {r} MB/s", "Disco: {t}, NFS {n}, {r} MB/s",
+                      t=disk.get("type", "-"), n=disk.get("is_nfs", "no"),
+                      r=disk.get("read_mb_per_s", "-")))
     if any(k in meta for k in ("weight_mb", "gradient_mb", "optimizer_mb", "activation_mb_per_image")):
-        out.append(f"Memory: weights {meta.get('weight_mb', '-')} MB, gradients {meta.get('gradient_mb', '-')} MB, "
-                   f"AdamW {meta.get('optimizer_mb', '-')} MB, activations "
-                   f"{meta.get('activation_mb_per_image', '-')} MB per image")
+        out.append(tr("Memory: weights {w} MB, gradients {g} MB, AdamW {o} MB, activations {a} MB "
+                      "per image",
+                      "Memoria: pesos {w} MB, gradientes {g} MB, AdamW {o} MB, activaciones {a} MB "
+                      "por imagen", w=meta.get("weight_mb", "-"), g=meta.get("gradient_mb", "-"),
+                      o=meta.get("optimizer_mb", "-"), a=meta.get("activation_mb_per_image", "-")))
     return out
 
 
@@ -461,12 +491,14 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
         dataset_info=lambda _name: None)
     gpu = gpu_spec(inputs.gpu) if inputs.gpu else None
     missing = [what for what, ok in (
-        ("the model", bool(run.model)), ("the GPU", gpu is not None),
-        ("the dataset size", inputs.n_train is not None), ("the batch size", inputs.batch_per_gpu is not None),
-        ("the number of GPUs", inputs.n_gpus is not None)) if not ok]
+        (tr("the model", "el modelo"), bool(run.model)), (tr("the GPU", "la GPU"), gpu is not None),
+        (tr("the dataset size", "el tamaño del dataset"), inputs.n_train is not None),
+        (tr("the batch size", "el tamaño del batch"), inputs.batch_per_gpu is not None),
+        (tr("the number of GPUs", "el número de GPU"), inputs.n_gpus is not None)) if not ok]
     if missing or inputs.strategy not in STRATEGIES:
-        reason = ("The run does not record " + ", ".join(missing) + "." if missing
-                  else f"The predictor does not model the {inputs.strategy} strategy.")
+        reason = (tr("The run does not record {m}.", "El run no registra {m}.", m=", ".join(missing))
+                  if missing else tr("The predictor does not model the {s} strategy.",
+                                     "El predictor no modela la estrategia {s}.", s=inputs.strategy))
         return schemas.PredictionSetup(available=False, reason=reason)
     n_gpus = inputs.n_gpus or 1
     data_parallel = inputs.strategy in DISTRIBUTED
@@ -474,7 +506,9 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
     img = inputs.img_size if inputs.img_size in IMG_SIZES else None
     notes = list(inputs.notes)
     if img is None:
-        notes.append(f"The run used {inputs.img_size} px, which the form does not offer; 224 px is set.")
+        notes.append(tr("The run used {s} px, which the form does not offer; 224 px is set.",
+                        "El run usó {s} px, que el formulario no ofrece; se fija 224 px.",
+                        s=inputs.img_size))
     epochs = _epochs_of(read_manifest(run.manifest_path), config)
     dataset = next((d.id for d in PRESETS if inputs.dataset == d.id.split("_")[0]
                     and d.train == inputs.n_train), CUSTOM)

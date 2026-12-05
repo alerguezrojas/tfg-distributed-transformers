@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from src.web.i18n import tr
+
 DEFAULT_MAX_BYTES = 1 << 30         # 1 GiB
 ENV_VAR = "PARAVIT_WEB_MAX_BYTES"
 
@@ -37,5 +39,8 @@ def too_large_note(path: Path | str, limit: int | None = None) -> str | None:
         return None
     if size <= limit:
         return None
-    return (f"{Path(path).name} is {_human(size)}, over the {_human(limit)} the web reads "
-            f"({ENV_VAR} changes it): this run is too large for the web.")
+    return tr("{name} is {size}, over the {limit} the web reads ({var} changes it): this run is "
+              "too large for the web.",
+              "{name} ocupa {size}, por encima de los {limit} que lee la web ({var} lo cambia): "
+              "este run es demasiado grande para la web.",
+              name=Path(path).name, size=_human(size), limit=_human(limit), var=ENV_VAR)

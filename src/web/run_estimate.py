@@ -18,6 +18,7 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from src.web.i18n import cat, tr
 from src.performance_model import (
     THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, ModelSpec, gpu_spec, predict,
 )
@@ -29,12 +30,21 @@ _DATA_PARALLEL = ("ddp", "heterogeneous")
 #: Strategies that split the model across devices in ONE process.
 _SPLIT = ("model_parallel", "pipeline")
 _FROM_MANIFEST = "run manifest"
+_SOURCE_ES = {"benchmark report of the same model": "informe de benchmark del mismo modelo"}
 
 _THROUGHPUT_LABEL = {
     THROUGHPUT_THREE_TERM: "three terms (compute + memory traffic + cost per step)",
     THROUGHPUT_MEASURED: "measured throughput",
 }
 _FLOPS_ONLY = "FLOPs only (MFU × precision factor)"
+_THROUGHPUT_ES = {
+    _THROUGHPUT_LABEL[THROUGHPUT_THREE_TERM]: "tres términos (cómputo + tráfico de memoria + coste por paso)",
+    _THROUGHPUT_LABEL[THROUGHPUT_MEASURED]: "throughput medido",
+    _FLOPS_ONLY: "solo FLOPs (MFU × factor de precisión)",
+}
+_MISSING_ES = {"GPU name": "el nombre de la GPU", "dataset size": "el tamaño del dataset",
+               "batch size": "el tamaño del batch", "number of GPUs": "el número de GPU",
+               "input channels": "los canales de entrada", "number of classes": "el número de clases"}
 
 DatasetInput = Callable[[str], "tuple[int, int] | None"]
 SpecResolver = Callable[[str, int, int, int], "ModelSpec | None"]
@@ -116,7 +126,7 @@ def measured_epoch_time_s(epoch_times_s: Sequence[float | None]) -> float | None
 
 def describe_throughput(throughput_model: str) -> str:
     """Where the predicted throughput comes from, in words."""
-    return _THROUGHPUT_LABEL.get(throughput_model, _FLOPS_ONLY)
+    return cat(_THROUGHPUT_LABEL.get(throughput_model, _FLOPS_ONLY), _THROUGHPUT_ES)
 
 
 def _int(value) -> int | None:
@@ -154,7 +164,8 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     img_size = _int(mcfg.get("img_size") or dcfg.get("image_size"))
     if img_size is None:
         img_size = DEFAULT_IMG_SIZE
-        notes.append(f"resolution not recorded, assumed {DEFAULT_IMG_SIZE} px")
+        notes.append(tr("resolution not recorded, assumed {s} px",
+                        "resolución no registrada, se supone {s} px", s=DEFAULT_IMG_SIZE))
 
     info = dataset_info(dataset)
     classes = manifest.get("classes") or []
@@ -164,7 +175,8 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     n_train = _int(manifest.get("n_train")) or _int(config_line.get("train")) or fallback_sizes[0]
     n_val = _int(manifest.get("n_val")) or _int(config_line.get("val")) or fallback_sizes[1]
     if n_train and not n_val:
-        notes.append("validation size not recorded, about 0.51 x train assumed")
+        notes.append(tr("validation size not recorded, about 0.51 x train assumed",
+                        "tamaño de validación no registrado, se supone ~0.51 x el de entrenamiento"))
 
     batch = _int(tcfg.get("batch_size")) or _int(config_line.get("batch"))
     if strategy == "single":
@@ -195,22 +207,27 @@ def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],
         return RunEstimate(measured_s=measured, gpu=inp.gpu, notes=inp.notes, skipped=why)
 
     if inp.missing:
-        return skip("not recorded by the run: " + ", ".join(inp.missing))
+        return skip(tr("not recorded by the run: ", "el run no registró: ")
+                    + ", ".join(cat(m, _MISSING_ES) for m in inp.missing))
     if gpu_spec(inp.gpu) is None:
-        return skip(f"GPU '{inp.gpu}' is not in the predictor's table")
+        return skip(tr("GPU '{g}' is not in the predictor's table",
+                       "la GPU '{g}' no está en la tabla del predictor", g=inp.gpu))
     spec = resolve(inp.model, inp.in_chans, inp.num_classes, inp.img_size)
     if spec is None:
-        return skip(f"model '{inp.model}' cannot be profiled")
+        return skip(tr("model '{m}' cannot be profiled", "el modelo '{m}' no se puede perfilar",
+                       m=inp.model))
     batch = inp.batch_per_gpu * (inp.n_gpus if inp.strategy in _DATA_PARALLEL else 1)
     extra = {"micro_batches": inp.micro_batches} if inp.micro_batches else {}
     p = predict(inp.strategy, inp.model, inp.gpu, n_gpus=inp.n_gpus, dataset_size=inp.n_train,
                 batch=batch, precision=inp.precision, epochs=1, val_size=inp.n_val, model=spec,
                 **extra)
     if p is None:
-        return skip("the predictor does not model this configuration")
+        return skip(tr("the predictor does not model this configuration",
+                       "el predictor no modela esta configuración"))
     notes = (*inp.notes, *p.notes)
     if inp.gpu_source != _FROM_MANIFEST:
-        notes = (*notes, f"GPU name taken from the {inp.gpu_source}")
+        notes = (*notes, tr("GPU name taken from the {s}", "nombre de la GPU tomado de: {s}",
+                            s=cat(inp.gpu_source, _SOURCE_ES)))
     return RunEstimate(predicted_s=p.time_per_epoch_total_s, measured_s=measured,
                        energy_wh=p.energy_per_epoch_wh, throughput_model=p.throughput_model,
                        gpu=inp.gpu, notes=notes)

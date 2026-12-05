@@ -22,6 +22,7 @@ from typing import Any
 from src.run_manifest import (
     log_finished, loss_name, read_config_line, read_log_markers, read_manifest, read_run_start,
 )
+from src.web.i18n import tr
 
 #: Seed of the configs: runs with it do not mention it in their label.
 DEFAULT_SEED = 42
@@ -54,6 +55,15 @@ QWK = MetricInfo("qwk", "val_qwk", "QWK", "Quadratic weighted kappa")
 F1_OPT = MetricInfo("f1_optimal", "f1_at_threshold", "F1 @ opt. threshold",
                     "F1 (macro) at the optimal threshold")
 _METRICS = {m.key: m for m in (F1, AUC, QWK, F1_OPT)}
+_LONG_NAME_ES = {
+    QWK.long_name: "Kappa cuadrático ponderado",
+    F1_OPT.long_name: "F1 (macro) con el umbral óptimo",
+}
+
+
+def long_name_text(metric: MetricInfo) -> str:
+    """``metric.long_name`` in the language of the request (the constants stay English)."""
+    return tr(metric.long_name, _LONG_NAME_ES.get(metric.long_name, metric.long_name))
 
 
 def _default_metric_key(dataset: str, ordinal: bool | None) -> str:
@@ -129,17 +139,18 @@ class RunMeta:
     def loss_label(self) -> str:
         """Readable loss name ('BCE', 'CE + EMD'); 'Loss' when it is not known."""
         eff = self.effective_loss
-        return _LOSS_LABEL.get(eff, eff.upper()) if eff else "Loss"
+        return _LOSS_LABEL.get(eff, eff.upper()) if eff else tr("Loss", "Pérdida")
 
     @property
     def providers_label(self) -> str | None:
         """'train: karolinska' (+ ', val: …' when it differs) if the run restricts providers."""
         if not (self.providers_train or self.providers_val):
             return None
-        tr = "+".join(self.providers_train)
-        out = f"train: {tr}" if tr else ""
+        train = "+".join(self.providers_train)
+        out = tr("train: {p}", "entrenamiento: {p}", p=train) if train else ""
         if self.providers_val and self.providers_val != self.providers_train:
-            out += f"{', ' if out else ''}val: {'+'.join(self.providers_val)}"
+            out += (", " if out else "") + tr("val: {p}", "validación: {p}",
+                                               p="+".join(self.providers_val))
         return out
 
     def tags(self, *, with_seed: bool = True) -> list[str]:
@@ -150,7 +161,7 @@ class RunMeta:
         if self.ousm_k:
             out.append(f"OUSM {self.ousm_k}")
         if with_seed and self.seed not in (None, DEFAULT_SEED):
-            out.append(f"seed {self.seed}")
+            out.append(tr("seed {n}", "semilla {n}", n=self.seed))
         if (p := self.providers_label):
             out.append(p)
         if self.splits:

@@ -43,10 +43,11 @@ from src.web.compare_headline import test_preds_path
 from src.web.confusion_matrix_parser import parse_confusion_matrix_csv, top_confusions_by_lift
 from src.web.confusion_reading import is_single_label, matrix_in_order, read_matrix
 from src.web.dataset_view import inspect_dir_of
+from src.web.i18n import fmt_int, get_lang, tr
 from src.web.inspector_data import prediction_table, resolve_inspect_dir
 from src.web.inspector_stats import (
-    DEFAULT_SEED, SUBGROUP_LABELS, bin_groups, ci_note, class_ci, clinical_report, interpret_citl,
-    interpret_slope, macro_ci,
+    DEFAULT_SEED, bin_groups, ci_note, class_ci, clinical_report, interpret_citl,
+    interpret_slope, macro_ci, subgroup_label,
 )
 from src.web.perclass_parser import parse_perclass_csv
 from src.web.run_registry import RunInfo
@@ -68,16 +69,39 @@ _CURVE_POINTS = 400
 _ALL_CURVE_CLASSES = 40          # above this many classes the curves go only for the micro average
 
 _THRESHOLD_ORIGIN = {
-    "checkpoint": "chosen on validation during training (stored in the checkpoint)",
-    "val": "tuned on the validation split by `eval`",
+    "checkpoint": ("chosen on validation during training (stored in the checkpoint)",
+                   "elegido en validación durante el entrenamiento (guardado en el checkpoint)"),
+    "val": ("tuned on the validation split by `eval`",
+            "ajustado por `eval` sobre el split de validación"),
 }
-_TEST_THRESHOLD_WARNING = (
-    "The threshold was tuned on the test set itself, so the figures at it are optimistic "
-    "(`--threshold-from test`). Use a threshold fixed on validation.")
 
-NEEDS_MONITOR = "Needs --monitor."
-NEEDS_VAL = "Needs --monitor and the validation source."
-NEEDS_GROUPS = "Needs per-sample groups (groups.npz) next to the monitor data."
+
+def _test_threshold_warning() -> str:
+    return tr("The threshold was tuned on the test set itself, so the figures at it are "
+              "optimistic (`--threshold-from test`). Use a threshold fixed on validation.",
+              "El umbral se ajustó sobre el propio conjunto de test, así que las cifras con él "
+              "son optimistas (`--threshold-from test`). Conviene usar un umbral fijado en "
+              "validación.")
+
+
+def needs_monitor() -> str:
+    return tr("Needs --monitor.", "Se necesita `--monitor`.")
+
+
+def needs_val() -> str:
+    return tr("Needs --monitor and the validation source.",
+              "Se necesita `--monitor` y la fuente de validación.")
+
+
+def needs_groups() -> str:
+    return tr("Needs per-sample groups (groups.npz) next to the monitor data.",
+              "Se necesitan grupos por muestra (`groups.npz`) junto a los datos del monitor.")
+
+
+def _no_inspection() -> str:
+    return tr("This run has no inspection data (the prediction monitor was off or its files are "
+              "not here). ", "Este run no tiene datos de inspección (el monitor de predicciones "
+              "estaba desactivado o sus ficheros no están aquí). ")
 
 
 class BadRequest(ValueError):
@@ -164,17 +188,20 @@ def _read_test(path: Path, root: Path) -> Predictions:
         raise BadRequest(note)
     resolved, logs = path.resolve(), (root / "logs").resolve()
     if not resolved.is_relative_to(logs):
-        raise BadRequest("The test predictions are outside logs/")
+        raise BadRequest(tr("The test predictions are outside logs/",
+                            "Las predicciones de test están fuera de `logs/`"))
     try:
         return _TEST_FILES.get((str(resolved), *_version(resolved)), lambda: load_predictions(resolved))
     except (OSError, ValueError, KeyError) as exc:
-        raise BadRequest("The test predictions cannot be read") from exc
+        raise BadRequest(tr("The test predictions cannot be read",
+                            "No se pueden leer las predicciones de test")) from exc
 
 
 def _test_loaded(run: RunInfo, root: Path) -> Loaded:
     path = test_preds_path(run)
     if path is None:
-        raise Unavailable("This run has no test predictions (run `eval --save-predictions`).")
+        raise Unavailable(tr("This run has no test predictions (run `eval --save-predictions`).",
+                             "Este run no tiene predicciones de test (ejecutar `eval --save-predictions`)."))
     pred = _read_test(path, root)
     return Loaded(
         source=TEST, task=pred.task, classes=list(pred.classes), ordinal=bool(pred.ordinal),
@@ -187,14 +214,15 @@ def _test_loaded(run: RunInfo, root: Path) -> Loaded:
 def _val_loaded(run: RunInfo, state: Any, root: Path, best: int | None, epoch: int | None) -> Loaded:
     directory = _monitor_dir(run, state, root)
     if directory is None:
-        raise Unavailable("This run has no inspection data (the prediction monitor was off or its "
-                          "files are not here). " + NEEDS_MONITOR)
+        raise Unavailable(_no_inspection() + needs_monitor())
     monitor = cases._monitor(directory)
     if monitor is None:
-        raise Unavailable("monitor_set.npz is missing, unreadable or too large.")
+        raise Unavailable(tr("monitor_set.npz is missing, unreadable or too large.",
+                             "Falta monitor_set.npz, no se puede leer o es demasiado grande."))
     files = cases._epoch_files(directory)
     if not files:
-        raise Unavailable("No epoch has stored predictions yet.")
+        raise Unavailable(tr("No epoch has stored predictions yet.",
+                             "Todavía ninguna época ha guardado predicciones."))
     epochs = sorted(files)
     chosen = cases._choose(epochs, epoch, best)
     data = cases._epoch(directory, files, chosen)
@@ -272,20 +300,27 @@ def _pick(ld: Loaded, data: str | None, default: str) -> tuple[np.ndarray, np.nd
 
 
 def _names(ld: Loaded) -> list[str]:
-    return ld.classes or [f"class {i}" for i in range(ld.targets.shape[1])]
+    return ld.classes or [tr("class {i}", "clase {i}", i=i) for i in range(ld.targets.shape[1])]
 
 
 def _what(ld: Loaded, used: str, n: int) -> str:
     """The sentence that says which samples a figure was computed on."""
+    count = fmt_int(n)
     if used == "test":
-        return f"Computed on the test set ({n:,} samples) saved by `eval`."
-    when = f"epoch {ld.epoch}"
+        return tr("Computed on the test set ({n} samples) saved by `eval`.",
+                  "Calculado sobre el conjunto de test ({n} muestras) guardado por `eval`.", n=count)
     if used == "full":
-        return f"Computed on the full validation set at {when} ({n:,} samples)."
+        return tr("Computed on the full validation set at epoch {e} ({n} samples).",
+                  "Calculado sobre el conjunto de validación completo en la época {e} ({n} muestras).",
+                  e=ld.epoch, n=count)
     extra = ""
     if ld.full is None:
-        extra = " This epoch did not save the full validation predictions (`monitor.full_val_max`)."
-    return f"Computed on the monitored subset at {when} ({n:,} samples).{extra}"
+        extra = tr(" This epoch did not save the full validation predictions (`monitor.full_val_max`).",
+                   " Esta época no guardó las predicciones de la validación completa "
+                   "(`monitor.full_val_max`).")
+    return tr("Computed on the monitored subset at epoch {e} ({n} samples).{x}",
+              "Calculado sobre el subconjunto monitorizado en la época {e} ({n} muestras).{x}",
+              e=ld.epoch, n=count, x=extra)
 
 
 def _header(ld: Loaded, used: str, n: int) -> dict[str, Any]:
@@ -297,17 +332,24 @@ def _threshold_text(ld: Loaded, thr: float) -> str:
     if ld.is_test:
         origin = _THRESHOLD_ORIGIN.get(ld.threshold_source or "")
         if origin:
-            return f"Threshold {thr:.3f}: the one recorded by `eval`, {origin}."
+            return tr("Threshold {t:.3f}: the one recorded by `eval`, {o}.",
+                      "Umbral {t:.3f}: el que registró `eval`, {o}.", t=thr, o=tr(*origin))
         if ld.threshold_source == "test":
-            return f"Threshold {thr:.3f}: the one recorded by `eval`, tuned on the test set itself."
-        return (f"Threshold {thr:.3f}: the one recorded by `eval` (its origin is not recorded: "
-                "the file predates that key).")
-    return (f"Threshold {thr:.3f}: the validation-optimal one recorded by the run at epoch "
-            f"{ld.epoch} (chosen on the full validation set).")
+            return tr("Threshold {t:.3f}: the one recorded by `eval`, tuned on the test set itself.",
+                      "Umbral {t:.3f}: el que registró `eval`, ajustado sobre el propio conjunto "
+                      "de test.", t=thr)
+        return tr("Threshold {t:.3f}: the one recorded by `eval` (its origin is not recorded: the "
+                  "file predates that key).",
+                  "Umbral {t:.3f}: el que registró `eval` (no se guardó su origen: el fichero es "
+                  "anterior a esa clave).", t=thr)
+    return tr("Threshold {t:.3f}: the validation-optimal one recorded by the run at epoch {e} "
+              "(chosen on the full validation set).",
+              "Umbral {t:.3f}: el óptimo en validación que registró el run en la época {e} "
+              "(elegido sobre el conjunto de validación completo).", t=thr, e=ld.epoch)
 
 
 def _warning(ld: Loaded) -> str | None:
-    return _TEST_THRESHOLD_WARNING if ld.is_test and ld.threshold_source == "test" else None
+    return _test_threshold_warning() if ld.is_test and ld.threshold_source == "test" else None
 
 
 def _interval(v: dict) -> S.Interval:
@@ -319,25 +361,31 @@ def _floats(a) -> list[float | None]:
 
 
 def _cached(ld: Loaded, name: str, *params: Any, make: Callable[[], Any]):
-    return _RESULTS.get((name, ld.key, *params), make)
+    return _RESULTS.get((name, get_lang(), ld.key, *params), make)
 
 
 # ── Overview ───────────────────────────────────────────────────────────────────────────────
 
+def _view_labels() -> dict[str, str]:
+    return {"confusion": tr("Confusion", "Confusión"), "per-class": tr("Per class", "Por clase"),
+            "curves": tr("ROC and PR", "ROC y PR"), "calibration": tr("Calibration", "Calibración"),
+            "operating": tr("Operating point", "Punto de operación"),
+            "subgroups": tr("Subgroups", "Subgrupos"),
+            "misclassified": tr("Misclassified", "Mal clasificadas"),
+            "samples": tr("Samples", "Muestras")}
+
+
 def _views(ld: Loaded | None, has_groups: bool, source: str) -> list[S.ErrorView]:
     ok = ld is not None
     val = ok and source == VAL
+    labels = _view_labels()
     spec = [
-        ("confusion", "Confusion", ok, NEEDS_MONITOR),
-        ("per-class", "Per class", ok, NEEDS_MONITOR),
-        ("curves", "ROC and PR", ok, NEEDS_MONITOR),
-        ("calibration", "Calibration", ok, NEEDS_MONITOR),
-        ("operating", "Operating point", ok, NEEDS_MONITOR),
-        ("subgroups", "Subgroups", ok and has_groups, NEEDS_GROUPS),
-        ("misclassified", "Misclassified", val, NEEDS_VAL),
-        ("samples", "Samples", val, NEEDS_VAL),
+        ("confusion", ok, needs_monitor()), ("per-class", ok, needs_monitor()),
+        ("curves", ok, needs_monitor()), ("calibration", ok, needs_monitor()),
+        ("operating", ok, needs_monitor()), ("subgroups", ok and has_groups, needs_groups()),
+        ("misclassified", val, needs_val()), ("samples", val, needs_val()),
     ]
-    return [S.ErrorView(key=k, label=lab, available=bool(a), needs=n) for k, lab, a, n in spec]
+    return [S.ErrorView(key=k, label=labels[k], available=bool(a), needs=n) for k, a, n in spec]
 
 
 def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | None) -> S.ErrorsOverview:
@@ -350,18 +398,24 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
     test_path = test_preds_path(run)
     has_test = test_path is not None
     sources = [
-        S.ErrorSource(key=VAL, label="Validation", available=has_val,
-                      detail=("The prediction monitor, one epoch at a time." if has_monitor else
-                              "The confusion and per-class CSVs written during training."
+        S.ErrorSource(key=VAL, label=tr("Validation", "Validación"), available=has_val,
+                      detail=(tr("The prediction monitor, one epoch at a time.",
+                                 "El monitor de predicciones, época a época.") if has_monitor else
+                              tr("The confusion and per-class CSVs written during training.",
+                                 "Los CSV de confusión y por clase escritos durante el entrenamiento.")
                               if has_csv else None)),
         S.ErrorSource(key=TEST, label="Test", available=has_test,
-                      detail="The evaluation saved by `eval --save-predictions`." if has_test else None),
+                      detail=tr("The evaluation saved by `eval --save-predictions`.",
+                                "La evaluación guardada por `eval --save-predictions`.")
+                      if has_test else None),
     ]
     if not has_val and not has_test:
         return S.ErrorsOverview(
             available=False, sources=sources,
-            reason="This run has no inspection data and no test predictions. Train with "
-                   "`--monitor`, or evaluate with `eval --save-predictions`.")
+            reason=tr("This run has no inspection data and no test predictions. Train with "
+                      "`--monitor`, or evaluate with `eval --save-predictions`.",
+                      "Este run no tiene datos de inspección ni predicciones de test. Entrenar "
+                      "con `--monitor`, o evaluar con `eval --save-predictions`."))
     chosen = source if (source == VAL and has_val) or (source == TEST and has_test) else (VAL if has_val else TEST)
     if chosen == VAL and not has_monitor:
         return _csv_overview(store, run, sources, epoch)
@@ -381,10 +435,19 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
 
 # ── Runs with only the CSVs (--layers confusion, no monitor) ───────────────────────────────
 
-_CSV_THRESHOLD = ("Written during training with the trainer's own decision rule: a fixed 0.50 "
-                  "threshold in multi-label tasks, the argmax otherwise. The CSV does not record it.")
-NEEDS_CSV = ("Needs --monitor (the CSVs of --layers confusion only hold the confusion matrix and "
-             "the per-class scores).")
+def _csv_threshold() -> str:
+    return tr("Written during training with the trainer's own decision rule: a fixed 0.50 "
+              "threshold in multi-label tasks, the argmax otherwise. The CSV does not record it.",
+              "Escrito durante el entrenamiento con la regla de decisión del propio trainer: un "
+              "umbral fijo de 0.50 en las tareas multietiqueta y el argmax en el resto. El CSV no "
+              "lo registra.")
+
+
+def _needs_csv() -> str:
+    return tr("Needs --monitor (the CSVs of --layers confusion only hold the confusion matrix and "
+              "the per-class scores).",
+              "Se necesita `--monitor` (los CSV de `--layers confusion` solo contienen la matriz "
+              "de confusión y las puntuaciones por clase).")
 
 
 @dataclass
@@ -410,15 +473,18 @@ def _csv_paths(run: RunInfo) -> tuple[Path | None, Path | None]:
 def csv_load(store: RunStore, run: RunInfo, epoch: int | None) -> CsvData:
     cm_path, pc_path = _csv_paths(run)
     if cm_path is None and pc_path is None:
-        raise Unavailable("This run has no inspection data. " + NEEDS_MONITOR)
+        raise Unavailable(tr("This run has no inspection data. ", "Este run no tiene datos de inspección. ")
+                          + needs_monitor())
     try:
         cm = parse_confusion_matrix_csv(cm_path) if cm_path else None
         pc = parse_perclass_csv(pc_path) if pc_path else None
     except (OSError, ValueError, KeyError) as exc:
-        raise Unavailable(f"The confusion or per-class CSV cannot be read: {exc}") from exc
+        raise Unavailable(tr("The confusion or per-class CSV cannot be read: {e}",
+                             "No se puede leer el CSV de confusión o por clase: {e}", e=exc)) from exc
     epochs = sorted({int(e) for f in (cm, pc) if f is not None for e in f["epoch"].unique()})
     if not epochs:
-        raise Unavailable("The CSVs of this run have no epoch yet.")
+        raise Unavailable(tr("The CSVs of this run have no epoch yet.",
+                             "Los CSV de este run todavía no tienen ninguna época."))
     best = store.summary(run).verdict.best_epoch
     try:
         chosen = cases._choose(epochs, epoch, best)
@@ -435,17 +501,18 @@ def csv_load(store: RunStore, run: RunInfo, epoch: int | None) -> CsvData:
 
 
 def _csv_note(c: CsvData) -> str:
-    return (f"Read from the CSV written during training, epoch {c.epoch}: the prediction monitor "
-            "was off for this run, so there are no probabilities behind these figures.")
+    return tr("Read from the CSV written during training, epoch {e}: the prediction monitor was "
+              "off for this run, so there are no probabilities behind these figures.",
+              "Leído del CSV escrito durante el entrenamiento, época {e}: el monitor de "
+              "predicciones estaba desactivado en este run, así que estas cifras no tienen "
+              "probabilidades detrás.", e=c.epoch)
 
 
 def _csv_views(c: CsvData) -> list[S.ErrorView]:
     have = {"confusion": c.cm is not None, "per-class": c.pc is not None}
-    spec = [("confusion", "Confusion"), ("per-class", "Per class"), ("curves", "ROC and PR"),
-            ("calibration", "Calibration"), ("operating", "Operating point"),
-            ("subgroups", "Subgroups"), ("misclassified", "Misclassified"), ("samples", "Samples")]
     return [S.ErrorView(key=k, label=lab, available=have.get(k, False),
-                        needs=NEEDS_CSV if k in have else NEEDS_MONITOR) for k, lab in spec]
+                        needs=_needs_csv() if k in have else needs_monitor())
+            for k, lab in _view_labels().items()]
 
 
 def _csv_overview(store: RunStore, run: RunInfo, sources: list[S.ErrorSource],
@@ -463,7 +530,8 @@ def _csv_overview(store: RunStore, run: RunInfo, sources: list[S.ErrorSource],
 
 def csv_confusion(c: CsvData) -> S.ConfusionResult:
     if c.cm is None or c.cm[c.cm["epoch"] == c.epoch].empty:
-        raise Unavailable("This run has no confusion CSV at this epoch. " + NEEDS_MONITOR)
+        raise Unavailable(tr("This run has no confusion CSV at this epoch. ",
+                             "Este run no tiene CSV de confusión en esta época. ") + needs_monitor())
     names = c.classes
     matrix = matrix_in_order(c.cm, c.epoch, names)
     single = is_single_label(c.task, matrix)
@@ -478,21 +546,24 @@ def csv_confusion(c: CsvData) -> S.ConfusionResult:
     note = _csv_note(c)
     return S.ConfusionResult(
         source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
-        origin_note=note + " Each row is the share of that class (no counts). " + _CSV_THRESHOLD,
+        origin_note=note + tr(" Each row is the share of that class (no counts). ",
+                              " Cada fila es la proporción de esa clase (sin recuentos). ")
+        + _csv_threshold(),
         kind="single" if single else "multilabel", classes=names, matrix=matrix.tolist(),
         reading=reading, reading_detail=detail, top_confusions=top, clickable=False)
 
 
 def csv_per_class(c: CsvData) -> S.PerClassResult:
     if c.pc is None or c.pc[c.pc["epoch"] == c.epoch].empty:
-        raise Unavailable("This run has no per-class CSV at this epoch. " + NEEDS_MONITOR)
+        raise Unavailable(tr("This run has no per-class CSV at this epoch. ",
+                             "Este run no tiene CSV por clase en esta época. ") + needs_monitor())
     ep = c.pc[c.pc["epoch"] == c.epoch].sort_values("class_idx")
     rows = [S.ClassRow(name=str(r.class_name), precision=_num(r.precision), recall=_num(r.recall),
                        f1=_num(r.f1)) for r in ep.itertuples()]
     note = _csv_note(c)
     out = S.PerClassResult(source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
-                           origin_note=note + " " + _CSV_THRESHOLD, classes=rows,
-                           threshold=None, threshold_note=_CSV_THRESHOLD)
+                           origin_note=note + " " + _csv_threshold(), classes=rows,
+                           threshold=None, threshold_note=_csv_threshold())
     eps = sorted(int(e) for e in c.pc["epoch"].unique())
     if len(eps) >= 2:
         out.trend_epochs = eps
@@ -513,7 +584,8 @@ def confusion_view(ld: Loaded, data: str | None, threshold: float | None) -> S.C
     counts = conf["per_class"]
     if ld.task == "binary":
         c = counts[0]
-        labels, matrix = [f"Not {names[0]}", names[0]], [[c["tn"], c["fp"]], [c["fn"], c["tp"]]]
+        labels = [tr("Not {n}", "No {n}", n=names[0]), names[0]]
+        matrix = [[c["tn"], c["fp"]], [c["fn"], c["tp"]]]
         kind = "binary"
     else:
         labels, matrix = names, conf["matrix"].tolist()
@@ -553,8 +625,10 @@ Kind = Literal["tp", "fp", "fn"]
 
 def _need_val(ld: Loaded) -> None:
     if ld.is_test or ld.monitor is None:
-        raise BadRequest("The samples need the validation source (the monitor); the test "
-                         "predictions keep no images.")
+        raise BadRequest(tr("The samples need the validation source (the monitor); the test "
+                            "predictions keep no images.",
+                            "Las muestras necesitan la fuente de validación (el monitor); las "
+                            "predicciones de test no guardan imágenes."))
 
 
 def _epoch_table(ld: Loaded, thr: float | None) -> tuple[pd.DataFrame, int | None, float]:
@@ -613,7 +687,8 @@ def _class_index(ld: Loaded, value: int | None, what: str) -> int | None:
         return None
     limit = 2 if ld.task == "binary" and what != "cls" else ld.n_classes or ld.targets.shape[1]
     if not 0 <= value < limit:
-        raise BadRequest(f"{what} must be between 0 and {limit - 1}")
+        raise BadRequest(tr("{w} must be between 0 and {n}", "{w} debe estar entre 0 y {n}",
+                            w=what, n=limit - 1))
     return value
 
 
@@ -651,7 +726,9 @@ def sample_detail(ld: Loaded, pos: int, threshold: float | None) -> S.SampleDeta
     _need_val(ld)
     assert ld.monitor is not None and ld.directory is not None
     if not 0 <= pos < len(ld.probs):
-        raise cases.NotFound(f"Sample {pos} is not in the monitor set (0-{len(ld.probs) - 1})")
+        raise cases.NotFound(tr("Sample {p} is not in the monitor set (0-{n})",
+                                "La muestra {p} no está en el conjunto del monitor (0-{n})",
+                                p=pos, n=len(ld.probs) - 1))
     table, _, _ = _epoch_table(ld, threshold)
     names = _names(ld)
     # Probability of every class at every inspected epoch up to this one.
@@ -687,11 +764,13 @@ def sample_image(ld: Loaded, pos: int, layer: str, size: int) -> bytes:
     assert ld.monitor is not None and ld.directory is not None
     thumbs = ld.monitor.thumbs
     if thumbs is None:
-        raise cases.NotFound("This run stored no thumbnails")
+        raise cases.NotFound(tr("This run stored no thumbnails", "Este run no guardó miniaturas"))
     if not 0 <= pos < len(thumbs):
-        raise cases.NotFound(f"Sample {pos} is not in the monitor set (0-{len(thumbs) - 1})")
+        raise cases.NotFound(tr("Sample {p} is not in the monitor set (0-{n})",
+                                "La muestra {p} no está en el conjunto del monitor (0-{n})",
+                                p=pos, n=len(thumbs) - 1))
     if layer not in ("tissue", "cam"):
-        raise BadRequest("layer must be 'tissue' or 'cam'")
+        raise BadRequest(tr("layer must be 'tissue' or 'cam'", "`layer` debe ser 'tissue' o 'cam'"))
 
     def make() -> bytes:
         tissue = np.asarray(Image.fromarray(np.asarray(thumbs[pos]).astype(np.uint8)).resize(
@@ -701,7 +780,9 @@ def sample_image(ld: Loaded, pos: int, layer: str, size: int) -> bytes:
             k = None if panel is None else next((i for i, v in enumerate(np.asarray(panel)) if int(v) == pos), None)
             data = cases._epoch(ld.directory, ld.files, ld.epoch)
             if k is None or data.cam is None or k >= len(data.cam):
-                raise cases.NotFound(f"Sample {pos} has no Grad-CAM map at epoch {ld.epoch}")
+                raise cases.NotFound(tr("Sample {p} has no Grad-CAM map at epoch {e}",
+                                        "La muestra {p} no tiene mapa de Grad-CAM en la época {e}",
+                                        p=pos, e=ld.epoch))
             tissue = cases.overlay(tissue, data.cam[k])
         buf = io.BytesIO()
         Image.fromarray(tissue).save(buf, format="JPEG", quality=cases.JPEG_QUALITY)
@@ -722,16 +803,25 @@ def _per_class_threshold_note(ld: Loaded, thr: float | None, requested: float | 
     """Which decision rule the per-class scores use. The CSV of `--layers confusion` (and the
     Streamlit tab that reads it) scored multi-label classes at a fixed 0.5."""
     if thr is None:
-        return "Multiclass: each sample goes to its most probable class (the argmax); there is no threshold."
+        return tr("Multiclass: each sample goes to its most probable class (the argmax); there is "
+                  "no threshold.", "Multiclase: cada muestra va a su clase más probable (el "
+                  "argmax); no hay umbral.")
     if requested is not None:
-        head = f"Threshold {thr:.2f}: the one you chose."
+        head = tr("Threshold {t:.2f}: the one you chose.", "Umbral {t:.2f}: el elegido.", t=thr)
     elif ld.is_test:
-        head = f"Threshold {thr:.2f}: the one recorded by `eval`."
+        head = tr("Threshold {t:.2f}: the one recorded by `eval`.",
+                  "Umbral {t:.2f}: el que registró `eval`.", t=thr)
     else:
-        head = f"Threshold {thr:.2f}: the validation-optimal one recorded by the run at epoch {ld.epoch}."
+        head = tr("Threshold {t:.2f}: the validation-optimal one recorded by the run at epoch {e}.",
+                  "Umbral {t:.2f}: el óptimo en validación que registró el run en la época {e}.",
+                  t=thr, e=ld.epoch)
     if abs(thr - 0.5) < 1e-9:
-        return head + " This is also the fixed threshold of the older per-class CSV, so the scores match it."
-    return head + " The older per-class CSV scored at a fixed 0.50: set 0.50 to match it."
+        return head + tr(" This is also the fixed threshold of the older per-class CSV, so the "
+                         "scores match it.", " Es también el umbral fijo del CSV por clase "
+                         "antiguo, así que las puntuaciones coinciden.")
+    return head + tr(" The older per-class CSV scored at a fixed 0.50: set 0.50 to match it.",
+                     " El CSV por clase antiguo puntuaba con un 0.50 fijo: poner 0.50 para que "
+                     "coincidan.")
 
 
 def per_class_view(ld: Loaded, data: str | None, threshold: float | None) -> S.PerClassResult:
@@ -771,7 +861,7 @@ N_BOOT_CHOICES = (0, 200, 1000, 2000)
 
 def _check_boot(n_boot: int) -> int:
     if n_boot not in N_BOOT_CHOICES:
-        raise BadRequest(f"n_boot must be one of {list(N_BOOT_CHOICES)}")
+        raise BadRequest(tr("n_boot must be one of {c}", "`n_boot` debe ser uno de {c}", c=list(N_BOOT_CHOICES)))
     return n_boot
 
 
@@ -878,10 +968,14 @@ def calibration_view(ld: Loaded, data: str | None, bins: int) -> S.CalibrationRe
     pc = extra["per_class"]
     fits = stats["per_class"]
     ace = extra["ace"]["per_class"]
-    basis = ("Top label: each sample is one prediction, with the highest probability as its "
-             "confidence." if ld.task == "multiclass" else
-             "Every (sample, class) is a yes/no prediction (positive when p is at least 0.5) with "
-             "confidence max(p, 1-p), so the bins below 0.5 stay empty.")
+    basis = (tr("Top label: each sample is one prediction, with the highest probability as its "
+                "confidence.", "Etiqueta principal: cada muestra es una predicción, con la "
+                "probabilidad más alta como confianza.") if ld.task == "multiclass" else
+             tr("Every (sample, class) is a yes/no prediction (positive when p is at least 0.5) "
+                "with confidence max(p, 1-p), so the bins below 0.5 stay empty.",
+                "Cada par (muestra, clase) es una predicción de sí o no (positiva cuando p es al "
+                "menos 0.5) con confianza max(p, 1-p), así que los intervalos por debajo de 0.5 "
+                "quedan vacíos."))
     res = S.CalibrationResult(
         **_header(ld, used, len(p)), task=ld.task, n_bins=bins,
         bins=[S.CalBin(lower=b["lower"], upper=b["upper"], count=b["count"],
@@ -940,11 +1034,11 @@ def operating_view(ld: Loaded, data: str | None, cls: int, criterion: str, thres
     p, y, used = _pick(ld, data, "full")
     names = _names(ld)
     if not 0 <= cls < len(names):
-        raise BadRequest(f"cls must be between 0 and {len(names) - 1}")
+        raise BadRequest(tr("cls must be between 0 and {n}", "`cls` debe estar entre 0 y {n}", n=len(names) - 1))
     recorded = ld.threshold is not None and ld.task != "multiclass"
     criteria = [c for c in CRITERIA if c != "validation" or recorded]
     if criterion not in criteria:
-        raise BadRequest(f"criterion must be one of {criteria}")
+        raise BadRequest(tr("criterion must be one of {c}", "`criterion` debe ser uno de {c}", c=criteria))
     thr = 0.5 if threshold is None else threshold
     if criterion == "validation":
         thr = float(ld.threshold)
@@ -979,7 +1073,7 @@ def operating_view(ld: Loaded, data: str | None, cls: int, criterion: str, thres
 # ── Subgroups ──────────────────────────────────────────────────────────────────────────────
 
 def _group_row(e: dict) -> S.GroupRow:
-    return S.GroupRow(group="All samples" if e["group"] is None else str(e["group"]), n=e["n"],
+    return S.GroupRow(group=tr("All samples", "Todas las muestras") if e["group"] is None else str(e["group"]), n=e["n"],
                       small=bool(e["small"]), metrics={m: _num(e["metrics"][m]) for m in SUBGROUP_METRICS},
                       ci=None if not e["ci"] else {m: [_num(e["ci"][m][0]), _num(e["ci"][m][1])]
                                                    for m in SUBGROUP_METRICS})
@@ -988,30 +1082,34 @@ def _group_row(e: dict) -> S.GroupRow:
 def subgroups_view(ld: Loaded, variable: str | None, bins: int, threshold: float | None,
                    min_size: int, n_boot: int) -> S.SubgroupResult:
     if n_boot not in (0, 200, 1000):
-        raise BadRequest("n_boot must be 0, 200 or 1000")
+        raise BadRequest(tr("n_boot must be 0, 200 or 1000", "`n_boot` debe ser 0, 200 o 1000"))
     if not ld.groups:
-        raise Unavailable("This run has no group metadata. " + NEEDS_GROUPS)
+        raise Unavailable(tr("This run has no group metadata. ", "Este run no tiene metadatos de grupo. ")
+                          + needs_groups())
     variables = list(ld.groups)
     chosen = variables[0] if variable is None else variable
     if chosen not in ld.groups:
-        raise BadRequest(f"variable must be one of {variables}")
+        raise BadRequest(tr("variable must be one of {v}", "`variable` debe ser una de {v}", v=variables))
     labels = bin_groups(ld.groups[chosen], bins)
     thr = _threshold(ld, threshold)
     use = 0.5 if thr is None else thr
     res = _cached(ld, "subgroups", chosen, bins, round(use, 6), min_size, n_boot,
                   make=lambda: subgroup_metrics(ld.probs, ld.targets, ld.task, labels, use,
                                                 min_size, n_boot, seed=DEFAULT_SEED))
-    gaps = [S.GroupGap(metric=SUBGROUP_LABELS[m], gap=_num(g["gap"]),
+    gaps = [S.GroupGap(metric=subgroup_label(m), gap=_num(g["gap"]),
                        high_group=None if g["max_group"] is None else str(g["max_group"]),
                        high=_num(g["max"]),
                        low_group=None if g["min_group"] is None else str(g["min_group"]),
                        low=_num(g["min"])) for m, g in res["gap"].items()]
-    where = "the test set" if ld.is_test else "the monitored subset"
+    where = (tr("the test set", "el conjunto de test") if ld.is_test
+             else tr("the monitored subset", "el subconjunto monitorizado"))
     n = res["overall"]["n"]
     return S.SubgroupResult(
         **{**_header(ld, "test" if ld.is_test else "subset", n),
-           "note": f"Computed on {where} ({n:,} samples, the ones the groups are aligned with), "
-                   "so small groups are noisy."},
+           "note": tr("Computed on {w} ({n} samples, the ones the groups are aligned with), so "
+                      "small groups are noisy.",
+                      "Calculado sobre {w} ({n} muestras, las que tienen grupos alineados), así "
+                      "que los grupos pequeños son ruidosos.", w=where, n=fmt_int(n))},
         variables=variables, variable=chosen, threshold=thr, min_size=min_size, n_boot=n_boot,
         interval_note=ci_note(n_boot) if n_boot else None, overall=_group_row(res["overall"]),
         groups=[_group_row(e) for e in res["groups"]], gaps=gaps)
@@ -1026,7 +1124,7 @@ def get_store(request: Request) -> RunStore:
 def _run_or_404(store: RunStore, run_id: str) -> RunInfo:
     run = store.get(run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
     return run
 
 

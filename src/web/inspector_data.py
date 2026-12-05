@@ -21,6 +21,7 @@ from src.analysis.io import (
     EpochData, MonitorSet, Predictions, list_test_predictions, load_predictions,
 )
 from src.web.events_reader import DEFAULT_STALLED_AFTER_S, discover_event_files
+from src.web.i18n import pct as pct_text, tr
 from src.web.run_registry import (
     _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
 )
@@ -237,18 +238,28 @@ def diagnose_data_wait(frac: float | None) -> tuple[str, str]:
     < :data:`DATA_WAIT_COMPUTE_BOUND`), ``warn`` in between, or ``none`` without data.
     """
     if frac is None or math.isnan(frac):
-        return "none", "No data-wait measurement (needs a trainer that logs data_wait_frac)."
-    pct = f"{100 * frac:.0f}%"
+        return "none", tr("No data-wait measurement (needs a trainer that logs data_wait_frac).",
+                          "No hay medida de espera de datos (hace falta un trainer que registre "
+                          "`data_wait_frac`).")
+    pct = pct_text(f"{100 * frac:.0f}")
+    limit = pct_text(f"{100 * DATA_WAIT_IO_BOUND:.0f}")
     if frac > DATA_WAIT_IO_BOUND:
-        return "bad", (f"I/O-bound: {pct} of the training time is spent waiting for the "
-                       f"DataLoader (> {100 * DATA_WAIT_IO_BOUND:.0f}%). More workers, a faster "
-                       "disk or caching the dataset will help more than a faster GPU.")
+        return "bad", tr("I/O-bound: {pct} of the training time is spent waiting for the "
+                         "DataLoader (> {limit}). More workers, a faster disk or caching the "
+                         "dataset will help more than a faster GPU.",
+                         "Limitado por E/S: el {pct} del tiempo de entrenamiento se pierde "
+                         "esperando al DataLoader (> {limit}). Más workers, un disco más rápido o "
+                         "una caché del dataset ayudarán más que una GPU más rápida.",
+                         pct=pct, limit=limit)
     if frac < DATA_WAIT_COMPUTE_BOUND:
-        return "ok", (f"Compute-bound: only {pct} of the time is spent waiting for data. "
-                      "The GPU is the limit, as it should be.")
-    return "warn", (f"Mostly compute-bound, but {pct} of the time goes to waiting for data: "
-                    "close to the I/O threshold "
-                    f"({100 * DATA_WAIT_IO_BOUND:.0f}%).")
+        return "ok", tr("Compute-bound: only {pct} of the time is spent waiting for data. "
+                        "The GPU is the limit, as it should be.",
+                        "Limitado por cómputo: solo el {pct} del tiempo se pierde esperando datos. "
+                        "El límite es la GPU, como debe ser.", pct=pct)
+    return "warn", tr("Mostly compute-bound, but {pct} of the time goes to waiting for data: "
+                      "close to the I/O threshold ({limit}).",
+                      "Limitado sobre todo por cómputo, pero el {pct} del tiempo se va en esperar "
+                      "datos: cerca del umbral de E/S ({limit}).", pct=pct, limit=limit)
 
 
 # ── Layers ──────────────────────────────────────────────────────────────────────

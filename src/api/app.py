@@ -22,12 +22,15 @@ from starlette.types import Scope
 
 from src.api import cases, compare, errors, inside, predictor, predictor_routes, schemas, training
 from src.api.service import RunStore
+from src.web import i18n
+from src.web.i18n import tr
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8600
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "frontend" / "dist"
 _ALLOWED_HOSTS = [HOST, "localhost"]
+LANG_HEADER = "X-Paravit-Lang"
 
 
 class _InlineScripts(HTMLParser):
@@ -63,7 +66,7 @@ def get_store(request: Request) -> RunStore:
 def _run_or_404(store: RunStore, run_id: str):
     run = store.get(run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
     return run
 
 
@@ -301,6 +304,26 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+class LanguageMiddleware:
+    """Pone el idioma de la cabecera ``X-Paravit-Lang`` (``en`` o ``es``; otro valor, inglés) en
+    el ``ContextVar`` de ``src/web/i18n.py`` mientras dura la petición y lo restaura al acabar.
+    ASGI puro, para que el valor llegue tal cual a los endpoints (síncronos, en un hilo)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        raw = dict(scope.get("headers") or []).get(LANG_HEADER.lower().encode(), b"")
+        token = i18n.set_lang(raw.decode("latin-1"))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            i18n.reset_lang(token)
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with the single-page-app fallback: an unknown path serves ``index.html``
     (the React router resolves it). The API keeps its own 404s."""
@@ -327,6 +350,7 @@ def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
+    app.add_middleware(LanguageMiddleware)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.include_router(router)
     app.include_router(errors.router)

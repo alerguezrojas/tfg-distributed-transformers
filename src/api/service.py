@@ -28,9 +28,10 @@ from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1, resolve_metric
+from src.web.run_meta import F1, long_name_text, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
+from src.web.i18n import get_lang, tr
 
 _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
@@ -39,52 +40,99 @@ _MAX_CACHED = 512
 _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are thinned
 
 # Labels of the run states (the Streamlit web keeps its own, with colours, in ui/theme.py).
-STATE_LABELS = {
-    "running": "Running", "completed": "Finished", "early_stopped": "Early stopped",
-    "failed": "Failed", "interrupted": "Interrupted", "stalled": "Stalled",
-    "waiting": "Waiting", "unknown": "Unknown",
+_STATE_LABELS = {
+    "running": ("Running", "En curso"), "completed": ("Finished", "Terminado"),
+    "early_stopped": ("Early stopped", "Parada temprana"), "failed": ("Failed", "Fallido"),
+    "interrupted": ("Interrupted", "Interrumpido"), "stalled": ("Stalled", "Parado"),
+    "waiting": ("Waiting", "En espera"), "unknown": ("Unknown", "Desconocido"),
 }
 
 
-DUPLICATE_NOTE = ("Another run in a different folder has the same timestamp; this one's id carries "
-                  "a tag from its folder.")
+def state_label(state: str) -> str:
+    """The run state as the table says it, in the language of the request."""
+    return tr(*_STATE_LABELS.get(state, _STATE_LABELS["unknown"]))
+
+
+def duplicate_note() -> str:
+    return tr("Another run in a different folder has the same timestamp; this one's id carries "
+              "a tag from its folder.",
+              "Otro run de una carpeta distinta tiene el mismo sello de tiempo; el id de este "
+              "lleva una etiqueta de su carpeta.")
 
 
 @dataclass(frozen=True)
 class LayerMetric:
     key: str
-    label: str
+    en_label: str
     source: str          # event type the values come from
     log: bool
     unit_range: bool
-    how_to_read: str
+    en_how: str
+    es_label: str = ""
+    es_how: str = ""
+
+    @property
+    def label(self) -> str:
+        return tr(self.en_label, self.es_label or self.en_label)
+
+    @property
+    def how_to_read(self) -> str:
+        return tr(self.en_how, self.es_how or self.en_how)
 
 
 LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("grad_norm", "Weight-gradient norm", "layers", True, False,
                 "How hard each layer is being pushed. Very small values in the first layers "
-                "mean the gradient vanishes on its way back; a bright band means it dominates."),
+                "mean the gradient vanishes on its way back; a bright band means it dominates.",
+                "Norma del gradiente de los pesos",
+                "Con qué fuerza se empuja cada capa. Valores muy pequeños en las primeras capas "
+                "indican que el gradiente se desvanece al propagarse hacia atrás; una banda "
+                "clara indica que domina."),
     LayerMetric("weight_norm", "Weight norm", "layers", True, False,
                 "Size of each layer's weights. It should drift slowly; a layer that grows or "
-                "shrinks quickly is being rewritten by training."),
+                "shrinks quickly is being rewritten by training.",
+                "Norma de los pesos",
+                "Tamaño de los pesos de cada capa. Debería variar despacio; una capa que crece o "
+                "se encoge deprisa está siendo reescrita por el entrenamiento."),
     LayerMetric("update_ratio", "Update ratio", "layers", True, False,
                 "Size of one step relative to the weights. Around 1e-3 is healthy: much lower "
-                "and the layer barely learns, much higher and it is unstable."),
+                "and the layer barely learns, much higher and it is unstable.",
+                "Ratio de actualización",
+                "Tamaño de un paso respecto a los pesos. Alrededor de 1e-3 es sano: mucho menos "
+                "y la capa apenas aprende, mucho más y es inestable."),
     LayerMetric("act_rms", "Activation RMS", "activations", True, False,
                 "Typical size of each layer's output. It should stay in one range with depth; "
-                "an explosion or a collapse to zero points to a scaling problem."),
+                "an explosion or a collapse to zero points to a scaling problem.",
+                "RMS de las activaciones",
+                "Tamaño típico de la salida de cada capa. Debería mantenerse en un mismo rango a "
+                "lo largo de la profundidad; una explosión o un colapso a cero apunta a un "
+                "problema de escala."),
     LayerMetric("grad_rms", "Activation-gradient RMS", "activations", True, False,
                 "Size of the gradient reaching each layer's output. A drop of several decades "
-                "from the last blocks to the first means vanishing gradients."),
+                "from the last blocks to the first means vanishing gradients.",
+                "RMS del gradiente de las activaciones",
+                "Tamaño del gradiente que llega a la salida de cada capa. Una caída de varias "
+                "décadas desde los últimos bloques hasta los primeros indica gradientes que se "
+                "desvanecen."),
     LayerMetric("rel_update", "Residual update", "activations", True, False,
                 "How much each block changes its input (||out - in|| / ||in||). Near zero means "
-                "the block is almost an identity."),
+                "the block is almost an identity.",
+                "Actualización residual",
+                "Cuánto cambia cada bloque su entrada (||sal - ent|| / ||ent||). Cerca de cero, "
+                "el bloque es casi una identidad."),
     LayerMetric("eff_rank_frac", "Effective rank fraction", "activations", False, True,
                 "How many directions the block's tokens use, from 0 to 1. Values near 0 mean "
-                "the tokens collapse onto almost one direction."),
+                "the tokens collapse onto almost one direction.",
+                "Fracción de rango efectivo",
+                "Cuántas direcciones usan los tokens del bloque, de 0 a 1. Valores cercanos a 0 "
+                "indican que los tokens colapsan casi en una sola dirección."),
     LayerMetric("entropy", "Attention entropy", "activations", False, True,
                 "How spread each block's attention is, averaged over heads (0 to 1). Near 0 the "
-                "heads look at one token; near 1 the attention is still uniform."),
+                "heads look at one token; near 1 the attention is still uniform.",
+                "Entropía de la atención",
+                "Cuán repartida está la atención de cada bloque, promediada sobre las cabezas "
+                "(de 0 a 1). Cerca de 0, las cabezas miran a un solo token; cerca de 1, la "
+                "atención sigue siendo uniforme."),
 )
 
 
@@ -92,7 +140,7 @@ def _long_name(name: str, run: RunInfo) -> str:
     """Axis title of the metric the summary used: the run's own metric, or the F1 it fell back to
     when its epoch table lacks that metric's column (older runs)."""
     main = run.main_metric
-    return main.long_name if name == main.name else F1.long_name
+    return long_name_text(main if name == main.name else F1)
 
 
 def valid_run_id(run_id: str) -> bool:
@@ -233,7 +281,7 @@ class RunStore:
             st = path.stat()
         except OSError:
             return None
-        key = (str(path), st.st_mtime_ns, st.st_size)
+        key = (str(path), st.st_mtime_ns, st.st_size, get_lang())   # the too-large note has text
         if key not in self._states:
             self._states.put(key, fold_events(path))
         return self._states[key]
@@ -249,7 +297,7 @@ class RunStore:
         # mtime and size: two appends inside one timestamp tick still change the key.
         versions = tuple(_version(p) for p in paths)
         recent = now - max(v[0] for v in versions) < _RECENT_S
-        key = (run.run_id, *versions, int(now // _BUCKET_S) if recent else 0)
+        key = (run.run_id, get_lang(), *versions, int(now // _BUCKET_S) if recent else 0)
         if key not in self._summaries:
             test = held_out_metric(run, parse_eval_csv)
             self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
@@ -264,12 +312,12 @@ class RunStore:
         if not note and s.state == "failed":
             note, level = v.headline, "serious"
         if run.dup_tag and not note:
-            note, level = DUPLICATE_NOTE, "info"
+            note, level = duplicate_note(), "info"
         return schemas.RunRow(
             id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
-            state_label=STATE_LABELS.get(s.state, STATE_LABELS["unknown"]),
+            state_label=state_label(s.state),
             tone=v.tone, verdict=v.headline, note=note, note_level=level,
             metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
@@ -295,7 +343,8 @@ class RunStore:
             verdict=schemas.VerdictOut(
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
                 problem_levels=list(v.levels),
-                best_epoch=v.best_epoch, best_metric=_num(v.best_metric)),
+                best_epoch=v.best_epoch, best_metric=_num(v.best_metric),
+                loss_rise_from=v.loss_rise_from),
             metric_name=s.metric_name, metric_long_name=_long_name(s.metric_name, run),
             command=command_of(run),
             settings=[schemas.Setting(name=n, value=val)
