@@ -231,6 +231,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training log (tail)
+         * @description The last ``lines`` lines of the run's training log with the total line count (so the page
+         *     can say it is showing the tail) and the lines that report an anomaly. A log over
+         *     ``PARAVIT_WEB_MAX_BYTES`` is not read.
+         */
+        get: operations["get_log_api_runs__run_id__log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training tab: learning rate, pace and system load
+         * @description What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch
+         *     table has it), seconds and samples per second per epoch and per batch, and the GPU and host
+         *     samples of the ``system`` events. Each part says whether it is available and, if not, the
+         *     option that produces it.
+         */
+        get: operations["get_training_api_runs__run_id__training_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -709,6 +754,29 @@ export interface components {
             run_id: string;
         };
         /**
+         * LiveProgress
+         * @description Where a run that is still training is (only for state `running`).
+         */
+        LiveProgress: {
+            /**
+             * Batch
+             * @description Latest batch event of that epoch, if the batch monitor is on.
+             */
+            batch?: number | null;
+            /**
+             * Epoch
+             * @description Epoch in progress (latest `epoch_start`).
+             */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Planned epochs.
+             */
+            epochs?: number | null;
+            /** N Batches */
+            n_batches?: number | null;
+        };
+        /**
          * LlrdStudy
          * @description Step size per block against the layer-wise LR decay schedule.
          */
@@ -776,6 +844,63 @@ export interface components {
              */
             values: (number | null)[];
         };
+        /**
+         * PaceBatches
+         * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
+         */
+        PaceBatches: {
+            /** Data Time S */
+            data_time_s: (number | null)[];
+            /**
+             * N Events
+             * @description Batch events kept by the server (the most recent ones).
+             */
+            n_events: number;
+            /**
+             * Progress
+             * @description Fractional epoch: (epoch - 1) + batch / n_batches.
+             */
+            progress: number[];
+            /** Samples Per S */
+            samples_per_s: (number | null)[];
+            /** Step Time S */
+            step_time_s: (number | null)[];
+        };
+        /** PaceDiagnosis */
+        PaceDiagnosis: {
+            /**
+             * Level
+             * @description bad | warn | ok | none (inspector_data.diagnose_data_wait).
+             */
+            level: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * PaceEpochs
+         * @description Per finished epoch; every list has one entry per epoch of `epochs`.
+         */
+        PaceEpochs: {
+            /** Data Wait Frac */
+            data_wait_frac: (number | null)[];
+            /** Epochs */
+            epochs: number[];
+            /** Samples Per S */
+            samples_per_s: (number | null)[];
+            /** Time S */
+            time_s: (number | null)[];
+        };
+        /** PaceKpis */
+        PaceKpis: {
+            /** Data Wait Frac */
+            data_wait_frac?: number | null;
+            /** Mean Samples Per S */
+            mean_samples_per_s?: number | null;
+            /** Median Step Ms */
+            median_step_ms?: number | null;
+            /** P95 Step Ms */
+            p95_step_ms?: number | null;
+        };
         /** Reading */
         Reading: {
             /** Code */
@@ -828,6 +953,8 @@ export interface components {
              * @description The run has layer or activation events (see /layers).
              */
             has_layers: boolean;
+            /** @description Current epoch and batch while the run is `running`; else null. */
+            live?: components["schemas"]["LiveProgress"] | null;
             /** Metric Long Name */
             metric_long_name: string;
             /** Metric Name */
@@ -865,6 +992,64 @@ export interface components {
             metrics: components["schemas"]["LayerHeatmap"][];
             /** Run Id */
             run_id: string;
+        };
+        /**
+         * RunLog
+         * @description The tail of a run's training log.
+         */
+        RunLog: {
+            /**
+             * Anomalies
+             * @description Up to 5 lines that report an anomaly (exploding or vanishing gradients, dead units, OOM) over the whole log.
+             * @default []
+             */
+            anomalies: string[];
+            /** Available */
+            available: boolean;
+            /**
+             * First Line
+             * @description 1-based number of the first returned line.
+             * @default 1
+             */
+            first_line: number;
+            /**
+             * Lines
+             * @description The last `lines` lines at most, in order.
+             * @default []
+             */
+            lines: string[];
+            /**
+             * N Anomalies
+             * @default 0
+             */
+            n_anomalies: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Note
+             * @description Why the log is not served (missing, too large).
+             * @default
+             */
+            note: string;
+            /**
+             * Size Bytes
+             * @default 0
+             */
+            size_bytes: number;
+            /**
+             * Total Lines
+             * @default 0
+             */
+            total_lines: number;
+            /**
+             * Truncated
+             * @description `total_lines` is more than were returned.
+             * @default false
+             */
+            truncated: boolean;
         };
         /**
          * RunRow
@@ -959,6 +1144,161 @@ export interface components {
             name: string;
             /** Value */
             value: string;
+        };
+        /**
+         * SystemGpu
+         * @description Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample).
+         */
+        SystemGpu: {
+            /** Index */
+            index: number;
+            /** Mem Total Mb */
+            mem_total_mb?: number | null;
+            /** Mem Used Mb */
+            mem_used_mb: (number | null)[];
+            /** Name */
+            name: string;
+            /** Power W */
+            power_w: (number | null)[];
+            /** T S */
+            t_s: number[];
+            /** Temp C */
+            temp_c: (number | null)[];
+            /** Util Pct */
+            util_pct: (number | null)[];
+        };
+        /** SystemGpuSummary */
+        SystemGpuSummary: {
+            /**
+             * Energy Wh
+             * @description Trapezoidal integral of the sampled power: an estimate, not a metered value.
+             */
+            energy_wh?: number | null;
+            /** Index */
+            index: number;
+            /** Mem Mean Mb */
+            mem_mean_mb?: number | null;
+            /** Mem Peak Mb */
+            mem_peak_mb?: number | null;
+            /** Name */
+            name: string;
+            /** Power Mean W */
+            power_mean_w?: number | null;
+            /** Power Peak W */
+            power_peak_w?: number | null;
+            /** Temp Peak C */
+            temp_peak_c?: number | null;
+            /** Util Mean Pct */
+            util_mean_pct?: number | null;
+            /** Util Peak Pct */
+            util_peak_pct?: number | null;
+        };
+        /** SystemHost */
+        SystemHost: {
+            /** Cpu Pct */
+            cpu_pct: (number | null)[];
+            /** Proc Cpu Pct */
+            proc_cpu_pct: (number | null)[];
+            /** Proc Rss Mb */
+            proc_rss_mb: (number | null)[];
+            /** Ram Used Pct */
+            ram_used_pct: (number | null)[];
+            /** T S */
+            t_s: number[];
+        };
+        /**
+         * TrainingCurves
+         * @description What the Curves view needs beyond ``RunDetail`` (losses, metrics and the test value are there).
+         */
+        TrainingCurves: {
+            /**
+             * Available
+             * @description At least one epoch has finished.
+             */
+            available: boolean;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Lr
+             * @description Learning rate per epoch, one value per entry of `epochs`; null when the epoch table has no such column.
+             */
+            lr?: (number | null)[] | null;
+            /**
+             * Needs
+             * @description Sentence shown when `available` is false.
+             */
+            needs: string;
+        };
+        /** TrainingPace */
+        TrainingPace: {
+            /** Available */
+            available: boolean;
+            /**
+             * Batch Hint
+             * @description What produces the per-batch chart when it is missing.
+             * @default
+             */
+            batch_hint: string;
+            batches?: components["schemas"]["PaceBatches"] | null;
+            diagnosis?: components["schemas"]["PaceDiagnosis"] | null;
+            epochs?: components["schemas"]["PaceEpochs"] | null;
+            /** @default {} */
+            kpis: components["schemas"]["PaceKpis"];
+            /** Needs */
+            needs: string;
+        };
+        /** TrainingSystem */
+        TrainingSystem: {
+            /** Available */
+            available: boolean;
+            /**
+             * Gpus
+             * @default []
+             */
+            gpus: components["schemas"]["SystemGpu"][];
+            host?: components["schemas"]["SystemHost"] | null;
+            /**
+             * Mean Total Power W
+             * @description Mean of the power summed over GPUs.
+             */
+            mean_total_power_w?: number | null;
+            /**
+             * N Samples
+             * @description ``system`` events kept by the server.
+             * @default 0
+             */
+            n_samples: number;
+            /** Needs */
+            needs: string;
+            /**
+             * Summary
+             * @default []
+             */
+            summary: components["schemas"]["SystemGpuSummary"][];
+            /**
+             * Thinned
+             * @description The series were thinned to at most `max_points` samples each (the summary uses all of them).
+             * @default false
+             */
+            thinned: boolean;
+            /** Total Energy Wh */
+            total_energy_wh?: number | null;
+        };
+        /** TrainingView */
+        TrainingView: {
+            curves: components["schemas"]["TrainingCurves"];
+            /**
+             * Live
+             * @description The run is still training: the data grow.
+             */
+            live: boolean;
+            pace: components["schemas"]["TrainingPace"];
+            /** Run Id */
+            run_id: string;
+            system: components["schemas"]["TrainingSystem"];
         };
         /** ValidationError */
         ValidationError: {
@@ -1338,6 +1678,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunLayers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_log_api_runs__run_id__log_get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_training_api_runs__run_id__training_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingView"];
                 };
             };
             /** @description Validation Error */
