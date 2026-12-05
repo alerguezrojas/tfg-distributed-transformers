@@ -6,6 +6,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Investigación de visualización del modelo por dentro**
+  ([`docs/research/visualizacion_modelo.md`](docs/research/visualizacion_modelo.md)): referencias
+  (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con
+  scroll, librerías de animación y gráficos con peso medido y prueba de la CSP actual, y cinco
+  ideas ordenadas para *Inside the model* con los datos reales que usan.
 - **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
   cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
   columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un
