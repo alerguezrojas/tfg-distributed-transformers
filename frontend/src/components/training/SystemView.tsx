@@ -32,7 +32,7 @@ export function systemKpis(s: TrainingSystem): Kpi[] {
     out.push({ label: "Peak GPU memory", value: `${n0(Math.max(...peaks))} MB`, note: total != null ? `of ${n0(total)} MB` : undefined });
   }
   if (s.mean_total_power_w != null) out.push({ label: s.gpus.length > 1 ? "Mean power, all GPUs" : "Mean power", value: `${n0(s.mean_total_power_w)} W` });
-  if (s.total_energy_wh != null) out.push({ label: "Energy", value: fmtEnergyWh(s.total_energy_wh), note: "estimated from sampled power" });
+  if (s.total_energy_wh != null) out.push({ label: "Whole-run energy", value: fmtEnergyWh(s.total_energy_wh), note: "from sampled power, setup included" });
   return out;
 }
 
@@ -84,8 +84,9 @@ export function SystemView({ system }: { system: TrainingSystem }) {
       )}
       <HowToRead>
         A GPU that sits well under full utilisation while the DataLoader waits is starved of data; memory close to its
-        total leaves no room for a bigger batch. Energy is the integral of the sampled power, bounded by the sampling
-        interval, and is not a metered value.
+        total leaves no room for a bigger batch. Whole-run energy is the integral of the sampled power from start to end,
+        so it includes setup, inspection and checkpoints. It is higher than the GPU energy on the Overview, which the
+        trainer meters only while the epochs train and evaluate.
       </HowToRead>
     </div>
   );

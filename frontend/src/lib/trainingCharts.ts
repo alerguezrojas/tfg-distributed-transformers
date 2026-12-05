@@ -37,16 +37,16 @@ export function lossCurves(d: RunDetail, t: ChartTheme): EChartsCoreOption {
 }
 
 /** Every validation metric of the epoch table. The main one is the accent, solid and ringed at its
- * best epoch; the others take the next colours (dotted from the fourth on), and the test value of
+ * best epoch; the others take the next colours (dotted once the palette runs out), and the test value of
  * the main metric is a horizontal line when the run was evaluated. */
 export function metricCurves(d: RunDetail, t: ChartTheme): EChartsCoreOption {
   const series = metricSeries(d);
   const others = t.series.slice(1);
   let n = 0;
   const lines: Line[] = series.map((s) => {
-    if (s.main) return { name: `Validation ${s.label}`, color: t.accent, data: s.values };
+    if (s.main) return { name: s.label, color: t.accent, data: s.values };
     const color = others[n % others.length] ?? t.ink2;
-    const line = { name: `Validation ${s.label}`, color, data: s.values, dotted: n >= others.length };
+    const line = { name: s.label, color, data: s.values, dotted: n >= others.length };
     n += 1;
     return line;
   });

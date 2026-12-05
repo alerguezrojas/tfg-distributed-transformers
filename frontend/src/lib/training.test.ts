@@ -67,21 +67,21 @@ describe("curves", () => {
     const opt = metricCurves(tested, LIGHT) as {
       series: { name: string; markLine: { data: { xAxis?: number; yAxis?: number }[] }; markPoint?: unknown }[];
     };
-    expect(opt.series.map((s) => s.name)).toEqual(["Validation AUC", "Validation Accuracy"]);
+    expect(opt.series.map((s) => s.name)).toEqual(["AUC", "Accuracy"]);
     expect(opt.series[0]?.markLine.data).toMatchObject([{ xAxis: 3 }, { yAxis: 0.9 }]);
     expect(opt.series[0]?.markPoint).toBeDefined();
     expect(metricCurves(d, LIGHT)).toMatchObject({ series: [{ markLine: { data: [{ xAxis: 3 }] } }, {}] });
   });
 
   it("dots the series beyond the colours of the system and keeps the main one the accent", () => {
-    const many = Array.from({ length: 6 }, (_, i) => ({ key: `val_m${i}`, label: `M${i}`, higher_is_better: true, values: [0.1, 0.2, 0.3] }));
+    const many = Array.from({ length: 8 }, (_, i) => ({ key: `val_m${i}`, label: `M${i}`, higher_is_better: true, values: [0.1, 0.2, 0.3] }));
     const opt = metricCurves({ ...d, val_metrics: many, metric_name: "M2" }, LIGHT) as {
       series: { name: string; lineStyle: { color: string; type: unknown } }[];
     };
-    expect(opt.series[0]?.name).toBe("Validation M2");
+    expect(opt.series[0]?.name).toBe("M2");
     expect(opt.series[0]?.lineStyle.color).toBe(LIGHT.accent);
     const types = opt.series.slice(1).map((s) => s.lineStyle.type);
-    expect(types.filter((t) => t === "solid")).toHaveLength(3);
+    expect(types.filter((t) => t === "solid")).toHaveLength(5);
     expect(types.filter((t) => Array.isArray(t))).toHaveLength(2);
   });
 

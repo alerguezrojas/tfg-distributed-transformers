@@ -85,7 +85,7 @@ describe("tokens of index.css and palettes of charts.ts", () => {
     expect(t.ruleStrong).toBe(tokens["rule-strong"]);
     expect(t.surface).toBe(tokens["surface"]);
     expect(t.surface2).toBe(tokens["surface-2"]);
-    expect(t.series).toEqual([1, 2, 3, 4].map((i) => tokens[`series-${i}`]));
+    expect(t.series).toEqual([1, 2, 3, 4, 5, 6].map((i) => tokens[`series-${i}`]));
   };
 
   it("light palette equals the :root tokens", () => check(block(":root {"), LIGHT));

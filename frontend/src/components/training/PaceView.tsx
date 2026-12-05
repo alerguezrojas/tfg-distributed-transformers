@@ -17,7 +17,7 @@ export function paceKpis(p: TrainingPace): Kpi[] {
   const out: Kpi[] = [];
   const times = (p.epochs?.time_s ?? []).filter((v): v is number => v != null);
   if (times.length) {
-    out.push({ label: "Mean epoch time", value: `${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(1)} s`, note: `${times.length} epochs` });
+    out.push({ label: "Mean epoch time", value: `${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(1)} s`, note: `train and validation, ${times.length} epochs` });
   }
   if (k.mean_samples_per_s != null) out.push({ label: "Mean throughput", value: k.mean_samples_per_s.toLocaleString("en-GB", { maximumFractionDigits: k.mean_samples_per_s < 100 ? 1 : 0 }), note: "samples per second" });
   if (k.data_wait_frac != null) out.push({ label: "DataLoader wait", value: fmtShare(k.data_wait_frac), note: "of the training time" });

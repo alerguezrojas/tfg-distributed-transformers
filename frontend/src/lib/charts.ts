@@ -38,7 +38,7 @@ export const LIGHT: ChartTheme = {
   accent: "#4c3fb0",
   valLoss: "#d2557f",
   train: "#8e90a0",
-  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f"],
+  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f", "#0e7490", "#a16207"],
   heat: ["#f1effb", "#d9d4f5", "#b9b0f2", "#8e80e0", "#6a5bcb", "#4c3fb0", "#2c2470"],
   diverging: ["#2c2470", "#4c3fb0", "#b9b0f2", "#efeef2", "#f2b79a", "#d9692f", "#a33a0b"],
 };
@@ -55,7 +55,7 @@ export const DARK: ChartTheme = {
   accent: "#a99df2",
   valLoss: "#ea7fa3",
   train: "#8f91a6",
-  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3"],
+  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3", "#56c2d6", "#e0b35a"],
   heat: ["#241f3a", "#352c6e", "#4c3fb0", "#7c6fe0", "#a99df2", "#d4cef9", "#f2efff"],
   diverging: ["#c6bef8", "#7c6fe0", "#3a3270", "#34323c", "#6e3a22", "#d9692f", "#f7b394"],
 };
@@ -458,6 +458,10 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
               position: "top" as const,
               distance: 6,
               color: t.ink,
+              // A plate of the surface colour keeps the value legible where another line crosses it.
+              backgroundColor: t.surface,
+              padding: [1, 4],
+              borderRadius: 4,
               fontFamily: SANS,
               fontSize: 14,
               fontWeight: 600,
