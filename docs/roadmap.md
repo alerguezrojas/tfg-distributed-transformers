@@ -10,6 +10,12 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **En curso el 05/12/2026.**
+- **Web v2, fase 6a: página Predictor** (rama `feat/web-predictor`; entradas en `CHANGELOG.md`).
+  Respuesta instantánea para una configuración, cinco vistas (Formulas, Quality, Scaling and cost,
+  Benchmark, Against real runs) y el enlace "Predict this configuration" desde un run. Cifras
+  comprobadas contra `paravit estimate` (ViT-B en 2 x T4 con DDP, ViT-S en V100 con AMP, ViT-S a
+  512 px con el tamaño de PANDA) y contra los runs de `logs/`. Falta *Dataset* (fase 6b), *Errors*,
+  *Launch* y la paleta de órdenes.
 - **Web v2, fase 3a: pestañas Training y Log de la página Run y refresco en directo** (rama
   `feat/web-run-training-log`; entradas en `CHANGELOG.md`). *Training* (curvas completas, ritmo y
   sistema, con tabla y CSV por gráfica), *Log* (ajustes completos y log filtrable) y refresco cada
