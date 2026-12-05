@@ -5,14 +5,18 @@ import re
 import textwrap
 from pathlib import Path
 
-import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.web.compare_perclass import last_epoch_f1, never_detected, perclass_matrix
 from src.web.run_registry import RunInfo
 from src.web.ui import theme
 from src.web.ui.charts import (_show)
 from src.web.ui.helpers import (_load_perclass)
+
+
+def _load_perclass_path(path: Path):
+    return _load_perclass(str(path))
 
 
 def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
@@ -25,23 +29,16 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
         return
     st.caption("F1 per class at the last epoch of each run. Red is a class the model barely detects.")
 
-    def _last_f1(r: RunInfo) -> pd.Series:
-        df = _load_perclass(str(r.perclass_csv_path))
-        df = df[df["epoch"] == df["epoch"].max()]
-        return df.set_index("class_name")["f1"]
-
     def _short(lbl: str) -> str:
         # Drop the date, then wrap onto several lines so the (horizontal) column
         # labels stay readable in full even with many long run names.
         s = re.sub(r"^\d{1,2} [A-Z][a-z]{2} \d{2}:\d{2}(:\d{2})?\s+", "", lbl)
         return "<br>".join(textwrap.wrap(s, 16)) or s
 
-    series = {_short(lbl): _last_f1(r) for lbl, r in with_pc}
-    mat = pd.DataFrame(series)
+    mat = perclass_matrix({_short(lbl): last_epoch_f1(r.perclass_csv_path, _load_perclass_path)
+                           for lbl, r in with_pc})
     if mat.empty:
         return
-    # Worst classes at the bottom (sorted by mean F1) so the ceiling clusters there.
-    mat = mat.loc[mat.mean(axis=1).sort_values(ascending=False).index]
 
     fig = go.Figure(go.Heatmap(
         z=mat.values, x=list(mat.columns), y=list(mat.index),
@@ -59,8 +56,7 @@ def _perclass_heatmap_section(sel: list[tuple[str, RunInfo]]) -> None:
         xaxis={"tickangle": 0, "side": "top", "tickfont": {"size": 10}},
     )
     _show(fig, "compare_perclass_heatmap")
-    zeros = (mat <= 0.01).all(axis=1)
-    if zeros.any():
-        names = ", ".join(mat.index[zeros])
-        st.caption(f"Never detected by any selected run ({int(zeros.sum())}): {names}.")
+    zeros = never_detected(mat)
+    if zeros:
+        st.caption(f"Never detected by any selected run ({len(zeros)}): {', '.join(zeros)}.")
 

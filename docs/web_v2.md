@@ -128,6 +128,22 @@ orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaic
 máquina. Un test comprueba que el orden coincide con el del Dataset. Con otros datasets (o sin los
 datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null`.
 
+### Endpoints de la fase 3 (Compare)
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run y F1 por clase |
+| `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
+
+`runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
+en el registro). Cada id se valida con la expresión regular de los ids y se busca en el registro
+sin formar nunca una ruta. `aggregate` vacío promedia las semillas cuando las hay. La lógica es la
+de la página de Streamlit, sacada a módulos puros: `compare_headline` (frase y *bootstrap*
+emparejado, con `test_preds`), `compare_summary` (tabla), `compare_speedup`, `compare_perclass`,
+`compare_tables` y `seed_agg`. La métrica es la del run más reciente del dataset, o F1 si algún run
+no registró esa (la regla de Streamlit). La selección entera (`dataset`, `runs`, `ref`, `agg`,
+`base`) vive en la URL de la página.
+
 ### Endpoints de la fase 2 (*Inside the model*)
 
 | Ruta | Respuesta |
@@ -231,6 +247,13 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   renderer usados) y pesa ~600 kB por sí mismo; se carga bajo demanda (`EChart.tsx` hace `lazy` de
   `EChartCanvas.tsx`), de modo que la página Runs y el trozo de Run no lo descargan (el trozo de
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
+- **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
+  veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
+  buscable con chips (`RunPicker`), y secciones como las del Overview. Los runs se nombran con
+  `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
+  serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
+  como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
+  cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
 - **Panel o no**: un `Panel` (borde y fondo `surface`) solo contiene gráficas y tablas. Los
   resúmenes, lecturas y descripciones van directos sobre la página, separados por reglas y
   espacio, no en tarjetas anidadas.
@@ -245,7 +268,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
    veredicto, métricas, curvas y mapas de calor por capa.
 2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
    histogramas de pesos y gradientes, alertas.
-3. **Compare**: veredicto de comparación, tabla de valores finales y *bootstrap* emparejado.
+3. **Compare** (hecha): veredicto con *bootstrap* emparejado, tabla de valores finales, métricas, curvas, speedup, energía y F1 por clase, con la selección en la URL.
 4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el
    seguimiento en directo por SSE (la API deja de ser solo de lectura aquí).
 5. **Predictor y Dataset**.

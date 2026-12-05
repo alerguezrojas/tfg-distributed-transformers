@@ -8,15 +8,17 @@ validation value otherwise, and says which.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
 from src.analysis.compare import METRICS, check_aligned, paired_bootstrap
+from src.analysis.io import load_predictions
 from src.analysis.verdict import compare_verdict
 from src.web.run_meta import MetricInfo
-from src.web.run_summary import energy_kwh
+from src.web.run_summary import energy_kwh, held_out_metric
 from src.web.seed_agg import Series, mean_std, run_numbers
 
 #: Below this gap the three decimals shown are the same: the runs tie.
@@ -27,6 +29,7 @@ _PERCENT = 100.0
 _VALIDATION, TEST_BASIS = "validation", "test"
 _TEST = TEST_BASIS
 N_BOOT = 1000
+_MULTICLASS = "multiclass"
 
 
 @dataclass(frozen=True)
@@ -202,3 +205,49 @@ def compare_sentence(entries: Sequence[Entry], metric: str, paired: Paired | Non
     if cost:
         sentences.append(cost)
     return " ".join(sentences)
+
+
+# -- Test predictions of the series (what the bootstrap needs) ---------------------------------
+
+def test_preds_path(run) -> Path | None:
+    """``test_preds_<ts>.npz`` of ``eval --save-predictions`` next to the run's log."""
+    path = Path(run.log_path).parent / f"test_preds_{run.timestamp}.npz"
+    return path if path.is_file() else None
+
+
+def held_out_values(series: Sequence[Series], metric: MetricInfo,
+                    parse: Callable) -> dict[str, float | None]:
+    """``{run id: held-out value of metric}`` of every run of the series. ``parse`` reads a
+    test CSV (``parse_eval_csv``, or a cached version of it)."""
+    return {r.run_id: held_out_metric(r, parse, metric.key) for s in series for r in s.runs}
+
+
+def pred_paths(s: Series) -> tuple[str, ...] | None:
+    """The test predictions of every run of the series, None if any run has none."""
+    paths = [test_preds_path(r) for r in s.runs]
+    return None if any(p is None for p in paths) else tuple(str(p) for p in paths)
+
+
+def paired_paths(series: Sequence[Series], entries: Sequence[Entry]
+                 ) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """Prediction files of the best series and the second one, when both have them and the
+    comparison is on test (``entries`` are one per series, in the same order)."""
+    pair = top_two(entries)
+    if pair is None or basis_of(entries) != TEST_BASIS:
+        return None
+    paths = [pred_paths(series[next(i for i, x in enumerate(entries) if x is e)]) for e in pair]
+    return None if paths[0] is None or paths[1] is None else (paths[0], paths[1])
+
+
+def load_paired(paths_a: tuple[str, ...], paths_b: tuple[str, ...]) -> Paired | None:
+    """Paired bootstrap of A minus B from their ``test_preds`` files; None if unreadable, not a
+    multiclass task or not paired."""
+    try:
+        a = [load_predictions(p) for p in paths_a]
+        b = [load_predictions(p) for p in paths_b]
+    except (OSError, ValueError, KeyError):
+        return None
+    if any(p.task != _MULTICLASS for p in (*a, *b)):
+        return None
+    return paired_difference([p.probs for p in a], [p.probs for p in b],
+                             [p.targets for p in a], [p.targets for p in b], a[0].ordinal)

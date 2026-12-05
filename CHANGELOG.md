@@ -6,6 +6,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
+  cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
+  columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un
+  run de referencia, curvas superpuestas (banda de una desviación para las semillas agregadas),
+  speedup y eficiencia (con la predicción del benchmark y el escalado), energía y F1 por clase. La
+  selección entera viaja en la URL (`/compare?runs=a,b&dataset=…&ref=…&agg=0&base=…`); Runs gana
+  casillas y un botón "Compare", y "Compare" entra en la barra superior. Cada gráfica trae su tabla
+  y un botón para bajar sus datos en CSV. API nueva: `GET /api/compare` y `GET /api/compare/speedup`
+  (`src/api/compare.py`; los ids se validan contra el registro). La lógica se comparte con
+  Streamlit: sale de la pestaña a módulos puros `src/web/compare_summary.py`,
+  `compare_speedup.py` y `compare_perclass.py` (y los helpers del *bootstrap* a
+  `compare_headline.py`), sin cambiar lo que muestra Streamlit.
 - **API de la web v2 para la página Run rediseñada** ([`docs/web_v2.md`](docs/web_v2.md)):
   `RunDetail.val_metrics` (todas las métricas `val_*` por época, la principal primero),
   `GET /api/runs/{id}/classes` (matriz de confusión, recall por clase, exactitud y `within_one`

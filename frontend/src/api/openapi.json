@@ -634,6 +634,593 @@
         "title": "ClassReport",
         "type": "object"
       },
+      "CompareColumn": {
+        "properties": {
+          "best": {
+            "description": "Rows holding the best value of the column.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Best",
+            "type": "array"
+          },
+          "empty": {
+            "description": "A result column nobody has a value for: never shown.",
+            "title": "Empty",
+            "type": "boolean"
+          },
+          "identical": {
+            "description": "Every series has the same value: hidden by 'Hide identical columns'.",
+            "title": "Identical",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "result": {
+            "description": "A result column (it stays visible when its values are equal).",
+            "title": "Result",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "result",
+          "identical",
+          "empty",
+          "best"
+        ],
+        "title": "CompareColumn",
+        "type": "object"
+      },
+      "CompareCurve": {
+        "properties": {
+          "epochs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "mean": {
+            "description": "The value, or the mean over the seeds of the group.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mean",
+            "type": "array"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Runs that reached each epoch; null for a single run.",
+            "title": "N"
+          },
+          "series": {
+            "description": "Index into `series`.",
+            "title": "Series",
+            "type": "integer"
+          },
+          "std": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Standard deviation over the seeds; null for a single run.",
+            "title": "Std"
+          }
+        },
+        "required": [
+          "series",
+          "epochs",
+          "mean"
+        ],
+        "title": "CompareCurve",
+        "type": "object"
+      },
+      "CompareCurveSet": {
+        "properties": {
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/CompareCurve"
+            },
+            "title": "Curves",
+            "type": "array"
+          },
+          "higher_is_better": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Higher Is Better"
+          },
+          "key": {
+            "description": "Column of the epoch table, e.g. 'val_loss'.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "curves"
+        ],
+        "title": "CompareCurveSet",
+        "type": "object"
+      },
+      "CompareEnergy": {
+        "properties": {
+          "eval_wh": {
+            "title": "Eval Wh",
+            "type": "number"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "train_wh": {
+            "title": "Train Wh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "run_id",
+          "train_wh",
+          "eval_wh"
+        ],
+        "title": "CompareEnergy",
+        "type": "object"
+      },
+      "CompareHeadline": {
+        "properties": {
+          "basis": {
+            "description": "test | validation: what the ranking is on.",
+            "title": "Basis",
+            "type": "string"
+          },
+          "paired": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparePaired"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "description": "The same sentence with '{s0}', '{s1}'... where series 0, 1... are named, so the page can name them its own way.",
+            "title": "Template",
+            "type": "string"
+          },
+          "text": {
+            "description": "The sentence, with each series named by what tells it apart.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "template",
+          "basis"
+        ],
+        "title": "CompareHeadline",
+        "type": "object"
+      },
+      "CompareMetricRow": {
+        "properties": {
+          "best": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Series with the highest value.",
+            "title": "Best"
+          },
+          "name": {
+            "description": "Validation metric, e.g. 'QWK'.",
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "description": "One per series, at each run's best epoch of the main metric.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values",
+          "best"
+        ],
+        "title": "CompareMetricRow",
+        "type": "object"
+      },
+      "ComparePaired": {
+        "description": "Paired bootstrap of the best series minus the second on the held-out test set.",
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "number"
+          },
+          "hi": {
+            "title": "Hi",
+            "type": "number"
+          },
+          "lo": {
+            "title": "Lo",
+            "type": "number"
+          },
+          "metric": {
+            "description": "e.g. 'test QWK'.",
+            "title": "Metric",
+            "type": "string"
+          }
+        },
+        "required": [
+          "diff",
+          "lo",
+          "hi",
+          "metric"
+        ],
+        "title": "ComparePaired",
+        "type": "object"
+      },
+      "ComparePerClass": {
+        "properties": {
+          "classes": {
+            "description": "Best detected first.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "f1": {
+            "description": "Row per class, column per run (last epoch).",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "F1",
+            "type": "array"
+          },
+          "never_detected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Never Detected",
+            "type": "array"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "classes",
+          "run_ids",
+          "f1",
+          "never_detected"
+        ],
+        "title": "ComparePerClass",
+        "type": "object"
+      },
+      "CompareRun": {
+        "description": "A run of the selection, with what the page needs to name it.",
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "description": "Backbone id, '' for the oldest runs.",
+            "title": "Model",
+            "type": "string"
+          },
+          "parts": {
+            "description": "What follows the model in the run's short name: strategy (if not single), precision (if not fp32), 'deep', then tags such as 'seed 43' or '512 px'.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "started": {
+            "description": "Short start date, e.g. '29 Nov 07:47'.",
+            "title": "Started",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "started",
+          "model",
+          "parts",
+          "dataset",
+          "env",
+          "mode",
+          "precision",
+          "state",
+          "state_label"
+        ],
+        "title": "CompareRun",
+        "type": "object"
+      },
+      "CompareSeries": {
+        "description": "What the page draws as one entry: a run, or the runs of one configuration that differ only\nin the seed (mean and standard deviation over them).",
+        "properties": {
+          "label": {
+            "description": "The label the Streamlit page draws (date and short name).",
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "parts": {
+            "description": "Like `CompareRun.parts`; a seed group has no seed tag.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "run_ids": {
+            "description": "Runs of the series, in the order of the selection.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "seeds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seeds",
+            "type": "array"
+          },
+          "started": {
+            "description": "Start date of a single run; empty for a seed group.",
+            "title": "Started",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_ids",
+          "n",
+          "seeds",
+          "parts",
+          "model",
+          "started",
+          "label"
+        ],
+        "title": "CompareSeries",
+        "type": "object"
+      },
+      "CompareTable": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CompareColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "description": "One row per series, one text cell per column.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "title": "CompareTable",
+        "type": "object"
+      },
+      "CompareView": {
+        "description": "Everything the Compare page shows for one selection of runs of one dataset.",
+        "properties": {
+          "aggregated": {
+            "title": "Aggregated",
+            "type": "boolean"
+          },
+          "can_aggregate": {
+            "description": "Some runs differ only in the seed.",
+            "title": "Can Aggregate",
+            "type": "boolean"
+          },
+          "curve_sets": {
+            "items": {
+              "$ref": "#/components/schemas/CompareCurveSet"
+            },
+            "title": "Curve Sets",
+            "type": "array"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "energy": {
+            "items": {
+              "$ref": "#/components/schemas/CompareEnergy"
+            },
+            "title": "Energy",
+            "type": "array"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompareHeadline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metric_name": {
+            "description": "The dataset's main metric, e.g. 'QWK'.",
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CompareMetricRow"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "perclass": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparePerClass"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/CompareRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "table": {
+            "$ref": "#/components/schemas/CompareTable"
+          },
+          "test_metric_name": {
+            "title": "Test Metric Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "metric_name",
+          "test_metric_name",
+          "can_aggregate",
+          "aggregated",
+          "runs",
+          "series",
+          "table",
+          "metrics",
+          "curve_sets",
+          "energy"
+        ],
+        "title": "CompareView",
+        "type": "object"
+      },
       "EpochCurvePoint": {
         "properties": {
           "epoch": {
@@ -1606,6 +2193,62 @@
         "title": "SamplePoint",
         "type": "object"
       },
+      "ScalingPoint": {
+        "properties": {
+          "epoch_min": {
+            "title": "Epoch Min",
+            "type": "number"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "workers": {
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "workers",
+          "epoch_min"
+        ],
+        "title": "ScalingPoint",
+        "type": "object"
+      },
+      "ScalingView": {
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ScalingPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "theoretical_min": {
+            "description": "Perfect scaling from the baseline, minutes per epoch.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Theoretical Min",
+            "type": "array"
+          },
+          "workers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Workers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workers",
+          "theoretical_min",
+          "points"
+        ],
+        "title": "ScalingView",
+        "type": "object"
+      },
       "Setting": {
         "properties": {
           "name": {
@@ -1622,6 +2265,189 @@
           "value"
         ],
         "title": "Setting",
+        "type": "object"
+      },
+      "SpeedupNote": {
+        "properties": {
+          "level": {
+            "description": "info | warn",
+            "title": "Level",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "text"
+        ],
+        "title": "SpeedupNote",
+        "type": "object"
+      },
+      "SpeedupPrediction": {
+        "properties": {
+          "error_pct": {
+            "title": "Error Pct",
+            "type": "number"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "number"
+          },
+          "predicted": {
+            "title": "Predicted",
+            "type": "number"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "within": {
+            "description": "Within 15 % of the prediction.",
+            "title": "Within",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "predicted",
+          "measured",
+          "error_pct",
+          "within"
+        ],
+        "title": "SpeedupPrediction",
+        "type": "object"
+      },
+      "SpeedupRow": {
+        "properties": {
+          "baseline": {
+            "title": "Baseline",
+            "type": "boolean"
+          },
+          "mean_epoch_s": {
+            "title": "Mean Epoch S",
+            "type": "number"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "speedup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Baseline epoch time over this run's.",
+            "title": "Speedup"
+          }
+        },
+        "required": [
+          "run_id",
+          "mean_epoch_s",
+          "speedup",
+          "baseline",
+          "notes"
+        ],
+        "title": "SpeedupRow",
+        "type": "object"
+      },
+      "SpeedupView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "baseline_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Id"
+          },
+          "candidates": {
+            "default": [],
+            "description": "Runs that can be the baseline (they have epoch timing).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "excluded": {
+            "default": 0,
+            "description": "Selected runs without epoch timing.",
+            "title": "Excluded",
+            "type": "integer"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpeedupNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "prediction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeedupPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SpeedupRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "scaling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScalingView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "SpeedupView",
         "type": "object"
       },
       "ValidationError": {
@@ -1729,6 +2555,124 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/compare": {
+      "get": {
+        "description": "Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1\nper class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``\naverages the runs that differ only in the seed (default: when there are some).",
+        "operationId": "get_compare_api_compare_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "runs",
+            "required": true,
+            "schema": {
+              "title": "Runs",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "aggregate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Aggregate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare runs of one dataset",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/compare/speedup": {
+      "get": {
+        "description": "Epoch time of the baseline over each run's, with notes, the benchmark's prediction and the\nscaling against perfect data parallelism. ``baseline`` is a run id (default: a single-GPU\nfp32 run).",
+        "operationId": "get_compare_speedup_api_compare_speedup_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "runs",
+            "required": true,
+            "schema": {
+              "title": "Runs",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "baseline",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Baseline"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeedupView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Speedup of the compared runs against a baseline",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs": {
       "get": {
         "description": "Every run found under ``logs/``, newest first, with a one-sentence verdict.",

@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import cases, inside, schemas
+from src.api import cases, compare, inside, schemas
 from src.api.service import RunStore
 
 HOST = "127.0.0.1"
@@ -190,6 +190,39 @@ def get_case_image(run_id: str, k: int, layer: str = "tissue",
     except cases.NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return Response(content=data, media_type="image/jpeg")
+
+
+def _selection(store: RunStore, runs: str) -> list:
+    """The runs of ``?runs=`` (see :func:`compare.resolve_runs`) or the HTTP error they deserve."""
+    try:
+        return compare.resolve_runs(store, runs)
+    except compare.UnknownRun as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except compare.BadSelection as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/compare", response_model=schemas.CompareView, summary="Compare runs of one dataset")
+def get_compare(runs: str, aggregate: bool | None = None,
+                store: RunStore = Depends(get_store)) -> schemas.CompareView:
+    """Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1
+    per class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``
+    averages the runs that differ only in the seed (default: when there are some)."""
+    return compare.compare_view(store, _selection(store, runs), aggregate)
+
+
+@router.get("/compare/speedup", response_model=schemas.SpeedupView,
+            summary="Speedup of the compared runs against a baseline")
+def get_compare_speedup(runs: str, baseline: str | None = None,
+                        store: RunStore = Depends(get_store)) -> schemas.SpeedupView:
+    """Epoch time of the baseline over each run's, with notes, the benchmark's prediction and the
+    scaling against perfect data parallelism. ``baseline`` is a run id (default: a single-GPU
+    fp32 run)."""
+    selected = _selection(store, runs)
+    try:
+        return compare.speedup_view(store, selected, baseline)
+    except compare.BadSelection as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def inline_script_hashes(dist: Path) -> list[str]:

@@ -3,8 +3,17 @@ export interface TableData {
   rows: string[][];
 }
 
-/** The values of a chart as a table (the accessible twin of the drawing). */
-export function ValueTable({ data, caption }: { data: TableData; caption: string }) {
+/** The values of a chart as a table (the accessible twin of the drawing). ``highlight`` marks a
+ * cell (row, column) in bold, e.g. the best value of a row. */
+export function ValueTable({
+  data,
+  caption,
+  highlight,
+}: {
+  data: TableData;
+  caption: string;
+  highlight?: (row: number, col: number) => boolean;
+}) {
   return (
     <div className="max-h-80 overflow-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
@@ -23,12 +32,12 @@ export function ValueTable({ data, caption }: { data: TableData; caption: string
           </tr>
         </thead>
         <tbody>
-          {data.rows.map((r) => (
+          {data.rows.map((r, ri) => (
             <tr key={r[0]} className="hover:bg-surface-2">
               {r.map((c, i) => (
                 <td
                   key={i}
-                  className={`h-8 border-b border-rule-soft px-3 text-ui ${i === 0 ? "text-left" : "text-right"}`}
+                  className={`h-8 border-b border-rule-soft px-3 text-ui ${i === 0 ? "text-left" : "text-right"} ${highlight?.(ri, i) ? "font-semibold text-accent" : ""}`}
                 >
                   {c}
                 </td>

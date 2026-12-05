@@ -6,7 +6,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.web.benchmark_parser import (parse_ddp_scenarios, parse_benchmark_csv)
+from src.web.compare_speedup import (DISTRIBUTED_MODES, HETERO_NOTE, MODEL_PARALLEL_NOTE,
+                                     baseline_rank, predicted_2gpu_speedup, speedup_notes)
 from src.web.run_registry import RunInfo
 from src.web.ui import theme
 from src.web.ui.charts import (COLORS, _base_layout, _show)
@@ -15,25 +16,6 @@ from src.web.tabs.comparison._common import (_has, _prec)
 
 
 _MEAN_EPOCH_COL = "Mean epoch (min)"
-def _predicted_2gpu_speedup(env: str, model: str) -> float | None:
-    """The benchmark's predicted 2-GPU speedup for this env/model, if any."""
-    for p in _get_benchmark_csvs():
-        try:
-            if p.parent.parent.name != env:
-                continue
-            meta, _ = parse_benchmark_csv(p)
-            if meta.get("model_name") != model:
-                continue
-            scen = parse_ddp_scenarios(meta)
-            if not scen.empty and {"n_gpus", "speedup"}.issubset(scen.columns):
-                r2 = scen[scen["n_gpus"] == 2]
-                if not r2.empty:
-                    return float(r2.iloc[0]["speedup"])
-        except Exception:
-            pass
-    return None
-
-
 def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.DataFrame]) -> None:
     """Every selected run against one baseline (the generalized pair analysis)."""
     st.markdown("#### Speedup")
@@ -52,8 +34,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     # Baseline default: a single-GPU fp32 simple-trace run (the natural 1.00x
     # reference); ties broken by recency.
     def _baseline_rank(t):
-        _, r, _ = t
-        return (r.mode == "single", _prec(r) == "fp32", r.trace_mode != "deep", r.sort_key)
+        return baseline_rank(t[1])
 
     timed_labels = [lbl for lbl, _, _ in timed]
     default_lbl = max(timed, key=_baseline_rank)[0]
@@ -68,24 +49,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     rows, bar_lbls, bar_vals, bar_colors = [], [], [], []
     for lbl, r, t in timed:
         sp = base_t / t if t > 0 else float("nan")
-        notes = []
-        if r.model != base_r.model:
-            notes.append("different model, not directly comparable")
-        if _prec(r) != _prec(base_r):
-            notes.append(f"precision {_prec(r)} vs {_prec(base_r)} (Tensor cores about 3 to 4x)")
-        if r.mode == "ddp":
-            # % of ideal only makes sense vs a same-precision baseline —
-            # otherwise the Tensor-core effect pollutes the DDP efficiency.
-            if _prec(r) == _prec(base_r):
-                notes.append(f"{sp / 2 * 100:.0f}% of ideal 2x")
-        elif r.mode == "ddp_hetero":
-            notes.append("synchronous + imbalanced hardware")
-        elif r.mode == "model_parallel":
-            notes.append("naive pipeline, about 1x expected")
-        elif r.mode == "pipeline":
-            notes.append("GPipe micro-batches, between 1x and 2x")
-        if r.trace_mode == "deep" and base_r.trace_mode != "deep":
-            notes.append("deep trace, about 20% overhead")
+        notes = speedup_notes(r, base_r, sp)
         rows.append({
             "Run": lbl, "Strategy": r.mode, "Precision": _prec(r),
             _MEAN_EPOCH_COL: round(t / 60, 2),
@@ -128,12 +92,9 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     # One pedagogical banner per special mode present in the selection.
     others = [(lbl, r, base_t / t) for lbl, r, t in timed if lbl != base_lbl]
     if any(r.mode == "model_parallel" for _, r, _ in others):
-        st.info("Model parallelism is expected to give about 1x: the stages run in sequence and "
-                "one GPU is idle while the other computes. Its purpose is to train models "
-                "that do not fit on one GPU.")
+        st.info(MODEL_PARALLEL_NOTE)
     if any(r.mode == "ddp_hetero" and sp < 1 for _, r, sp in others):
-        st.warning("Heterogeneous DDP is slower than the GPU alone. Synchronous DDP runs at the "
-                   "pace of the slowest worker (here a CPU, about 50x slower).")
+        st.warning(HETERO_NOTE)
 
     # Benchmark validation: predicted vs measured for the first homogeneous
     # DDP run comparable with a single-GPU baseline (data-parallel prediction).
@@ -141,7 +102,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
         for lbl, r, sp in others:
             if r.mode == "ddp" and r.model == base_r.model and r.env == base_r.env \
                     and _prec(r) == _prec(base_r):
-                pred_sp = _predicted_2gpu_speedup(r.env, r.model)
+                pred_sp = predicted_2gpu_speedup(_get_benchmark_csvs(), r.env, r.model)
                 if pred_sp:
                     err = (pred_sp - sp) / sp * 100
                     pp1, pp2, pp3 = st.columns(3)
@@ -156,7 +117,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     # Theoretical (data-parallel) scaling — distributed runs as points at 2
     # workers vs the perfect-scaling line from the baseline.
     dist_timed = [(lbl, r, t) for lbl, r, t in timed
-                  if r.mode in ("ddp", "ddp_hetero", "model_parallel", "pipeline")]
+                  if r.mode in DISTRIBUTED_MODES]
     if base_r.mode == "single" and dist_timed:
         st.markdown("#### Theoretical and measured scaling")
         world_sizes = [1, 2, 4, 8]

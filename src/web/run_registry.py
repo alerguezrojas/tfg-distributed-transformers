@@ -113,19 +113,24 @@ class RunInfo:
         time_str = f"{ts[9:11]}:{ts[11:13]}" + (f":{ts[13:15]}" if self.label_seconds else "")
         return f"{int(day)} {_MONTHS[int(month) - 1]} {time_str}"
 
-    def short_name(self, with_seed: bool = True) -> str:
-        """Presentation name without date, environment or dataset (those are table columns):
-        'swinv2_tiny_window8_256, AMP, seed 42, 1024 px'. Defaults (single, fp32, simple
-        trace) are implicit and the ubiquitous '_patch16_224' model suffix is dropped."""
-        parts = [self.model.replace("_patch16_224", "") if self.model else self.dataset]
+    def name_parts(self, with_seed: bool = True) -> list[str]:
+        """What follows the model in :meth:`short_name`: the strategy (if not single), the
+        precision (if not fp32), 'deep' and the run's tags."""
+        parts = []
         if self.mode != "single":
             parts.append(self.mode)
         if self.precision and self.precision != "fp32":
             parts.append(self.precision.upper())
         if self.trace_mode == "deep":
             parts.append("deep")
-        parts += self._tags(with_seed=with_seed)
-        return ", ".join(parts)
+        return parts + self._tags(with_seed=with_seed)
+
+    def short_name(self, with_seed: bool = True) -> str:
+        """Presentation name without date, environment or dataset (those are table columns):
+        'swinv2_tiny_window8_256, AMP, seed 42, 1024 px'. Defaults (single, fp32, simple
+        trace) are implicit and the ubiquitous '_patch16_224' model suffix is dropped."""
+        head = self.model.replace("_patch16_224", "") if self.model else self.dataset
+        return ", ".join([head, *self.name_parts(with_seed)])
 
     @property
     def label(self) -> str:

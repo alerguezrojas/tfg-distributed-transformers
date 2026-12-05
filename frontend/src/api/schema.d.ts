@@ -4,6 +4,50 @@
  */
 
 export interface paths {
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare runs of one dataset
+         * @description Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1
+         *     per class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``
+         *     averages the runs that differ only in the seed (default: when there are some).
+         */
+        get: operations["get_compare_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compare/speedup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speedup of the compared runs against a baseline
+         * @description Epoch time of the baseline over each run's, with notes, the benchmark's prediction and the
+         *     scaling against perfect data parallelism. ``baseline`` is a run id (default: a single-GPU
+         *     fp32 run).
+         */
+        get: operations["get_compare_speedup_api_compare_speedup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -530,6 +574,263 @@ export interface components {
              */
             within_one?: number | null;
         };
+        /** CompareColumn */
+        CompareColumn: {
+            /**
+             * Best
+             * @description Rows holding the best value of the column.
+             */
+            best: number[];
+            /**
+             * Empty
+             * @description A result column nobody has a value for: never shown.
+             */
+            empty: boolean;
+            /**
+             * Identical
+             * @description Every series has the same value: hidden by 'Hide identical columns'.
+             */
+            identical: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Result
+             * @description A result column (it stays visible when its values are equal).
+             */
+            result: boolean;
+        };
+        /** CompareCurve */
+        CompareCurve: {
+            /** Epochs */
+            epochs: number[];
+            /**
+             * Mean
+             * @description The value, or the mean over the seeds of the group.
+             */
+            mean: (number | null)[];
+            /**
+             * N
+             * @description Runs that reached each epoch; null for a single run.
+             */
+            n?: number[] | null;
+            /**
+             * Series
+             * @description Index into `series`.
+             */
+            series: number;
+            /**
+             * Std
+             * @description Standard deviation over the seeds; null for a single run.
+             */
+            std?: (number | null)[] | null;
+        };
+        /** CompareCurveSet */
+        CompareCurveSet: {
+            /** Curves */
+            curves: components["schemas"]["CompareCurve"][];
+            /** Higher Is Better */
+            higher_is_better?: boolean | null;
+            /**
+             * Key
+             * @description Column of the epoch table, e.g. 'val_loss'.
+             */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** CompareEnergy */
+        CompareEnergy: {
+            /** Eval Wh */
+            eval_wh: number;
+            /** Run Id */
+            run_id: string;
+            /** Train Wh */
+            train_wh: number;
+        };
+        /** CompareHeadline */
+        CompareHeadline: {
+            /**
+             * Basis
+             * @description test | validation: what the ranking is on.
+             */
+            basis: string;
+            paired?: components["schemas"]["ComparePaired"] | null;
+            /**
+             * Template
+             * @description The same sentence with '{s0}', '{s1}'... where series 0, 1... are named, so the page can name them its own way.
+             */
+            template: string;
+            /**
+             * Text
+             * @description The sentence, with each series named by what tells it apart.
+             */
+            text: string;
+        };
+        /** CompareMetricRow */
+        CompareMetricRow: {
+            /**
+             * Best
+             * @description Series with the highest value.
+             */
+            best: number | null;
+            /**
+             * Name
+             * @description Validation metric, e.g. 'QWK'.
+             */
+            name: string;
+            /**
+             * Values
+             * @description One per series, at each run's best epoch of the main metric.
+             */
+            values: (number | null)[];
+        };
+        /**
+         * ComparePaired
+         * @description Paired bootstrap of the best series minus the second on the held-out test set.
+         */
+        ComparePaired: {
+            /** Diff */
+            diff: number;
+            /** Hi */
+            hi: number;
+            /** Lo */
+            lo: number;
+            /**
+             * Metric
+             * @description e.g. 'test QWK'.
+             */
+            metric: string;
+        };
+        /** ComparePerClass */
+        ComparePerClass: {
+            /**
+             * Classes
+             * @description Best detected first.
+             */
+            classes: string[];
+            /**
+             * F1
+             * @description Row per class, column per run (last epoch).
+             */
+            f1: (number | null)[][];
+            /** Never Detected */
+            never_detected: string[];
+            /** Run Ids */
+            run_ids: string[];
+        };
+        /**
+         * CompareRun
+         * @description A run of the selection, with what the page needs to name it.
+         */
+        CompareRun: {
+            /** Dataset */
+            dataset: string;
+            /** Env */
+            env: string;
+            /** Id */
+            id: string;
+            /** Mode */
+            mode: string;
+            /**
+             * Model
+             * @description Backbone id, '' for the oldest runs.
+             */
+            model: string;
+            /**
+             * Parts
+             * @description What follows the model in the run's short name: strategy (if not single), precision (if not fp32), 'deep', then tags such as 'seed 43' or '512 px'.
+             */
+            parts: string[];
+            /** Precision */
+            precision: string;
+            /**
+             * Started
+             * @description Short start date, e.g. '29 Nov 07:47'.
+             */
+            started: string;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+        };
+        /**
+         * CompareSeries
+         * @description What the page draws as one entry: a run, or the runs of one configuration that differ only
+         *     in the seed (mean and standard deviation over them).
+         */
+        CompareSeries: {
+            /**
+             * Label
+             * @description The label the Streamlit page draws (date and short name).
+             */
+            label: string;
+            /** Model */
+            model: string;
+            /** N */
+            n: number;
+            /**
+             * Parts
+             * @description Like `CompareRun.parts`; a seed group has no seed tag.
+             */
+            parts: string[];
+            /**
+             * Run Ids
+             * @description Runs of the series, in the order of the selection.
+             */
+            run_ids: string[];
+            /** Seeds */
+            seeds: number[];
+            /**
+             * Started
+             * @description Start date of a single run; empty for a seed group.
+             */
+            started: string;
+        };
+        /** CompareTable */
+        CompareTable: {
+            /** Columns */
+            columns: components["schemas"]["CompareColumn"][];
+            /**
+             * Rows
+             * @description One row per series, one text cell per column.
+             */
+            rows: string[][];
+        };
+        /**
+         * CompareView
+         * @description Everything the Compare page shows for one selection of runs of one dataset.
+         */
+        CompareView: {
+            /** Aggregated */
+            aggregated: boolean;
+            /**
+             * Can Aggregate
+             * @description Some runs differ only in the seed.
+             */
+            can_aggregate: boolean;
+            /** Curve Sets */
+            curve_sets: components["schemas"]["CompareCurveSet"][];
+            /** Dataset */
+            dataset: string;
+            /** Energy */
+            energy: components["schemas"]["CompareEnergy"][];
+            headline?: components["schemas"]["CompareHeadline"] | null;
+            /**
+             * Metric Name
+             * @description The dataset's main metric, e.g. 'QWK'.
+             */
+            metric_name: string;
+            /** Metrics */
+            metrics: components["schemas"]["CompareMetricRow"][];
+            perclass?: components["schemas"]["ComparePerClass"] | null;
+            /** Runs */
+            runs: components["schemas"]["CompareRun"][];
+            /** Series */
+            series: components["schemas"]["CompareSeries"][];
+            table: components["schemas"]["CompareTable"];
+            /** Test Metric Name */
+            test_metric_name: string;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -953,12 +1254,108 @@ export interface components {
             /** Epoch */
             epoch: number;
         };
+        /** ScalingPoint */
+        ScalingPoint: {
+            /** Epoch Min */
+            epoch_min: number;
+            /** Run Id */
+            run_id: string;
+            /** Workers */
+            workers: number;
+        };
+        /** ScalingView */
+        ScalingView: {
+            /** Points */
+            points: components["schemas"]["ScalingPoint"][];
+            /**
+             * Theoretical Min
+             * @description Perfect scaling from the baseline, minutes per epoch.
+             */
+            theoretical_min: number[];
+            /** Workers */
+            workers: number[];
+        };
         /** Setting */
         Setting: {
             /** Name */
             name: string;
             /** Value */
             value: string;
+        };
+        /** SpeedupNote */
+        SpeedupNote: {
+            /**
+             * Level
+             * @description info | warn
+             */
+            level: string;
+            /** Text */
+            text: string;
+        };
+        /** SpeedupPrediction */
+        SpeedupPrediction: {
+            /** Error Pct */
+            error_pct: number;
+            /** Measured */
+            measured: number;
+            /** Predicted */
+            predicted: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Within
+             * @description Within 15 % of the prediction.
+             */
+            within: boolean;
+        };
+        /** SpeedupRow */
+        SpeedupRow: {
+            /** Baseline */
+            baseline: boolean;
+            /** Mean Epoch S */
+            mean_epoch_s: number;
+            /** Notes */
+            notes: string[];
+            /** Run Id */
+            run_id: string;
+            /**
+             * Speedup
+             * @description Baseline epoch time over this run's.
+             */
+            speedup: number | null;
+        };
+        /** SpeedupView */
+        SpeedupView: {
+            /** Available */
+            available: boolean;
+            /** Baseline Id */
+            baseline_id?: string | null;
+            /**
+             * Candidates
+             * @description Runs that can be the baseline (they have epoch timing).
+             * @default []
+             */
+            candidates: string[];
+            /**
+             * Excluded
+             * @description Selected runs without epoch timing.
+             * @default 0
+             */
+            excluded: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: components["schemas"]["SpeedupNote"][];
+            prediction?: components["schemas"]["SpeedupPrediction"] | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["SpeedupRow"][];
+            scaling?: components["schemas"]["ScalingView"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1003,6 +1400,70 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_compare_api_compare_get: {
+        parameters: {
+            query: {
+                runs: string;
+                aggregate?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_compare_speedup_api_compare_speedup_get: {
+        parameters: {
+            query: {
+                runs: string;
+                baseline?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_runs_get: {
         parameters: {
             query?: never;
