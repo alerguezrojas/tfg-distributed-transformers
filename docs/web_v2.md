@@ -239,20 +239,93 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
   usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
 
-## 6. Plan por fases
+## 6. Paridad con Streamlit y plan por fases
 
-1. **Runs + Run + Layers** (hecha): tabla de runs con orden y filtro; página de run con
-   veredicto, métricas, curvas y mapas de calor por capa.
-2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
-   histogramas de pesos y gradientes, alertas.
-3. **Compare**: veredicto de comparación, tabla de valores finales y *bootstrap* emparejado.
-4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el
-   seguimiento en directo por SSE (la API deja de ser solo de lectura aquí).
-5. **Predictor y Dataset**.
-6. **Retirar Streamlit** cuando haya paridad y el autor lo apruebe.
+> Petición del autor (05/12/2026): mantener la estética H pero con **todo** lo que hacía la web de
+> la entrega (y la de Streamlit de después), más lo nuevo que tenga sentido; "una herramienta
+> potente pero intuitiva". Paridad significa que cada pregunta que responde hoy una página de
+> Streamlit se contesta igual de bien en la nueva; no se borra `src/web/app.py` antes de que el
+> autor lo apruebe.
 
-Paridad con la web actual significa que cada pregunta que responde hoy una página se contesta igual
-de bien en la nueva; no se borra `src/web/app.py` antes.
+### Navegación
+
+Barra superior con cinco destinos, los mismos que Streamlit: **Runs**, **Compare**, **Launch**,
+**Predictor** y **Dataset**. La página de un run tiene su subbarra con cinco pestañas, cada una con
+una pregunta:
+
+| Pestaña | Ruta | Pregunta |
+|---|---|---|
+| Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
+| Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, ritmo, sistema |
+| Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
+| Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (casi hecha) |
+| Log | `/runs/:id/log` | Ajustes completos y log crudo |
+
+Cada pestaña con varias vistas usa **un solo** control segmentado (nunca pestañas dentro de
+pestañas); las vistas sin datos van al final, atenuadas, y al elegirlas dicen en una frase qué
+opción del entrenamiento las produce (como `View.needs` en Streamlit). El estado de la vista
+(pestaña, vista, época, fuente val/test, runs comparados) vive en la URL, para que todo se pueda
+enlazar.
+
+### Inventario
+
+Estado: hecho, pendiente o nuevo (no existía en Streamlit).
+
+| Streamlit | Qué hace | Web v2 | Estado |
+|---|---|---|---|
+| Runs: en curso | Runs activos con progreso y veredicto | Runs, bloque superior | pendiente |
+| Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | pendiente |
+| Runs: tabla y filtros | Todos los runs con veredicto | Runs | hecho |
+| Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | pendiente (nuevo) |
+| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
+| Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | pendiente |
+| Progress: Curves | Todas las métricas por época, LR, línea de test | Training | pendiente |
+| Progress: Pace | Segundos por época, rendimiento por lote | Training | pendiente |
+| Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | pendiente |
+| Errors: Confusion | Matriz (cuentas o normalizada), grupos | Errors | parcial (Overview) |
+| Errors: Per class | Precisión, recall y F1 por clase | Errors | parcial (Overview) |
+| Errors: ROC and PR | Curvas, barrido del umbral, intervalos de confianza | Errors | pendiente |
+| Errors: Calibration | Diagrama de fiabilidad, ECE, pendiente, evolución | Errors | pendiente |
+| Errors: Clinical | Punto de operación (sensibilidad/especificidad) | Errors | pendiente |
+| Errors: Subgroups | Métricas por proveedor u otro grupo | Errors | pendiente |
+| Errors: Misclassified | Peores errores con miniatura, clic en la matriz | Errors | pendiente |
+| Errors: Samples | Explorar muestras y su predicción | Errors | pendiente |
+| Errors: fuente val/test | Monitor de validación o `eval --save-predictions` | Errors | pendiente |
+| Inside: Architecture | Figura coloreada, lectura de una muestra | Inside | hecho |
+| Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
+| Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
+| Inside: Embeddings | Proyección 2D de los embeddings | Inside | pendiente |
+| Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
+| Details: ajustes y log | Tabla de ajustes, log con filtro | Log | pendiente |
+| Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | pendiente |
+| Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | pendiente |
+| Compare: métricas y superposición | Curvas superpuestas, diferencia frente a un run de referencia | Compare | pendiente |
+| Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | pendiente |
+| Compare: por clase | Mapa de calor por clase entre runs | Compare | pendiente |
+| Compare: semillas | Media ± desviación de runs que solo difieren en la semilla | Compare | pendiente |
+| Predictor: Formulas | Respuesta para una configuración y su desglose | Predictor | pendiente |
+| Predictor: Quality | Error del predictor frente a medidas | Predictor | pendiente |
+| Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | pendiente |
+| Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | pendiente |
+| Predictor: Against real runs | Predicción frente a runs reales | Predictor | pendiente |
+| Dataset | Historia del dataset, distribución de clases, ejemplos, modelos de datos | Dataset | pendiente |
+| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
+| — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo |
+| — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo |
+| — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo |
+
+### Fases
+
+Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el *Overview*.
+
+3. **Run completo**: pestañas Training y Log, refresco en directo, luego Errors (con fuente val/test)
+   y lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
+4. **Compare**, con selección desde la tabla de Runs.
+5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
+   propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
+6. **Predictor** y **Dataset**.
+7. **Paleta de órdenes** y bloque superior de Runs.
+8. **Retirar Streamlit** cuando el autor dé el visto bueno.
 
 ## Datos mostrados: reglas que conviene recordar
 
