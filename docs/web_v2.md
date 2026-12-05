@@ -294,6 +294,8 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Inside: Architecture | Figura coloreada, lectura de una muestra | Inside | hecho |
 | Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
 | Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
+| Inside en directo | Mapas por capa, alertas y pila de bloques que crecen mientras el run entrena | Inside, refresco en vivo | pendiente (nuevo) |
+| Launch → Run en directo | Al lanzar, abrir el run y seguirlo (curvas, capas, sistema) sin recargar | Launch y Run | pendiente (nuevo) |
 | Inside: Embeddings | Proyección 2D de los embeddings | Inside | pendiente |
 | Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
 | Details: ajustes y log | Tabla de ajustes, log con filtro | Log | pendiente |
@@ -318,7 +320,8 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 
 Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el *Overview*.
 
-3. **Run completo**: pestañas Training y Log, refresco en directo, luego Errors (con fuente val/test)
+3. **Run completo**: pestañas Training y Log, refresco en directo de todas las pestañas (también
+   capa por capa en *Inside the model* mientras entrena), luego Errors (con fuente val/test)
    y lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
 4. **Compare**, con selección desde la tabla de Runs.
 5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
