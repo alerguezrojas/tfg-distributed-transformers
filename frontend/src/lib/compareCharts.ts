@@ -13,7 +13,7 @@ export const COMPARE_LIGHT = [
   "#2563eb", "#4d7c0f", "#9333ea", "#0369a1", "#854d0e", "#475569",
 ];
 export const COMPARE_DARK = [
-  "#a99df2", "#f0885a", "#5fcb93", "#ea7fa3", "#4fc3d9", "#e0b34f",
+  "#a99df2", "#f0885a", "#5fcb93", "#ea7fa3", "#56c2d6", "#e0b35a",
   "#7aa8ff", "#a3d65a", "#c58cf2", "#5cb8f0", "#ff9f9f", "#a8b3c7",
 ];
 

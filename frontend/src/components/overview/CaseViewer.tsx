@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
 import { api, caseImageUrl, type Case, type CaseSet } from "../../lib/api";
 import {
@@ -29,7 +30,8 @@ const SOFT_ACCENT = "color-mix(in srgb, var(--accent) 40%, var(--surface))";
  * renders nothing while loading, on error, or when the run has no cases (no monitor, or a task
  * the view does not cover). */
 export function CaseViewer({ runId }: { runId: string }) {
-  const q = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId) });
+  const live = useLiveMs(runId);
+  const q = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId), refetchInterval: live });
   const set = q.data;
   if (!set?.available || set.cases.length === 0) return null;
   return <Viewer key={runId} runId={runId} set={set} />;

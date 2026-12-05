@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
@@ -19,9 +20,11 @@ export function HistogramsPanel({ runId }: { runId: string }) {
   const [kind, setKind] = useState<string | undefined>(undefined);
   const [group, setGroup] = useState<string | undefined>(undefined);
   const [epochIdx, setEpochIdx] = useState<number | null>(null);
+  const live = useLiveMs(runId);
   const q = useQuery({
     queryKey: ["histograms", runId, kind, group],
     queryFn: () => api.histograms(runId, kind, group),
+    refetchInterval: live,
     placeholderData: keepPreviousData,
   });
   const set = q.data?.data ?? null;

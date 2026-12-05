@@ -1645,6 +1645,60 @@
         "title": "LayerStudy",
         "type": "object"
       },
+      "LiveProgress": {
+        "description": "Where a run that is still training is (only for state `running`).",
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest batch event of that epoch, if the batch monitor is on.",
+            "title": "Batch"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Epoch in progress (latest `epoch_start`).",
+            "title": "Epoch"
+          },
+          "epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Planned epochs.",
+            "title": "Epochs"
+          },
+          "n_batches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Batches"
+          }
+        },
+        "title": "LiveProgress",
+        "type": "object"
+      },
       "LlrdStudy": {
         "description": "Step size per block against the layer-wise LR decay schedule.",
         "properties": {
@@ -1806,6 +1860,206 @@
         "title": "MetricSeries",
         "type": "object"
       },
+      "PaceBatches": {
+        "description": "Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.",
+        "properties": {
+          "data_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Data Time S",
+            "type": "array"
+          },
+          "n_events": {
+            "description": "Batch events kept by the server (the most recent ones).",
+            "title": "N Events",
+            "type": "integer"
+          },
+          "progress": {
+            "description": "Fractional epoch: (epoch - 1) + batch / n_batches.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Progress",
+            "type": "array"
+          },
+          "samples_per_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Samples Per S",
+            "type": "array"
+          },
+          "step_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Step Time S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n_events",
+          "progress",
+          "samples_per_s",
+          "step_time_s",
+          "data_time_s"
+        ],
+        "title": "PaceBatches",
+        "type": "object"
+      },
+      "PaceDiagnosis": {
+        "properties": {
+          "level": {
+            "description": "bad | warn | ok | none (inspector_data.diagnose_data_wait).",
+            "title": "Level",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "text"
+        ],
+        "title": "PaceDiagnosis",
+        "type": "object"
+      },
+      "PaceEpochs": {
+        "description": "Per finished epoch; every list has one entry per epoch of `epochs`.",
+        "properties": {
+          "data_wait_frac": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Data Wait Frac",
+            "type": "array"
+          },
+          "epochs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "samples_per_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Samples Per S",
+            "type": "array"
+          },
+          "time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Time S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "epochs",
+          "time_s",
+          "samples_per_s",
+          "data_wait_frac"
+        ],
+        "title": "PaceEpochs",
+        "type": "object"
+      },
+      "PaceKpis": {
+        "properties": {
+          "data_wait_frac": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Wait Frac"
+          },
+          "mean_samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Samples Per S"
+          },
+          "median_step_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Step Ms"
+          },
+          "p95_step_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Step Ms"
+          }
+        },
+        "title": "PaceKpis",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "code": {
@@ -1921,6 +2175,17 @@
             "title": "Has Layers",
             "type": "boolean"
           },
+          "live": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Current epoch and batch while the run is `running`; else null."
+          },
           "metric_long_name": {
             "title": "Metric Long Name",
             "type": "string"
@@ -2020,6 +2285,76 @@
           "metrics"
         ],
         "title": "RunLayers",
+        "type": "object"
+      },
+      "RunLog": {
+        "description": "The tail of a run's training log.",
+        "properties": {
+          "anomalies": {
+            "default": [],
+            "description": "Up to 5 lines that report an anomaly (exploding or vanishing gradients, dead units, OOM) over the whole log.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Anomalies",
+            "type": "array"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "first_line": {
+            "default": 1,
+            "description": "1-based number of the first returned line.",
+            "title": "First Line",
+            "type": "integer"
+          },
+          "lines": {
+            "default": [],
+            "description": "The last `lines` lines at most, in order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "n_anomalies": {
+            "default": 0,
+            "title": "N Anomalies",
+            "type": "integer"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Why the log is not served (missing, too large).",
+            "title": "Note",
+            "type": "string"
+          },
+          "size_bytes": {
+            "default": 0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "total_lines": {
+            "default": 0,
+            "title": "Total Lines",
+            "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "description": "`total_lines` is more than were returned.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "RunLog",
         "type": "object"
       },
       "RunRow": {
@@ -2448,6 +2783,506 @@
           "available"
         ],
         "title": "SpeedupView",
+        "type": "object"
+      },
+      "SystemGpu": {
+        "description": "Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample).",
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "mem_total_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Total Mb"
+          },
+          "mem_used_mb": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mem Used Mb",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_w": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Power W",
+            "type": "array"
+          },
+          "t_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "T S",
+            "type": "array"
+          },
+          "temp_c": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temp C",
+            "type": "array"
+          },
+          "util_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Util Pct",
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "t_s",
+          "util_pct",
+          "mem_used_mb",
+          "power_w",
+          "temp_c"
+        ],
+        "title": "SystemGpu",
+        "type": "object"
+      },
+      "SystemGpuSummary": {
+        "properties": {
+          "energy_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Trapezoidal integral of the sampled power: an estimate, not a metered value.",
+            "title": "Energy Wh"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "mem_mean_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Mean Mb"
+          },
+          "mem_peak_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Peak Mb"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_mean_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Mean W"
+          },
+          "power_peak_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Peak W"
+          },
+          "temp_peak_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Peak C"
+          },
+          "util_mean_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Mean Pct"
+          },
+          "util_peak_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Peak Pct"
+          }
+        },
+        "required": [
+          "index",
+          "name"
+        ],
+        "title": "SystemGpuSummary",
+        "type": "object"
+      },
+      "SystemHost": {
+        "properties": {
+          "cpu_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Cpu Pct",
+            "type": "array"
+          },
+          "proc_cpu_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Proc Cpu Pct",
+            "type": "array"
+          },
+          "proc_rss_mb": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Proc Rss Mb",
+            "type": "array"
+          },
+          "ram_used_pct": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Ram Used Pct",
+            "type": "array"
+          },
+          "t_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "T S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "t_s",
+          "cpu_pct",
+          "ram_used_pct",
+          "proc_cpu_pct",
+          "proc_rss_mb"
+        ],
+        "title": "SystemHost",
+        "type": "object"
+      },
+      "TrainingCurves": {
+        "description": "What the Curves view needs beyond ``RunDetail`` (losses, metrics and the test value are there).",
+        "properties": {
+          "available": {
+            "description": "At least one epoch has finished.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "epochs": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "lr": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Learning rate per epoch, one value per entry of `epochs`; null when the epoch table has no such column.",
+            "title": "Lr"
+          },
+          "needs": {
+            "description": "Sentence shown when `available` is false.",
+            "title": "Needs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "needs"
+        ],
+        "title": "TrainingCurves",
+        "type": "object"
+      },
+      "TrainingPace": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "batch_hint": {
+            "default": "",
+            "description": "What produces the per-batch chart when it is missing.",
+            "title": "Batch Hint",
+            "type": "string"
+          },
+          "batches": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceBatches"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnosis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceDiagnosis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "epochs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaceEpochs"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/PaceKpis",
+            "default": {}
+          },
+          "needs": {
+            "title": "Needs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "needs"
+        ],
+        "title": "TrainingPace",
+        "type": "object"
+      },
+      "TrainingSystem": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "gpus": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SystemGpu"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "host": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SystemHost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mean_total_power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of the power summed over GPUs.",
+            "title": "Mean Total Power W"
+          },
+          "n_samples": {
+            "default": 0,
+            "description": "``system`` events kept by the server.",
+            "title": "N Samples",
+            "type": "integer"
+          },
+          "needs": {
+            "title": "Needs",
+            "type": "string"
+          },
+          "summary": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SystemGpuSummary"
+            },
+            "title": "Summary",
+            "type": "array"
+          },
+          "thinned": {
+            "default": false,
+            "description": "The series were thinned to at most `max_points` samples each (the summary uses all of them).",
+            "title": "Thinned",
+            "type": "boolean"
+          },
+          "total_energy_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Energy Wh"
+          }
+        },
+        "required": [
+          "available",
+          "needs"
+        ],
+        "title": "TrainingSystem",
+        "type": "object"
+      },
+      "TrainingView": {
+        "properties": {
+          "curves": {
+            "$ref": "#/components/schemas/TrainingCurves"
+          },
+          "live": {
+            "description": "The run is still training: the data grow.",
+            "title": "Live",
+            "type": "boolean"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/TrainingPace"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "system": {
+            "$ref": "#/components/schemas/TrainingSystem"
+          }
+        },
+        "required": [
+          "run_id",
+          "live",
+          "curves",
+          "pace",
+          "system"
+        ],
+        "title": "TrainingView",
         "type": "object"
       },
       "ValidationError": {
@@ -3303,6 +4138,104 @@
           }
         },
         "summary": "Layer heatmaps",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/log": {
+      "get": {
+        "description": "The last ``lines`` lines of the run's training log with the total line count (so the page\ncan say it is showing the tail) and the lines that report an anomaly. A log over\n``PARAVIT_WEB_MAX_BYTES`` is not read.",
+        "operationId": "get_log_api_runs__run_id__log_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "default": 5000,
+              "maximum": 20000,
+              "minimum": 1,
+              "title": "Lines",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunLog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Training log (tail)",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/training": {
+      "get": {
+        "description": "What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch\ntable has it), seconds and samples per second per epoch and per batch, and the GPU and host\nsamples of the ``system`` events. Each part says whether it is available and, if not, the\noption that produces it.",
+        "operationId": "get_training_api_runs__run_id__training_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Training tab: learning rate, pace and system load",
         "tags": [
           "runs"
         ]

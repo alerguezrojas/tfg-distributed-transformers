@@ -18,6 +18,23 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   Streamlit: sale de la pestaña a módulos puros `src/web/compare_summary.py`,
   `compare_speedup.py` y `compare_perclass.py` (y los helpers del *bootstrap* a
   `compare_headline.py`), sin cambiar lo que muestra Streamlit.
+- **Web v2: pestañas Training y Log de la página Run y refresco en directo** (fase 3a,
+  [`docs/web_v2.md`](docs/web_v2.md)). *Training* (`/runs/:id/training`, "How did training go?"):
+  un segmentado con *Curves* (pérdidas, todas las métricas de validación con la mejor época
+  marcada, línea del test y LR si la tabla de épocas lo tiene), *Pace* (segundos y muestras por
+  segundo por época y por lote, espera del DataLoader con su diagnóstico) y *System* (GPU,
+  memoria, potencia y temperatura, y la máquina, de los eventos `system`); las vistas sin datos
+  van al final atenuadas con la opción que las produce, y cada gráfica trae su tabla y un botón
+  CSV que se genera en el navegador. *Log* (`/runs/:id/log`): todos los ajustes con filtro, el
+  comando y el log con filtro de texto, líneas con anomalías y descarga. Con el run en marcha todas
+  las pestañas se refrescan cada 5 s (`refetchInterval`, que se apaga al terminar) y la subbarra
+  muestra "Live" con la época y el lote. API: `GET /api/runs/{id}/training`,
+  `GET /api/runs/{id}/log?lines=` (cola de 5000 líneas como máximo, respeta
+  `PARAVIT_WEB_MAX_BYTES`) y `RunDetail.live`; las respuestas de `/api/` llevan `Cache-Control:
+  no-store`. Corrige que el resumen de un run se cacheaba solo por mtime (ahora también por
+  tamaño). `src/web/log_anomalies.py` comparte con Streamlit qué líneas son anomalías. Tests de
+  pytest (incluido uno que hace crecer los eventos entre dos llamadas) y de Vitest.
+
 - **API de la web v2 para la página Run rediseñada** ([`docs/web_v2.md`](docs/web_v2.md)):
   `RunDetail.val_metrics` (todas las métricas `val_*` por época, la principal primero),
   `GET /api/runs/{id}/classes` (matriz de confusión, recall por clase, exactitud y `within_one`

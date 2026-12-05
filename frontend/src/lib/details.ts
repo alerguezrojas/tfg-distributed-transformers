@@ -98,10 +98,16 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   // monitor, the inspection and the checkpoint, so it does not add up to the duration.
   const perEpoch = run.duration_s != null && run.epochs_done > 0 ? run.duration_s / run.epochs_done : null;
   if (run.duration_s != null) {
-    add("Duration", fmtDuration(run.duration_s) + (perEpoch != null ? `, about ${Math.round(perEpoch)} s per epoch` : ""));
+    add("Duration", fmtDuration(run.duration_s) + (perEpoch != null ? `, about ${Math.round(perEpoch)} s per epoch, everything included` : ""));
   }
   if (run.energy_kwh != null) add("GPU energy", fmtEnergy(run.energy_kwh));
   if (verdict.best_epoch != null) add("Best epoch", `${verdict.best_epoch}, selected by validation ${detail.metric_name}`);
   add("Seed", setting(detail, "Seed", "training.seed", "seed"));
   return rows;
+}
+
+/** The settings whose name or value contains ``term`` (case-insensitive); all of them without one. */
+export function filterSettings<T extends { name: string; value: string }>(settings: T[], term: string): T[] {
+  const needle = term.trim().toLowerCase();
+  return needle ? settings.filter((s) => `${s.name} ${s.value}`.toLowerCase().includes(needle)) : settings;
 }

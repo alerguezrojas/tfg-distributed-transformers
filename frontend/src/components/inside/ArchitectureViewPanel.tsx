@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { useTheme } from "../../lib/theme";
@@ -16,9 +17,11 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
   const [block, setBlock] = useState<number | null>(null);
   const { dark } = useTheme();
   const theme = dark ? "dark" : "light";
+  const live = useLiveMs(runId);
   const q = useQuery({
     queryKey: ["architecture", runId, metric, sample, block, theme],
     queryFn: () => api.architecture(runId, { metric, sample, block, theme }),
+    refetchInterval: live,
     placeholderData: keepPreviousData,
   });
   const status = queryStatus(q, "the architecture");

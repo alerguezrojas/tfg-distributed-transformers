@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../lib/live";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
@@ -81,14 +82,16 @@ function TabPanel(p: { tab: TabId; runId: string; sample: number | null; onSampl
 }
 
 function StudyPanel({ tab, runId }: { tab: "epoch-map" | "llrd"; runId: string }) {
-  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId) });
+  const live = useLiveMs(runId);
+  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId), refetchInterval: live });
   const status = queryStatus(q, "the layer study");
   if (status || !q.data) return status;
   return tab === "epoch-map" ? <EpochMapView study={q.data} /> : <LlrdView llrd={q.data.llrd} />;
 }
 
 function Readings({ runId }: { runId: string }) {
-  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId) });
+  const live = useLiveMs(runId);
+  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId), refetchInterval: live });
   const readings = q.data?.readings ?? [];
   if (!readings.length) return null;
   return (

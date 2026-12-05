@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useMemo } from "react";
 import { api } from "../../lib/api";
 import { heatHeight, themeFor } from "../../lib/charts";
@@ -17,9 +18,11 @@ interface Props {
 
 export function AttentionPanel({ runId, sample, onSample }: Props) {
   const { dark } = useTheme();
+  const live = useLiveMs(runId);
   const q = useQuery({
     queryKey: ["attention", runId, sample],
     queryFn: () => api.attention(runId, sample),
+    refetchInterval: live,
     placeholderData: keepPreviousData,
   });
   const data = q.data;

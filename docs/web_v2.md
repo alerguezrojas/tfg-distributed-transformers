@@ -65,8 +65,12 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
   artefactos (CSV, eventos, tests) dentro de la carpeta de su `train_*.log`, y la tabla de runs
   avisa del duplicado (columna de nota en la web v2, *Summary* en Streamlit).
 - **Caché**: el registro de runs se refresca cada 5 s; el estado plegado de los eventos y el
-  resumen se guardan por versión del fichero (mtime y tamaño), con la misma regla de runs recientes
-  que `ui/run_data.py`.
+  resumen se guardan por versión del fichero (mtime **y tamaño**: dos escrituras dentro del mismo
+  tic del reloj siguen cambiando la clave), con la misma regla de runs recientes que
+  `ui/run_data.py`. Todas las respuestas de `/api/` llevan `Cache-Control: no-store`, para que ni
+  el navegador ni un proxy congelen un run en curso. Un test (`test_a_growing_run_is_never_served_frozen`)
+  hace crecer los eventos y el log entre dos llamadas, con el mismo mtime, y comprueba que cada
+  endpoint ve lo nuevo.
 - **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
   `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
   el OpenAPI del backend se desincroniza.
@@ -128,7 +132,7 @@ orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaic
 máquina. Un test comprueba que el orden coincide con el del Dataset. Con otros datasets (o sin los
 datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null`.
 
-### Endpoints de la fase 3 (Compare)
+### Endpoints de la página Compare
 
 | Ruta | Respuesta |
 |---|---|
@@ -143,6 +147,20 @@ emparejado, con `test_preds`), `compare_summary` (tabla), `compare_speedup`, `co
 `compare_tables` y `seed_agg`. La métrica es la del run más reciente del dataset, o F1 si algún run
 no registró esa (la regla de Streamlit). La selección entera (`dataset`, `runs`, `ref`, `agg`,
 `base`) vive en la URL de la página.
+
+### Endpoints de las pestañas Training y Log
+
+Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin Streamlit ni torch).
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/training` | `TrainingView`: `curves` (épocas y, si la tabla de épocas tiene una columna `lr`, el LR de cada una; las pérdidas, las métricas de validación y el test salen de `RunDetail`), `pace` (segundos, muestras/s y espera del DataLoader por época; por lote si hay eventos `batch`; cifras y el diagnóstico de `diagnose_data_wait`) y `system` (una serie por GPU y del anfitrión de los eventos `system`, resumen por GPU y energía). Cada parte trae `available` y `needs`, la frase de la opción que la produce (la misma que `View.needs` de Streamlit) |
+| `GET /api/runs/{run_id}/log?lines=` | `RunLog`: las últimas `lines` líneas (5000 por omisión, 1-20000), `total_lines`, `first_line`, `truncated`, el tamaño, y hasta 5 líneas con anomalías de todo el log (`EXPLODE`, `VANISH`, `DEAD`, `OOM`...) con su recuento. Un pase en streaming con una cola acotada; por encima de `PARAVIT_WEB_MAX_BYTES` no se lee y `note` lo dice |
+
+Las series del sistema se adelgazan a 600 puntos por serie (`thinned`) y las de lote a 1500; el
+resumen y la energía usan todas las muestras. La energía es la integral trapezoidal de la potencia
+muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
+mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
 
 ### Endpoints de la fase 2 (*Inside the model*)
 
@@ -232,6 +250,27 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
   existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
+- **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (pendiente,
+  fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
+  tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
+  final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
+  va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
+  el fichero en el cliente, `lib/download.ts`). *Curves*: pérdidas, todas las métricas `val_*`
+  (la principal en el acento y con el punto de la mejor época; a partir de la cuarta, punteadas),
+  línea discontinua del test y línea fina en la mejor época de cada gráfica. *Pace*: cifras, el
+  diagnóstico de espera del DataLoader y barras por época o líneas por lote. *System*: cifras,
+  tabla por GPU y una gráfica por magnitud (una línea por GPU) y por la máquina. **Log**
+  (`/runs/:id/log`): tabla completa de ajustes con filtro, el comando y el log con filtro de texto
+  (se quedan las líneas que coinciden, con el texto marcado), aviso de anomalías, descarga de lo
+  que se ve y, si el servidor solo envió la cola, el aviso y un botón para cargar hasta 20 000
+  líneas.
+- **Refresco en directo** (`lib/live.ts`): mientras `run.state === "running"` todas las consultas
+  de la página de un run (Overview, Training, Inside the model, Log) usan `refetchInterval` de 5 s
+  (`useLiveMs`, que comparte la consulta `["run", id]` y no añade peticiones); al terminar el run
+  el último refresco trae los datos finales y se apaga solo. TanStack no refresca en pestañas en
+  segundo plano. La subbarra muestra "Live" con un punto que late (solo con movimiento permitido) y
+  la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
+  lector no suba.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
@@ -262,20 +301,96 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
   usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
 
-## 6. Plan por fases
+## 6. Paridad con Streamlit y plan por fases
 
-1. **Runs + Run + Layers** (hecha): tabla de runs con orden y filtro; página de run con
-   veredicto, métricas, curvas y mapas de calor por capa.
-2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
-   histogramas de pesos y gradientes, alertas.
-3. **Compare** (hecha): veredicto con *bootstrap* emparejado, tabla de valores finales, métricas, curvas, speedup, energía y F1 por clase, con la selección en la URL.
-4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el
-   seguimiento en directo por SSE (la API deja de ser solo de lectura aquí).
-5. **Predictor y Dataset**.
-6. **Retirar Streamlit** cuando haya paridad y el autor lo apruebe.
+> Petición del autor (05/12/2026): mantener la estética H pero con **todo** lo que hacía la web de
+> la entrega (y la de Streamlit de después), más lo nuevo que tenga sentido; "una herramienta
+> potente pero intuitiva". Paridad significa que cada pregunta que responde hoy una página de
+> Streamlit se contesta igual de bien en la nueva; no se borra `src/web/app.py` antes de que el
+> autor lo apruebe.
 
-Paridad con la web actual significa que cada pregunta que responde hoy una página se contesta igual
-de bien en la nueva; no se borra `src/web/app.py` antes.
+### Navegación
+
+Barra superior con cinco destinos, los mismos que Streamlit: **Runs**, **Compare**, **Launch**,
+**Predictor** y **Dataset**. La página de un run tiene su subbarra con cinco pestañas, cada una con
+una pregunta:
+
+| Pestaña | Ruta | Pregunta |
+|---|---|---|
+| Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
+| Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, ritmo, sistema |
+| Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
+| Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (casi hecha) |
+| Log | `/runs/:id/log` | Ajustes completos y log crudo |
+
+Cada pestaña con varias vistas usa **un solo** control segmentado (nunca pestañas dentro de
+pestañas); las vistas sin datos van al final, atenuadas, y al elegirlas dicen en una frase qué
+opción del entrenamiento las produce (como `View.needs` en Streamlit). El estado de la vista
+(pestaña, vista, época, fuente val/test, runs comparados) vive en la URL, para que todo se pueda
+enlazar.
+
+### Inventario
+
+Estado: hecho, pendiente o nuevo (no existía en Streamlit).
+
+| Streamlit | Qué hace | Web v2 | Estado |
+|---|---|---|---|
+| Runs: en curso | Runs activos con progreso y veredicto | Runs, bloque superior | pendiente |
+| Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | pendiente |
+| Runs: tabla y filtros | Todos los runs con veredicto | Runs | hecho |
+| Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | pendiente (nuevo) |
+| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
+| Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
+| Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
+| Progress: Pace | Segundos por época, rendimiento por lote | Training | hecho (fase 3a) |
+| Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | hecho (fase 3a) |
+| Errors: Confusion | Matriz (cuentas o normalizada), grupos | Errors | parcial (Overview) |
+| Errors: Per class | Precisión, recall y F1 por clase | Errors | parcial (Overview) |
+| Errors: ROC and PR | Curvas, barrido del umbral, intervalos de confianza | Errors | pendiente |
+| Errors: Calibration | Diagrama de fiabilidad, ECE, pendiente, evolución | Errors | pendiente |
+| Errors: Clinical | Punto de operación (sensibilidad/especificidad) | Errors | pendiente |
+| Errors: Subgroups | Métricas por proveedor u otro grupo | Errors | pendiente |
+| Errors: Misclassified | Peores errores con miniatura, clic en la matriz | Errors | pendiente |
+| Errors: Samples | Explorar muestras y su predicción | Errors | pendiente |
+| Errors: fuente val/test | Monitor de validación o `eval --save-predictions` | Errors | pendiente |
+| Inside: Architecture | Figura coloreada, lectura de una muestra | Inside | hecho |
+| Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
+| Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
+| Inside en directo | Mapas por capa, alertas y pila de bloques que crecen mientras el run entrena | Inside, refresco en vivo | hecho (fase 3a, nuevo) |
+| Launch → Run en directo | Al lanzar, abrir el run y seguirlo (curvas, capas, sistema) sin recargar | Launch y Run | pendiente (nuevo) |
+| Inside: Embeddings | Proyección 2D de los embeddings | Inside | pendiente |
+| Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
+| Details: ajustes y log | Tabla de ajustes, log con filtro | Log | hecho (fase 3a) |
+| Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | pendiente |
+| Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | hecho (fase 4) |
+| Compare: métricas y superposición | Curvas superpuestas, diferencia frente a un run de referencia | Compare | hecho (fase 4) |
+| Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | hecho (fase 4) |
+| Compare: por clase | Mapa de calor por clase entre runs | Compare | hecho (fase 4) |
+| Compare: semillas | Media ± desviación de runs que solo difieren en la semilla | Compare | hecho (fase 4) |
+| Predictor: Formulas | Respuesta para una configuración y su desglose | Predictor | pendiente |
+| Predictor: Quality | Error del predictor frente a medidas | Predictor | pendiente |
+| Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | pendiente |
+| Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | pendiente |
+| Predictor: Against real runs | Predicción frente a runs reales | Predictor | pendiente |
+| Dataset | Historia del dataset, distribución de clases, ejemplos, modelos de datos | Dataset | pendiente |
+| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
+| — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
+| — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
+| — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo |
+
+### Fases
+
+Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el *Overview*.
+
+3. **Run completo**: pestañas Training y Log y refresco en directo de todas las pestañas (también
+   capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); luego Errors (con fuente val/test)
+   y lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
+4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
+5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
+   propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
+6. **Predictor** y **Dataset**.
+7. **Paleta de órdenes** y bloque superior de Runs.
+8. **Retirar Streamlit** cuando el autor dé el visto bueno.
 
 ## Datos mostrados: reglas que conviene recordar
 

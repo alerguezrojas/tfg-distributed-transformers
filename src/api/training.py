@@ -1,0 +1,221 @@
+"""Pestañas *Training* y *Log* de la página Run: ritmo, sistema y registro de un run.
+
+Reutiliza la lógica pura de ``src/web`` (``inspector_data``: ``system_frames``, ``energy_wh``,
+``batch_performance``, ``diagnose_data_wait``; ``log_anomalies``) y solo lee ficheros ya
+descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch ni
+Streamlit. Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
+aquí solo va lo que no está en él.
+"""
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+
+from src.api import schemas
+from src.api.service import _num
+from src.web.events_reader import RunState
+from src.web.inspector_data import (
+    batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames,
+)
+from src.web.log_anomalies import is_anomaly
+from src.web.run_meta import has_values
+from src.web.run_registry import RunInfo
+from src.web.size_limit import too_large_note
+
+MAX_POINTS = 600            # samples per series of the System charts (longer ones are thinned)
+MAX_BATCH_POINTS = 1500     # points of the per-batch chart
+DEFAULT_LOG_LINES = 5000
+MAX_LOG_LINES = 20000
+_MAX_LINE_CHARS = 4000      # a progress bar rewriting itself can make one enormous line
+_MAX_ANOMALIES = 5
+
+# One sentence per view: the option that produces its data (the same as ``View.needs`` of the
+# Streamlit tab, src/web/tabs/run_view/progress.py).
+NEEDS_EPOCH = "No epoch has finished yet."
+NEEDS_PACE = "Needs an epoch time or --layers batch-monitor."
+NEEDS_SYSTEM = "Needs --trace with monitor.system_interval_s above 0."
+NEEDS_BATCH = "Per batch: needs --layers batch-monitor."
+
+_GPU_FIELDS = ("util_pct", "mem_used_mb", "power_w", "temp_c")
+_HOST_FIELDS = ("cpu_pct", "ram_used_pct", "proc_cpu_pct", "proc_rss_mb")
+
+
+def _thin(n: int, limit: int) -> list[int]:
+    """At most ``limit`` evenly spaced indices of ``range(n)``, the first and last included."""
+    if n <= limit:
+        return list(range(n))
+    idx = np.unique(np.linspace(0, n - 1, limit).round().astype(int))
+    return [int(i) for i in idx]
+
+
+def _col(df: pd.DataFrame, name: str, idx: Sequence[int]) -> list[float | None]:
+    if name not in df.columns:
+        return [None] * len(idx)
+    values = df[name].to_numpy(dtype=float)
+    return [_num(values[i]) for i in idx]
+
+
+def _mean(values: pd.Series) -> float | None:
+    return _num(values.mean()) if values.notna().any() else None
+
+
+# ── Curves ─────────────────────────────────────────────────────────────────────────────────
+
+def _curves(frame: pd.DataFrame, epochs: list[int]) -> schemas.TrainingCurves:
+    """The epochs there are and, if the epoch table has an ``lr`` column, the LR of each one."""
+    lr = None
+    if has_values(frame, "lr") and "epoch" in frame.columns:
+        by_epoch = {int(e): _num(v) for e, v in zip(frame["epoch"], frame["lr"]) if _num(e) is not None}
+        lr = [by_epoch.get(e) for e in epochs]
+    return schemas.TrainingCurves(available=bool(epochs), needs=NEEDS_EPOCH, epochs=epochs, lr=lr)
+
+
+# ── Pace ───────────────────────────────────────────────────────────────────────────────────
+
+def _epoch_times(state: RunState | None, frame: pd.DataFrame) -> dict[int, float]:
+    """Seconds of each finished epoch: from the events, else from the epoch table."""
+    out: dict[int, float] = {}
+    if state is not None:
+        for ev in state.epoch_ends:
+            t, e = _num(ev.get("epoch_time_s")), _num(ev.get("epoch"))
+            if t is not None and e is not None:
+                out[int(e)] = t
+    if not out and has_values(frame, "epoch_time") and "epoch" in frame.columns:
+        for e, t in zip(frame["epoch"], frame["epoch_time"]):
+            if _num(e) is not None and _num(t) is not None:
+                out[int(e)] = float(t)
+    return out
+
+
+def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
+    times = _epoch_times(state, frame)
+    perf = epoch_performance(state.epoch_ends) if state is not None else pd.DataFrame()
+    batches = batch_performance(state.batch_rows()) if state is not None else pd.DataFrame()
+    if not times and perf.empty and batches.empty:
+        return schemas.TrainingPace(available=False, needs=NEEDS_PACE)
+
+    per_epoch = {int(e): (sps, wait) for e, sps, wait in
+                 zip(perf["epoch"], perf["samples_per_s"], perf["data_wait_frac"])
+                 if _num(e) is not None} if not perf.empty else {}
+    epochs = sorted(set(times) | set(per_epoch))
+    pace_epochs = schemas.PaceEpochs(
+        epochs=epochs, time_s=[times.get(e) for e in epochs],
+        samples_per_s=[_num(per_epoch[e][0]) if e in per_epoch else None for e in epochs],
+        data_wait_frac=[_num(per_epoch[e][1]) if e in per_epoch else None for e in epochs])
+
+    # Data wait: the latest epoch's measurement, else the mean of the per-batch estimate.
+    frac = None
+    if not perf.empty and perf["data_wait_frac"].notna().any():
+        frac = float(perf["data_wait_frac"].dropna().iloc[-1])
+    elif "data_frac" in batches.columns and batches["data_frac"].notna().any():
+        frac = float(batches["data_frac"].mean())
+    if "samples_per_s" in batches.columns:
+        sps = batches["samples_per_s"]
+    else:
+        sps = perf["samples_per_s"] if not perf.empty else None
+    step = batches["step_time_s"] if "step_time_s" in batches.columns else None
+    has_step = step is not None and bool(step.notna().any())
+    kpis = schemas.PaceKpis(
+        mean_samples_per_s=None if sps is None else _mean(sps), data_wait_frac=_num(frac),
+        median_step_ms=_num(1000 * step.median()) if has_step else None,
+        p95_step_ms=_num(1000 * step.quantile(0.95)) if has_step else None)
+    level, text = diagnose_data_wait(frac)
+
+    pace_batches = None
+    if not batches.empty:
+        idx = _thin(len(batches), MAX_BATCH_POINTS)
+        pace_batches = schemas.PaceBatches(
+            n_events=len(batches), progress=[float(batches["progress"].iloc[i]) for i in idx],
+            samples_per_s=_col(batches, "samples_per_s", idx), step_time_s=_col(batches, "step_time_s", idx),
+            data_time_s=_col(batches, "data_time_s", idx))
+    return schemas.TrainingPace(
+        available=True, needs=NEEDS_PACE, epochs=pace_epochs, batches=pace_batches, kpis=kpis,
+        diagnosis=schemas.PaceDiagnosis(level=level, text=text),
+        batch_hint="" if pace_batches else NEEDS_BATCH)
+
+
+# ── System ─────────────────────────────────────────────────────────────────────────────────
+
+def _system(state: RunState | None) -> schemas.TrainingSystem:
+    if state is None or not state.systems:
+        return schemas.TrainingSystem(available=False, needs=NEEDS_SYSTEM)
+    gpu, host = system_frames(state.systems)
+    thinned = False
+    gpus: list[schemas.SystemGpu] = []
+    summary: list[schemas.SystemGpuSummary] = []
+    energy = energy_wh(gpu)
+    for index, df in (gpu.groupby("gpu") if not gpu.empty else []):
+        df = df.sort_values("t_s").reset_index(drop=True)
+        idx = _thin(len(df), MAX_POINTS)
+        thinned = thinned or len(idx) < len(df)
+        total = df["mem_total_mb"].dropna()
+        name = str(df["name"].iloc[-1])
+        gpus.append(schemas.SystemGpu(
+            index=int(index), name=name, mem_total_mb=_num(total.iloc[-1]) if len(total) else None,
+            t_s=[float(df["t_s"].iloc[i]) for i in idx],
+            **{f: _col(df, f, idx) for f in _GPU_FIELDS}))
+        summary.append(schemas.SystemGpuSummary(
+            index=int(index), name=name, util_mean_pct=_mean(df["util_pct"]),
+            util_peak_pct=_num(df["util_pct"].max()), mem_mean_mb=_mean(df["mem_used_mb"]),
+            mem_peak_mb=_num(df["mem_used_mb"].max()), power_mean_w=_mean(df["power_w"]),
+            power_peak_w=_num(df["power_w"].max()), temp_peak_c=_num(df["temp_c"].max()),
+            energy_wh=_num(energy.get(int(index)))))
+    total_power = _num(gpu.groupby("t_s")["power_w"].sum().mean()) if not gpu.empty else None
+
+    host_out = None
+    if not host.empty and any(host[f].notna().any() for f in _HOST_FIELDS):
+        idx = _thin(len(host), MAX_POINTS)
+        thinned = thinned or len(idx) < len(host)
+        host_out = schemas.SystemHost(t_s=[float(host["t_s"].iloc[i]) for i in idx],
+                                      **{f: _col(host, f, idx) for f in _HOST_FIELDS})
+    return schemas.TrainingSystem(
+        available=True, needs=NEEDS_SYSTEM, n_samples=len(state.systems), thinned=thinned, gpus=gpus,
+        summary=summary, total_energy_wh=_num(sum(energy.values())) if energy else None,
+        mean_total_power_w=total_power, host=host_out)
+
+
+def training_view(run: RunInfo, state: RunState | None, frame: pd.DataFrame,
+                  epochs: list[int], live: bool) -> schemas.TrainingView:
+    return schemas.TrainingView(
+        run_id=run.run_id, live=live, curves=_curves(frame, epochs), pace=_pace(state, frame),
+        system=_system(state))
+
+
+# ── Log ────────────────────────────────────────────────────────────────────────────────────
+
+def log_view(run: RunInfo, lines: int = DEFAULT_LOG_LINES) -> schemas.RunLog:
+    """The last ``lines`` lines of the run's log, its line count and the anomalies it reports.
+
+    One streaming pass: the file is never held whole (a deque keeps the tail), so a log near the
+    ``PARAVIT_WEB_MAX_BYTES`` limit costs time, not memory. Over the limit it is not read at all.
+    """
+    path = run.log_path          # from the discovered RunInfo, never from the request
+    if not path.is_file():
+        return schemas.RunLog(available=False, name=path.name, note="This run has no log file.")
+    note = too_large_note(path)
+    if note:
+        return schemas.RunLog(available=False, name=path.name, note=note, size_bytes=path.stat().st_size)
+    tail: deque[str] = deque(maxlen=lines)
+    total = 0
+    hits: list[str] = []
+    n_hits = 0
+    try:
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                line = raw.rstrip("\r\n")
+                total += 1
+                if is_anomaly(line):
+                    n_hits += 1
+                    if len(hits) < _MAX_ANOMALIES:
+                        hits.append(line.strip()[:_MAX_LINE_CHARS])
+                tail.append(line[:_MAX_LINE_CHARS])
+        size = path.stat().st_size
+    except OSError as exc:
+        return schemas.RunLog(available=False, name=path.name, note=f"The log cannot be read: {exc.strerror}")
+    return schemas.RunLog(
+        available=True, name=path.name, lines=list(tail), first_line=total - len(tail) + 1,
+        total_lines=total, truncated=total > len(tail), size_bytes=size, anomalies=hits,
+        n_anomalies=n_hits)

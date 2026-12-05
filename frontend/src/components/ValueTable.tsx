@@ -33,7 +33,7 @@ export function ValueTable({
         </thead>
         <tbody>
           {data.rows.map((r, ri) => (
-            <tr key={r[0]} className="hover:bg-surface-2">
+            <tr key={ri} className="hover:bg-surface-2">
               {r.map((c, i) => (
                 <td
                   key={i}

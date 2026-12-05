@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
 import { api } from "../../lib/api";
 import { Panel, Segmented, Select, Status, TD, TH } from "../ui/primitives";
@@ -9,7 +10,8 @@ const fmtNum = (v: number | null | undefined) => (v == null ? "-" : Number(v.toP
 export function AlertsPanel({ runId }: { runId: string }) {
   const [level, setLevel] = useState<"all" | "critical" | "warning">("all");
   const [code, setCode] = useState("all");
-  const q = useQuery({ queryKey: ["alerts", runId], queryFn: () => api.alerts(runId) });
+  const live = useLiveMs(runId);
+  const q = useQuery({ queryKey: ["alerts", runId], queryFn: () => api.alerts(runId), refetchInterval: live });
   const status = queryStatus(q, "the alerts");
   if (status || !q.data) return status;
   const d = q.data;

@@ -44,9 +44,9 @@ describe("series colours", () => {
     expect(new Set(COMPARE_DARK).size).toBe(12);
   });
 
-  it("starts with the four colours of the system", () => {
-    expect(COMPARE_LIGHT.slice(0, 4)).toEqual(LIGHT.series);
-    expect(COMPARE_DARK.slice(0, 4)).toEqual(DARK.series);
+  it("starts with the six colours of the system", () => {
+    expect(COMPARE_LIGHT.slice(0, 6)).toEqual(LIGHT.series);
+    expect(COMPARE_DARK.slice(0, 6)).toEqual(DARK.series);
   });
 
   it.each([

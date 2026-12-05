@@ -43,7 +43,7 @@ describe("detailRows", () => {
       "Batch and precision": "16, mixed precision (AMP)",
       Regularisation: "Weight decay 0.05, dropout 0.1, gradient clip 1.0",
       Hardware: "Tesla V100-PCIE-32GB",
-      Duration: "1 h 23 min, about 332 s per epoch",
+      Duration: "1 h 23 min, about 332 s per epoch, everything included",
       "GPU energy": "147.9 Wh",
       "Best epoch": "3, selected by validation AUC",
       Seed: "42",

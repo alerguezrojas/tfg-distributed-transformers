@@ -99,11 +99,29 @@ def valid_run_id(run_id: str) -> bool:
     return _RUN_ID.fullmatch(run_id) is not None
 
 
-def _mtime(path: Path | None) -> float:
+def _version(path: Path | None) -> tuple[float, int]:
+    """(mtime, size) of a file, to tell whether it changed since a result was cached."""
     try:
-        return path.stat().st_mtime if path is not None else 0.0
+        st = path.stat() if path is not None else None
     except OSError:
-        return 0.0
+        st = None
+    return (st.st_mtime, st.st_size) if st is not None else (0.0, 0)
+
+
+def _count(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def live_progress(state: RunState | None, running: bool) -> schemas.LiveProgress | None:
+    """Epoch and batch in progress, for a run that is still training."""
+    if not running or state is None:
+        return None
+    last: dict[str, Any] = state.batches[-1] if state.batches else {}
+    same_epoch = last.get("epoch") == state.current_epoch
+    return schemas.LiveProgress(
+        epoch=state.current_epoch, epochs=state.planned_epochs,
+        batch=_count(last.get("batch")) if same_epoch else None,
+        n_batches=_count(last.get("n_batches")) if same_epoch else None)
 
 
 def _started_at(run: RunInfo) -> str:
@@ -220,19 +238,21 @@ class RunStore:
             self._states.put(key, fold_events(path))
         return self._states[key]
 
-    def _frame(self, run: RunInfo):
+    def frame(self, run: RunInfo):
+        """The run's epoch table (the CSV, else the parsed log), read again on every call."""
         return load_epoch_frame(str(run.log_path),
                                 str(run.epoch_csv_path) if run.epoch_csv_path else None)
 
     def summary(self, run: RunInfo) -> RunSummary:
         now = time.time()
         paths = [run.events_path, run.log_path, run.epoch_csv_path, *run.test_csv_paths]
-        times = tuple(_mtime(p) for p in paths)
-        recent = now - max(times) < _RECENT_S
-        key = (run.run_id, *times, int(now // _BUCKET_S) if recent else 0)
+        # mtime and size: two appends inside one timestamp tick still change the key.
+        versions = tuple(_version(p) for p in paths)
+        recent = now - max(v[0] for v in versions) < _RECENT_S
+        key = (run.run_id, *versions, int(now // _BUCKET_S) if recent else 0)
         if key not in self._summaries:
             test = held_out_metric(run, parse_eval_csv)
-            self._summaries.put(key, summarize(run, self._frame(run), self.state(run), test, now))
+            self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
         return self._summaries[key]
 
     # ── responses ──────────────────────────────────────────────────────────────
@@ -259,10 +279,16 @@ class RunStore:
     def rows(self) -> list[schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
 
+    def epochs(self, run: RunInfo) -> list[int]:
+        """Epoch numbers of the run's curves (the ones ``detail`` returns)."""
+        s = self.summary(run)
+        snap = snapshot(run, self.frame(run), self.state(run), s.state, time.time())
+        return [e.epoch for e in snap.epochs]
+
     def detail(self, run: RunInfo) -> schemas.RunDetail:
         s = self.summary(run)
         state = self.state(run)
-        snap = snapshot(run, self._frame(run), state, s.state, time.time())
+        snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
         return schemas.RunDetail(
             run=self.row(run, s),
@@ -280,7 +306,8 @@ class RunStore:
                 for e in snap.epochs],
             val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
             devices=_devices(run, state.run_start if state else None),
-            has_layers=bool(state and (state.layers or state.activations)))
+            has_layers=bool(state and (state.layers or state.activations)),
+            live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],
                      state: RunState | None = None) -> list[schemas.MetricSeries]:
@@ -289,7 +316,7 @@ class RunStore:
         with ``--trace deep``) the same series come from the ``epoch_end`` events."""
         if run.epoch_csv_path is None:
             return _event_metrics(run, epochs, state)
-        frame = self._frame(run)
+        frame = self.frame(run)
         if "epoch" not in frame.columns:
             return []
         keys = [c for c in frame.columns if c.startswith("val_") and c != "val_loss"]

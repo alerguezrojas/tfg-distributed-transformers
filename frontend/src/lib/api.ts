@@ -2,6 +2,13 @@ import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
 export type RunDetail = components["schemas"]["RunDetail"];
+export type LiveProgress = components["schemas"]["LiveProgress"];
+export type TrainingView = components["schemas"]["TrainingView"];
+export type TrainingCurves = components["schemas"]["TrainingCurves"];
+export type TrainingPace = components["schemas"]["TrainingPace"];
+export type TrainingSystem = components["schemas"]["TrainingSystem"];
+export type SystemGpu = components["schemas"]["SystemGpu"];
+export type RunLog = components["schemas"]["RunLog"];
 export type RunLayers = components["schemas"]["RunLayers"];
 export type LayerHeatmap = components["schemas"]["LayerHeatmap"];
 export type EpochMap = components["schemas"]["EpochMap"];
@@ -67,6 +74,8 @@ const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
+  training: (id: string) => getJson<TrainingView>(runPath(id, "training")),
+  log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),
   architecture: (id: string, p: ArchitectureParams) =>
