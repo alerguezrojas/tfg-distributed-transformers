@@ -108,6 +108,27 @@ describe("kpiBand", () => {
   });
 });
 
+describe("kpiBand with few metrics", () => {
+  const s = (key: string, label: string, values: number[]) => ({ key, label, higher_is_better: true, values });
+  it("fills the band up to four with the rest of the table, never repeating the main metric", () => {
+    const d: RunDetail = {
+      ...auc(),
+      metric_name: "F1",
+      val_metrics: [
+        s("val_f1", "F1", [0.4, 0.6, 0.7]),
+        s("val_acc", "Accuracy", [0.8, 0.85, 0.9]),
+        s("val_prec", "Precision", [0.3, 0.4, 0.5]),
+        s("val_rec", "Recall", [0.2, 0.3, 0.4]),
+        s("val_auc", "AUC", [0.6, 0.7, 0.8]),
+      ],
+    };
+    expect(kpiBand(d, null).map((k) => k.label)).toEqual(["Validation F1", "Accuracy", "AUC", "Precision"]);
+  });
+  it("leaves the band short when the table has nothing else", () => {
+    expect(kpiBand({ ...auc(), val_metrics: [] }, null)).toHaveLength(1);
+  });
+});
+
 describe("class text", () => {
   it("counts the mistakes next to the right class", () => {
     expect(errorSpread(report().confusion)).toEqual({ errors: 13, nearby: 12 });

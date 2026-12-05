@@ -21,7 +21,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   abre el fallo más dudoso), *Grade by grade* / *Class by class* (ejemplo, recall y soporte por clase,
   matriz de confusión con texto calculado), pestaña de AUC en *How it learned* y nombres legibles
   ("ViT-B/16 on PANDA", `lib/names.ts`). *Run details* pasa a un resumen legible con los ajustes
-  completos en un desplegable. API: `RunDetail.devices` (GPU del manifiesto, `env.devices`). Las
+  completos en un desplegable. API: `RunDetail.devices` (GPU del manifiesto, `env.devices`) y `val_metrics` desde los eventos `epoch_end` en los runs sin CSV (`--trace deep`); la banda se completa hasta 4 cifras con Precision, Recall, etc. Las
   secciones sin datos (sin monitor, multietiqueta) no se muestran. Tests de Vitest de la lógica pura
   y de las secciones, y de pytest para `devices`.
 

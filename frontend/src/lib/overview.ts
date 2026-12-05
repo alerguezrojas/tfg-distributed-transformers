@@ -77,6 +77,9 @@ export function extraAuc(detail: RunDetail): MetricSeries | undefined {
   return isMain ? undefined : auc;
 }
 
+/** Figures in the band at most: the strip is four cells wide. */
+export const MAX_KPIS = 4;
+
 /** The band under the header: the main metric at the best epoch; for ordered classes the share
  * within one grade and the exact one (from the full-validation report); otherwise Accuracy; and
  * AUC when it is not the main one. Each carries its change since the first epoch. */
@@ -99,5 +102,15 @@ export function kpiBand(detail: RunDetail, report: ClassReport | null | undefine
   }
   const auc = extraAuc(detail);
   if (auc) out.push(metricKpi(detail, auc.label, auc.values));
-  return out.filter((k): k is KpiSpec => k != null);
+  const band = out.filter((k): k is KpiSpec => k != null);
+  // A run with few metrics fills the band from the rest of its table (Precision, Recall...),
+  // never repeating the main one (the first series) or a figure already there.
+  const shown = new Set(band.map((k) => k.label));
+  for (const s of detail.val_metrics.slice(1)) {
+    if (band.length >= MAX_KPIS) break;
+    if (shown.has(s.label) || s.label === detail.metric_name) continue;
+    const extra = metricKpi(detail, s.label, s.values);
+    if (extra) band.push(extra);
+  }
+  return band;
 }

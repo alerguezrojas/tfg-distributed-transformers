@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { cn } from "../../lib/utils";
 
 export interface Kpi {
   label: string;
@@ -15,7 +16,12 @@ export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
   return (
     <section
       aria-label={label}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] overflow-hidden rounded-surface bg-surface"
+      // Under four figures the cells keep their quarter of the width instead of stretching.
+      style={{ "--kpi-w": `${items.length * 25}%` } as CSSProperties}
+      className={cn(
+        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] overflow-hidden rounded-surface bg-surface",
+        items.length < 4 && "lg:max-w-[var(--kpi-w)]",
+      )}
     >
       {items.map((k) => (
         <div key={k.label} className="px-6 py-6 shadow-[inset_-1px_0_0_var(--rule-soft)] sm:px-7">

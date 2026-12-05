@@ -101,6 +101,39 @@ def test_run_detail_has_curves_and_settings(client):
     assert {"name": "training.lr", "value": "0.0001"} in d["settings"]
 
 
+def test_val_metrics_from_events_when_there_is_no_epoch_csv(client):
+    d = client.get(f"/api/runs/{STAMP}").json()
+    assert [m["key"] for m in d["val_metrics"]] == ["val_auc"]          # val_loss is in `curves`
+    auc = d["val_metrics"][0]
+    assert auc["label"] == "AUC" and auc["values"] == pytest.approx([0.6, 0.7, 0.8])
+
+
+def test_val_metrics_of_events_use_the_csv_names_and_put_the_main_one_first(tmp_path):
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    folder.mkdir(parents=True)
+    (folder / f"train_{STAMP}.log").write_text("Iniciando entrenamiento\n", encoding="utf-8")
+    evs = _events(with_layers=False)
+    for ev in evs:
+        if ev["type"] == "epoch_end":
+            ev["val"] = {"loss": 0.5, "f1": 0.3, "accuracy": 0.9, "precision": 0.4, "recall": 0.2,
+                         "auc": 0.7, "optimal_threshold": 0.2, "f1_at_optimal_threshold": 0.4}
+    (folder / f"events_{STAMP}.jsonl").write_text(
+        "\n".join(json.dumps(e) for e in evs) + "\n", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    keys = [m["key"] for m in c.get(f"/api/runs/{STAMP}").json()["val_metrics"]]
+    assert keys == ["val_auc", "val_f1", "val_acc", "val_prec", "val_rec"]
+
+
+def test_val_metrics_of_the_real_deep_trace_run():
+    folder = ROOT / "logs" / "verode" / "single" / "vit_small_patch16_224"
+    if not (folder / "events_30112026_182719.jsonl").exists():
+        pytest.skip("run 30112026_182719 is not in this checkout")
+    c = TestClient(create_app(ROOT, dist=ROOT / "no-dist"), base_url="http://127.0.0.1")
+    d = c.get("/api/runs/30112026_182719").json()
+    assert d["val_metrics"] and d["val_metrics"][0]["key"] == "val_f1"
+    assert all(len(m["values"]) == len(d["curves"]) for m in d["val_metrics"])
+
+
 def test_run_detail_devices_from_manifest(tmp_path, client):
     assert client.get(f"/api/runs/{STAMP}").json()["devices"] == []        # no manifest, no devices
     folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"

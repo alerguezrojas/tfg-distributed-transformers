@@ -252,7 +252,8 @@ describe("Run page", () => {
     expect(band.getByText("90.0%")).toBeInTheDocument();
     expect(band.getByText("+10.0 pts")).toBeInTheDocument();
     expect(band.getByText("Exact grade")).toBeInTheDocument();
-    expect(band.queryByText("Accuracy")).not.toBeInTheDocument();
+    // Accuracy joins only to fill the band (it stands in for nothing here).
+    expect(band.getByText("Accuracy")).toBeInTheDocument();
   });
 
   it("summarises the run in plain words and keeps every setting under 'All settings'", async () => {

@@ -64,7 +64,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule-soft px-5 py-3.5">
             <span className="text-sm font-semibold">
               Case {sel + 1}
-              {cur.sample_id ? <span className="font-normal text-ink-2"> · {cur.sample_id.slice(0, 8)}</span> : null}
+              {cur.sample_id ? <span className="font-normal text-ink-2">, sample {cur.sample_id.slice(0, 8)}</span> : null}
             </span>
             <span className="text-ui text-ink-2">{cur.provider ? `${cur.provider}, validation split` : "Validation split"}</span>
             {cur.has_cam && (

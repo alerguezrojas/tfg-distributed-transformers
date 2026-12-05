@@ -126,6 +126,39 @@ def _devices(run: RunInfo, run_start: Mapping | None) -> list[str]:
     return []
 
 
+# Names of the ``val`` dict of an ``epoch_end`` event that the epoch CSV spells differently, and
+# the ones that are not a validation metric of their own.
+_EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
+_EVENT_SKIP = {"loss", "optimal_threshold", "f1_at_optimal_threshold"}
+
+
+def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[schemas.MetricSeries]:
+    """``val_metrics`` of a run that only has events: same keys (``val_<name>``), labels and order
+    (the main metric first, as :func:`resolve_metric` would pick it) as the CSV version."""
+    if state is None:
+        return []
+    by_epoch: dict[int, dict] = {}
+    for ev in state.epoch_ends:
+        val = ev.get("val")
+        epoch = _num(ev.get("epoch"))
+        if isinstance(val, Mapping) and epoch is not None:
+            by_epoch[int(epoch)] = val
+    keys: list[str] = []
+    for val in by_epoch.values():
+        for name in val:
+            key = "val_" + _EVENT_ALIAS.get(name, name)
+            if name not in _EVENT_SKIP and key not in keys:
+                keys.append(key)
+    main = run.main_metric.column if run.main_metric.column in keys else F1.column
+    keys.sort(key=lambda k: k != main)
+    raw = {"val_" + _EVENT_ALIAS.get(n, n): n for val in by_epoch.values() for n in val}
+    return [schemas.MetricSeries(
+        key=k, label=METRIC_LABELS.get(k, k[4:].replace("_", " ").capitalize()),
+        higher_is_better=True,
+        values=[_num(by_epoch[e].get(raw[k])) if e in by_epoch else None for e in epochs])
+        for k in keys]
+
+
 def _num(value: Any) -> float | None:
     """A finite float, else None (JSON has no NaN)."""
     try:
@@ -245,16 +278,17 @@ class RunStore:
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
-            val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs]),
+            val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
             devices=_devices(run, state.run_start if state else None),
             has_layers=bool(state and (state.layers or state.activations)))
 
-    def _val_metrics(self, run: RunInfo, epochs: list[int]) -> list[schemas.MetricSeries]:
+    def _val_metrics(self, run: RunInfo, epochs: list[int],
+                     state: RunState | None = None) -> list[schemas.MetricSeries]:
         """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
-        one value per epoch of ``curves`` (looked up by epoch number). Only the CSV: without one
-        the list is empty."""
+        one value per epoch of ``curves`` (looked up by epoch number). Without a CSV (runs traced
+        with ``--trace deep``) the same series come from the ``epoch_end`` events."""
         if run.epoch_csv_path is None:
-            return []
+            return _event_metrics(run, epochs, state)
         frame = self._frame(run)
         if "epoch" not in frame.columns:
             return []
