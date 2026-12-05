@@ -2,6 +2,7 @@ import { ChevronDown, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { RunRow } from "../../lib/api";
 import { MAX_RUNS, matchesQuery, runChoiceLabel } from "../../lib/compare";
+import { useT } from "../../i18n";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Button, CheckBox, Input, Panel, StatusDot, toneOf } from "../ui/primitives";
 
@@ -15,6 +16,7 @@ interface Props {
 /** The runs being compared as removable chips, and a searchable list to change them. The list
  * stays open until two runs are chosen; the order of the selection is the order of the series. */
 export function RunPicker({ pool, selected, onChange }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(selected.length < 2);
   const [query, setQuery] = useState("");
   const byId = useMemo(() => new Map(pool.map((r) => [r.id, r])), [pool]);
@@ -27,9 +29,9 @@ export function RunPicker({ pool, selected, onChange }: Props) {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 mr-2 text-base font-semibold">
-          Runs <span className="font-normal text-ink-2">{selected.length} of {MAX_RUNS}</span>
+          {t("cmp.picker.runs")} <span className="font-normal text-ink-2">{t("cmp.picker.count", { n: selected.length, max: MAX_RUNS })}</span>
         </h2>
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Selected runs">
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t("cmp.picker.selected")}>
           {selected.map((id) => {
             const run = byId.get(id);
             const name = run ? runChoiceLabel(run) : id;
@@ -38,7 +40,7 @@ export function RunPicker({ pool, selected, onChange }: Props) {
                 <span className="truncate">{name}</span>
                 <button
                   type="button"
-                  aria-label={`Remove ${name}`}
+                  aria-label={t("cmp.picker.remove", { name })}
                   onClick={() => toggle(id)}
                   className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
                 >
@@ -55,7 +57,7 @@ export function RunPicker({ pool, selected, onChange }: Props) {
           aria-controls="run-picker"
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? "Hide the list" : "Change runs"}
+          {open ? t("cmp.picker.hide") : t("cmp.picker.change")}
           <ChevronDown aria-hidden size={14} strokeWidth={1.6} className={cn(open && "rotate-180")} />
         </Button>
       </div>
@@ -72,23 +74,23 @@ export function RunPicker({ pool, selected, onChange }: Props) {
               />
               <Input
                 type="search"
-                placeholder="Search by model, strategy, seed..."
-                aria-label="Search runs"
+                placeholder={t("cmp.picker.placeholder")}
+                aria-label={t("cmp.picker.search")}
                 className="w-full pl-9"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
             <p className="m-0 text-ui text-ink-2">
-              {full ? `At most ${MAX_RUNS} runs.` : `Pick up to ${MAX_RUNS} runs of this dataset.`}
+              {full ? t("cmp.picker.full", { max: MAX_RUNS }) : t("cmp.picker.hint", { max: MAX_RUNS })}
             </p>
             {selected.length > 0 && (
               <Button type="button" className="ml-auto" onClick={() => onChange([])}>
-                Clear
+                {t("cmp.picker.clear")}
               </Button>
             )}
           </div>
-          <ul className="m-0 max-h-80 list-none overflow-auto p-0" aria-label="Runs of the dataset">
+          <ul className="m-0 max-h-80 list-none overflow-auto p-0" aria-label={t("cmp.picker.list")}>
             {shown.map((r) => {
               const on = selected.includes(r.id);
               return (
@@ -112,7 +114,7 @@ export function RunPicker({ pool, selected, onChange }: Props) {
                 </li>
               );
             })}
-            {!shown.length && <li className="m-0 px-2 py-6 text-center text-ink-2">No run matches the search.</li>}
+            {!shown.length && <li className="m-0 px-2 py-6 text-center text-ink-2">{t("cmp.picker.noMatch")}</li>}
           </ul>
         </Panel>
       )}

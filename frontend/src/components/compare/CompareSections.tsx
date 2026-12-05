@@ -24,6 +24,7 @@ import {
   speedupOption,
   speedupRows,
 } from "../../lib/compareCharts";
+import { boldParts, useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { EmptyState, NoteList, Section, Segmented, Select } from "../ui/primitives";
 import { ChartPanel, Legend } from "./ChartPanel";
@@ -43,6 +44,7 @@ export interface Ctx {
 // -- Metrics at the best epoch -----------------------------------------------------------------------------
 
 export function MetricsSection({ c }: { c: Ctx }) {
+  const t = useT();
   const { view, names, colors, ref } = c;
   const diff = ref != null;
   const grid = useMemo(() => metricsGrid(view, names, ref), [view, names, ref]);
@@ -50,15 +52,15 @@ export function MetricsSection({ c }: { c: Ctx }) {
   if (!grid.rows.length) return null;
   return (
     <Section
-      title="Metrics at the best epoch"
+      title={t("cmp.metrics.title")}
       description={
         ref != null
-          ? `Each metric minus the value of ${names[ref]}, at the epoch where each run peaked on ${view.metric_name}.`
-          : `Every validation metric at the epoch where each run peaked on ${view.metric_name}. The best of each row is in bold.`
+          ? t("cmp.metrics.descDiff", { name: names[ref], metric: view.metric_name })
+          : t("cmp.metrics.desc", { metric: view.metric_name })
       }
     >
       <ChartPanel
-        label="Validation metrics of each run at its best epoch"
+        label={t("cmp.metrics.label")}
         option={option}
         height={metricsHeight(grid.rows.length)}
         legend={legendOf(names, colors)}
@@ -74,6 +76,7 @@ export function MetricsSection({ c }: { c: Ctx }) {
 // -- Curves by epoch -------------------------------------------------------------------------------------------
 
 export function CurvesSection({ c }: { c: Ctx }) {
+  const t = useT();
   const { view, names, colors, ref } = c;
   const sets = view.curve_sets;
   const [picked, setPicked] = useState<string[] | null>(null);
@@ -86,18 +89,18 @@ export function CurvesSection({ c }: { c: Ctx }) {
   const hasBand = view.series.some((s) => s.n > 1);
   return (
     <Section
-      title="Curves by epoch"
+      title={t("cmp.curves.title")}
       description={
         diff
-          ? `Each run minus ${names[ref!]} at the same epoch, so a line above zero is ahead of the reference.`
+          ? t("cmp.curves.descDiff", { name: names[ref!] })
           : hasBand
-            ? "Every run over the epochs. A seed group is its mean with a band of one standard deviation."
-            : "Every run over the epochs."
+            ? t("cmp.curves.descBand")
+            : t("cmp.curves.desc")
       }
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div role="group" aria-label="Metrics to draw" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("cmp.curves.pick")} className="flex flex-wrap gap-2">
             {sets.map((s) => {
               const on = chosen.includes(s.key);
               return (
@@ -118,10 +121,10 @@ export function CurvesSection({ c }: { c: Ctx }) {
           </div>
           {ref != null && (
             <Segmented
-              label="Curve values"
+              label={t("cmp.curves.values")}
               options={[
-                { value: "values", label: "Values" },
-                { value: "difference", label: "Difference against the reference" },
+                { value: "values", label: t("cmp.curves.valuesOpt") },
+                { value: "difference", label: t("cmp.curves.diffOpt") },
               ]}
               value={mode}
               onChange={setMode}
@@ -129,13 +132,13 @@ export function CurvesSection({ c }: { c: Ctx }) {
           )}
         </div>
         <Legend items={legendOf(names, colors, diff ? ref : null)} />
-        {chosen.length === 0 && <EmptyState>Pick at least one metric to draw.</EmptyState>}
+        {chosen.length === 0 && <EmptyState>{t("cmp.curves.none")}</EmptyState>}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,460px),1fr))] gap-4">
           {chosen.map((key) => {
             const set = sets.find((s) => s.key === key)!;
             const shown = diff ? curvesMinusReference(set, ref!) : set;
             return (
-              <CurveChart key={key} c={c} set={shown} title={diff ? `${set.label}, difference` : set.label} diff={diff} />
+              <CurveChart key={key} c={c} set={shown} title={diff ? t("cmp.curves.diffTitle", { title: set.label }) : set.label} diff={diff} />
             );
           })}
         </div>
@@ -145,11 +148,12 @@ export function CurvesSection({ c }: { c: Ctx }) {
 }
 
 function CurveChart({ c, set, title, diff }: { c: Ctx; set: CompareView["curve_sets"][number]; title: string; diff: boolean }) {
+  const t = useT();
   const option = useMemo(() => curvesOption(set, c.names, c.colors, themeFor(c.dark), diff), [set, c.names, c.colors, c.dark, diff]);
   return (
     <ChartPanel
       title={title}
-      label={`${title} by epoch`}
+      label={t("cmp.curves.byEpoch", { title })}
       option={option}
       height={300}
       table={curveRows(set, c.names)}
@@ -161,6 +165,7 @@ function CurveChart({ c, set, title, diff }: { c: Ctx; set: CompareView["curve_s
 // -- Speed and efficiency -------------------------------------------------------------------------------------
 
 export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: string[]; baseline: string | null; onBaseline: (id: string | null) => void }) {
+  const t = useT();
   const { view, runNames, colors } = c;
   const q = useQuery({ queryKey: ["speedup", ids, baseline], queryFn: () => api.speedup(ids, baseline) });
   const sv = q.data;
@@ -172,9 +177,9 @@ export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: st
   );
 
   let body;
-  if (q.isPending) body = <p className="text-ink-2">Loading the speedup...</p>;
-  else if (q.error) body = <EmptyState>Could not load the speedup: {q.error.message}</EmptyState>;
-  else if (!sv?.available) body = <EmptyState>{sv?.reason ?? "Speedup needs two selected runs with epoch timing."}</EmptyState>;
+  if (q.isPending) body = <p className="text-ink-2">{t("cmp.speed.loading")}</p>;
+  else if (q.error) body = <EmptyState>{t("cmp.speed.error", { message: q.error.message })}</EmptyState>;
+  else if (!sv?.available) body = <EmptyState>{sv?.reason ?? t("cmp.speed.needs")}</EmptyState>;
   else {
     const notes = sv.notes.map((n) => ({ level: n.level === "warn" ? ("warn" as const) : ("info" as const), text: n.text }));
     const p = sv.prediction;
@@ -183,35 +188,41 @@ export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: st
       <div className="flex flex-col gap-4">
         {sv.excluded > 0 && (
           <p className="m-0 text-ui text-ink-2">
-            {sv.excluded} selected {sv.excluded === 1 ? "run has" : "runs have"} no epoch timing and {sv.excluded === 1 ? "is" : "are"} left out.
+            {t(sv.excluded === 1 ? "cmp.speed.excludedOne" : "cmp.speed.excludedMany", { n: sv.excluded })}
           </p>
         )}
         <ChartPanel
-          label="Speedup of each run against the baseline"
+          label={t("cmp.speed.label")}
           option={bOption}
           height={barsHeight(bars.length)}
           table={speedupRows(bars)}
           csvName="compare_speedup.csv"
           tableOpen
-          note="Violet is faster than the baseline, orange slower, grey about the same. Mean epoch time over the epochs of each run."
+          note={t("cmp.speed.note")}
         />
         {notes.length > 0 && <NoteList items={notes} />}
         {p && (
           <p className="m-0 max-w-3xl text-base">
-            The benchmark predicted a 2-GPU speedup of <strong>{p.predicted.toFixed(2)}x</strong> for {nameOf(p.run_id)} and the run
-            measured <strong>{p.measured.toFixed(2)}x</strong>: a prediction error of {p.error_pct >= 0 ? "+" : ""}
-            {p.error_pct.toFixed(0)}%, {p.within ? "within" : "outside"} 15%.
+            {boldParts(
+              t("cmp.speed.prediction", {
+                predicted: p.predicted.toFixed(2),
+                name: nameOf(p.run_id),
+                measured: p.measured.toFixed(2),
+                error: `${p.error_pct >= 0 ? "+" : ""}${p.error_pct.toFixed(0)}`,
+                verdict: p.within ? t("cmp.speed.within") : t("cmp.speed.outside"),
+              }),
+            )}
           </p>
         )}
         {sv.scaling && sOption && (
           <ChartPanel
-            title="Theoretical and measured scaling (minutes per epoch)"
-            label="Epoch time against number of workers"
+            title={t("cmp.speed.scalingTitle")}
+            label={t("cmp.speed.scalingLabel")}
             option={sOption}
             height={320}
             table={scalingRows(sv, view, runNames)}
             csvName="compare_scaling.csv"
-            note="The dashed line is perfect linear scaling from the baseline with identical workers; it holds for data parallelism only."
+            note={t("cmp.speed.scalingNote")}
           />
         )}
       </div>
@@ -220,13 +231,13 @@ export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: st
   const candidates = sv?.candidates ?? [];
   return (
     <Section
-      title="Speed and efficiency"
-      description="How much faster each run is than a baseline, measured on the mean time of an epoch."
+      title={t("cmp.speed.title")}
+      description={t("cmp.speed.desc")}
       actions={
         candidates.length > 1 ? (
           <label className="flex items-center gap-2 text-ui text-ink-2">
-            Baseline
-            <Select value={sv?.baseline_id ?? ""} onChange={(e) => onBaseline(e.target.value)} aria-label="Baseline run">
+            {t("cmp.speed.baseline")}
+            <Select value={sv?.baseline_id ?? ""} onChange={(e) => onBaseline(e.target.value)} aria-label={t("cmp.speed.baselineRun")}>
               {candidates.map((id) => (
                 <option key={id} value={id}>
                   {runNames[view.runs.findIndex((r) => r.id === id)] ?? id}
@@ -245,13 +256,14 @@ export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: st
 // -- Energy ------------------------------------------------------------------------------------------------------------
 
 export function EnergySection({ c }: { c: Ctx }) {
+  const t = useT();
   const { view, runNames } = c;
   const option = useMemo(() => energyOption(view, runNames, themeFor(c.dark)), [view, runNames, c.dark]);
   if (!view.energy.length) return null;
   return (
-    <Section title="Energy" description="Measured on the GPU with NVML; runs trained without energy measurement are not shown.">
+    <Section title={t("cmp.energy.title")} description={t("cmp.energy.desc")}>
       <ChartPanel
-        label="Energy per run, training and evaluation"
+        label={t("cmp.energy.label")}
         option={option}
         height={barsHeight(view.energy.length)}
         table={energyRows(view, runNames)}
@@ -265,19 +277,20 @@ export function EnergySection({ c }: { c: Ctx }) {
 // -- F1 per class -------------------------------------------------------------------------------------------------------
 
 export function ClassF1Section({ c }: { c: Ctx }) {
+  const t = useT();
   const { view, runNames } = c;
   const option = useMemo(() => (view.perclass ? perclassOption(view, runNames, themeFor(c.dark)) : null), [view, runNames, c.dark]);
   if (!view.perclass || !option) return null;
   const never = view.perclass.never_detected;
   return (
-    <Section title="Class by class" description="F1 of each class at the last epoch of each run. The classes a model barely detects stay pale.">
+    <Section title={t("cmp.class.title")} description={t("cmp.class.desc")}>
       <ChartPanel
-        label="F1 per class and run"
+        label={t("cmp.class.label")}
         option={option}
         height={perclassHeight(view)}
         table={perclassRows(view, runNames)}
         csvName="compare_f1_per_class.csv"
-        note={never.length ? `Never detected by any selected run (${never.length}): ${never.join(", ")}.` : undefined}
+        note={never.length ? t("cmp.class.never", { n: never.length, names: never.join(", ") }) : undefined}
       />
     </Section>
   );

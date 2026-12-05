@@ -1,4 +1,5 @@
 import type { EChartsCoreOption } from "echarts/core";
+import { t as tr } from "../i18n";
 import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
 
 export const SANS = '"Geist Variable", ui-sans-serif, system-ui, sans-serif';
@@ -285,7 +286,7 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
   return {
     ...heatFrame(t, {
       left: Y_LABEL_WIDTH + 12,
-      xName: "Epoch",
+      xName: tr("chart.epoch"),
       xLabels,
       xInterval: (i: number) => firstOfEpoch(i) && (Number(xLabels[i]) - 1) % step === 0,
       yData: h.y,
@@ -298,7 +299,7 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
         const x = h.x[xi] ?? 0;
         // x is the position inside the run: epoch ``floor(x) + 1``, ``x - floor(x)`` of the way through.
         const pct = Math.round((x - Math.floor(x)) * 100);
-        return `${esc(h.y[yi] ?? "")}<br/>epoch ${Math.floor(x) + 1} (${pct}% in)<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
+        return `${esc(h.y[yi] ?? "")}<br/>${tr("chart.heatTip", { epoch: Math.floor(x) + 1, pct })}<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
       },
     },
     visualMap: heatVisualMap(t, min, max),
@@ -344,8 +345,9 @@ export interface CurveMarks {
  * loss must really end above its value there; otherwise it is not drawn (a shade that the data
  * do not back would say more than the verdict). The stretch runs to the last epoch. */
 export function lossShadeFrom(d: Pick<RunDetail, "curves" | "verdict">): number | null {
-  const talksAboutLoss = /\b(val(?:idation)?\s+loss|overfitting)\b/i;
-  const epochOf = /\b(?:from|since|at)\s+epoch\s+(\d+)/i;
+  // The server writes its verdict in the language of the request: English or Spanish phrases.
+  const talksAboutLoss = /\b(val(?:idation)?\s+loss|overfitting|pérdida de validación|sobreajuste)/i;
+  const epochOf = /\b(?:from|since|at|desde|en)\s+(?:la\s+)?(?:epoch|época)\s+(\d+)/i;
   for (const text of d.verdict.problems) {
     if (!talksAboutLoss.test(text)) continue;
     const epoch = Number(epochOf.exec(text)?.[1]);
@@ -367,8 +369,8 @@ export function lossOption(d: RunDetail, t: ChartTheme, shade: number | null = n
   return lineOption(
     epochs,
     [
-      { name: "Validation", color: t.valLoss, data: d.curves.map((c) => c.val_loss) },
-      { name: "Train", color: t.train, data: d.curves.map((c) => c.train_loss), dashed: true },
+      { name: tr("chart.validation"), color: t.valLoss, data: d.curves.map((c) => c.val_loss) },
+      { name: tr("chart.train"), color: t.train, data: d.curves.map((c) => c.train_loss), dashed: true },
     ],
     t,
     { shade: shade != null && last != null ? [shade, last] : null },
@@ -381,7 +383,7 @@ export function metricOption(d: RunDetail, t: ChartTheme): EChartsCoreOption {
   const value = d.curves.find((c) => c.epoch === best)?.val_metric;
   return lineOption(
     d.curves.map((c) => c.epoch),
-    [{ name: `Validation ${d.metric_name}`, color: t.accent, data: d.curves.map((c) => c.val_metric) }],
+    [{ name: tr("kpi.validation", { metric: d.metric_name }), color: t.accent, data: d.curves.map((c) => c.val_metric) }],
     t,
     { best: best != null && value != null ? { epoch: best, value } : null },
   );
@@ -395,7 +397,7 @@ export function seriesOption(d: RunDetail, s: MetricSeries, t: ChartTheme): ECha
   const value = at >= 0 ? s.values[at] : null;
   return lineOption(
     d.curves.map((c) => c.epoch),
-    [{ name: `Validation ${s.label}`, color: t.accent, data: s.values }],
+    [{ name: tr("kpi.validation", { metric: s.label }), color: t.accent, data: s.values }],
     t,
     { best: best != null && value != null ? { epoch: best, value } : null },
   );
@@ -404,7 +406,7 @@ export function seriesOption(d: RunDetail, s: MetricSeries, t: ChartTheme): ECha
 /** The values behind :func:`seriesOption`, for its table view. */
 export function seriesRows(d: RunDetail, s: MetricSeries): { header: string[]; rows: string[][] } {
   return {
-    header: ["Epoch", `Validation ${s.label}`],
+    header: [tr("chart.epoch"), tr("kpi.validation", { metric: s.label })],
     rows: d.curves.map((c, i) => [String(c.epoch), s.values[i]?.toFixed(4) ?? "-"]),
   };
 }
@@ -414,12 +416,12 @@ export function curveRows(d: RunDetail, kind: "loss" | "metric"): { header: stri
   const f = (v: Point) => (v == null ? "-" : v.toFixed(4));
   if (kind === "loss") {
     return {
-      header: ["Epoch", "Train loss", "Validation loss"],
+      header: [tr("chart.epoch"), tr("chart.trainLoss"), tr("chart.valLoss")],
       rows: d.curves.map((c) => [String(c.epoch), f(c.train_loss), f(c.val_loss)]),
     };
   }
   return {
-    header: ["Epoch", `Validation ${d.metric_name}`],
+    header: [tr("chart.epoch"), tr("kpi.validation", { metric: d.metric_name })],
     rows: d.curves.map((c) => [String(c.epoch), f(c.val_metric)]),
   };
 }
@@ -520,13 +522,13 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
       trigger: "axis",
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1, type: "solid" } },
       formatter: (ps: { value: [number, number]; marker: string; seriesName: string }[]) => {
-        const head = `Epoch ${ps[0]?.value[0] ?? ""}`;
+        const head = tr("chart.epochN", { n: ps[0]?.value[0] ?? "" });
         return [head, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${fmt(p.value[1])}</b>`)].join("<br/>");
       },
     },
     xAxis: {
       type: "value",
-      name: "Epoch",
+      name: tr("chart.epoch"),
       nameLocation: "middle",
       nameGap: 26,
       ...axisName(t),

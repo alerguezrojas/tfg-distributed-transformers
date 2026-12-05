@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { useT } from "../../i18n";
 import { fmtCount, sampleAlt, topText } from "../../lib/errors";
 import { sampleImageUrl, type DataChoice, type SampleRow } from "../../lib/errorsApi";
 import { cn } from "../../lib/utils";
@@ -24,10 +25,11 @@ export function Result<T extends { available: boolean; reason?: string | null }>
   what: string;
   children: (data: T) => ReactNode;
 }) {
-  if (q.isPending) return <p className="text-ink-2">Loading {what}...</p>;
-  if (q.error) return <Notice>Could not load {what}: {q.error.message}</Notice>;
+  const t = useT();
+  if (q.isPending) return <p className="text-ink-2">{t("status.loading", { what })}</p>;
+  if (q.error) return <Notice>{t("status.error", { what, message: q.error.message })}</Notice>;
   const d = q.data;
-  if (!d.available) return <Notice>{d.reason ?? `There is no data for ${what}.`}</Notice>;
+  if (!d.available) return <Notice>{d.reason ?? t("err.noDataFor", { what })}</Notice>;
   return (
     <div className={cn("flex flex-col gap-6", q.isPlaceholderData && "opacity-60 transition-opacity")} aria-busy={q.isFetching}>
       {children(d)}
@@ -43,15 +45,16 @@ export function ScopeNote({ children }: { children: ReactNode }) {
 /** Full validation set or the monitored subset, when the epoch stored both. */
 export function DataSwitch({ value }: { value: DataChoice }) {
   const { ov, scope, setData } = useErrors();
+  const t = useT();
   if (scope.source !== "val" || ov.n_full == null || ov.n_monitored == null) return null;
   return (
     <Segmented
-      label="Data"
+      label={t("err.data")}
       value={value}
       onChange={setData}
       options={[
-        { value: "full", label: `Full validation set, ${fmtCount(ov.n_full)}` },
-        { value: "subset", label: `Monitored subset, ${fmtCount(ov.n_monitored)}` },
+        { value: "full", label: t("err.fullSet", { n: fmtCount(ov.n_full) }) },
+        { value: "subset", label: t("err.subset", { n: fmtCount(ov.n_monitored) }) },
       ]}
     />
   );
@@ -101,15 +104,16 @@ export function NumberSlider({
 /** The decision threshold: shared by every view that has one, and kept in the URL. */
 export function ThresholdSlider({ value, hint }: { value: number; hint?: string }) {
   const { setThreshold } = useErrors();
+  const t = useT();
   return (
     <NumberSlider
-      label="Decision threshold"
+      label={t("err.threshold")}
       min={0.05}
       max={0.95}
       step={0.01}
       value={value}
       onCommit={setThreshold}
-      hint={hint ?? "A class is predicted when its probability is above this."}
+      hint={hint ?? t("err.thresholdHint")}
     />
   );
 }
@@ -192,6 +196,8 @@ export function SampleCard({
   onSelect?: (pos: number) => void;
 }) {
   const { id } = useErrors();
+  const t = useT();
+  const outcome = t(row.correct ? "err.right" : "err.wrong");
   const body = (
     <>
       {hasThumbs ? (
@@ -207,15 +213,15 @@ export function SampleCard({
         />
       ) : (
         <div className={cn("flex aspect-square w-full items-center justify-center rounded-[14px] bg-surface-2 text-[13px] text-ink-2 outline-[3px] -outline-offset-3", row.correct ? "outline-good" : "outline-critical")}>
-          No image stored
+          {t("err.noImage")}
         </div>
       )}
       <div className="px-1 pt-2 text-left text-[13px] leading-5">
         <div className="font-medium text-ink [overflow-wrap:anywhere]">
-          #{row.pos} {row.correct ? "right" : "wrong"}
+          {t("err.sampleRow", { pos: row.pos, outcome })}
         </div>
-        <div className="text-ink-2 [overflow-wrap:anywhere]">True {row.true}</div>
-        <div className="text-ink-2 [overflow-wrap:anywhere]">Predicted {row.pred}</div>
+        <div className="text-ink-2 [overflow-wrap:anywhere]">{t("err.true", { name: row.true })}</div>
+        <div className="text-ink-2 [overflow-wrap:anywhere]">{t("err.pred", { name: row.pred })}</div>
         <div className="text-ink-2 [overflow-wrap:anywhere]">{topText(row.top)}</div>
       </div>
     </>
@@ -245,7 +251,8 @@ export function SampleGrid({
   selected?: number | null;
   onSelect?: (pos: number) => void;
 }) {
-  if (rows.length === 0) return <Notice>No sample matches.</Notice>;
+  const t = useT();
+  if (rows.length === 0) return <Notice>{t("err.noSample")}</Notice>;
   return (
     <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,150px),1fr))] gap-3 p-0">
       {rows.map((r) => (

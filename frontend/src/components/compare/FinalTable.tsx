@@ -1,5 +1,6 @@
 import type { CompareView } from "../../lib/api";
 import { cellText, statusTone, visibleColumns } from "../../lib/compare";
+import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { Panel, Status, TD, TH } from "../ui/primitives";
 
@@ -9,11 +10,12 @@ const TEXT_COLUMNS = new Set(["Run", "Status", "Started", "Env", "Dataset", "See
 /** The final values of every series, one row each. The best value of every result column is in the
  * accent colour and bold; ``hide`` leaves out the columns every series shares. */
 export function FinalTable({ view, names, hide }: { view: CompareView; names: string[]; hide: boolean }) {
+  const t = useT();
   const cols = visibleColumns(view, hide);
   return (
     <Panel className="overflow-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
-        <caption className="sr-only">Final values of the compared runs</caption>
+        <caption className="sr-only">{t("cmp.final.caption")}</caption>
         <thead>
           <tr>
             {cols.map((c, k) => {

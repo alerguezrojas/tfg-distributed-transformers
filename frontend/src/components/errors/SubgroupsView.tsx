@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useT } from "../../i18n";
 import { themeFor } from "../../lib/charts";
 import { groupOption } from "../../lib/errorCharts";
 import { SUBGROUP_LABELS, SUBGROUP_METRICS, gapSentence, gapTable, groupCell, groupTable, type SubgroupMetric, fmtCount } from "../../lib/errors";
@@ -17,6 +18,7 @@ const BOOTS = [0, 200, 1000];
 /** Subgroups: the same metrics for each centre, sex or age band, and the gap between them. */
 export function SubgroupsView() {
   const { id, scope, ov } = useErrors();
+  const t = useT();
   const [variable, setVariable] = useState<string | null>(null);
   const [bins, setBins] = useState(4);
   const [minSize, setMinSize] = useState(20);
@@ -29,7 +31,7 @@ export function SubgroupsView() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         {variables.length > 0 && (
-          <LabelledSelect label="Variable" value={variable ?? q.data?.variable ?? variables[0] ?? ""} onChange={setVariable}>
+          <LabelledSelect label={t("err.sg.variable")} value={variable ?? q.data?.variable ?? variables[0] ?? ""} onChange={setVariable}>
             {variables.map((v) => (
               <option key={v} value={v}>
                 {v}
@@ -37,21 +39,21 @@ export function SubgroupsView() {
             ))}
           </LabelledSelect>
         )}
-        <NumberSlider label="Bands for numeric variables" min={2} max={8} step={1} value={bins} onCommit={setBins} format={(v) => String(v)} hint="A variable with many values (age) is cut in bands of equal size." />
+        <NumberSlider label={t("err.sg.bands")} min={2} max={8} step={1} value={bins} onCommit={setBins} format={(v) => String(v)} hint={t("err.sg.bandsHint")} />
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
         <label className="flex flex-col gap-1 text-ui">
-          <span className="text-ink-2">Minimum group size</span>
+          <span className="text-ink-2">{t("err.sg.minSize")}</span>
           <Input type="number" min={1} max={1000} value={minSize} onChange={(e) => setMinSize(Math.max(1, Number(e.target.value) || 1))} className="w-28" />
         </label>
-        <LabelledSelect label="Confidence intervals" value={boot} onChange={(v) => setBoot(Number(v))}>
+        <LabelledSelect label={t("err.cv.ci")} value={boot} onChange={(v) => setBoot(Number(v))}>
           {BOOTS.map((b) => (
             <option key={b} value={b}>
-              {b === 0 ? "Off" : `${fmtCount(b)} resamples`}
+              {b === 0 ? t("err.cv.off") : t("err.cv.resamples", { n: fmtCount(b) })}
             </option>
           ))}
         </LabelledSelect>
       </div>
-      <Result q={q} what="the subgroups">
+      <Result q={q} what={t("err.what.subgroups")}>
         {(r) => <Body r={r} />}
       </Result>
     </div>
@@ -59,24 +61,25 @@ export function SubgroupsView() {
 }
 
 function Body({ r }: { r: SubgroupResult }) {
+  const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const [metric, setMetric] = useState<SubgroupMetric>("auc");
-  const option = useMemo(() => groupOption(r, metric, SUBGROUP_LABELS[metric], theme), [r, metric, theme]);
+  const option = useMemo(() => groupOption(r, metric, t(SUBGROUP_LABELS[metric]), theme), [r, metric, theme, t]);
   const rows = [...(r.overall ? [r.overall] : []), ...r.groups];
   return (
     <>
       <ScopeNote>
-        {r.note} {r.interval_note ?? "No intervals: point estimates only."}
+        {r.note} {r.interval_note ?? t("err.sg.noIntervals")}
       </ScopeNote>
       <Panel className="p-2 sm:p-4">
-        <h3 className="m-0 px-2 pb-3 text-base font-semibold">Metrics by {r.variable}</h3>
+        <h3 className="m-0 px-2 pb-3 text-base font-semibold">{t("err.sg.by", { variable: r.variable })}</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
-            <caption className="sr-only">Metrics of each group of {r.variable}</caption>
+            <caption className="sr-only">{t("err.sg.caption", { variable: r.variable })}</caption>
             <thead>
               <tr>
-                {["Group", "Samples", ...SUBGROUP_METRICS.map((m) => SUBGROUP_LABELS[m])].map((h, k) => (
+                {[t("err.col.group"), t("err.col.samples"), ...SUBGROUP_METRICS.map((m) => t(SUBGROUP_LABELS[m]))].map((h, k) => (
                   <th key={h} scope="col" className={cn("sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2", k === 0 ? "text-left" : "text-right")}>
                     {h}
                   </th>
@@ -91,7 +94,7 @@ function Body({ r }: { r: SubgroupResult }) {
                   </th>
                   <td className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">
                     {fmtCount(g.n)}
-                    {g.small ? " (small)" : ""}
+                    {g.small ? ` ${t("err.small")}` : ""}
                   </td>
                   {SUBGROUP_METRICS.map((m) => (
                     <td key={m} className="h-9 border-b border-rule-soft px-3 text-right whitespace-nowrap tabular-nums">
@@ -105,17 +108,17 @@ function Body({ r }: { r: SubgroupResult }) {
         </div>
       </Panel>
       <p className="m-0 max-w-3xl text-ui text-ink-2">{gapSentence(r)}</p>
-      <TableDetails title="Gap between the groups" data={gapTable(r)} open />
-      <TableDetails title="Metrics by group as a table" data={groupTable(r)} />
+      <TableDetails title={t("err.sg.gap")} data={gapTable(r)} open />
+      <TableDetails title={t("err.sg.table")} data={groupTable(r)} />
       <ChartCard
-        title={`${SUBGROUP_LABELS[metric]} by ${r.variable}`}
-        note="Dashed line: all samples. Whiskers: the interval, when it was asked for. Groups below the minimum size are left out."
+        title={t("err.sg.chart", { metric: t(SUBGROUP_LABELS[metric]), variable: r.variable })}
+        note={t("err.sg.chartNote")}
         option={option}
-        label={`${SUBGROUP_LABELS[metric]} of each group`}
+        label={t("err.sg.chartLabel", { metric: t(SUBGROUP_LABELS[metric]) })}
         height={300}
-        table={{ header: ["Group", "Samples", SUBGROUP_LABELS[metric]], rows: r.groups.map((g) => [g.group, String(g.n), groupCell(g, metric)]) }}
+        table={{ header: [t("err.col.group"), t("err.col.samples"), t(SUBGROUP_LABELS[metric])], rows: r.groups.map((g) => [g.group, String(g.n), groupCell(g, metric)]) }}
       >
-        <div role="group" aria-label="Metric to plot" className="flex flex-wrap gap-1.5 pb-2">
+        <div role="group" aria-label={t("err.sg.plot")} className="flex flex-wrap gap-1.5 pb-2">
           {SUBGROUP_METRICS.map((m) => (
             <button
               key={m}
@@ -124,14 +127,13 @@ function Body({ r }: { r: SubgroupResult }) {
               onClick={() => setMetric(m)}
               className={cn("min-h-8 cursor-pointer rounded-full px-3 text-ui", m === metric ? "bg-accent-soft font-medium text-accent" : "bg-surface-2 text-ink-2 hover:text-ink")}
             >
-              {SUBGROUP_LABELS[m]}
+              {t(SUBGROUP_LABELS[m])}
             </button>
           ))}
         </div>
       </ChartCard>
       <HowToRead>
-        A model can do well overall and fail on one group. Compare each group with the line for all samples and look at how wide the interval is: with few samples a gap may be noise. For ECE, lower is better; for the
-        others, higher.
+        {t("err.sg.how")}
       </HowToRead>
     </>
   );

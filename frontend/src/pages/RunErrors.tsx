@@ -16,6 +16,7 @@ import { SubgroupsView } from "../components/errors/SubgroupsView";
 import { PageTitle, Segmented } from "../components/ui/primitives";
 import { type RunDetail } from "../lib/api";
 import { errorsApi, type DataChoice, type Source } from "../lib/errorsApi";
+import { useT } from "../i18n";
 import { VIEW_LABELS, chosenView, epochLabel, intParam, orderedViews, thresholdParam, type ViewKey } from "../lib/errors";
 import { useLiveMs } from "../lib/live";
 
@@ -33,6 +34,7 @@ const VIEWS: Record<ViewKey, () => React.JSX.Element> = {
 /** "Where and how does it go wrong?": eight views of the model's mistakes. The view, source, epoch,
  * data and threshold live in the URL; the views without data go last, dimmed, and say what they need. */
 export function RunErrors() {
+  const t = useT();
   const detail = useOutletContext<RunDetail>();
   const id = detail.run.id;
   const live = useLiveMs(id);
@@ -89,25 +91,25 @@ export function RunErrors() {
   return (
     <Page className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <PageTitle>Where and how does it go wrong?</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">Which classes the model mixes up, how sure it is when it fails and which samples it gets wrong.</p>
+        <PageTitle>{t("err.title")}</PageTitle>
+        <p className="m-0 max-w-2xl text-base text-ink-2">{t("err.lead")}</p>
       </header>
-      {q.isPending && <p className="text-ink-2">Loading the errors...</p>}
-      {q.error && <Notice>Could not load the errors: {q.error.message}</Notice>}
-      {ov && !ov.available && <Notice>{ov.reason ?? "This run has no data to inspect."}</Notice>}
+      {q.isPending && <p className="text-ink-2">{t("err.loading")}</p>}
+      {q.error && <Notice>{t("err.loadError", { message: q.error.message })}</Notice>}
+      {ov && !ov.available && <Notice>{ov.reason ?? t("err.noData")}</Notice>}
       {ov && ov.available && ctx && (
         <ErrorsCtx.Provider value={ctx}>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             {ov.sources.filter((s) => s.available).length > 1 && (
               <Segmented
-                label="Source of the predictions"
+                label={t("err.source")}
                 options={ov.sources.filter((s) => s.available).map((s) => ({ value: s.key as Source, label: s.label }))}
                 value={ov.source as Source}
                 onChange={(s) => set({ source: s }, ["epoch", "data"])}
               />
             )}
             {ov.source === "val" && ov.epochs.length > 0 && (
-              <LabelledSelect label="Epoch" value={ov.epoch ?? ""} onChange={(v) => set({ epoch: v })}>
+              <LabelledSelect label={t("chart.epoch")} value={ov.epoch ?? ""} onChange={(v) => set({ epoch: v })}>
                 {ov.epochs.map((e) => (
                   <option key={e} value={e}>
                     {epochLabel(e, ov.best_epoch)}
@@ -117,8 +119,8 @@ export function RunErrors() {
             )}
           </div>
           <Segmented
-            label="Error view"
-            options={order.map((v) => ({ value: v.key as ViewKey, label: VIEW_LABELS[v.key as ViewKey] ?? v.label, muted: !v.available }))}
+            label={t("err.view")}
+            options={order.map((v) => ({ value: v.key as ViewKey, label: VIEW_LABELS[v.key as ViewKey] ? t(VIEW_LABELS[v.key as ViewKey]) : v.label, muted: !v.available }))}
             value={(view?.key ?? "confusion") as ViewKey}
             onChange={(v) => set({ view: v })}
             className="self-start"

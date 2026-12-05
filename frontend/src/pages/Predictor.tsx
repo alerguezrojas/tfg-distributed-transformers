@@ -11,6 +11,7 @@ import { QualityView } from "../components/predictor/QualityView";
 import { RunsView } from "../components/predictor/RunsView";
 import { ScalingView } from "../components/predictor/ScalingView";
 import { PageTitle, Segmented } from "../components/ui/primitives";
+import { useT } from "../i18n";
 import { api, type PredictorOptions, type PredictorParams } from "../lib/api";
 import { VIEWS, matchingRuns, parsePredictor, predictorSearch, resolveParams, type ViewKey } from "../lib/predictor";
 
@@ -18,23 +19,25 @@ import { VIEWS, matchingRuns, parsePredictor, predictorSearch, resolveParams, ty
  * control, the formulas, the predictor's record against measurements, the scaling, the benchmark
  * reports and the real runs. The whole state is in the address. */
 export function PredictorPage() {
+  const t = useT();
   const options = useQuery({ queryKey: ["predictor-options"], queryFn: api.predictorOptions, staleTime: 300_000 });
   return (
     <Page className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <PageTitle>Predictor</PageTitle>
+        <PageTitle>{t("pred.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">
-          What a training takes before you run it: time, memory and energy from closed formulas, and how far those have been from real runs.
+          {t("pred.lead")}
         </p>
       </header>
-      {options.isPending && <p className="text-ink-2">Loading the predictor...</p>}
-      {options.error && <Notice>Could not load the predictor: {options.error.message}</Notice>}
+      {options.isPending && <p className="text-ink-2">{t("pred.loading")}</p>}
+      {options.error && <Notice>{t("pred.loadError", { message: options.error.message })}</Notice>}
       {options.data && <Predictor options={options.data} />}
     </Page>
   );
 }
 
 function Predictor({ options }: { options: PredictorOptions }) {
+  const t = useT();
   const [search, setSearch] = useSearchParams();
   const url = useMemo(() => parsePredictor(search), [search]);
   const params = useMemo(() => resolveParams(url.params, options.defaults), [url.params, options.defaults]);
@@ -57,11 +60,11 @@ function Predictor({ options }: { options: PredictorOptions }) {
     <>
       <PredictorForm options={options} params={params} onChange={(p) => go(p)} />
       {estimate.error && <Notice>{estimate.error.message}</Notice>}
-      {!view && estimate.isPending && <p className="text-ink-2">Working it out...</p>}
+      {!view && estimate.isPending && <p className="text-ink-2">{t("pred.working")}</p>}
       {view && !estimate.error && <Answer view={view} runs={same} />}
       {view && !estimate.error && (
         <div className="flex flex-col gap-8">
-          <Segmented label="Predictor view" options={VIEWS} value={url.view} onChange={(v) => go(params, { view: v })} className="self-start" />
+          <Segmented label={t("pred.viewLabel")} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} value={url.view} onChange={(v) => go(params, { view: v })} className="self-start" />
           {url.view === "formulas" && <FormulasView view={view} />}
           {url.view === "quality" && <QualityView params={params} />}
           {url.view === "scaling" && <ScalingView params={params} />}

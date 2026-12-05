@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { t } from "../i18n";
 import { api, type LiveProgress } from "./api";
 
 /** How often the pages of a run in progress ask the server again. */
@@ -24,7 +25,12 @@ export function useLiveMs(runId: string): number | false {
 /** Where a running run is, for the bar: "epoch 4 of 15, batch 120 of 310" (what it knows). */
 export function liveText(live: LiveProgress | null | undefined): string {
   if (!live || live.epoch == null) return "";
-  const parts = [live.epochs != null ? `epoch ${live.epoch} of ${live.epochs}` : `epoch ${live.epoch}`];
-  if (live.batch != null) parts.push(live.n_batches != null ? `batch ${live.batch} of ${live.n_batches}` : `batch ${live.batch}`);
+  const parts = [
+    live.epochs != null ? t("live.epochOf", { epoch: live.epoch, total: live.epochs }) : t("live.epoch", { epoch: live.epoch }),
+  ];
+  if (live.batch != null)
+    parts.push(
+      live.n_batches != null ? t("live.batchOf", { batch: live.batch, total: live.n_batches }) : t("live.batch", { batch: live.batch }),
+    );
   return parts.join(", ");
 }

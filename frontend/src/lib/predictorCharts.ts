@@ -4,7 +4,8 @@ import type { EChartsCoreOption } from "echarts/core";
 import type { BenchmarkView, PredictorScalingView, QualityView, RunPredictionRow } from "./api";
 import { axisLabel, axisLine, axisName, esc, gridLines, SANS, tooltipStyle, type ChartTheme } from "./charts";
 import type { TableData } from "../components/ValueTable";
-import { fmtError, fmtSpan } from "./predictor";
+import { t as msg } from "../i18n";
+import { fmtError, fmtSpan, limitName } from "./predictor";
 
 const quiet = { axisLine: { show: false }, axisTick: { show: false } };
 
@@ -28,10 +29,10 @@ export function priorOption(q: QualityView, t: ChartTheme): EChartsCoreOption {
       formatter: (ps: { seriesId: string; value: [number, number] }[]) => {
         const v = ps.find((p) => p.seriesId === "val");
         const tr = ps.find((p) => p.seriesId === "train");
-        return [`Epoch ${v?.value[0] ?? ""}`, v && `Validation F1: <b>${v.value[1].toFixed(3)}</b> (plus or minus ${q.band.toFixed(3)})`, tr && `Training F1: ${tr.value[1].toFixed(3)}`].filter(Boolean).join("<br/>");
+        return [msg("cmp.chart.epochN", { n: v?.value[0] ?? "" }), v && `${msg("pred.c.valTip")} <b>${v.value[1].toFixed(3)}</b> (${msg("pred.c.plusMinus", { band: q.band.toFixed(3) })})`, tr && `${msg("pred.c.trainTip")} ${tr.value[1].toFixed(3)}`].filter(Boolean).join("<br/>");
       },
     },
-    xAxis: { type: "value", name: "Epoch", nameLocation: "middle", nameGap: 26, ...axisName(t), min: 1, max: "dataMax", minInterval: 1, axisLabel: axisLabel(t), ...quiet, splitLine: { show: false } },
+    xAxis: { type: "value", name: msg("cmp.chart.epoch"), nameLocation: "middle", nameGap: 26, ...axisName(t), min: 1, max: "dataMax", minInterval: 1, axisLabel: axisLabel(t), ...quiet, splitLine: { show: false } },
     yAxis: { type: "value", min: 0, max: 1, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
     series: [
       { id: "band-lo", type: "line", stack: "band", data: lower, symbol: "none", lineStyle: { width: 0 }, silent: true, z: 1 },
@@ -61,7 +62,7 @@ export function priorOption(q: QualityView, t: ChartTheme): EChartsCoreOption {
 
 export function priorRows(q: QualityView): TableData {
   return {
-    header: ["Epoch", "Validation F1", "Training F1"],
+    header: [msg("cmp.chart.epoch"), msg("pred.c.valF1"), msg("pred.c.trainF1")],
     rows: q.curve.map((p) => [String(p.epoch), p.val_f1.toFixed(3), p.train_f1.toFixed(3)]),
   };
 }
@@ -76,14 +77,14 @@ export function speedupOption(s: PredictorScalingView, t: ChartTheme): EChartsCo
       ...tooltipStyle(t),
       trigger: "axis",
       formatter: (ps: { seriesName: string; marker: string; value: [string, number] }[]) =>
-        [`${ps[0]?.value[0] ?? ""} GPUs`, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(2)}x</b>`)].join("<br/>"),
+        [msg("pred.c.gpusTip", { n: ps[0]?.value[0] ?? "" }), ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(2)}x</b>`)].join("<br/>"),
     },
-    xAxis: { type: "category", data: labels, name: "GPUs", nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
+    xAxis: { type: "category", data: labels, name: msg("pred.c.gpusAxis"), nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
     yAxis: { type: "value", min: 0, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
     series: [
       {
         type: "line",
-        name: "Perfect scaling",
+        name: msg("pred.c.perfect"),
         data: s.points.map((p) => [String(p.n_gpus), p.n_gpus]),
         symbol: "none",
         color: t.ink2,
@@ -91,7 +92,7 @@ export function speedupOption(s: PredictorScalingView, t: ChartTheme): EChartsCo
       },
       {
         type: "line",
-        name: "Predicted",
+        name: msg("pred.c.predicted"),
         data: s.points.map((p) => [String(p.n_gpus), p.speedup]),
         symbol: "circle",
         symbolSize: 8,
@@ -105,14 +106,14 @@ export function speedupOption(s: PredictorScalingView, t: ChartTheme): EChartsCo
 
 export function scalingRows(s: PredictorScalingView): TableData {
   return {
-    header: ["GPUs", "Epoch time", "Speedup", "Efficiency", "Limit", "Memory per GPU (GB)", "Energy, whole run (Wh)"],
+    header: [msg("pred.c.gpusAxis"), msg("pred.c.epochTime"), msg("pred.bm.speedup"), msg("pred.c.efficiency"), msg("pred.c.limit"), msg("pred.c.memGpu"), msg("pred.c.energyRun")],
     rows: s.points.map((p) => [
       String(p.n_gpus),
       fmtSpan(p.epoch_s),
       `${p.speedup.toFixed(2)}x`,
       `${Math.round(p.efficiency * 100)} %`,
-      p.bottleneck,
-      p.vram_gb.toFixed(1) + (p.fits ? "" : " (does not fit)"),
+      limitName(p.bottleneck),
+      p.vram_gb.toFixed(1) + (p.fits ? "" : ` ${msg("pred.c.noFit")}`),
       p.energy_total_wh.toFixed(0),
     ]),
   };
@@ -138,9 +139,9 @@ function perBatch(b: BenchmarkView, t: ChartTheme, pick: (r: BenchmarkView["rows
       trigger: "axis",
       axisPointer: { type: "shadow" },
       formatter: (ps: { seriesName: string; marker: string; value: number | null; axisValue: string }[]) =>
-        [`Batch ${ps[0]?.axisValue ?? ""}`, ...ps.map((p) => `${p.marker} trace ${esc(p.seriesName)}: <b>${p.value == null ? "-" : p.value}</b> ${unit}`)].join("<br/>"),
+        [msg("pred.c.batchTip", { n: ps[0]?.axisValue ?? "" }), ...ps.map((p) => `${p.marker} ${msg("pred.bm.trace", { name: esc(p.seriesName) })}: <b>${p.value == null ? "-" : p.value}</b> ${unit}`)].join("<br/>"),
     },
-    xAxis: { type: "category", data: xs.map(String), name: "Batch size", nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
+    xAxis: { type: "category", data: xs.map(String), name: msg("pred.c.batchAxis"), nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
     yAxis: { type: "value", name, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" }, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
     series: traces(b).map((trace, i) => ({
       type: "bar",
@@ -151,7 +152,7 @@ function perBatch(b: BenchmarkView, t: ChartTheme, pick: (r: BenchmarkView["rows
       data: xs.map((x) => b.rows.find((r) => r.batch === x && r.trace === trace && !r.oom) ?? null).map((r) => (r ? pick(r) : null)),
       markLine:
         free && i === 0
-          ? { silent: true, symbol: "none", animation: false, lineStyle: { color: t.ink2, width: 1, type: [4, 4] as number[] }, label: { formatter: `Free memory ${free} GB`, color: t.ink2, fontFamily: SANS, fontSize: 12, position: "insideEndTop" }, data: [{ yAxis: free }] }
+          ? { silent: true, symbol: "none", animation: false, lineStyle: { color: t.ink2, width: 1, type: [4, 4] as number[] }, label: { formatter: msg("pred.c.freeMem", { gb: free }), color: t.ink2, fontFamily: SANS, fontSize: 12, position: "insideEndTop" }, data: [{ yAxis: free }] }
           : undefined,
     })),
   };
@@ -166,7 +167,7 @@ export function traceNames(b: BenchmarkView): { name: string; index: number }[] 
 
 export function benchmarkRows(b: BenchmarkView): TableData {
   return {
-    header: ["Batch", "Trace", "Training img/s", "Evaluation img/s", "Peak memory (GB)", "Epoch (min)", "Fits"],
+    header: [msg("pred.c.hBatch"), msg("pred.c.hTrace"), msg("pred.c.hTrainImg"), msg("pred.c.hEvalImg"), msg("pred.c.hPeak"), msg("pred.c.hEpochMin"), msg("pred.c.hFits")],
     rows: b.rows.map((r) => [
       String(r.batch),
       r.trace,
@@ -174,7 +175,7 @@ export function benchmarkRows(b: BenchmarkView): TableData {
       r.img_s_eval?.toFixed(1) ?? "-",
       r.peak_vram_gb?.toFixed(2) ?? "-",
       r.epoch_min?.toFixed(1) ?? "-",
-      r.oom ? "no" : "yes",
+      r.oom ? msg("pred.c.no") : msg("pred.c.yes"),
     ]),
   };
 }
@@ -193,7 +194,7 @@ export function scatterOption(rows: RunPredictionRow[], names: Map<string, strin
   const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...values, 100))));
   const dot = (kind: string, color: string) => ({
     type: "scatter",
-    name: kind,
+    name: kind === "Calibration" ? msg("pred.kind.calibration") : msg("pred.kind.validation"),
     data: pts.filter((r) => (r.kind === CALIBRATION) === (kind === "Calibration")).map((r) => ({ value: [r.predicted_s!, r.measured_s!], run: r.run_id, error: r.error_pct })),
     symbolSize: 11,
     itemStyle: { color, borderColor: t.surface, borderWidth: 1.5, opacity: 0.9 },
@@ -206,13 +207,13 @@ export function scatterOption(rows: RunPredictionRow[], names: Map<string, strin
       trigger: "item",
       formatter: (p: { data?: { value: [number, number]; run: string; error: number | null } }) =>
         p.data
-          ? [esc(names.get(p.data.run) ?? p.data.run), `Predicted ${fmtSpan(p.data.value[0])}, measured ${fmtSpan(p.data.value[1])}`, `Error <b>${fmtError(p.data.error)}</b>`].join("<br/>")
+          ? [esc(names.get(p.data.run) ?? p.data.run), msg("pred.c.predictedTip", { a: fmtSpan(p.data.value[0]), b: fmtSpan(p.data.value[1]) }), `${msg("pred.c.errorTip")} <b>${fmtError(p.data.error)}</b>`].join("<br/>")
           : "",
     },
-    xAxis: axis("Predicted epoch time"),
-    yAxis: { ...axis("Measured epoch time"), nameLocation: "end" as const, nameGap: 12, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" } },
+    xAxis: axis(msg("pred.c.predictedAxis")),
+    yAxis: { ...axis(msg("pred.c.measuredAxis")), nameLocation: "end" as const, nameGap: 12, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" } },
     series: [
-      { type: "line", name: "Perfect prediction", data: [[lo, lo], [hi, hi]], symbol: "none", silent: true, lineStyle: { width: 1.5, type: [5, 5] as number[], color: t.ink2 } },
+      { type: "line", name: msg("pred.c.perfectPred"), data: [[lo, lo], [hi, hi]], symbol: "none", silent: true, lineStyle: { width: 1.5, type: [5, 5] as number[], color: t.ink2 } },
       dot("Validation", t.accent),
       dot("Calibration", t.series[1] ?? t.valLoss),
     ],
@@ -221,7 +222,7 @@ export function scatterOption(rows: RunPredictionRow[], names: Map<string, strin
 
 export function runsTable(rows: RunPredictionRow[], names: Map<string, string>): TableData {
   return {
-    header: ["Run", "GPU", "Predicted epoch (s)", "Measured epoch (s)", "Error", "Kind"],
+    header: [msg("cmp.chart.run"), msg("pred.cost.gpu"), msg("pred.c.hPredEpoch"), msg("pred.c.hMeasEpoch"), msg("pred.r.hError"), msg("pred.r.hKind")],
     rows: rows.map((r) => [
       names.get(r.run_id) ?? r.run_id,
       r.gpu ?? "-",

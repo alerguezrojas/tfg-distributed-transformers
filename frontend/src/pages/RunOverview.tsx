@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../lib/live";
 import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
 import { ClassSection } from "../components/overview/ClassSection";
 import { InsideBlock } from "../components/overview/InsideBlock";
@@ -31,14 +32,17 @@ export function runFacts(d: RunDetail): [string, string][] {
   const { run } = d;
   const strategy = d.settings.find((s) => s.name === "Strategy")?.value ?? run.mode;
   const facts: [string, string][] = [
-    ["Started", fmtDate(run.started_at)],
-    ["Environment", run.env],
-    ["Strategy", strategy],
-    ["Epochs", run.planned_epochs ? `${run.epochs_done} of ${run.planned_epochs}` : String(run.epochs_done)],
+    [t("overview.started"), fmtDate(run.started_at)],
+    [t("overview.env"), run.env],
+    [t("overview.strategy"), strategy],
+    [
+      t("overview.epochs"),
+      run.planned_epochs ? t("overview.epochsOf", { done: run.epochs_done, planned: run.planned_epochs }) : String(run.epochs_done),
+    ],
   ];
-  if (run.duration_s != null) facts.push(["Duration", fmtDuration(run.duration_s)]);
-  if (run.energy_kwh != null) facts.push(["GPU energy", fmtEnergy(run.energy_kwh)]);
-  if (run.test != null) facts.push([`Test ${d.metric_name}`, fmtMetric(run.test)]);
+  if (run.duration_s != null) facts.push([t("overview.duration"), fmtDuration(run.duration_s)]);
+  if (run.energy_kwh != null) facts.push([t("overview.energy"), fmtEnergy(run.energy_kwh)]);
+  if (run.test != null) facts.push([t("overview.test", { metric: d.metric_name }), fmtMetric(run.test)]);
   return facts;
 }
 
@@ -53,6 +57,7 @@ export function problemNotes(d: RunDetail): { level: Tone; text: string }[] {
 
 export function RunOverview() {
   const detail = useOutletContext<RunDetail>();
+  const t = useT();
   const { run, verdict } = detail;
   // Shared with the class section (same key): one request for both.
   const live = useLiveMs(run.id);
@@ -77,11 +82,11 @@ export function RunOverview() {
         <PredictLink runId={run.id} />
       </header>
 
-      <KpiStrip items={runKpis(detail, report.data)} label="Results of the run" />
+      <KpiStrip items={runKpis(detail, report.data)} label={t("overview.results")} />
 
       <CaseViewer runId={run.id} />
 
-      <Section title="How it learned" description={`Validation ${detail.metric_name} and loss after each epoch.`}>
+      <Section title={t("overview.learned")} description={t("overview.learnedDesc", { metric: detail.metric_name })}>
         <div className="flex flex-col gap-4">
           <LearningWindow detail={detail} />
           {notes.length > 0 && <NoteList items={notes} />}

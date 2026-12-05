@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
+import { useT } from "../../i18n";
 import { api, caseImageUrl, type CaseSet, type ClassReport } from "../../lib/api";
 import { classTag, exampleOf } from "../../lib/cases";
 import {
@@ -12,6 +13,7 @@ import {
   rowShare,
   shadePercent,
 } from "../../lib/classes";
+import { fmtInt } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { Section } from "../ui/primitives";
 
@@ -30,13 +32,13 @@ export function ClassSection({ runId }: { runId: string }) {
 }
 
 function Classes({ runId, r, epoch, panel }: { runId: string; r: ClassReport; epoch: number; panel: CaseSet | null }) {
+  const t = useT();
   const total = r.support.reduce((s, n) => s + n, 0);
-  const unit = r.ordinal ? "grade" : "class";
-  const sentences = [nearbySentence(r), recallSentence(r)].filter(Boolean).join(" ");
+    const sentences = [nearbySentence(r), recallSentence(r)].filter(Boolean).join(" ");
   return (
     <Section
-      title={r.ordinal ? "Grade by grade" : "Class by class"}
-      description={`How often the model finds each ${unit} on the ${total.toLocaleString("en-US")} validation samples at epoch ${epoch}. ${sentences}`.trim()}
+      title={t(r.ordinal ? "classes.titleGrade" : "classes.titleClass")}
+      description={t("classes.desc", { unit: t(r.ordinal ? "classes.unitGrade" : "classes.unitClass"), total: fmtInt(total), epoch, sentences }).trim()}
     >
       <div className="flex flex-col gap-4">
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-4 p-0">
@@ -51,17 +53,18 @@ function Classes({ runId, r, epoch, panel }: { runId: string; r: ClassReport; ep
 }
 
 function ClassCard({ runId, r, i, panel }: { runId: string; r: ClassReport; i: number; panel: CaseSet | null }) {
+  const t = useT();
   const name = r.classes[i];
   const at = panel ? exampleOf(panel.cases, i) : -1;
   const example = panel && at >= 0 ? panel.cases[at] : null;
   const recall = r.recall[i];
-  const caption = [example?.detail, `${(r.support[i] ?? 0).toLocaleString("en-US")} in validation`].filter(Boolean).join(", ");
+  const caption = [example?.detail, t("classes.inValidation", { n: fmtInt(r.support[i] ?? 0) })].filter(Boolean).join(", ");
   return (
     <li className="m-0 flex flex-col rounded-[22px] bg-surface p-2.5 pb-4">
       {example && (
         <img
           src={caseImageUrl(runId, example.index, "tissue", null)}
-          alt={`Validation example of ${name}${example.detail ? `, ${example.detail}` : ""}`}
+          alt={t("classes.example", { name: name ?? "" }) + (example.detail ? `, ${example.detail}` : "")}
           loading="lazy"
           decoding="async"
           className="block aspect-square w-full rounded-[14px] bg-surface-2 object-cover"
@@ -72,7 +75,7 @@ function ClassCard({ runId, r, i, panel }: { runId: string; r: ClassReport; i: n
           <span className="text-[17px] leading-6 font-semibold [overflow-wrap:anywhere]">{name}</span>
           <span className="text-[17px] font-semibold text-accent">{fmtRecall(recall)}</span>
         </div>
-        <div className="mt-2 h-1.5 rounded-[3px] bg-rule-soft" role="img" aria-label={`Recall ${fmtRecall(recall)}`}>
+        <div className="mt-2 h-1.5 rounded-[3px] bg-rule-soft" role="img" aria-label={t("classes.recall", { value: fmtRecall(recall) })}>
           <div className="h-1.5 rounded-[3px] bg-accent" style={{ width: `${recall != null ? (recall * 100).toFixed(1) : 0}%` }} />
         </div>
         <div className="mt-2 text-[13px] leading-5 text-ink-2">{caption}</div>
@@ -83,21 +86,22 @@ function ClassCard({ runId, r, i, panel }: { runId: string; r: ClassReport; i: n
 
 /** Rows are the label, columns the model's answer; the shade is the share of the row. */
 function Matrix({ r, epoch, total }: { r: ClassReport; epoch: number; total: number }) {
+  const t = useT();
   return (
     <figure className="m-0 rounded-surface bg-surface p-5 sm:p-7">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="text-[17px] font-semibold">Confusion matrix, epoch {epoch}</span>
+        <span className="text-[17px] font-semibold">{t("classes.matrix", { epoch })}</span>
         <span className="text-ui text-ink-2">
-          {total.toLocaleString("en-US")} validation samples; shade is the share of the row
+          {t("classes.matrixNote", { total: fmtInt(total) })}
         </span>
       </figcaption>
       <div className="mt-5 overflow-x-auto">
         <table className="w-full border-separate border-spacing-1 text-ui" style={{ minWidth: 120 + r.classes.length * 44 }}>
-          <caption className="sr-only">Rows: label. Columns: class predicted by the model.</caption>
+          <caption className="sr-only">{t("classes.matrixCaption")}</caption>
           <thead>
             <tr>
               <th scope="col" className="w-[88px] pb-1 text-left align-bottom text-[13px] font-normal text-ink-2">
-                Label
+                {t("case.label")}
               </th>
               {r.classes.map((name, j) => (
                 <th key={name} scope="col" title={name} className="pb-1 text-center font-normal text-ink-2">
@@ -129,7 +133,7 @@ function Matrix({ r, epoch, total }: { r: ClassReport; epoch: number; total: num
             ))}
           </tbody>
         </table>
-        <p className="mt-2.5 text-[13px] text-ink-2">Columns: class predicted by the model.</p>
+        <p className="mt-2.5 text-[13px] text-ink-2">{t("classes.matrixFoot")}</p>
       </div>
     </figure>
   );

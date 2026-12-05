@@ -2,6 +2,7 @@
 // returns (the manifest's configuration, or the log's `Configuración:` line for old runs). A row
 // whose source is missing is left out; nothing is guessed.
 import type { RunDetail } from "./api";
+import { t } from "../i18n";
 import { modelName } from "./names";
 import { fmtDuration } from "./utils";
 
@@ -23,16 +24,17 @@ export function fmtPlain(value: string): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 12, useGrouping: false });
 }
 
-const PRECISION: Record<string, string> = {
-  amp: "mixed precision (AMP)",
-  fp32: "full precision (FP32)",
-  bf16: "bfloat16",
-  fp16: "half precision (FP16)",
-};
+const PRECISION = {
+  amp: "precision.amp",
+  fp32: "precision.fp32",
+  bf16: "precision.bf16",
+  fp16: "precision.fp16",
+} as const;
 
 /** 'amp' -> 'mixed precision (AMP)'; anything else as it is. */
 export function precisionLabel(value: string): string {
-  return PRECISION[value.toLowerCase()] ?? value;
+  const key = PRECISION[value.toLowerCase() as keyof typeof PRECISION];
+  return key ? t(key) : value;
 }
 
 /** 'Tesla V100-PCIE-32GB' or '2 × Tesla T4' (identical devices are counted). */
@@ -45,7 +47,7 @@ export function devicesLabel(devices: string[]): string {
 /** '7,433 and 1,593' -> '7,433 train, 1,593 validation'. */
 function samples(text: string): string {
   const m = /^([\d,]+) and ([\d,]+)$/.exec(text);
-  return m ? `${m[1]} train, ${m[2]} validation` : text;
+  return m ? t("details.samples", { train: m[1] ?? "", val: m[2] ?? "" }) : text;
 }
 
 /** Whole watt-hours with one decimal ('147.9 Wh'). */
@@ -60,49 +62,50 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   };
 
   const id = setting(detail, "model.name", "Model") ?? run.model;
-  if (id) add("Model", modelName(id) === id ? id : `${modelName(id)} (${id})`);
+  if (id) add(t("details.model"), modelName(id) === id ? id : `${modelName(id)} (${id})`);
 
   // Only the model input: `data.size` is the resolution of the source files (MedMNIST stores 28 px
   // and resizes to 224), so it is not what the model sees.
   const side = setting(detail, "model.img_size", "data.image_size");
-  add("Input", side ? `${side} × ${side} px` : undefined);
-  add("Data", samples(setting(detail, "Train and val samples") ?? ""));
+  add(t("details.input"), side ? `${side} × ${side} px` : undefined);
+  add(t("details.data"), samples(setting(detail, "Train and val samples") ?? ""));
 
   const lr = setting(detail, "training.lr", "lr");
   if (lr) {
     const lrMin = setting(detail, "training.lr_min");
     const warm = setting(detail, "training.warmup_epochs");
     const decay = setting(detail, "training.llrd_decay");
-    const parts = [lrMin ? `${fmtPlain(lr)} to ${fmtPlain(lrMin)}` : fmtPlain(lr)];
-    if (warm && Number(warm) > 0) parts.push(`warm-up ${warm} ${Number(warm) === 1 ? "epoch" : "epochs"}`);
-    if (decay) parts.push(`layer decay ${fmtPlain(decay)}`);
-    add("Learning rate", parts.join(", "));
+    const parts = [lrMin ? t("details.lrRange", { from: fmtPlain(lr), to: fmtPlain(lrMin) }) : fmtPlain(lr)];
+    if (warm && Number(warm) > 0) parts.push(t(Number(warm) === 1 ? "details.warm1" : "details.warmN", { n: warm }));
+    if (decay) parts.push(t("details.decay", { value: fmtPlain(decay) }));
+    add(t("details.lr"), parts.join(", "));
   }
 
   const batch = setting(detail, "training.batch_size") ?? setting(detail, "batch");
   const precision = setting(detail, "training.precision", "precision") ?? run.precision;
   const gpus = detail.devices.length;
   const perGpu = batch && gpus > 1 && run.mode !== "single" && Number.isFinite(Number(batch));
-  const batchText = perGpu ? `${batch} per GPU (${Number(batch) * gpus} in all)` : batch;
-  add("Batch and precision", [batchText, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
+  const batchText = perGpu ? t("details.perGpu", { batch: batch ?? "", total: Number(batch) * gpus }) : batch;
+  add(t("details.batchPrecision"), [batchText, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
 
   const regular = [
-    ["Weight decay", setting(detail, "training.weight_decay")],
-    ["dropout", setting(detail, "model.dropout")],
-    ["gradient clip", setting(detail, "training.grad_clip")],
+    [t("details.weightDecay"), setting(detail, "training.weight_decay")],
+    [t("details.dropout"), setting(detail, "model.dropout")],
+    [t("details.gradClip"), setting(detail, "training.grad_clip")],
   ].flatMap(([name, v]) => (v ? [`${name} ${fmtPlain(v)}`] : []));
-  add("Regularisation", regular.join(", "));
+  add(t("details.regularisation"), regular.join(", "));
 
-  add("Hardware", devicesLabel(detail.devices));
+  add(t("details.hardware"), devicesLabel(detail.devices));
   // Wall-clock time per epoch: `epoch_time_s` covers only train + validation and leaves out the
   // monitor, the inspection and the checkpoint, so it does not add up to the duration.
   const perEpoch = run.duration_s != null && run.epochs_done > 0 ? run.duration_s / run.epochs_done : null;
   if (run.duration_s != null) {
-    add("Duration", fmtDuration(run.duration_s) + (perEpoch != null ? `, about ${Math.round(perEpoch)} s per epoch, everything included` : ""));
+    const duration = fmtDuration(run.duration_s);
+    add(t("details.duration"), perEpoch != null ? t("details.perEpoch", { duration, s: Math.round(perEpoch) }) : duration);
   }
-  if (run.energy_kwh != null) add("GPU energy", fmtEnergy(run.energy_kwh));
-  if (verdict.best_epoch != null) add("Best epoch", `${verdict.best_epoch}, selected by validation ${detail.metric_name}`);
-  add("Seed", setting(detail, "Seed", "training.seed", "seed"));
+  if (run.energy_kwh != null) add(t("details.energy"), fmtEnergy(run.energy_kwh));
+  if (verdict.best_epoch != null) add(t("details.bestEpoch"), t("details.bestEpochValue", { epoch: verdict.best_epoch, metric: detail.metric_name }));
+  add(t("details.seed"), setting(detail, "Seed", "training.seed", "seed"));
   return rows;
 }
 

@@ -1,5 +1,6 @@
 // The "Inside the model" block of the Overview: how far each transformer block's activation RMS
 // travelled during training. Pure functions (no React), so the numbers can be tested.
+import { t } from "../i18n";
 import type { EpochMap } from "./api";
 
 /** Name of the map the block uses (``/layer-study``, one row per transformer block). */
@@ -35,7 +36,7 @@ const finite = (v: number | null | undefined): v is number => v != null && Numbe
 /** 'blocks.11' -> 'Block 11'. */
 export function blockName(layer: string): string {
   const m = /^blocks\.(\d+)$/.exec(layer);
-  return m ? `Block ${m[1]}` : layer;
+  return m ? t("block.n", { n: m[1] ?? "" }) : layer;
 }
 
 /** Travel of one row: max - min over the epochs.
@@ -100,33 +101,33 @@ export const SLAB_RAMP = [
 
 /** 'Blocks 0 to 9', 'Block 4', 'Blocks 1, 3 and 7 to 9' from a sorted list of block numbers. */
 function listBlocks(names: string[]): string {
-  const nums = names.map((n) => /^Block (\d+)$/.exec(n)?.[1]);
-  if (nums.some((n) => n === undefined)) return names.length === 1 ? names[0]! : `${names.length} layers`;
+  const nums = names.map((n) => /^(?:Block|Bloque) (\d+)$/.exec(n)?.[1]);
+  if (nums.some((n) => n === undefined)) return names.length === 1 ? names[0]! : t("block.layers", { n: names.length });
   const ns = nums.map(Number).sort((a, b) => a - b);
   const runs: string[] = [];
   for (let i = 0; i < ns.length; ) {
     let j = i;
     while (ns[j + 1] === ns[j]! + 1) j++;
-    if (j - i >= 2) runs.push(`${ns[i]} to ${ns[j]}`);
+    if (j - i >= 2) runs.push(t("block.range", { from: ns[i] ?? "", to: ns[j] ?? "" }));
     else runs.push(...ns.slice(i, j + 1).map(String));
     i = j + 1;
   }
-  const text = runs.length > 1 ? `${runs.slice(0, -1).join(", ")} and ${runs[runs.length - 1]}` : runs[0]!;
-  return `${ns.length === 1 ? "Block" : "Blocks"} ${text}`;
+  const text = runs.length > 1 ? `${runs.slice(0, -1).join(", ")} ${t("common.and")} ${runs[runs.length - 1]}` : runs[0]!;
+  return `${t(ns.length === 1 ? "block.one" : "block.many")} ${text}`;
 }
 
 /** The text under the title of the block, written from the data: which blocks travel the most
  * and at which epoch each peaks, and which barely move. Nothing is assumed about the model. */
 export function describeTravel(s: BlockStudy): string {
-  if (!(s.maxTravel > 0)) return "No block's activation RMS changed during the run.";
+  if (!(s.maxTravel > 0)) return t("block.none");
   const ranked = [...s.rows].filter((r) => r.travel > 0).sort((a, b) => b.travel - a.travel);
   const hot = ranked.filter((r) => r.share > HOT_SHARE).slice(0, 3);
   const calm = s.rows.filter((r) => r.share <= HOT_SHARE);
-  const peak = (r: BlockRow) => (r.peakEpoch == null ? "" : `, peaking at epoch ${r.peakEpoch}`);
+  const peak = (r: BlockRow) => (r.peakEpoch == null ? "" : t("block.peak", { epoch: r.peakEpoch }));
   const [first, ...rest] = hot;
-  let text = `Each slab is a layer of the model, lit by how far its activation RMS travelled during training. ${first!.name} swings the most${peak(first!)}`;
-  if (rest.length) text += `; ${rest.map((r) => `${r.name.toLowerCase()} follows${peak(r)}`).join("; ")}`;
+  let text = t("block.lead", { name: first!.name, peak: peak(first!) });
+  if (rest.length) text += `; ${rest.map((r) => t("block.follows", { name: r.name.toLowerCase(), peak: peak(r) })).join("; ")}`;
   text += ".";
-  if (calm.length) text += ` ${listBlocks(calm.map((r) => r.name))} barely ${calm.length === 1 ? "moves" : "move"}.`;
+  if (calm.length) text += ` ${t(calm.length === 1 ? "block.barely1" : "block.barelyN", { blocks: listBlocks(calm.map((r) => r.name)) })}`;
   return text;
 }

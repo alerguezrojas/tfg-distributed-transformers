@@ -5,6 +5,8 @@ import { f2, f3, fmtCount, perClassTable, sortClasses, trendTable, TREND_LABELS,
 import { trendOption } from "../../lib/errorCharts";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
+import { useT } from "../../i18n";
+import type { MessageKey } from "../../i18n/en";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { Panel, Segmented } from "../ui/primitives";
@@ -13,16 +15,15 @@ import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
 
 const SORTS = [
-  { value: "weakest", label: "Weakest first" },
-  { value: "name", label: "By name" },
-  { value: "support", label: "By size" },
-] as const;
-
-const METRICS = (Object.keys(TREND_LABELS) as TrendMetric[]).map((k) => ({ value: k, label: TREND_LABELS[k] }));
+  { value: "weakest", label: "err.pc.weakest" },
+  { value: "name", label: "err.pc.name" },
+  { value: "support", label: "err.pc.size" },
+] as const satisfies readonly { value: string; label: MessageKey }[];
 
 /** Per class: precision, recall and F1 of each class and how they moved over the epochs. */
 export function PerClassView() {
   const { id, scope, ov } = useErrors();
+  const t = useT();
   const data: DataChoice = scope.data ?? "full";
   const sc = { ...scope, data };
   const q = useErrorQuery(["per-class", sc.source, sc.epoch, data, sc.threshold ?? null], () => errorsApi.perClass(id, sc));
@@ -32,7 +33,7 @@ export function PerClassView() {
         <DataSwitch value={data} />
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
       </div>
-      <Result q={q} what="the per-class scores">
+      <Result q={q} what={t("err.what.perClass")}>
         {(r) => <Body r={r} />}
       </Result>
     </div>
@@ -52,6 +53,7 @@ function Bar({ value, tone }: { value: number | null | undefined; tone?: "accent
 
 function Body({ r }: { r: PerClassResult }) {
   const { scope } = useErrors();
+  const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const [sort, setSort] = useState<ClassSort>("weakest");
@@ -61,28 +63,29 @@ function Body({ r }: { r: PerClassResult }) {
   const chosen = picked ?? weakestClasses(r.classes, 4);
   const rows = useMemo(() => sortClasses(r.classes, sort), [r.classes, sort]);
   const trend = useMemo(() => trendOption(r, metric, chosen, theme, scope.epoch), [r, metric, chosen, theme, scope.epoch]);
-  const where = r.threshold == null ? "the argmax of each sample" : `threshold ${f2(r.threshold)}`;
+  const where = r.threshold == null ? t("err.pc.argmax") : t("err.pc.thr", { t: f2(r.threshold) });
+  const METRICS = (Object.keys(TREND_LABELS) as TrendMetric[]).map((k) => ({ value: k, label: t(TREND_LABELS[k]) }));
   const fromCsv = r.origin === "csv";
-  const sorts = fromCsv ? SORTS.filter((s) => s.value !== "support") : SORTS;
+  const sorts = (fromCsv ? SORTS.filter((s) => s.value !== "support") : SORTS).map((s) => ({ value: s.value, label: t(s.label) }));
   return (
     <>
       <ScopeNote>
-        {fromCsv ? r.origin_note : `${r.note} Scores at ${where}.`}
+        {fromCsv ? r.origin_note : t("err.pc.scores", { note: r.note, where })}
         {!fromCsv && r.threshold_note && r.threshold != null ? ` ${r.threshold_note}` : ""}
       </ScopeNote>
       <Panel className="p-2 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3">
-          <h3 className="m-0 text-base font-semibold">Precision, recall and F1 by class</h3>
-          <Segmented label="Order of the classes" options={sorts} value={sort} onChange={setSort} />
+          <h3 className="m-0 text-base font-semibold">{t("err.pc.title")}</h3>
+          <Segmented label={t("err.pc.order")} options={sorts} value={sort} onChange={setSort} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
-            <caption className="sr-only">Precision, recall and F1 of each class</caption>
+            <caption className="sr-only">{t("err.pc.caption")}</caption>
             <thead>
               <tr>
-                {["Class", "Samples", "Precision", "Recall", "F1"].map((h, k) => (
+                {(["err.col.class", "err.col.samples", "err.col.precision", "err.col.recall", "err.col.f1"] as const).map((h, k) => (
                   <th key={h} scope="col" className={cn("sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2", k < 1 ? "text-left" : k === 1 ? "text-right" : "text-left")}>
-                    {h}
+                    {t(h)}
                   </th>
                 ))}
               </tr>
@@ -110,27 +113,28 @@ function Body({ r }: { r: PerClassResult }) {
         </div>
       </Panel>
       <HowToRead>
-        Low recall means the model misses the class; low precision means it over-predicts it. {fromCsv ? "" : "The samples column says whether a weak score is on a rare class or a real failure."}
-        {scope.source === "val" ? " The numbers are those of the epoch chosen above." : ""}
+        {t("err.pc.how")}
+        {fromCsv ? "" : ` ${t("err.pc.howSupport")}`}
+        {scope.source === "val" ? ` ${t("err.pc.howEpoch")}` : ""}
       </HowToRead>
-      <TableDetails title="Per-class scores as a table" data={perClassTable(r)} />
+      <TableDetails title={t("err.pc.table")} data={perClassTable(r)} />
       {r.trend.length > 0 ? (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="m-0 text-base font-semibold">Trend across the inspected epochs</h3>
-            <Segmented label="Metric of the trend" options={METRICS} value={metric} onChange={setMetric} />
+            <h3 className="m-0 text-base font-semibold">{t("err.pc.trend")}</h3>
+            <Segmented label={t("err.pc.trendMetric")} options={METRICS} value={metric} onChange={setMetric} />
           </div>
-          <ClassChips label="Classes in the trend" names={names} value={chosen} onChange={setPicked} max={8} />
+          <ClassChips label={t("err.pc.trendClasses")} names={names} value={chosen} onChange={setPicked} max={8} />
           <ChartCard
-            title={`${TREND_LABELS[metric]} by epoch`}
-            note={`${chosen.length} classes, at ${r.threshold == null ? "the argmax" : scope.threshold != null ? `threshold ${f2(r.threshold)}` : "the threshold each epoch recorded"}. The dotted line is the epoch shown above.`}
+            title={t("err.pc.byEpoch", { metric: t(TREND_LABELS[metric]) })}
+            note={t("err.pc.trendNote", { n: chosen.length, where: r.threshold == null ? t("err.pc.trendArgmax") : scope.threshold != null ? t("err.pc.thr", { t: f2(r.threshold) }) : t("err.pc.trendRecorded") })}
             option={trend}
-            label={`${TREND_LABELS[metric]} of the chosen classes by epoch`}
+            label={t("err.pc.trendLabel", { metric: t(TREND_LABELS[metric]) })}
             table={trendTable(r, metric, chosen)}
           />
         </section>
       ) : (
-        scope.source === "val" && <p className="m-0 text-ui text-ink-2">The trend needs at least two inspected epochs.</p>
+        scope.source === "val" && <p className="m-0 text-ui text-ink-2">{t("err.pc.trendNeed")}</p>
       )}
     </>
   );

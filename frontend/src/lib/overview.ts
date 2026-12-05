@@ -1,6 +1,7 @@
 // The figures of the Overview band: which ones a run gets (by task and by what its files have)
 // and how each one reads against the first epoch. Pure; every number comes from the API.
 import type { ClassReport, MetricSeries, RunDetail } from "./api";
+import { t } from "../i18n";
 import { fmtMetric } from "./utils";
 
 export interface KpiSpec {
@@ -24,7 +25,7 @@ export function fmtPercent(share: number): string {
 
 /** '+15.1 pts': the change of a share, in percentage points. */
 export function fmtPoints(d: number): string {
-  return `${d < 0 ? "-" : "+"}${Math.abs(d * 100).toFixed(1)} pts`;
+  return `${d < 0 ? "-" : "+"}${Math.abs(d * 100).toFixed(1)} ${t("kpi.points")}`;
 }
 
 /** Value of ``values`` (one per curve point) at ``epoch``, and the first one that is known. */
@@ -44,13 +45,13 @@ function metricKpi(detail: RunDetail, label: string, values: (number | null)[]):
   const { value, first, firstEpoch } = pick(detail, values, best);
   if (value == null) return null;
   if (first == null || firstEpoch == null || best == null || best <= firstEpoch) {
-    return { label, value: fmtMetric(value), note: best != null ? `at epoch ${best}` : undefined };
+    return { label, value: fmtMetric(value), note: best != null ? t("kpi.atEpoch", { epoch: best }) : undefined };
   }
   const d = value - first;
   return {
     label,
     value: fmtMetric(value),
-    delta: { text: fmtDelta(d), reference: `since epoch ${firstEpoch} (${fmtMetric(first)})`, good: d >= 0 },
+    delta: { text: fmtDelta(d), reference: t("kpi.since", { epoch: firstEpoch, value: fmtMetric(first) }), good: d >= 0 },
   };
 }
 
@@ -63,7 +64,7 @@ function shareKpi(label: string, value: number | null, first: number | null, fir
   return {
     label,
     value: fmtPercent(value),
-    delta: { text: fmtPoints(d), reference: `since epoch ${firstEpoch} (${fmtPercent(first)})`, good: d >= 0 },
+    delta: { text: fmtPoints(d), reference: t("kpi.since", { epoch: firstEpoch, value: fmtPercent(first) }), good: d >= 0 },
   };
 }
 
@@ -93,15 +94,15 @@ export function kpiBand(detail: RunDetail, report: ClassReport | null | undefine
   const out: (KpiSpec | null)[] = [
     metricKpi(
       detail,
-      `Validation ${detail.metric_name}`,
+      t("kpi.validation", { metric: detail.metric_name }),
       detail.curves.map((c) => c.val_metric ?? null),
     ),
   ];
   if (report?.available && report.ordinal) {
     const first = report.first;
-    const where = report.epoch !== detail.verdict.best_epoch && report.epoch != null ? `, epoch ${report.epoch}` : "";
-    out.push(shareKpi(`Within one grade${where}`, report.within_one ?? null, first?.within_one ?? null, first?.epoch ?? null, report.epoch ?? null));
-    out.push(shareKpi(`Exact grade${where}`, report.exact ?? null, first?.exact ?? null, first?.epoch ?? null, report.epoch ?? null));
+    const where = report.epoch !== detail.verdict.best_epoch && report.epoch != null ? t("kpi.where", { epoch: report.epoch }) : "";
+    out.push(shareKpi(t("kpi.withinOne", { where }), report.within_one ?? null, first?.within_one ?? null, first?.epoch ?? null, report.epoch ?? null));
+    out.push(shareKpi(t("kpi.exact", { where }), report.exact ?? null, first?.exact ?? null, first?.epoch ?? null, report.epoch ?? null));
   } else if (!isMultilabel(detail)) {
     // Multi-label accuracy is the mean over labels, inflated by the many negatives: left out.
     const acc = seriesOf(detail, "val_acc");

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../../i18n";
 import type { RunDetail } from "../../lib/api";
 import { filterSettings } from "../../lib/details";
 import { Input, Panel, TD, TH } from "../ui/primitives";
@@ -6,8 +7,9 @@ import { Input, Panel, TD, TH } from "../ui/primitives";
 /** Every setting the run recorded (identity and the whole training configuration), with a filter,
  * and the command that launched it. The Overview shows only a summary of these. */
 export function SettingsTable({ detail }: { detail: RunDetail }) {
+  const t = useT();
   const [term, setTerm] = useState("");
-  const rows = filterSettings([{ name: "Run", value: detail.run.id }, ...detail.settings], term);
+  const rows = filterSettings([{ name: t("details.run"), value: detail.run.id }, ...detail.settings], term);
   return (
     <div className="flex flex-col gap-4">
       {detail.command && (
@@ -20,21 +22,21 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
           type="search"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Filter settings"
-          aria-label="Filter settings"
+          placeholder={t("settings.filter")}
+          aria-label={t("settings.filter")}
           className="w-full sm:w-72"
         />
         <p className="m-0 text-ui text-ink-2" aria-live="polite">
-          {term.trim() ? `${rows.length} of ${detail.settings.length + 1} settings` : `${detail.settings.length + 1} settings`}
+          {term.trim() ? t("settings.countOf", { n: rows.length, total: detail.settings.length + 1 }) : t("settings.count", { n: detail.settings.length + 1 })}
         </p>
       </div>
       <Panel className="max-h-[480px] overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
-          <caption className="sr-only">Settings of the run</caption>
+          <caption className="sr-only">{t("settings.caption")}</caption>
           <thead>
             <tr>
-              <th scope="col" className={`${TH} w-1/3`}>Setting</th>
-              <th scope="col" className={TH}>Value</th>
+              <th scope="col" className={`${TH} w-1/3`}>{t("settings.setting")}</th>
+              <th scope="col" className={TH}>{t("settings.value")}</th>
             </tr>
           </thead>
           <tbody>
@@ -46,7 +48,7 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={2} className={`${TD} text-ink-2`}>No setting matches the filter.</td>
+                <td colSpan={2} className={`${TD} text-ink-2`}>{t("settings.noMatch")}</td>
               </tr>
             )}
           </tbody>

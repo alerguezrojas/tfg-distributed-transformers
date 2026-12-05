@@ -1,13 +1,14 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { LANGS, useLang, useT, type Lang } from "../i18n";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { Segmented } from "./ui/primitives";
 
-const MODES: readonly { value: ThemeMode; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
+const MODES = [
+  { value: "system", label: "theme.system" },
+  { value: "light", label: "theme.light" },
+  { value: "dark", label: "theme.dark" },
+] as const;
 
 /** The Streamlit dashboard, on its usual port of the same machine. */
 function classicUrl(): string {
@@ -17,10 +18,10 @@ function classicUrl(): string {
 
 /** Only pages that exist: Launch and the rest join when they are built. */
 const NAV = [
-  { to: "/runs", label: "Runs" },
-  { to: "/compare", label: "Compare" },
-  { to: "/predictor", label: "Predictor" },
-];
+  { to: "/runs", label: "nav.runs" },
+  { to: "/compare", label: "nav.compare" },
+  { to: "/predictor", label: "nav.predictor" },
+] as const;
 
 /** Three stacked layers: the mark of the project. */
 function Mark() {
@@ -36,11 +37,13 @@ function Mark() {
 /** Top bar on every page: brand and version, the pages, the classic dashboard and the theme. */
 export function Layout() {
   const { mode, setMode } = useTheme();
+  const { lang, setLang } = useLang();
+  const t = useT();
   return (
     <div className="min-h-screen">
       <header className="border-b border-rule bg-surface/90">
         <nav
-          aria-label="Main"
+          aria-label={t("nav.main")}
           className="mx-auto flex min-h-[56px] max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-2 md:px-6"
         >
           <Link to="/runs" className="flex items-center gap-2.5 text-[15px] font-semibold text-ink hover:no-underline">
@@ -55,15 +58,27 @@ export function Layout() {
                 to={to}
                 className={({ isActive }) => cn("py-1", isActive ? "font-medium text-ink" : "text-ink-2 hover:text-ink")}
               >
-                {label}
+                {t(label)}
               </NavLink>
             ))}
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
             <a href={classicUrl()} target="_blank" rel="noreferrer" className="text-ui text-ink-2 hover:text-ink">
-              Classic dashboard<span className="sr-only"> (opens in a new tab)</span>
+              {t("nav.classic")}
+              <span className="sr-only"> {t("nav.newTab")}</span>
             </a>
-            <Segmented label="Colour theme" options={MODES} value={mode} onChange={setMode} />
+            <Segmented<Lang>
+              label={t("lang.label")}
+              options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`) }))}
+              value={lang}
+              onChange={setLang}
+            />
+            <Segmented<ThemeMode>
+              label={t("theme.label")}
+              options={MODES.map((m) => ({ value: m.value, label: t(m.label) }))}
+              value={mode}
+              onChange={setMode}
+            />
           </div>
         </nav>
       </header>

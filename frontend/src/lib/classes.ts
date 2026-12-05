@@ -1,5 +1,6 @@
 // Logic of "Grade by grade" / "Class by class": the shading of the confusion matrix and the two
 // sentences computed from it. Pure; the numbers are the API's.
+import { t } from "../i18n";
 import type { ClassReport } from "./api";
 import { classTag } from "./cases";
 
@@ -21,7 +22,7 @@ export const isDeepCell = (share: number): boolean => share > 0.4;
 /** Tooltip of a cell: 'Label ISUP 1, predicted ISUP 0: 69 of 400 (17.3%)'. */
 export function cellTitle(classes: string[], i: number, j: number, n: number, total: number): string {
   const pct = total > 0 ? Math.round((n / total) * 1000) / 10 : 0;
-  return `Label ${classes[i]}, predicted ${classes[j]}: ${n} of ${total} (${pct}%)`;
+  return t("classes.cell", { label: classes[i] ?? "", pred: classes[j] ?? "", n, total, pct });
 }
 
 /** Label of a matrix row: the class name, with its tag in front when the name is long (the
@@ -53,7 +54,7 @@ export function nearbySentence(r: Pick<ClassReport, "ordinal" | "confusion">): s
   if (!r.ordinal) return null;
   const { errors, nearby } = errorSpread(r.confusion);
   if (errors <= 0) return null;
-  return `${Math.round((nearby / errors) * 100)}% of the mistakes are one grade off.`;
+  return t("classes.nearby", { pct: Math.round((nearby / errors) * 100) });
 }
 
 /** The classes with the lowest recall (those with validation samples), lowest first: two when
@@ -73,5 +74,7 @@ export const fmtRecall = (recall: number | null | undefined): string => (recall 
 export function recallSentence(r: Pick<ClassReport, "classes" | "recall" | "support">): string | null {
   const low = lowestRecall(r).map((c) => `${c.name} (${fmtRecall(c.recall)})`);
   if (low.length === 0) return null;
-  return low.length === 1 ? `${low[0]} has the lowest recall.` : `${low.join(" and ")} have the lowest recall.`;
+  return low.length === 1
+    ? t("classes.lowest1", { names: low[0] ?? "" })
+    : t("classes.lowest2", { names: low.join(` ${t("common.and")} `) });
 }

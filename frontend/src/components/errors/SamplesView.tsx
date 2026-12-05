@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useT } from "../../i18n";
 import { themeFor } from "../../lib/charts";
 import { trajectoryOption } from "../../lib/errorCharts";
 import { FLIP_LABELS, OUTCOME_LABELS, SORT_LABELS, sampleAlt, topText } from "../../lib/errors";
@@ -18,6 +19,7 @@ type Sort = keyof typeof SORT_LABELS;
 /** Samples: filter the monitored samples, open one and follow its probabilities over the epochs. */
 export function SamplesView() {
   const { ov, scope } = useErrors();
+  const t = useT();
   const [trueClass, setTrue] = useState<number | null>(null);
   const [predClass, setPred] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Outcome>("all");
@@ -26,7 +28,7 @@ export function SamplesView() {
   const [pos, setPos] = useState<number | null>(null);
   const classOptions = (
     <>
-      <option value="">Any</option>
+      <option value="">{t("err.smp.any")}</option>
       {ov.classes.map((n, i) => (
         <option key={n} value={i}>
           {n}
@@ -37,22 +39,22 @@ export function SamplesView() {
   const asClass = (v: string) => (v === "" ? null : Number(v));
   return (
     <div className="flex flex-col gap-6">
-      <ScopeNote>The monitored samples at epoch {ov.epoch ?? "-"}. "Changed" compares each sample with the previous inspected epoch.</ScopeNote>
+      <ScopeNote>{t("err.smp.scope", { epoch: ov.epoch ?? "-" })}</ScopeNote>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <LabelledSelect label="True class" value={trueClass ?? ""} onChange={(v) => setTrue(asClass(v))}>
+        <LabelledSelect label={t("err.smp.trueClass")} value={trueClass ?? ""} onChange={(v) => setTrue(asClass(v))}>
           {classOptions}
         </LabelledSelect>
-        <LabelledSelect label="Predicted class" value={predClass ?? ""} onChange={(v) => setPred(asClass(v))}>
+        <LabelledSelect label={t("err.smp.predClass")} value={predClass ?? ""} onChange={(v) => setPred(asClass(v))}>
           {classOptions}
         </LabelledSelect>
-        <Segmented label="Outcome" options={(Object.keys(OUTCOME_LABELS) as Outcome[]).map((k) => ({ value: k, label: OUTCOME_LABELS[k] }))} value={outcome} onChange={setOutcome} />
+        <Segmented label={t("err.smp.outcome")} options={(Object.keys(OUTCOME_LABELS) as Outcome[]).map((k) => ({ value: k, label: t(OUTCOME_LABELS[k]) }))} value={outcome} onChange={setOutcome} />
         {ov.epochs.length > 1 && (
-          <Segmented label="Change since the previous epoch" options={(Object.keys(FLIP_LABELS) as Flip[]).map((k) => ({ value: k, label: FLIP_LABELS[k] }))} value={flip} onChange={setFlip} />
+          <Segmented label={t("err.smp.flip")} options={(Object.keys(FLIP_LABELS) as Flip[]).map((k) => ({ value: k, label: t(FLIP_LABELS[k]) }))} value={flip} onChange={setFlip} />
         )}
-        <LabelledSelect label="Order" value={sort} onChange={(v) => setSort(v as Sort)}>
+        <LabelledSelect label={t("err.smp.order")} value={sort} onChange={(v) => setSort(v as Sort)}>
           {(Object.keys(SORT_LABELS) as Sort[]).map((k) => (
             <option key={k} value={k}>
-              {SORT_LABELS[k]}
+              {t(SORT_LABELS[k])}
             </option>
           ))}
         </LabelledSelect>
@@ -65,16 +67,17 @@ export function SamplesView() {
         onSelect={setPos}
       />
       {pos != null && <Detail pos={pos} />}
-      <HowToRead>Click a sample to open it: its picture, the probability of each class and how they moved over the inspected epochs. Thick line: the true class.</HowToRead>
+      <HowToRead>{t("err.smp.how")}</HowToRead>
     </div>
   );
 }
 
 function Detail({ pos }: { pos: number }) {
   const { id, scope } = useErrors();
+  const t = useT();
   const q = useErrorQuery(["sample", pos, scope.epoch, scope.threshold ?? null], () => errorsApi.sample(id, pos, scope.epoch, scope.threshold));
   return (
-    <Result q={q} what="the sample">
+    <Result q={q} what={t("err.what.sample")}>
       {(d) => <DetailBody d={d} pos={pos} />}
     </Result>
   );
@@ -82,6 +85,7 @@ function Detail({ pos }: { pos: number }) {
 
 function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
   const { id, scope } = useErrors();
+  const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const [layer, setLayer] = useState<"tissue" | "cam">("tissue");
@@ -99,35 +103,35 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
         />
         {d.has_cam && (
           <Segmented
-            label="Image layer"
+            label={t("case.layerLabel")}
             options={[
-              { value: "tissue", label: "Image" },
+              { value: "tissue", label: t("case.layerImage") },
               { value: "cam", label: "Grad-CAM" },
             ]}
             value={showing}
             onChange={setLayer}
           />
         )}
-        {showing === "cam" && d.cam_class && <p className="m-0 text-ui text-ink-2">Where the model looked to say {d.cam_class}, at epoch {scope.epoch}.</p>}
+        {showing === "cam" && d.cam_class && <p className="m-0 text-ui text-ink-2">{t("err.smp.camNote", { cls: d.cam_class, epoch: scope.epoch })}</p>}
       </div>
       <div className="flex min-w-0 flex-col gap-3">
         <h3 className="m-0 text-base font-semibold">
-          Sample #{pos}, {row.correct ? "right" : "wrong"}
+          {t("err.smp.title", { pos, outcome: t(row.correct ? "err.right" : "err.wrong") })}
         </h3>
         <p className="m-0 text-ui text-ink-2">
-          True {row.true}. Predicted {row.pred}. {topText(row.top)}
+          {t("err.smp.line", { true: row.true, pred: row.pred, top: topText(row.top) })}
         </p>
         {d.epochs.length > 1 ? (
           <ChartCard
-            title="Probability of each class by epoch"
-            note="The dotted line is the epoch shown above."
+            title={t("err.smp.chart")}
+            note={t("err.smp.chartNote")}
             option={option}
-            label={`Probabilities of sample ${pos} by epoch`}
+            label={t("err.smp.chartLabel", { pos })}
             height={280}
-            table={{ header: ["Epoch", ...d.lines.map((l) => l.name)], rows: d.epochs.map((e, i) => [String(e), ...d.lines.map((l) => (l.probs[i] == null ? "-" : l.probs[i]!.toFixed(3)))]) }}
+            table={{ header: [t("chart.epoch"), ...d.lines.map((l) => l.name)], rows: d.epochs.map((e, i) => [String(e), ...d.lines.map((l) => (l.probs[i] == null ? "-" : l.probs[i]!.toFixed(3)))]) }}
           />
         ) : (
-          <p className="m-0 text-ui text-ink-2">The trajectory needs at least two inspected epochs.</p>
+          <p className="m-0 text-ui text-ink-2">{t("err.smp.needTwo")}</p>
         )}
       </div>
     </Panel>

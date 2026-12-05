@@ -1,3 +1,4 @@
+import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
@@ -59,7 +60,8 @@ export class ApiError extends Error {
 }
 
 export async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { headers: { Accept: "application/json" } });
+  // The server words its phrases (verdicts, notes) in the language of the page.
+  const res = await fetch(path, { headers: { Accept: "application/json", "X-Paravit-Lang": getLang() } });
   if (!res.ok) {
     let detail = res.statusText;
     try {

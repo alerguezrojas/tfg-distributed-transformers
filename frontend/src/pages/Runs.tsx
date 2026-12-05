@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { useT } from "../i18n";
+import type { MessageKey } from "../i18n/en";
 import { Button, CheckBox, Input, LevelIcon, PageTitle, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import { compareHref, MAX_RUNS } from "../lib/compare";
@@ -21,25 +23,28 @@ import { cn, fmtDate, fmtDuration, fmtMetric } from "../lib/utils";
 
 interface Column {
   key: SortKey | null;
-  label: string;
+  /** Message key of the heading; ``id`` is stable across languages (it picks the hidden columns). */
+  id: string;
+  label: MessageKey;
   align?: "right";
   /** Tailwind classes that hide the column on narrow screens. */
   hide?: string;
 }
 
 const COLUMNS: Column[] = [
-  { key: "state", label: "Status", hide: "max-sm:hidden" },
-  { key: null, label: "Run" },
-  { key: "dataset", label: "Dataset", hide: "max-lg:hidden" },
-  { key: "env", label: "Env", hide: "max-xl:hidden" },
-  { key: "started_at", label: "Started", align: "right", hide: "max-md:hidden" },
-  { key: "best_val", label: "Best val", align: "right" },
-  { key: "test", label: "Test", align: "right", hide: "max-sm:hidden" },
-  { key: "duration_s", label: "Duration", align: "right", hide: "max-lg:hidden" },
-  { key: null, label: "Notes", hide: "max-xl:hidden" },
+  { key: "state", id: "state", label: "runs.col.state", hide: "max-sm:hidden" },
+  { key: null, id: "run", label: "runs.col.run" },
+  { key: "dataset", id: "dataset", label: "runs.col.dataset", hide: "max-lg:hidden" },
+  { key: "env", id: "env", label: "runs.col.env", hide: "max-xl:hidden" },
+  { key: "started_at", id: "started", label: "runs.col.started", align: "right", hide: "max-md:hidden" },
+  { key: "best_val", id: "best", label: "runs.col.best", align: "right" },
+  { key: "test", id: "test", label: "runs.col.test", align: "right", hide: "max-sm:hidden" },
+  { key: "duration_s", id: "duration", label: "runs.col.duration", align: "right", hide: "max-lg:hidden" },
+  { key: null, id: "notes", label: "runs.col.notes", hide: "max-xl:hidden" },
 ];
 
 export function RunsPage() {
+  const t = useT();
   const { data, error, isPending } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
   const [filter, setFilter] = useState<RunFilter>(NO_FILTER);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
@@ -56,14 +61,14 @@ export function RunsPage() {
   if (isPending) {
     return (
       <Page>
-        <p className="text-ink-2">Loading runs...</p>
+        <p className="text-ink-2">{t("runs.loading")}</p>
       </Page>
     );
   }
   if (error) {
     return (
       <Page>
-        <p>Could not load the runs: {error.message}</p>
+        <p>{t("runs.loadError", { message: error.message })}</p>
       </Page>
     );
   }
@@ -78,9 +83,9 @@ export function RunsPage() {
   return (
     <Page className="flex flex-col gap-5">
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <PageTitle>Runs</PageTitle>
+        <PageTitle>{t("runs.title")}</PageTitle>
         <p className="tnum text-base text-ink-2">
-          {rows.length === data.length ? `${data.length} runs` : `${rows.length} of ${data.length} runs`}
+          {rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
         </p>
       </div>
 
@@ -94,29 +99,29 @@ export function RunsPage() {
           />
           <Input
             type="search"
-            placeholder="Filter runs"
-            aria-label="Filter runs"
+            placeholder={t("runs.filter")}
+            aria-label={t("runs.filter")}
             className="w-full pl-9"
             value={filter.text}
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
         </div>
         <Select
-          aria-label="Dataset"
+          aria-label={t("runs.dataset")}
           value={filter.dataset}
           onChange={(e) => setFilter({ ...filter, dataset: e.target.value })}
         >
-          <option value="">All datasets</option>
+          <option value="">{t("runs.allDatasets")}</option>
           {distinct(data, (r) => r.dataset).map((d) => (
             <option key={d}>{d}</option>
           ))}
         </Select>
         <Select
-          aria-label="Status"
+          aria-label={t("runs.status")}
           value={filter.state}
           onChange={(e) => setFilter({ ...filter, state: e.target.value })}
         >
-          <option value="">All states</option>
+          <option value="">{t("runs.allStates")}</option>
           {distinct(data, (r) => r.state).map((s) => (
             <option key={s} value={s}>
               {data.find((r) => r.state === s)?.state_label ?? s}
@@ -125,23 +130,25 @@ export function RunsPage() {
         </Select>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <p className="m-0 text-ui text-ink-2" aria-live="polite">
-            {picked.length ? `${picked.length} selected` : "Tick runs of one dataset to compare them"}
+            {picked.length ? t("runs.selected", { n: picked.length }) : t("runs.tick")}
           </p>
           {picked.length > 0 && (
             <Button type="button" onClick={() => setPicked([])}>
-              Clear
+              {t("runs.clear")}
             </Button>
           )}
           <Button type="button" primary disabled={picked.length < 2} onClick={() => navigate(compareHref(picked))} className="disabled:cursor-not-allowed disabled:opacity-50">
-            Compare
+            {t("runs.compare")}
           </Button>
         </div>
       </div>
 
       {mixed.length > 0 && (
         <p className="text-ui text-ink-2">
-          Sorted by {COLUMNS.find((c) => c.key === sort.key)?.label} within each metric ({mixed.join(", ")}): a QWK, an
-          AUC and an F1 are not comparable. Filter by dataset to rank runs of one metric.
+          {t("runs.mixed", {
+            column: t(COLUMNS.find((c) => c.key === sort.key)?.label ?? "runs.col.started"),
+            metrics: mixed.join(", "),
+          })}
         </p>
       )}
       <Panel className="max-h-[calc(100vh-16rem)] min-h-40 overflow-auto">
@@ -149,11 +156,11 @@ export function RunsPage() {
           <thead>
             <tr>
               <th scope="col" className="sticky top-0 z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
-                <span className="sr-only">Select to compare</span>
+                <span className="sr-only">{t("runs.selectToCompare")}</span>
               </th>
               {COLUMNS.map((c) => (
                 <th
-                  key={c.label}
+                  key={c.id}
                   scope="col"
                   className={cn(
                     "sticky top-0 z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
@@ -170,7 +177,7 @@ export function RunsPage() {
                       onClick={() => toggleSort(c.key!)}
                       className="inline-flex cursor-pointer items-center gap-1 hover:text-ink"
                     >
-                      {c.label}
+                      {t(c.label)}
                       {sort.key === c.key &&
                         (sort.dir === "asc" ? (
                           <ArrowUp aria-hidden size={12} strokeWidth={1.5} />
@@ -179,7 +186,7 @@ export function RunsPage() {
                         ))}
                     </button>
                   ) : (
-                    c.label
+                    t(c.label)
                   )}
                 </th>
               ))}
@@ -199,7 +206,7 @@ export function RunsPage() {
             {!rows.length && (
               <tr>
                 <td colSpan={COLUMNS.length + 1} className="px-3 py-6 text-center text-ink-2">
-                  No run matches the filter.
+                  {t("runs.noMatch")}
                 </td>
               </tr>
             )}
@@ -210,10 +217,11 @@ export function RunsPage() {
   );
 }
 
-const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.label, c.hide]));
+const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.id, c.hide]));
 const CELL = "h-12 border-b border-rule-soft px-3 first:pl-6 last:pr-6 group-last:border-b-0 whitespace-nowrap";
 
 function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: boolean; disabled: boolean; onPick: () => void }) {
+  const t = useT();
   const { name, details } = splitTitle(run.title);
   return (
     <tr className={cn("group hover:bg-surface-2", picked && "bg-accent-soft hover:bg-accent-soft")}>
@@ -222,11 +230,11 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
           checked={picked}
           disabled={disabled}
           onChange={onPick}
-          aria-label={`Select ${name} to compare`}
-          title={disabled ? "Runs are compared within one dataset, at most 12" : undefined}
+          aria-label={t("runs.select", { name })}
+          title={disabled ? t("runs.pickLimit", { n: MAX_RUNS }) : undefined}
         />
       </td>
-      <td className={cn(CELL, HIDE["Status"])}>
+      <td className={cn(CELL, HIDE["state"])}>
         <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
       </td>
       <td className={cn(CELL, "max-w-60 min-w-40 truncate")}>
@@ -237,16 +245,16 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
         </Link>
         {details && <span className="ml-2 text-ink-2">{details}</span>}
       </td>
-      <td className={cn(CELL, HIDE["Dataset"])}>{run.dataset}</td>
-      <td className={cn(CELL, HIDE["Env"], "text-ink-2")}>{run.env}</td>
-      <td className={cn(CELL, HIDE["Started"], "text-right")}>{fmtDate(run.started_at)}</td>
-      <td className={cn(CELL, HIDE["Best val"], "text-right")}>
+      <td className={cn(CELL, HIDE["dataset"])}>{run.dataset}</td>
+      <td className={cn(CELL, HIDE["env"], "text-ink-2")}>{run.env}</td>
+      <td className={cn(CELL, HIDE["started"], "text-right")}>{fmtDate(run.started_at)}</td>
+      <td className={cn(CELL, HIDE["best"], "text-right")}>
         <span className="mr-1.5 text-ink-2">{run.metric_name}</span>
         {fmtMetric(run.best_val)}
       </td>
-      <td className={cn(CELL, HIDE["Test"], "text-right")}>{fmtMetric(run.test)}</td>
-      <td className={cn(CELL, HIDE["Duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
-      <td className={cn(CELL, HIDE["Notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
+      <td className={cn(CELL, HIDE["test"], "text-right")}>{fmtMetric(run.test)}</td>
+      <td className={cn(CELL, HIDE["duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
+      <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
         {run.note && (
           <span className="flex items-center gap-2">
             <LevelIcon level={run.note_level === "serious" ? (run.tone === "error" ? "error" : "warn") : "info"} />
