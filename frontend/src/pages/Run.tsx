@@ -72,6 +72,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
             {[
               { to: "", label: "Overview", end: true },
               { to: "training", label: "Training", end: false },
+              { to: "errors", label: "Errors", end: false },
               { to: "inside", label: "Inside the model", end: false },
               { to: "log", label: "Log", end: false },
             ].map(({ to, label, end }) => (

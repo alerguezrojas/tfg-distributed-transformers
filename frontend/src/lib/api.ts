@@ -58,7 +58,7 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string): Promise<T> {
+export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: "application/json" } });
   if (!res.ok) {
     let detail = res.statusText;
@@ -73,14 +73,14 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-function query(params: Record<string, string | number | boolean | null | undefined>): string {
+export function query(params: Record<string, string | number | boolean | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, String(v));
   const text = q.toString();
   return text ? `?${text}` : "";
 }
 
-const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
+export const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
