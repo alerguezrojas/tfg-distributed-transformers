@@ -7,6 +7,7 @@ import { RunsPage } from "./pages/Runs";
 // The Run page pulls in ECharts: it loads on demand, so the Runs table opens fast.
 const RunPage = lazy(() => import("./pages/Run").then((m) => ({ default: m.RunPage })));
 const RunOverview = lazy(() => import("./pages/RunOverview").then((m) => ({ default: m.RunOverview })));
+const ComparePage = lazy(() => import("./pages/Compare").then((m) => ({ default: m.ComparePage })));
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
 const RunLog = lazy(() => import("./pages/RunLog").then((m) => ({ default: m.RunLog })));
 const RunInside = lazy(() => import("./pages/RunInside").then((m) => ({ default: m.RunInside })));
@@ -62,6 +63,14 @@ export function AppRoutes() {
             }
           />
         </Route>
+        <Route
+          path="compare"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <ComparePage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/runs" replace />} />
       </Route>
     </Routes>

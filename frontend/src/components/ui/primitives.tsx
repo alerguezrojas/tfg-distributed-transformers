@@ -204,6 +204,22 @@ export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
   return <select className={cn(control, "pr-8", className)} {...p} />;
 }
 
+/** A native checkbox in the accent colour. Give it an accessible name (``aria-label``) or wrap it
+ * in :func:`Check`. */
+export function CheckBox({ className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  return <input type="checkbox" className={cn("size-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed", className)} {...p} />;
+}
+
+/** A checkbox with its label to the right. */
+export function Check({ label, className, ...p }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { label: ReactNode }) {
+  return (
+    <label className={cn("inline-flex cursor-pointer items-center gap-2 text-ui", className)}>
+      <CheckBox {...p} />
+      {label}
+    </label>
+  );
+}
+
 interface SegmentedProps<T extends string> {
   label: string;
   /** ``muted`` dims an option that leads to an empty view (it can still be chosen). */

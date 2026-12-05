@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Page } from "../components/Layout";
-import { Input, LevelIcon, PageTitle, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
+import { Button, CheckBox, Input, LevelIcon, PageTitle, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
+import { compareHref, MAX_RUNS } from "../lib/compare";
 import {
   distinct,
   filterRuns,
@@ -42,6 +43,8 @@ export function RunsPage() {
   const { data, error, isPending } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
   const [filter, setFilter] = useState<RunFilter>(NO_FILTER);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
+  const [picked, setPicked] = useState<string[]>([]);
+  const navigate = useNavigate();
 
   const rows = useMemo(
     () => sortRuns(filterRuns(data ?? [], filter), sort.key, sort.dir),
@@ -64,6 +67,10 @@ export function RunsPage() {
       </Page>
     );
   }
+
+  // Runs are compared within one dataset (each has its own main metric): the first tick fixes it.
+  const pickedDataset = data.find((r) => r.id === picked[0])?.dataset ?? null;
+  const toggleRun = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
@@ -116,6 +123,19 @@ export function RunsPage() {
             </option>
           ))}
         </Select>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <p className="m-0 text-ui text-ink-2" aria-live="polite">
+            {picked.length ? `${picked.length} selected` : "Tick runs of one dataset to compare them"}
+          </p>
+          {picked.length > 0 && (
+            <Button type="button" onClick={() => setPicked([])}>
+              Clear
+            </Button>
+          )}
+          <Button type="button" primary disabled={picked.length < 2} onClick={() => navigate(compareHref(picked))} className="disabled:cursor-not-allowed disabled:opacity-50">
+            Compare
+          </Button>
+        </div>
       </div>
 
       {mixed.length > 0 && (
@@ -128,6 +148,9 @@ export function RunsPage() {
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
+              <th scope="col" className="sticky top-0 z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
+                <span className="sr-only">Select to compare</span>
+              </th>
               {COLUMNS.map((c) => (
                 <th
                   key={c.label}
@@ -164,11 +187,18 @@ export function RunsPage() {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <RunTableRow key={r.id} run={r} />
+              <RunTableRow
+                key={r.id}
+                run={r}
+                picked={picked.includes(r.id)}
+                // At most MAX_RUNS, of one dataset
+                disabled={!picked.includes(r.id) && (picked.length >= MAX_RUNS || (pickedDataset !== null && r.dataset !== pickedDataset))}
+                onPick={() => toggleRun(r.id)}
+              />
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={COLUMNS.length} className="px-3 py-6 text-center text-ink-2">
+                <td colSpan={COLUMNS.length + 1} className="px-3 py-6 text-center text-ink-2">
                   No run matches the filter.
                 </td>
               </tr>
@@ -183,10 +213,19 @@ export function RunsPage() {
 const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.label, c.hide]));
 const CELL = "h-12 border-b border-rule-soft px-3 first:pl-6 last:pr-6 group-last:border-b-0 whitespace-nowrap";
 
-function RunTableRow({ run }: { run: RunRow }) {
+function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: boolean; disabled: boolean; onPick: () => void }) {
   const { name, details } = splitTitle(run.title);
   return (
-    <tr className="group hover:bg-surface-2">
+    <tr className={cn("group hover:bg-surface-2", picked && "bg-accent-soft hover:bg-accent-soft")}>
+      <td className={cn(CELL, "w-10 pr-0 pl-6")}>
+        <CheckBox
+          checked={picked}
+          disabled={disabled}
+          onChange={onPick}
+          aria-label={`Select ${name} to compare`}
+          title={disabled ? "Runs are compared within one dataset, at most 12" : undefined}
+        />
+      </td>
       <td className={cn(CELL, HIDE["Status"])}>
         <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
       </td>

@@ -15,8 +15,11 @@ function classicUrl(): string {
   return `http://${host}:8501`;
 }
 
-/** Only pages that exist: Compare, Launch and the rest join when they are built. */
-const NAV = [{ to: "/runs", label: "Runs" }];
+/** Only pages that exist: Launch and the rest join when they are built. */
+const NAV = [
+  { to: "/runs", label: "Runs" },
+  { to: "/compare", label: "Compare" },
+];
 
 /** Three stacked layers: the mark of the project. */
 function Mark() {

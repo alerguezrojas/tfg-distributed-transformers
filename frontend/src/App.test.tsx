@@ -98,7 +98,7 @@ describe("Run page", () => {
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
     // No pages that do not exist yet.
-    expect(screen.queryByRole("link", { name: /Compare|Evaluate/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Evaluate/ })).not.toBeInTheDocument();
     // The band: the main metric and Accuracy, each with its change since epoch 1. The duration
     // is in the facts line, not in the band, and there is no test figure while the run has none.
     const band = within(screen.getByRole("region", { name: "Results of the run" }));

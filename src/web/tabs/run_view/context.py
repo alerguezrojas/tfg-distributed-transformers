@@ -3,12 +3,12 @@ inspection context of each data source (validation monitor or test predictions).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from src.analysis.io import list_epochs
+from src.web.compare_headline import test_preds_path  # noqa: F401 (also imported from here)
 from src.web.dataset_view import inspect_dir_of
 from src.web.events_reader import EventsFollower, RunState
 from src.web.inspector_data import resolve_inspect_dir
@@ -33,12 +33,6 @@ def follow(run) -> RunState | None:
         followers[key] = EventsFollower(run.events_path)
     followers[key].poll()
     return followers[key].state
-
-
-def test_preds_path(run) -> Path | None:
-    """``test_preds_<ts>.npz`` of ``eval --save-predictions`` next to the run's log."""
-    path = Path(run.log_path).parent / f"test_preds_{run.timestamp}.npz"
-    return path if path.is_file() else None
 
 
 def epoch_frame(run, state: RunState | None) -> pd.DataFrame:

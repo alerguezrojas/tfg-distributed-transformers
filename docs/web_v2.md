@@ -132,6 +132,22 @@ orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaic
 máquina. Un test comprueba que el orden coincide con el del Dataset. Con otros datasets (o sin los
 datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null`.
 
+### Endpoints de la página Compare
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run y F1 por clase |
+| `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
+
+`runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
+en el registro). Cada id se valida con la expresión regular de los ids y se busca en el registro
+sin formar nunca una ruta. `aggregate` vacío promedia las semillas cuando las hay. La lógica es la
+de la página de Streamlit, sacada a módulos puros: `compare_headline` (frase y *bootstrap*
+emparejado, con `test_preds`), `compare_summary` (tabla), `compare_speedup`, `compare_perclass`,
+`compare_tables` y `seed_agg`. La métrica es la del run más reciente del dataset, o F1 si algún run
+no registró esa (la regla de Streamlit). La selección entera (`dataset`, `runs`, `ref`, `agg`,
+`base`) vive en la URL de la página.
+
 ### Endpoints de las pestañas Training y Log
 
 Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin Streamlit ni torch).
@@ -270,6 +286,13 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   renderer usados) y pesa ~600 kB por sí mismo; se carga bajo demanda (`EChart.tsx` hace `lazy` de
   `EChartCanvas.tsx`), de modo que la página Runs y el trozo de Run no lo descargan (el trozo de
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
+- **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
+  veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
+  buscable con chips (`RunPicker`), y secciones como las del Overview. Los runs se nombran con
+  `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
+  serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
+  como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
+  cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
 - **Panel o no**: un `Panel` (borde y fondo `surface`) solo contiene gráficas y tablas. Los
   resúmenes, lecturas y descripciones van directos sobre la página, separados por reglas y
   espacio, no en tarjetas anidadas.
@@ -339,11 +362,11 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
 | Details: ajustes y log | Tabla de ajustes, log con filtro | Log | hecho (fase 3a) |
 | Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | pendiente |
-| Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | pendiente |
-| Compare: métricas y superposición | Curvas superpuestas, diferencia frente a un run de referencia | Compare | pendiente |
-| Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | pendiente |
-| Compare: por clase | Mapa de calor por clase entre runs | Compare | pendiente |
-| Compare: semillas | Media ± desviación de runs que solo difieren en la semilla | Compare | pendiente |
+| Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | hecho (fase 4) |
+| Compare: métricas y superposición | Curvas superpuestas, diferencia frente a un run de referencia | Compare | hecho (fase 4) |
+| Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | hecho (fase 4) |
+| Compare: por clase | Mapa de calor por clase entre runs | Compare | hecho (fase 4) |
+| Compare: semillas | Media ± desviación de runs que solo difieren en la semilla | Compare | hecho (fase 4) |
 | Predictor: Formulas | Respuesta para una configuración y su desglose | Predictor | pendiente |
 | Predictor: Quality | Error del predictor frente a medidas | Predictor | pendiente |
 | Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | pendiente |
@@ -351,7 +374,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | pendiente |
 | Dataset | Historia del dataset, distribución de clases, ejemplos, modelos de datos | Dataset | pendiente |
 | Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
-| — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo |
+| — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
 | — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo |
 
@@ -362,7 +385,7 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 3. **Run completo**: pestañas Training y Log y refresco en directo de todas las pestañas (también
    capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); luego Errors (con fuente val/test)
    y lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
-4. **Compare**, con selección desde la tabla de Runs.
+4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
 5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
 6. **Predictor** y **Dataset**.

@@ -200,7 +200,7 @@ datos del revisor (05/12/2026) recalculó desde `logs/` la banda, la confusión,
 imágenes, el Grad-CAM, *Inside the model* y los detalles en PANDA, BigEarthNet y DermaMNIST, y
 recorrió los 186 runs sin errores; se corrigieron la entrada de MedMNIST, el tiempo por época, el
 batch por GPU en DDP, la Accuracy en multietiqueta y el texto del visor. Hallazgos menores en la
-incidencia #348. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+incidencia #348. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 4 (Launch; Compare hecha el 05/12, PR de `feat/web-compare`); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo

@@ -25,6 +25,12 @@ export type ClassReport = components["schemas"]["ClassReport"];
 export type CaseSet = components["schemas"]["CaseSet"];
 export type Case = components["schemas"]["Case"];
 export type SamplePoint = components["schemas"]["SamplePoint"];
+export type CompareView = components["schemas"]["CompareView"];
+export type CompareRun = components["schemas"]["CompareRun"];
+export type CompareSeries = components["schemas"]["CompareSeries"];
+export type CompareTable = components["schemas"]["CompareTable"];
+export type CompareCurveSet = components["schemas"]["CompareCurveSet"];
+export type SpeedupView = components["schemas"]["SpeedupView"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -56,7 +62,7 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-function query(params: Record<string, string | number | null | undefined>): string {
+function query(params: Record<string, string | number | boolean | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, String(v));
   const text = q.toString();
@@ -81,6 +87,10 @@ export const api = {
   alerts: (id: string) => getJson<RunAlerts>(runPath(id, "alerts")),
   classes: (id: string) => getJson<ClassReport>(runPath(id, "classes")),
   cases: (id: string) => getJson<CaseSet>(runPath(id, "cases")),
+  compare: (ids: string[], aggregate: boolean | null) =>
+    getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  speedup: (ids: string[], baseline: string | null) =>
+    getJson<SpeedupView>("/api/compare/speedup" + query({ runs: ids.join(","), baseline })),
 };
 
 /** The JPEG of case ``k`` (``Case.index``) at ``epoch``: the tissue itself or its Grad-CAM map. */

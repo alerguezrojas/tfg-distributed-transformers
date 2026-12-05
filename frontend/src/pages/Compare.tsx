@@ -1,0 +1,251 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Page } from "../components/Layout";
+import { DownloadCsvButton } from "../components/compare/ChartPanel";
+import {
+  ClassF1Section,
+  CurvesSection,
+  EnergySection,
+  MetricsSection,
+  SpeedSection,
+  type Ctx,
+} from "../components/compare/CompareSections";
+import { FinalTable } from "../components/compare/FinalTable";
+import { RunPicker } from "../components/compare/RunPicker";
+import { Check, EmptyState, PageTitle, Section, Segmented, Select } from "../components/ui/primitives";
+import { api, type CompareView, type RunRow } from "../lib/api";
+import {
+  compareSearch,
+  defaultDataset,
+  defaultRuns,
+  distinctNames,
+  fillTemplate,
+  parseCompare,
+  referenceIndex,
+  runNames,
+  runsOfDataset,
+  seriesNames,
+  tableData,
+  type CompareState,
+} from "../lib/compare";
+import { compareColors } from "../lib/compareCharts";
+import { datasetName } from "../lib/names";
+import { useTheme } from "../lib/theme";
+
+/** What the URL means once checked against the runs that exist: the dataset, and only runs of it. */
+export function effectiveState(state: CompareState, rows: RunRow[]): CompareState {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const first = (state.runs ?? []).map((id) => byId.get(id)).find(Boolean);
+  const dataset = rows.some((r) => r.dataset === state.dataset) ? state.dataset : (first?.dataset ?? defaultDataset(rows));
+  const runs = state.runs === null ? defaultRuns(rows, dataset) : state.runs.filter((id) => byId.get(id)?.dataset === dataset);
+  return { ...state, dataset, runs };
+}
+
+export function ComparePage() {
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const { dark } = useTheme();
+  const rowsQ = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const rows = rowsQ.data;
+  const state = useMemo(() => (rows ? effectiveState(parseCompare(search), rows) : null), [search, rows]);
+
+  // The selection lives in the URL: write the defaults and drop what does not exist, so the address
+  // always describes what is on screen.
+  const raw = useMemo(() => parseCompare(search), [search]);
+  const stale = state !== null && (raw.dataset !== state.dataset || (raw.runs ?? []).join() !== (state.runs ?? []).join() || raw.runs === null);
+  useEffect(() => {
+    if (state && stale) navigate({ search: compareSearch(state, search) }, { replace: true });
+  }, [state, stale, search, navigate]);
+
+  if (rowsQ.isPending) {
+    return (
+      <Page>
+        <p className="text-ink-2">Loading runs...</p>
+      </Page>
+    );
+  }
+  if (rowsQ.error || !rows || !state) {
+    return (
+      <Page>
+        <p>Could not load the runs: {rowsQ.error?.message}</p>
+      </Page>
+    );
+  }
+  if (!rows.length) {
+    return (
+      <Page>
+        <PageTitle>Compare</PageTitle>
+        <EmptyState>There are no runs to compare yet.</EmptyState>
+      </Page>
+    );
+  }
+
+  const update = (patch: Partial<CompareState>) =>
+    navigate({ search: compareSearch({ ...state, ...patch }, search) }, { replace: true });
+  return <Comparison state={state} rows={rows} update={update} dark={dark} />;
+}
+
+function Comparison({
+  state,
+  rows,
+  update,
+  dark,
+}: {
+  state: CompareState;
+  rows: RunRow[];
+  update: (patch: Partial<CompareState>) => void;
+  dark: boolean;
+}) {
+  const ids = state.runs ?? [];
+  const pool = useMemo(() => runsOfDataset(rows, state.dataset), [rows, state.dataset]);
+  const q = useQuery({
+    queryKey: ["compare", ids, state.aggregate],
+    queryFn: () => api.compare(ids, state.aggregate),
+    enabled: ids.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+  const view = ids.length >= 2 ? q.data : undefined;
+  const datasets = [...new Set(rows.map((r) => r.dataset))].sort();
+
+  return (
+    <Page className="flex flex-col gap-12 md:gap-16">
+      <header className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-baseline gap-x-4">
+          <PageTitle>Compare</PageTitle>
+          <p className="m-0 text-base text-ink-2">
+            {datasetName(state.dataset)}
+            {view && `, ranked by ${view.metric_name}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          {datasets.length > 1 && (
+            <label className="flex items-center gap-2 text-ui text-ink-2">
+              Dataset
+              <Select
+                value={state.dataset}
+                aria-label="Dataset"
+                onChange={(e) => update({ dataset: e.target.value, runs: defaultRuns(rows, e.target.value), ref: null, baseline: null })}
+              >
+                {datasets.map((d) => (
+                  <option key={d} value={d}>
+                    {datasetName(d)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {view?.can_aggregate && (
+            <Segmented
+              label="Runs that differ only in the seed"
+              options={[
+                { value: "avg", label: "Average the seeds" },
+                { value: "each", label: "Each run" },
+              ]}
+              value={view.aggregated ? "avg" : "each"}
+              onChange={(v) => update({ aggregate: v === "avg" })}
+            />
+          )}
+          {view && <ReferencePicker view={view} state={state} update={update} />}
+        </div>
+        <RunPicker
+          pool={pool}
+          selected={ids}
+          onChange={(runs) => update({ runs, baseline: null, ref: state.ref && runs.includes(state.ref) ? state.ref : null })}
+        />
+      </header>
+
+      {ids.length < 2 && <EmptyState>Select at least two runs to compare them.</EmptyState>}
+      {ids.length >= 2 && q.isPending && <p className="text-ink-2">Comparing the runs...</p>}
+      {ids.length >= 2 && q.error && !view && <EmptyState>Could not compare these runs: {q.error.message}</EmptyState>}
+      {view && <Results view={view} ids={ids} state={state} update={update} dark={dark} />}
+    </Page>
+  );
+}
+
+/** The reference run of the differences: one of the series, or none. */
+function ReferencePicker({ view, state, update }: { view: CompareView; state: CompareState; update: (p: Partial<CompareState>) => void }) {
+  const names = seriesNames(view);
+  const at = referenceIndex(view, state.ref);
+  return (
+    <label className="flex items-center gap-2 text-ui text-ink-2">
+      Reference
+      <Select
+        aria-label="Reference run"
+        value={at == null ? "" : String(at)}
+        onChange={(e) => update({ ref: e.target.value === "" ? null : (view.series[Number(e.target.value)]?.run_ids[0] ?? null) })}
+        className="max-w-72"
+      >
+        <option value="">None</option>
+        {names.map((n, i) => (
+          <option key={n} value={i}>
+            {n}
+          </option>
+        ))}
+      </Select>
+    </label>
+  );
+}
+
+function Results({ view, ids, state, update, dark }: { view: CompareView; ids: string[]; state: CompareState; update: (p: Partial<CompareState>) => void; dark: boolean }) {
+  const [hide, setHide] = useState(true);
+  const names = useMemo(() => seriesNames(view), [view]);
+  const distinct = useMemo(() => distinctNames(view), [view]);
+  const runLabels = useMemo(() => runNames(view), [view]);
+  const ctx: Ctx = {
+    view,
+    names,
+    runNames: runLabels,
+    colors: compareColors(dark),
+    dark,
+    ref: referenceIndex(view, state.ref),
+  };
+  const table = useMemo(() => tableData(view, names), [view, names]);
+  const aggregated = view.series.filter((s) => s.n > 1).length;
+
+  return (
+    <>
+      {view.headline && (
+        <p className="m-0 max-w-[880px] text-[clamp(20px,2.4vw,26px)] leading-[1.4] tracking-[-0.01em]">
+          {fillTemplate(view.headline.template, distinct).map((f, i) =>
+            f.name ? (
+              <strong key={i} className="font-semibold">
+                {f.text}
+              </strong>
+            ) : (
+              <span key={i}>{f.text}</span>
+            ),
+          )}
+        </p>
+      )}
+
+      <Section
+        title="Final values"
+        description={
+          `Validation ${view.metric_name} is the best of each run` +
+          (view.test_metric_name !== view.metric_name ? `; the test value is ${view.test_metric_name}` : "; the test value is on the held-out set when the run was evaluated") +
+          ". Train time adds up the epochs, training and validation; setup and inspection are left out. The best of each column is in bold."
+        }
+        actions={<Check label="Hide identical columns" checked={hide} onChange={(e) => setHide(e.target.checked)} />}
+      >
+        <div className="flex flex-col gap-3">
+          <FinalTable view={view} names={names} hide={hide} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="m-0 text-ui text-ink-2">
+              {aggregated > 0
+                ? `${aggregated} ${aggregated === 1 ? "row averages" : "rows average"} runs that differ only in the seed (mean and sample standard deviation).`
+                : "Settings every run shares are hidden; the results always stay."}
+            </p>
+            <DownloadCsvButton filename="compare_final_values.csv" data={table} />
+          </div>
+        </div>
+      </Section>
+
+      <MetricsSection c={ctx} />
+      <CurvesSection c={ctx} />
+      <SpeedSection c={ctx} ids={ids} baseline={ids.includes(state.baseline ?? "") ? state.baseline : null} onBaseline={(id) => update({ baseline: id })} />
+      <EnergySection c={ctx} />
+      <ClassF1Section c={ctx} />
+    </>
+  );
+}
