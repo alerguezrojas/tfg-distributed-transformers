@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, rowTotals, shareText, type MatrixMode } from "../../lib/errors";
+import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, kindWord, rowTotals, shareText, type MatrixMode } from "../../lib/errors";
 import { classTag } from "../../lib/cases";
 import { isDeepCell, rowLabel, shadePercent } from "../../lib/classes";
+import { useT } from "../../i18n";
+import type { MessageKey } from "../../i18n/en";
 import { errorsApi, type ConfusionResult, type DataChoice } from "../../lib/errorsApi";
 import { cn } from "../../lib/utils";
 import { HowToRead, Notice } from "../inside/common";
@@ -12,13 +14,14 @@ import { useErrors } from "./context";
 import { SamplePager } from "./SamplePager";
 
 const MODES = [
-  { value: "counts", label: "Counts" },
-  { value: "share", label: "Share of the true class" },
-] as const;
+  { value: "counts", label: "err.conf.counts" },
+  { value: "share", label: "err.conf.share" },
+] as const satisfies readonly { value: string; label: MessageKey }[];
 
 /** Confusion: which class the model takes for which. Click a cell to see its samples. */
 export function ConfusionView() {
   const { id, scope, ov } = useErrors();
+  const t = useT();
   const [mode, setMode] = useState<MatrixMode>("counts");
   const [cell, setCell] = useState<[number, number] | null>(null);
   const data: DataChoice = scope.data ?? "subset";
@@ -27,11 +30,11 @@ export function ConfusionView() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        {q.data?.origin !== "csv" && <Segmented label="Show the matrix as" options={MODES} value={mode} onChange={setMode} />}
+        {q.data?.origin !== "csv" && <Segmented label={t("err.conf.showAs")} options={MODES.map((m) => ({ value: m.value, label: t(m.label) }))} value={mode} onChange={setMode} />}
         {scope.source === "val" && <DataSwitch value={data} />}
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
       </div>
-      <Result q={q} what="the confusion matrix">
+      <Result q={q} what={t("err.what.confusion")}>
         {(r) => (
           <>
             <ScopeNote>{r.origin === "csv" ? r.origin_note : r.note}</ScopeNote>
@@ -46,11 +49,11 @@ export function ConfusionView() {
             {r.kind === "multilabel" && <TopConfusions r={r} />}
             <HowToRead>
               {r.kind === "multilabel"
-                ? "Each row is a class that is really present; each column, a class the model also predicts. A sample with several labels counts in several cells, and the diagonal is the recall of the class."
-                : `Each row is the true class and each column what the model said. The diagonal is right answers; every other cell is a mistake, darker the more frequent.${r.origin === "csv" ? "" : " Switch to the share to compare classes of different size."}`}
+                ? t("err.conf.howMulti")
+                : `${t("err.conf.how")}${r.origin === "csv" ? "" : ` ${t("err.conf.howShare")}`}`}
             </HowToRead>
-            <TableDetails title="Matrix as a table" data={confusionTable(r)} />
-            {r.per_class.length > 0 && <TableDetails title={`Counts of each class ${r.threshold != null ? `at threshold ${f2(r.threshold)}` : "at the argmax"}`} data={countsTable(r)} />}
+            <TableDetails title={t("err.conf.table")} data={confusionTable(r)} />
+            {r.per_class.length > 0 && <TableDetails title={r.threshold != null ? t("err.mis.countsThr", { t: f2(r.threshold) }) : t("err.mis.countsArgmax")} data={countsTable(r)} />}
           </>
         )}
       </Result>
@@ -60,28 +63,30 @@ export function ConfusionView() {
 
 function CellHint({ r }: { r: ConfusionResult }) {
   const { scope } = useErrors();
-  if (r.clickable) return <p className="m-0 text-ui text-ink-2">Click a cell to see the samples in it.</p>;
+  const t = useT();
+  if (r.clickable) return <p className="m-0 text-ui text-ink-2">{t("err.conf.hint")}</p>;
   return (
     <p className="m-0 text-ui text-ink-2">
       {scope.source === "test"
-        ? "The test predictions keep no images, so a cell cannot list its samples. Choose the validation source."
-        : "Choose the monitored subset to open the samples of a cell: only those have their image stored."}
+        ? t("err.conf.hintTest")
+        : t("err.conf.hintSubset")}
     </p>
   );
 }
 
 function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMode; cell: [number, number] | null; onCell: (c: [number, number] | null) => void }) {
+  const t = useT();
   const totals = rowTotals(r);
   const many = r.classes.length > 8;
   return (
     <Panel className="p-4 sm:p-6">
       <div className="overflow-x-auto">
         <table className="border-separate border-spacing-1 text-ui" style={{ minWidth: 120 + r.classes.length * (many ? 48 : 64) }}>
-          <caption className="sr-only">Rows: {r.kind === "multilabel" ? "labelled class" : "true class"}. Columns: class predicted by the model.</caption>
+          <caption className="sr-only">{t("err.conf.caption", { rows: t(r.kind === "multilabel" ? "err.conf.labelledClass" : "err.conf.trueClassLower") })}</caption>
           <thead>
             <tr>
               <th scope="col" className="w-[96px] pb-1 text-left align-bottom text-[13px] font-normal text-ink-2">
-                {r.kind === "multilabel" ? "Labelled" : "True"}
+                {kindWord(r.kind)}
               </th>
               {r.classes.map((name, j) => (
                 <th key={name} scope="col" title={name} className="pb-1 text-center font-normal text-ink-2">
@@ -103,7 +108,7 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
                   const share = csv ? n : total > 0 ? n / total : 0;
                   const text = csv ? shareText(n) : cellText(mode, n, total);
                   const title = csv
-                    ? `${r.kind === "multilabel" ? "Labelled" : "True"} ${r.classes[i]}, predicted ${r.classes[j]}: ${(100 * n).toFixed(1)}% of the class`
+                    ? t("err.conf.csvCell", { kind: kindWord(r.kind), a: r.classes[i] ?? "", b: r.classes[j] ?? "", pct: (100 * n).toFixed(1) })
                     : cellTitle(r, i, j, n, total);
                   const on = cell?.[0] === i && cell[1] === j;
                   const style = { background: `color-mix(in srgb, var(--accent) ${shadePercent(share)}%, var(--surface-2))` };
@@ -131,7 +136,7 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
             ))}
           </tbody>
         </table>
-        <p className="mt-2.5 text-[13px] text-ink-2">Columns: class predicted by the model. Shade is the share of the row.</p>
+        <p className="mt-2.5 text-[13px] text-ink-2">{t("err.conf.foot")}</p>
       </div>
     </Panel>
   );
@@ -139,14 +144,15 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
 
 /** The samples of the clicked cell, with their images and probabilities. */
 function CellSamples({ r, cell }: { r: ConfusionResult; cell: [number, number] }) {
+  const t = useT();
   const [i, j] = cell;
   const total = (r.matrix[i]?.[j] ?? 0) as number;
   return (
-    <section aria-label="Samples of the selected cell" className="flex flex-col gap-3">
+    <section aria-label={t("err.conf.cellAria")} className="flex flex-col gap-3">
       <h3 className="m-0 text-base font-semibold">{cellSentence(r, i, j, total, Math.min(total, 24))}</h3>
-      {r.kind === "multilabel" && <p className="m-0 text-ui text-ink-2">A sample counts in several cells: here it is listed once for each pair of labelled and predicted classes.</p>}
+      {r.kind === "multilabel" && <p className="m-0 text-ui text-ink-2">{t("err.conf.multiNote")}</p>}
       {total === 0 ? (
-        <Notice>No sample is in this cell.</Notice>
+        <Notice>{t("err.conf.emptyCell")}</Notice>
       ) : (
         <SamplePager key={`${i}-${j}`} fixed={{ trueClass: i, predClass: j }} pageSize={24} />
       )}
@@ -155,25 +161,25 @@ function CellSamples({ r, cell }: { r: ConfusionResult; cell: [number, number] }
 }
 
 function TopConfusions({ r }: { r: ConfusionResult }) {
-  if (r.top_confusions.length === 0) return <Notice>No class pair is strongly confused at this threshold.</Notice>;
+  const tr = useT();
+  if (r.top_confusions.length === 0) return <Notice>{tr("err.conf.noPairs")}</Notice>;
   const max = Math.max(...r.top_confusions.map((t) => t.lift), 1);
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h3 className="m-0 text-base font-semibold">Pairs the model mixes up most</h3>
+        <h3 className="m-0 text-base font-semibold">{tr("err.conf.pairs")}</h3>
         <p className="m-0 max-w-3xl text-ui text-ink-2">
-          When the first class is present, how often the model also predicts the second, and how much more often than it predicts it in general (the lift). A lift above 1 means the first class
-          really pulls the second one in; near 1 the second class is just predicted a lot.
+          {tr("err.conf.pairsNote")}
         </p>
       </div>
       <Panel className="p-2">
         <table className="w-full border-separate border-spacing-0 text-ui">
-          <caption className="sr-only">Pairs of classes ranked by lift</caption>
+          <caption className="sr-only">{tr("err.conf.pairsCaption")}</caption>
           <thead>
             <tr>
-              {["Present", "Also predicted", "Share", "Lift"].map((h, k) => (
+              {(["err.conf.colPresent", "err.conf.colAlso", "err.conf.colShare", "err.conf.colLift"] as const).map((h, k) => (
                 <th key={h} scope="col" className={cn("h-8 border-b border-rule-soft px-3 text-xs font-medium text-ink-2", k < 2 ? "text-left" : "text-right")}>
-                  {h}
+                  {tr(h)}
                 </th>
               ))}
             </tr>

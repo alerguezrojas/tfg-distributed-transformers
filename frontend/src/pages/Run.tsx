@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { useT } from "../i18n";
+import type { MessageKey } from "../i18n/en";
 import { EmptyState, StatePill, toneOf } from "../components/ui/primitives";
 import { ApiError, api, type RunDetail } from "../lib/api";
 import { liveInterval, liveText } from "../lib/live";
@@ -12,6 +14,7 @@ import { cn } from "../lib/utils";
  * then ``/training``, ``/inside`` (Inside the model) and ``/log``. */
 export function RunPage() {
   const { id = "" } = useParams();
+  const t = useT();
   const { data, error, isPending } = useQuery({
     queryKey: ["run", id],
     queryFn: () => api.run(id),
@@ -23,7 +26,7 @@ export function RunPage() {
   if (isPending) {
     return (
       <Page>
-        <p className="text-ink-2">Loading run...</p>
+        <p className="text-ink-2">{t("run.loading")}</p>
       </Page>
     );
   }
@@ -31,10 +34,10 @@ export function RunPage() {
     return (
       <Page className="flex flex-col gap-3">
         <EmptyState>
-          {error instanceof ApiError && error.status === 404 ? "This run does not exist." : error.message}
+          {error instanceof ApiError && error.status === 404 ? t("run.notFound") : error.message}
         </EmptyState>
         <Link to="/runs" className="w-fit">
-          Back to runs
+          {t("run.back")}
         </Link>
       </Page>
     );
@@ -44,10 +47,11 @@ export function RunPage() {
 
 /** "Live" with where the run is: shown only while it trains, and the pages refresh on their own. */
 function LiveBadge({ text }: { text: string }) {
+  const t = useT();
   return (
     <span className="inline-flex items-center gap-2 text-ui text-ink-2">
       <span aria-hidden className="size-2 rounded-full bg-accent motion-safe:animate-pulse" />
-      <span className="font-medium text-ink">Live</span>
+      <span className="font-medium text-ink">{t("run.live")}</span>
       {text && <span>{text}</span>}
     </span>
   );
@@ -55,7 +59,16 @@ function LiveBadge({ text }: { text: string }) {
 
 const TAB = "flex min-h-[44px] items-center border-b-2 text-ui";
 
+const TABS: { to: string; label: MessageKey; end: boolean }[] = [
+  { to: "", label: "run.tab.overview", end: true },
+  { to: "training", label: "run.tab.training", end: false },
+  { to: "errors", label: "run.tab.errors", end: false },
+  { to: "inside", label: "run.tab.inside", end: false },
+  { to: "log", label: "run.tab.log", end: false },
+];
+
 function RunBar({ detail }: { detail: RunDetail }) {
+  const t = useT();
   const { run } = detail;
   const { details } = splitTitle(run.title);
   return (
@@ -68,14 +81,8 @@ function RunBar({ detail }: { detail: RunDetail }) {
           </div>
           <StatePill tone={toneOf(run.tone)}>{run.state_label}</StatePill>
           {run.state === "running" && <LiveBadge text={liveText(detail.live)} />}
-          <nav aria-label="Run pages" className="ml-auto flex gap-6">
-            {[
-              { to: "", label: "Overview", end: true },
-              { to: "training", label: "Training", end: false },
-              { to: "errors", label: "Errors", end: false },
-              { to: "inside", label: "Inside the model", end: false },
-              { to: "log", label: "Log", end: false },
-            ].map(({ to, label, end }) => (
+          <nav aria-label={t("run.pages")} className="ml-auto flex gap-4 sm:gap-6">
+            {TABS.map(({ to, label, end }) => (
               <NavLink
                 key={label}
                 to={to}
@@ -84,7 +91,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
                   cn(TAB, isActive ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")
                 }
               >
-                {label}
+                {t(label)}
               </NavLink>
             ))}
           </nav>

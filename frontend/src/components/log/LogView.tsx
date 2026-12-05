@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { api, type RunLog } from "../../lib/api";
 import { saveText } from "../../lib/download";
+import { fmtInt } from "../../lib/format";
 import { filterLines, linesText, logSummary, splitMatches } from "../../lib/log";
 import { useLiveMs } from "../../lib/live";
 import { Notice, queryStatus } from "../inside/common";
@@ -15,6 +17,7 @@ const MORE_LINES = 20000;
  * lines that match, and a download of what is on screen. While the run trains the box follows
  * the end of the log, unless the reader has scrolled up. */
 export function LogView({ runId }: { runId: string }) {
+  const t = useT();
   const [limit, setLimit] = useState(FIRST_LINES);
   const [term, setTerm] = useState("");
   const live = useLiveMs(runId);
@@ -24,10 +27,10 @@ export function LogView({ runId }: { runId: string }) {
     refetchInterval: live,
     placeholderData: (prev) => prev,
   });
-  const status = queryStatus(q, "the log");
+  const status = queryStatus(q, t("log.what"));
   if (status || !q.data) return status;
   const log = q.data;
-  if (!log.available) return <Notice>{log.note || "The log is not available."}</Notice>;
+  if (!log.available) return <Notice>{log.note || t("log.unavailable")}</Notice>;
   return (
     <div className="flex flex-col gap-4">
       {log.n_anomalies > 0 && <Anomalies log={log} />}
@@ -37,21 +40,23 @@ export function LogView({ runId }: { runId: string }) {
 }
 
 function Anomalies({ log }: { log: RunLog }) {
+  const t = useT();
   const more = log.n_anomalies - log.anomalies.length;
   return (
     <div className="flex flex-col gap-3">
       <NoteList
-        items={[{ level: "warn", text: `${log.n_anomalies.toLocaleString("en-GB")} log ${log.n_anomalies === 1 ? "line reports" : "lines report"} an anomaly (exploding or vanishing gradients, dead units or out of memory).` }]}
+        items={[{ level: "warn", text: t(log.n_anomalies === 1 ? "log.anomaly1" : "log.anomalyN", { n: fmtInt(log.n_anomalies) }) }]}
       />
       <pre className="m-0 max-h-40 overflow-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-5 break-words whitespace-pre-wrap">
         {log.anomalies.join("\n")}
-        {more > 0 && `\n... and ${more.toLocaleString("en-GB")} more`}
+        {more > 0 && `\n${t("log.more", { n: fmtInt(more) })}`}
       </pre>
     </div>
   );
 }
 
 function Lines({ log, term, onTerm, following, onMore }: { log: RunLog; term: string; onTerm: (t: string) => void; following: boolean; onMore?: () => void }) {
+  const t = useT();
   const shown = useMemo(() => filterLines(log, term), [log, term]);
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -78,35 +83,39 @@ function Lines({ log, term, onTerm, following, onMore }: { log: RunLog; term: st
           type="search"
           value={term}
           onChange={(e) => onTerm(e.target.value)}
-          placeholder="Filter log lines"
-          aria-label="Filter log lines"
+          placeholder={t("log.filter")}
+          aria-label={t("log.filter")}
           className="w-full sm:w-72"
         />
         <p className="m-0 text-ui text-ink-2" aria-live="polite">{logSummary(log, shown.length, term)}</p>
         <div className="ml-auto flex flex-wrap gap-2">
           {onMore && (
             <Button type="button" onClick={onMore}>
-              Load up to {MORE_LINES.toLocaleString("en-GB")} lines
+              {t("log.loadMore", { n: fmtInt(MORE_LINES) })}
             </Button>
           )}
           <Button type="button" onClick={download} disabled={shown.length === 0}>
             <Download aria-hidden size={14} strokeWidth={1.6} />
-            {whole ? "Download log" : "Download shown lines"}
+            {whole ? t("log.download") : t("log.downloadShown")}
           </Button>
         </div>
       </div>
       {log.truncated && (
         <p className="m-0 text-ui text-ink-2">
-          The log has {log.total_lines.toLocaleString("en-GB")} lines ({(log.size_bytes / 1024).toFixed(0)} KB). Only the last{" "}
-          {log.lines.length.toLocaleString("en-GB")} are shown, from line {log.first_line.toLocaleString("en-GB")}.
+          {t("log.truncated", {
+            total: fmtInt(log.total_lines),
+            kb: (log.size_bytes / 1024).toFixed(0),
+            n: fmtInt(log.lines.length),
+            first: fmtInt(log.first_line),
+          })}
         </p>
       )}
       <Panel className="overflow-hidden">
-        <div ref={box} onScroll={onScroll} tabIndex={0} role="region" aria-label="Log lines" className="max-h-[560px] overflow-auto px-4 py-3 sm:px-6">
+        <div ref={box} onScroll={onScroll} tabIndex={0} role="region" aria-label={t("log.region")} className="max-h-[560px] overflow-auto px-4 py-3 sm:px-6">
           {shown.length === 0 ? (
-            <p className="m-0 text-ui text-ink-2">{log.lines.length === 0 ? "The log is empty." : "No line matches the filter."}</p>
+            <p className="m-0 text-ui text-ink-2">{log.lines.length === 0 ? t("log.empty") : t("log.noMatch")}</p>
           ) : (
-            <div role="log" aria-label="Training log" className="m-0 w-max min-w-full font-mono text-[13px] leading-5">
+            <div role="log" aria-label={t("log.training")} className="m-0 w-max min-w-full font-mono text-[13px] leading-5">
               {shown.map((l) => (
                 <div key={l.n} className="flex gap-4">
                   <span aria-hidden className="shrink-0 text-right text-ink-2 select-none" style={{ minWidth: `${width}ch` }}>

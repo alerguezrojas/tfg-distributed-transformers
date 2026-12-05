@@ -113,3 +113,5 @@ español por alguien del campo, no como una traducción automática:
   idioma en la clave (lo comprueba un test: pedir en inglés, luego en español, y recibir español).
 - **Comprobación**: un test recorre los runs de prueba en español y falla si una respuesta de la
   API deja una frase en inglés fuera de la lista de términos del glosario que se quedan en inglés.
+
+**Estado (05/12/2026):** parte 1 (frontend) hecha: selector, `t()`/`useT()`, `lib/format.ts`, cabecera `X-Paravit-Lang` y todos los textos del cliente en `frontend/src/i18n/`. Falta la parte 2 (frases del servidor): mientras tanto, veredictos, notas, nombres de columnas de la tabla de Compare y filas de fórmulas del Predictor siguen en inglés.

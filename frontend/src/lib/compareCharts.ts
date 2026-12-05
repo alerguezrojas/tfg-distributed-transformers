@@ -1,6 +1,7 @@
 // Chart options and table twins of the Compare page. Like charts.ts they only build data: the
 // drawing is ECharts' (EChart.tsx), the colours come from the theme tokens.
 import type { EChartsCoreOption } from "echarts/core";
+import { t as tr } from "../i18n";
 import type { CompareCurveSet, CompareView, SpeedupView } from "./api";
 import { axisLabel, axisLine, axisName, esc, gridLines, SANS, tooltipStyle, type ChartTheme } from "./charts";
 import type { TableData } from "../components/ValueTable";
@@ -37,7 +38,7 @@ const f3 = (v: number | null | undefined) => (v == null ? "-" : v.toFixed(3));
 function xAxisEpoch(t: ChartTheme) {
   return {
     type: "value" as const,
-    name: "Epoch",
+    name: tr("cmp.chart.epoch"),
     nameLocation: "middle" as const,
     nameGap: 26,
     ...axisName(t),
@@ -65,7 +66,7 @@ export function curvesOption(
   const series: Record<string, unknown>[] = [];
   set.curves.forEach((c, k) => {
     const color = colors[c.series % colors.length]!;
-    const name = names[c.series] ?? `Series ${c.series + 1}`;
+    const name = names[c.series] ?? tr("cmp.chart.series", { n: c.series + 1 });
     const points = c.epochs.flatMap((e, i) => (c.mean[i] == null ? [] : [[e, c.mean[i]!] as [number, number]]));
     if (c.std) {
       // A band is two stacked lines: the lower edge (invisible) and the width above it.
@@ -128,7 +129,7 @@ export function curvesOption(
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1, type: "solid" } },
       formatter: (ps: { seriesId: string; seriesName: string; marker: string; value: [number, number] }[]) => {
         const lines = ps.filter((p) => p.seriesId.startsWith("line-"));
-        const head = `Epoch ${lines[0]?.value[0] ?? ""}`;
+        const head = tr("cmp.chart.epochN", { n: lines[0]?.value[0] ?? "" });
         const sorted = [...lines].sort((a, b) => b.value[1] - a.value[1]);
         return [
           head,
@@ -165,7 +166,7 @@ export function curveRows(set: CompareCurveSet, names: string[]): TableData {
     return s == null ? v.toFixed(digits) : `${v.toFixed(digits)} ± ${s.toFixed(digits)}`;
   };
   return {
-    header: ["Epoch", ...set.curves.map((c) => names[c.series] ?? `Series ${c.series + 1}`)],
+    header: [tr("cmp.chart.epoch"), ...set.curves.map((c) => names[c.series] ?? tr("cmp.chart.series", { n: c.series + 1 }))],
     rows: epochs.map((e) => [String(e), ...set.curves.map((c) => at(c, e))]),
   };
 }
@@ -207,7 +208,7 @@ export function metricsOption(grid: MetricsGrid, colors: string[], t: ChartTheme
     xAxis: {
       type: "value",
       scale: true,
-      name: diff ? "Difference against the reference" : "Value",
+      name: diff ? tr("cmp.chart.diffAxis") : tr("cmp.chart.value"),
       nameLocation: "middle",
       nameGap: 26,
       ...axisName(t),
@@ -236,7 +237,7 @@ export function metricsOption(grid: MetricsGrid, colors: string[], t: ChartTheme
 
 export function metricsRows(grid: MetricsGrid, diff: boolean): TableData {
   const fmt = (v: number | null) => (v == null ? "-" : `${diff && v >= 0 ? "+" : ""}${v.toFixed(3)}`);
-  return { header: ["Metric", ...grid.names], rows: grid.rows.map((r) => [r.name, ...r.values.map(fmt)]) };
+  return { header: [tr("cmp.chart.metric"), ...grid.names], rows: grid.rows.map((r) => [r.name, ...r.values.map(fmt)]) };
 }
 
 export function metricsHeight(rows: number): number {
@@ -270,15 +271,15 @@ export function energyOption(view: CompareView, runNames: string[], t: ChartThem
     xAxis: { type: "value", name: "Wh", nameLocation: "middle", nameGap: 24, ...axisName(t), axisLabel: axisLabel(t), axisLine: { show: false }, axisTick: { show: false }, ...gridLines(t) },
     yAxis: { type: "category", data: names, inverse: true, axisLabel: axisLabel(t), ...axisLine(t) },
     series: [
-      bar("Train", t.series[0] ?? t.accent, view.energy.map((e) => e.train_wh)),
-      bar("Eval", t.series[1] ?? t.valLoss, view.energy.map((e) => e.eval_wh)),
+      bar(tr("cmp.chart.train"), t.series[0] ?? t.accent, view.energy.map((e) => e.train_wh)),
+      bar(tr("cmp.chart.eval"), t.series[1] ?? t.valLoss, view.energy.map((e) => e.eval_wh)),
     ],
   };
 }
 
 export function energyRows(view: CompareView, runNames: string[]): TableData {
   return {
-    header: ["Run", "Train (Wh)", "Eval (Wh)", "Total (Wh)"],
+    header: [tr("cmp.chart.run"), tr("cmp.chart.trainWh"), tr("cmp.chart.evalWh"), tr("cmp.chart.totalWh")],
     rows: view.energy.map((e) => [
       runNames[view.runs.findIndex((r) => r.id === e.run_id)] ?? e.run_id,
       e.train_wh.toFixed(1),
@@ -298,7 +299,13 @@ export function energySentence(view: CompareView, runNames: string[]): string | 
   const best = totals.reduce((a, b) => (b.wh < a.wh ? b : a));
   const worst = totals.reduce((a, b) => (b.wh > a.wh ? b : a));
   if (!(worst.wh > 0) || best === worst || !(best.wh > 0)) return null;
-  return `Lowest energy: ${best.name} (${best.wh.toFixed(1)} Wh), ${(worst.wh / best.wh).toFixed(1)}x less than ${worst.name} (${worst.wh.toFixed(1)} Wh).`;
+  return tr("cmp.chart.lowestEnergy", {
+    best: best.name,
+    bestWh: best.wh.toFixed(1),
+    ratio: (worst.wh / best.wh).toFixed(1),
+    worst: worst.name,
+    worstWh: worst.wh.toFixed(1),
+  });
 }
 
 export function barsHeight(rows: number): number {
@@ -331,9 +338,9 @@ export function speedupOption(bars: ReturnType<typeof speedupBars>, t: ChartThem
     tooltip: {
       ...tooltipStyle(t),
       trigger: "item",
-      formatter: (p: { name: string; value: number }) => `${esc(p.name)}<br/>Speedup: <b>${p.value.toFixed(2)}x</b>`,
+      formatter: (p: { name: string; value: number }) => `${esc(p.name)}<br/>${tr("cmp.chart.speedupTip")} <b>${p.value.toFixed(2)}x</b>`,
     },
-    xAxis: { type: "value", name: "Speedup against the baseline", nameLocation: "middle", nameGap: 24, ...axisName(t), axisLabel: axisLabel(t), axisLine: { show: false }, axisTick: { show: false }, ...gridLines(t) },
+    xAxis: { type: "value", name: tr("cmp.chart.speedupAxis"), nameLocation: "middle", nameGap: 24, ...axisName(t), axisLabel: axisLabel(t), axisLine: { show: false }, axisTick: { show: false }, ...gridLines(t) },
     yAxis: { type: "category", data: bars.map((b) => b.name), inverse: true, axisLabel: axisLabel(t), ...axisLine(t) },
     series: [
       {
@@ -346,7 +353,7 @@ export function speedupOption(bars: ReturnType<typeof speedupBars>, t: ChartThem
           symbol: "none",
           animation: false,
           lineStyle: { color: t.ink2, width: 1, type: [4, 4] as number[] },
-          label: { formatter: "baseline", color: t.ink2, fontFamily: SANS, fontSize: 12 },
+          label: { formatter: tr("cmp.chart.baselineMark"), color: t.ink2, fontFamily: SANS, fontSize: 12 },
           data: [{ xAxis: 1 }],
         },
       },
@@ -356,11 +363,11 @@ export function speedupOption(bars: ReturnType<typeof speedupBars>, t: ChartThem
 
 export function speedupRows(bars: ReturnType<typeof speedupBars>): TableData {
   return {
-    header: ["Run", "Mean epoch (min)", "Speedup", "Notes"],
+    header: [tr("cmp.chart.run"), tr("cmp.chart.meanEpoch"), tr("cmp.chart.speedup"), tr("cmp.chart.notes")],
     rows: bars.map((b) => [
       b.name,
       (b.mean_epoch_s / 60).toFixed(2),
-      b.baseline ? "baseline" : b.speedup == null ? "-" : `${b.speedup.toFixed(2)}x`,
+      b.baseline ? tr("cmp.chart.baselineMark") : b.speedup == null ? "-" : `${b.speedup.toFixed(2)}x`,
       b.notes.join(", "),
     ]),
   };
@@ -378,14 +385,14 @@ export function scalingOption(sv: SpeedupView, view: CompareView, runNames: stri
       ...tooltipStyle(t),
       trigger: "item",
       formatter: (p: { seriesName: string; marker: string; value: [string, number] }) =>
-        `${p.marker} ${esc(p.seriesName)}<br/>${p.value[0]} workers: <b>${p.value[1].toFixed(2)} min</b> per epoch`,
+        `${p.marker} ${esc(p.seriesName)}<br/>${tr("cmp.chart.workersTip", { n: p.value[0] })} <b>${p.value[1].toFixed(2)} min</b> ${tr("cmp.chart.perEpoch")}`,
     },
-    xAxis: { type: "category", data: labels, name: "Workers (processes)", nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
+    xAxis: { type: "category", data: labels, name: tr("cmp.chart.workersAxis"), nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
     yAxis: { type: "value", axisLabel: axisLabel(t), axisLine: { show: false }, axisTick: { show: false }, ...gridLines(t) },
     series: [
       {
         type: "line",
-        name: "Perfect scaling",
+        name: tr("cmp.chart.perfect"),
         data: labels.map((l, i) => [l, sc.theoretical_min[i]!]),
         symbol: "circle",
         symbolSize: 6,
@@ -407,9 +414,9 @@ export function scalingOption(sv: SpeedupView, view: CompareView, runNames: stri
 export function scalingRows(sv: SpeedupView, view: CompareView, runNames: string[]): TableData {
   const sc = sv.scaling!;
   return {
-    header: ["Series", "Workers", "Minutes per epoch"],
+    header: [tr("cmp.chart.seriesCol"), tr("cmp.chart.workers"), tr("cmp.chart.minPerEpoch")],
     rows: [
-      ...sc.workers.map((w, i) => [`Perfect scaling, ${w}`, String(w), sc.theoretical_min[i]!.toFixed(2)]),
+      ...sc.workers.map((w, i) => [tr("cmp.chart.perfectN", { n: w }), String(w), sc.theoretical_min[i]!.toFixed(2)]),
       ...sc.points.map((p) => [
         runNames[view.runs.findIndex((r) => r.id === p.run_id)] ?? p.run_id,
         String(p.workers),
@@ -476,7 +483,7 @@ export function perclassOption(view: CompareView, runNames: string[], t: ChartTh
 export function perclassRows(view: CompareView, runNames: string[]): TableData {
   const pc = view.perclass!;
   return {
-    header: ["Class", ...pc.run_ids.map((id) => runNames[view.runs.findIndex((r) => r.id === id)] ?? id)],
+    header: [tr("cmp.chart.class"), ...pc.run_ids.map((id) => runNames[view.runs.findIndex((r) => r.id === id)] ?? id)],
     rows: pc.classes.map((c, i) => [c, ...pc.f1[i]!.map(f3)]),
   };
 }

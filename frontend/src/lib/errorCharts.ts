@@ -15,6 +15,8 @@ import {
   type ChartTheme,
   type Line,
 } from "./charts";
+import { t as tr } from "../i18n";
+import { fmtInt } from "./format";
 import type { CalibrationResult, CurvesResult, ClassCurves, Evolution, PerClassResult, SubgroupResult } from "./errorsApi";
 import type { SubgroupMetric, TrendMetric } from "./errors";
 
@@ -71,7 +73,7 @@ function unitLines(
   if (opts.chance) {
     series.push({
       type: "line",
-      name: "Chance",
+      name: tr("err.ch.chance"),
       data: [[0, 0], [1, 1]],
       symbol: "none",
       silent: true,
@@ -124,11 +126,11 @@ function classLines(classes: ClassCurves[], names: string[], kind: "roc" | "pr",
 }
 
 export function rocOption(r: CurvesResult, names: string[], t: ChartTheme): EChartsCoreOption {
-  return unitLines(t, classLines(r.classes, names, "roc", r.micro ?? null, t), { x: "False positive rate", y: "True positive rate" }, { chance: true });
+  return unitLines(t, classLines(r.classes, names, "roc", r.micro ?? null, t), { x: tr("err.col.fpr"), y: tr("err.col.tpr") }, { chance: true });
 }
 
 export function prOption(r: CurvesResult, names: string[], t: ChartTheme): EChartsCoreOption {
-  return unitLines(t, classLines(r.classes, names, "pr", r.micro ?? null, t), { x: "Recall", y: "Precision" });
+  return unitLines(t, classLines(r.classes, names, "pr", r.micro ?? null, t), { x: tr("err.col.recall"), y: tr("err.col.precision") });
 }
 
 /** The ROC curve of one class with the operating point drawn on it. */
@@ -136,8 +138,8 @@ export function operatingRocOption(x: number[], y: number[], auc: number | null 
   return unitLines(
     t,
     [{ name: `ROC (AUC ${auc?.toFixed(3) ?? "-"})`, color: t.ink2, x, y, width: 2 }],
-    { x: "1 - specificity", y: "Sensitivity" },
-    { chance: true, point: point.length === 2 ? { x: point[0] ?? 0, y: point[1] ?? 0, label: `Threshold ${thr?.toFixed(3) ?? ""}` } : null },
+    { x: tr("err.op.xAxis"), y: tr("err.col.sensitivity") },
+    { chance: true, point: point.length === 2 ? { x: point[0] ?? 0, y: point[1] ?? 0, label: tr("err.op.thr", { t: thr?.toFixed(3) ?? "" }) } : null },
   );
 }
 
@@ -146,13 +148,13 @@ export function sweepOption(r: CurvesResult, t: ChartTheme): EChartsCoreOption {
   const s = r.sweep;
   if (!s) return {};
   const names: [string, (number | null)[], string][] = [
-    ["F1 (macro)", s.f1, t.series[0] ?? t.accent],
-    ["Precision", s.precision, t.series[1] ?? t.ink2],
-    ["Sensitivity", s.sensitivity, t.series[2] ?? t.ink2],
-    ["Specificity", s.specificity, t.series[4] ?? t.ink2],
+    [tr("err.col.f1Macro"), s.f1, t.series[0] ?? t.accent],
+    [tr("err.col.precision"), s.precision, t.series[1] ?? t.ink2],
+    [tr("err.col.sensitivity"), s.sensitivity, t.series[2] ?? t.ink2],
+    [tr("err.col.specificity"), s.specificity, t.series[4] ?? t.ink2],
   ];
   const marks = [
-    { xAxis: s.best_threshold, lineStyle: { color: t.ink2, type: [3, 4] as number[], width: 1 }, label: { show: true, position: "insideEndTop" as const, color: t.ink2, fontFamily: SANS, fontSize: 13, formatter: `Best F1 ${s.best_f1.toFixed(3)} at ${s.best_threshold.toFixed(2)}` } },
+    { xAxis: s.best_threshold, lineStyle: { color: t.ink2, type: [3, 4] as number[], width: 1 }, label: { show: true, position: "insideEndTop" as const, color: t.ink2, fontFamily: SANS, fontSize: 13, formatter: tr("err.ch.bestF1", { f1: s.best_f1.toFixed(3), t: s.best_threshold.toFixed(2) }) } },
     ...(r.threshold != null ? [{ xAxis: r.threshold, lineStyle: { color: t.accent, type: "solid" as const, width: 1.5 }, label: { show: false } }] : []),
   ];
   return {
@@ -165,9 +167,9 @@ export function sweepOption(r: CurvesResult, t: ChartTheme): EChartsCoreOption {
       trigger: "axis",
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1 } },
       formatter: (ps: { value: [number, number]; marker: string; seriesName: string }[]) =>
-        [`Threshold ${ps[0]?.value[0].toFixed(2) ?? ""}`, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(3)}</b>`)].join("<br/>"),
+        [tr("err.ch.thr", { t: ps[0]?.value[0].toFixed(2) ?? "" }), ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(3)}</b>`)].join("<br/>"),
     },
-    xAxis: { ...unitAxis(t, "Threshold", { x: true }), min: 0, max: 1, interval: 0.1 },
+    xAxis: { ...unitAxis(t, tr("err.col.threshold"), { x: true }), min: 0, max: 1, interval: 0.1 },
     yAxis: unitAxis(t, "", { x: false }),
     series: names.map(([name, data, color], n) => ({
       type: "line",
@@ -196,21 +198,21 @@ export function reliabilityOption(r: CalibrationResult, t: ChartTheme): EChartsC
       trigger: "item",
       formatter: (p: { seriesName: string; dataIndex: number }) => {
         const b = filled[p.dataIndex];
-        if (p.seriesName !== "Accuracy" || !b) return "";
-        return `Confidence ${b.lower.toFixed(2)} to ${b.upper.toFixed(2)}<br/>Accuracy <b>${(b.accuracy ?? 0).toFixed(3)}</b><br/>Mean confidence ${(b.confidence ?? 0).toFixed(3)}<br/>${b.count.toLocaleString("en-US")} predictions`;
+        if (p.seriesName !== tr("err.col.accuracy") || !b) return "";
+        return tr("err.cal.tipBin", { a: b.lower.toFixed(2), b: b.upper.toFixed(2), acc: (b.accuracy ?? 0).toFixed(3), conf: (b.confidence ?? 0).toFixed(3), n: fmtInt(b.count) });
       },
     },
-    xAxis: unitAxis(t, "Confidence", { x: true }),
-    yAxis: unitAxis(t, "Accuracy", { x: false }),
+    xAxis: unitAxis(t, tr("err.cal.confidence"), { x: true }),
+    yAxis: unitAxis(t, tr("err.col.accuracy"), { x: false }),
     series: [
       {
         type: "bar",
-        name: "Accuracy",
+        name: tr("err.col.accuracy"),
         data: filled.map((b) => [(b.lower + b.upper) / 2, b.accuracy]),
         barWidth: `${Math.max(width * 80, 1)}%`,
         itemStyle: { color: t.accent, opacity: 0.85, borderRadius: [3, 3, 0, 0] },
       },
-      { type: "line", name: "Perfect", data: [[0, 0], [1, 1]], symbol: "none", silent: true, lineStyle: { width: 1.5, color: t.ink2, type: [4, 4] }, emphasis: { disabled: true } },
+      { type: "line", name: tr("err.cal.perfect"), data: [[0, 0], [1, 1]], symbol: "none", silent: true, lineStyle: { width: 1.5, color: t.ink2, type: [4, 4] }, emphasis: { disabled: true } },
     ],
   };
 }
@@ -227,13 +229,13 @@ export function confidenceHistogram(r: CalibrationResult, t: ChartTheme): EChart
       trigger: "item",
       formatter: (p: { dataIndex: number }) => {
         const b = r.bins[p.dataIndex];
-        return b ? `Confidence ${b.lower.toFixed(2)} to ${b.upper.toFixed(2)}<br/><b>${b.count.toLocaleString("en-US")}</b> predictions` : "";
+        return b ? tr("err.cal.tipCount", { a: b.lower.toFixed(2), b: b.upper.toFixed(2), n: fmtInt(b.count) }) : "";
       },
     },
-    xAxis: unitAxis(t, "Confidence", { x: true }),
+    xAxis: unitAxis(t, tr("err.cal.confidence"), { x: true }),
     yAxis: {
       type: "value",
-      name: "Predictions",
+      name: tr("err.cal.predictions"),
       nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" },
       axisLabel: axisLabel(t),
       axisLine: { show: false },
@@ -288,8 +290,8 @@ export function groupOption(r: SubgroupResult, metric: SubgroupMetric, label: st
         const g = ok[p.dataIndex];
         if (!g) return "";
         const ci = g.ci?.[metric];
-        const range = ci && ci[0] != null && ci[1] != null ? `<br/>95% interval [${ci[0].toFixed(3)}, ${ci[1].toFixed(3)}]` : "";
-        return `${esc(g.group)} (${g.n.toLocaleString("en-US")} samples)<br/>${esc(label)} <b>${(g.metrics[metric] ?? 0).toFixed(3)}</b>${range}`;
+        const range = ci && ci[0] != null && ci[1] != null ? `<br/>${tr("err.sg.interval", { lo: ci[0].toFixed(3), hi: ci[1].toFixed(3) })}` : "";
+        return tr("err.sg.tip", { group: esc(g.group), n: fmtInt(g.n), label: esc(label), value: (g.metrics[metric] ?? 0).toFixed(3), range });
       },
     },
     xAxis: { type: "category", data: ok.map((g) => g.group), axisLabel: axisLabel(t), ...axisLine(t) },
@@ -316,14 +318,14 @@ export function groupOption(r: SubgroupResult, metric: SubgroupMetric, label: st
                 symbol: "none",
                 animation: false,
                 lineStyle: { color: t.ink2, type: [4, 4], width: 1.2 },
-                label: { show: true, position: "insideEndTop", color: t.ink2, fontFamily: SANS, fontSize: 13, formatter: `All samples ${overall.toFixed(3)}` },
+                label: { show: true, position: "insideEndTop", color: t.ink2, fontFamily: SANS, fontSize: 13, formatter: tr("err.sg.all", { value: overall.toFixed(3) }) },
                 data: [{ yAxis: overall }],
               }
             : undefined,
       },
       {
         type: "custom",
-        name: "Interval",
+        name: tr("err.sg.intervalSeries"),
         silent: true,
         z: 10,
         data,
@@ -360,7 +362,7 @@ interface CustomApi {
 export function trajectoryOption(epochs: number[], lines: { name: string; is_true: boolean; probs: (number | null)[] }[], t: ChartTheme, epoch: number | null | undefined): EChartsCoreOption {
   const base = lineOption(
     epochs,
-    lines.map((l, i) => ({ name: l.is_true ? `${l.name} (true)` : l.name, color: classStyle(i, t).color, data: l.probs })),
+    lines.map((l, i) => ({ name: l.is_true ? tr("err.smp.true", { name: l.name }) : l.name, color: classStyle(i, t).color, data: l.probs })),
     t,
     { bestEpoch: epoch ?? null, fmt: (v) => v.toFixed(3) },
   ) as { series: { lineStyle: { width: number } }[]; yAxis: Record<string, unknown> };

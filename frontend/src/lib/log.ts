@@ -1,4 +1,6 @@
 // Logic of the Log tab: which lines the filter keeps and where its text sits in each one. Pure.
+import { t } from "../i18n";
+import { fmtInt } from "./format";
 import type { RunLog } from "./api";
 
 export interface LogLine {
@@ -35,12 +37,14 @@ export function splitMatches(text: string, term: string): Piece[] {
   return out.length ? out : [{ text, hit: false }];
 }
 
-const nf = (n: number) => n.toLocaleString("en-GB");
+const nf = fmtInt;
 
 /** What the toolbar says about the lines on screen. */
 export function logSummary(log: RunLog, shown: number, term: string): string {
-  const tail = log.truncated ? `last ${nf(log.lines.length)} of ${nf(log.total_lines)} lines` : `${nf(log.total_lines)} lines`;
-  return term.trim() ? `${nf(shown)} of ${tail} match` : tail;
+  const tail = log.truncated
+    ? t("log.tail", { shown: nf(log.lines.length), total: nf(log.total_lines) })
+    : t("log.all", { total: nf(log.total_lines) });
+  return term.trim() ? t("log.match", { shown: nf(shown), tail }) : tail;
 }
 
 /** The text of a download: the lines on screen, one per row. */

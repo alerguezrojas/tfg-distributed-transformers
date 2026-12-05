@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { useT } from "../i18n";
 import { queryStatus, Notice } from "../components/inside/common";
 import { CurvesView } from "../components/training/CurvesView";
 import { PaceView } from "../components/training/PaceView";
@@ -14,23 +15,25 @@ import { VIEW_LABELS, availability, chosenView, needsOf, orderedViews, type View
  * The views without data go last, dimmed; choosing one says which option produces it. */
 export function RunTraining() {
   const detail = useOutletContext<RunDetail>();
+  const t = useT();
   const id = detail.run.id;
   const live = useLiveMs(id);
   const q = useQuery({ queryKey: ["training", id], queryFn: () => api.training(id), refetchInterval: live });
   return (
     <Page className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <PageTitle>How did training go?</PageTitle>
+        <PageTitle>{t("training.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">
-          The curves after each epoch, how fast the run went and how hard it worked the machine.
+          {t("training.lead")}
         </p>
       </header>
-      {queryStatus(q, "the training data") ?? (q.data && <TrainingViews detail={detail} training={q.data} />)}
+      {queryStatus(q, t("training.data")) ?? (q.data && <TrainingViews detail={detail} training={q.data} />)}
     </Page>
   );
 }
 
 function TrainingViews({ detail, training }: { detail: RunDetail; training: TrainingView }) {
+  const t = useT();
   const [params, setParams] = useSearchParams();
   const avail = availability(training);
   const order = orderedViews(avail);
@@ -49,8 +52,8 @@ function TrainingViews({ detail, training }: { detail: RunDetail; training: Trai
   return (
     <div className="flex flex-col gap-6">
       <Segmented
-        label="Training view"
-        options={order.map((v) => ({ value: v, label: VIEW_LABELS[v], muted: !avail[v] }))}
+        label={t("training.view")}
+        options={order.map((v) => ({ value: v, label: t(VIEW_LABELS[v]), muted: !avail[v] }))}
         value={view}
         onChange={choose}
         className="self-start"

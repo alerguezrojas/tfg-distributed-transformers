@@ -1,6 +1,7 @@
 // ECharts options of the "Inside the model" views. Only layout and colour live here: every
 // number comes from the API (src/api/inside.py).
 import type { EChartsCoreOption } from "echarts/core";
+import { t as tr } from "../i18n";
 import type { AttentionEntropy, EpochMap, HistogramSet, LlrdStudy } from "./api";
 import {
   type ChartTheme,
@@ -82,7 +83,7 @@ export function epochMapOption(m: EpochMap, mode: MapMode, t: ChartTheme): EChar
   return {
     ...heatFrame(t, {
       left: Y_LABEL,
-      xName: "Epoch",
+      xName: tr("chart.epoch"),
       xLabels: m.epochs.map(String),
       xInterval: (i: number) => i % step === 0,
       yData: m.layers,
@@ -93,7 +94,7 @@ export function epochMapOption(m: EpochMap, mode: MapMode, t: ChartTheme): EChar
       formatter: (p: { data: [number, number, number, number, number | null] }) => {
         const [xi, yi, , raw, delta] = p.data;
         const extra = delta == null ? "" : `<br/>${esc(m.change_label)}: <b>${signed(delta)}</b>`;
-        return `${esc(m.layers[yi] ?? "")}<br/>epoch ${m.epochs[xi]}<br/>${esc(m.label)}: <b>${sci(raw)}</b>${extra}`;
+        return `${esc(m.layers[yi] ?? "")}<br/>${tr("inside.tipEpoch", { n: m.epochs[xi] ?? "" })}<br/>${esc(m.label)}: <b>${sci(raw)}</b>${extra}`;
       },
     },
     visualMap: heatVisualMap(t, min, max, change ? t.diverging : t.heat),
@@ -117,7 +118,7 @@ export function llrdOption(l: LlrdStudy, t: ChartTheme): EChartsCoreOption {
     xAxis: {
       type: "category",
       data: l.blocks,
-      name: "Block (input to output)",
+      name: tr("llrd.xAxis"),
       nameLocation: "middle",
       nameGap: 30,
       ...axisName(t),
@@ -136,7 +137,7 @@ export function llrdOption(l: LlrdStudy, t: ChartTheme): EChartsCoreOption {
     series: [
       {
         type: "line",
-        name: "Measured",
+        name: tr("llrd.measured"),
         data: l.measured,
         symbol: "circle",
         symbolSize: 8,
@@ -146,7 +147,7 @@ export function llrdOption(l: LlrdStudy, t: ChartTheme): EChartsCoreOption {
       },
       {
         type: "line",
-        name: "LLRD schedule",
+        name: tr("llrd.schedule"),
         data: l.schedule,
         symbol: "none",
         color: t.ink3,
@@ -167,7 +168,7 @@ export function attentionOption(a: AttentionEntropy, t: ChartTheme): EChartsCore
   return {
     ...heatFrame(t, {
       left: Y_LABEL,
-      xName: "Head",
+      xName: tr("attn.head"),
       xLabels: Array.from({ length: a.heads }, (_, h) => `h${h}`),
       xInterval: () => true,
       yData: a.blocks,
@@ -176,7 +177,7 @@ export function attentionOption(a: AttentionEntropy, t: ChartTheme): EChartsCore
       ...tooltipStyle(t),
       position: "top",
       formatter: (p: { data: [number, number, number] }) =>
-        `${esc(a.blocks[p.data[1]] ?? "")}, head ${p.data[0]}<br/>entropy <b>${p.data[2].toFixed(3)}</b>`,
+        tr("attn.tip", { block: esc(a.blocks[p.data[1]] ?? ""), head: p.data[0], value: p.data[2].toFixed(3) }),
     },
     visualMap: heatVisualMap(t, 0, 1),
     series: heatSeries(t, cells),
@@ -196,7 +197,7 @@ function tick(v: number): string {
   return v === 0 ? "0" : Math.abs(v) < 0.01 || Math.abs(v) >= 1000 ? v.toExponential(1) : v.toPrecision(2);
 }
 
-const valueAxisName = (h: HistogramSet) => (h.kind === "weights" ? "Weight value" : "Gradient value");
+const valueAxisName = (h: HistogramSet) => (h.kind === "weights" ? tr("hist.weightValue") : tr("hist.gradientValue"));
 
 /** Distribution of one layer group at one epoch. */
 export function histogramOption(h: HistogramSet, epoch: number, t: ChartTheme): EChartsCoreOption {
@@ -223,7 +224,7 @@ export function histogramOption(h: HistogramSet, epoch: number, t: ChartTheme): 
     yAxis: {
       type: "log",
       logBase: 10,
-      name: "Count (log scale)",
+      name: tr("hist.count"),
       ...axisName(t),
       axisLabel: axisLabel(t),
       ...axisLine(t),
@@ -271,14 +272,14 @@ export function ridgeOption(h: HistogramSet, t: ChartTheme): EChartsCoreOption {
       max: (shown.length - 1) * RIDGE_GAP + 1.1,
       interval: RIDGE_GAP,
       axisLabel: axisLabel(t, { formatter: (v: number) => String(shown[Math.round(v / RIDGE_GAP)]?.epoch ?? "") }),
-      name: "Epoch",
+      name: tr("chart.epoch"),
       ...axisName(t),
       ...axisLine(t),
       ...gridLines(t),
     },
     series: shown.map((s, n) => ({
       type: "line",
-      name: `epoch ${s.epoch}`,
+      name: tr("hist.series", { n: s.epoch }),
       showSymbol: false,
       lineStyle: { width: 1.5, join: "round", color: rampAt(t.heat, 0.3 + 0.7 * (n / last)) },
       data: centers(s.edges).map((x, i) => [x, n * RIDGE_GAP + Math.log1p(s.counts[i] ?? 0) / peak]),

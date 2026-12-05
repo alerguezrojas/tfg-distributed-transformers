@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { Link } from "react-router-dom";
+import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import {
   BLOCK_MAP_KEY,
@@ -17,6 +18,7 @@ import {
  * one's activation RMS travelled, next to the block x epoch heatmap of the same map. It renders
  * nothing while loading, on error, or when the model has no ``act_rms`` map (no blocks). */
 export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: boolean }) {
+  const t = useT();
   const live = useLiveMs(runId);
   const q = useQuery({
     queryKey: ["layer-study", runId],
@@ -33,22 +35,22 @@ export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: bo
     >
       <div className="min-w-0 flex-[1_1_340px]">
         <h2 id="inside-title" className="m-0 text-[clamp(26px,3.4vw,36px)] leading-[1.1] font-semibold tracking-[-0.025em]">
-          Inside the model
+          {t("inblock.title")}
         </h2>
         <p className="mt-3.5 max-w-[440px] text-[17px] leading-7 text-slab-ink-2">{describeTravel(study)}</p>
         <Stack study={study} />
       </div>
       <figure className="m-0 min-w-0 flex-[999_1_520px]">
         <figcaption className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-ui">
-          <span className="font-semibold">Activation RMS, block by epoch</span>
-          <span className="text-slab-ink-2">Scaled to the run&apos;s maximum</span>
+          <span className="font-semibold">{t("inblock.heat")}</span>
+          <span className="text-slab-ink-2">{t("inblock.scaled")}</span>
         </figcaption>
         <Heat study={study} />
         <Link
           to={`/runs/${runId}/inside`}
           className="mt-6 inline-block rounded-full bg-slab-ink px-5 py-2.5 font-medium text-slab hover:bg-slab-ink hover:text-slab hover:no-underline hover:opacity-90"
         >
-          Open Inside the model
+          {t("inblock.open")}
         </Link>
       </figure>
     </section>
@@ -68,6 +70,7 @@ const pts = (a: [number, number][]) => a.map((q) => q.join(",")).join(" ");
 /** The stack: block 0 at the bottom, the last block on top. Each slab's colour follows the share
  * of the run's largest travel; the labels of the moving blocks are bold and white. */
 function Stack({ study }: { study: BlockStudy }) {
+  const tr = useT();
   const n = study.rows.length;
   // 36 px between slabs; more blocks squeeze the stack into the same height as 12 would take.
   const step = Math.min(36, (36 * 12) / n);
@@ -75,8 +78,8 @@ function Stack({ study }: { study: BlockStudy }) {
   const everyNth = Math.max(1, Math.ceil(16 / step));
   const hotNames = study.rows.filter((r) => r.share > HOT_SHARE).map((r) => r.name);
   const aria = hotNames.length
-    ? `Isometric stack of ${n} blocks; the brightest: ${hotNames.slice(-3).reverse().join(", ")}`
-    : `Isometric stack of ${n} blocks`;
+    ? tr("inblock.stackHot", { n, names: hotNames.slice(-3).reverse().join(", ") })
+    : tr("inblock.stack", { n });
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${height}`}
@@ -116,6 +119,7 @@ function Stack({ study }: { study: BlockStudy }) {
 
 /** Block x epoch heatmap, the first block on top. Wide runs scroll inside their box. */
 function Heat({ study }: { study: BlockStudy }) {
+  const t = useT();
   const { rows, epochs, max } = study;
   const first = epochs[0];
   const last = epochs[epochs.length - 1];
@@ -123,7 +127,7 @@ function Heat({ study }: { study: BlockStudy }) {
     <div className="mt-4 overflow-x-auto">
       <div
         role="img"
-        aria-label={`Heatmap of the activation RMS of ${rows.length} blocks over epochs ${first} to ${last}, as a share of the run's maximum`}
+        aria-label={t("inblock.heatAria", { n: rows.length, first: first ?? "", last: last ?? "" })}
         className="grid min-w-[480px] grid-cols-[72px_minmax(0,1fr)] gap-2.5"
       >
         <div className="flex flex-col gap-[3px] text-right text-[13px] text-slab-ink-2">
@@ -143,7 +147,7 @@ function Heat({ study }: { study: BlockStudy }) {
                     key={e}
                     className="h-6 rounded"
                     style={{ background: rampRgb(SLAB_RAMP, cellShare(v, max)) }}
-                    title={v == null ? `${r.name}, epoch ${e}: no data` : `${r.name}, epoch ${e}: ${(cellShare(v, max)).toFixed(2)} of the run maximum`}
+                    title={v == null ? t("inblock.cellNone", { name: r.name, epoch: e }) : t("inblock.cell", { name: r.name, epoch: e, value: cellShare(v, max).toFixed(2) })}
                   />
                 );
               })}
@@ -152,8 +156,8 @@ function Heat({ study }: { study: BlockStudy }) {
         </div>
       </div>
       <div className="flex min-w-[480px] justify-between pt-2.5 pl-[82px] text-[13px] text-slab-ink-2">
-        <span>Epoch {first}</span>
-        <span>Epoch {last}</span>
+        <span>{t("inblock.epoch", { n: first ?? "" })}</span>
+        <span>{t("inblock.epoch", { n: last ?? "" })}</span>
       </div>
     </div>
   );

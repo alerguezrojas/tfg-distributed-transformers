@@ -20,6 +20,9 @@
   comprobadas contra `paravit estimate` (ViT-B en 2 x T4 con DDP, ViT-S en V100 con AMP, ViT-S a
   512 px con el tamaño de PANDA) y contra los runs de `logs/`. Falta *Dataset* (fase 6b), *Errors*,
   *Launch* y la paleta de órdenes.
+- **Web v2, idiomas, parte 1 (frontend)** (rama `feat/web-idiomas-frontend`; depende del PR #356 con el
+  diseño): selector English/Español, 1066 textos en `frontend/src/i18n/` y cabecera `X-Paravit-Lang`.
+  Falta la parte 2: las frases que construye el servidor (veredictos, notas, columnas de Compare).
 - **Web v2, fase 3a: pestañas Training y Log de la página Run y refresco en directo** (rama
   `feat/web-run-training-log`; entradas en `CHANGELOG.md`). *Training* (curvas completas, ritmo y
   sistema, con tabla y CSV por gráfica), *Log* (ajustes completos y log filtrable) y refresco cada

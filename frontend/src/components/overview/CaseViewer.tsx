@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { api, caseImageUrl, type Case, type CaseSet } from "../../lib/api";
 import {
   barWidth,
@@ -19,8 +20,8 @@ import { Section, Segmented } from "../ui/primitives";
 type Layer = "tissue" | "cam";
 
 const LAYERS = [
-  { value: "tissue", label: "Image" },
-  { value: "cam", label: "Where it looks" },
+  { value: "tissue", label: "case.layerImage" },
+  { value: "cam", label: "case.layerCam" },
 ] as const;
 
 const SOFT_ACCENT = "color-mix(in srgb, var(--accent) 40%, var(--surface))";
@@ -38,6 +39,7 @@ export function CaseViewer({ runId }: { runId: string }) {
 }
 
 function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
+  const t = useT();
   const { cases, classes, ordinal, epoch } = set;
   const [sel, setSel] = useState(() => initialCase(cases));
   const [layer, setLayer] = useState<Layer>("cam");
@@ -46,12 +48,13 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
   const shown: Layer = layer === "cam" && cur.has_cam ? "cam" : "tissue";
   const wrong = isMisclassified(cur);
   const name = (i: number) => classes[i] ?? String(i);
-  const verb = ordinal ? "graded" : "classified";
+  const hint = cases.some((c) => c.has_cam) ? ` ${t("case.hint")}` : "";
+  const description = t(ordinal ? "case.descOrd" : "case.desc", { n: cases.length, epoch }) + hint;
 
   return (
     <Section
-      title="Case by case"
-      description={`The ${cases.length} validation samples the monitor follows with Grad-CAM, as the model ${verb} them at epoch ${epoch}.${cases.some((c) => c.has_cam) ? " Switch the layer to see where it looks." : ""}`}
+      title={t("case.title")}
+      description={description}
     >
       <div className="relative">
         <div
@@ -65,12 +68,18 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
         <figure className="relative m-0 overflow-hidden rounded-surface bg-surface shadow-[0_1px_2px_rgb(29_29_31/0.05),0_24px_60px_rgb(29_29_31/0.08)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule-soft px-5 py-3.5">
             <span className="text-sm font-semibold">
-              Case {sel + 1}
-              {cur.sample_id ? <span className="font-normal text-ink-2">, sample {cur.sample_id.slice(0, 8)}</span> : null}
+              {t("case.caseN", { n: sel + 1 })}
+              {cur.sample_id ? <span className="font-normal text-ink-2">{t("case.sample", { id: cur.sample_id.slice(0, 8) })}</span> : null}
             </span>
-            <span className="text-ui text-ink-2">{cur.provider ? `${cur.provider}, validation split` : "Validation split"}</span>
+            <span className="text-ui text-ink-2">{cur.provider ? t("case.provider", { provider: cur.provider }) : t("case.split")}</span>
             {cur.has_cam && (
-              <Segmented label="Image layer" options={LAYERS} value={shown} onChange={setLayer} className="ml-auto" />
+              <Segmented
+                label={t("case.layerLabel")}
+                options={LAYERS.map((l) => ({ value: l.value, label: t(l.label) }))}
+                value={shown}
+                onChange={setLayer}
+                className="ml-auto"
+              />
             )}
           </div>
           <div className="flex flex-wrap">
@@ -78,18 +87,18 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
               <CaseImage
                 key={`${sel}-${shown}`}
                 src={caseImageUrl(runId, cur.index, shown, shown === "cam" ? epoch ?? null : null)}
-                alt={`Validation case ${sel + 1}, label ${name(cur.label)}${shown === "cam" ? ", with the Grad-CAM map" : ""}`}
+                alt={t("case.alt", { n: sel + 1, label: name(cur.label) }) + (shown === "cam" ? t("case.altCam") : "")}
               />
               <p className="mt-2.5 text-[13px] leading-5 text-ink-2">
                 {shown === "cam"
-                  ? `Grad-CAM map at epoch ${epoch}, over the image. Brighter regions weigh more in the decision.`
+                  ? t("case.capCam", { epoch })
                   : set.image_source === "dataset"
-                    ? "The image as the dataset stores it."
-                    : "The image the monitor stored."}
+                    ? t("case.capDataset")
+                    : t("case.capMonitor")}
                 {set.image_source === "thumbnail" && (
                   <>
                     {" "}
-                    It is the monitor&apos;s small thumbnail, enlarged.
+                    {t("case.thumbnail")}
                   </>
                 )}
               </p>
@@ -97,12 +106,12 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 px-5 pt-0 pb-5 sm:pt-5 sm:pr-6 sm:pl-1">
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0 rounded-[16px] bg-page px-4 py-3.5">
-                  <div className="text-[13px] text-ink-2">Label</div>
+                  <div className="text-[13px] text-ink-2">{t("case.label")}</div>
                   <div className="text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{name(cur.label)}</div>
                   {cur.detail && <div className="text-[13px] text-ink-2">{cur.detail}</div>}
                 </div>
                 <div className={cn("min-w-0 rounded-[16px] px-4 py-3.5", wrong ? "bg-critical-soft" : "bg-good-soft")}>
-                  <div className="text-[13px] text-ink-2">Model, epoch {epoch}</div>
+                  <div className="text-[13px] text-ink-2">{t("case.model", { epoch })}</div>
                   <div className={cn("text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]", wrong ? "text-critical" : "text-good")}>
                     {name(cur.pred)}
                   </div>
@@ -112,10 +121,10 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
               <Bars c={cur} name={name} wrong={wrong} />
               <div className="mt-auto">
                 <div className="mb-2 flex justify-between gap-3 text-[13px] text-ink-2">
-                  <span>Choose a case</span>
+                  <span>{t("case.choose")}</span>
                   <span>{countLine(misclassifiedCount(cases), cases.length, ordinal)}</span>
                 </div>
-                <div role="group" aria-label="Choose a validation case" className="grid grid-cols-8 gap-1.5">
+                <div role="group" aria-label={t("case.chooseLabel")} className="grid grid-cols-8 gap-1.5">
                   {cases.map((c, i) => (
                     <Thumb key={c.index} runId={runId} c={c} position={i} on={i === sel} classes={classes} onPick={() => setSel(i)} />
                   ))}
@@ -131,10 +140,11 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
 
 /** The large image; when it cannot be loaded it says so instead of leaving a broken icon. */
 function CaseImage({ src, alt }: { src: string; alt: string }) {
+  const t = useT();
   const [broken, setBroken] = useState(false);
   return broken ? (
     <div className="flex aspect-square w-full items-center justify-center rounded-image bg-surface-2 p-6 text-center text-ui text-ink-2">
-      The image of this case is not available.
+      {t("case.noImage")}
     </div>
   ) : (
     <img
@@ -148,9 +158,10 @@ function CaseImage({ src, alt }: { src: string; alt: string }) {
 }
 
 function Bars({ c, name, wrong }: { c: Case; name: (i: number) => string; wrong: boolean }) {
+  const t = useT();
   return (
     <div>
-      <div className="text-ui font-semibold">Probability by class</div>
+      <div className="text-ui font-semibold">{t("case.probs")}</div>
       <ul className="m-0 mt-2.5 flex list-none flex-col gap-2 p-0">
         {c.probs.map((p, i) => {
           const isPred = i === c.pred;
@@ -170,7 +181,8 @@ function Bars({ c, name, wrong }: { c: Case; name: (i: number) => string; wrong:
         })}
       </ul>
       <p className="mt-2.5 text-[13px] leading-5 text-ink-2">
-        Solid bar: the model&apos;s choice.{wrong ? " Orange name: the label, which the model missed." : ""}
+        {t("case.solid")}
+        {wrong ? ` ${t("case.orange")}` : ""}
       </p>
     </div>
   );

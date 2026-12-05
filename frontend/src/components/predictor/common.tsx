@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { FormulaRow } from "../../lib/api";
+import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { Input, Panel, TD, TH } from "../ui/primitives";
 
@@ -18,6 +19,7 @@ export function Block({ title, note, children }: { title: string; note?: ReactNo
 
 /** The formulas of one quantity: term, value and the formula that gives it. */
 export function FormulaTable({ title, note, rows }: { title: string; note?: ReactNode; rows: FormulaRow[] }) {
+  const t = useT();
   if (!rows.length) return null;
   const last = rows.length - 1;
   return (
@@ -27,9 +29,9 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH, "pl-6")}>Term</th>
-              <th scope="col" className={cn(TH, "text-right")}>Value</th>
-              <th scope="col" className={cn(TH, "pr-6")}>Formula</th>
+              <th scope="col" className={cn(TH, "pl-6")}>{t("pred.f.term")}</th>
+              <th scope="col" className={cn(TH, "text-right")}>{t("pred.f.value")}</th>
+              <th scope="col" className={cn(TH, "pr-6")}>{t("pred.f.formula")}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,6 +76,7 @@ interface NumberProps {
 /** A number box that tells the page once typing stops (each value is a request) and only if it is
  * inside its range. */
 export function NumberField({ label, value, min, max, step = 1, hint, disabled, optional, onCommit }: NumberProps) {
+  const t = useT();
   const [text, setText] = useState(value == null ? "" : String(value));
   // A value that changed from outside (a preset, a link) replaces what is typed.
   const [seen, setSeen] = useState(value);
@@ -85,11 +88,11 @@ export function NumberField({ label, value, min, max, step = 1, hint, disabled, 
   const valid = parsed === null || (parsed !== undefined && Number.isFinite(parsed) && parsed >= min && parsed <= max);
   useEffect(() => {
     if (!valid || parsed === undefined || parsed === value) return;
-    const t = setTimeout(() => onCommit(parsed), 450);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onCommit(parsed), 450);
+    return () => clearTimeout(timer);
   }, [parsed, valid, value, onCommit]);
   return (
-    <Field label={label} hint={valid ? hint : `Between ${min} and ${max}.`}>
+    <Field label={label} hint={valid ? hint : t("pred.form.range", { min, max })}>
       <Input
         type="number"
         inputMode="decimal"
