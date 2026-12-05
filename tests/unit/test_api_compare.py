@@ -100,7 +100,7 @@ def test_table_best_values_and_hidden_columns(client):
     assert cols["Test QWK"]["empty"] and cols["Test QWK"]["result"]    # nobody has a test result
     rows = {c["key"]: [r[i] for r in d["table"]["rows"]] for i, c in enumerate(d["table"]["columns"])}
     assert rows["Best val QWK"] == ["0.800", "0.700", "0.600"]
-    assert rows["Duration"][0] == "30 s"
+    assert rows["Train time"][0] == "30 s"
     assert rows["Energy (kWh)"][0] == "0.004" and rows["Energy (kWh)"][2] == "-"
 
 
@@ -121,7 +121,7 @@ def test_table_is_the_one_of_the_streamlit_page(root):
     frame = summary_frame(series, QWK, series_entries(series, QWK, {}), QWK)
     for i, row in enumerate(view.table.rows):
         for key, cell in zip([c.key for c in view.table.columns], row):
-            if key not in ("Status", "Duration"):
+            if key not in ("Status", "Train time"):
                 assert cell == str(frame.iloc[i][key]), key
 
 

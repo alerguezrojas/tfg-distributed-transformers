@@ -394,7 +394,8 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
                 break           # the first comparable run, with or without a prediction
 
     scaling = None
-    distributed = [(r, t) for r, t in timed if r.mode in DISTRIBUTED_MODES]
+    # Perfect scaling is drawn from the baseline, so only runs of its machine are placed on it.
+    distributed = [(r, t) for r, t in timed if r.mode in DISTRIBUTED_MODES and r.env == base_r.env]
     if base_r.mode == "single" and distributed:
         scaling = schemas.ScalingView(
             workers=list(_WORKERS), theoretical_min=[base_t / w / 60 for w in _WORKERS],

@@ -126,10 +126,10 @@ def _relative(a: float, b: float, noun: str) -> str:
 
 
 def cost_clause(best: Entry, other: Entry) -> str | None:
-    """'Compared with B, it used half the energy and 12 % more time.' (None without either)."""
+    """'Compared with B, it used half the energy and 12 % more training time.' (None without either)."""
     parts = []
     for noun, a, b in (("energy", best.energy_kwh, other.energy_kwh),
-                       ("time", best.time_s, other.time_s)):
+                       ("training time", best.time_s, other.time_s)):
         if a is not None and b:
             parts.append(_relative(a, b, noun))
     if not parts:

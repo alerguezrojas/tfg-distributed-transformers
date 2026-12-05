@@ -21,7 +21,7 @@ from src.web.seed_agg import Series, fmt_mean_std, run_numbers
 DASH = "-"          # a value that does not exist (same text as ``runs_table.NO_VALUE``)
 ENERGY = "Energy (kWh)"
 # Result columns stay in the table even when every run has the same value.
-RESULT_PREFIXES = ("Run", "Best val", "Final", "Test", "Duration", "Energy")
+RESULT_PREFIXES = ("Run", "Best val", "Final", "Test", "Train time", "Energy")
 
 
 def precision_of(r: RunInfo) -> str:
@@ -99,7 +99,9 @@ def summary_frame(series: list[Series], metric: MetricInfo, entries: list[Entry]
             f"Test {(test_metric or metric).name}": optional(entry.test),
             "Seeds": ", ".join(str(x) for x in s.seeds) if s.seeds else DASH,
             "Epochs": epochs_cell([n["epochs"] for n in nums if "epochs" in n]),
-            "Duration": duration_cell([n["duration_s"] for n in nums if "duration_s" in n],
+            # Sum of the epoch times (train + validation): inspection, checkpoints and setup are
+            # left out, so it is shorter than the wall-clock duration of the Runs table.
+            "Train time": duration_cell([n["duration_s"] for n in nums if "duration_s" in n],
                                       duration),
             ENERGY: optional(entry.energy_kwh),
             "Model": (s.runs[0].model or DASH).replace("_patch16_224", ""),

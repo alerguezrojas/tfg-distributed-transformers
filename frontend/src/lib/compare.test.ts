@@ -167,8 +167,8 @@ describe("the table of final values", () => {
 
   it("hides the columns every series shares, and the ones nobody has, but keeps the results", () => {
     const keys = (hide: boolean) => visibleColumns(view, hide).map((i) => view.table.columns[i]!.key);
-    expect(keys(true)).toEqual(["Run", "Env", "Best val QWK", "Duration", "Model"]);
-    expect(keys(false)).toEqual(["Run", "Status", "Env", "Dataset", "Best val QWK", "Duration", "Model", "Batch"]); // no empty Test QWK
+    expect(keys(true)).toEqual(["Run", "Env", "Best val QWK", "Train time", "Model"]);
+    expect(keys(false)).toEqual(["Run", "Status", "Env", "Dataset", "Best val QWK", "Train time", "Model", "Batch"]); // no empty Test QWK
   });
 
   it("writes readable names for the run, model and dataset columns", () => {
@@ -181,7 +181,7 @@ describe("the table of final values", () => {
 
   it("exports every column that has values, hidden ones included", () => {
     const data = tableData(view, names);
-    expect(data.header).toEqual(["Run", "Status", "Env", "Dataset", "Best val QWK", "Duration", "Model", "Batch"]);
+    expect(data.header).toEqual(["Run", "Status", "Env", "Dataset", "Best val QWK", "Train time", "Model", "Batch"]);
     expect(data.rows[1]).toEqual(["Swin-T, AMP, 512 px", "Finished", "verode", "PANDA", "0.806", "52 min", "Swin-T", "16"]);
   });
 

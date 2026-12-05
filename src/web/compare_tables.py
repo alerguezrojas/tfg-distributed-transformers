@@ -81,7 +81,7 @@ def leading_number(cell: str) -> float:
 
 _HIGHER_IS_BETTER = ("Best val", "Final", "Test")      # prefixes of the columns where more is better
 _LOWER_IS_BETTER = ("Energy",)
-_DURATION = "Duration"
+_DURATION = "Train time"
 
 
 def _top(values: Sequence[float], lowest: bool) -> set[int]:

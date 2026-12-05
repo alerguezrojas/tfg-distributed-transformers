@@ -39,7 +39,7 @@ export function compareView(over: Partial<CompareView> = {}): CompareView {
         col("Dataset", { identical: true }),
         col("Best val QWK", { result: true, best: [0] }),
         col("Test QWK", { result: true, empty: true }),
-        col("Duration", { result: true, best: [1] }),
+        col("Train time", { result: true, best: [1] }),
         col("Model"),
         col("Batch", { identical: true }),
       ],

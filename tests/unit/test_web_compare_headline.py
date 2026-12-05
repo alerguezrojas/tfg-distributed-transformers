@@ -46,7 +46,7 @@ def test_test_ranking_with_a_real_gap_says_who_beats_whom_and_what_it_cost():
                _entry("ViT", test=0.8, energy=1.0, time_s=3000)]
     sentence = compare_sentence(entries, QWK, paired)
     assert sentence.startswith("Swin beats ViT on test QWK by +")
-    assert sentence.endswith("Compared with ViT, it used half the energy and 20 % more time.")
+    assert sentence.endswith("Compared with ViT, it used half the energy and 20 % more training time.")
 
 
 def test_a_gap_inside_the_interval_is_not_called_real():
@@ -107,11 +107,11 @@ def test_a_tie_and_a_lone_run():
 def test_cost_clause_says_half_twice_percent_or_same():
     best = _entry("A", energy=0.2, time_s=100)
     assert cost_clause(best, _entry("B", energy=0.4, time_s=100)) == (
-        "Compared with B, it used half the energy and about the same time.")
+        "Compared with B, it used half the energy and about the same training time.")
     assert cost_clause(_entry("A", energy=1.0), _entry("B", energy=0.5)) == (
         "Compared with B, it used twice the energy.")
     assert cost_clause(_entry("A", time_s=60), _entry("B", time_s=100)) == (
-        "Compared with B, it used 40 % less time.")
+        "Compared with B, it used 40 % less training time.")
     assert cost_clause(_entry("A"), _entry("B", energy=1.0)) is None
 
 
@@ -140,9 +140,9 @@ def test_best_of_each_column_is_marked_and_ties_or_single_values_are_not():
     frame = pd.DataFrame({
         "Run": ["a", "b", "c"], "Best val QWK": ["0.800", "0.820 ± 0.010", "0.700"],
         "Test QWK": ["0.8", "0.8", "0.8"], "Energy (kWh)": ["0.30", "0.20", "-"],
-        "Duration": ["1h", "2h", "3h"], "Best epoch": ["3", "9", "1"]})
+        "Train time": ["1h", "2h", "3h"], "Best epoch": ["3", "9", "1"]})
     best = best_positions(frame, [3600.0, 7200.0, None])
-    assert best == {"Best val QWK": {1}, "Energy (kWh)": {1}, "Duration": {0}}
+    assert best == {"Best val QWK": {1}, "Energy (kWh)": {1}, "Train time": {0}}
 
 
 def _fake_run(ts, started, name="vit_tiny, AMP"):

@@ -35,15 +35,18 @@ def baseline_rank(r: RunInfo) -> tuple:
 def speedup_notes(r: RunInfo, base: RunInfo, speedup: float) -> list[str]:
     """What to keep in mind when reading the speedup of ``r`` against ``base``."""
     notes = []
+    other_machine = r.env != base.env
+    if other_machine:
+        notes.append(f"different machine ({r.env} vs {base.env}), not comparable")
     if r.model != base.model:
         notes.append("different model, not directly comparable")
     if precision_of(r) != precision_of(base):
         notes.append(f"precision {precision_of(r)} vs {precision_of(base)} "
                      "(Tensor cores about 3 to 4x)")
     if r.mode == "ddp":
-        # % of ideal only makes sense vs a same-precision baseline: otherwise the Tensor-core
-        # effect pollutes the DDP efficiency.
-        if precision_of(r) == precision_of(base):
+        # % of ideal only makes sense vs a same-precision baseline on the same machine: otherwise
+        # the Tensor-core effect or the other GPUs pollute the DDP efficiency.
+        if precision_of(r) == precision_of(base) and not other_machine:
             notes.append(f"{speedup / 2 * 100:.0f}% of ideal 2x")
     elif r.mode == "ddp_hetero":
         notes.append("synchronous + imbalanced hardware")

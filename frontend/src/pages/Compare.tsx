@@ -224,7 +224,7 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
         description={
           `Validation ${view.metric_name} is the best of each run` +
           (view.test_metric_name !== view.metric_name ? `; the test value is ${view.test_metric_name}` : "; the test value is on the held-out set when the run was evaluated") +
-          ". The best of each column is in bold."
+          ". Train time adds up the epochs, training and validation; setup and inspection are left out. The best of each column is in bold."
         }
         actions={<Check label="Hide identical columns" checked={hide} onChange={(e) => setHide(e.target.checked)} />}
       >
