@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 04/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 05/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Cerrado el 04/12/2026 (después de la 1.7.0, en `develop`).**
@@ -186,10 +186,13 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** el diseño H de la Overview está completo en `frontend/` (visor de casos, grado a
-grado, deltas desde la época 1, nombres legibles, detalles; PR `feat/web-h-casos`). Falta: (5)
-auditoría de datos del revisor sobre la web nueva y enseñársela al autor
-(`paravit web`, puerto 8600). Después: web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** el diseño H de la Overview está completo y en `develop` (PR #347: visor de casos
+con Grad-CAM, grado a grado, deltas desde la época 1, nombres legibles y detalles). La auditoría de
+datos del revisor (05/12/2026) recalculó desde `logs/` la banda, la confusión, los casos, las
+imágenes, el Grad-CAM, *Inside the model* y los detalles en PANDA, BigEarthNet y DermaMNIST, y
+recorrió los 186 runs sin errores; se corrigieron la entrada de MedMNIST, el tiempo por época, el
+batch por GPU en DDP, la Accuracy en multietiqueta y el texto del visor. Hallazgos menores en la
+incidencia #348. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo
