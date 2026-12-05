@@ -101,6 +101,16 @@ def test_run_detail_has_curves_and_settings(client):
     assert {"name": "training.lr", "value": "0.0001"} in d["settings"]
 
 
+def test_run_detail_devices_from_manifest(tmp_path, client):
+    assert client.get(f"/api/runs/{STAMP}").json()["devices"] == []        # no manifest, no devices
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    manifest = {"v": 1, "type": "run_manifest", "run_id": STAMP, "dataset": "medmnist_breast",
+                "env": {"host": "pc", "devices": ["Tesla V100-PCIE-32GB"]}}
+    (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    assert c.get(f"/api/runs/{STAMP}").json()["devices"] == ["Tesla V100-PCIE-32GB"]
+
+
 def test_layers_heatmaps_in_depth_order(client):
     data = client.get(f"/api/runs/{STAMP}/layers").json()
     assert data["run_id"] == STAMP

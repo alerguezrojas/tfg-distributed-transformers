@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { EmptyState, StatePill, toneOf } from "../components/ui/primitives";
 import { ApiError, api, type RunDetail } from "../lib/api";
+import { runHeading } from "../lib/names";
+import { splitTitle } from "../lib/runs";
 import { cn } from "../lib/utils";
 
 /** The run's own bar (title, state, Overview / Inside the model) and the page under it:
@@ -41,11 +43,15 @@ const TAB = "flex min-h-[44px] items-center border-b-2 text-ui";
 
 function RunBar({ detail }: { detail: RunDetail }) {
   const { run } = detail;
+  const { details } = splitTitle(run.title);
   return (
     <>
       <div className="border-b border-rule bg-surface">
         <div className="mx-auto flex min-h-14 max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 md:px-6">
-          <div className="min-w-0 text-[19px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{run.title}</div>
+          <div className="min-w-0 text-[19px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
+            {runHeading(run.model, run.dataset)}
+            {details && <span className="ml-2.5 text-ui font-normal tracking-normal text-ink-2">{details}</span>}
+          </div>
           <StatePill tone={toneOf(run.tone)}>{run.state_label}</StatePill>
           <nav aria-label="Run pages" className="ml-auto flex gap-6">
             {[

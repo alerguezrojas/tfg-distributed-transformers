@@ -76,6 +76,8 @@ class RunDetail(BaseModel):
     val_metrics: list[MetricSeries] = Field(
         default=[], description="Every val_* column of the epoch table except val_loss (which is in "
                                 "`curves`), the main metric first; empty without an epoch table.")
+    devices: list[str] = Field(
+        default=[], description="GPU names recorded in the run's manifest (`env.devices`); empty if none.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
 
 

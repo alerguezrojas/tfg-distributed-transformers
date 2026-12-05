@@ -818,6 +818,12 @@ export interface components {
             /** Curves */
             curves: components["schemas"]["EpochCurvePoint"][];
             /**
+             * Devices
+             * @description GPU names recorded in the run's manifest (`env.devices`); empty if none.
+             * @default []
+             */
+            devices: string[];
+            /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).
              */

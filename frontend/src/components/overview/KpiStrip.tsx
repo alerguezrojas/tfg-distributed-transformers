@@ -5,9 +5,9 @@ export interface Kpi {
   value: string;
   /** A short line under the value ("epoch 14 of 15"). */
   note?: ReactNode;
-  /** Change against a reference ("+0.132 since epoch 1"): drawn in the good colour. Optional on
-   * purpose: the strip is ready for it, the page does not compute it yet. */
-  delta?: { text: string; reference: string };
+  /** Change against a reference ("+0.132 since epoch 1 (0.696)"): in the good colour when the
+   * figure improved (``good``, the default), in plain ink when it got worse. */
+  delta?: { text: string; reference: string; good?: boolean };
 }
 
 /** The figures of a run in one rounded surface, separated by thin rules. */
@@ -23,7 +23,7 @@ export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
           <div className="mt-0.5 text-[clamp(30px,4vw,38px)] leading-[1.15] font-semibold tracking-[-0.025em] text-accent">{k.value}</div>
           {k.delta ? (
             <div className="text-[13px] text-ink-2">
-              <span className="font-semibold text-good">{k.delta.text}</span> {k.delta.reference}
+              <span className={k.delta.good === false ? "font-semibold text-ink" : "font-semibold text-good"}>{k.delta.text}</span> {k.delta.reference}
             </div>
           ) : (
             k.note && <div className="text-[13px] text-ink-2">{k.note}</div>

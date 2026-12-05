@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from "echarts/core";
-import type { LayerHeatmap, RunDetail } from "./api";
+import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
 
 export const SANS = '"Geist Variable", ui-sans-serif, system-ui, sans-serif';
 
@@ -374,6 +374,28 @@ export function metricOption(d: RunDetail, t: ChartTheme): EChartsCoreOption {
     t,
     { best: best != null && value != null ? { epoch: best, value } : null },
   );
+}
+
+/** Another validation metric of the epoch table (AUC...), drawn like the main one: the value at
+ * the best epoch of the run is marked. */
+export function seriesOption(d: RunDetail, s: MetricSeries, t: ChartTheme): EChartsCoreOption {
+  const best = d.verdict.best_epoch;
+  const at = d.curves.findIndex((c) => c.epoch === best);
+  const value = at >= 0 ? s.values[at] : null;
+  return lineOption(
+    d.curves.map((c) => c.epoch),
+    [{ name: `Validation ${s.label}`, color: t.accent, data: s.values }],
+    t,
+    { best: best != null && value != null ? { epoch: best, value } : null },
+  );
+}
+
+/** The values behind :func:`seriesOption`, for its table view. */
+export function seriesRows(d: RunDetail, s: MetricSeries): { header: string[]; rows: string[][] } {
+  return {
+    header: ["Epoch", `Validation ${s.label}`],
+    rows: d.curves.map((c, i) => [String(c.epoch), s.values[i]?.toFixed(4) ?? "-"]),
+  };
 }
 
 /** The values behind a curve chart, for its table view. */

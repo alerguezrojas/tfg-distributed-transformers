@@ -13,6 +13,10 @@ export type RunHistograms = components["schemas"]["RunHistograms"];
 export type HistogramSet = components["schemas"]["HistogramSet"];
 export type RunAlerts = components["schemas"]["RunAlerts"];
 export type AlertRow = components["schemas"]["AlertRow"];
+export type MetricSeries = components["schemas"]["MetricSeries"];
+export type ClassReport = components["schemas"]["ClassReport"];
+export type CaseSet = components["schemas"]["CaseSet"];
+export type Case = components["schemas"]["Case"];
 export type SamplePoint = components["schemas"]["SamplePoint"];
 
 export interface ArchitectureParams {
@@ -66,4 +70,11 @@ export const api = {
   histograms: (id: string, kind?: string, group?: string) =>
     getJson<RunHistograms>(runPath(id, "histograms") + query({ kind, group })),
   alerts: (id: string) => getJson<RunAlerts>(runPath(id, "alerts")),
+  classes: (id: string) => getJson<ClassReport>(runPath(id, "classes")),
+  cases: (id: string) => getJson<CaseSet>(runPath(id, "cases")),
 };
+
+/** The JPEG of case ``k`` (``Case.index``) at ``epoch``: the tissue itself or its Grad-CAM map. */
+export function caseImageUrl(id: string, k: number, layer: "tissue" | "cam", epoch: number | null): string {
+  return runPath(id, `cases/${k}/image`) + query({ layer, epoch });
+}

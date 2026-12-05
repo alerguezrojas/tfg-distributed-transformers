@@ -1,4 +1,46 @@
-import type { EpochMap, LayerStudy, LayerHeatmap, RunAlerts, RunDetail, RunLayers, RunRow } from "../lib/api";
+import type { CaseSet, ClassReport, EpochMap, LayerStudy, LayerHeatmap, RunAlerts, RunDetail, RunLayers, RunRow } from "../lib/api";
+
+const GRADES = ["ISUP 0", "ISUP 1", "ISUP 2"];
+
+/** Four cases of a three-grade ordered task: two right, one a grade off (doubtful), one two off. */
+export function caseSet(over: Partial<CaseSet> = {}): CaseSet {
+  return {
+    available: true,
+    epoch: 3,
+    epochs: [1, 2, 3],
+    classes: GRADES,
+    ordinal: true,
+    image_source: "dataset",
+    cases: [
+      { index: 0, sample_id: "00a7fb880dc1", label: 2, pred: 2, probs: [0, 0.001, 0.999], detail: "Gleason 4+3", provider: "Radboud", has_cam: true },
+      { index: 1, label: 0, pred: 0, probs: [1, 0, 0], has_cam: true },
+      { index: 2, label: 1, pred: 2, probs: [0, 0.45, 0.55], detail: "Gleason 3+4", provider: "Karolinska", has_cam: true },
+      { index: 3, label: 0, pred: 2, probs: [0.1, 0, 0.9], has_cam: false },
+    ],
+    ...over,
+  };
+}
+
+export function classReport(over: Partial<ClassReport> = {}): ClassReport {
+  return {
+    available: true,
+    epoch: 3,
+    epochs: [1, 2, 3],
+    classes: GRADES,
+    ordinal: true,
+    confusion: [
+      [8, 1, 1],
+      [2, 5, 3],
+      [0, 2, 8],
+    ],
+    support: [10, 10, 10],
+    recall: [0.8, 0.5, 0.8],
+    exact: 0.7,
+    within_one: 0.9,
+    first: { epoch: 1, exact: 0.5, within_one: 0.8 },
+    ...over,
+  };
+}
 
 export function runRow(over: Partial<RunRow> = {}): RunRow {
   return {
@@ -60,11 +102,13 @@ export function runDetail(): RunDetail {
     curves: [
       { epoch: 1, train_loss: 1, val_loss: 1.1, val_metric: 0.6, epoch_time_s: 2 },
       { epoch: 2, train_loss: 0.5, val_loss: 0.6, val_metric: 0.8, epoch_time_s: 2 },
+      { epoch: 3, train_loss: 0.3, val_loss: 0.7, val_metric: 0.915, epoch_time_s: 2 },
     ],
     val_metrics: [
-      { key: "val_auc", label: "AUC", higher_is_better: true, values: [0.6, 0.8] },
-      { key: "val_acc", label: "Accuracy", higher_is_better: true, values: [0.55, 0.7] },
+      { key: "val_auc", label: "AUC", higher_is_better: true, values: [0.6, 0.8, 0.915] },
+      { key: "val_acc", label: "Accuracy", higher_is_better: true, values: [0.55, 0.7, 0.8] },
     ],
+    devices: [],
     has_layers: true,
   };
 }

@@ -11,6 +11,7 @@ import math
 import re
 import time
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from src.api import schemas
+from src.run_manifest import read_manifest
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
 from src.web.compare_tables import METRIC_LABELS
 from src.web.eval_parser import parse_eval_csv
@@ -110,6 +112,18 @@ def _started_at(run: RunInfo) -> str:
         return datetime.strptime(key, "%Y%m%d_%H%M%S").isoformat()
     except ValueError:
         return key
+
+
+def _devices(run: RunInfo, run_start: Mapping | None) -> list[str]:
+    """GPU names of the run (``env.devices``): the manifest's, else the ``run_start`` event's;
+    empty when neither recorded them."""
+    manifest = read_manifest(getattr(run, "manifest_path", None)) or {}
+    for source in (manifest, run_start or {}):
+        env = source.get("env")
+        names = env.get("devices") if isinstance(env, Mapping) else None
+        if isinstance(names, list) and names:
+            return [str(n) for n in names]
+    return []
 
 
 def _num(value: Any) -> float | None:
@@ -232,6 +246,7 @@ class RunStore:
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
             val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs]),
+            devices=_devices(run, state.run_start if state else None),
             has_layers=bool(state and (state.layers or state.activations)))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int]) -> list[schemas.MetricSeries]:

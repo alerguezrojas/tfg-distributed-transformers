@@ -198,12 +198,24 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   coinciden con `index.css`. Cada gráfica de curvas lleva su alternativa en tabla.
 - **Página Run**: `/runs/:id` es el *Overview* y `/runs/:id/inside` es *Inside the model*, con una
   subbarra (título, estado y pestañas). El *Overview* tiene cabecera, banda de cifras (`KpiStrip`,
-  preparada para añadir "delta desde la época 1"), *How it learned*, el bloque oscuro y *Run
-  details*. El bloque oscuro solo aparece con `has_layers` y mapa `act_rms`: la pila isométrica
+  con "delta desde la época 1", `lib/overview.ts`), *Case by case*, *How it learned*, el bloque
+  oscuro, *Grade by grade* / *Class by class* y *Run details*. El bloque oscuro solo aparece con `has_layers` y mapa `act_rms`: la pila isométrica
   ilumina cada bloque por su recorrido (máximo menos mínimo del RMS de activación a lo largo de las
   épocas, en valores crudos y lineales, normalizado al mayor del run; en escala logarítmica los
   bloques de RMS pequeño se iluminarían tanto como los grandes) y el mapa de calor usa el mismo
   mapa como fracción del máximo (`lib/blocks.ts`). El texto se genera de los datos.
+- **Banda de cifras**: métrica principal en `verdict.best_epoch` (con su cambio desde la primera
+  época de `curves`); si las clases son ordinales y `/classes` está disponible, *Within one grade* y
+  *Exact grade* (cambio en puntos frente a `first`); si no, *Accuracy* de `val_metrics`; y AUC si no
+  es la principal. Duración, energía y épocas van en la línea de hechos de la cabecera.
+- **Case by case** (`CaseViewer`, `lib/cases.ts`): sale de `/cases`; abre el caso fallido con menor
+  probabilidad máxima (el más dudoso), o el 0. Las imágenes son `<img>` a `/cases/{k}/image` (la capa
+  `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
+  class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
+  etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
+- **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
+  id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
+  existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).

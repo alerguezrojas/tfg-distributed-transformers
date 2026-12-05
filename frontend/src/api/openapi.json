@@ -1320,6 +1320,15 @@
             "title": "Curves",
             "type": "array"
           },
+          "devices": {
+            "default": [],
+            "description": "GPU names recorded in the run's manifest (`env.devices`); empty if none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
           "has_layers": {
             "description": "The run has layer or activation events (see /layers).",
             "title": "Has Layers",

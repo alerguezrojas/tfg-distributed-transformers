@@ -1,0 +1,106 @@
+// The readable summary at the top of "Run details": a few rows built from the settings the API
+// returns (the manifest's configuration, or the log's `Configuración:` line for old runs). A row
+// whose source is missing is left out; nothing is guessed.
+import type { RunDetail } from "./api";
+import { modelName } from "./names";
+import { fmtDuration } from "./utils";
+
+export type DetailRow = readonly [label: string, value: string];
+
+/** Value of the first setting that exists, looking for each name in order. */
+function setting(detail: RunDetail, ...names: string[]): string | undefined {
+  for (const name of names) {
+    const found = detail.settings.find((s) => s.name === name);
+    if (found && found.value !== "" && found.value !== "None") return found.value;
+  }
+  return undefined;
+}
+
+/** '1e-06' -> '0.000001'; a number already in decimal ('1.0', '0.0001') or text is kept. */
+export function fmtPlain(value: string): string {
+  const n = Number(value);
+  if (!/e/i.test(value) || !Number.isFinite(n)) return value;
+  return n.toLocaleString("en-US", { maximumFractionDigits: 12, useGrouping: false });
+}
+
+const PRECISION: Record<string, string> = {
+  amp: "mixed precision (AMP)",
+  fp32: "full precision (FP32)",
+  bf16: "bfloat16",
+  fp16: "half precision (FP16)",
+};
+
+/** 'amp' -> 'mixed precision (AMP)'; anything else as it is. */
+export function precisionLabel(value: string): string {
+  return PRECISION[value.toLowerCase()] ?? value;
+}
+
+/** 'Tesla V100-PCIE-32GB' or '2 × Tesla T4' (identical devices are counted). */
+export function devicesLabel(devices: string[]): string {
+  const counts = new Map<string, number>();
+  for (const d of devices) counts.set(d, (counts.get(d) ?? 0) + 1);
+  return [...counts].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(", ");
+}
+
+/** '7,433 and 1,593' -> '7,433 train, 1,593 validation'. */
+function samples(text: string): string {
+  const m = /^([\d,]+) and ([\d,]+)$/.exec(text);
+  return m ? `${m[1]} train, ${m[2]} validation` : text;
+}
+
+/** Whole watt-hours with one decimal ('147.9 Wh'). */
+export const fmtEnergy = (kwh: number): string => `${(kwh * 1000).toFixed(1)} Wh`;
+
+/** Mean seconds of an epoch, or null when the curves have no times. */
+export function meanEpochSeconds(detail: RunDetail): number | null {
+  const times = detail.curves.map((c) => c.epoch_time_s).filter((t): t is number => t != null);
+  return times.length > 0 ? times.reduce((s, t) => s + t, 0) / times.length : null;
+}
+
+/** The rows of the summary, in reading order: what was trained, on what, how and where. */
+export function detailRows(detail: RunDetail): DetailRow[] {
+  const { run, verdict } = detail;
+  const rows: DetailRow[] = [];
+  const add = (label: string, value: string | undefined | null) => {
+    if (value) rows.push([label, value]);
+  };
+
+  const id = setting(detail, "model.name", "Model") ?? run.model;
+  if (id) add("Model", modelName(id) === id ? id : `${modelName(id)} (${id})`);
+
+  const side = setting(detail, "model.img_size", "data.image_size", "data.size");
+  add("Input", side ? `${side} × ${side} px` : undefined);
+  add("Data", samples(setting(detail, "Train and val samples") ?? ""));
+
+  const lr = setting(detail, "training.lr", "lr");
+  if (lr) {
+    const lrMin = setting(detail, "training.lr_min");
+    const warm = setting(detail, "training.warmup_epochs");
+    const decay = setting(detail, "training.llrd_decay");
+    const parts = [lrMin ? `${fmtPlain(lr)} to ${fmtPlain(lrMin)}` : fmtPlain(lr)];
+    if (warm && Number(warm) > 0) parts.push(`warm-up ${warm} ${Number(warm) === 1 ? "epoch" : "epochs"}`);
+    if (decay) parts.push(`layer decay ${fmtPlain(decay)}`);
+    add("Learning rate", parts.join(", "));
+  }
+
+  const batch = setting(detail, "training.batch_size") ?? setting(detail, "batch");
+  const precision = setting(detail, "training.precision", "precision") ?? run.precision;
+  add("Batch and precision", [batch, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
+
+  const regular = [
+    ["Weight decay", setting(detail, "training.weight_decay")],
+    ["dropout", setting(detail, "model.dropout")],
+    ["gradient clip", setting(detail, "training.grad_clip")],
+  ].flatMap(([name, v]) => (v ? [`${name} ${fmtPlain(v)}`] : []));
+  add("Regularisation", regular.join(", "));
+
+  add("Hardware", devicesLabel(detail.devices));
+  const perEpoch = meanEpochSeconds(detail);
+  if (run.duration_s != null) {
+    add("Duration", fmtDuration(run.duration_s) + (perEpoch != null ? `, about ${Math.round(perEpoch)} s per epoch` : ""));
+  }
+  if (run.energy_kwh != null) add("GPU energy", fmtEnergy(run.energy_kwh));
+  if (verdict.best_epoch != null) add("Best epoch", `${verdict.best_epoch}, selected by validation ${detail.metric_name}`);
+  add("Seed", setting(detail, "Seed", "training.seed", "seed"));
+  return rows;
+}
