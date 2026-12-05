@@ -83,6 +83,12 @@ export const MAX_KPIS = 4;
 /** The band under the header: the main metric at the best epoch; for ordered classes the share
  * within one grade and the exact one (from the full-validation report); otherwise Accuracy; and
  * AUC when it is not the main one. Each carries its change since the first epoch. */
+/** The run's task is multi-label (the "Task" setting the API builds from the run metadata). */
+export function isMultilabel(detail: RunDetail): boolean {
+  const task = detail.settings.find((s) => s.name === "Task")?.value ?? "";
+  return task.startsWith("multilabel");
+}
+
 export function kpiBand(detail: RunDetail, report: ClassReport | null | undefined): KpiSpec[] {
   const out: (KpiSpec | null)[] = [
     metricKpi(
@@ -96,7 +102,8 @@ export function kpiBand(detail: RunDetail, report: ClassReport | null | undefine
     const where = report.epoch !== detail.verdict.best_epoch && report.epoch != null ? `, epoch ${report.epoch}` : "";
     out.push(shareKpi(`Within one grade${where}`, report.within_one ?? null, first?.within_one ?? null, first?.epoch ?? null, report.epoch ?? null));
     out.push(shareKpi(`Exact grade${where}`, report.exact ?? null, first?.exact ?? null, first?.epoch ?? null, report.epoch ?? null));
-  } else {
+  } else if (!isMultilabel(detail)) {
+    // Multi-label accuracy is the mean over labels, inflated by the many negatives: left out.
     const acc = seriesOf(detail, "val_acc");
     if (acc && detail.val_metrics[0]?.key !== "val_acc") out.push(metricKpi(detail, acc.label, acc.values));
   }
@@ -109,6 +116,7 @@ export function kpiBand(detail: RunDetail, report: ClassReport | null | undefine
   for (const s of detail.val_metrics.slice(1)) {
     if (band.length >= MAX_KPIS) break;
     if (shown.has(s.label) || s.label === detail.metric_name) continue;
+    if (s.key === "val_acc" && isMultilabel(detail)) continue;
     const extra = metricKpi(detail, s.label, s.values);
     if (extra) band.push(extra);
   }

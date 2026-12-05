@@ -51,12 +51,6 @@ function samples(text: string): string {
 /** Whole watt-hours with one decimal ('147.9 Wh'). */
 export const fmtEnergy = (kwh: number): string => `${(kwh * 1000).toFixed(1)} Wh`;
 
-/** Mean seconds of an epoch, or null when the curves have no times. */
-export function meanEpochSeconds(detail: RunDetail): number | null {
-  const times = detail.curves.map((c) => c.epoch_time_s).filter((t): t is number => t != null);
-  return times.length > 0 ? times.reduce((s, t) => s + t, 0) / times.length : null;
-}
-
 /** The rows of the summary, in reading order: what was trained, on what, how and where. */
 export function detailRows(detail: RunDetail): DetailRow[] {
   const { run, verdict } = detail;
@@ -68,7 +62,9 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   const id = setting(detail, "model.name", "Model") ?? run.model;
   if (id) add("Model", modelName(id) === id ? id : `${modelName(id)} (${id})`);
 
-  const side = setting(detail, "model.img_size", "data.image_size", "data.size");
+  // Only the model input: `data.size` is the resolution of the source files (MedMNIST stores 28 px
+  // and resizes to 224), so it is not what the model sees.
+  const side = setting(detail, "model.img_size", "data.image_size");
   add("Input", side ? `${side} × ${side} px` : undefined);
   add("Data", samples(setting(detail, "Train and val samples") ?? ""));
 
@@ -85,7 +81,10 @@ export function detailRows(detail: RunDetail): DetailRow[] {
 
   const batch = setting(detail, "training.batch_size") ?? setting(detail, "batch");
   const precision = setting(detail, "training.precision", "precision") ?? run.precision;
-  add("Batch and precision", [batch, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
+  const gpus = detail.devices.length;
+  const perGpu = batch && gpus > 1 && run.mode !== "single" && Number.isFinite(Number(batch));
+  const batchText = perGpu ? `${batch} per GPU (${Number(batch) * gpus} in all)` : batch;
+  add("Batch and precision", [batchText, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
 
   const regular = [
     ["Weight decay", setting(detail, "training.weight_decay")],
@@ -95,7 +94,9 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   add("Regularisation", regular.join(", "));
 
   add("Hardware", devicesLabel(detail.devices));
-  const perEpoch = meanEpochSeconds(detail);
+  // Wall-clock time per epoch: `epoch_time_s` covers only train + validation and leaves out the
+  // monitor, the inspection and the checkpoint, so it does not add up to the duration.
+  const perEpoch = run.duration_s != null && run.epochs_done > 0 ? run.duration_s / run.epochs_done : null;
   if (run.duration_s != null) {
     add("Duration", fmtDuration(run.duration_s) + (perEpoch != null ? `, about ${Math.round(perEpoch)} s per epoch` : ""));
   }

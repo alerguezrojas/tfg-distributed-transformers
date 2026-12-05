@@ -177,7 +177,7 @@ describe("Run page", () => {
     expect(img()).toHaveAttribute("src", "/api/runs/01122026_100000/cases/2/image?layer=cam&epoch=3");
     const layer = within(screen.getByRole("group", { name: "Image layer" }));
     expect(layer.getByRole("button", { name: "Where it looks" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(layer.getByRole("button", { name: "Tissue" }));
+    await userEvent.click(layer.getByRole("button", { name: "Image" }));
     expect(img()).toHaveAttribute("src", "/api/runs/01122026_100000/cases/2/image?layer=tissue");
     // Another case: it matches, with the extreme probabilities; a case without a map has no switch.
     await userEvent.click(thumbs[0]!);
@@ -197,7 +197,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000/cases": caseSet({ ordinal: false, image_source: "thumbnail" }),
     });
     renderAt("/runs/01122026_100000");
-    expect(await screen.findByText(/the dataset is not on this machine/)).toBeInTheDocument();
+    expect(await screen.findByText(/small thumbnail, enlarged/)).toBeInTheDocument();
     expect(screen.getByText("2 of 4 misclassified")).toBeInTheDocument();
     expect(screen.getByText("Misclassified")).toBeInTheDocument();
   });

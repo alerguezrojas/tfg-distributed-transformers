@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunDetail } from "./api";
-import { detailRows, devicesLabel, fmtEnergy, fmtPlain, meanEpochSeconds, precisionLabel } from "./details";
+import { detailRows, devicesLabel, fmtEnergy, fmtPlain, precisionLabel } from "./details";
 import { runDetail, runRow } from "../test/fixtures";
 
 const SETTINGS: { name: string; value: string }[] = ([
@@ -24,7 +24,7 @@ function full(): RunDetail {
   const d = runDetail();
   return {
     ...d,
-    run: runRow({ model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", duration_s: 4980, energy_kwh: 0.1479 }),
+    run: runRow({ model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", duration_s: 4980, energy_kwh: 0.1479, epochs_done: 15 }),
     settings: SETTINGS,
     devices: ["Tesla V100-PCIE-32GB"],
     curves: d.curves.map((c) => ({ ...c, epoch_time_s: 193 })),
@@ -43,7 +43,7 @@ describe("detailRows", () => {
       "Batch and precision": "16, mixed precision (AMP)",
       Regularisation: "Weight decay 0.05, dropout 0.1, gradient clip 1.0",
       Hardware: "Tesla V100-PCIE-32GB",
-      Duration: "1 h 23 min, about 193 s per epoch",
+      Duration: "1 h 23 min, about 332 s per epoch",
       "GPU energy": "147.9 Wh",
       "Best epoch": "3, selected by validation AUC",
       Seed: "42",
@@ -74,6 +74,21 @@ describe("detailRows", () => {
     expect(rows(old)["Batch and precision"]).toBe("16/GPU (global=16), full precision (FP32)");
   });
 
+  it("shows the model input, not the size of the source files", () => {
+    const derma: RunDetail = { ...runDetail(), settings: [{ name: "data.size", value: "28" }] };
+    expect(rows(derma).Input).toBeUndefined();
+  });
+
+  it("gives the batch per GPU, and the total, when DDP spreads it", () => {
+    const ddp: RunDetail = {
+      ...runDetail(),
+      run: runRow({ mode: "ddp", precision: "amp" }),
+      devices: ["Tesla T4", "Tesla T4"],
+      settings: [{ name: "training.batch_size", value: "8" }],
+    };
+    expect(rows(ddp)["Batch and precision"]).toBe("8 per GPU (16 in all), mixed precision (AMP)");
+  });
+
   it("does not claim a warm-up of zero epochs", () => {
     const d = { ...full(), settings: [...SETTINGS.filter((s) => s.name !== "training.warmup_epochs"), { name: "training.warmup_epochs", value: "0" }] };
     expect(rows(d)["Learning rate"]).toBe("0.0001 to 0.000001, layer decay 0.75");
@@ -93,9 +108,7 @@ describe("helpers", () => {
     expect(devicesLabel(["A", "B"])).toBe("A, B");
     expect(devicesLabel([])).toBe("");
   });
-  it("formats the energy and averages the epoch time", () => {
+  it("formats the energy", () => {
     expect(fmtEnergy(0.1479)).toBe("147.9 Wh");
-    expect(meanEpochSeconds(full())).toBe(193);
-    expect(meanEpochSeconds({ ...runDetail(), curves: [{ epoch: 1 }] })).toBeNull();
   });
 });

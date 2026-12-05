@@ -18,7 +18,7 @@ import { Section, Segmented } from "../ui/primitives";
 type Layer = "tissue" | "cam";
 
 const LAYERS = [
-  { value: "tissue", label: "Tissue" },
+  { value: "tissue", label: "Image" },
   { value: "cam", label: "Where it looks" },
 ] as const;
 
@@ -87,7 +87,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
                 {set.image_source === "thumbnail" && (
                   <>
                     {" "}
-                    It is the monitor&apos;s small thumbnail, enlarged: the dataset is not on this machine.
+                    It is the monitor&apos;s small thumbnail, enlarged.
                   </>
                 )}
               </p>
