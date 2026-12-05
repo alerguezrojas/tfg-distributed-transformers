@@ -158,7 +158,7 @@ def check(p: schemas.PredictorParams, known: set[str] | None = None) -> schemas.
             ("img_size", p.img_size, IMG_SIZES),
             ("dataset", p.dataset, [*(d.id for d in PRESETS), CUSTOM])):
         if value not in allowed:
-            raise BadParams(tr("Unknown {n}.", "{n} desconocido.", n=name))
+            raise BadParams(tr("Unknown {n}.", "Valor desconocido de {n}.", n=name))
     _in_range("n_gpus", p.n_gpus, LIMITS.n_gpus)
     _in_range("batch", p.batch, LIMITS.batch)
     _in_range("epochs", p.epochs, LIMITS.epochs)

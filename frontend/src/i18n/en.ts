@@ -55,6 +55,7 @@ export const en = {
   // Run page
   "run.loading": "Loading run...",
   "run.notFound": "This run does not exist.",
+  "run.heading": "{model} on {dataset}",
   "run.back": "Back to runs",
   "run.live": "Live",
   "run.pages": "Run pages",

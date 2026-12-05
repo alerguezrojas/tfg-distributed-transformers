@@ -253,7 +253,7 @@ def interpret_slope(slope: float, se: float | None = None) -> tuple[str, str]:
                            "Pendiente {s:.2f} > 1: falta de confianza. Las predicciones son "
                            "demasiado moderadas, el modelo podría ser más decidido.", s=slope)
     return "ok", tr("Slope {s:.2f}: compatible with 1 (well calibrated in spread).",
-                    "Pendiente {s:.2f}: compatible con 1 (bien calibrada en dispersión).", s=slope)
+                    "Pendiente {s:.2f}: compatible con 1 (dispersión bien calibrada).", s=slope)
 
 
 def interpret_citl(intercept: float, tol: float = 0.1) -> str:

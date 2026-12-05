@@ -139,7 +139,7 @@ def energy_note(strategy: str, n_gpus: int, p) -> str:
     if strategy == "model_parallel" and n_gpus > 1:
         return tr(" Naive model parallelism keeps every GPU powered but idle between stages "
                   "(counted at about 0.86 each) and does not save energy.",
-                  " El paralelismo de modelo ingenuo mantiene todas las GPU encendidas pero "
+                  " El paralelismo de modelo simple mantiene todas las GPU encendidas pero "
                   "paradas entre etapas (se cuentan a unos 0.86 cada una) y no ahorra energía.")
     if strategy == "pipeline" and n_gpus > 1:
         return tr(" GPipe keeps every GPU busy except during the pipeline bubble. Power grows with "
@@ -153,7 +153,7 @@ def energy_note(strategy: str, n_gpus: int, p) -> str:
 ENERGY_CAPTION = ("Power does not depend on precision (AMP saves energy through time). It is "
                   "calibrated per GPU from measured `--fn energy` runs, with a TDP fallback for "
                   "unmeasured GPUs.")
-_ENERGY_CAPTION_ES = ("La potencia no depende de la precisión (AMP ahorra energía por el tiempo). "
+_ENERGY_CAPTION_ES = ("La potencia no depende de la precisión (AMP ahorra energía porque reduce el tiempo). "
                       "Se calibra por GPU con runs de `--fn energy` medidos, con un valor de "
                       "respaldo según el TDP para las GPU sin medir.")
 

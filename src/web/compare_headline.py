@@ -114,6 +114,7 @@ def paired_difference(probs_a: Sequence[np.ndarray], probs_b: Sequence[np.ndarra
 
 
 _NOUN_ES = {"energy": "energía", "training time": "tiempo de entrenamiento"}
+_NOUN_ES_DEF = {"energy": "la energía", "training time": "el tiempo de entrenamiento"}
 
 
 def _relative(a: float, b: float, noun: str) -> str:
@@ -122,7 +123,7 @@ def _relative(a: float, b: float, noun: str) -> str:
     if is_es():
         n = _NOUN_ES[noun]
         if _HALF[0] <= ratio <= _HALF[1]:
-            return f"la mitad de {n}"
+            return ("la mitad de " + _NOUN_ES_DEF[noun]).replace("de el ", "del ")
         if _DOUBLE[0] <= ratio <= _DOUBLE[1]:
             return f"el doble de {n}"
         delta = (ratio - 1.0) * _PERCENT

@@ -69,7 +69,7 @@ def speedup_notes(r: RunInfo, base: RunInfo, speedup: float) -> list[str]:
     elif r.mode == "ddp_hetero":
         notes.append(tr("synchronous + imbalanced hardware", "síncrono con hardware desequilibrado"))
     elif r.mode == "model_parallel":
-        notes.append(tr("naive pipeline, about 1x expected", "pipeline ingenuo, se espera cerca de 1x"))
+        notes.append(tr("naive pipeline, about 1x expected", "pipeline simple, se espera cerca de 1x"))
     elif r.mode == "pipeline":
         notes.append(tr("GPipe micro-batches, between 1x and 2x", "micro-batches de GPipe, entre 1x y 2x"))
     if r.trace_mode == "deep" and base.trace_mode != "deep":

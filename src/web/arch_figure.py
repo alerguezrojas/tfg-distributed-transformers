@@ -66,7 +66,7 @@ def caption(arch: dict, spec: dict | None) -> str:
     if spec:
         text += tr(". The figure follows the paper of the family and is read off the real model. "
                    "The colour is the metric at the chosen sample.",
-                   ". La figura sigue el artículo de la familia y se lee del modelo real. El "
+                   ". La figura sigue el artículo de la familia y se obtiene del modelo real. El "
                    "color es la métrica en la muestra elegida.")
     return text
 

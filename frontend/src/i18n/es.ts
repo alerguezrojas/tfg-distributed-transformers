@@ -56,6 +56,7 @@ export const es: Record<MessageKey, string> = {
   // Run page
   "run.loading": "Cargando run...",
   "run.notFound": "Este run no existe.",
+  "run.heading": "{model} en {dataset}",
   "run.back": "Volver a los runs",
   "run.live": "En directo",
   "run.pages": "Páginas del run",

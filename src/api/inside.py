@@ -220,8 +220,7 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     chosen = metric or metrics[0].key
     if chosen not in {m.key for m in metrics}:
         raise BadParameter(tr("unknown metric {m!r}", "métrica desconocida {m!r}", m=chosen))
-    _, source, log = NODE_METRICS[chosen]
-    label = node_label(chosen)
+    svg_label, source, log = NODE_METRICS[chosen]  # the formal figure stays in English
     acts = list(state.activations)
     pts = samples(acts)
     idx = len(pts) - 1 if sample is None else sample
@@ -245,7 +244,7 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     if spec is not None:
         unit = chosen in UNIT_METRICS
         try:
-            svg = render_svg(spec, vals or None, log=log, label=label, theme="inherit", block=used,
+            svg = render_svg(spec, vals or None, log=log, label=svg_label, theme="inherit", block=used,
                              vmin=0.0 if unit else None, vmax=1.0 if unit else None,
                              palette="blue-dark" if dark else "blue")
             rows = stage_rows(spec)

@@ -90,7 +90,7 @@ def needs_monitor() -> str:
 
 def needs_val() -> str:
     return tr("Needs --monitor and the validation source.",
-              "Se necesita `--monitor` y la fuente de validación.")
+              "Se necesitan `--monitor` y la fuente de validación.")
 
 
 def needs_groups() -> str:

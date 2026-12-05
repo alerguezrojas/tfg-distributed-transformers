@@ -886,7 +886,7 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                         "GPipe con {n} etapas y {m} micro-batches: cada GPU está parada el {b} del "
                         "paso (burbuja). Se suponen etapas equilibradas; tiempo y potencia "
                         "calibrados solo en 2 × T4.", n=n_gpus, m=micro,
-                        b=pct_text(f"{100 * (n_gpus - 1) / (micro + n_gpus - 1):.0f}")))
+                        b=pct_text(f"{100 * ((n_gpus - 1) / (micro + n_gpus - 1)):.0f}")))
     if strategy in SPLIT_STRATEGIES and n_gpus > 1 and (gpu.name != _T4 or precision != "amp"):
         notes.append(tr("The split strategies' power (and the pipeline's cost per micro-batch) "
                         "are calibrated on 2 × Tesla T4 with AMP only; here they are extrapolated.",
@@ -935,8 +935,8 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                         "datasheet (TFLOPS, bandwidth), not measured on it: the relative cost of "
                         "architectures holds (~11 % on a T4), the absolute speed may be "
                         "optimistic (×1.5 on a T4).",
-                        "Throughput del modelo de tres términos trasladado a {g} por su hoja de "
-                        "especificaciones (TFLOPS, ancho de banda), sin medirlo en ella: el coste "
+                        "Throughput del modelo de tres términos trasladado a {g} a partir de su "
+                        "ficha técnica (TFLOPS, ancho de banda), sin medirlo en esa GPU: el coste "
                         "relativo de las arquitecturas se mantiene (~11 % en una T4), pero la "
                         "velocidad absoluta puede ser optimista (×1.5 en una T4).", g=gpu.name))
     if strategy == "ddp" and n_gpus > 1:
@@ -965,7 +965,7 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
         notes.append(tr("I/O floor active under this precision: if the dataset is RAM-cached "
                         "the real run stays compute-bound and uses ~half this time/energy — "
                         "pass a measured throughput (rc/rio) to calibrate.",
-                        "Suelo de E/S activo con esta precisión: si el dataset está en la caché "
+                        "Límite de E/S activo con esta precisión: si el dataset está en la caché "
                         "de RAM, el run real sigue limitado por cómputo y usa ~la mitad de este "
                         "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar."))
 
@@ -1124,7 +1124,7 @@ def predict_quality(model_name: str, dataset_size: int = N_FULL_TRAIN,
     if not calibrated:
         notes.append(tr("Model outside the curated table: the {fam} prior is the nearest family, "
                         "not a run of this architecture — confidence forced to low.",
-                        "Modelo fuera de la tabla curada: el prior de {fam} es la familia más "
+                        "Modelo fuera de la tabla de referencia: el prior de {fam} es la familia más "
                         "cercana, no un run de esta arquitectura; confianza forzada a baja.",
                         fam=fam))
     if frac < 0.9:

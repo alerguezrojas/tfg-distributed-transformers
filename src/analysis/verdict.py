@@ -443,7 +443,8 @@ def _failed(snap: RunSnapshot, problems: tuple[str, ...], best: tuple[int, float
                   "Run fallido {after}: la GPU se quedó sin memoria (CUDA out of memory). "
                   "Probar con un batch más pequeño.", after=after)
     elif err:
-        text = tr("Run failed {after}: ", "Run fallido {after}: ", after=after)             + err[:_MAX_ERROR_CHARS]
+        text = (tr("Run failed {after}: ", "Run fallido {after}: ", after=after)
+                + err[:_MAX_ERROR_CHARS])
     else:
         text = tr("Run failed {after}.", "Run fallido {after}.", after=after)
     return Verdict(State.FAILED, "error", text, problems, *(best or (None, None)))

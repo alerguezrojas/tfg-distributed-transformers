@@ -239,7 +239,7 @@ const STATUS_TONE: Record<string, "ok" | "warn" | "error" | "info"> = {
   "Parada temprana": "ok",
   Fallido: "error",
   Interrumpido: "warn",
-  Parado: "warn",
+  "Sin actividad": "warn",
   "En curso": "info",
 };
 

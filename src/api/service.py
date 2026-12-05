@@ -43,7 +43,7 @@ _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are t
 _STATE_LABELS = {
     "running": ("Running", "En curso"), "completed": ("Finished", "Terminado"),
     "early_stopped": ("Early stopped", "Parada temprana"), "failed": ("Failed", "Fallido"),
-    "interrupted": ("Interrupted", "Interrumpido"), "stalled": ("Stalled", "Parado"),
+    "interrupted": ("Interrupted", "Interrumpido"), "stalled": ("Stalled", "Sin actividad"),
     "waiting": ("Waiting", "En espera"), "unknown": ("Unknown", "Desconocido"),
 }
 
@@ -84,7 +84,7 @@ LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("grad_norm", "Weight-gradient norm", "layers", True, False,
                 "How hard each layer is being pushed. Very small values in the first layers "
                 "mean the gradient vanishes on its way back; a bright band means it dominates.",
-                "Norma del gradiente de los pesos",
+                "Norma del gradiente",
                 "Con qué fuerza se empuja cada capa. Valores muy pequeños en las primeras capas "
                 "indican que el gradiente se desvanece al propagarse hacia atrás; una banda "
                 "clara indica que domina."),
@@ -110,7 +110,7 @@ LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("grad_rms", "Activation-gradient RMS", "activations", True, False,
                 "Size of the gradient reaching each layer's output. A drop of several decades "
                 "from the last blocks to the first means vanishing gradients.",
-                "RMS del gradiente de las activaciones",
+                "RMS del gradiente",
                 "Tamaño del gradiente que llega a la salida de cada capa. Una caída de varias "
                 "décadas desde los últimos bloques hasta los primeros indica gradientes que se "
                 "desvanecen."),
@@ -123,7 +123,7 @@ LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("eff_rank_frac", "Effective rank fraction", "activations", False, True,
                 "How many directions the block's tokens use, from 0 to 1. Values near 0 mean "
                 "the tokens collapse onto almost one direction.",
-                "Fracción de rango efectivo",
+                "Rango efectivo",
                 "Cuántas direcciones usan los tokens del bloque, de 0 a 1. Valores cercanos a 0 "
                 "indican que los tokens colapsan casi en una sola dirección."),
     LayerMetric("entropy", "Attention entropy", "activations", False, True,
