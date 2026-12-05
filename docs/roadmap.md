@@ -9,6 +9,14 @@
 > Actualizado el 05/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
+**En curso el 05/12/2026.**
+- **Web v2, fase 3a: pestañas Training y Log de la página Run y refresco en directo** (rama
+  `feat/web-run-training-log`; entradas en `CHANGELOG.md`). *Training* (curvas completas, ritmo y
+  sistema, con tabla y CSV por gráfica), *Log* (ajustes completos y log filtrable) y refresco cada
+  5 s de todas las pestañas del run mientras está `running`, con "Live" en la subbarra. Comprobado
+  contra `logs/` en tres runs (con eventos de sistema, con eventos por lote y solo con log). Falta
+  la pestaña *Errors* (fase 3b) y después *Compare* y *Launch*.
+
 **Cerrado el 04/12/2026 (después de la 1.7.0, en `develop`).**
 - **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
   pasar a `main` en la próxima versión; entradas en `CHANGELOG.md`, *Unreleased*): CSP con el hash

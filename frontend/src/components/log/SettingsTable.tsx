@@ -1,0 +1,57 @@
+import { useState } from "react";
+import type { RunDetail } from "../../lib/api";
+import { filterSettings } from "../../lib/details";
+import { Input, Panel, TD, TH } from "../ui/primitives";
+
+/** Every setting the run recorded (identity and the whole training configuration), with a filter,
+ * and the command that launched it. The Overview shows only a summary of these. */
+export function SettingsTable({ detail }: { detail: RunDetail }) {
+  const [term, setTerm] = useState("");
+  const rows = filterSettings([{ name: "Run", value: detail.run.id }, ...detail.settings], term);
+  return (
+    <div className="flex flex-col gap-4">
+      {detail.command && (
+        <pre className="m-0 overflow-x-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-6 break-words whitespace-pre-wrap">
+          {detail.command}
+        </pre>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Input
+          type="search"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Filter settings"
+          aria-label="Filter settings"
+          className="w-full sm:w-72"
+        />
+        <p className="m-0 text-ui text-ink-2" aria-live="polite">
+          {term.trim() ? `${rows.length} of ${detail.settings.length + 1} settings` : `${detail.settings.length + 1} settings`}
+        </p>
+      </div>
+      <Panel className="max-h-[480px] overflow-auto">
+        <table className="w-full border-separate border-spacing-0 text-ui">
+          <caption className="sr-only">Settings of the run</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={`${TH} w-1/3`}>Setting</th>
+              <th scope="col" className={TH}>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name} className="group">
+                <th scope="row" className={`${TD} text-left font-normal text-ink-2 [overflow-wrap:anywhere]`}>{r.name}</th>
+                <td className={`${TD} [overflow-wrap:anywhere]`}>{r.value}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={2} className={`${TD} text-ink-2`}>No setting matches the filter.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Panel>
+    </div>
+  );
+}

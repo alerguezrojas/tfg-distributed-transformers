@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../lib/live";
 import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { CaseViewer } from "../components/overview/CaseViewer";
@@ -53,7 +54,8 @@ export function RunOverview() {
   const detail = useOutletContext<RunDetail>();
   const { run, verdict } = detail;
   // Shared with the class section (same key): one request for both.
-  const report = useQuery({ queryKey: ["classes", run.id], queryFn: () => api.classes(run.id) });
+  const live = useLiveMs(run.id);
+  const report = useQuery({ queryKey: ["classes", run.id], queryFn: () => api.classes(run.id), refetchInterval: live });
   const notes = problemNotes(detail);
 
   return (

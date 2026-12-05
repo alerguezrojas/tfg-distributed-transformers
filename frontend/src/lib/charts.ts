@@ -38,7 +38,7 @@ export const LIGHT: ChartTheme = {
   accent: "#4c3fb0",
   valLoss: "#d2557f",
   train: "#8e90a0",
-  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f"],
+  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f", "#0e7490", "#a16207"],
   heat: ["#f1effb", "#d9d4f5", "#b9b0f2", "#8e80e0", "#6a5bcb", "#4c3fb0", "#2c2470"],
   diverging: ["#2c2470", "#4c3fb0", "#b9b0f2", "#efeef2", "#f2b79a", "#d9692f", "#a33a0b"],
 };
@@ -55,7 +55,7 @@ export const DARK: ChartTheme = {
   accent: "#a99df2",
   valLoss: "#ea7fa3",
   train: "#8f91a6",
-  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3"],
+  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3", "#56c2d6", "#e0b35a"],
   heat: ["#241f3a", "#352c6e", "#4c3fb0", "#7c6fe0", "#a99df2", "#d4cef9", "#f2efff"],
   diverging: ["#c6bef8", "#7c6fe0", "#3a3270", "#34323c", "#6e3a22", "#d9692f", "#f7b394"],
 };
@@ -310,20 +310,31 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
 
 type Point = number | null | undefined;
 
-interface Line {
+export interface Line {
   /** Legend and tooltip name. */
   name: string;
   color: string;
   data: Point[];
   /** Training is drawn dashed. */
   dashed?: boolean;
+  /** Dotted, for a second round of the same colours when a chart has many series. */
+  dotted?: boolean;
 }
 
-interface CurveMarks {
+export interface CurveMarks {
   /** The best epoch and its value, drawn as a ringed point with the value above it. */
   best?: { epoch: number; value: number } | null;
   /** Epochs (inclusive) shaded where the validation loss rises. */
   shade?: [number, number] | null;
+  /** The best epoch as a thin vertical line only (charts that have no value to ring). */
+  bestEpoch?: number | null;
+  /** A horizontal reference line (the held-out test value), dashed, with its label. */
+  hline?: { value: number; label: string; color: string } | null;
+  /** Logarithmic value axis (learning rate). */
+  log?: boolean;
+  /** Value axis name and how the tooltip writes a value (default: four decimals). */
+  yName?: string;
+  fmt?: (v: number) => string;
 }
 
 /** First epoch of the shaded stretch of the Loss tab, or ``null`` when it must not be drawn.
@@ -413,8 +424,9 @@ export function curveRows(d: RunDetail, kind: "loss" | "metric"): { header: stri
   };
 }
 
-function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: CurveMarks = {}): EChartsCoreOption {
-  const { best, shade } = marks;
+export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: CurveMarks = {}): EChartsCoreOption {
+  const { best, shade, bestEpoch, hline, log, yName, fmt = (v: number) => v.toFixed(4) } = marks;
+  const bestX = best?.epoch ?? bestEpoch ?? null;
   const series = lines.map((l, n) => ({
     type: "line" as const,
     name: l.name,
@@ -428,7 +440,7 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
     lineStyle: {
       width: 2.5,
       color: l.color,
-      type: l.dashed ? ([6, 6] as number[]) : ("solid" as const),
+      type: l.dashed ? ([6, 6] as number[]) : l.dotted ? ([2, 4] as number[]) : ("solid" as const),
       join: "round" as const,
       cap: "round" as const,
     },
@@ -446,6 +458,10 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
               position: "top" as const,
               distance: 6,
               color: t.ink,
+              // A plate of the surface colour keeps the value legible where another line crosses it.
+              backgroundColor: t.surface,
+              padding: [1, 4],
+              borderRadius: 4,
               fontFamily: SANS,
               fontSize: 14,
               fontWeight: 600,
@@ -455,14 +471,32 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
           }
         : undefined,
     markLine:
-      n === 0 && best
+      n === 0 && (bestX != null || hline)
         ? {
             silent: true,
             symbol: "none",
             animation: false,
             lineStyle: { color: l.color, opacity: 0.3, width: 1, type: [3, 4] as number[] },
             label: { show: false },
-            data: [{ xAxis: best.epoch }],
+            data: [
+              ...(bestX != null ? [{ xAxis: bestX }] : []),
+              ...(hline
+                ? [
+                    {
+                      yAxis: hline.value,
+                      lineStyle: { color: hline.color, opacity: 1, width: 1.5, type: [6, 4] as number[] },
+                      label: {
+                        show: true,
+                        position: "insideEndTop" as const,
+                        color: hline.color,
+                        fontFamily: SANS,
+                        fontSize: 13,
+                        formatter: hline.label,
+                      },
+                    },
+                  ]
+                : []),
+            ],
           }
         : undefined,
     markArea:
@@ -478,7 +512,8 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { left: 52, right: 24, top: lines.length > 1 ? 40 : 28, bottom: 40 },
+    // The legend wraps to a new row every three names: leave room for each row.
+    grid: { left: 52, right: 24, top: lines.length > 1 ? 40 + 24 * Math.floor((lines.length - 1) / 3) : 28, bottom: 40 },
     legend: lines.length > 1 ? { ...legendStyle(t), itemWidth: 18, itemHeight: 3 } : { show: false },
     tooltip: {
       ...tooltipStyle(t),
@@ -486,7 +521,7 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1, type: "solid" } },
       formatter: (ps: { value: [number, number]; marker: string; seriesName: string }[]) => {
         const head = `Epoch ${ps[0]?.value[0] ?? ""}`;
-        return [head, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(4)}</b>`)].join("<br/>");
+        return [head, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${fmt(p.value[1])}</b>`)].join("<br/>");
       },
     },
     xAxis: {
@@ -504,9 +539,11 @@ function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks: Curve
       splitLine: { show: false },
     },
     yAxis: {
-      type: "value",
+      type: log ? "log" : "value",
       scale: true,
-      axisLabel: axisLabel(t),
+      name: yName,
+      nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" },
+      axisLabel: axisLabel(t, log ? { formatter: (v: number) => fmtValue(v, 1) } : {}),
       axisLine: { show: false },
       axisTick: { show: false },
       ...gridLines(t),

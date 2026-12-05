@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import cases, inside, schemas
+from src.api import cases, inside, schemas, training
 from src.api.service import RunStore
 
 HOST = "127.0.0.1"
@@ -77,6 +77,28 @@ def list_runs(store: RunStore = Depends(get_store)) -> list[schemas.RunRow]:
 def get_run(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunDetail:
     """Configuration, final metrics, verdict and per-epoch curves of one run."""
     return store.detail(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/training", response_model=schemas.TrainingView,
+            summary="Training tab: learning rate, pace and system load")
+def get_training(run_id: str, store: RunStore = Depends(get_store)) -> schemas.TrainingView:
+    """What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch
+    table has it), seconds and samples per second per epoch and per batch, and the GPU and host
+    samples of the ``system`` events. Each part says whether it is available and, if not, the
+    option that produces it."""
+    run = _run_or_404(store, run_id)
+    live = store.summary(run).state == "running"
+    return training.training_view(run, store.state(run), store.frame(run), store.epochs(run), live)
+
+
+@router.get("/runs/{run_id}/log", response_model=schemas.RunLog, summary="Training log (tail)")
+def get_log(run_id: str, lines: int = Query(default=training.DEFAULT_LOG_LINES, ge=1,
+                                            le=training.MAX_LOG_LINES),
+            store: RunStore = Depends(get_store)) -> schemas.RunLog:
+    """The last ``lines`` lines of the run's training log with the total line count (so the page
+    can say it is showing the tail) and the lines that report an anomaly. A log over
+    ``PARAVIT_WEB_MAX_BYTES`` is not read."""
+    return training.log_view(_run_or_404(store, run_id), lines)
 
 
 @router.get("/runs/{run_id}/layers", response_model=schemas.RunLayers, summary="Layer heatmaps")
@@ -240,6 +262,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         for name, value in self._headers.items():
             response.headers[name] = value
+        # A run in progress changes under the page: never let a browser or proxy keep an answer.
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
         return response
 
 

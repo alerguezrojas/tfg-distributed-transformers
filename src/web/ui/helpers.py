@@ -14,6 +14,7 @@ from src.web.dataset_stats import (
 )
 from src.web.benchmark_parser import parse_benchmark_csv
 from src.run_manifest import read_config_line
+from src.web.log_anomalies import detect_anomalies
 from src.web.log_parser import load_epoch_frame
 from src.web.size_limit import too_large_note
 from src.web.perclass_parser import parse_perclass_csv
@@ -270,15 +271,10 @@ def log_lines(log_path: Path) -> list[str]:
 
 
 def _detect_anomalies(log_path: Path) -> list[str]:
-    keywords = ["EXPLODE", "VANISH", "DEAD", "OOM", "explosivo", "evanescente", "muertas"]
-    hits: list[str] = []
     try:
-        for line in log_lines(log_path):
-            if any(kw in line for kw in keywords):
-                hits.append(line.strip())
+        return detect_anomalies(log_lines(log_path))
     except Exception:
-        pass
-    return hits
+        return []
 
 
 def _read_log_tail(log_path: Path, n: int = 40) -> str:

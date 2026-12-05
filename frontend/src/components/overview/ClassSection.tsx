@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { api, caseImageUrl, type CaseSet, type ClassReport } from "../../lib/api";
 import { classTag, exampleOf } from "../../lib/cases";
 import {
@@ -20,8 +21,9 @@ import { Section } from "../ui/primitives";
  * a task the view does not cover). The example images come from the case panel; a class the
  * panel does not have gets its card without an image. */
 export function ClassSection({ runId }: { runId: string }) {
-  const report = useQuery({ queryKey: ["classes", runId], queryFn: () => api.classes(runId) });
-  const panel = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId) });
+  const live = useLiveMs(runId);
+  const report = useQuery({ queryKey: ["classes", runId], queryFn: () => api.classes(runId), refetchInterval: live });
+  const panel = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId), refetchInterval: live });
   const r = report.data;
   if (!r?.available || r.classes.length === 0 || r.epoch == null) return null;
   return <Classes runId={runId} r={r} epoch={r.epoch} panel={panel.data?.available ? panel.data : null} />;

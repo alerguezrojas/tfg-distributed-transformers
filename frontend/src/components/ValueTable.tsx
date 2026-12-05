@@ -23,8 +23,8 @@ export function ValueTable({ data, caption }: { data: TableData; caption: string
           </tr>
         </thead>
         <tbody>
-          {data.rows.map((r) => (
-            <tr key={r[0]} className="hover:bg-surface-2">
+          {data.rows.map((r, n) => (
+            <tr key={n} className="hover:bg-surface-2">
               {r.map((c, i) => (
                 <td
                   key={i}
