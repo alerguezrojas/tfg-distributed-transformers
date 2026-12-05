@@ -65,8 +65,12 @@ logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lect
   artefactos (CSV, eventos, tests) dentro de la carpeta de su `train_*.log`, y la tabla de runs
   avisa del duplicado (columna de nota en la web v2, *Summary* en Streamlit).
 - **Caché**: el registro de runs se refresca cada 5 s; el estado plegado de los eventos y el
-  resumen se guardan por versión del fichero (mtime y tamaño), con la misma regla de runs recientes
-  que `ui/run_data.py`.
+  resumen se guardan por versión del fichero (mtime **y tamaño**: dos escrituras dentro del mismo
+  tic del reloj siguen cambiando la clave), con la misma regla de runs recientes que
+  `ui/run_data.py`. Todas las respuestas de `/api/` llevan `Cache-Control: no-store`, para que ni
+  el navegador ni un proxy congelen un run en curso. Un test (`test_a_growing_run_is_never_served_frozen`)
+  hace crecer los eventos y el log entre dos llamadas, con el mismo mtime, y comprueba que cada
+  endpoint ve lo nuevo.
 - **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
   `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
   el OpenAPI del backend se desincroniza.
@@ -127,6 +131,20 @@ orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaic
 `data.mosaics` (por omisión `mosaics_l1_16x256`) bajo la raíz `data_roots.panda` de los perfiles de
 máquina. Un test comprueba que el orden coincide con el del Dataset. Con otros datasets (o sin los
 datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null`.
+
+### Endpoints de las pestañas Training y Log
+
+Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin Streamlit ni torch).
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/training` | `TrainingView`: `curves` (épocas y, si la tabla de épocas tiene una columna `lr`, el LR de cada una; las pérdidas, las métricas de validación y el test salen de `RunDetail`), `pace` (segundos, muestras/s y espera del DataLoader por época; por lote si hay eventos `batch`; cifras y el diagnóstico de `diagnose_data_wait`) y `system` (una serie por GPU y del anfitrión de los eventos `system`, resumen por GPU y energía). Cada parte trae `available` y `needs`, la frase de la opción que la produce (la misma que `View.needs` de Streamlit) |
+| `GET /api/runs/{run_id}/log?lines=` | `RunLog`: las últimas `lines` líneas (5000 por omisión, 1-20000), `total_lines`, `first_line`, `truncated`, el tamaño, y hasta 5 líneas con anomalías de todo el log (`EXPLODE`, `VANISH`, `DEAD`, `OOM`...) con su recuento. Un pase en streaming con una cola acotada; por encima de `PARAVIT_WEB_MAX_BYTES` no se lee y `note` lo dice |
+
+Las series del sistema se adelgazan a 600 puntos por serie (`thinned`) y las de lote a 1500; el
+resumen y la energía usan todas las muestras. La energía es la integral trapezoidal de la potencia
+muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
+mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
 
 ### Endpoints de la fase 2 (*Inside the model*)
 
@@ -216,6 +234,27 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
   existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
+- **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (pendiente,
+  fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
+  tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
+  final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
+  va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
+  el fichero en el cliente, `lib/download.ts`). *Curves*: pérdidas, todas las métricas `val_*`
+  (la principal en el acento y con el punto de la mejor época; a partir de la cuarta, punteadas),
+  línea discontinua del test y línea fina en la mejor época de cada gráfica. *Pace*: cifras, el
+  diagnóstico de espera del DataLoader y barras por época o líneas por lote. *System*: cifras,
+  tabla por GPU y una gráfica por magnitud (una línea por GPU) y por la máquina. **Log**
+  (`/runs/:id/log`): tabla completa de ajustes con filtro, el comando y el log con filtro de texto
+  (se quedan las líneas que coinciden, con el texto marcado), aviso de anomalías, descarga de lo
+  que se ve y, si el servidor solo envió la cola, el aviso y un botón para cargar hasta 20 000
+  líneas.
+- **Refresco en directo** (`lib/live.ts`): mientras `run.state === "running"` todas las consultas
+  de la página de un run (Overview, Training, Inside the model, Log) usan `refetchInterval` de 5 s
+  (`useLiveMs`, que comparte la consulta `["run", id]` y no añade peticiones); al terminar el run
+  el último refresco trae los datos finales y se apaga solo. TanStack no refresca en pestañas en
+  segundo plano. La subbarra muestra "Live" con un punto que late (solo con movimiento permitido) y
+  la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
+  lector no suba.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
@@ -245,6 +284,9 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
    veredicto, métricas, curvas y mapas de calor por capa.
 2. **Inside the model completo** (hecha): la figura de la arquitectura coloreada, atención por cabeza,
    histogramas de pesos y gradientes, alertas.
+2b. **Run: Training y Log + refresco en directo** (fase 3a, hecha): curvas completas, ritmo y
+   sistema con tabla y CSV por gráfica, ajustes completos y log filtrable, y todas las pestañas del
+   run se refrescan cada 5 s mientras está en marcha. Sigue la pestaña *Errors* (fase 3b).
 3. **Compare**: veredicto de comparación, tabla de valores finales y *bootstrap* emparejado.
 4. **Launch**: formulario, estimación y comprobaciones, con lanzamiento sobre `src/jobs/` y el
    seguimiento en directo por SSE (la API deja de ser solo de lectura aquí).

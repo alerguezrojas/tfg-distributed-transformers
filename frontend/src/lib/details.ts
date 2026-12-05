@@ -105,3 +105,9 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   add("Seed", setting(detail, "Seed", "training.seed", "seed"));
   return rows;
 }
+
+/** The settings whose name or value contains ``term`` (case-insensitive); all of them without one. */
+export function filterSettings<T extends { name: string; value: string }>(settings: T[], term: string): T[] {
+  const needle = term.trim().toLowerCase();
+  return needle ? settings.filter((s) => `${s.name} ${s.value}`.toLowerCase().includes(needle)) : settings;
+}

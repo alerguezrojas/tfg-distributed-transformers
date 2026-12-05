@@ -206,7 +206,8 @@ export function Select({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
 
 interface SegmentedProps<T extends string> {
   label: string;
-  options: readonly { value: T; label: string }[];
+  /** ``muted`` dims an option that leads to an empty view (it can still be chosen). */
+  options: readonly { value: T; label: string; muted?: boolean }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
@@ -227,7 +228,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={cn(SEGMENT, o.value === value ? SEGMENT_ON : SEGMENT_OFF)}
+          className={cn(SEGMENT, o.value === value ? SEGMENT_ON : SEGMENT_OFF, o.muted && "opacity-60")}
         >
           {o.label}
         </button>

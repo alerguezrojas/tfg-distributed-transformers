@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useMemo, useState } from "react";
 import { api } from "../../lib/api";
 import { heatHeight, heatmapOption, heatScale, themeFor } from "../../lib/charts";
@@ -11,7 +12,8 @@ import { Panel, Segmented } from "../ui/primitives";
 /** Layer x time: each column is one monitor capture (about 700 in a long run), not an epoch. */
 export function LayerTimeView({ runId }: { runId: string }) {
   const { dark } = useTheme();
-  const { data, error, isPending } = useQuery({ queryKey: ["layers", runId], queryFn: () => api.layers(runId) });
+  const live = useLiveMs(runId);
+  const { data, error, isPending } = useQuery({ queryKey: ["layers", runId], queryFn: () => api.layers(runId), refetchInterval: live });
   const [selected, setSelected] = useState<string | null>(null);
 
   const metrics = data?.metrics ?? [];

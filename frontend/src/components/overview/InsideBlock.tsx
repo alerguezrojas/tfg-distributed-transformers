@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
 import {
@@ -16,9 +17,11 @@ import {
  * one's activation RMS travelled, next to the block x epoch heatmap of the same map. It renders
  * nothing while loading, on error, or when the model has no ``act_rms`` map (no blocks). */
 export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: boolean }) {
+  const live = useLiveMs(runId);
   const q = useQuery({
     queryKey: ["layer-study", runId],
     queryFn: () => api.layerStudy(runId),
+    refetchInterval: live,
     enabled: hasLayers,
   });
   const study = blockStudy(q.data?.maps.find((m) => m.key === BLOCK_MAP_KEY));
