@@ -6,6 +6,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Pestaña Errors de la página Run de la web v2** (fase 3b de [`docs/web_v2.md`](docs/web_v2.md)),
+  "Where and how does it go wrong?": ocho vistas en un segmentado (Confusion, Per class, ROC and PR,
+  Calibration, Operating point, Subgroups, Misclassified, Samples; las que no tienen datos van al
+  final, atenuadas, con la frase que dice qué las produce), selector de época y de fuente
+  validación/test, todo en la URL. Cada vista dice con qué época, fuente, datos y umbral se calculó,
+  se adapta a la tarea (ordinal, multiclase, binaria, multilabel) y trae tabla y CSV por gráfica. API
+  nueva `src/api/errors.py` bajo `/api/runs/{id}/errors` (miniaturas de cualquier muestra del
+  monitor sin tomar rutas de la URL). Cifras comprobadas contra los datos crudos y los CSV de
+  Streamlit en PANDA, MedMNIST (con test) y BigEarthNet.
 - **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
   cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
   columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un
