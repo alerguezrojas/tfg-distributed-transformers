@@ -1,55 +1,78 @@
 import { useMemo, useState } from "react";
 import type { RunDetail } from "../../lib/api";
-import { curveRows, lossOption, lossShadeFrom, metricOption, themeFor } from "../../lib/charts";
+import { curveRows, lossOption, lossShadeFrom, metricOption, seriesOption, seriesRows, themeFor } from "../../lib/charts";
+import { extraAuc } from "../../lib/overview";
 import { useTheme } from "../../lib/theme";
 import { fmtMetric } from "../../lib/utils";
 import { ValueTable } from "../ValueTable";
 import { EChart } from "../EChart";
 import { Panel, Tabs } from "../ui/primitives";
 
-type Kind = "metric" | "loss";
+type Kind = "metric" | "auc" | "loss";
 
-/** "How it learned": the validation metric and the loss per epoch in one window with pill tabs.
- * The loss tab shades the epochs where the validation loss rises, only when the verdict says so. */
+/** The best value of a series and the epoch it was reached at. */
+function highest(values: (number | null)[], epochs: number[]): { value: number; epoch: number } | null {
+  let top: { value: number; epoch: number } | null = null;
+  values.forEach((v, i) => {
+    if (v != null && epochs[i] != null && (top == null || v > top.value)) top = { value: v, epoch: epochs[i] };
+  });
+  return top;
+}
+
+/** "How it learned": the validation metric, the AUC (when it is not the main metric) and the
+ * loss per epoch in one window with pill tabs. The loss tab shades the epochs where the
+ * validation loss rises, only when the verdict says so. */
 export function LearningWindow({ detail }: { detail: RunDetail }) {
   const [kind, setKind] = useState<Kind>("metric");
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const shade = useMemo(() => lossShadeFrom(detail), [detail]);
-  const option = useMemo(
-    () => (kind === "metric" ? metricOption(detail, theme) : lossOption(detail, theme, shade)),
-    [detail, theme, kind, shade],
-  );
+  const auc = useMemo(() => extraAuc(detail), [detail]);
+  const option = useMemo(() => {
+    if (kind === "auc" && auc) return seriesOption(detail, auc, theme);
+    return kind === "loss" ? lossOption(detail, theme, shade) : metricOption(detail, theme);
+  }, [detail, theme, kind, shade, auc]);
   const { best_epoch: bestEpoch, best_metric: bestMetric } = detail.verdict;
-  const tabs = [
-    ["metric", detail.metric_long_name] as const,
-    ["loss", "Loss"] as const,
-  ];
-  const note =
-    kind === "metric"
-      ? bestEpoch != null && bestMetric != null
-        ? `Best ${fmtMetric(bestMetric)} at epoch ${bestEpoch}`
-        : ""
-      : shade != null
-        ? "Shaded: validation loss rising"
-        : "";
+  const tabs: (readonly [Kind, string])[] = [["metric", detail.metric_long_name]];
+  if (auc) tabs.push(["auc", auc.label]);
+  tabs.push(["loss", "Loss"]);
+  // A tab the run does not have (the data changed under an open page) falls back to the first.
+  const shown: Kind = tabs.some(([k]) => k === kind) ? kind : "metric";
+
+  let note = "";
+  if (shown === "metric") {
+    note = bestEpoch != null && bestMetric != null ? `Best ${fmtMetric(bestMetric)} at epoch ${bestEpoch}` : "";
+  } else if (shown === "auc" && auc) {
+    const at = detail.curves.findIndex((c) => c.epoch === bestEpoch);
+    const value = at >= 0 ? auc.values[at] : null;
+    const top = highest(auc.values, detail.curves.map((c) => c.epoch));
+    if (value != null) {
+      note = `${fmtMetric(value)} at epoch ${bestEpoch}`;
+      if (top && top.value - value >= 0.0005) note += `, highest ${fmtMetric(top.value)} at epoch ${top.epoch}`;
+    }
+  } else if (shade != null) {
+    note = "Shaded: validation loss rising";
+  }
   const label =
-    kind === "metric"
+    shown === "metric"
       ? `Validation ${detail.metric_name} by epoch`
-      : "Training and validation loss by epoch";
+      : shown === "auc" && auc
+        ? `Validation ${auc.label} by epoch`
+        : "Training and validation loss by epoch";
+  const table = shown === "auc" && auc ? seriesRows(detail, auc) : curveRows(detail, shown === "loss" ? "loss" : "metric");
 
   return (
     <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-soft p-2.5">
-        <Tabs label="Curve" tabs={tabs} value={kind} onChange={setKind} panelId="learning-panel" />
+        <Tabs label="Curve" tabs={tabs} value={shown} onChange={setKind} panelId="learning-panel" />
         {note && <p className="m-0 ml-auto pr-2.5 text-ui text-ink-2">{note}</p>}
       </div>
-      <div role="tabpanel" id="learning-panel" aria-labelledby={`tab-${kind}`} className="px-3 pt-4 pb-2 sm:px-6">
+      <div role="tabpanel" id="learning-panel" aria-labelledby={`tab-${shown}`} className="px-3 pt-4 pb-2 sm:px-6">
         <EChart option={option} height={320} label={label} />
         <details className="pt-1 pb-3 text-ui text-ink-2">
           <summary className="w-fit cursor-pointer py-1 hover:text-ink">Show the values as a table</summary>
           <div className="pt-2">
-            <ValueTable data={curveRows(detail, kind)} caption={label} />
+            <ValueTable data={table} caption={label} />
           </div>
         </details>
       </div>

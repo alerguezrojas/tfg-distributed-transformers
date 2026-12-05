@@ -186,11 +186,9 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** completar el diseño H en `frontend/` con la API del PR #345: (1) visor de casos con
-Grad-CAM y sección grado a grado (ejemplo por clase con su recall + matriz de confusión); (2) delta
-desde la época 1 en `KpiStrip` (con `val_metrics` y `within_one`); (3) nombres legibles en la
-cabecera ("ViT-B/16 on PANDA" en vez del id de timm); (4) detalles del run como resumen + desplegable
-con todos los ajustes; (5) auditoría de datos del revisor sobre la web nueva y enseñársela al autor
+**Siguiente:** el diseño H de la Overview está completo en `frontend/` (visor de casos, grado a
+grado, deltas desde la época 1, nombres legibles, detalles; PR `feat/web-h-casos`). Falta: (5)
+auditoría de datos del revisor sobre la web nueva y enseñársela al autor
 (`paravit web`, puerto 8600). Después: web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos

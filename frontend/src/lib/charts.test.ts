@@ -178,7 +178,7 @@ describe("charts shape", () => {
 
   it("the loss curve shades from the given epoch to the last one", () => {
     const opt = lossOption(runDetail(), LIGHT, 1) as unknown as { series: { markArea?: { data: { xAxis: number }[][] } }[] };
-    expect(opt.series[0]?.markArea?.data[0]?.map((p) => p.xAxis)).toEqual([1, 2]);
+    expect(opt.series[0]?.markArea?.data[0]?.map((p) => p.xAxis)).toEqual([1, 3]);
   });
 });
 

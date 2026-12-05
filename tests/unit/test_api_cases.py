@@ -90,8 +90,10 @@ def test_val_metrics_aligned_main_first(make_client):
     assert len(series["val_f1"]["values"]) == len(data["curves"])
 
 
-def test_val_metrics_empty_without_csv(make_client):
-    assert make_client(csv=False).get(f"/api/runs/{STAMP}").json()["val_metrics"] == []
+def test_val_metrics_come_from_the_events_without_csv(make_client):
+    # no epoch CSV: the series are built from the epoch_end events, under the CSV names
+    no_csv = make_client(csv=False).get(f"/api/runs/{STAMP}").json()["val_metrics"]
+    assert no_csv and all(m["key"].startswith("val_") and m["key"] != "val_loss" for m in no_csv)
 
 
 def test_class_report_values(make_client):
