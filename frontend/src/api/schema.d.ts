@@ -214,6 +214,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Errors tab: sources, epochs and the views with data
+         * @description What the tab can show: the sources (validation monitor, test predictions), the inspected
+         *     epochs (default: the best), the task and classes and which of the eight views have data.
+         */
+        get: operations["get_errors_api_runs__run_id__errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reliability diagram, ECE and calibration slope */
+        get: operations["get_calibration_api_runs__run_id__errors_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/confusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confusion matrix of a source and epoch
+         * @description Counts of true class (rows) against predicted class (columns). Multi-label tasks give the
+         *     co-activation matrix (cell i, j: samples labelled i and predicted j) and the pairs ranked by
+         *     lift. ``data=subset`` (default) is the monitored set whose samples a cell can list.
+         */
+        get: operations["get_confusion_api_runs__run_id__errors_confusion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ROC and precision-recall curves, threshold sweep and intervals
+         * @description ROC and PR per class and micro, macro AUC and AP, the metrics against the threshold, the
+         *     per-class table at ``threshold`` and, with ``n_boot`` (200, 1000 or 2000), percentile
+         *     bootstrap intervals of the macro metrics (and of each class with ``per_class_ci``).
+         */
+        get: operations["get_curves_api_runs__run_id__errors_curves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/operating-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sensitivity, specificity and predictive values at a chosen threshold
+         * @description One class against the rest (the probability of that class is thresholded, not the argmax in
+         *     multiclass): a fixed or recorded threshold, the one that reaches a target sensitivity, or
+         *     Youden's J, with bootstrap intervals, an optional prevalence for the predictive values and,
+         *     for ordered classes, the cut-offs "grade >= k".
+         */
+        get: operations["get_operating_point_api_runs__run_id__errors_operating_point_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/per-class": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Precision, recall and F1 of each class
+         * @description Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch
+         *     recorded; the argmax in multiclass), with the samples of the class (support) and, for
+         *     validation, the trend over the inspected epochs (each at its own recorded threshold unless
+         *     ``threshold`` is given).
+         */
+        get: operations["get_per_class_api_runs__run_id__errors_per_class_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monitored samples with their prediction (filters, cells, worst errors)
+         * @description A page of the validation samples the monitor follows, with filters: the confusion cell
+         *     (``true`` and ``pred``), one class's TP, FP or FN (``cls`` and ``kind``), right or wrong, flips
+         *     against the previous epoch, and a sort (highest loss first gives the worst errors).
+         */
+        get: operations["get_samples_api_runs__run_id__errors_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples/{pos}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One monitored sample: its prediction and probability by epoch */
+        get: operations["get_sample_api_runs__run_id__errors_samples__pos__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples/{pos}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of a monitored sample
+         * @description JPEG of the sample's monitor thumbnail enlarged to ``size`` px, or with its Grad-CAM map
+         *     (only the samples of the Grad-CAM panel have one).
+         */
+        get: operations["get_sample_image_api_runs__run_id__errors_samples__pos__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/subgroups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics by group (centre, sex, age band...) */
+        get: operations["get_subgroups_api_runs__run_id__errors_subgroups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -472,6 +677,116 @@ export interface components {
              */
             z: (number | null)[][];
         };
+        /** CalBin */
+        CalBin: {
+            /** Accuracy */
+            accuracy: number | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Count */
+            count: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+        };
+        /** CalClass */
+        CalClass: {
+            /** Ace */
+            ace: number | null;
+            /** Brier */
+            brier: number | null;
+            /** Ece */
+            ece: number | null;
+            /** Intercept */
+            intercept: number | null;
+            /** Mce */
+            mce: number | null;
+            /** Name */
+            name: string;
+            /** Positives */
+            positives: number;
+            /** Slope */
+            slope: number | null;
+        };
+        /** CalibrationResult */
+        CalibrationResult: {
+            /** Adaptive Ece */
+            adaptive_ece: number | null;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Basis
+             * @default
+             */
+            basis: string;
+            /** Bins */
+            bins: components["schemas"]["CalBin"][];
+            /** Brier */
+            brier: number | null;
+            /** Classes */
+            classes: components["schemas"]["CalClass"][];
+            /** Classwise Ece */
+            classwise_ece: number | null;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Ece */
+            ece: number | null;
+            /** Epoch */
+            epoch: number | null;
+            evolution: components["schemas"]["Evolution"] | null;
+            /** Intercept */
+            intercept: number | null;
+            /**
+             * Level
+             * @default none
+             */
+            level: string;
+            /** Mce */
+            mce: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Bins
+             * @default 15
+             */
+            n_bins: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reading
+             * @default
+             */
+            reading: string;
+            /** Reason */
+            reason: string | null;
+            /** Slope */
+            slope: number | null;
+            /** Slope Se */
+            slope_se: number | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /**
+             * Task
+             * @default multilabel
+             */
+            task: string;
+        };
         /** Case */
         Case: {
             /**
@@ -554,6 +869,58 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** ClassCounts */
+        ClassCounts: {
+            /** Fn */
+            fn: number;
+            /** Fp */
+            fp: number;
+            /** Name */
+            name: string;
+            /** Tn */
+            tn: number;
+            /** Tp */
+            tp: number;
+        };
+        /** ClassCurves */
+        ClassCurves: {
+            /** Name */
+            name: string;
+            pr: components["schemas"]["Curve"];
+            roc: components["schemas"]["Curve"];
+        };
+        /** ClassMetrics */
+        ClassMetrics: {
+            /** Ap */
+            ap: number | null;
+            /** Auc */
+            auc: number | null;
+            /** Ci */
+            ci: {
+                [key: string]: components["schemas"]["Interval"];
+            } | null;
+            /** F1 */
+            f1: number | null;
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: number | null;
+            /** Sensitivity */
+            sensitivity: number | null;
+            /** Specificity */
+            specificity: number | null;
+            /** Support */
+            support: number;
+        };
+        /** ClassProb */
+        ClassProb: {
+            /** Index */
+            index: number;
+            /** Name */
+            name: string;
+            /** Prob */
+            prob: number;
+        };
         /**
          * ClassReport
          * @description Confusion matrix and per-class recall of the full validation set at one epoch.
@@ -618,6 +985,30 @@ export interface components {
              * @description Share within one class of the truth; only for ordinal tasks.
              */
             within_one?: number | null;
+        };
+        /** ClassRow */
+        ClassRow: {
+            /** F1 */
+            f1: number | null;
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: number | null;
+            /** Recall */
+            recall: number | null;
+            /** Support */
+            support: number;
+        };
+        /** ClassTrend */
+        ClassTrend: {
+            /** F1 */
+            f1: (number | null)[];
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: (number | null)[];
+            /** Recall */
+            recall: (number | null)[];
         };
         /** CompareColumn */
         CompareColumn: {
@@ -876,6 +1267,149 @@ export interface components {
             /** Test Metric Name */
             test_metric_name: string;
         };
+        /** ConfusionResult */
+        ConfusionResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Clickable
+             * @default false
+             */
+            clickable: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * Kind
+             * @default single
+             */
+            kind: string;
+            /** Matrix */
+            matrix: number[][];
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Per Class */
+            per_class: components["schemas"]["ClassCounts"][];
+            /** Reading */
+            reading: string | null;
+            /** Reading Detail */
+            reading_detail: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Top Confusions */
+            top_confusions: components["schemas"]["TopConfusion"][];
+        };
+        /** Curve */
+        Curve: {
+            /** Score */
+            score: number | null;
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+        };
+        /** CurvesResult */
+        CurvesResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: components["schemas"]["ClassCurves"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            evolution: components["schemas"]["Evolution"] | null;
+            intervals: components["schemas"]["Intervals"] | null;
+            /** Macro Ap */
+            macro_ap: number | null;
+            /** Macro Auc */
+            macro_auc: number | null;
+            micro: components["schemas"]["ClassCurves"] | null;
+            /** Micro Ap */
+            micro_ap: number | null;
+            /** Micro Auc */
+            micro_auc: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            sweep: components["schemas"]["Sweep"] | null;
+            /** Table */
+            table: components["schemas"]["ClassMetrics"][];
+            /**
+             * Task
+             * @default multilabel
+             */
+            task: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+        };
+        /** Cutoff */
+        Cutoff: {
+            /** Auc */
+            auc: number | null;
+            /** Label */
+            label: string;
+            /** N Neg */
+            n_neg: number;
+            /** N Pos */
+            n_pos: number;
+            /** Npv */
+            npv: number | null;
+            /** Ppv */
+            ppv: number | null;
+            /** Sensitivity */
+            sensitivity: number | null;
+            /** Specificity */
+            specificity: number | null;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -948,6 +1482,93 @@ export interface components {
              */
             values: (number | null)[][];
         };
+        /** ErrorSource */
+        ErrorSource: {
+            /** Available */
+            available: boolean;
+            /** Detail */
+            detail: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ErrorView
+         * @description One view of the tab: ``needs`` is the sentence shown when it has no data.
+         */
+        ErrorView: {
+            /** Available */
+            available: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Needs */
+            needs: string;
+        };
+        /**
+         * ErrorsOverview
+         * @description What the Errors tab can show for a run: sources, inspected epochs and the views.
+         */
+        ErrorsOverview: {
+            /** Available */
+            available: boolean;
+            /** Best Epoch */
+            best_epoch: number | null;
+            /** Classes */
+            classes: string[];
+            /** Epoch */
+            epoch: number | null;
+            /** Epochs */
+            epochs: number[];
+            /** Groups */
+            groups: string[];
+            /**
+             * Has Thumbs
+             * @default false
+             */
+            has_thumbs: boolean;
+            /** N Full */
+            n_full: number | null;
+            /** N Monitored */
+            n_monitored: number | null;
+            /** N Test */
+            n_test: number | null;
+            /**
+             * Ordinal
+             * @default false
+             */
+            ordinal: boolean;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Sources */
+            sources: components["schemas"]["ErrorSource"][];
+            /** Task */
+            task: string | null;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+            /** Views */
+            views: components["schemas"]["ErrorView"][];
+        };
+        /** Evolution */
+        Evolution: {
+            /** Epochs */
+            epochs: number[];
+            /** Series */
+            series: {
+                [key: string]: (number | null)[];
+            };
+        };
         /** Finding */
         Finding: {
             /**
@@ -966,6 +1587,38 @@ export interface components {
             exact: number;
             /** Within One */
             within_one?: number | null;
+        };
+        /** GroupGap */
+        GroupGap: {
+            /** Gap */
+            gap: number | null;
+            /** High */
+            high: number | null;
+            /** High Group */
+            high_group: string | null;
+            /** Low */
+            low: number | null;
+            /** Low Group */
+            low_group: string | null;
+            /** Metric */
+            metric: string;
+        };
+        /** GroupRow */
+        GroupRow: {
+            /** Ci */
+            ci: {
+                [key: string]: (number | null)[];
+            } | null;
+            /** Group */
+            group: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: number | null;
+            };
+            /** N */
+            n: number;
+            /** Small */
+            small: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1001,6 +1654,31 @@ export interface components {
             ridge_epochs: number[];
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
+        };
+        /**
+         * Interval
+         * @description A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).
+         */
+        Interval: {
+            /** Estimate */
+            estimate: number | null;
+            /** Hi */
+            hi: number | null;
+            /** Lo */
+            lo: number | null;
+        };
+        /** Intervals */
+        Intervals: {
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["Interval"];
+            };
+            /** N Boot */
+            n_boot: number;
+            /** Note */
+            note: string;
+            /** Seed */
+            seed: number;
         };
         /**
          * LayerHeatmap
@@ -1145,6 +1823,89 @@ export interface components {
              */
             values: (number | null)[];
         };
+        /** OperatingResult */
+        OperatingResult: {
+            /** Auc */
+            auc: number | null;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Cls
+             * @default 0
+             */
+            cls: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Criteria */
+            criteria: string[];
+            /**
+             * Criterion
+             * @default fixed
+             */
+            criterion: string;
+            /** Cutoffs */
+            cutoffs: components["schemas"]["Cutoff"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Interval Note */
+            interval_note: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["Interval"];
+            };
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Boot
+             * @default 0
+             */
+            n_boot: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Point */
+            point: number[];
+            /** Prevalence Observed */
+            prevalence_observed: number | null;
+            /** Prevalence Used */
+            prevalence_used: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Roc X */
+            roc_x: number[];
+            /** Roc Y */
+            roc_y: number[];
+            /** Sens Target */
+            sens_target: number | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+        };
         /**
          * PaceBatches
          * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
@@ -1201,6 +1962,46 @@ export interface components {
             median_step_ms?: number | null;
             /** P95 Step Ms */
             p95_step_ms?: number | null;
+        };
+        /** PerClassResult */
+        PerClassResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: components["schemas"]["ClassRow"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Trend */
+            trend: components["schemas"]["ClassTrend"][];
+            /** Trend Epochs */
+            trend_epochs: number[];
         };
         /** Reading */
         Reading: {
@@ -1432,12 +2233,141 @@ export interface components {
              */
             verdict: string;
         };
+        /** SampleDetail */
+        SampleDetail: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Cam Class */
+            cam_class: string | null;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Epochs */
+            epochs: number[];
+            /**
+             * Has Cam
+             * @default false
+             */
+            has_cam: boolean;
+            /** Lines */
+            lines: components["schemas"]["TrajectoryLine"][];
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Reason */
+            reason: string | null;
+            row: components["schemas"]["SampleRow"] | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+        };
+        /** SamplePage */
+        SamplePage: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * Has Thumbs
+             * @default false
+             */
+            has_thumbs: boolean;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Right
+             * @default 0
+             */
+            n_right: number;
+            /**
+             * N Samples
+             * @default 0
+             */
+            n_samples: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Previous Epoch */
+            previous_epoch: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Rows */
+            rows: components["schemas"]["SampleRow"][];
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** SamplePoint */
         SamplePoint: {
             /** Batch */
             batch: number;
             /** Epoch */
             epoch: number;
+        };
+        /** SampleRow */
+        SampleRow: {
+            /** Confidence */
+            confidence: number;
+            /** Correct */
+            correct: boolean;
+            /**
+             * Flip
+             * @default
+             */
+            flip: string;
+            /** Loss */
+            loss: number | null;
+            /** Pos */
+            pos: number;
+            /** Pred */
+            pred: string;
+            /** Top */
+            top: components["schemas"]["ClassProb"][];
+            /** True */
+            true: string;
         };
         /** ScalingPoint */
         ScalingPoint: {
@@ -1542,6 +2472,78 @@ export interface components {
             rows: components["schemas"]["SpeedupRow"][];
             scaling?: components["schemas"]["ScalingView"] | null;
         };
+        /** SubgroupResult */
+        SubgroupResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Gaps */
+            gaps: components["schemas"]["GroupGap"][];
+            /** Groups */
+            groups: components["schemas"]["GroupRow"][];
+            /** Interval Note */
+            interval_note: string | null;
+            /**
+             * Min Size
+             * @default 20
+             */
+            min_size: number;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Boot
+             * @default 0
+             */
+            n_boot: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            overall: components["schemas"]["GroupRow"] | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Variable */
+            variable: string | null;
+            /** Variables */
+            variables: string[];
+        };
+        /** Sweep */
+        Sweep: {
+            /** Best F1 */
+            best_f1: number;
+            /** Best Threshold */
+            best_threshold: number;
+            /** F1 */
+            f1: (number | null)[];
+            /** Precision */
+            precision: (number | null)[];
+            /** Sensitivity */
+            sensitivity: (number | null)[];
+            /** Specificity */
+            specificity: (number | null)[];
+            /** Thresholds */
+            thresholds: number[];
+        };
         /**
          * SystemGpu
          * @description Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample).
@@ -1602,6 +2604,17 @@ export interface components {
             ram_used_pct: (number | null)[];
             /** T S */
             t_s: number[];
+        };
+        /** TopConfusion */
+        TopConfusion: {
+            /** Lift */
+            lift: number;
+            /** Pred */
+            pred: string;
+            /** True */
+            true: string;
+            /** Value */
+            value: number;
         };
         /**
          * TrainingCurves
@@ -1696,6 +2709,17 @@ export interface components {
             /** Run Id */
             run_id: string;
             system: components["schemas"]["TrainingSystem"];
+        };
+        /** TrajectoryLine */
+        TrajectoryLine: {
+            /** Index */
+            index: number;
+            /** Is True */
+            is_true: boolean;
+            /** Name */
+            name: string;
+            /** Probs */
+            probs: (number | null)[];
         };
         /** ValidationError */
         ValidationError: {
@@ -2043,6 +3067,390 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_errors_api_runs__run_id__errors_get: {
+        parameters: {
+            query?: {
+                source?: ("val" | "test") | null;
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_api_runs__run_id__errors_calibration_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                bins?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_confusion_api_runs__run_id__errors_confusion_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_curves_api_runs__run_id__errors_curves_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+                n_boot?: number;
+                per_class_ci?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurvesResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_operating_point_api_runs__run_id__errors_operating_point_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                cls?: number;
+                criterion?: "fixed" | "validation" | "sensitivity" | "youden";
+                threshold?: number | null;
+                target?: number;
+                prevalence?: number | null;
+                n_boot?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_per_class_api_runs__run_id__errors_per_class_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerClassResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_samples_api_runs__run_id__errors_samples_get: {
+        parameters: {
+            query?: {
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                threshold?: number | null;
+                true?: number | null;
+                pred?: number | null;
+                cls?: number | null;
+                kind?: ("tp" | "fp" | "fn") | null;
+                outcome?: "all" | "correct" | "wrong";
+                flip?: "all" | "changed" | "to_wrong" | "to_right";
+                sort?: "position" | "loss_desc" | "loss_asc" | "confidence_desc" | "confidence_asc";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamplePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_api_runs__run_id__errors_samples__pos__get: {
+        parameters: {
+            query?: {
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_image_api_runs__run_id__errors_samples__pos__image_get: {
+        parameters: {
+            query?: {
+                layer?: "tissue" | "cam";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subgroups_api_runs__run_id__errors_subgroups_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                variable?: string | null;
+                bins?: number;
+                threshold?: number | null;
+                min_size?: number;
+                n_boot?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubgroupResult"];
                 };
             };
             /** @description Validation Error */

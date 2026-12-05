@@ -162,6 +162,31 @@ resumen y la energía usan todas las muestras. La energía es la integral trapez
 muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
 mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
 
+### Endpoints de la pestaña Errors
+
+Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
+e `inspector_*`, sin Streamlit ni torch). Todas las rutas cuelgan de `/api/runs/{run_id}/errors` y
+aceptan `source=val|test` y `epoch` (solo para `val`; el id nunca construye rutas: la época se busca
+entre los ficheros existentes y el fichero de test sale del registro, dentro de `logs/`). Una vista sin
+datos responde 200 con `available: false` y la frase en `reason`; un parámetro inválido, 400.
+
+| Ruta | Respuesta |
+|---|---|
+| `` (raíz) | Resumen: fuentes, épocas inspeccionadas, mejor época, `n` del subconjunto, del conjunto completo y del test, umbral grabado y las ocho vistas con su `needs` |
+| `/confusion?data=full\|subset&threshold=` | Matriz (multiclase y ordinal), 2x2 (binario) o coactivación con los pares de mayor *lift* (multilabel); recuentos TP/FP/FN/TN por clase |
+| `/per-class` | Precisión, recall y F1 por clase y su tendencia por época |
+| `/curves?n_boot=&per_class_ci=` | ROC y PR por clase y agregadas, barrido del umbral, intervalos bootstrap y evolución |
+| `/calibration?bins=` | ECE, MCE, Brier, pendiente, intercepto, ECE adaptativo, por clase y evolución |
+| `/operating-point?cls=&criterion=` | Punto de operación de una clase (umbral fijo, grabado, sensibilidad objetivo o Youden), prevalencia propia y cortes ordinales |
+| `/subgroups?variable=&bins=&min_size=` | Métricas por grupo (`groups.npz`), huecos entre grupos e intervalos |
+| `/samples`, `/samples/{pos}` | Página filtrable (clase real y predicha, TP/FP/FN, acierto, cambio entre épocas, orden) y detalle con la trayectoria de probabilidades |
+| `/samples/{pos}/image?layer=tissue\|cam&size=` | JPEG de la miniatura o del Grad-CAM de la muestra `pos` (se valida contra el tamaño del monitor; 32-512 px) |
+
+El umbral es común a las vistas (`?thr=`), por omisión el grabado redondeado a dos decimales y
+acotado a 0,05-0,95; multiclase no tiene umbral (argmax). Cada respuesta dice la época, la fuente y
+los datos (`data`) con que se calculó. Ojo: *Per class* de Streamlit lee el CSV `perclass_metrics`,
+escrito con umbral 0,5; aquí se usa el grabado, y con `thr=0.50` coincide con el CSV.
+
 ### Endpoints de la fase 2 (*Inside the model*)
 
 | Ruta | Respuesta |
@@ -250,8 +275,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
   existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
-- **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (pendiente,
-  fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
+- **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
   va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
@@ -344,15 +368,15 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
 | Progress: Pace | Segundos por época, rendimiento por lote | Training | hecho (fase 3a) |
 | Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | hecho (fase 3a) |
-| Errors: Confusion | Matriz (cuentas o normalizada), grupos | Errors | parcial (Overview) |
-| Errors: Per class | Precisión, recall y F1 por clase | Errors | parcial (Overview) |
-| Errors: ROC and PR | Curvas, barrido del umbral, intervalos de confianza | Errors | pendiente |
-| Errors: Calibration | Diagrama de fiabilidad, ECE, pendiente, evolución | Errors | pendiente |
-| Errors: Clinical | Punto de operación (sensibilidad/especificidad) | Errors | pendiente |
-| Errors: Subgroups | Métricas por proveedor u otro grupo | Errors | pendiente |
-| Errors: Misclassified | Peores errores con miniatura, clic en la matriz | Errors | pendiente |
-| Errors: Samples | Explorar muestras y su predicción | Errors | pendiente |
-| Errors: fuente val/test | Monitor de validación o `eval --save-predictions` | Errors | pendiente |
+| Errors: Confusion | Matriz (cuentas o normalizada), grupos | Errors | hecho (3b) |
+| Errors: Per class | Precisión, recall y F1 por clase | Errors | hecho (3b) |
+| Errors: ROC and PR | Curvas, barrido del umbral, intervalos de confianza | Errors | hecho (3b) |
+| Errors: Calibration | Diagrama de fiabilidad, ECE, pendiente, evolución | Errors | hecho (3b) |
+| Errors: Clinical | Punto de operación (sensibilidad/especificidad) | Errors | hecho (3b) |
+| Errors: Subgroups | Métricas por proveedor u otro grupo | Errors | hecho (3b) |
+| Errors: Misclassified | Peores errores con miniatura, clic en la matriz | Errors | hecho (3b) |
+| Errors: Samples | Explorar muestras y su predicción | Errors | hecho (3b) |
+| Errors: fuente val/test | Monitor de validación o `eval --save-predictions` | Errors | hecho (3b) |
 | Inside: Architecture | Figura coloreada, lectura de una muestra | Inside | hecho |
 | Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
 | Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
@@ -383,8 +407,8 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el *Overview*.
 
 3. **Run completo**: pestañas Training y Log y refresco en directo de todas las pestañas (también
-   capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); luego Errors (con fuente val/test)
-   y lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
+   capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); Errors (con fuente val/test), hecho en la fase 3b;
+   queda lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
 4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
 5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
