@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { RunDetail } from "../../lib/api";
 import { detailRows } from "../../lib/details";
 import { Section } from "../ui/primitives";
@@ -16,9 +17,10 @@ const LIST = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] 
 /** "Run details": a readable summary in two columns (what was trained, on what, how, where and
  * for how long) and, folded below it, every setting the run recorded and the command. */
 export function RunDetailsSection({ detail }: { detail: RunDetail }) {
+  const t = useT();
   const rows = detailRows(detail);
   return (
-    <Section title="Run details">
+    <Section title={t("details.title")}>
       <div className="flex flex-col gap-4">
         {rows.length > 0 && (
           <dl className={LIST}>
@@ -29,7 +31,7 @@ export function RunDetailsSection({ detail }: { detail: RunDetail }) {
         )}
         <details className="group rounded-surface bg-surface">
           <summary className="flex min-h-[52px] cursor-pointer items-center px-6 py-3 text-ui font-medium text-ink hover:text-accent sm:px-7">
-            All settings
+            {t("details.all")}
           </summary>
           <div className="flex flex-col gap-4 px-2 pb-4 sm:px-3">
             {detail.command && (
@@ -38,7 +40,7 @@ export function RunDetailsSection({ detail }: { detail: RunDetail }) {
               </pre>
             )}
             <dl className={`${LIST} bg-transparent`}>
-              <Row name="Run" value={detail.run.id} />
+              <Row name={t("details.run")} value={detail.run.id} />
               {detail.settings.map((s) => (
                 <Row key={s.name} name={s.name} value={s.value} />
               ))}

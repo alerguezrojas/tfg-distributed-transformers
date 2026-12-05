@@ -386,6 +386,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | pendiente (nuevo) |
 | Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
 | Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
+| Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra superior, junto al tema | hecho en el cliente (parte 1); frases del servidor pendientes (parte 2) (nuevo) |
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
 | Progress: Pace | Segundos por época, rendimiento por lote | Training | hecho (fase 3a) |
 | Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | hecho (fase 3a) |

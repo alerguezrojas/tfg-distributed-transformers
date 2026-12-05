@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useMemo } from "react";
+import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { heatHeight, themeFor } from "../../lib/charts";
 import { attentionOption, attentionScale } from "../../lib/insideCharts";
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function AttentionPanel({ runId, sample, onSample }: Props) {
+  const t = useT();
   const { dark } = useTheme();
   const live = useLiveMs(runId);
   const q = useQuery({
@@ -27,7 +29,7 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
   });
   const data = q.data;
   const option = useMemo(() => (data?.available ? attentionOption(data, themeFor(dark)) : null), [data, dark]);
-  const status = queryStatus(q, "the attention entropy");
+  const status = queryStatus(q, t("attn.what"));
   if (status || !data) return status;
   if (!data.available || !option) return <Notice>{data.reason}</Notice>;
 
@@ -36,7 +38,7 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
       {data.samples.length > 1 && data.sample != null && (
         <div className="flex">
           <Slider
-            label="Sample"
+            label={t("inside.sample")}
             max={data.samples.length - 1}
             value={data.sample}
             text={sampleText(data.samples)}
@@ -45,8 +47,8 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
         </div>
       )}
       <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
-        <EChart option={option} height={heatHeight(data.blocks.length)} label="Attention entropy per block and head" />
-        <ScaleBar scale={attentionScale(themeFor(dark))} label="Attention entropy (0-1)" />
+        <EChart option={option} height={heatHeight(data.blocks.length)} label={t("attn.chart")} />
+        <ScaleBar scale={attentionScale(themeFor(dark))} label={t("attn.scale")} />
       </Panel>
       <HowToRead>{data.how_to_read}</HowToRead>
     </div>

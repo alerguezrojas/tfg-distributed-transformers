@@ -2,17 +2,19 @@
 // the configuration being asked about. Nothing here predicts anything: the API calculates (the
 // formula is performance_model.py's) and the browser only chooses, formats and matches.
 import type { PredictionView, PredictorOptions, PredictorParams, RunPredictionRow, RunRow } from "./api";
+import { t as tr } from "../i18n";
+import type { MessageKey } from "../i18n/en";
 import { runHeading } from "./names";
 import { fmtDate, fmtDuration, NO_VALUE } from "./utils";
 
 export type ViewKey = "formulas" | "quality" | "scaling" | "benchmark" | "runs";
 
-export const VIEWS: readonly { value: ViewKey; label: string }[] = [
-  { value: "formulas", label: "Formulas" },
-  { value: "quality", label: "Quality" },
-  { value: "scaling", label: "Scaling and cost" },
-  { value: "benchmark", label: "Benchmark" },
-  { value: "runs", label: "Against real runs" },
+export const VIEWS: readonly { value: ViewKey; label: MessageKey }[] = [
+  { value: "formulas", label: "pred.view.formulas" },
+  { value: "quality", label: "pred.view.quality" },
+  { value: "scaling", label: "pred.view.scaling" },
+  { value: "benchmark", label: "pred.view.benchmark" },
+  { value: "runs", label: "pred.view.runs" },
 ];
 
 export function chosenView(raw: string | null): ViewKey {
@@ -107,6 +109,17 @@ export function applyDataset(params: PredictorParams, id: string, options: Predi
 // -- Numbers -------------------------------------------------------------------------------------
 
 export const fmtGb = (gb: number): string => `${gb.toFixed(1)} GB`;
+
+const LIMIT: Record<string, MessageKey> = { compute: "pred.limit.compute", io: "pred.limit.io", sync: "pred.limit.sync" };
+
+/** What limits an epoch (compute, io, sync) in the language of the page; another word passes through. */
+export function limitName(word: string): string {
+  const key = LIMIT[word];
+  return key ? tr(key) : word;
+}
+
+/** 'compute-bound' ('limitado por cómputo'). */
+export const boundText = (word: string): string => tr("pred.bound", { limit: limitName(word) });
 
 /** '63 Wh' below a kilowatt-hour, '1.25 kWh' above. */
 export function fmtWh(wh: number): string {
@@ -210,9 +223,9 @@ export function runLabel(r: RunRow): string {
   return `${runHeading(r.model, r.dataset)}, ${how ? `${how}, ` : ""}${fmtDate(r.started_at)}`;
 }
 
-export const KIND_SHORT: Record<string, string> = {
-  "calibration (in-sample)": "Calibration",
-  "validation (out-of-sample)": "Validation",
+export const KIND_SHORT: Record<string, MessageKey> = {
+  "calibration (in-sample)": "pred.kind.calibration",
+  "validation (out-of-sample)": "pred.kind.validation",
 };
 
 // -- Sentences ---------------------------------------------------------------------------------
@@ -222,9 +235,21 @@ export function leadSentence(v: PredictionView, modelLabel: string): string {
   const { params: p, answer: a } = v;
   const where = p.n_gpus > 1 ? `${p.n_gpus} x ${p.gpu}` : p.gpu;
   const how = p.strategy === "single" ? "" : `, ${p.strategy.replace("_", " ")}`;
-  const gpuMemory = a.gpu_vram_gb != null ? ` and the GPU has ${a.gpu_vram_gb.toFixed(0)} GB` : "";
-  const fit = a.fits ? "" : `It does not fit in memory: it needs ${fmtGb(a.vram_gb)} per GPU${gpuMemory}. `;
-  return `${fit}${modelLabel} on ${where}${how}: an epoch takes ${fmtSpan(a.epoch_s)}, ${a.epochs} epochs ${fmtSpan(a.total_s)}, with ${fmtGb(a.vram_gb)} per GPU and ${fmtWh(a.energy_total_wh)}.`;
+  const noFit =
+    a.gpu_vram_gb != null
+      ? tr("pred.lead.noFitGpu", { vram: fmtGb(a.vram_gb), gb: a.gpu_vram_gb.toFixed(0) })
+      : tr("pred.lead.noFit", { vram: fmtGb(a.vram_gb) });
+  const line = tr("pred.lead.line", {
+    model: modelLabel,
+    where,
+    how,
+    epoch: fmtSpan(a.epoch_s),
+    epochs: a.epochs,
+    total: fmtSpan(a.total_s),
+    vram: fmtGb(a.vram_gb),
+    energy: fmtWh(a.energy_total_wh),
+  });
+  return a.fits ? line : `${noFit} ${line}`;
 }
 
 /** How far to trust the answer on this GPU, from the real runs checked so far. */
@@ -232,6 +257,6 @@ export function trustLine(t: PredictionView["trust"]): string {
   const base =
     t.median_abs_pct == null
       ? t.sentence
-      : `On ${t.gpu} the predicted epoch time has been off by a median of ${fmtPct(t.median_abs_pct)} over ${t.n_runs} real ${t.n_runs === 1 ? "run" : "runs"}.`;
-  return t.median_abs_pct != null && t.running ? `${base} Still checking the other runs (${t.done} of ${t.total}).` : base;
+      : tr(t.n_runs === 1 ? "pred.trust.one" : "pred.trust.many", { gpu: t.gpu, pct: fmtPct(t.median_abs_pct), n: t.n_runs });
+  return t.median_abs_pct != null && t.running ? tr("pred.trust.still", { base, done: t.done, total: t.total }) : base;
 }

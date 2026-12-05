@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { useT } from "../../i18n";
 import { themeFor } from "../../lib/charts";
 import { confidenceHistogram, evolutionOption, reliabilityOption } from "../../lib/errorCharts";
 import { calibrationClassTable, calibrationTable, evolutionTable, f2, f4, withSign2 } from "../../lib/errors";
 import { errorsApi, type CalibrationResult, type DataChoice } from "../../lib/errorsApi";
+import { fmtInt } from "../../lib/format";
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
@@ -17,6 +19,7 @@ const LEVEL: Record<string, Tone> = { over: "warn", under: "warn", ok: "ok", non
 /** Calibration: does a confidence of 0.9 mean it is right nine times in ten? */
 export function CalibrationView() {
   const { id, scope } = useErrors();
+  const t = useT();
   const data: DataChoice = scope.data ?? "full";
   const [bins, setBins] = useState(15);
   const sc = { ...scope, data };
@@ -25,9 +28,9 @@ export function CalibrationView() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <DataSwitch value={data} />
-        <NumberSlider label="Confidence bins" min={5} max={30} step={1} value={bins} onCommit={setBins} format={(v) => String(v)} />
+        <NumberSlider label={t("err.cal.bins")} min={5} max={30} step={1} value={bins} onCommit={setBins} format={(v) => String(v)} />
       </div>
-      <Result q={q} what="the calibration">
+      <Result q={q} what={t("err.what.calibration")}>
         {(r) => <Body r={r} />}
       </Result>
     </div>
@@ -36,14 +39,15 @@ export function CalibrationView() {
 
 function Body({ r }: { r: CalibrationResult }) {
   const { scope } = useErrors();
+  const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const reliability = useMemo(() => reliabilityOption(r, theme), [r, theme]);
   const histogram = useMemo(() => confidenceHistogram(r, theme), [r, theme]);
   const ece = useMemo(() => (r.evolution ? evolutionOption(r.evolution, ["ECE", "MCE", "Brier"], theme, scope.epoch) : null), [r.evolution, theme, scope.epoch]);
   const slope = useMemo(
-    () => (r.evolution ? evolutionOption(r.evolution, ["Slope"], theme, scope.epoch, { hline: { value: 1, label: "ideal (1)" } }) : null),
-    [r.evolution, theme, scope.epoch],
+    () => (r.evolution ? evolutionOption(r.evolution, ["Slope"], theme, scope.epoch, { hline: { value: 1, label: t("err.cal.ideal") } }) : null),
+    [r.evolution, theme, scope.epoch, t],
   );
   return (
     <>
@@ -51,46 +55,45 @@ function Body({ r }: { r: CalibrationResult }) {
         {r.note} {r.basis}
       </ScopeNote>
       <KpiStrip
-        label="Calibration figures"
+        label={t("err.cal.figures")}
         items={[
-          { label: "ECE", value: f4(r.ece), note: "Expected calibration error: the weighted gap between confidence and accuracy" },
-          { label: "MCE", value: f4(r.mce), note: "The largest gap in any bin" },
-          { label: "Brier", value: f4(r.brier), note: "Mean squared error of the probabilities" },
-          { label: "Calibration slope", value: f2(r.slope), note: "1 is ideal; below 1 is overconfident" },
+          { label: "ECE", value: f4(r.ece), note: t("err.cal.eceNote") },
+          { label: "MCE", value: f4(r.mce), note: t("err.cal.mceNote") },
+          { label: "Brier", value: f4(r.brier), note: t("err.cal.brierNote") },
+          { label: t("err.cal.slope"), value: f2(r.slope), note: t("err.cal.slopeNote") },
         ]}
       />
       <KpiStrip
-        label="More calibration figures"
+        label={t("err.cal.more")}
         items={[
-          { label: "Intercept", value: withSign2(r.intercept), note: "Calibration in the large: 0 is ideal" },
-          { label: "Adaptive ECE", value: f4(r.adaptive_ece), note: "ECE with bins of equal size" },
-          { label: "Class-wise ECE", value: f4(r.classwise_ece), note: "Mean over classes of the ECE of each class probability" },
+          { label: t("err.col.intercept"), value: withSign2(r.intercept), note: t("err.cal.interceptNote") },
+          { label: t("err.col.adaptiveEce"), value: f4(r.adaptive_ece), note: t("err.cal.adaptiveNote") },
+          { label: "Class-wise ECE", value: f4(r.classwise_ece), note: t("err.cal.classwiseNote") },
         ]}
       />
       <LevelList items={[{ level: LEVEL[r.level] ?? "info", text: r.reading }]} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <ChartCard
-          title="Reliability diagram"
-          note="Bars: how often the model is right in each confidence bin. Dashed: a perfect model."
+          title={t("err.cal.reliability")}
+          note={t("err.cal.reliabilityNote")}
           option={reliability}
-          label="Accuracy against confidence by bin"
+          label={t("err.cal.reliabilityLabel")}
           height={340}
           table={calibrationTable(r)}
         />
-        <ChartCard title="Confidence histogram" note="How many predictions fall in each bin." option={histogram} label="Predictions by confidence bin" height={340} table={calibrationTable(r)} />
+        <ChartCard title={t("err.cal.histogram")} note={t("err.cal.histogramNote")} option={histogram} label={t("err.cal.histogramLabel")} height={340} table={calibrationTable(r)} />
       </div>
       <HowToRead>
-        Bars under the diagonal mean the model is more sure than it should be: it says 0.9 and is right less often. Bars above mean the opposite. A slope below 1 is overconfidence; above 1,
-        underconfidence. The histogram tells you which bins carry the weight.
+        {t("err.cal.how")}
       </HowToRead>
       <Panel className="p-2 sm:p-4">
-        <h3 className="m-0 px-2 pb-3 text-base font-semibold">Per class</h3>
+        <h3 className="m-0 px-2 pb-3 text-base font-semibold">{t("err.cal.perClass")}</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
-            <caption className="sr-only">Calibration of each class</caption>
+            <caption className="sr-only">{t("err.cal.caption")}</caption>
             <thead>
               <tr>
-                {["Class", "Positives", "ECE", "MCE", "Brier", "Adaptive ECE", "Slope", "Intercept"].map((h, k) => (
+                {[t("err.col.class"), t("err.col.positives"), "ECE", "MCE", "Brier", t("err.col.adaptiveEce"), t("err.col.slope"), t("err.col.intercept")].map((h, k) => (
                   <th key={h} scope="col" className={`sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${k === 0 ? "text-left" : "text-right"}`}>
                     {h}
                   </th>
@@ -103,7 +106,7 @@ function Body({ r }: { r: CalibrationResult }) {
                   <th scope="row" className="h-9 border-b border-rule-soft px-3 text-left font-normal [overflow-wrap:anywhere]">
                     {c.name}
                   </th>
-                  <td className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">{c.positives.toLocaleString("en-US")}</td>
+                  <td className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">{fmtInt(c.positives)}</td>
                   {[f4(c.ece), f4(c.mce), f4(c.brier), f4(c.ace), f2(c.slope), withSign2(c.intercept)].map((v, k) => (
                     <td key={k} className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">
                       {v}
@@ -115,11 +118,11 @@ function Body({ r }: { r: CalibrationResult }) {
           </table>
         </div>
       </Panel>
-      <TableDetails title="Per-class calibration as a table" data={calibrationClassTable(r)} />
+      <TableDetails title={t("err.cal.table")} data={calibrationClassTable(r)} />
       {ece && slope && r.evolution && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-          <ChartCard title="Calibration error by epoch" note="ECE, MCE and Brier at each inspected epoch. The dotted line is the epoch shown above." option={ece} label="ECE, MCE and Brier by epoch" height={260} table={evolutionTable(r.evolution)} />
-          <ChartCard title="Calibration slope by epoch" note="Below 1 is overconfident." option={slope} label="Calibration slope by epoch" height={260} table={evolutionTable({ epochs: r.evolution.epochs, series: { Slope: r.evolution.series.Slope ?? [] } })} />
+          <ChartCard title={t("err.cal.errByEpoch")} note={t("err.cal.errNote")} option={ece} label={t("err.cal.errLabel")} height={260} table={evolutionTable(r.evolution)} />
+          <ChartCard title={t("err.cal.slopeByEpoch")} note={t("err.cal.slopeByEpochNote")} option={slope} label={t("err.cal.slopeByEpoch")} height={260} table={evolutionTable({ epochs: r.evolution.epochs, series: { Slope: r.evolution.series.Slope ?? [] } })} />
         </div>
       )}
     </>

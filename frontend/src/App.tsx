@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { t } from "./i18n";
 import { RunsPage } from "./pages/Runs";
 
 // The Run page pulls in ECharts: it loads on demand, so the Runs table opens fast.
@@ -27,7 +28,7 @@ export function AppRoutes() {
         <Route
           path="runs/:id"
           element={
-            <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <RunPage />
             </Suspense>
           }
@@ -35,7 +36,7 @@ export function AppRoutes() {
           <Route
             index
             element={
-              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunOverview />
               </Suspense>
             }
@@ -43,7 +44,7 @@ export function AppRoutes() {
           <Route
             path="training"
             element={
-              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunTraining />
               </Suspense>
             }
@@ -51,7 +52,7 @@ export function AppRoutes() {
           <Route
             path="errors"
             element={
-              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunErrors />
               </Suspense>
             }
@@ -59,7 +60,7 @@ export function AppRoutes() {
           <Route
             path="inside"
             element={
-              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunInside />
               </Suspense>
             }
@@ -67,7 +68,7 @@ export function AppRoutes() {
           <Route
             path="log"
             element={
-              <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunLog />
               </Suspense>
             }
@@ -76,7 +77,7 @@ export function AppRoutes() {
         <Route
           path="compare"
           element={
-            <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <ComparePage />
             </Suspense>
           }
@@ -84,7 +85,7 @@ export function AppRoutes() {
         <Route
           path="predictor"
           element={
-            <Suspense fallback={<p className="px-6 py-8 text-ink-2">Loading...</p>}>
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <PredictorPage />
             </Suspense>
           }

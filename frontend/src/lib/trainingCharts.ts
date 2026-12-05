@@ -2,6 +2,7 @@
 // grey and dashed, the main validation metric in the accent, the test line in the orange of the
 // second categorical series; any further series take the remaining ones.
 import type { EChartsCoreOption } from "echarts/core";
+import { t as tr } from "../i18n";
 import type { RunDetail, SystemGpu, TrainingPace, TrainingSystem } from "./api";
 import {
   SANS,
@@ -28,8 +29,8 @@ export function lossCurves(d: RunDetail, t: ChartTheme): EChartsCoreOption {
   return lineOption(
     d.curves.map((c) => c.epoch),
     [
-      { name: "Validation", color: t.valLoss, data: d.curves.map((c) => c.val_loss) },
-      { name: "Train", color: t.train, data: d.curves.map((c) => c.train_loss), dashed: true },
+      { name: tr("chart.validation"), color: t.valLoss, data: d.curves.map((c) => c.val_loss) },
+      { name: tr("chart.train"), color: t.train, data: d.curves.map((c) => c.train_loss), dashed: true },
     ],
     t,
     { bestEpoch: d.verdict.best_epoch, shade: shade != null && last != null ? [shade, last] : null },
@@ -68,7 +69,7 @@ export function metricCurves(d: RunDetail, t: ChartTheme): EChartsCoreOption {
 export function lrCurve(epochs: number[], lr: (number | null)[], bestEpoch: number | null | undefined, t: ChartTheme): EChartsCoreOption {
   const known = lr.filter((v): v is number => v != null && v > 0);
   const log = known.length > 1 && Math.max(...known) / Math.min(...known) > 100;
-  return lineOption(epochs, [{ name: "Learning rate", color: t.series[2] ?? t.accent, data: lr }], t, {
+  return lineOption(epochs, [{ name: tr("curves.lr"), color: t.series[2] ?? t.accent, data: lr }], t, {
     bestEpoch,
     log,
     fmt: (v) => fmtValue(v, 3),
@@ -95,12 +96,12 @@ export function epochBars(epochs: number[], values: Point[], name: string, fmt: 
       trigger: "axis",
       axisPointer: { type: "shadow", shadowStyle: { color: t.surface2, opacity: 0.6 } },
       formatter: (ps: { name: string; value: number | null }[]) =>
-        `Epoch ${ps[0]?.name ?? ""}<br/>${esc(name)}: <b>${ps[0]?.value == null ? "-" : fmt(ps[0].value)}</b>`,
+        `${tr("chart.epochN", { n: ps[0]?.name ?? "" })}<br/>${esc(name)}: <b>${ps[0]?.value == null ? "-" : fmt(ps[0].value)}</b>`,
     },
     xAxis: {
       type: "category",
       data: epochs.map(String),
-      name: "Epoch",
+      name: tr("chart.epoch"),
       nameLocation: "middle",
       nameGap: 26,
       ...axisName(t),
@@ -139,11 +140,11 @@ export function batchLines(
       trigger: "axis",
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1 } },
       formatter: (ps: { value: [number, number | null]; marker: string; seriesName: string }[]) =>
-        [`Epoch ${Number(ps[0]?.value[0]).toFixed(2)}`, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1] == null ? "-" : fmt(p.value[1])}</b>`)].join("<br/>"),
+        [tr("chart.epochN", { n: Number(ps[0]?.value[0]).toFixed(2) }), ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1] == null ? "-" : fmt(p.value[1])}</b>`)].join("<br/>"),
     },
     xAxis: {
       type: "value",
-      name: "Epoch",
+      name: tr("chart.epoch"),
       nameLocation: "middle",
       nameGap: 26,
       ...axisName(t),
@@ -171,8 +172,8 @@ export function batchLines(
 
 export function pacePerEpoch(p: TrainingPace, which: "time_s" | "samples_per_s", t: ChartTheme): EChartsCoreOption {
   const e = p.epochs;
-  const name = which === "time_s" ? "Seconds" : "Samples/s";
-  return epochBars(e?.epochs ?? [], e?.[which] ?? [], name, (v) => v.toFixed(1), t, which === "time_s" ? "seconds" : "samples/s");
+  const name = which === "time_s" ? tr("pace.seconds") : tr("pace.samplesPerS");
+  return epochBars(e?.epochs ?? [], e?.[which] ?? [], name, (v) => v.toFixed(1), t, which === "time_s" ? tr("pace.unitSeconds") : tr("pace.unitSamples"));
 }
 
 // -- System ------------------------------------------------------------------------------------
@@ -190,11 +191,11 @@ export function timeLines(lines: { name: string; color: string; t: number[]; dat
       trigger: "axis",
       axisPointer: { type: "line", lineStyle: { color: t.ruleStrong, width: 1 } },
       formatter: (ps: { value: [number, number | null]; marker: string; seriesName: string }[]) =>
-        [`${fmtClock(Number(ps[0]?.value[0]))} since start`, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1] == null ? "-" : `${fmtValue(p.value[1], 3)} ${esc(unit)}`}</b>`)].join("<br/>"),
+        [tr("chart.sinceStart", { clock: fmtClock(Number(ps[0]?.value[0])) }), ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1] == null ? "-" : `${fmtValue(p.value[1], 3)} ${esc(unit)}`}</b>`)].join("<br/>"),
     },
     xAxis: {
       type: "value",
-      name: "Time since start",
+      name: tr("chart.timeSinceStart"),
       nameLocation: "middle",
       nameGap: 26,
       ...axisName(t),

@@ -4,6 +4,7 @@ import { api, type PredictorParams, type PredictorScalingView } from "../../lib/
 import { themeFor } from "../../lib/charts";
 import { speedupOption, scalingRows } from "../../lib/predictorCharts";
 import { useTheme } from "../../lib/theme";
+import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
@@ -12,32 +13,34 @@ import { Block } from "./common";
 
 /** How the job scales from one to eight GPUs and what the hours cost in the cloud. */
 export function ScalingView({ params }: { params: PredictorParams }) {
+  const t = useT();
   const q = useQuery({ queryKey: ["predictor-scaling", params], queryFn: () => api.predictorScaling(params), placeholderData: keepPreviousData });
-  return queryStatus(q, "the scaling") ?? (q.data && <Body s={q.data} />);
+  return queryStatus(q, t("pred.s.what")) ?? (q.data && <Body s={q.data} />);
 }
 
 function Body({ s }: { s: PredictorScalingView }) {
+  const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const option = useMemo(() => speedupOption(s, theme), [s, theme]);
   return (
     <div className="flex flex-col gap-10">
-      <Block title="Scaling from 1 to 8 GPUs" note={s.note || "The curve flattens when the disk or the gradient sync takes longer than the compute of one GPU."}>
-        <ChartCard title="Speedup against one GPU" option={option} label="Predicted speedup by number of GPUs" table={scalingRows(s)} height={300} />
+      <Block title={t("pred.s.title")} note={s.note || t("pred.s.fallback")}>
+        <ChartCard title={t("pred.s.chart")} option={option} label={t("pred.s.chartLabel")} table={scalingRows(s)} height={300} />
       </Block>
       <Block
-        title="Cost in the cloud"
-        note={`The configuration bills ${s.gpu_hours.toFixed(1)} GPU-hours (training and validation time, times the GPUs of a data-parallel run). Prices are approximate on-demand rates and the time is scaled by each card's speed.`}
+        title={t("pred.s.cloud")}
+        note={t("pred.s.cloudNote", { hours: s.gpu_hours.toFixed(1) })}
       >
         {s.cost.length === 0 ? (
-          <EmptyState>No provider has a price for this GPU.</EmptyState>
+          <EmptyState>{t("pred.s.noPrice")}</EmptyState>
         ) : (
           <Panel className="overflow-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
-              <caption className="sr-only">Cloud cost of the configuration by provider</caption>
+              <caption className="sr-only">{t("pred.s.costCaption")}</caption>
               <thead>
                 <tr>
-                  {["Provider", "GPU", "Price per hour", "Cost"].map((h, i) => (
+                  {[t("pred.cost.provider"), t("pred.cost.gpu"), t("pred.cost.price"), t("pred.cost.cost")].map((h, i) => (
                     <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", i > 1 && "text-right", i === 3 && "pr-6")}>
                       {h}
                     </th>
@@ -58,7 +61,7 @@ function Body({ s }: { s: PredictorScalingView }) {
           </Panel>
         )}
       </Block>
-      <HowToRead>The dashed line is perfect scaling: twice the GPUs, half the time. The distance to it is what the disk and the gradient sync cost. The cheapest row is the one with the fewest billed hours, which is not always the fastest card.</HowToRead>
+      <HowToRead>{t("pred.s.howto")}</HowToRead>
     </div>
   );
 }

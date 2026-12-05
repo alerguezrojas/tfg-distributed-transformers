@@ -31,6 +31,7 @@ import {
 } from "../lib/compare";
 import { compareColors } from "../lib/compareCharts";
 import { datasetName } from "../lib/names";
+import { useT } from "../i18n";
 import { useTheme } from "../lib/theme";
 
 /** What the URL means once checked against the runs that exist: the dataset, and only runs of it. */
@@ -46,6 +47,7 @@ export function ComparePage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const { dark } = useTheme();
+  const t = useT();
   const rowsQ = useQuery({ queryKey: ["runs"], queryFn: api.runs });
   const rows = rowsQ.data;
   const state = useMemo(() => (rows ? effectiveState(parseCompare(search), rows) : null), [search, rows]);
@@ -61,22 +63,22 @@ export function ComparePage() {
   if (rowsQ.isPending) {
     return (
       <Page>
-        <p className="text-ink-2">Loading runs...</p>
+        <p className="text-ink-2">{t("cmp.loadingRuns")}</p>
       </Page>
     );
   }
   if (rowsQ.error || !rows || !state) {
     return (
       <Page>
-        <p>Could not load the runs: {rowsQ.error?.message}</p>
+        <p>{t("cmp.loadError", { message: rowsQ.error?.message })}</p>
       </Page>
     );
   }
   if (!rows.length) {
     return (
       <Page>
-        <PageTitle>Compare</PageTitle>
-        <EmptyState>There are no runs to compare yet.</EmptyState>
+        <PageTitle>{t("cmp.title")}</PageTitle>
+        <EmptyState>{t("cmp.noRuns")}</EmptyState>
       </Page>
     );
   }
@@ -97,6 +99,7 @@ function Comparison({
   update: (patch: Partial<CompareState>) => void;
   dark: boolean;
 }) {
+  const t = useT();
   const ids = state.runs ?? [];
   const pool = useMemo(() => runsOfDataset(rows, state.dataset), [rows, state.dataset]);
   const q = useQuery({
@@ -112,19 +115,19 @@ function Comparison({
     <Page className="flex flex-col gap-12 md:gap-16">
       <header className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline gap-x-4">
-          <PageTitle>Compare</PageTitle>
+          <PageTitle>{t("cmp.title")}</PageTitle>
           <p className="m-0 text-base text-ink-2">
             {datasetName(state.dataset)}
-            {view && `, ranked by ${view.metric_name}`}
+            {view && t("cmp.rankedBy", { metric: view.metric_name })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           {datasets.length > 1 && (
             <label className="flex items-center gap-2 text-ui text-ink-2">
-              Dataset
+              {t("cmp.dataset")}
               <Select
                 value={state.dataset}
-                aria-label="Dataset"
+                aria-label={t("cmp.dataset")}
                 onChange={(e) => update({ dataset: e.target.value, runs: defaultRuns(rows, e.target.value), ref: null, baseline: null })}
               >
                 {datasets.map((d) => (
@@ -137,10 +140,10 @@ function Comparison({
           )}
           {view?.can_aggregate && (
             <Segmented
-              label="Runs that differ only in the seed"
+              label={t("cmp.seedGroup")}
               options={[
-                { value: "avg", label: "Average the seeds" },
-                { value: "each", label: "Each run" },
+                { value: "avg", label: t("cmp.avgSeeds") },
+                { value: "each", label: t("cmp.eachRun") },
               ]}
               value={view.aggregated ? "avg" : "each"}
               onChange={(v) => update({ aggregate: v === "avg" })}
@@ -155,9 +158,9 @@ function Comparison({
         />
       </header>
 
-      {ids.length < 2 && <EmptyState>Select at least two runs to compare them.</EmptyState>}
-      {ids.length >= 2 && q.isPending && <p className="text-ink-2">Comparing the runs...</p>}
-      {ids.length >= 2 && q.error && !view && <EmptyState>Could not compare these runs: {q.error.message}</EmptyState>}
+      {ids.length < 2 && <EmptyState>{t("cmp.selectTwo")}</EmptyState>}
+      {ids.length >= 2 && q.isPending && <p className="text-ink-2">{t("cmp.comparing")}</p>}
+      {ids.length >= 2 && q.error && !view && <EmptyState>{t("cmp.compareError", { message: q.error.message })}</EmptyState>}
       {view && <Results view={view} ids={ids} state={state} update={update} dark={dark} />}
     </Page>
   );
@@ -165,18 +168,19 @@ function Comparison({
 
 /** The reference run of the differences: one of the series, or none. */
 function ReferencePicker({ view, state, update }: { view: CompareView; state: CompareState; update: (p: Partial<CompareState>) => void }) {
+  const t = useT();
   const names = seriesNames(view);
   const at = referenceIndex(view, state.ref);
   return (
     <label className="flex items-center gap-2 text-ui text-ink-2">
-      Reference
+      {t("cmp.reference")}
       <Select
-        aria-label="Reference run"
+        aria-label={t("cmp.referenceRun")}
         value={at == null ? "" : String(at)}
         onChange={(e) => update({ ref: e.target.value === "" ? null : (view.series[Number(e.target.value)]?.run_ids[0] ?? null) })}
         className="max-w-72"
       >
-        <option value="">None</option>
+        <option value="">{t("cmp.none")}</option>
         {names.map((n, i) => (
           <option key={n} value={i}>
             {n}
@@ -188,6 +192,7 @@ function ReferencePicker({ view, state, update }: { view: CompareView; state: Co
 }
 
 function Results({ view, ids, state, update, dark }: { view: CompareView; ids: string[]; state: CompareState; update: (p: Partial<CompareState>) => void; dark: boolean }) {
+  const t = useT();
   const [hide, setHide] = useState(true);
   const names = useMemo(() => seriesNames(view), [view]);
   const distinct = useMemo(() => distinctNames(view), [view]);
@@ -220,21 +225,21 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
       )}
 
       <Section
-        title="Final values"
-        description={
-          `Validation ${view.metric_name} is the best of each run` +
-          (view.test_metric_name !== view.metric_name ? `; the test value is ${view.test_metric_name}` : "; the test value is on the held-out set when the run was evaluated") +
-          ". Train time adds up the epochs, training and validation; setup and inspection are left out. The best of each column is in bold."
-        }
-        actions={<Check label="Hide identical columns" checked={hide} onChange={(e) => setHide(e.target.checked)} />}
+        title={t("cmp.final.title")}
+        description={t(view.test_metric_name !== view.metric_name ? "cmp.final.descDiff" : "cmp.final.descSame", {
+          metric: view.metric_name,
+          test: view.test_metric_name,
+          tail: t("cmp.final.descTail"),
+        })}
+        actions={<Check label={t("cmp.final.hide")} checked={hide} onChange={(e) => setHide(e.target.checked)} />}
       >
         <div className="flex flex-col gap-3">
           <FinalTable view={view} names={names} hide={hide} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="m-0 text-ui text-ink-2">
               {aggregated > 0
-                ? `${aggregated} ${aggregated === 1 ? "row averages" : "rows average"} runs that differ only in the seed (mean and sample standard deviation).`
-                : "Settings every run shares are hidden; the results always stay."}
+                ? t(aggregated === 1 ? "cmp.final.seedsOne" : "cmp.final.seedsMany", { n: aggregated })
+                : t("cmp.final.hiddenNote")}
             </p>
             <DownloadCsvButton filename="compare_final_values.csv" data={table} />
           </div>

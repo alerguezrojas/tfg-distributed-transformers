@@ -11,6 +11,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con
   scroll, librerías de animación y gráficos con peso medido y prueba de la CSP actual, y cinco
   ideas ordenadas para *Inside the model* con los datos reales que usan.
+- **Idiomas de la web v2, parte 1 (frontend)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): selector
+  "English" / "Español" en la barra superior, junto al del tema; el idioma se guarda en
+  `localStorage` (`paravit-lang`), `?lang=es` lo fuerza y `<html lang>` lo sigue. Todos los textos
+  del cliente (Runs, Run con sus cinco pestañas, Compare y Predictor: títulos, ejes, leyendas,
+  tablas, `aria-label` y mensajes de error) salen de `frontend/src/i18n/` (`en.ts` fuente, `es.ts`
+  con el mismo tipo, 1066 claves). `lib/format.ts` da el formato de números (punto decimal y
+  espacio fino en los miles en español). El cliente manda `X-Paravit-Lang` en cada petición y
+  cambiar de idioma invalida las consultas. Tests de claves, parámetros, formato, selector y de
+  cada página en español sin textos sin traducir. Las frases que construye el servidor siguen en
+  inglés hasta la parte 2.
 - **Pestaña Errors de la página Run de la web v2** (fase 3b de [`docs/web_v2.md`](docs/web_v2.md)),
   "Where and how does it go wrong?": ocho vistas en un segmentado (Confusion, Per class, ROC and PR,
   Calibration, Operating point, Subgroups, Misclassified, Samples; las que no tienen datos van al

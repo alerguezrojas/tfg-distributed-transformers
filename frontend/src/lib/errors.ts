@@ -13,20 +13,23 @@ import type {
   PerClassResult,
   SubgroupResult,
 } from "./errorsApi";
+import { t as tr } from "../i18n";
+import type { MessageKey } from "../i18n/en";
+import { fmtInt } from "./format";
 import { NO_VALUE } from "./utils";
 
 export type ViewKey = "confusion" | "per-class" | "curves" | "calibration" | "operating" | "subgroups" | "misclassified" | "samples";
 
 /** Short names of the segmented control; the server sends the same keys with its own labels. */
-export const VIEW_LABELS: Record<ViewKey, string> = {
-  confusion: "Confusion",
-  "per-class": "Per class",
-  curves: "ROC and PR",
-  calibration: "Calibration",
-  operating: "Operating point",
-  subgroups: "Subgroups",
-  misclassified: "Misclassified",
-  samples: "Samples",
+export const VIEW_LABELS: Record<ViewKey, MessageKey> = {
+  confusion: "err.view.confusion",
+  "per-class": "err.view.perClass",
+  curves: "err.view.curves",
+  calibration: "err.view.calibration",
+  operating: "err.view.operating",
+  subgroups: "err.view.subgroups",
+  misclassified: "err.view.misclassified",
+  samples: "err.view.samples",
 };
 
 const ORDER = Object.keys(VIEW_LABELS) as ViewKey[];
@@ -46,7 +49,7 @@ export function chosenView(wanted: string | null, ordered: ErrorView[]): ErrorVi
 
 /** '14' to 'Epoch 14, the best one'. */
 export function epochLabel(epoch: number, best: number | null | undefined): string {
-  return epoch === best ? `Epoch ${epoch}, the best` : `Epoch ${epoch}`;
+  return epoch === best ? tr("err.epochBest", { n: epoch }) : tr("chart.epochN", { n: epoch });
 }
 
 /** The URL's number if it is a whole one, else null (a bad ``?epoch=`` falls back to the best). */
@@ -77,7 +80,7 @@ export const f2 = (v: number | null | undefined): string => (v == null ? NO_VALU
 export const withSign2 = (v: number | null | undefined): string => (v == null ? NO_VALUE : `${v > 0 ? "+" : ""}${v.toFixed(2)}`);
 
 export function fmtCount(n: number | null | undefined): string {
-  return n == null ? "-" : n.toLocaleString("en-US");
+  return n == null ? "-" : fmtInt(n);
 }
 
 /** A count that fits a matrix cell: '43,884' becomes '43.9k' from 10,000 up. */
@@ -112,7 +115,7 @@ export function defaultBoot(n: number, classes: number): number {
 export function bootCost(n: number, classes: number, boot: number): string | null {
   if (boot === 0 || n * Math.max(classes, 1) <= 1_000_000) return null;
   const seconds = Math.round((boot / 200) * (n * Math.max(classes, 1)) / 110_000);
-  return `With ${fmtCount(n)} samples this takes about ${seconds} seconds the first time.`;
+  return tr("err.bootCost", { n: fmtCount(n), s: seconds });
 }
 
 // -- Confusion matrix --------------------------------------------------------------------------
@@ -142,10 +145,12 @@ export function shareText(v: number): string {
   return pct < 1 ? "<1%" : `${Math.round(pct)}%`;
 }
 
+/** "Labelled" for a multi-label task, "True" otherwise (the word of the rows of a matrix). */
+export const kindWord = (kind: string): string => tr(kind === "multilabel" ? "err.conf.labelled" : "err.conf.trueClass");
 /** Tooltip of a cell: 'True ISUP 3, predicted ISUP 2: 17 of 85 (20.0%)'. */
 export function cellTitle(r: Pick<ConfusionResult, "classes" | "kind">, i: number, j: number, n: number, total: number): string {
   const pct = total > 0 ? ((100 * n) / total).toFixed(1) : "0.0";
-  return `${r.kind === "multilabel" ? "Labelled" : "True"} ${r.classes[i]}, predicted ${r.classes[j]}: ${fmtCount(n)} of ${fmtCount(total)} (${pct}%)`;
+  return tr("err.cell.title", { kind: kindWord(r.kind), a: r.classes[i] ?? "", b: r.classes[j] ?? "", n: fmtCount(n), total: fmtCount(total), pct });
 }
 
 /** The sentence over the list of samples of a cell. */
@@ -156,22 +161,22 @@ export function cellSentence(r: Pick<ConfusionResult, "classes" | "kind">, i: nu
   const what =
     r.kind === "multilabel"
       ? same
-        ? `${a}: labelled and predicted`
-        : `Labelled ${a}, also predicted ${b}`
+        ? tr("err.cell.multiSame", { a: a ?? "" })
+        : tr("err.cell.multiDiff", { a: a ?? "", b: b ?? "" })
       : same
-        ? `${a}: right answers`
-        : `${a} predicted as ${b}`;
-  const count = `${fmtCount(total)} ${total === 1 ? "sample" : "samples"}`;
-  return shown < total ? `${what}, ${count} (showing ${shown})` : `${what}, ${count}`;
+        ? tr("err.cell.same", { a: a ?? "" })
+        : tr("err.cell.diff", { a: a ?? "", b: b ?? "" });
+  const count = `${fmtCount(total)} ${tr(total === 1 ? "err.cell.sample" : "err.cell.samples")}`;
+  return shown < total ? tr("err.cell.countShown", { what, count, shown }) : tr("err.cell.count", { what, count });
 }
 
 export function confusionTable(r: ConfusionResult): TableData {
-  return { header: ["True \\ predicted", ...r.classes], rows: r.matrix.map((row, i) => [r.classes[i] ?? String(i), ...row.map((v) => (r.origin === "csv" ? (100 * v).toFixed(1) + "%" : String(v)))]) };
+  return { header: [tr("err.col.confusion"), ...r.classes], rows: r.matrix.map((row, i) => [r.classes[i] ?? String(i), ...row.map((v) => (r.origin === "csv" ? (100 * v).toFixed(1) + "%" : String(v)))]) };
 }
 
 export function countsTable(r: ConfusionResult): TableData {
   return {
-    header: ["Class", "True positive", "False positive", "False negative", "True negative"],
+    header: [tr("err.col.class"), tr("err.col.tp"), tr("err.col.fp"), tr("err.col.fn"), tr("err.col.tn")],
     rows: r.per_class.map((c) => [c.name, String(c.tp), String(c.fp), String(c.fn), String(c.tn)]),
   };
 }
@@ -202,18 +207,18 @@ export const firstClasses = (names: string[], k: number): string[] => names.slic
 
 export function perClassTable(r: PerClassResult): TableData {
   return {
-    header: ["Class", "Support", "Precision", "Recall", "F1"],
+    header: [tr("err.col.class"), tr("err.col.support"), tr("err.col.precision"), tr("err.col.recall"), tr("err.col.f1")],
     rows: r.classes.map((c) => [c.name, fmtCount(c.support), f3(c.precision), f3(c.recall), f3(c.f1)]),
   };
 }
 
 export type TrendMetric = "f1" | "precision" | "recall";
-export const TREND_LABELS: Record<TrendMetric, string> = { f1: "F1", precision: "Precision", recall: "Recall" };
+export const TREND_LABELS: Record<TrendMetric, MessageKey> = { f1: "err.col.f1", precision: "err.col.precision", recall: "err.col.recall" };
 
 export function trendTable(r: PerClassResult, metric: TrendMetric, names: string[]): TableData {
   const lines = r.trend.filter((l) => names.includes(l.name));
   return {
-    header: ["Epoch", ...lines.map((l) => l.name)],
+    header: [tr("chart.epoch"), ...lines.map((l) => l.name)],
     rows: r.trend_epochs.map((e, i) => [String(e), ...lines.map((l) => f3(l[metric][i]))]),
   };
 }
@@ -224,7 +229,7 @@ export function curvesTable(r: CurvesResult): TableData {
   const cell = (c: CurvesResult["table"][number], key: string, v: number | null | undefined) =>
     c.ci?.[key] ? intervalText(c.ci[key]) : f3(v);
   return {
-    header: ["Class", "Support", "AUC", "AP", "F1", "Sensitivity", "Specificity", "Precision"],
+    header: [tr("err.col.class"), tr("err.col.support"), tr("err.col.auc"), tr("err.col.ap"), tr("err.col.f1"), tr("err.col.sensitivity"), tr("err.col.specificity"), tr("err.col.precision")],
     rows: r.table.map((c) => [
       c.name,
       String(c.support),
@@ -238,40 +243,40 @@ export function curvesTable(r: CurvesResult): TableData {
   };
 }
 
-export const MACRO_LABELS: Record<string, string> = {
-  auc: "Macro AUC",
-  ap: "Macro AP",
-  f1: "Macro F1",
-  sensitivity: "Sensitivity",
-  specificity: "Specificity",
-  accuracy: "Accuracy",
+export const MACRO_LABELS: Record<string, MessageKey> = {
+  auc: "err.macro.auc",
+  ap: "err.macro.ap",
+  f1: "err.macro.f1",
+  sensitivity: "err.col.sensitivity",
+  specificity: "err.col.specificity",
+  accuracy: "err.col.accuracy",
 };
 
 export function sweepTable(r: CurvesResult): TableData {
   const s = r.sweep;
-  if (!s) return { header: ["Threshold"], rows: [] };
+  if (!s) return { header: [tr("err.col.threshold")], rows: [] };
   return {
-    header: ["Threshold", "F1 (macro)", "Precision", "Sensitivity", "Specificity"],
+    header: [tr("err.col.threshold"), tr("err.col.f1Macro"), tr("err.col.precision"), tr("err.col.sensitivity"), tr("err.col.specificity")],
     rows: s.thresholds.map((t, i) => [t.toFixed(2), f3(s.f1[i]), f3(s.precision[i]), f3(s.sensitivity[i]), f3(s.specificity[i])]),
   };
 }
 
 export function rocTable(r: CurvesResult, kind: "roc" | "pr", names: string[]): TableData {
   const lines = (r.classes ?? []).filter((c) => names.includes(c.name));
-  const head = kind === "roc" ? ["Class", "False positive rate", "True positive rate"] : ["Class", "Recall", "Precision"];
+  const head = kind === "roc" ? [tr("err.col.class"), tr("err.col.fpr"), tr("err.col.tpr")] : [tr("err.col.class"), tr("err.col.recall"), tr("err.col.precision")];
   return { header: head, rows: lines.flatMap((c) => c[kind].x.map((x, i) => [c.name, f3(x), f3(c[kind].y[i])])) };
 }
 
 export function calibrationTable(r: CalibrationResult): TableData {
   return {
-    header: ["Confidence bin", "Predictions", "Mean confidence", "Accuracy"],
-    rows: r.bins.map((b) => [`${b.lower.toFixed(2)} to ${b.upper.toFixed(2)}`, String(b.count), f3(b.confidence), f3(b.accuracy)]),
+    header: [tr("err.col.bin"), tr("err.col.predictions"), tr("err.col.meanConf"), tr("err.col.accuracy")],
+    rows: r.bins.map((b) => [tr("err.bin", { a: b.lower.toFixed(2), b: b.upper.toFixed(2) }), String(b.count), f3(b.confidence), f3(b.accuracy)]),
   };
 }
 
 export function calibrationClassTable(r: CalibrationResult): TableData {
   return {
-    header: ["Class", "Positives", "ECE", "MCE", "Brier", "Adaptive ECE", "Slope", "Intercept"],
+    header: [tr("err.col.class"), tr("err.col.positives"), "ECE", "MCE", "Brier", tr("err.col.adaptiveEce"), tr("err.col.slope"), tr("err.col.intercept")],
     rows: r.classes.map((c) => [c.name, String(c.positives), f4(c.ece), f4(c.mce), f4(c.brier), f4(c.ace), f2(c.slope), withSign2(c.intercept)]),
   };
 }
@@ -279,58 +284,64 @@ export function calibrationClassTable(r: CalibrationResult): TableData {
 export function evolutionTable(ev: { epochs: number[]; series: Record<string, (number | null)[]> }, digits = 4): TableData {
   const names = Object.keys(ev.series);
   return {
-    header: ["Epoch", ...names],
+    header: [tr("chart.epoch"), ...names],
     rows: ev.epochs.map((e, i) => [String(e), ...names.map((n) => (ev.series[n]?.[i] == null ? NO_VALUE : (ev.series[n]?.[i] as number).toFixed(digits)))]),
   };
 }
 
-export const POINT_LABELS: Record<string, string> = {
-  sensitivity: "Sensitivity",
-  specificity: "Specificity",
-  ppv: "PPV",
-  npv: "NPV",
-  f1: "F1",
-  accuracy: "Accuracy",
+export const POINT_LABELS: Record<string, MessageKey> = {
+  sensitivity: "err.col.sensitivity",
+  specificity: "err.col.specificity",
+  ppv: "err.point.ppv",
+  npv: "err.point.npv",
+  f1: "err.col.f1",
+  accuracy: "err.col.accuracy",
 };
 
 /** One plain sentence for each predictive-value figure (the glossary under the figures). */
-export const POINT_HELP: Record<string, string> = {
-  sensitivity: "Of the real positives, the share the model catches (recall).",
-  specificity: "Of the real negatives, the share it clears.",
-  ppv: "Of those called positive, the share that really are. It depends on how common the condition is.",
-  npv: "Of those called negative, the share that really are. It depends on how common the condition is.",
-  f1: "The balance of precision and sensitivity.",
-  accuracy: "The share of calls that are right.",
+export const POINT_HELP: Record<string, MessageKey> = {
+  sensitivity: "err.help.sensitivity",
+  specificity: "err.help.specificity",
+  ppv: "err.help.ppv",
+  npv: "err.help.npv",
+  f1: "err.help.f1",
+  accuracy: "err.help.accuracy",
 };
 
 /** The 2x2 table of an operating point: rows are the real class, columns the call. */
 export function twoByTwo(counts: Record<string, number>): TableData {
   return {
-    header: ["", "Called positive", "Called negative"],
+    header: ["", tr("err.col.calledPos"), tr("err.col.calledNeg")],
     rows: [
-      ["Really positive", String(counts.tp ?? 0), String(counts.fn ?? 0)],
-      ["Really negative", String(counts.fp ?? 0), String(counts.tn ?? 0)],
+      [tr("err.row.realPos"), String(counts.tp ?? 0), String(counts.fn ?? 0)],
+      [tr("err.row.realNeg"), String(counts.fp ?? 0), String(counts.tn ?? 0)],
     ],
   };
 }
 
 export function operatingTable(r: OperatingResult): TableData {
   return {
-    header: ["Metric", "Value", "Lower", "Upper"],
-    rows: Object.entries(r.metrics).map(([k, v]) => [POINT_LABELS[k] ?? k, f3(v.estimate), f3(v.lo), f3(v.hi)]),
+    header: [tr("err.col.metric"), tr("err.col.value"), tr("err.col.lower"), tr("err.col.upper")],
+    rows: Object.entries(r.metrics).map(([k, v]) => [POINT_LABELS[k] ? tr(POINT_LABELS[k]) : k, f3(v.estimate), f3(v.lo), f3(v.hi)]),
   };
 }
 
 export function cutoffTable(r: OperatingResult): TableData {
   return {
-    header: ["Cut-off", "Positives", "Negatives", "Sensitivity", "Specificity", "PPV", "NPV", "AUC"],
+    header: [tr("err.col.cutoff"), tr("err.col.positives"), tr("err.col.negatives"), tr("err.col.sensitivity"), tr("err.col.specificity"), "PPV", "NPV", "AUC"],
     rows: r.cutoffs.map((c) => [c.label, String(c.n_pos), String(c.n_neg), f3(c.sensitivity), f3(c.specificity), f3(c.ppv), f3(c.npv), f3(c.auc)]),
   };
 }
 
 export const SUBGROUP_METRICS = ["auc", "f1", "sensitivity", "specificity", "ece"] as const;
 export type SubgroupMetric = (typeof SUBGROUP_METRICS)[number];
-export const SUBGROUP_LABELS: Record<SubgroupMetric, string> = { auc: "AUC", f1: "F1", sensitivity: "Sensitivity", specificity: "Specificity", ece: "ECE" };
+export const SUBGROUP_LABELS: Record<SubgroupMetric, MessageKey> = {
+  auc: "err.col.auc",
+  f1: "err.col.f1",
+  sensitivity: "err.col.sensitivity",
+  specificity: "err.col.specificity",
+  ece: "err.sg.ece",
+};
 
 /** A group's metric with its interval: '0.842 [0.811, 0.877]'. */
 export function groupCell(g: SubgroupResult["groups"][number], m: SubgroupMetric): string {
@@ -343,14 +354,14 @@ export function groupCell(g: SubgroupResult["groups"][number], m: SubgroupMetric
 export function groupTable(r: SubgroupResult): TableData {
   const rows = [...(r.overall ? [r.overall] : []), ...r.groups];
   return {
-    header: ["Group", "Samples", ...SUBGROUP_METRICS.map((m) => SUBGROUP_LABELS[m])],
-    rows: rows.map((g) => [g.group, g.small ? `${g.n} (small)` : String(g.n), ...SUBGROUP_METRICS.map((m) => groupCell(g, m))]),
+    header: [tr("err.col.group"), tr("err.col.samples"), ...SUBGROUP_METRICS.map((m) => tr(SUBGROUP_LABELS[m]))],
+    rows: rows.map((g) => [g.group, g.small ? `${g.n} ${tr("err.small")}` : String(g.n), ...SUBGROUP_METRICS.map((m) => groupCell(g, m))]),
   };
 }
 
 export function gapTable(r: SubgroupResult): TableData {
   return {
-    header: ["Metric", "Gap", "Highest group", "Highest", "Lowest group", "Lowest"],
+    header: [tr("err.col.metric"), tr("err.col.gap"), tr("err.col.highGroup"), tr("err.col.high"), tr("err.col.lowGroup"), tr("err.col.low")],
     rows: r.gaps.map((g) => [g.metric, f3(g.gap), g.high_group ?? NO_VALUE, f3(g.high), g.low_group ?? NO_VALUE, f3(g.low)]),
   };
 }
@@ -358,9 +369,9 @@ export function gapTable(r: SubgroupResult): TableData {
 /** The sentence over the gap table: the metric with the widest gap, or why there is none. */
 export function gapSentence(r: SubgroupResult): string {
   const known = r.gaps.filter((g) => g.gap != null);
-  if (known.length === 0) return `Needs at least two groups of ${r.min_size} samples or more.`;
+  if (known.length === 0) return tr("err.gap.needs", { n: r.min_size });
   const widest = known.reduce((a, b) => ((b.gap ?? 0) > (a.gap ?? 0) ? b : a));
-  return `The widest gap is in ${widest.metric}: ${f3(widest.gap)} between ${widest.high_group} and ${widest.low_group}. It is a difference of two estimates: compare it with their intervals.`;
+  return tr("err.gap.widest", { metric: widest.metric, gap: f3(widest.gap), high: widest.high_group ?? "", low: widest.low_group ?? "" });
 }
 
 // -- Samples -----------------------------------------------------------------------------------
@@ -375,19 +386,19 @@ export function topText(top: { name: string; prob: number }[], k = 3): string {
 
 /** Accessible name of a sample's picture. */
 export function sampleAlt(r: { pos: number; true: string; pred: string; correct: boolean }): string {
-  return `Sample ${r.pos}, true ${r.true}, predicted ${r.pred}, ${r.correct ? "right" : "wrong"}`;
+  return tr("err.sampleAlt", { pos: r.pos, true: r.true, pred: r.pred, outcome: tr(r.correct ? "err.right" : "err.wrong") });
 }
 
 export const SORT_LABELS = {
-  position: "Position",
-  loss_desc: "Loss, highest first",
-  loss_asc: "Loss, lowest first",
-  confidence_desc: "Confidence, highest first",
-  confidence_asc: "Confidence, lowest first",
+  position: "err.sort.position",
+  loss_desc: "err.sort.lossDesc",
+  loss_asc: "err.sort.lossAsc",
+  confidence_desc: "err.sort.confDesc",
+  confidence_asc: "err.sort.confAsc",
 } as const;
 
-export const OUTCOME_LABELS = { all: "All", correct: "Right", wrong: "Wrong" } as const;
-export const FLIP_LABELS = { all: "All", changed: "Changed", to_wrong: "Now wrong", to_right: "Now right" } as const;
+export const OUTCOME_LABELS = { all: "err.outcome.all", correct: "err.outcome.correct", wrong: "err.outcome.wrong" } as const;
+export const FLIP_LABELS = { all: "err.flip.all", changed: "err.flip.changed", to_wrong: "err.flip.toWrong", to_right: "err.flip.toRight" } as const;
 
 /** 'Page 2 of 5' arithmetic: the page count and the offset of a page (1-based). */
 export function pageCount(total: number, size: number): number {

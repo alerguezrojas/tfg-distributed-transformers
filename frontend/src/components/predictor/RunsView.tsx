@@ -6,6 +6,7 @@ import { themeFor } from "../../lib/charts";
 import { KIND_SHORT, defaultOn, errorSummary, fmtError, fmtPct, fmtShare, fmtSpan, gpusWithRuns, runLabel, runsOfGpu } from "../../lib/predictor";
 import { runsTable, scatterOption } from "../../lib/predictorCharts";
 import { useTheme } from "../../lib/theme";
+import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { DownloadCsvButton } from "../compare/ChartPanel";
@@ -16,12 +17,13 @@ import { Block, Field } from "./common";
 
 /** The predictor against every real run of logs/, each with the setup it recorded. */
 export function RunsView({ rows, gpu, on, onOn }: { rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
+  const t = useT();
   const q = useQuery({
     queryKey: ["predictor-runs"],
     queryFn: api.runPredictions,
     refetchInterval: (query) => (query.state.data?.running ? 4000 : false),
   });
-  return queryStatus(q, "the runs") ?? (q.data && <Body data={q.data.rows} progress={q.data} rows={rows} gpu={gpu} on={on} onOn={onOn} />);
+  return queryStatus(q, t("pred.r.what")) ?? (q.data && <Body data={q.data.rows} progress={q.data} rows={rows} gpu={gpu} on={on} onOn={onOn} />);
 }
 
 interface Progress {
@@ -31,6 +33,11 @@ interface Progress {
 }
 
 function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[]; progress: Progress; rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
+  const t = useT();
+  const kindText = (kind: string) => {
+    const key = KIND_SHORT[kind];
+    return key ? t(key) : kind;
+  };
   const { dark } = useTheme();
   const theme = themeFor(dark);
   const names = useMemo(() => new Map(rows.map((r) => [r.id, runLabel(r)])), [rows]);
@@ -43,14 +50,14 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
   const table = useMemo(() => runsTable(shown, names), [shown, names]);
 
   if (!data.length) {
-    return <EmptyState>{progress.running ? `Checking the runs against the predictor (${progress.done} of ${progress.total})...` : "There are no runs to set against the predictor."}</EmptyState>;
+    return <EmptyState>{progress.running ? t("pred.r.checkingN", { done: progress.done, total: progress.total }) : t("pred.r.none")}</EmptyState>;
   }
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <Field label="Machine">
-          <Select aria-label="Machine" value={chosen} onChange={(e) => onOn(e.target.value)}>
-            <option value="all">All GPUs, mixed</option>
+        <Field label={t("pred.r.machine")}>
+          <Select aria-label={t("pred.r.machine")} value={chosen} onChange={(e) => onOn(e.target.value)}>
+            <option value="all">{t("pred.r.allGpus")}</option>
             {gpus.map((g) => (
               <option key={g} value={g}>
                 {g}
@@ -58,34 +65,34 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
             ))}
           </Select>
         </Field>
-        {progress.running && <p className="m-0 pb-2 text-ui text-ink-2">Checking the runs: {progress.done} of {progress.total}.</p>}
+        {progress.running && <p className="m-0 pb-2 text-ui text-ink-2">{t("pred.r.checking", { done: progress.done, total: progress.total })}</p>}
       </div>
-      {chosen === "all" && <EmptyState>These runs come from different machines: their errors are not about one GPU. Choose a GPU to read them as one.</EmptyState>}
+      {chosen === "all" && <EmptyState>{t("pred.r.mixed")}</EmptyState>}
 
       {summary && (
         <KpiStrip
-          label="Error of the predicted epoch time"
+          label={t("pred.r.errLabel")}
           items={[
-            { label: "Median error", value: fmtPct(summary.median), note: `over ${summary.n} runs${chosen === "all" ? ", all GPUs" : ` on ${chosen}`}` },
-            { label: "Within 20 %", value: fmtShare(summary.within), note: "of the runs" },
-            { label: "Bias", value: fmtError(summary.bias), note: summary.bias > 0 ? "predicted slower than measured" : "predicted faster than measured" },
+            { label: t("pred.r.median"), value: fmtPct(summary.median), note: chosen === "all" ? t("pred.r.overAll", { n: summary.n }) : t("pred.r.overOn", { n: summary.n, gpu: chosen }) },
+            { label: t("pred.r.within"), value: fmtShare(summary.within), note: t("pred.r.ofRuns") },
+            { label: t("pred.r.bias"), value: fmtError(summary.bias), note: summary.bias > 0 ? t("pred.r.slower") : t("pred.r.faster") },
           ]}
         />
       )}
 
       {withError.length > 0 && (
         <ChartCard
-          title="Predicted against measured epoch time"
-          note="Each dot is a run. On the dashed line the prediction is exact."
+          title={t("pred.r.chart")}
+          note={t("pred.r.chartNote")}
           option={option}
-          label="Predicted against measured epoch time of each run"
+          label={t("pred.r.chartLabel")}
           table={table}
           height={340}
         >
-          <ul className="m-0 flex list-none gap-5 p-0 pt-2 text-ui" aria-label="Series">
+          <ul className="m-0 flex list-none gap-5 p-0 pt-2 text-ui" aria-label={t("cmp.legend")}>
             {[
-              ["Validation", theme.accent],
-              ["Calibration", theme.series[1] ?? theme.valLoss],
+              [t("pred.kind.validation"), theme.accent],
+              [t("pred.kind.calibration"), theme.series[1] ?? theme.valLoss],
             ].map(([name, color]) => (
               <li key={name} className="flex items-center gap-2">
                 <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: color }} />
@@ -96,13 +103,13 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
         </ChartCard>
       )}
 
-      <Block title="Run by run" note="Each run is predicted from the setup it recorded: its manifest first, then the log. What a run does not record is not guessed, and the last column says what is missing.">
+      <Block title={t("pred.r.byRun")} note={t("pred.r.byRunNote")}>
         <Panel className="overflow-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
-            <caption className="sr-only">Predicted and measured epoch time of every run</caption>
+            <caption className="sr-only">{t("pred.r.caption")}</caption>
             <thead>
               <tr>
-                {["Run", "GPUs", "Predicted", "Measured", "Error", "Kind", "Notes"].map((h, i) => (
+                {[t("pred.r.hRun"), t("pred.r.hGpus"), t("pred.r.hPredicted"), t("pred.r.hMeasured"), t("pred.r.hError"), t("pred.r.hKind"), t("pred.r.hNotes")].map((h, i) => (
                   <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", (i === 2 || i === 3 || i === 4) && "text-right", i === 6 && "pr-6")}>
                     {h}
                   </th>
@@ -121,7 +128,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
                   <td className={cn(TD, "text-right whitespace-nowrap tabular-nums")}>{r.predicted_s != null ? fmtSpan(r.predicted_s) : "-"}</td>
                   <td className={cn(TD, "text-right whitespace-nowrap tabular-nums")}>{r.measured_s != null ? fmtSpan(r.measured_s) : "-"}</td>
                   <td className={cn(TD, "text-right font-semibold whitespace-nowrap tabular-nums")}>{fmtError(r.error_pct)}</td>
-                  <td className={cn(TD, "whitespace-nowrap")}>{KIND_SHORT[r.kind] ?? r.kind}</td>
+                  <td className={cn(TD, "whitespace-nowrap")}>{kindText(r.kind)}</td>
                   <td className={cn(TD, "max-w-[320px] pr-6 text-ink-2")}>{[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput}</td>
                 </tr>
               ))}
@@ -134,7 +141,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
       </Block>
 
       <HowToRead>
-        Predicted is the time of an epoch (training plus validation) for the run's own setup; measured is the median of its epochs without the first, which pays the warm-up. A positive error means the predictor was slower than the run. Calibration is the setup that set the MFU constant (one GPU, fp32, ViT-B on a T4); every other run is validation. Linear probes are left out: the predictor models full fine-tuning.
+        {t("pred.r.howto")}
       </HowToRead>
     </div>
   );

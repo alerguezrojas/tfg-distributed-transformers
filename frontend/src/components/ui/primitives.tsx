@@ -10,6 +10,8 @@ import type {
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
+import { t } from "../../i18n";
+import type { MessageKey } from "../../i18n/en";
 import { cn } from "../../lib/utils";
 
 /** A surface: a white block with a 24 px radius (charts, tables, settings). */
@@ -106,18 +108,18 @@ export function StatePill({ tone, children, className }: { tone: Tone; children:
   );
 }
 
-const LEVEL_ICON: Record<Tone, { icon: LucideIcon; className: string; label: string }> = {
-  error: { icon: AlertOctagon, className: "text-critical", label: "Critical" },
-  warn: { icon: AlertTriangle, className: "text-warning", label: "Warning" },
-  ok: { icon: Info, className: "text-accent", label: "OK" },
-  info: { icon: Info, className: "text-accent", label: "Note" },
-  neutral: { icon: Info, className: "text-accent", label: "Note" },
+const LEVEL_ICON: Record<Tone, { icon: LucideIcon; className: string; label: MessageKey }> = {
+  error: { icon: AlertOctagon, className: "text-critical", label: "level.critical" },
+  warn: { icon: AlertTriangle, className: "text-warning", label: "level.warning" },
+  ok: { icon: Info, className: "text-accent", label: "level.ok" },
+  info: { icon: Info, className: "text-accent", label: "level.note" },
+  neutral: { icon: Info, className: "text-accent", label: "level.note" },
 };
 
 /** Level icon (critical, warning or note) with its accessible name. */
 export function LevelIcon({ level, className }: { level: Tone; className?: string }) {
   const { icon: Icon, className: cls, label } = LEVEL_ICON[level];
-  return <Icon aria-label={label} role="img" size={18} strokeWidth={1.6} className={cn("shrink-0", cls, className)} />;
+  return <Icon aria-label={t(label)} role="img" size={18} strokeWidth={1.6} className={cn("shrink-0", cls, className)} />;
 }
 
 /** Compact list with a level icon per line; the text is in ink, never in the level's colour. */

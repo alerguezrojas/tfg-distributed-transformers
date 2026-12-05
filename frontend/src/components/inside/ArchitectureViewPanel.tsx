@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
+import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { useTheme } from "../../lib/theme";
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function ArchitecturePanel({ runId, sample, onSample }: Props) {
+  const t = useT();
   const [metric, setMetric] = useState<string | undefined>(undefined);
   const [block, setBlock] = useState<number | null>(null);
   const { dark } = useTheme();
@@ -24,7 +26,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
     refetchInterval: live,
     placeholderData: keepPreviousData,
   });
-  const status = queryStatus(q, "the architecture");
+  const status = queryStatus(q, t("arch.what"));
   if (status || !q.data) return status;
   const d = q.data;
   if (!d.available) return <Notice>{d.reason}</Notice>;
@@ -34,7 +36,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
       <p>{d.caption}</p>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <label className="flex flex-col gap-1">
-          <span className="text-ink-2">Colour by</span>
+          <span className="text-ink-2">{t("arch.colourBy")}</span>
           <Select value={d.metric ?? ""} onChange={(e) => setMetric(e.target.value)}>
             {d.metrics.map((m) => (
               <option key={m.key} value={m.key}>
@@ -45,7 +47,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
         </label>
         {d.samples.length > 1 && d.sample != null && (
           <Slider
-            label="Sample"
+            label={t("inside.sample")}
             max={d.samples.length - 1}
             value={d.sample}
             text={sampleText(d.samples)}
@@ -54,10 +56,10 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
         )}
         {d.n_blocks >= 2 && d.block != null && (
           <Slider
-            label="Block of the detail"
+            label={t("arch.block")}
             max={d.n_blocks - 1}
             value={d.block}
-            text={(i) => `${i + 1} of ${d.n_blocks}`}
+            text={(i) => t("arch.blockOf", { i: i + 1, n: d.n_blocks })}
             onCommit={setBlock}
           />
         )}
@@ -69,23 +71,20 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
           <div
             className="min-w-[760px] [&>svg]:h-auto [&>svg]:w-full"
             role="img"
-            aria-label={`Architecture of ${d.model ?? "the model"}`}
+            aria-label={t("arch.aria", { model: d.model ?? t("arch.theModel") })}
             dangerouslySetInnerHTML={{ __html: d.svg }}
           />
         </Panel>
       )}
       {d.findings.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-semibold">Reading of this sample</h3>
+          <h3 className="mb-1 text-sm font-semibold">{t("arch.reading")}</h3>
           <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: f.message }))} />
         </div>
       )}
       {d.table.length > 0 && <StageTable rows={d.table} />}
       <HowToRead>
-        The drawing follows the paper of the network&apos;s family and is read off the real model, so every label and
-        shape is the model&apos;s own. Boxes are coloured by the chosen statistic at the chosen sample, on the scale in
-        the legend (grey: no value); a stack drawn as &quot;x L&quot; shows one cell per block. Move the sample to see
-        the same network earlier in training.
+        {t("arch.how")}
       </HowToRead>
     </div>
   );

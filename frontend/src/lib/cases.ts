@@ -1,5 +1,6 @@
 // Logic of "Case by case": which case opens first, what each one says about itself, how its
 // probabilities and its thumbnail tag read. Pure; the component only draws what these return.
+import { t } from "../i18n";
 import type { Case } from "./api";
 
 /** The model got the case wrong. */
@@ -29,16 +30,16 @@ export const misclassifiedCount = (cases: Pick<Case, "label" | "pred">[]): numbe
 /** 'Matches the label'; for a wrong case 'One grade off' / 'N grades off' when the classes are
  * ordered, else 'Misclassified'. */
 export function caseVerdict(c: Pick<Case, "label" | "pred">, ordinal: boolean): string {
-  if (!isMisclassified(c)) return "Matches the label";
-  if (!ordinal) return "Misclassified";
+  if (!isMisclassified(c)) return t("case.matches");
+  if (!ordinal) return t("case.misclassified");
   const gap = Math.abs(c.pred - c.label);
-  return gap === 1 ? "One grade off" : `${gap} grades off`;
+  return gap === 1 ? t("case.oneOff") : t("case.nOff", { n: gap });
 }
 
 /** The count line of the viewer: '5 of 16 misgraded' (ordered classes) or '5 of 16
  * misclassified'. */
 export function countLine(wrong: number, total: number, ordinal: boolean): string {
-  return `${wrong} of ${total} ${ordinal ? "misgraded" : "misclassified"}`;
+  return t(ordinal ? "case.countGraded" : "case.countClass", { wrong, total });
 }
 
 /** A probability as the bars show it: '>99%' near one, '<1%' for a small non-zero one. */
@@ -66,14 +67,14 @@ export function classTag(classes: string[], i: number): string {
 /** The tag of a thumbnail: the label, or 'a to b' (label to prediction) when the model failed. */
 export function thumbTag(c: Pick<Case, "label" | "pred">, classes: string[]): string {
   const label = classTag(classes, c.label);
-  return isMisclassified(c) ? `${label} to ${classTag(classes, c.pred)}` : label;
+  return isMisclassified(c) ? t("case.tag", { label, pred: classTag(classes, c.pred) }) : label;
 }
 
 /** Accessible name of a thumbnail button. */
 export function caseName(c: Case, position: number, classes: string[]): string {
   const label = classes[c.label] ?? String(c.label);
   const pred = classes[c.pred] ?? String(c.pred);
-  return `Case ${position + 1}: label ${label}, model ${pred}`;
+  return t("case.name", { n: position + 1, label, pred });
 }
 
 /** Position of the first case of the panel with that label (the example of its class card), or -1. */

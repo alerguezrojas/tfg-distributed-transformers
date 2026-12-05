@@ -2,11 +2,14 @@
 // comes from the API, nothing is computed here that the server did not measure.
 import type { RunDetail, SystemGpu, TrainingPace, TrainingSystem, TrainingView } from "./api";
 import type { TableData as Table } from "../components/ValueTable";
+import { t as tr } from "../i18n";
+import type { MessageKey } from "../i18n/en";
+import { fmtInt } from "./format";
 import { NO_VALUE } from "./utils";
 
 export type ViewKey = "curves" | "pace" | "system";
 
-export const VIEW_LABELS: Record<ViewKey, string> = { curves: "Curves", pace: "Pace", system: "System" };
+export const VIEW_LABELS: Record<ViewKey, MessageKey> = { curves: "view.curves", pace: "view.pace", system: "view.system" };
 
 /** The sentence a view shows when the run has no data for it (the same ones as the Streamlit
  * tab, ``View.needs`` in src/web/tabs/run_view/progress.py, come from the server). */
@@ -43,7 +46,7 @@ export function fmtClock(seconds: number): string {
 }
 
 export function fmtRate(v: number | null | undefined): string {
-  return v == null ? NO_VALUE : `${v.toLocaleString("en-GB", { maximumFractionDigits: v < 100 ? 1 : 0 })} samples/s`;
+  return v == null ? NO_VALUE : tr("pace.rate", { value: fmtInt(v, v < 100 ? 1 : 0) });
 }
 
 export function fmtShare(frac: number | null | undefined): string {
@@ -55,7 +58,7 @@ export function fmtShare(frac: number | null | undefined): string {
 /** Loss per epoch. */
 export function lossTable(d: RunDetail): Table {
   return {
-    header: ["Epoch", "Train loss", "Validation loss"],
+    header: [tr("chart.epoch"), tr("chart.trainLoss"), tr("chart.valLoss")],
     rows: d.curves.map((c) => [String(c.epoch), f4(c.train_loss), f4(c.val_loss)]),
   };
 }
@@ -75,27 +78,27 @@ export function metricSeries(d: RunDetail): { label: string; values: (number | n
 export function metricsTable(d: RunDetail): Table {
   const series = metricSeries(d);
   return {
-    header: ["Epoch", ...series.map((s) => `Validation ${s.label}`)],
+    header: [tr("chart.epoch"), ...series.map((s) => tr("kpi.validation", { metric: s.label }))],
     rows: d.curves.map((c, i) => [String(c.epoch), ...series.map((s) => f4(s.values[i]))]),
   };
 }
 
 export function lrTable(epochs: number[], lr: (number | null)[]): Table {
-  return { header: ["Epoch", "Learning rate"], rows: epochs.map((e, i) => [String(e), lr[i] == null ? NO_VALUE : String(lr[i])]) };
+  return { header: [tr("chart.epoch"), tr("curves.lr")], rows: epochs.map((e, i) => [String(e), lr[i] == null ? NO_VALUE : String(lr[i])]) };
 }
 
 /** The test value of the main metric as a label for its reference line. */
 export function testLabel(d: RunDetail): string | null {
-  return d.run.test == null ? null : `Test ${d.metric_name} ${d.run.test.toFixed(3)}`;
+  return d.run.test == null ? null : tr("curves.testLabel", { metric: d.metric_name, value: d.run.test.toFixed(3) });
 }
 
 // -- Pace ------------------------------------------------------------------------------------
 
 export function epochPaceTable(p: TrainingPace): Table {
   const e = p.epochs;
-  if (!e) return { header: ["Epoch"], rows: [] };
+  if (!e) return { header: [tr("chart.epoch")], rows: [] };
   return {
-    header: ["Epoch", "Seconds", "Samples/s", "DataLoader wait"],
+    header: [tr("chart.epoch"), tr("pace.seconds"), tr("pace.samplesPerS"), tr("pace.wait")],
     rows: e.epochs.map((n, i) => [String(n), f1(e.time_s[i]), f1(e.samples_per_s[i]), fmtShare(e.data_wait_frac[i])]),
   };
 }
@@ -107,9 +110,9 @@ export function pickColumns(t: Table, cols: number[]): Table {
 
 export function batchPaceTable(p: TrainingPace): Table {
   const b = p.batches;
-  if (!b) return { header: ["Epoch"], rows: [] };
+  if (!b) return { header: [tr("chart.epoch")], rows: [] };
   return {
-    header: ["Epoch (fractional)", "Samples/s", "Step time (s)", "DataLoader wait (s)"],
+    header: [tr("pace.epochFractional"), tr("pace.samplesPerS"), tr("pace.stepTime"), tr("pace.waitSeconds")],
     rows: b.progress.map((x, i) => [x.toFixed(3), f1(b.samples_per_s[i]), f4(b.step_time_s[i]), f4(b.data_time_s[i])]),
   };
 }
@@ -119,18 +122,18 @@ export function batchPaceTable(p: TrainingPace): Table {
 export type GpuField = "util_pct" | "mem_used_mb" | "power_w" | "temp_c";
 export type HostField = "cpu_pct" | "ram_used_pct" | "proc_cpu_pct" | "proc_rss_mb";
 
-export const GPU_CHARTS: { field: GpuField; title: string; unit: string }[] = [
-  { field: "util_pct", title: "GPU utilisation", unit: "%" },
-  { field: "mem_used_mb", title: "GPU memory used", unit: "MB" },
-  { field: "power_w", title: "GPU power", unit: "W" },
-  { field: "temp_c", title: "GPU temperature", unit: "°C" },
+export const GPU_CHARTS: { field: GpuField; title: MessageKey; unit: string }[] = [
+  { field: "util_pct", title: "system.gpuUtil", unit: "%" },
+  { field: "mem_used_mb", title: "system.gpuMem", unit: "MB" },
+  { field: "power_w", title: "system.gpuPower", unit: "W" },
+  { field: "temp_c", title: "system.gpuTemp", unit: "°C" },
 ];
 
-export const HOST_CHARTS: { field: HostField; title: string; unit: string }[] = [
-  { field: "cpu_pct", title: "CPU (whole machine)", unit: "%" },
-  { field: "ram_used_pct", title: "RAM used (machine)", unit: "%" },
-  { field: "proc_cpu_pct", title: "Training process CPU", unit: "% of one core" },
-  { field: "proc_rss_mb", title: "Training process memory", unit: "MB" },
+export const HOST_CHARTS: { field: HostField; title: MessageKey; unit: string }[] = [
+  { field: "cpu_pct", title: "system.cpu", unit: "%" },
+  { field: "ram_used_pct", title: "system.ram", unit: "%" },
+  { field: "proc_cpu_pct", title: "system.procCpu", unit: "% of one core" },
+  { field: "proc_rss_mb", title: "system.procMem", unit: "MB" },
 ];
 
 /** A GPU series has values (an all-null field, say temperature without NVML, draws no chart). */
@@ -148,13 +151,13 @@ export function gpuTable(gpus: SystemGpu[], field: GpuField, unit: string): Tabl
   const times = [...new Set(gpus.flatMap((g) => g.t_s))].sort((a, b) => a - b);
   const lookup = gpus.map((g) => new Map(g.t_s.map((t, i) => [t, g[field][i]] as const)));
   return {
-    header: ["Seconds since start", ...gpus.map((g) => `${gpuName(g, several)} (${unit})`)],
+    header: [tr("chart.secondsSinceStart"), ...gpus.map((g) => `${gpuName(g, several)} (${unit})`)],
     rows: times.map((t) => [String(t), ...lookup.map((m) => f1(m.get(t)))]),
   };
 }
 
 export function hostTable(host: NonNullable<TrainingSystem["host"]>, field: HostField, unit: string): Table {
-  return { header: ["Seconds since start", `${field} (${unit})`], rows: host.t_s.map((t, i) => [String(t), f1(host[field][i])]) };
+  return { header: [tr("chart.secondsSinceStart"), `${field} (${unit})`], rows: host.t_s.map((t, i) => [String(t), f1(host[field][i])]) };
 }
 
 export function fmtEnergyWh(wh: number | null | undefined): string {

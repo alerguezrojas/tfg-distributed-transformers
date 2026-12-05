@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { t, useT } from "../../i18n";
 import type { SamplePoint } from "../../lib/api";
 import { EmptyState } from "../ui/primitives";
 
 /** One line under each chart, in ink-2 (not bold). */
 export function HowToRead({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <p className="max-w-4xl text-ui text-ink-2">
-      How to read it. {children}
+      {t("howto.prefix")} {children}
     </p>
   );
 }
@@ -18,8 +20,8 @@ export function Notice({ children, command }: { children: ReactNode; command?: s
 
 /** Loading and error lines shared by every view; ``null`` when the data is there. */
 export function queryStatus(q: { isPending: boolean; error: Error | null }, what: string): ReactNode {
-  if (q.isPending) return <p className="text-ink-2">Loading {what}...</p>;
-  if (q.error) return <Notice>Could not load {what}: {q.error.message}</Notice>;
+  if (q.isPending) return <p className="text-ink-2">{t("status.loading", { what })}</p>;
+  if (q.error) return <Notice>{t("status.error", { what, message: q.error.message })}</Notice>;
   return null;
 }
 
@@ -64,6 +66,6 @@ export function Slider({ label, max, value, text, onCommit }: SliderProps) {
 export function sampleText(samples: SamplePoint[]): (i: number) => string {
   return (i) => {
     const s = samples[i];
-    return s ? `epoch ${s.epoch}, batch ${s.batch}` : "-";
+    return s ? t("sample.at", { epoch: s.epoch, batch: s.batch }) : "-";
   };
 }
