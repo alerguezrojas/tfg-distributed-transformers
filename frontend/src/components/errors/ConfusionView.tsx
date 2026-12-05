@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, rowTotals, type MatrixMode } from "../../lib/errors";
+import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, rowTotals, shareText, type MatrixMode } from "../../lib/errors";
 import { classTag } from "../../lib/cases";
 import { isDeepCell, rowLabel, shadePercent } from "../../lib/classes";
 import { errorsApi, type ConfusionResult, type DataChoice } from "../../lib/errorsApi";
@@ -27,14 +27,14 @@ export function ConfusionView() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <Segmented label="Show the matrix as" options={MODES} value={mode} onChange={setMode} />
+        {q.data?.origin !== "csv" && <Segmented label="Show the matrix as" options={MODES} value={mode} onChange={setMode} />}
         {scope.source === "val" && <DataSwitch value={data} />}
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
       </div>
       <Result q={q} what="the confusion matrix">
         {(r) => (
           <>
-            <ScopeNote>{r.note}</ScopeNote>
+            <ScopeNote>{r.origin === "csv" ? r.origin_note : r.note}</ScopeNote>
             {r.reading && (
               <div>
                 <p className="m-0 text-[19px] leading-7 font-semibold">{r.reading}</p>
@@ -42,15 +42,15 @@ export function ConfusionView() {
               </div>
             )}
             <Matrix r={r} mode={mode} cell={cell} onCell={setCell} />
-            {cell ? <CellSamples r={r} cell={cell} /> : <CellHint r={r} />}
+            {r.origin === "csv" ? null : cell ? <CellSamples r={r} cell={cell} /> : <CellHint r={r} />}
             {r.kind === "multilabel" && <TopConfusions r={r} />}
             <HowToRead>
               {r.kind === "multilabel"
                 ? "Each row is a class that is really present; each column, a class the model also predicts. A sample with several labels counts in several cells, and the diagonal is the recall of the class."
-                : "Each row is the true class and each column what the model said. The diagonal is right answers; every other cell is a mistake, darker the more frequent. Switch to the share to compare classes of different size."}
+                : `Each row is the true class and each column what the model said. The diagonal is right answers; every other cell is a mistake, darker the more frequent.${r.origin === "csv" ? "" : " Switch to the share to compare classes of different size."}`}
             </HowToRead>
             <TableDetails title="Matrix as a table" data={confusionTable(r)} />
-            <TableDetails title={`Counts of each class ${r.threshold != null ? `at threshold ${f2(r.threshold)}` : "at the argmax"}`} data={countsTable(r)} />
+            {r.per_class.length > 0 && <TableDetails title={`Counts of each class ${r.threshold != null ? `at threshold ${f2(r.threshold)}` : "at the argmax"}`} data={countsTable(r)} />}
           </>
         )}
       </Result>
@@ -97,8 +97,14 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
                   {rowLabel(r.classes, i)}
                 </th>
                 {row.map((n, j) => {
+                  const csv = r.origin === "csv";
                   const total = totals[i] ?? 0;
-                  const share = total > 0 ? n / total : 0;
+                  // The CSV already holds the share of the true class; counts are turned into it.
+                  const share = csv ? n : total > 0 ? n / total : 0;
+                  const text = csv ? shareText(n) : cellText(mode, n, total);
+                  const title = csv
+                    ? `${r.kind === "multilabel" ? "Labelled" : "True"} ${r.classes[i]}, predicted ${r.classes[j]}: ${(100 * n).toFixed(1)}% of the class`
+                    : cellTitle(r, i, j, n, total);
                   const on = cell?.[0] === i && cell[1] === j;
                   const style = { background: `color-mix(in srgb, var(--accent) ${shadePercent(share)}%, var(--surface-2))` };
                   const cls = cn(
@@ -110,12 +116,12 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
                   return (
                     <td key={r.classes[j]} className="p-0">
                       {r.clickable ? (
-                        <button type="button" className={cn(cls, "cursor-pointer")} style={style} aria-pressed={on} title={cellTitle(r, i, j, n, total)} onClick={() => onCell(on ? null : [i, j])}>
-                          {cellText(mode, n, total)}
+                        <button type="button" className={cn(cls, "cursor-pointer")} style={style} aria-pressed={on} title={title} onClick={() => onCell(on ? null : [i, j])}>
+                          {text}
                         </button>
                       ) : (
-                        <div className={cn(cls, "flex items-center justify-center")} style={style} title={cellTitle(r, i, j, n, total)}>
-                          {cellText(mode, n, total)}
+                        <div className={cn(cls, "flex items-center justify-center")} style={style} title={title}>
+                          {text}
                         </div>
                       )}
                     </td>

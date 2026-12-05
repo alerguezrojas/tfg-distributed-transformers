@@ -541,3 +541,53 @@ def test_responses_have_no_nan(make_client):
     for tail in ("/confusion", "/per-class", "/curves", "/calibration", "/operating-point"):
         text = c.get(url(tail, epoch=2)).text
         assert "NaN" not in text and "Infinity" not in text, tail
+
+
+# ── Runs with only the CSVs of --layers confusion (no monitor) ─────────────────────────────
+
+def _write_csvs(folder: Path) -> None:
+    rows = ["epoch,true_class,pred_class,value"]
+    shares = {1: [[0.8, 0.2, 0.0], [0.1, 0.9, 0.0], [0.0, 0.5, 0.5]],
+              2: [[0.9, 0.1, 0.0], [0.0, 1.0, 0.0], [0.0, 0.25, 0.75]]}
+    names = ["a", "b", "c"]
+    for ep, m in shares.items():
+        for i, t in enumerate(names):
+            rows += [f"{ep},{t},{p},{m[i][j]}" for j, p in enumerate(names)]
+    (folder / f"confusion_matrix_{STAMP}.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    pc = ["epoch,class_name,class_idx,f1,precision,recall"]
+    for ep, f1 in ((1, (0.7, 0.8, 0.6)), (2, (0.9, 0.85, 0.8))):
+        pc += [f"{ep},{n},{k},{f1[k]},{f1[k]},{f1[k]}" for k, n in enumerate(names)]
+    (folder / f"perclass_metrics_{STAMP}.csv").write_text("\n".join(pc) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def csv_client(tmp_path):
+    _write_csvs(make_run(tmp_path, monitor=False, test=False))
+    return TestClient(create_app(tmp_path, dist=tmp_path / "nodist"), base_url="http://127.0.0.1")
+
+
+def test_a_run_with_only_the_csvs_shows_confusion_and_per_class(csv_client):
+    ov = csv_client.get(url()).json()
+    assert ov["origin"] == "csv" and ov["source"] == "val" and ov["epochs"] == [1, 2]
+    ready = {v["key"]: v["available"] for v in ov["views"]}
+    assert ready["confusion"] and ready["per-class"]
+    assert not any(ready[k] for k in ("curves", "calibration", "misclassified", "samples"))
+
+
+def test_the_csv_confusion_keeps_the_shares_of_the_chosen_epoch(csv_client):
+    j = csv_client.get(url("/confusion", epoch=1)).json()
+    assert j["origin"] == "csv" and j["epoch"] == 1 and not j["clickable"]
+    assert j["matrix"][2] == [0.0, 0.5, 0.5]
+    assert "CSV" in j["origin_note"]
+
+
+def test_the_csv_per_class_scores_are_the_file_values(csv_client):
+    j = csv_client.get(url("/per-class", epoch=2)).json()
+    assert [c["f1"] for c in j["classes"]] == [0.9, 0.85, 0.8]
+    assert all(c["support"] is None for c in j["classes"])
+    assert j["trend_epochs"] == [1, 2] and j["threshold_note"]
+
+
+def test_the_csv_is_never_used_for_the_test_source(csv_client):
+    j = csv_client.get(url("/confusion", source="test")).json()
+    assert j["available"] is False

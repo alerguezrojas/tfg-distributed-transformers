@@ -76,8 +76,8 @@ export const f4 = (v: number | null | undefined): string => (v == null ? NO_VALU
 export const f2 = (v: number | null | undefined): string => (v == null ? NO_VALUE : v.toFixed(2));
 export const withSign2 = (v: number | null | undefined): string => (v == null ? NO_VALUE : `${v > 0 ? "+" : ""}${v.toFixed(2)}`);
 
-export function fmtCount(n: number): string {
-  return n.toLocaleString("en-US");
+export function fmtCount(n: number | null | undefined): string {
+  return n == null ? "-" : n.toLocaleString("en-US");
 }
 
 /** A count that fits a matrix cell: '43,884' becomes '43.9k' from 10,000 up. */
@@ -134,6 +134,14 @@ export function cellText(mode: MatrixMode, n: number, total: number): string {
   return share < 1 ? "<1%" : `${Math.round(share)}%`;
 }
 
+/** A cell of a matrix read from the training CSV, which stores shares of the true class (0 to 1)
+ * and no counts: the value itself, as a percentage. */
+export function shareText(v: number): string {
+  if (v === 0) return "0";
+  const pct = 100 * v;
+  return pct < 1 ? "<1%" : `${Math.round(pct)}%`;
+}
+
 /** Tooltip of a cell: 'True ISUP 3, predicted ISUP 2: 17 of 85 (20.0%)'. */
 export function cellTitle(r: Pick<ConfusionResult, "classes" | "kind">, i: number, j: number, n: number, total: number): string {
   const pct = total > 0 ? ((100 * n) / total).toFixed(1) : "0.0";
@@ -158,7 +166,7 @@ export function cellSentence(r: Pick<ConfusionResult, "classes" | "kind">, i: nu
 }
 
 export function confusionTable(r: ConfusionResult): TableData {
-  return { header: ["True \\ predicted", ...r.classes], rows: r.matrix.map((row, i) => [r.classes[i] ?? String(i), ...row.map(String)]) };
+  return { header: ["True \\ predicted", ...r.classes], rows: r.matrix.map((row, i) => [r.classes[i] ?? String(i), ...row.map((v) => (r.origin === "csv" ? (100 * v).toFixed(1) + "%" : String(v)))]) };
 }
 
 export function countsTable(r: ConfusionResult): TableData {
@@ -174,10 +182,10 @@ export type ClassSort = "weakest" | "name" | "support";
 
 /** Rows of the per-class table in the order asked: weakest F1 first (the default: what to fix),
  * by name, or by support. Undefined scores go last. */
-export function sortClasses<T extends { name: string; support: number; f1?: number | null }>(rows: T[], by: ClassSort): T[] {
+export function sortClasses<T extends { name: string; support: number | null; f1?: number | null }>(rows: T[], by: ClassSort): T[] {
   const copy = [...rows];
   if (by === "name") return copy.sort((a, b) => a.name.localeCompare(b.name));
-  if (by === "support") return copy.sort((a, b) => b.support - a.support);
+  if (by === "support") return copy.sort((a, b) => (b.support ?? -1) - (a.support ?? -1));
   return copy.sort((a, b) => (a.f1 ?? Infinity) - (b.f1 ?? Infinity));
 }
 
@@ -195,7 +203,7 @@ export const firstClasses = (names: string[], k: number): string[] => names.slic
 export function perClassTable(r: PerClassResult): TableData {
   return {
     header: ["Class", "Support", "Precision", "Recall", "F1"],
-    rows: r.classes.map((c) => [c.name, String(c.support), f3(c.precision), f3(c.recall), f3(c.f1)]),
+    rows: r.classes.map((c) => [c.name, fmtCount(c.support), f3(c.precision), f3(c.recall), f3(c.f1)]),
   };
 }
 

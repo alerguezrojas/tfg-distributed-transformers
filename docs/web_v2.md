@@ -368,8 +368,8 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
 | Progress: Pace | Segundos por época, rendimiento por lote | Training | hecho (fase 3a) |
 | Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | hecho (fase 3a) |
-| Errors: Confusion | Matriz (cuentas o normalizada), grupos | Errors | hecho (3b) |
-| Errors: Per class | Precisión, recall y F1 por clase | Errors | hecho (3b) |
+| Errors: Confusion | Matriz (cuentas o normalizada), grupos; sin monitor, desde el CSV | Errors | hecho (3b) |
+| Errors: Per class | Precisión, recall y F1 por clase; sin monitor, desde el CSV | Errors | hecho (3b) |
 | Errors: ROC and PR | Curvas, barrido del umbral, intervalos de confianza | Errors | hecho (3b) |
 | Errors: Calibration | Diagrama de fiabilidad, ECE, pendiente, evolución | Errors | hecho (3b) |
 | Errors: Clinical | Punto de operación (sensibilidad/especificidad) | Errors | hecho (3b) |

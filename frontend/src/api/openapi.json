@@ -627,6 +627,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "reading": {
             "default": "",
             "title": "Reading",
@@ -684,6 +694,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "task",
           "bins",
           "n_bins",
@@ -1208,8 +1220,15 @@
             "title": "Recall"
           },
           "support": {
-            "title": "Support",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support"
           }
         },
         "required": [
@@ -1910,7 +1929,7 @@
           "matrix": {
             "items": {
               "items": {
-                "type": "integer"
+                "type": "number"
               },
               "type": "array"
             },
@@ -1925,6 +1944,16 @@
           "note": {
             "default": "",
             "title": "Note",
+            "type": "string"
+          },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
             "type": "string"
           },
           "per_class": {
@@ -1999,6 +2028,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "kind",
           "classes",
           "matrix",
@@ -2162,6 +2193,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -2242,6 +2283,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "task",
           "macro_auc",
           "micro_auc",
@@ -2670,6 +2713,11 @@
             "title": "Ordinal",
             "type": "boolean"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -2764,7 +2812,8 @@
           "threshold_warning",
           "has_thumbs",
           "groups",
-          "views"
+          "views",
+          "origin"
         ],
         "title": "ErrorsOverview",
         "type": "object"
@@ -3589,6 +3638,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "point": {
             "items": {
               "type": "number"
@@ -3701,6 +3760,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "classes",
           "cls",
           "criteria",
@@ -3964,6 +4025,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -3991,6 +4062,17 @@
             ],
             "title": "Threshold"
           },
+          "threshold_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Note"
+          },
           "trend": {
             "items": {
               "$ref": "#/components/schemas/ClassTrend"
@@ -4014,6 +4096,9 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
+          "threshold_note",
           "classes",
           "threshold",
           "trend_epochs",
@@ -4535,6 +4620,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "reason": {
             "anyOf": [
               {
@@ -4570,6 +4665,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "row",
           "has_cam",
           "cam_class",
@@ -4632,6 +4729,16 @@
             "title": "Offset",
             "type": "integer"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "previous_epoch": {
             "anyOf": [
               {
@@ -4691,6 +4798,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "total",
           "offset",
           "rows",
@@ -5105,6 +5214,16 @@
             "title": "Note",
             "type": "string"
           },
+          "origin": {
+            "default": "monitor",
+            "title": "Origin",
+            "type": "string"
+          },
+          "origin_note": {
+            "default": "",
+            "title": "Origin Note",
+            "type": "string"
+          },
           "overall": {
             "anyOf": [
               {
@@ -5169,6 +5288,8 @@
           "data",
           "n",
           "note",
+          "origin",
+          "origin_note",
           "variables",
           "variable",
           "threshold",

@@ -14,7 +14,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   se adapta a la tarea (ordinal, multiclase, binaria, multilabel) y trae tabla y CSV por gráfica. API
   nueva `src/api/errors.py` bajo `/api/runs/{id}/errors` (miniaturas de cualquier muestra del
   monitor sin tomar rutas de la URL). Cifras comprobadas contra los datos crudos y los CSV de
-  Streamlit en PANDA, MedMNIST (con test) y BigEarthNet.
+  Streamlit en PANDA, MedMNIST (con test) y BigEarthNet. Los runs sin monitor que guardaron los CSV
+  de `--layers confusion` (muchos de la entrega) muestran Confusion y Per class desde esos CSV, con
+  la matriz en porcentaje de la clase real y una línea que dice de dónde sale y con qué regla de
+  decisión; el F1 coincide exactamente con el CSV en PathMNIST, ChestMNIST y BigEarthNet.
 - **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
   cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
   columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un

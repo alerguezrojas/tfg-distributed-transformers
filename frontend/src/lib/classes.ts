@@ -29,7 +29,9 @@ export function cellTitle(classes: string[], i: number, j: number, n: number, to
 export function rowLabel(classes: string[], i: number): string {
   const name = classes[i] ?? String(i);
   const tag = classTag(classes, i);
-  return name.length <= 10 || tag === name ? name : `${tag}. ${name}`;
+  // Every row whose column shows a number gets that number, so the rows read alike; a name that
+  // already ends in it ('ISUP 3') is left as it is.
+  return tag === name || name.endsWith(` ${tag}`) ? name : `${tag}. ${name}`;
 }
 
 /** Errors of a confusion matrix, and how many of them fall on a neighbouring class. */

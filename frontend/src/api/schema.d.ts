@@ -766,6 +766,16 @@ export interface components {
              */
             note: string;
             /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /**
              * Reading
              * @default
              */
@@ -997,7 +1007,7 @@ export interface components {
             /** Recall */
             recall: number | null;
             /** Support */
-            support: number;
+            support: number | null;
         };
         /** ClassTrend */
         ClassTrend: {
@@ -1305,6 +1315,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Per Class */
             per_class: components["schemas"]["ClassCounts"][];
             /** Reading */
@@ -1369,6 +1389,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Reason */
             reason: string | null;
             /**
@@ -1540,6 +1570,11 @@ export interface components {
              * @default false
              */
             ordinal: boolean;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
             /** Reason */
             reason: string | null;
             /**
@@ -1880,6 +1915,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Point */
             point: number[];
             /** Prevalence Observed */
@@ -1989,6 +2034,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Reason */
             reason: string | null;
             /**
@@ -1998,6 +2053,8 @@ export interface components {
             source: string;
             /** Threshold */
             threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
             /** Trend */
             trend: components["schemas"]["ClassTrend"][];
             /** Trend Epochs */
@@ -2268,6 +2325,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Reason */
             reason: string | null;
             row: components["schemas"]["SampleRow"] | null;
@@ -2321,6 +2388,16 @@ export interface components {
              * @default 0
              */
             offset: number;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             /** Previous Epoch */
             previous_epoch: number | null;
             /** Reason */
@@ -2512,6 +2589,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
             overall: components["schemas"]["GroupRow"] | null;
             /** Reason */
             reason: string | null;

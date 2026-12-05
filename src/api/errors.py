@@ -40,20 +40,23 @@ from src.analysis._common import check_pair, predict
 from src.api import cases, error_schemas as S
 from src.api.service import RunStore, _num, _version
 from src.web.compare_headline import test_preds_path
-from src.web.confusion_matrix_parser import top_confusions_by_lift
-from src.web.confusion_reading import read_matrix
+from src.web.confusion_matrix_parser import parse_confusion_matrix_csv, top_confusions_by_lift
+from src.web.confusion_reading import is_single_label, matrix_in_order, read_matrix
 from src.web.dataset_view import inspect_dir_of
 from src.web.inspector_data import prediction_table, resolve_inspect_dir
 from src.web.inspector_stats import (
     DEFAULT_SEED, SUBGROUP_LABELS, bin_groups, ci_note, class_ci, clinical_report, interpret_citl,
     interpret_slope, macro_ci,
 )
+from src.web.perclass_parser import parse_perclass_csv
 from src.web.run_registry import RunInfo
+from src.web.run_select import order_classes
 from src.web.size_limit import too_large_note
 
 router = APIRouter(prefix="/api", tags=["errors"])
 
 VAL, TEST = "val", "test"
+MONITOR, CSV = "monitor", "csv"
 Source = Literal["val", "test"]
 Data = Literal["full", "subset"]
 
@@ -287,7 +290,7 @@ def _what(ld: Loaded, used: str, n: int) -> str:
 
 def _header(ld: Loaded, used: str, n: int) -> dict[str, Any]:
     return {"source": ld.source, "epoch": ld.epoch, "data": used, "n": int(n),
-            "note": _what(ld, used, n)}
+            "note": _what(ld, used, n), "origin": TEST if ld.is_test else MONITOR}
 
 
 def _threshold_text(ld: Loaded, thr: float) -> str:
@@ -341,12 +344,16 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
     root = store.root
     state = store.state(run)
     directory = _monitor_dir(run, state, root)
-    has_val = directory is not None and bool(cases._epoch_files(directory))
+    has_monitor = directory is not None and bool(cases._epoch_files(directory))
+    has_csv = _csv_paths(run) != (None, None)
+    has_val = has_monitor or has_csv
     test_path = test_preds_path(run)
     has_test = test_path is not None
     sources = [
         S.ErrorSource(key=VAL, label="Validation", available=has_val,
-                      detail="The prediction monitor, one epoch at a time." if has_val else None),
+                      detail=("The prediction monitor, one epoch at a time." if has_monitor else
+                              "The confusion and per-class CSVs written during training."
+                              if has_csv else None)),
         S.ErrorSource(key=TEST, label="Test", available=has_test,
                       detail="The evaluation saved by `eval --save-predictions`." if has_test else None),
     ]
@@ -356,6 +363,8 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
             reason="This run has no inspection data and no test predictions. Train with "
                    "`--monitor`, or evaluate with `eval --save-predictions`.")
     chosen = source if (source == VAL and has_val) or (source == TEST and has_test) else (VAL if has_val else TEST)
+    if chosen == VAL and not has_monitor:
+        return _csv_overview(store, run, sources, epoch)
     ld = load(store, run, chosen, epoch if chosen == VAL else None)
     thr = None if ld.task == "multiclass" or ld.threshold is None else float(ld.threshold)
     return S.ErrorsOverview(
@@ -369,6 +378,130 @@ def overview(store: RunStore, run: RunInfo, source: str | None, epoch: int | Non
         has_thumbs=bool(ld.monitor is not None and ld.monitor.thumbs is not None),
         groups=list(ld.groups or {}), views=_views(ld, bool(ld.groups), chosen))
 
+
+# ── Runs with only the CSVs (--layers confusion, no monitor) ───────────────────────────────
+
+_CSV_THRESHOLD = ("Written during training with the trainer's own decision rule: a fixed 0.50 "
+                  "threshold in multi-label tasks, the argmax otherwise. The CSV does not record it.")
+NEEDS_CSV = ("Needs --monitor (the CSVs of --layers confusion only hold the confusion matrix and "
+             "the per-class scores).")
+
+
+@dataclass
+class CsvData:
+    """The confusion and per-class CSVs of a run that trained without the prediction monitor."""
+    task: str | None
+    ordinal: bool
+    classes: list[str]
+    epochs: list[int]
+    epoch: int
+    best_epoch: int | None
+    cm: pd.DataFrame | None
+    pc: pd.DataFrame | None
+
+
+def _csv_paths(run: RunInfo) -> tuple[Path | None, Path | None]:
+    """(confusion, per-class) CSV of the run: found next to its log, never named by the request."""
+    def ok(p: Path | None) -> Path | None:
+        return p if p is not None and Path(p).is_file() and too_large_note(p) is None else None
+    return ok(run.confusion_matrix_csv_path), ok(run.perclass_csv_path)
+
+
+def csv_load(store: RunStore, run: RunInfo, epoch: int | None) -> CsvData:
+    cm_path, pc_path = _csv_paths(run)
+    if cm_path is None and pc_path is None:
+        raise Unavailable("This run has no inspection data. " + NEEDS_MONITOR)
+    try:
+        cm = parse_confusion_matrix_csv(cm_path) if cm_path else None
+        pc = parse_perclass_csv(pc_path) if pc_path else None
+    except (OSError, ValueError, KeyError) as exc:
+        raise Unavailable(f"The confusion or per-class CSV cannot be read: {exc}") from exc
+    epochs = sorted({int(e) for f in (cm, pc) if f is not None for e in f["epoch"].unique()})
+    if not epochs:
+        raise Unavailable("The CSVs of this run have no epoch yet.")
+    best = store.summary(run).verdict.best_epoch
+    try:
+        chosen = cases._choose(epochs, epoch, best)
+    except cases.BadEpoch as exc:
+        raise BadRequest(str(exc)) from exc
+    if cm is not None:
+        classes = order_classes(run, sorted(cm["true_class"].unique()))
+    else:
+        classes = pc[pc["epoch"] == chosen].sort_values("class_idx")["class_name"].astype(str).tolist()
+    meta = run.meta
+    return CsvData(task=meta.task if meta else None, ordinal=bool(meta.ordinal) if meta else False,
+                   classes=classes, epochs=epochs, epoch=chosen,
+                   best_epoch=best if best in epochs else None, cm=cm, pc=pc)
+
+
+def _csv_note(c: CsvData) -> str:
+    return (f"Read from the CSV written during training, epoch {c.epoch}: the prediction monitor "
+            "was off for this run, so there are no probabilities behind these figures.")
+
+
+def _csv_views(c: CsvData) -> list[S.ErrorView]:
+    have = {"confusion": c.cm is not None, "per-class": c.pc is not None}
+    spec = [("confusion", "Confusion"), ("per-class", "Per class"), ("curves", "ROC and PR"),
+            ("calibration", "Calibration"), ("operating", "Operating point"),
+            ("subgroups", "Subgroups"), ("misclassified", "Misclassified"), ("samples", "Samples")]
+    return [S.ErrorView(key=k, label=lab, available=have.get(k, False),
+                        needs=NEEDS_CSV if k in have else NEEDS_MONITOR) for k, lab in spec]
+
+
+def _csv_overview(store: RunStore, run: RunInfo, sources: list[S.ErrorSource],
+                  epoch: int | None) -> S.ErrorsOverview:
+    c = csv_load(store, run, epoch)
+    task = c.task
+    if task is None and c.cm is not None:
+        single = is_single_label(None, matrix_in_order(c.cm, c.epoch, c.classes))
+        task = "multiclass" if single else "multilabel"
+    return S.ErrorsOverview(
+        available=True, task=task, ordinal=c.ordinal, classes=c.classes, sources=sources,
+        source=VAL, epochs=c.epochs, epoch=c.epoch, best_epoch=c.best_epoch,
+        views=_csv_views(c), origin=CSV)
+
+
+def csv_confusion(c: CsvData) -> S.ConfusionResult:
+    if c.cm is None or c.cm[c.cm["epoch"] == c.epoch].empty:
+        raise Unavailable("This run has no confusion CSV at this epoch. " + NEEDS_MONITOR)
+    names = c.classes
+    matrix = matrix_in_order(c.cm, c.epoch, names)
+    single = is_single_label(c.task, matrix)
+    reading = detail = None
+    top: list[S.TopConfusion] = []
+    if single and len(names) >= 2:
+        r = read_matrix(names, matrix, None, c.ordinal)
+        reading, detail = r.sentence, r.detail
+    elif not single and len(names) >= 2:
+        top = [S.TopConfusion(true=r.true_class, pred=r.pred_class, value=float(r.value), lift=float(r.lift))
+               for r in top_confusions_by_lift(c.cm, c.epoch, k=_TOP_CONFUSIONS).itertuples()]
+    note = _csv_note(c)
+    return S.ConfusionResult(
+        source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
+        origin_note=note + " Each row is the share of that class (no counts). " + _CSV_THRESHOLD,
+        kind="single" if single else "multilabel", classes=names, matrix=matrix.tolist(),
+        reading=reading, reading_detail=detail, top_confusions=top, clickable=False)
+
+
+def csv_per_class(c: CsvData) -> S.PerClassResult:
+    if c.pc is None or c.pc[c.pc["epoch"] == c.epoch].empty:
+        raise Unavailable("This run has no per-class CSV at this epoch. " + NEEDS_MONITOR)
+    ep = c.pc[c.pc["epoch"] == c.epoch].sort_values("class_idx")
+    rows = [S.ClassRow(name=str(r.class_name), precision=_num(r.precision), recall=_num(r.recall),
+                       f1=_num(r.f1)) for r in ep.itertuples()]
+    note = _csv_note(c)
+    out = S.PerClassResult(source=VAL, epoch=c.epoch, data="csv", n=0, note=note, origin=CSV,
+                           origin_note=note + " " + _CSV_THRESHOLD, classes=rows,
+                           threshold=None, threshold_note=_CSV_THRESHOLD)
+    eps = sorted(int(e) for e in c.pc["epoch"].unique())
+    if len(eps) >= 2:
+        out.trend_epochs = eps
+        for r in rows:
+            sub = c.pc[c.pc["class_name"] == r.name].set_index("epoch")
+            col = {k: [_num(sub.at[e, k]) if e in sub.index else None for e in eps]
+                   for k in ("precision", "recall", "f1")}
+            out.trend.append(S.ClassTrend(name=r.name, **col))
+    return out
 
 # ── Confusion ──────────────────────────────────────────────────────────────────────────────
 
@@ -585,6 +718,22 @@ def _class_scores(p: np.ndarray, y: np.ndarray, task: str, thr: float | None):
     return per["precision"][0], per["recall"][0], per["f1"][0]
 
 
+def _per_class_threshold_note(ld: Loaded, thr: float | None, requested: float | None) -> str:
+    """Which decision rule the per-class scores use. The CSV of `--layers confusion` (and the
+    Streamlit tab that reads it) scored multi-label classes at a fixed 0.5."""
+    if thr is None:
+        return "Multiclass: each sample goes to its most probable class (the argmax); there is no threshold."
+    if requested is not None:
+        head = f"Threshold {thr:.2f}: the one you chose."
+    elif ld.is_test:
+        head = f"Threshold {thr:.2f}: the one recorded by `eval`."
+    else:
+        head = f"Threshold {thr:.2f}: the validation-optimal one recorded by the run at epoch {ld.epoch}."
+    if abs(thr - 0.5) < 1e-9:
+        return head + " This is also the fixed threshold of the older per-class CSV, so the scores match it."
+    return head + " The older per-class CSV scored at a fixed 0.50: set 0.50 to match it."
+
+
 def per_class_view(ld: Loaded, data: str | None, threshold: float | None) -> S.PerClassResult:
     p, y, used = _pick(ld, data, "full")
     thr = _threshold(ld, threshold)
@@ -593,7 +742,8 @@ def per_class_view(ld: Loaded, data: str | None, threshold: float | None) -> S.P
     names = _names(ld)
     rows = [S.ClassRow(name=names[i], support=int(support[i]), precision=_num(prec[i]),
                        recall=_num(rec[i]), f1=_num(f1[i])) for i in range(len(names))]
-    out = S.PerClassResult(**_header(ld, used, len(p)), classes=rows, threshold=thr)
+    out = S.PerClassResult(**_header(ld, used, len(p)), classes=rows, threshold=thr,
+                           threshold_note=_per_class_threshold_note(ld, thr, threshold))
     if ld.is_test or len(ld.epochs) < 2:
         return out
     # The same three scores at every inspected epoch, each with the threshold that epoch recorded.
@@ -881,11 +1031,19 @@ def _run_or_404(store: RunStore, run_id: str) -> RunInfo:
 
 
 def _guard(store: RunStore, run_id: str, source: str, epoch: int | None,
-           empty: Callable[[str], Any], build: Callable[[Loaded], Any]):
-    """Load the data and build a view; ``empty(reason)`` answers when the run has none."""
+           empty: Callable[[str], Any], build: Callable[[Loaded], Any],
+           csv: Callable[[CsvData], Any] | None = None):
+    """Load the data and build a view; ``empty(reason)`` answers when the run has none. ``csv``
+    is the fallback of a validation view for a run with the CSVs of `--layers confusion` but
+    without the prediction monitor."""
     run = _run_or_404(store, run_id)
     try:
-        return build(load(store, run, source, epoch))
+        try:
+            return build(load(store, run, source, epoch))
+        except Unavailable:
+            if csv is None or source != VAL:
+                raise
+            return csv(csv_load(store, run, epoch))
     except Unavailable as exc:
         return empty(str(exc))
     except BadRequest as exc:
@@ -926,7 +1084,7 @@ def get_confusion(run_id: str, source: Source = VAL, epoch: int | None = EPOCH,
     co-activation matrix (cell i, j: samples labelled i and predicted j) and the pairs ranked by
     lift. ``data=subset`` (default) is the monitored set whose samples a cell can list."""
     return _guard(store, run_id, source, epoch, _none(S.ConfusionResult),
-                  lambda ld: confusion_view(ld, data, threshold))
+                  lambda ld: confusion_view(ld, data, threshold), csv=csv_confusion)
 
 
 @router.get("/runs/{run_id}/errors/samples", response_model=S.SamplePage,
@@ -983,7 +1141,7 @@ def get_per_class(run_id: str, source: Source = VAL, epoch: int | None = EPOCH,
     validation, the trend over the inspected epochs (each at its own recorded threshold unless
     ``threshold`` is given)."""
     return _guard(store, run_id, source, epoch, _none(S.PerClassResult),
-                  lambda ld: per_class_view(ld, data, threshold))
+                  lambda ld: per_class_view(ld, data, threshold), csv=csv_per_class)
 
 
 @router.get("/runs/{run_id}/errors/curves", response_model=S.CurvesResult,

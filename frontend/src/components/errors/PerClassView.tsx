@@ -62,15 +62,18 @@ function Body({ r }: { r: PerClassResult }) {
   const rows = useMemo(() => sortClasses(r.classes, sort), [r.classes, sort]);
   const trend = useMemo(() => trendOption(r, metric, chosen, theme, scope.epoch), [r, metric, chosen, theme, scope.epoch]);
   const where = r.threshold == null ? "the argmax of each sample" : `threshold ${f2(r.threshold)}`;
+  const fromCsv = r.origin === "csv";
+  const sorts = fromCsv ? SORTS.filter((s) => s.value !== "support") : SORTS;
   return (
     <>
       <ScopeNote>
-        {r.note} Scores at {where}.
+        {fromCsv ? r.origin_note : `${r.note} Scores at ${where}.`}
+        {!fromCsv && r.threshold_note && r.threshold != null ? ` ${r.threshold_note}` : ""}
       </ScopeNote>
       <Panel className="p-2 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3">
           <h3 className="m-0 text-base font-semibold">Precision, recall and F1 by class</h3>
-          <Segmented label="Order of the classes" options={SORTS} value={sort} onChange={setSort} />
+          <Segmented label="Order of the classes" options={sorts} value={sort} onChange={setSort} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
@@ -107,7 +110,7 @@ function Body({ r }: { r: PerClassResult }) {
         </div>
       </Panel>
       <HowToRead>
-        Low recall means the model misses the class; low precision means it over-predicts it. The samples column says whether a weak score is on a rare class or a real failure.
+        Low recall means the model misses the class; low precision means it over-predicts it. {fromCsv ? "" : "The samples column says whether a weak score is on a rare class or a real failure."}
         {scope.source === "val" ? " The numbers are those of the epoch chosen above." : ""}
       </HowToRead>
       <TableDetails title="Per-class scores as a table" data={perClassTable(r)} />

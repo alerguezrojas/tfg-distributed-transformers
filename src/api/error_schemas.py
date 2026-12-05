@@ -57,6 +57,7 @@ class ErrorsOverview(Model):
     has_thumbs: bool = False
     groups: list[str] = Field(default_factory=list)
     views: list[ErrorView] = Field(default_factory=list)
+    origin: str = "monitor"                 # monitor | csv (a run with only the CSVs of --layers confusion)
 
 
 class _Base(Model):
@@ -68,6 +69,8 @@ class _Base(Model):
     data: str = "subset"            # full | subset | test
     n: int = 0
     note: str = ""                  # one sentence: which samples the numbers are computed on
+    origin: str = "monitor"         # monitor | test | csv: where the figures come from
+    origin_note: str = ""           # one line saying it in words (the CSV case also gives the threshold)
 
 
 # ── Confusion ──────────────────────────────────────────────────────────────────────────────
@@ -90,7 +93,7 @@ class TopConfusion(Model):
 class ConfusionResult(_Base):
     kind: str = "single"            # single | binary | multilabel
     classes: list[str] = Field(default_factory=list)       # labels of the rows and columns
-    matrix: list[list[int]] = Field(default_factory=list)
+    matrix: list[list[float]] = Field(default_factory=list)   # counts; row shares when origin is csv
     per_class: list[ClassCounts] = Field(default_factory=list)
     threshold: float | None = None
     reading: str | None = None
@@ -148,7 +151,7 @@ class SampleDetail(_Base):
 
 class ClassRow(Model):
     name: str
-    support: int
+    support: int | None = None      # null when the scores come from a CSV (it keeps no counts)
     precision: float | None = None
     recall: float | None = None
     f1: float | None = None
@@ -162,6 +165,7 @@ class ClassTrend(Model):
 
 
 class PerClassResult(_Base):
+    threshold_note: str | None = None     # which decision rule the scores use, in words
     classes: list[ClassRow] = Field(default_factory=list)
     threshold: float | None = None
     trend_epochs: list[int] = Field(default_factory=list)
