@@ -6,6 +6,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Investigación de visualización del modelo por dentro**
+  ([`docs/research/visualizacion_modelo.md`](docs/research/visualizacion_modelo.md)): referencias
+  (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con
+  scroll, librerías de animación y gráficos con peso medido y prueba de la CSP actual, y cinco
+  ideas ordenadas para *Inside the model* con los datos reales que usan.
 - **Idiomas de la web v2, parte 1 (frontend)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): selector
   "English" / "Español" en la barra superior, junto al del tema; el idioma se guarda en
   `localStorage` (`paravit-lang`), `?lang=es` lo fuerza y `<html lang>` lo sigue. Todos los textos
