@@ -10,7 +10,6 @@ import re
 from collections.abc import Mapping, Sequence
 
 from src.web.run_summary import RunSummary
-from src.web.ui import theme
 
 NO_VALUE = "-"
 _DATASET_TITLES = {"panda": "PANDA", "bigearthnet": "BigEarthNet"}
@@ -60,6 +59,7 @@ _DUPLICATE = " (same timestamp as a run in another folder)"
 
 def table_rows(runs: Sequence, summaries: Mapping[str, RunSummary]) -> list[dict]:
     """One row per run, keyed by the run's id in ``summaries``."""
+    from src.web.ui import theme      # Streamlit lives behind it: the API reads this module too
     rows = []
     for r in runs:
         s = summaries[r.run_id]

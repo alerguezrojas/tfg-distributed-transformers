@@ -48,6 +48,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/predictor/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports of `paravit benchmark` */
+        get: operations["get_benchmarks_api_predictor_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/benchmarks/{bench_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One benchmark report
+         * @description The summary, per-batch table, precision comparison, DDP scenarios and cloud cost of one
+         *     report; ``epochs`` sets the length the cost is for.
+         */
+        get: operations["get_benchmark_api_predictor_benchmarks__bench_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prediction for one configuration
+         * @description Time per epoch and in total, memory per GPU, energy, the formulas behind them and the
+         *     predictor's record on that GPU. A model outside the curated table (or another resolution)
+         *     is profiled the first time, in a child process: it can take a few seconds.
+         */
+        get: operations["get_estimate_api_predictor_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Predictor form offers
+         * @description Models, GPUs, strategies, precisions, image sizes, dataset presets, the defaults and the
+         *     limits of every number.
+         */
+        get: operations["get_options_api_predictor_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expected F1 and the predictor's error against measurements */
+        get: operations["get_quality_api_predictor_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The predictor against every real run
+         * @description What the predictor said for each run's own setup next to what it measured. The first call
+         *     starts the pass over the logs in the background; ``running`` says whether it is still going.
+         */
+        get: operations["get_run_predictions_api_predictor_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/scaling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scaling with the number of GPUs and cloud cost */
+        get: operations["get_scaling_api_predictor_scaling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -297,6 +433,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Predictor form filled in from a run */
+        get: operations["get_run_setup_api_runs__run_id__prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/training": {
         parameters: {
             query?: never;
@@ -471,6 +624,112 @@ export interface components {
              * @default []
              */
             z: (number | null)[][];
+        };
+        /** BenchmarkDdpRow */
+        BenchmarkDdpRow: {
+            /**
+             * Bottleneck
+             * @default
+             */
+            bottleneck: string;
+            /** Efficiency Pct */
+            efficiency_pct?: number | null;
+            /** Global Batch */
+            global_batch?: number | null;
+            /** N Gpus */
+            n_gpus: number;
+            /** Speedup */
+            speedup?: number | null;
+            /** Total H */
+            total_h?: number | null;
+            /** Train Epoch Min */
+            train_epoch_min?: number | null;
+        };
+        /** BenchmarkItem */
+        BenchmarkItem: {
+            /** Env */
+            env: string;
+            /** Gpu */
+            gpu: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+        };
+        /** BenchmarkPrecision */
+        BenchmarkPrecision: {
+            /** Fp32 Img S */
+            fp32_img_s: number;
+            /** Speedup */
+            speedup: number;
+            /** Tc Img S */
+            tc_img_s: number;
+            /** Tc Precision */
+            tc_precision: string;
+        };
+        /** BenchmarkRow */
+        BenchmarkRow: {
+            /** Batch */
+            batch: number;
+            /** Epoch Min */
+            epoch_min?: number | null;
+            /** Img S Eval */
+            img_s_eval?: number | null;
+            /** Img S Train */
+            img_s_train?: number | null;
+            /** Oom */
+            oom: boolean;
+            /** Peak Vram Gb */
+            peak_vram_gb?: number | null;
+            /** Trace */
+            trace: string;
+        };
+        /** BenchmarkView */
+        BenchmarkView: {
+            /** Best Img S */
+            best_img_s?: number | null;
+            /**
+             * Bound
+             * @description io | compute | '' (not measured).
+             * @default
+             */
+            bound: string;
+            /** Cost */
+            cost: components["schemas"]["CostRow"][];
+            /** Ddp */
+            ddp: components["schemas"]["BenchmarkDdpRow"][];
+            /**
+             * Details
+             * @description System, memory and disk lines of the report.
+             */
+            details: string[];
+            /** Epochs */
+            epochs: number;
+            /** Fastest Epoch Min */
+            fastest_epoch_min?: number | null;
+            /** Free Vram Gb */
+            free_vram_gb?: number | null;
+            /** Gpu */
+            gpu: string;
+            /** Gpu Hours */
+            gpu_hours?: number | null;
+            /** Id */
+            id: string;
+            /** Max Batch */
+            max_batch?: number | null;
+            /** Model */
+            model: string;
+            /** Params M */
+            params_m?: number | null;
+            precision?: components["schemas"]["BenchmarkPrecision"] | null;
+            /** Rows */
+            rows: components["schemas"]["BenchmarkRow"][];
+            /** Sentence */
+            sentence: string;
+            /** Vram Gb */
+            vram_gb?: number | null;
         };
         /** Case */
         Case: {
@@ -876,6 +1135,40 @@ export interface components {
             /** Test Metric Name */
             test_metric_name: string;
         };
+        /** CostRow */
+        CostRow: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Gpu */
+            gpu: string;
+            /** Provider */
+            provider: string;
+            /** Scaled */
+            scaled: boolean;
+            /** Usd Per Hour */
+            usd_per_hour: number;
+        };
+        /** DatasetPreset */
+        DatasetPreset: {
+            /** Id */
+            id: string;
+            /** In Chans */
+            in_chans: number;
+            /** Label */
+            label: string;
+            /** Num Classes */
+            num_classes: number;
+            /**
+             * Train
+             * @description Train images per epoch.
+             */
+            train: number;
+            /**
+             * Val
+             * @description Validation images; None = about 0.51 x train.
+             */
+            val?: number | null;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -948,6 +1241,27 @@ export interface components {
              */
             values: (number | null)[][];
         };
+        /** ErrorGroupRow */
+        ErrorGroupRow: {
+            /** Gpu */
+            gpu: string;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             */
+            kind: string;
+            /** Mean Signed Pct */
+            mean_signed_pct: number;
+            /** Median Abs Pct */
+            median_abs_pct: number;
+            /** N */
+            n: number;
+            /**
+             * Within Pct
+             * @description Share (0 to 1) of the runs within 20 % of the measured epoch time.
+             */
+            within_pct: number;
+        };
         /** Finding */
         Finding: {
             /**
@@ -966,6 +1280,15 @@ export interface components {
             exact: number;
             /** Within One */
             within_one?: number | null;
+        };
+        /** FormulaRow */
+        FormulaRow: {
+            /** Formula */
+            formula: string;
+            /** Term */
+            term: string;
+            /** Value */
+            value: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1202,6 +1525,366 @@ export interface components {
             /** P95 Step Ms */
             p95_step_ms?: number | null;
         };
+        /**
+         * PredictionSetup
+         * @description The Predictor form filled in from a run (the link "Predict this configuration").
+         */
+        PredictionSetup: {
+            /** Available */
+            available: boolean;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            params?: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** PredictionView */
+        PredictionView: {
+            answer: components["schemas"]["PredictorAnswer"];
+            /** Assumptions */
+            assumptions: string;
+            /** Calibrated With Rc */
+            calibrated_with_rc: boolean;
+            /** Energy Caption */
+            energy_caption: string;
+            /** Energy Note */
+            energy_note: string;
+            /** Energy Rows */
+            energy_rows: components["schemas"]["FormulaRow"][];
+            /** Memory Rows */
+            memory_rows: components["schemas"]["FormulaRow"][];
+            /** Notes */
+            notes: string[];
+            params: components["schemas"]["PredictorParams"];
+            profile: components["schemas"]["PredictorProfile"];
+            /** Time Rows */
+            time_rows: components["schemas"]["FormulaRow"][];
+            trust: components["schemas"]["PredictorTrust"];
+        };
+        /**
+         * PredictorAnswer
+         * @description The numbers of one configuration. An epoch is training plus validation; the inspection
+         *     of a run (monitor, Grad-CAM) is not part of it.
+         */
+        PredictorAnswer: {
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Bottleneck */
+            bottleneck: string;
+            /** Efficiency */
+            efficiency: number;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Energy Total Wh */
+            energy_total_wh: number;
+            /**
+             * Epoch S
+             * @description Time of one epoch, training plus validation.
+             */
+            epoch_s: number;
+            /** Epochs */
+            epochs: number;
+            /** Eval Epoch S */
+            eval_epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** Gpu Vram Gb */
+            gpu_vram_gb?: number | null;
+            /** Recommended Batch */
+            recommended_batch: number;
+            /**
+             * Sentence
+             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             */
+            sentence: string;
+            /** Speedup */
+            speedup: number;
+            /** Throughput Source */
+            throughput_source: string;
+            /**
+             * Total S
+             * @description `epochs` epochs, training plus validation.
+             */
+            total_s: number;
+            /** Train Epoch S */
+            train_epoch_s: number;
+            /** Train Ips Per Gpu */
+            train_ips_per_gpu: number;
+            /** Train Total S */
+            train_total_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorGpu */
+        PredictorGpu: {
+            /** Fp32 Tflops */
+            fp32_tflops: number;
+            /** Name */
+            name: string;
+            /**
+             * Power Calibrated
+             * @description The power per GPU was measured here; otherwise a TDP fallback.
+             */
+            power_calibrated: boolean;
+            /**
+             * Throughput Fit
+             * @description measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.
+             */
+            throughput_fit: string;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorLimits */
+        PredictorLimits: {
+            /** Batch */
+            batch: [
+                number,
+                number
+            ];
+            /** Epochs */
+            epochs: [
+                number,
+                number
+            ];
+            /** Micro Batches */
+            micro_batches: [
+                number,
+                number
+            ];
+            /** N Gpus */
+            n_gpus: [
+                number,
+                number
+            ];
+            /** Rc */
+            rc: [
+                number,
+                number
+            ];
+            /** Train */
+            train: [
+                number,
+                number
+            ];
+        };
+        /** PredictorModelOption */
+        PredictorModelOption: {
+            /** Gflops Fwd */
+            gflops_fwd: number;
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+        };
+        /** PredictorOptions */
+        PredictorOptions: {
+            /** Datasets */
+            datasets: components["schemas"]["DatasetPreset"][];
+            defaults: components["schemas"]["PredictorParams"];
+            /** Disks */
+            disks: string[];
+            /** Gpus */
+            gpus: components["schemas"]["PredictorGpu"][];
+            /** Img Sizes */
+            img_sizes: number[];
+            limits: components["schemas"]["PredictorLimits"];
+            /**
+             * Models
+             * @description The curated, calibrated models. Any other timm name is profiled in a child process.
+             */
+            models: components["schemas"]["PredictorModelOption"][];
+            /** Precisions */
+            precisions: string[];
+            /**
+             * Seen Models
+             * @description Models of the runs in logs/ outside the curated table.
+             */
+            seen_models: string[];
+            /** Strategies */
+            strategies: string[];
+        };
+        /**
+         * PredictorParams
+         * @description The configuration the predictor answers for (every field is a query parameter).
+         */
+        PredictorParams: {
+            /**
+             * Batch
+             * @description Global batch size (split across the GPUs of a data-parallel run).
+             */
+            batch: number;
+            /**
+             * Dataset
+             * @description Preset id, or 'custom'.
+             */
+            dataset: string;
+            /** Disk */
+            disk: string;
+            /** Epochs */
+            epochs: number;
+            /** Gpu */
+            gpu: string;
+            /** Img Size */
+            img_size: number;
+            /** In Chans */
+            in_chans: number;
+            /** Micro Batches */
+            micro_batches: number;
+            /** Model */
+            model: string;
+            /** N Gpus */
+            n_gpus: number;
+            /** Num Classes */
+            num_classes: number;
+            /** Precision */
+            precision: string;
+            /**
+             * Rc
+             * @description Measured single-GPU fp32 img/s to calibrate with.
+             */
+            rc?: number | null;
+            /** Strategy */
+            strategy: string;
+            /** Train */
+            train: number;
+            /** Val */
+            val?: number | null;
+        };
+        /** PredictorProfile */
+        PredictorProfile: {
+            /**
+             * Calibrated
+             * @description A curated table entry (False = profiled automatically).
+             */
+            calibrated: boolean;
+            /** Gflops Fwd */
+            gflops_fwd: number;
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+            /** Saved Gb Per Img */
+            saved_gb_per_img?: number | null;
+        };
+        /** PredictorScalingPoint */
+        PredictorScalingPoint: {
+            /** Bottleneck */
+            bottleneck: string;
+            /** Efficiency */
+            efficiency: number;
+            /** Energy Total Wh */
+            energy_total_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** N Gpus */
+            n_gpus: number;
+            /** Speedup */
+            speedup: number;
+            /** Train Epoch S */
+            train_epoch_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorScalingView */
+        PredictorScalingView: {
+            /** Cost */
+            cost: components["schemas"]["CostRow"][];
+            /**
+             * Gpu Hours
+             * @description GPU-hours the chosen configuration bills: total time x GPUs of a data-parallel run.
+             */
+            gpu_hours: number;
+            /** Note */
+            note: string;
+            /** Points */
+            points: components["schemas"]["PredictorScalingPoint"][];
+            /**
+             * Strategy Used
+             * @description The strategy the points are for (data-parallel when the chosen one is not).
+             */
+            strategy_used: string;
+        };
+        /**
+         * PredictorTrust
+         * @description How far the predictor can be trusted on the chosen GPU, from the real runs of logs/.
+         */
+        PredictorTrust: {
+            /**
+             * Done
+             * @description Runs already checked.
+             */
+            done: number;
+            /** Gpu */
+            gpu: string;
+            /** Median Abs Pct */
+            median_abs_pct?: number | null;
+            /**
+             * N Runs
+             * @description Runs on this GPU with both a prediction and a measured epoch time.
+             */
+            n_runs: number;
+            /**
+             * Running
+             * @description The first pass over the logs is still going.
+             */
+            running: boolean;
+            /** Sentence */
+            sentence: string;
+            /** Total */
+            total: number;
+        };
+        /** QualityPoint */
+        QualityPoint: {
+            /** Epoch */
+            epoch: number;
+            /** Train F1 */
+            train_f1: number;
+            /** Val F1 */
+            val_f1: number;
+        };
+        /**
+         * QualityView
+         * @description The F1 prior of the configuration and the predictor's record against measured epoch times.
+         */
+        QualityView: {
+            /** Band */
+            band: number;
+            /** Best Epoch */
+            best_epoch: number;
+            /** Confidence */
+            confidence: string;
+            /** Curve */
+            curve: components["schemas"]["QualityPoint"][];
+            /** Done */
+            done: number;
+            /** Early Stop Epoch */
+            early_stop_epoch: number;
+            /** Expected Best F1 */
+            expected_best_f1: number;
+            /** Groups */
+            groups: components["schemas"]["ErrorGroupRow"][];
+            /** Notes */
+            notes: string[];
+            /**
+             * Prior Applies
+             * @description The prior is anchored to BigEarthNet runs.
+             */
+            prior_applies: boolean;
+            /** Prior Note */
+            prior_note: string;
+            /** Running */
+            running: boolean;
+            /** Total */
+            total: number;
+        };
         /** Reading */
         Reading: {
             /** Code */
@@ -1351,6 +2034,64 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * RunPredictionRow
+         * @description What the predictor said for one run's own setup, and what the run measured.
+         */
+        RunPredictionRow: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Error Pct */
+            error_pct?: number | null;
+            /** Gpu */
+            gpu?: string | null;
+            /** Gpu Known */
+            gpu_known: boolean;
+            /** Img Size */
+            img_size: number;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             */
+            kind: string;
+            /** Measured S */
+            measured_s?: number | null;
+            /** Measured Wh */
+            measured_wh?: number | null;
+            /** N Gpus */
+            n_gpus?: number | null;
+            /** N Train */
+            n_train?: number | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Predicted S */
+            predicted_s?: number | null;
+            /** Predicted Wh */
+            predicted_wh?: number | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Skipped
+             * @default
+             */
+            skipped: string;
+            /** Throughput */
+            throughput: string;
+        };
+        /** RunPredictions */
+        RunPredictions: {
+            /** Done */
+            done: number;
+            /** Rows */
+            rows: components["schemas"]["RunPredictionRow"][];
+            /** Running */
+            running: boolean;
+            /** Total */
+            total: number;
         };
         /**
          * RunRow
@@ -1804,6 +2545,237 @@ export interface operations {
             };
         };
     };
+    get_benchmarks_api_predictor_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkItem"][];
+                };
+            };
+        };
+    };
+    get_benchmark_api_predictor_benchmarks__bench_id__get: {
+        parameters: {
+            query?: {
+                epochs?: number;
+            };
+            header?: never;
+            path: {
+                bench_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_estimate_api_predictor_estimate_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_options_api_predictor_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictorOptions"];
+                };
+            };
+        };
+    };
+    get_quality_api_predictor_quality_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_predictions_api_predictor_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPredictions"];
+                };
+            };
+        };
+    };
+    get_scaling_api_predictor_scaling_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictorScalingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_runs_get: {
         parameters: {
             query?: never;
@@ -2172,6 +3144,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_setup_api_runs__run_id__prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionSetup"];
                 };
             };
             /** @description Validation Error */

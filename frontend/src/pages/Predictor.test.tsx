@@ -1,0 +1,192 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppRoutes, Providers, createQueryClient } from "../App";
+import { ThemeProvider } from "../lib/theme";
+import { runDetail, runRow } from "../test/fixtures";
+import { benchmark, estimate, options, prediction, quality, runPredictions, scaling } from "../test/predictorFixtures";
+
+// ECharts needs a canvas, which jsdom does not have: the options are checked in predictorCharts.test.ts.
+vi.mock("../components/EChart", () => ({
+  EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
+}));
+
+const ROWS = [runRow({ id: "r1", model: "vit_base_patch16_224", mode: "ddp", precision: "fp32", dataset: "bigearthnet", started_at: "2026-11-02T10:00:00" })];
+let urls: string[] = [];
+const ID = "01122026_100000";
+
+function mockApi(routes: Record<string, unknown | ((url: URL) => unknown)>) {
+  urls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) => {
+      urls.push(input);
+      const url = new URL(input, "http://localhost");
+      const hit = routes[url.pathname];
+      if (hit === undefined) return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+      return new Response(JSON.stringify(typeof hit === "function" ? hit(url) : hit), { status: 200 });
+    }),
+  );
+}
+
+function Where() {
+  const l = useLocation();
+  return <output data-testid="where">{`${l.pathname}${l.search}`}</output>;
+}
+
+function renderAt(path: string) {
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 10_000, refetchOnWindowFocus: false } });
+  return render(
+    <ThemeProvider>
+      <Providers client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+          <Where />
+        </MemoryRouter>
+      </Providers>
+    </ThemeProvider>,
+  );
+}
+
+const API = {
+  "/api/runs": ROWS,
+  "/api/predictor/options": options(),
+  "/api/predictor/estimate": estimate(),
+  "/api/predictor/quality": quality(),
+  "/api/predictor/scaling": scaling(),
+  "/api/predictor/benchmarks": [{ id: "benchmark_04062026_173251", label: "vit_base on Tesla T4, 04/06/2026 17:32", env: "kaggle", model: "vit_base_patch16_224", gpu: "Tesla T4" }],
+  "/api/predictor/benchmarks/benchmark_04062026_173251": benchmark(),
+  "/api/predictor/runs": runPredictions([prediction("r1")]),
+};
+
+beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: false })));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Predictor page", () => {
+  it("opens with the sentence and the four figures of the default configuration", async () => {
+    mockApi(API);
+    renderAt("/predictor");
+    expect(await screen.findByText(/ViT-B\/16 on 2 x Tesla T4, ddp: an epoch takes 2\.0 min, 15 epochs 30\.0 min/)).toBeInTheDocument();
+    const strip = screen.getByLabelText("Prediction for this configuration");
+    expect(within(strip).getByText("Epoch time").nextSibling).toHaveTextContent("2.0 min");
+    expect(within(strip).getByText("training 1.7 min, validation 20 s")).toBeInTheDocument();
+    expect(within(strip).getByText("fits in 16 GB")).toBeInTheDocument();
+    expect(screen.getByText(/On Tesla T4 the predicted epoch time has been off by a median of 16 % over 50 real runs/)).toBeInTheDocument();
+    // The browser asks the API: the form's values travel as query parameters.
+    const call = urls.find((u) => u.startsWith("/api/predictor/estimate"))!;
+    expect(new URL(call, "http://x").searchParams.get("gpu")).toBe("Tesla T4");
+  });
+
+  it("links to the real runs that have this configuration", async () => {
+    mockApi(API);
+    renderAt("/predictor");
+    const link = await screen.findByRole("link", { name: /ViT-B\/16 on BigEarthNet, ddp, fp32/ });
+    expect(link).toHaveAttribute("href", "/runs/r1");
+    expect(screen.getByText(/A real run has this configuration/)).toBeInTheDocument();
+  });
+
+  it("changes the answer and the address when the form changes", async () => {
+    mockApi({ ...API, "/api/predictor/estimate": (u: URL) => estimate({ epoch_s: u.searchParams.get("gpu") === "H100" ? 30 : 119.97 }) });
+    renderAt("/predictor");
+    await screen.findByText(/an epoch takes 2\.0 min/);
+    await userEvent.selectOptions(screen.getByLabelText("GPU"), "H100");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("gpu=H100"));
+    await screen.findByText(/an epoch takes 30 s/);
+  });
+
+  it("keeps the view and the configuration in the address", async () => {
+    mockApi(API);
+    renderAt("/predictor?gpu=H100&view=scaling&precision=amp");
+    await screen.findByText(/an epoch takes/);
+    expect(screen.getByRole("button", { name: "Scaling and cost", pressed: true })).toBeInTheDocument();
+    expect(await screen.findByText(/Speedup against one GPU/)).toBeInTheDocument();
+    const call = urls.find((u) => u.startsWith("/api/predictor/estimate"))!;
+    expect(new URL(call, "http://x").searchParams.get("precision")).toBe("amp");
+    await userEvent.click(screen.getByRole("button", { name: "Formulas" }));
+    await waitFor(() => expect(screen.getByTestId("where")).not.toHaveTextContent("view="));
+    expect(screen.getByTestId("where")).toHaveTextContent("gpu=H100");
+  });
+
+  it("shows the formulas, the quality and the record of the predictor", async () => {
+    mockApi(API);
+    renderAt("/predictor");
+    expect(await screen.findByRole("heading", { name: "Time per epoch" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Memory per GPU" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Quality" }));
+    expect(await screen.findByText("0.549")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: /Error of the predicted epoch time by GPU/ });
+    expect(within(table).getByText("validation (out-of-sample)")).toBeInTheDocument();
+    expect(within(table).getByText("calibration (in-sample)")).toBeInTheDocument();
+  });
+
+  it("sets the predictor against the real runs, one machine at a time", async () => {
+    const preds = runPredictions([prediction("r1"), prediction("x", { gpu: "Tesla V100", error_pct: 90, predicted_s: 190, measured_s: 100 })]);
+    mockApi({ ...API, "/api/predictor/runs": preds });
+    renderAt("/predictor?view=runs");
+    const table = await screen.findByRole("table", { name: /Predicted and measured epoch time of every run/ });
+    // Chosen GPU first: only its run is listed, and the others are one choice away.
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByText("Within 20 %")).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Machine"), "all");
+    expect(await screen.findByText(/come from different machines/)).toBeInTheDocument();
+    expect(within(screen.getByRole("table", { name: /Predicted and measured epoch time of every run/ })).getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("lists the benchmark reports, or says how to make one", async () => {
+    mockApi(API);
+    renderAt("/predictor?view=benchmark");
+    expect(await screen.findByText("vit_base on T4, measured: up to 71 img/s.")).toBeInTheDocument();
+    expect(screen.getByText("Distributed scaling")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    mockApi({ ...API, "/api/predictor/benchmarks": [] });
+    renderAt("/predictor?view=benchmark");
+    expect(await screen.findByText(/There are no benchmark reports/)).toBeInTheDocument();
+  });
+
+  it("says why the form cannot be answered", async () => {
+    mockApi({ ...API, "/api/predictor/estimate": () => ({ detail: "x" }) });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) =>
+        input.startsWith("/api/predictor/estimate")
+          ? new Response(JSON.stringify({ detail: "timm cannot build or profile 'nope'." }), { status: 422 })
+          : new Response(JSON.stringify((API as Record<string, unknown>)[new URL(input, "http://x").pathname] ?? {}), { status: 200 }),
+      ),
+    );
+    renderAt("/predictor?model=nope");
+    expect(await screen.findByText("timm cannot build or profile 'nope'.")).toBeInTheDocument();
+  });
+
+  it("is in the top bar after Compare", async () => {
+    mockApi(API);
+    renderAt("/predictor");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(1, 4)).toEqual(["Runs", "Compare", "Predictor"]);
+  });
+});
+
+describe("Predict this configuration", () => {
+  const SETUP = (available: boolean) =>
+    available
+      ? { available: true, reason: "", params: { ...options().defaults, gpu: "Tesla V100", img_size: 512 }, notes: [] }
+      : { available: false, reason: "The run does not record the GPU.", params: null, notes: [] };
+
+  it("opens the Predictor with the values of the run", async () => {
+    mockApi({ [`/api/runs/${ID}`]: runDetail(), [`/api/runs/${ID}/prediction`]: SETUP(true), ...API });
+    renderAt(`/runs/${ID}`);
+    const link = await screen.findByRole("link", { name: "Predict this configuration" });
+    expect(link.getAttribute("href")).toContain("/predictor?");
+    expect(link.getAttribute("href")).toContain("gpu=Tesla+V100");
+    expect(link.getAttribute("href")).toContain("img_size=512");
+  });
+
+  it("says what a run does not record instead of a dead link", async () => {
+    mockApi({ [`/api/runs/${ID}`]: runDetail(), [`/api/runs/${ID}/prediction`]: SETUP(false), ...API });
+    renderAt(`/runs/${ID}`);
+    expect(await screen.findByText(/cannot take this run: the run does not record the GPU/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Predict this configuration" })).toBeNull();
+  });
+});
