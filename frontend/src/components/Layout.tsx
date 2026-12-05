@@ -19,6 +19,7 @@ function classicUrl(): string {
 const NAV = [
   { to: "/runs", label: "Runs" },
   { to: "/compare", label: "Compare" },
+  { to: "/predictor", label: "Predictor" },
 ];
 
 /** Three stacked layers: the mark of the project. */

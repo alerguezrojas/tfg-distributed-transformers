@@ -31,6 +31,17 @@ export type CompareSeries = components["schemas"]["CompareSeries"];
 export type CompareTable = components["schemas"]["CompareTable"];
 export type CompareCurveSet = components["schemas"]["CompareCurveSet"];
 export type SpeedupView = components["schemas"]["SpeedupView"];
+export type PredictorOptions = components["schemas"]["PredictorOptions"];
+export type PredictorParams = components["schemas"]["PredictorParams"];
+export type PredictionView = components["schemas"]["PredictionView"];
+export type QualityView = components["schemas"]["QualityView"];
+export type PredictorScalingView = components["schemas"]["PredictorScalingView"];
+export type BenchmarkItem = components["schemas"]["BenchmarkItem"];
+export type BenchmarkView = components["schemas"]["BenchmarkView"];
+export type RunPredictions = components["schemas"]["RunPredictions"];
+export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
+export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type FormulaRow = components["schemas"]["FormulaRow"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -89,6 +100,15 @@ export const api = {
   cases: (id: string) => getJson<CaseSet>(runPath(id, "cases")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
+  estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
+  predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),
+  predictorScaling: (p: PredictorParams) => getJson<PredictorScalingView>("/api/predictor/scaling" + query({ ...p })),
+  benchmarks: () => getJson<BenchmarkItem[]>("/api/predictor/benchmarks"),
+  benchmark: (id: string, epochs: number) =>
+    getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
+  runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
+  predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
   speedup: (ids: string[], baseline: string | null) =>
     getJson<SpeedupView>("/api/compare/speedup" + query({ runs: ids.join(","), baseline })),
 };

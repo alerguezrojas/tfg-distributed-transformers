@@ -195,6 +195,6 @@ describe("Runs page selection", () => {
     renderAt("/runs");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/compare");
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/^ParaViT-Lab/), "Runs", "Compare", "Classic dashboard (opens in a new tab)"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/^ParaViT-Lab/), "Runs", "Compare", "Predictor", "Classic dashboard (opens in a new tab)"]);
   });
 });

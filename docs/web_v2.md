@@ -203,6 +203,27 @@ endpoints responden con `available: false` y una razón, o con listas vacías, y
 el run no lo registró. Un parámetro fuera de rango (`sample`, `block`, `metric`, `group`) da 422.
 La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` fija el tema.
 
+### Endpoints de la página Predictor
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/predictor/options` | `PredictorOptions`: modelos de la tabla y los ya perfilados, GPU de `GPU_TABLE` (con su ajuste de throughput), estrategias, precisiones, discos, resoluciones, presets de dataset, valores por omisión y límites |
+| `GET /api/predictor/estimate?model=&gpu=&strategy=&n_gpus=&precision=&batch=&img_size=&train=&val=&epochs=...` | `PredictionView`: frase, tiempo por época (entrenamiento + validación) y total, memoria por GPU y si cabe, energía, cuello de botella, tablas de fórmulas (tiempo, memoria, energía), supuestos y el error del predictor en esa GPU (`trust`) |
+| `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU separando calibración (*in-sample*) y validación (*out-of-sample*) |
+| `GET /api/predictor/scaling?...` | `PredictorScalingView`: 1, 2, 4 y 8 GPUs (aceleración, eficiencia, cuello de botella, memoria y energía) y coste en la nube |
+| `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
+| `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
+| `GET /api/runs/{id}/prediction` | `PredictionSetup`: el formulario de un run (o por qué no se puede), para el enlace "Predict this configuration" |
+
+Todos los parámetros se validan con listas blancas o rangos (422 si no). El nombre de una GPU tal
+como lo registra un run (`Tesla V100-PCIE-32GB`) se resuelve a su entrada de la tabla. La API sigue
+sin importar torch: un modelo que no está en la tabla o una resolución distinta se perfilan en un
+proceso hijo (`python -m src.api.profile_worker`, uno a la vez, con tiempo límite) y el perfil se
+guarda en memoria y en `~/.cache/paravit/web_profiles.json`. Los errores de los 186 runs se calculan
+en un hilo de fondo (`RunEngine`, unos 2 min en frío) y las respuestas llevan `done`/`total`/`running`
+para que la página los muestre mientras avanzan. Las tablas de fórmulas salen de
+`src/web/predictor_tables.py`, las mismas que usa Streamlit.
+
 ## 5. Desarrollar y construir
 
 ```bash
@@ -391,15 +412,16 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | hecho (fase 4) |
 | Compare: por clase | Mapa de calor por clase entre runs | Compare | hecho (fase 4) |
 | Compare: semillas | Media ± desviación de runs que solo difieren en la semilla | Compare | hecho (fase 4) |
-| Predictor: Formulas | Respuesta para una configuración y su desglose | Predictor | pendiente |
-| Predictor: Quality | Error del predictor frente a medidas | Predictor | pendiente |
-| Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | pendiente |
-| Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | pendiente |
-| Predictor: Against real runs | Predicción frente a runs reales | Predictor | pendiente |
+| Predictor: Formulas | Respuesta para una configuración y su desglose | Predictor | hecho (fase 6a) |
+| Predictor: Quality | Error del predictor frente a medidas | Predictor | hecho (fase 6a) |
+| Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | hecho (fase 6a) |
+| Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | hecho (fase 6a) |
+| Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
 | Dataset | Historia del dataset, distribución de clases, ejemplos, modelos de datos | Dataset | pendiente |
 | Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
+| — | Enlace "Predict this configuration" desde un run y enlaces a los runs reales de una configuración | Run y Predictor | nuevo; hecho (fase 6a) |
 | — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo |
 
 ### Fases
@@ -412,9 +434,17 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
 5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
-6. **Predictor** y **Dataset**.
+6. **Predictor** (hecho en la fase 6a) y **Dataset**.
 7. **Paleta de órdenes** y bloque superior de Runs.
 8. **Retirar Streamlit** cuando el autor dé el visto bueno.
+
+### Predictor: calibración y validación
+
+El predictor solo se calibró con una configuración: un run `single`, fp32, ViT-B en la T4 (fijó
+MFU = 0,17). Solo esos runs se marcan "calibration (in-sample)"; todos los demás son "validation
+(out-of-sample)" y los errores de ambos grupos no se mezclan. El tiempo de época que se predice y se
+compara incluye la validación; el medido es la mediana de las épocas sin la primera. Los runs de
+máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed" lo dice.
 
 ## Datos mostrados: reglas que conviene recordar
 

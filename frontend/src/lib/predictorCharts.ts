@@ -1,0 +1,234 @@
+// Chart options and table twins of the Predictor page. Like charts.ts they only build data: the
+// drawing is ECharts' (EChart.tsx) and the colours come from the theme tokens.
+import type { EChartsCoreOption } from "echarts/core";
+import type { BenchmarkView, PredictorScalingView, QualityView, RunPredictionRow } from "./api";
+import { axisLabel, axisLine, axisName, esc, gridLines, SANS, tooltipStyle, type ChartTheme } from "./charts";
+import type { TableData } from "../components/ValueTable";
+import { fmtError, fmtSpan } from "./predictor";
+
+const quiet = { axisLine: { show: false }, axisTick: { show: false } };
+
+function base(t: ChartTheme, grid: Record<string, unknown>) {
+  return { animation: false, textStyle: { fontFamily: SANS, color: t.ink2 }, grid, legend: { show: false } };
+}
+
+// -- Expected quality ------------------------------------------------------------------------------
+
+/** The prior's validation F1 with its band, and the training F1 dotted. */
+export function priorOption(q: QualityView, t: ChartTheme): EChartsCoreOption {
+  const val = q.curve.map((p) => [p.epoch, p.val_f1] as [number, number]);
+  const lower = q.curve.map((p) => [p.epoch, Math.max(0, p.val_f1 - q.band)] as [number, number]);
+  const width = q.curve.map((p) => [p.epoch, p.val_f1 + q.band - Math.max(0, p.val_f1 - q.band)] as [number, number]);
+  const mark = { silent: true, animation: false, symbol: "none", label: { show: false } };
+  return {
+    ...base(t, { left: 48, right: 24, top: 16, bottom: 40 }),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "axis",
+      formatter: (ps: { seriesId: string; value: [number, number] }[]) => {
+        const v = ps.find((p) => p.seriesId === "val");
+        const tr = ps.find((p) => p.seriesId === "train");
+        return [`Epoch ${v?.value[0] ?? ""}`, v && `Validation F1: <b>${v.value[1].toFixed(3)}</b> (plus or minus ${q.band.toFixed(3)})`, tr && `Training F1: ${tr.value[1].toFixed(3)}`].filter(Boolean).join("<br/>");
+      },
+    },
+    xAxis: { type: "value", name: "Epoch", nameLocation: "middle", nameGap: 26, ...axisName(t), min: 1, max: "dataMax", minInterval: 1, axisLabel: axisLabel(t), ...quiet, splitLine: { show: false } },
+    yAxis: { type: "value", min: 0, max: 1, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
+    series: [
+      { id: "band-lo", type: "line", stack: "band", data: lower, symbol: "none", lineStyle: { width: 0 }, silent: true, z: 1 },
+      { id: "band-hi", type: "line", stack: "band", data: width, symbol: "none", lineStyle: { width: 0 }, areaStyle: { color: t.accent, opacity: 0.14 }, silent: true, z: 1 },
+      {
+        id: "train",
+        type: "line",
+        data: q.curve.map((p) => [p.epoch, p.train_f1] as [number, number]),
+        symbol: "none",
+        color: t.train,
+        lineStyle: { width: 2, type: [2, 4] as number[], color: t.train, cap: "round" },
+        z: 2,
+      },
+      {
+        id: "val",
+        type: "line",
+        data: val,
+        symbol: "none",
+        color: t.accent,
+        lineStyle: { width: 2.5, color: t.accent, join: "round", cap: "round" },
+        markLine: { ...mark, lineStyle: { color: t.accent, opacity: 0.3, width: 1, type: [3, 4] as number[] }, data: [{ xAxis: q.best_epoch }] },
+        z: 3,
+      },
+    ],
+  };
+}
+
+export function priorRows(q: QualityView): TableData {
+  return {
+    header: ["Epoch", "Validation F1", "Training F1"],
+    rows: q.curve.map((p) => [String(p.epoch), p.val_f1.toFixed(3), p.train_f1.toFixed(3)]),
+  };
+}
+
+// -- Scaling -----------------------------------------------------------------------------------------
+
+export function speedupOption(s: PredictorScalingView, t: ChartTheme): EChartsCoreOption {
+  const labels = s.points.map((p) => String(p.n_gpus));
+  return {
+    ...base(t, { left: 48, right: 24, top: 16, bottom: 44 }),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "axis",
+      formatter: (ps: { seriesName: string; marker: string; value: [string, number] }[]) =>
+        [`${ps[0]?.value[0] ?? ""} GPUs`, ...ps.map((p) => `${p.marker} ${esc(p.seriesName)}: <b>${p.value[1].toFixed(2)}x</b>`)].join("<br/>"),
+    },
+    xAxis: { type: "category", data: labels, name: "GPUs", nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
+    yAxis: { type: "value", min: 0, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
+    series: [
+      {
+        type: "line",
+        name: "Perfect scaling",
+        data: s.points.map((p) => [String(p.n_gpus), p.n_gpus]),
+        symbol: "none",
+        color: t.ink2,
+        lineStyle: { width: 1.5, type: [5, 5] as number[], color: t.ink2 },
+      },
+      {
+        type: "line",
+        name: "Predicted",
+        data: s.points.map((p) => [String(p.n_gpus), p.speedup]),
+        symbol: "circle",
+        symbolSize: 8,
+        color: t.accent,
+        itemStyle: { color: t.accent, borderColor: t.surface, borderWidth: 1.5 },
+        lineStyle: { width: 2.5, color: t.accent, join: "round", cap: "round" },
+      },
+    ],
+  };
+}
+
+export function scalingRows(s: PredictorScalingView): TableData {
+  return {
+    header: ["GPUs", "Epoch time", "Speedup", "Efficiency", "Limit", "Memory per GPU (GB)", "Energy, whole run (Wh)"],
+    rows: s.points.map((p) => [
+      String(p.n_gpus),
+      fmtSpan(p.epoch_s),
+      `${p.speedup.toFixed(2)}x`,
+      `${Math.round(p.efficiency * 100)} %`,
+      p.bottleneck,
+      p.vram_gb.toFixed(1) + (p.fits ? "" : " (does not fit)"),
+      p.energy_total_wh.toFixed(0),
+    ]),
+  };
+}
+
+// -- Benchmark -----------------------------------------------------------------------------------------
+
+function traces(b: BenchmarkView): string[] {
+  return [...new Set(b.rows.map((r) => r.trace))];
+}
+
+function batches(b: BenchmarkView): number[] {
+  return [...new Set(b.rows.filter((r) => !r.oom).map((r) => r.batch))].sort((x, y) => x - y);
+}
+
+/** Bars by batch size, one series per trace mode. */
+function perBatch(b: BenchmarkView, t: ChartTheme, pick: (r: BenchmarkView["rows"][number]) => number | null, unit: string, name: string, free?: number | null): EChartsCoreOption {
+  const xs = batches(b);
+  return {
+    ...base(t, { left: 8, right: 24, top: 24, bottom: 44, containLabel: true }),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (ps: { seriesName: string; marker: string; value: number | null; axisValue: string }[]) =>
+        [`Batch ${ps[0]?.axisValue ?? ""}`, ...ps.map((p) => `${p.marker} trace ${esc(p.seriesName)}: <b>${p.value == null ? "-" : p.value}</b> ${unit}`)].join("<br/>"),
+    },
+    xAxis: { type: "category", data: xs.map(String), name: "Batch size", nameLocation: "middle", nameGap: 28, ...axisName(t), axisLabel: axisLabel(t), ...axisLine(t) },
+    yAxis: { type: "value", name, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" }, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
+    series: traces(b).map((trace, i) => ({
+      type: "bar",
+      name: trace,
+      barMaxWidth: 26,
+      color: t.series[i % t.series.length],
+      itemStyle: { color: t.series[i % t.series.length], borderRadius: [4, 4, 0, 0] },
+      data: xs.map((x) => b.rows.find((r) => r.batch === x && r.trace === trace && !r.oom) ?? null).map((r) => (r ? pick(r) : null)),
+      markLine:
+        free && i === 0
+          ? { silent: true, symbol: "none", animation: false, lineStyle: { color: t.ink2, width: 1, type: [4, 4] as number[] }, label: { formatter: `Free memory ${free} GB`, color: t.ink2, fontFamily: SANS, fontSize: 12, position: "insideEndTop" }, data: [{ yAxis: free }] }
+          : undefined,
+    })),
+  };
+}
+
+export const throughputOption = (b: BenchmarkView, t: ChartTheme) => perBatch(b, t, (r) => r.img_s_train ?? null, "img/s", "img/s");
+export const vramOption = (b: BenchmarkView, t: ChartTheme) => perBatch(b, t, (r) => r.peak_vram_gb ?? null, "GB", "GB", b.free_vram_gb);
+
+export function traceNames(b: BenchmarkView): { name: string; index: number }[] {
+  return traces(b).map((name, index) => ({ name, index }));
+}
+
+export function benchmarkRows(b: BenchmarkView): TableData {
+  return {
+    header: ["Batch", "Trace", "Training img/s", "Evaluation img/s", "Peak memory (GB)", "Epoch (min)", "Fits"],
+    rows: b.rows.map((r) => [
+      String(r.batch),
+      r.trace,
+      r.img_s_train?.toFixed(1) ?? "-",
+      r.img_s_eval?.toFixed(1) ?? "-",
+      r.peak_vram_gb?.toFixed(2) ?? "-",
+      r.epoch_min?.toFixed(1) ?? "-",
+      r.oom ? "no" : "yes",
+    ]),
+  };
+}
+
+// -- Predicted against measured ------------------------------------------------------------------------
+
+const CALIBRATION = "calibration (in-sample)";
+
+/** Predicted and measured epoch time of every run with both, on log axes, with the diagonal of a
+ * perfect prediction. Calibration runs (the ones that set a constant) are told apart from the
+ * validation ones. */
+export function scatterOption(rows: RunPredictionRow[], names: Map<string, string>, t: ChartTheme): EChartsCoreOption {
+  const pts = rows.flatMap((r) => (r.predicted_s != null && r.measured_s != null ? [r] : []));
+  const values = pts.flatMap((r) => [r.predicted_s!, r.measured_s!]);
+  const lo = Math.pow(10, Math.floor(Math.log10(Math.min(...values, 10)) ));
+  const hi = Math.pow(10, Math.ceil(Math.log10(Math.max(...values, 100))));
+  const dot = (kind: string, color: string) => ({
+    type: "scatter",
+    name: kind,
+    data: pts.filter((r) => (r.kind === CALIBRATION) === (kind === "Calibration")).map((r) => ({ value: [r.predicted_s!, r.measured_s!], run: r.run_id, error: r.error_pct })),
+    symbolSize: 11,
+    itemStyle: { color, borderColor: t.surface, borderWidth: 1.5, opacity: 0.9 },
+  });
+  const axis = (name: string) => ({ type: "log" as const, min: lo, max: hi, name, nameLocation: "middle" as const, nameGap: 30, ...axisName(t), axisLabel: axisLabel(t, { formatter: (v: number) => fmtSpan(v) }), ...quiet, ...gridLines(t) });
+  return {
+    ...base(t, { left: 56, right: 24, top: 16, bottom: 48 }),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "item",
+      formatter: (p: { data?: { value: [number, number]; run: string; error: number | null } }) =>
+        p.data
+          ? [esc(names.get(p.data.run) ?? p.data.run), `Predicted ${fmtSpan(p.data.value[0])}, measured ${fmtSpan(p.data.value[1])}`, `Error <b>${fmtError(p.data.error)}</b>`].join("<br/>")
+          : "",
+    },
+    xAxis: axis("Predicted epoch time"),
+    yAxis: { ...axis("Measured epoch time"), nameLocation: "end" as const, nameGap: 12, nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" } },
+    series: [
+      { type: "line", name: "Perfect prediction", data: [[lo, lo], [hi, hi]], symbol: "none", silent: true, lineStyle: { width: 1.5, type: [5, 5] as number[], color: t.ink2 } },
+      dot("Validation", t.accent),
+      dot("Calibration", t.series[1] ?? t.valLoss),
+    ],
+  };
+}
+
+export function runsTable(rows: RunPredictionRow[], names: Map<string, string>): TableData {
+  return {
+    header: ["Run", "GPU", "Predicted epoch (s)", "Measured epoch (s)", "Error", "Kind"],
+    rows: rows.map((r) => [
+      names.get(r.run_id) ?? r.run_id,
+      r.gpu ?? "-",
+      r.predicted_s?.toFixed(1) ?? "-",
+      r.measured_s?.toFixed(1) ?? "-",
+      fmtError(r.error_pct),
+      r.kind,
+    ]),
+  };
+}

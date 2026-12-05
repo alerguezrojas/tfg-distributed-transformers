@@ -7,6 +7,7 @@ import { ClassSection } from "../components/overview/ClassSection";
 import { InsideBlock } from "../components/overview/InsideBlock";
 import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
 import { LearningWindow } from "../components/overview/LearningWindow";
+import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
 import { NoteList, PageTitle, Section, type Tone } from "../components/ui/primitives";
 import { api, type ClassReport, type RunDetail } from "../lib/api";
@@ -73,6 +74,7 @@ export function RunOverview() {
             </div>
           ))}
         </dl>
+        <PredictLink runId={run.id} />
       </header>
 
       <KpiStrip items={runKpis(detail, report.data)} label="Results of the run" />

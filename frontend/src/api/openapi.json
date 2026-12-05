@@ -352,6 +352,366 @@
         "title": "AttentionEntropy",
         "type": "object"
       },
+      "BenchmarkDdpRow": {
+        "properties": {
+          "bottleneck": {
+            "default": "",
+            "title": "Bottleneck",
+            "type": "string"
+          },
+          "efficiency_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efficiency Pct"
+          },
+          "global_batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Batch"
+          },
+          "n_gpus": {
+            "title": "N Gpus",
+            "type": "integer"
+          },
+          "speedup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speedup"
+          },
+          "total_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total H"
+          },
+          "train_epoch_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Epoch Min"
+          }
+        },
+        "required": [
+          "n_gpus"
+        ],
+        "title": "BenchmarkDdpRow",
+        "type": "object"
+      },
+      "BenchmarkItem": {
+        "properties": {
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "env",
+          "model",
+          "gpu"
+        ],
+        "title": "BenchmarkItem",
+        "type": "object"
+      },
+      "BenchmarkPrecision": {
+        "properties": {
+          "fp32_img_s": {
+            "title": "Fp32 Img S",
+            "type": "number"
+          },
+          "speedup": {
+            "title": "Speedup",
+            "type": "number"
+          },
+          "tc_img_s": {
+            "title": "Tc Img S",
+            "type": "number"
+          },
+          "tc_precision": {
+            "title": "Tc Precision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fp32_img_s",
+          "tc_img_s",
+          "tc_precision",
+          "speedup"
+        ],
+        "title": "BenchmarkPrecision",
+        "type": "object"
+      },
+      "BenchmarkRow": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "integer"
+          },
+          "epoch_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch Min"
+          },
+          "img_s_eval": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Img S Eval"
+          },
+          "img_s_train": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Img S Train"
+          },
+          "oom": {
+            "title": "Oom",
+            "type": "boolean"
+          },
+          "peak_vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Vram Gb"
+          },
+          "trace": {
+            "title": "Trace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch",
+          "trace",
+          "oom"
+        ],
+        "title": "BenchmarkRow",
+        "type": "object"
+      },
+      "BenchmarkView": {
+        "properties": {
+          "best_img_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Img S"
+          },
+          "bound": {
+            "default": "",
+            "description": "io | compute | '' (not measured).",
+            "title": "Bound",
+            "type": "string"
+          },
+          "cost": {
+            "items": {
+              "$ref": "#/components/schemas/CostRow"
+            },
+            "title": "Cost",
+            "type": "array"
+          },
+          "ddp": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkDdpRow"
+            },
+            "title": "Ddp",
+            "type": "array"
+          },
+          "details": {
+            "description": "System, memory and disk lines of the report.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "epochs": {
+            "title": "Epochs",
+            "type": "integer"
+          },
+          "fastest_epoch_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fastest Epoch Min"
+          },
+          "free_vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Vram Gb"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "gpu_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Hours"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "max_batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Batch"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "params_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params M"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchmarkPrecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Gb"
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "gpu",
+          "sentence",
+          "rows",
+          "ddp",
+          "details",
+          "epochs",
+          "cost"
+        ],
+        "title": "BenchmarkView",
+        "type": "object"
+      },
       "CalBin": {
         "properties": {
           "accuracy": {
@@ -2043,6 +2403,39 @@
         "title": "ConfusionResult",
         "type": "object"
       },
+      "CostRow": {
+        "properties": {
+          "cost_usd": {
+            "title": "Cost Usd",
+            "type": "number"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "scaled": {
+            "title": "Scaled",
+            "type": "boolean"
+          },
+          "usd_per_hour": {
+            "title": "Usd Per Hour",
+            "type": "number"
+          }
+        },
+        "required": [
+          "provider",
+          "gpu",
+          "usd_per_hour",
+          "cost_usd",
+          "scaled"
+        ],
+        "title": "CostRow",
+        "type": "object"
+      },
       "Curve": {
         "properties": {
           "score": {
@@ -2386,6 +2779,52 @@
         "title": "Cutoff",
         "type": "object"
       },
+      "DatasetPreset": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_chans": {
+            "title": "In Chans",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "num_classes": {
+            "title": "Num Classes",
+            "type": "integer"
+          },
+          "train": {
+            "description": "Train images per epoch.",
+            "title": "Train",
+            "type": "integer"
+          },
+          "val": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validation images; None = about 0.51 x train.",
+            "title": "Val"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "train",
+          "in_chans",
+          "num_classes"
+        ],
+        "title": "DatasetPreset",
+        "type": "object"
+      },
       "EpochCurvePoint": {
         "properties": {
           "epoch": {
@@ -2554,6 +2993,46 @@
           "change"
         ],
         "title": "EpochMap",
+        "type": "object"
+      },
+      "ErrorGroupRow": {
+        "properties": {
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "kind": {
+            "description": "calibration (in-sample) | validation (out-of-sample)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mean_signed_pct": {
+            "title": "Mean Signed Pct",
+            "type": "number"
+          },
+          "median_abs_pct": {
+            "title": "Median Abs Pct",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "within_pct": {
+            "description": "Share (0 to 1) of the runs within 20 % of the measured epoch time.",
+            "title": "Within Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "gpu",
+          "kind",
+          "n",
+          "median_abs_pct",
+          "mean_signed_pct",
+          "within_pct"
+        ],
+        "title": "ErrorGroupRow",
         "type": "object"
       },
       "ErrorSource": {
@@ -2898,6 +3377,29 @@
           "exact"
         ],
         "title": "FirstEpochScores",
+        "type": "object"
+      },
+      "FormulaRow": {
+        "properties": {
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "value",
+          "formula"
+        ],
+        "title": "FormulaRow",
         "type": "object"
       },
       "GroupGap": {
@@ -4107,6 +4609,868 @@
         "title": "PerClassResult",
         "type": "object"
       },
+      "PredictionSetup": {
+        "description": "The Predictor form filled in from a run (the link \"Predict this configuration\").",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictorParams"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "PredictionSetup",
+        "type": "object"
+      },
+      "PredictionView": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/PredictorAnswer"
+          },
+          "assumptions": {
+            "title": "Assumptions",
+            "type": "string"
+          },
+          "calibrated_with_rc": {
+            "title": "Calibrated With Rc",
+            "type": "boolean"
+          },
+          "energy_caption": {
+            "title": "Energy Caption",
+            "type": "string"
+          },
+          "energy_note": {
+            "title": "Energy Note",
+            "type": "string"
+          },
+          "energy_rows": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaRow"
+            },
+            "title": "Energy Rows",
+            "type": "array"
+          },
+          "memory_rows": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaRow"
+            },
+            "title": "Memory Rows",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "params": {
+            "$ref": "#/components/schemas/PredictorParams"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/PredictorProfile"
+          },
+          "time_rows": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaRow"
+            },
+            "title": "Time Rows",
+            "type": "array"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/PredictorTrust"
+          }
+        },
+        "required": [
+          "params",
+          "profile",
+          "answer",
+          "time_rows",
+          "memory_rows",
+          "energy_rows",
+          "assumptions",
+          "energy_note",
+          "energy_caption",
+          "notes",
+          "calibrated_with_rc",
+          "trust"
+        ],
+        "title": "PredictionView",
+        "type": "object"
+      },
+      "PredictorAnswer": {
+        "description": "The numbers of one configuration. An epoch is training plus validation; the inspection\nof a run (monitor, Grad-CAM) is not part of it.",
+        "properties": {
+          "batch_per_gpu": {
+            "title": "Batch Per Gpu",
+            "type": "integer"
+          },
+          "bottleneck": {
+            "title": "Bottleneck",
+            "type": "string"
+          },
+          "efficiency": {
+            "title": "Efficiency",
+            "type": "number"
+          },
+          "energy_epoch_wh": {
+            "title": "Energy Epoch Wh",
+            "type": "number"
+          },
+          "energy_total_wh": {
+            "title": "Energy Total Wh",
+            "type": "number"
+          },
+          "epoch_s": {
+            "description": "Time of one epoch, training plus validation.",
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "epochs": {
+            "title": "Epochs",
+            "type": "integer"
+          },
+          "eval_epoch_s": {
+            "title": "Eval Epoch S",
+            "type": "number"
+          },
+          "fits": {
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "gpu_vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Vram Gb"
+          },
+          "recommended_batch": {
+            "title": "Recommended Batch",
+            "type": "integer"
+          },
+          "sentence": {
+            "description": "The one-line answer, the same sentence the Streamlit page opens with.",
+            "title": "Sentence",
+            "type": "string"
+          },
+          "speedup": {
+            "title": "Speedup",
+            "type": "number"
+          },
+          "throughput_source": {
+            "title": "Throughput Source",
+            "type": "string"
+          },
+          "total_s": {
+            "description": "`epochs` epochs, training plus validation.",
+            "title": "Total S",
+            "type": "number"
+          },
+          "train_epoch_s": {
+            "title": "Train Epoch S",
+            "type": "number"
+          },
+          "train_ips_per_gpu": {
+            "title": "Train Ips Per Gpu",
+            "type": "number"
+          },
+          "train_total_s": {
+            "title": "Train Total S",
+            "type": "number"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sentence",
+          "epoch_s",
+          "train_epoch_s",
+          "eval_epoch_s",
+          "total_s",
+          "train_total_s",
+          "epochs",
+          "batch_per_gpu",
+          "vram_gb",
+          "fits",
+          "recommended_batch",
+          "energy_epoch_wh",
+          "energy_total_wh",
+          "bottleneck",
+          "speedup",
+          "efficiency",
+          "train_ips_per_gpu",
+          "throughput_source"
+        ],
+        "title": "PredictorAnswer",
+        "type": "object"
+      },
+      "PredictorGpu": {
+        "properties": {
+          "fp32_tflops": {
+            "title": "Fp32 Tflops",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_calibrated": {
+            "description": "The power per GPU was measured here; otherwise a TDP fallback.",
+            "title": "Power Calibrated",
+            "type": "boolean"
+          },
+          "throughput_fit": {
+            "description": "measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.",
+            "title": "Throughput Fit",
+            "type": "string"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "vram_gb",
+          "fp32_tflops",
+          "power_calibrated",
+          "throughput_fit"
+        ],
+        "title": "PredictorGpu",
+        "type": "object"
+      },
+      "PredictorLimits": {
+        "properties": {
+          "batch": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Batch",
+            "type": "array"
+          },
+          "epochs": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Epochs",
+            "type": "array"
+          },
+          "micro_batches": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Micro Batches",
+            "type": "array"
+          },
+          "n_gpus": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "N Gpus",
+            "type": "array"
+          },
+          "rc": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Rc",
+            "type": "array"
+          },
+          "train": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Train",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n_gpus",
+          "batch",
+          "epochs",
+          "train",
+          "micro_batches",
+          "rc"
+        ],
+        "title": "PredictorLimits",
+        "type": "object"
+      },
+      "PredictorModelOption": {
+        "properties": {
+          "gflops_fwd": {
+            "title": "Gflops Fwd",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "params_m",
+          "gflops_fwd"
+        ],
+        "title": "PredictorModelOption",
+        "type": "object"
+      },
+      "PredictorOptions": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetPreset"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/PredictorParams"
+          },
+          "disks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Disks",
+            "type": "array"
+          },
+          "gpus": {
+            "items": {
+              "$ref": "#/components/schemas/PredictorGpu"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "img_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Img Sizes",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PredictorLimits"
+          },
+          "models": {
+            "description": "The curated, calibrated models. Any other timm name is profiled in a child process.",
+            "items": {
+              "$ref": "#/components/schemas/PredictorModelOption"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "precisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Precisions",
+            "type": "array"
+          },
+          "seen_models": {
+            "description": "Models of the runs in logs/ outside the curated table.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Seen Models",
+            "type": "array"
+          },
+          "strategies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Strategies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "models",
+          "seen_models",
+          "gpus",
+          "strategies",
+          "precisions",
+          "disks",
+          "img_sizes",
+          "datasets",
+          "defaults",
+          "limits"
+        ],
+        "title": "PredictorOptions",
+        "type": "object"
+      },
+      "PredictorParams": {
+        "description": "The configuration the predictor answers for (every field is a query parameter).",
+        "properties": {
+          "batch": {
+            "description": "Global batch size (split across the GPUs of a data-parallel run).",
+            "title": "Batch",
+            "type": "integer"
+          },
+          "dataset": {
+            "description": "Preset id, or 'custom'.",
+            "title": "Dataset",
+            "type": "string"
+          },
+          "disk": {
+            "title": "Disk",
+            "type": "string"
+          },
+          "epochs": {
+            "title": "Epochs",
+            "type": "integer"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "img_size": {
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "in_chans": {
+            "title": "In Chans",
+            "type": "integer"
+          },
+          "micro_batches": {
+            "title": "Micro Batches",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n_gpus": {
+            "title": "N Gpus",
+            "type": "integer"
+          },
+          "num_classes": {
+            "title": "Num Classes",
+            "type": "integer"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "rc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured single-GPU fp32 img/s to calibrate with.",
+            "title": "Rc"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "train": {
+            "title": "Train",
+            "type": "integer"
+          },
+          "val": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val"
+          }
+        },
+        "required": [
+          "model",
+          "gpu",
+          "strategy",
+          "n_gpus",
+          "micro_batches",
+          "precision",
+          "disk",
+          "dataset",
+          "train",
+          "batch",
+          "epochs",
+          "img_size",
+          "in_chans",
+          "num_classes"
+        ],
+        "title": "PredictorParams",
+        "type": "object"
+      },
+      "PredictorProfile": {
+        "properties": {
+          "calibrated": {
+            "description": "A curated table entry (False = profiled automatically).",
+            "title": "Calibrated",
+            "type": "boolean"
+          },
+          "gflops_fwd": {
+            "title": "Gflops Fwd",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          },
+          "saved_gb_per_img": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Gb Per Img"
+          }
+        },
+        "required": [
+          "name",
+          "params_m",
+          "gflops_fwd",
+          "calibrated"
+        ],
+        "title": "PredictorProfile",
+        "type": "object"
+      },
+      "PredictorScalingPoint": {
+        "properties": {
+          "bottleneck": {
+            "title": "Bottleneck",
+            "type": "string"
+          },
+          "efficiency": {
+            "title": "Efficiency",
+            "type": "number"
+          },
+          "energy_total_wh": {
+            "title": "Energy Total Wh",
+            "type": "number"
+          },
+          "epoch_s": {
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "fits": {
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "n_gpus": {
+            "title": "N Gpus",
+            "type": "integer"
+          },
+          "speedup": {
+            "title": "Speedup",
+            "type": "number"
+          },
+          "train_epoch_s": {
+            "title": "Train Epoch S",
+            "type": "number"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "n_gpus",
+          "epoch_s",
+          "train_epoch_s",
+          "speedup",
+          "efficiency",
+          "bottleneck",
+          "vram_gb",
+          "fits",
+          "energy_total_wh"
+        ],
+        "title": "PredictorScalingPoint",
+        "type": "object"
+      },
+      "PredictorScalingView": {
+        "properties": {
+          "cost": {
+            "items": {
+              "$ref": "#/components/schemas/CostRow"
+            },
+            "title": "Cost",
+            "type": "array"
+          },
+          "gpu_hours": {
+            "description": "GPU-hours the chosen configuration bills: total time x GPUs of a data-parallel run.",
+            "title": "Gpu Hours",
+            "type": "number"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PredictorScalingPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "strategy_used": {
+            "description": "The strategy the points are for (data-parallel when the chosen one is not).",
+            "title": "Strategy Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy_used",
+          "note",
+          "points",
+          "gpu_hours",
+          "cost"
+        ],
+        "title": "PredictorScalingView",
+        "type": "object"
+      },
+      "PredictorTrust": {
+        "description": "How far the predictor can be trusted on the chosen GPU, from the real runs of logs/.",
+        "properties": {
+          "done": {
+            "description": "Runs already checked.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "median_abs_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Abs Pct"
+          },
+          "n_runs": {
+            "description": "Runs on this GPU with both a prediction and a measured epoch time.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "running": {
+            "description": "The first pass over the logs is still going.",
+            "title": "Running",
+            "type": "boolean"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gpu",
+          "n_runs",
+          "sentence",
+          "done",
+          "total",
+          "running"
+        ],
+        "title": "PredictorTrust",
+        "type": "object"
+      },
+      "QualityPoint": {
+        "properties": {
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "train_f1": {
+            "title": "Train F1",
+            "type": "number"
+          },
+          "val_f1": {
+            "title": "Val F1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "epoch",
+          "val_f1",
+          "train_f1"
+        ],
+        "title": "QualityPoint",
+        "type": "object"
+      },
+      "QualityView": {
+        "description": "The F1 prior of the configuration and the predictor's record against measured epoch times.",
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "number"
+          },
+          "best_epoch": {
+            "title": "Best Epoch",
+            "type": "integer"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "curve": {
+            "items": {
+              "$ref": "#/components/schemas/QualityPoint"
+            },
+            "title": "Curve",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "early_stop_epoch": {
+            "title": "Early Stop Epoch",
+            "type": "integer"
+          },
+          "expected_best_f1": {
+            "title": "Expected Best F1",
+            "type": "number"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorGroupRow"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "prior_applies": {
+            "description": "The prior is anchored to BigEarthNet runs.",
+            "title": "Prior Applies",
+            "type": "boolean"
+          },
+          "prior_note": {
+            "title": "Prior Note",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prior_applies",
+          "prior_note",
+          "expected_best_f1",
+          "band",
+          "confidence",
+          "best_epoch",
+          "early_stop_epoch",
+          "curve",
+          "notes",
+          "groups",
+          "done",
+          "total",
+          "running"
+        ],
+        "title": "QualityView",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "code": {
@@ -4402,6 +5766,184 @@
           "available"
         ],
         "title": "RunLog",
+        "type": "object"
+      },
+      "RunPredictionRow": {
+        "description": "What the predictor said for one run's own setup, and what the run measured.",
+        "properties": {
+          "batch_per_gpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Per Gpu"
+          },
+          "error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Pct"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu"
+          },
+          "gpu_known": {
+            "title": "Gpu Known",
+            "type": "boolean"
+          },
+          "img_size": {
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "calibration (in-sample) | validation (out-of-sample)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "measured_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured S"
+          },
+          "measured_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Wh"
+          },
+          "n_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Gpus"
+          },
+          "n_train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Train"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "predicted_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted S"
+          },
+          "predicted_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Wh"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "skipped": {
+            "default": "",
+            "title": "Skipped",
+            "type": "string"
+          },
+          "throughput": {
+            "title": "Throughput",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "gpu_known",
+          "img_size",
+          "kind",
+          "throughput"
+        ],
+        "title": "RunPredictionRow",
+        "type": "object"
+      },
+      "RunPredictions": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RunPredictionRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "done",
+          "total",
+          "running"
+        ],
+        "title": "RunPredictions",
         "type": "object"
       },
       "RunRow": {
@@ -6175,6 +7717,800 @@
         "summary": "Speedup of the compared runs against a baseline",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/predictor/benchmarks": {
+      "get": {
+        "operationId": "get_benchmarks_api_predictor_benchmarks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkItem"
+                  },
+                  "title": "Response Get Benchmarks Api Predictor Benchmarks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reports of `paravit benchmark`",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/benchmarks/{bench_id}": {
+      "get": {
+        "description": "The summary, per-batch table, precision comparison, DDP scenarios and cloud cost of one\nreport; ``epochs`` sets the length the cost is for.",
+        "operationId": "get_benchmark_api_predictor_benchmarks__bench_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bench_id",
+            "required": true,
+            "schema": {
+              "title": "Bench Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epochs",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One benchmark report",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/estimate": {
+      "get": {
+        "description": "Time per epoch and in total, memory per GPU, energy, the formulas behind them and the\npredictor's record on that GPU. A model outside the curated table (or another resolution)\nis profiled the first time, in a child process: it can take a few seconds.",
+        "operationId": "get_estimate_api_predictor_estimate_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "vit_base_patch16_224",
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gpu",
+            "required": false,
+            "schema": {
+              "default": "Tesla T4",
+              "title": "Gpu",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "default": "ddp",
+              "title": "Strategy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n_gpus",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "N Gpus",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "micro_batches",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "Micro Batches",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "precision",
+            "required": false,
+            "schema": {
+              "default": "fp32",
+              "title": "Precision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disk",
+            "required": false,
+            "schema": {
+              "default": "ssd",
+              "title": "Disk",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "bigearthnet_subset",
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "train",
+            "required": false,
+            "schema": {
+              "default": 5000,
+              "maximum": 5000000,
+              "minimum": 100,
+              "title": "Train",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "val",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000000,
+                  "minimum": 100,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Val"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": 96,
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epochs",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "img_size",
+            "required": false,
+            "schema": {
+              "default": 224,
+              "title": "Img Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_chans",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "In Chans",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "num_classes",
+            "required": false,
+            "schema": {
+              "default": 19,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Num Classes",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prediction for one configuration",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/options": {
+      "get": {
+        "description": "Models, GPUs, strategies, precisions, image sizes, dataset presets, the defaults and the\nlimits of every number.",
+        "operationId": "get_options_api_predictor_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictorOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What the Predictor form offers",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/quality": {
+      "get": {
+        "operationId": "get_quality_api_predictor_quality_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "vit_base_patch16_224",
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gpu",
+            "required": false,
+            "schema": {
+              "default": "Tesla T4",
+              "title": "Gpu",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "default": "ddp",
+              "title": "Strategy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n_gpus",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "N Gpus",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "micro_batches",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "Micro Batches",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "precision",
+            "required": false,
+            "schema": {
+              "default": "fp32",
+              "title": "Precision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disk",
+            "required": false,
+            "schema": {
+              "default": "ssd",
+              "title": "Disk",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "bigearthnet_subset",
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "train",
+            "required": false,
+            "schema": {
+              "default": 5000,
+              "maximum": 5000000,
+              "minimum": 100,
+              "title": "Train",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "val",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000000,
+                  "minimum": 100,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Val"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": 96,
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epochs",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "img_size",
+            "required": false,
+            "schema": {
+              "default": 224,
+              "title": "Img Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_chans",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "In Chans",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "num_classes",
+            "required": false,
+            "schema": {
+              "default": 19,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Num Classes",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QualityView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Expected F1 and the predictor's error against measurements",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/runs": {
+      "get": {
+        "description": "What the predictor said for each run's own setup next to what it measured. The first call\nstarts the pass over the logs in the background; ``running`` says whether it is still going.",
+        "operationId": "get_run_predictions_api_predictor_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunPredictions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The predictor against every real run",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/predictor/scaling": {
+      "get": {
+        "operationId": "get_scaling_api_predictor_scaling_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "vit_base_patch16_224",
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gpu",
+            "required": false,
+            "schema": {
+              "default": "Tesla T4",
+              "title": "Gpu",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "default": "ddp",
+              "title": "Strategy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n_gpus",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "N Gpus",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "micro_batches",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "Micro Batches",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "precision",
+            "required": false,
+            "schema": {
+              "default": "fp32",
+              "title": "Precision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disk",
+            "required": false,
+            "schema": {
+              "default": "ssd",
+              "title": "Disk",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "bigearthnet_subset",
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "train",
+            "required": false,
+            "schema": {
+              "default": 5000,
+              "maximum": 5000000,
+              "minimum": 100,
+              "title": "Train",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "val",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000000,
+                  "minimum": 100,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Val"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": 96,
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epochs",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "img_size",
+            "required": false,
+            "schema": {
+              "default": 224,
+              "title": "Img Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_chans",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "In Chans",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "num_classes",
+            "required": false,
+            "schema": {
+              "default": 19,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Num Classes",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictorScalingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Scaling with the number of GPUs and cloud cost",
+        "tags": [
+          "predictor"
         ]
       }
     },
@@ -8144,6 +10480,48 @@
         "summary": "Training log (tail)",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/prediction": {
+      "get": {
+        "operationId": "get_run_setup_api_runs__run_id__prediction_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionSetup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The Predictor form filled in from a run",
+        "tags": [
+          "predictor"
         ]
       }
     },
