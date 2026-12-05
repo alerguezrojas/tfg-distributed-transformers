@@ -20,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import cases, compare, inside, schemas, training
+from src.api import cases, compare, errors, inside, predictor, predictor_routes, schemas, training
 from src.api.service import RunStore
 
 HOST = "127.0.0.1"
@@ -327,7 +327,10 @@ def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
+    app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.include_router(router)
+    app.include_router(errors.router)
+    app.include_router(predictor_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

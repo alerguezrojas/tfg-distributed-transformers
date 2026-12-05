@@ -31,6 +31,17 @@ export type CompareSeries = components["schemas"]["CompareSeries"];
 export type CompareTable = components["schemas"]["CompareTable"];
 export type CompareCurveSet = components["schemas"]["CompareCurveSet"];
 export type SpeedupView = components["schemas"]["SpeedupView"];
+export type PredictorOptions = components["schemas"]["PredictorOptions"];
+export type PredictorParams = components["schemas"]["PredictorParams"];
+export type PredictionView = components["schemas"]["PredictionView"];
+export type QualityView = components["schemas"]["QualityView"];
+export type PredictorScalingView = components["schemas"]["PredictorScalingView"];
+export type BenchmarkItem = components["schemas"]["BenchmarkItem"];
+export type BenchmarkView = components["schemas"]["BenchmarkView"];
+export type RunPredictions = components["schemas"]["RunPredictions"];
+export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
+export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type FormulaRow = components["schemas"]["FormulaRow"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -47,7 +58,7 @@ export class ApiError extends Error {
   }
 }
 
-async function getJson<T>(path: string): Promise<T> {
+export async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(path, { headers: { Accept: "application/json" } });
   if (!res.ok) {
     let detail = res.statusText;
@@ -62,14 +73,14 @@ async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-function query(params: Record<string, string | number | boolean | null | undefined>): string {
+export function query(params: Record<string, string | number | boolean | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v != null) q.set(k, String(v));
   const text = q.toString();
   return text ? `?${text}` : "";
 }
 
-const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
+export const runPath = (id: string, tail: string) => `/api/runs/${encodeURIComponent(id)}/${tail}`;
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
@@ -89,6 +100,15 @@ export const api = {
   cases: (id: string) => getJson<CaseSet>(runPath(id, "cases")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
+  estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
+  predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),
+  predictorScaling: (p: PredictorParams) => getJson<PredictorScalingView>("/api/predictor/scaling" + query({ ...p })),
+  benchmarks: () => getJson<BenchmarkItem[]>("/api/predictor/benchmarks"),
+  benchmark: (id: string, epochs: number) =>
+    getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
+  runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
+  predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
   speedup: (ids: string[], baseline: string | null) =>
     getJson<SpeedupView>("/api/compare/speedup" + query({ runs: ids.join(","), baseline })),
 };

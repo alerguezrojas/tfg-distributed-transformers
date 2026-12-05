@@ -11,6 +11,30 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con
   scroll, librerías de animación y gráficos con peso medido y prueba de la CSP actual, y cinco
   ideas ordenadas para *Inside the model* con los datos reales que usan.
+- **Pestaña Errors de la página Run de la web v2** (fase 3b de [`docs/web_v2.md`](docs/web_v2.md)),
+  "Where and how does it go wrong?": ocho vistas en un segmentado (Confusion, Per class, ROC and PR,
+  Calibration, Operating point, Subgroups, Misclassified, Samples; las que no tienen datos van al
+  final, atenuadas, con la frase que dice qué las produce), selector de época y de fuente
+  validación/test, todo en la URL. Cada vista dice con qué época, fuente, datos y umbral se calculó,
+  se adapta a la tarea (ordinal, multiclase, binaria, multilabel) y trae tabla y CSV por gráfica. API
+  nueva `src/api/errors.py` bajo `/api/runs/{id}/errors` (miniaturas de cualquier muestra del
+  monitor sin tomar rutas de la URL). Cifras comprobadas contra los datos crudos y los CSV de
+  Streamlit en PANDA, MedMNIST (con test) y BigEarthNet. Los runs sin monitor que guardaron los CSV
+  de `--layers confusion` (muchos de la entrega) muestran Confusion y Per class desde esos CSV, con
+  la matriz en porcentaje de la clase real y una línea que dice de dónde sale y con qué regla de
+  decisión; el F1 coincide exactamente con el CSV en PathMNIST, ChestMNIST y BigEarthNet.
+- **Página Predictor de la web v2** (fase 6a del plan de [`docs/web_v2.md`](docs/web_v2.md)):
+  `/predictor` responde al instante para una configuración (modelo, GPU, estrategia, nº de GPUs,
+  precisión, lote, resolución, dataset y épocas): tiempo por época y total, memoria por GPU y si
+  cabe, energía, desglose de las fórmulas y el error que ha tenido el predictor en esa GPU. Un solo
+  control segmentado con las vistas Formulas, Quality (calibración *in-sample* frente a validación
+  *out-of-sample*), Scaling and cost, Benchmark y Against real runs; todo el estado vive en la URL.
+  Un run gana el enlace "Predict this configuration" (abre el Predictor con su configuración) y el
+  Predictor enlaza a los runs reales con esa configuración. API nueva: `GET /api/predictor/{options,
+  estimate,quality,scaling,benchmarks,runs}` y `GET /api/runs/{id}/prediction`
+  (`src/api/predictor.py`, `predictor_routes.py`). La API sigue sin torch: los modelos fuera de la
+  tabla se perfilan en un proceso hijo y se guardan en caché. La lógica común con Streamlit sale a
+  `src/web/predictor_tables.py` y `src/web/run_prediction.py` sin cambiar lo que muestra Streamlit.
 - **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
   cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
   columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un

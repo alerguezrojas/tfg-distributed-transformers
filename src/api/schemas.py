@@ -594,3 +594,294 @@ class RunLog(BaseModel):
     anomalies: list[str] = Field(default=[], description="Up to 5 lines that report an anomaly "
                                  "(exploding or vanishing gradients, dead units, OOM) over the whole log.")
     n_anomalies: int = 0
+
+
+# ── Predictor ──────────────────────────────────────────────────────────────────────────────
+
+
+class PredictorGpu(BaseModel):
+    name: str
+    vram_gb: float
+    fp32_tflops: float
+    power_calibrated: bool = Field(description="The power per GPU was measured here; otherwise a TDP fallback.")
+    throughput_fit: str = Field(description="measured | transferred | none: whether the AMP throughput "
+                                "fit was measured on this GPU or moved from another by the datasheets.")
+
+
+class PredictorModelOption(BaseModel):
+    name: str
+    params_m: float
+    gflops_fwd: float
+
+
+class DatasetPreset(BaseModel):
+    id: str
+    label: str
+    train: int = Field(description="Train images per epoch.")
+    val: int | None = Field(default=None, description="Validation images; None = about 0.51 x train.")
+    in_chans: int
+    num_classes: int
+
+
+class PredictorParams(BaseModel):
+    """The configuration the predictor answers for (every field is a query parameter)."""
+
+    model: str
+    gpu: str
+    strategy: str
+    n_gpus: int
+    micro_batches: int
+    precision: str
+    disk: str
+    dataset: str = Field(description="Preset id, or 'custom'.")
+    train: int
+    val: int | None = None
+    batch: int = Field(description="Global batch size (split across the GPUs of a data-parallel run).")
+    epochs: int
+    img_size: int
+    in_chans: int
+    num_classes: int
+    rc: float | None = Field(default=None, description="Measured single-GPU fp32 img/s to calibrate with.")
+
+
+class PredictorLimits(BaseModel):
+    n_gpus: tuple[int, int]
+    batch: tuple[int, int]
+    epochs: tuple[int, int]
+    train: tuple[int, int]
+    micro_batches: tuple[int, int]
+    rc: tuple[float, float]
+
+
+class PredictorOptions(BaseModel):
+    models: list[PredictorModelOption] = Field(description="The curated, calibrated models. Any other "
+                                               "timm name is profiled in a child process.")
+    seen_models: list[str] = Field(description="Models of the runs in logs/ outside the curated table.")
+    gpus: list[PredictorGpu]
+    strategies: list[str]
+    precisions: list[str]
+    disks: list[str]
+    img_sizes: list[int]
+    datasets: list[DatasetPreset]
+    defaults: PredictorParams
+    limits: PredictorLimits
+
+
+class FormulaRow(BaseModel):
+    term: str
+    value: str
+    formula: str
+
+
+class PredictorProfile(BaseModel):
+    name: str
+    params_m: float
+    gflops_fwd: float
+    calibrated: bool = Field(description="A curated table entry (False = profiled automatically).")
+    saved_gb_per_img: float | None = None
+
+
+class PredictorAnswer(BaseModel):
+    """The numbers of one configuration. An epoch is training plus validation; the inspection
+    of a run (monitor, Grad-CAM) is not part of it."""
+
+    sentence: str = Field(description="The one-line answer, the same sentence the Streamlit page opens with.")
+    epoch_s: float = Field(description="Time of one epoch, training plus validation.")
+    train_epoch_s: float
+    eval_epoch_s: float
+    total_s: float = Field(description="`epochs` epochs, training plus validation.")
+    train_total_s: float
+    epochs: int
+    batch_per_gpu: int
+    vram_gb: float
+    gpu_vram_gb: float | None = None
+    fits: bool
+    recommended_batch: int
+    energy_epoch_wh: float
+    energy_total_wh: float
+    bottleneck: str
+    speedup: float
+    efficiency: float
+    train_ips_per_gpu: float
+    throughput_source: str
+
+
+class PredictorTrust(BaseModel):
+    """How far the predictor can be trusted on the chosen GPU, from the real runs of logs/."""
+
+    gpu: str
+    n_runs: int = Field(description="Runs on this GPU with both a prediction and a measured epoch time.")
+    median_abs_pct: float | None = None
+    sentence: str
+    done: int = Field(description="Runs already checked.")
+    total: int
+    running: bool = Field(description="The first pass over the logs is still going.")
+
+
+class PredictionView(BaseModel):
+    params: PredictorParams
+    profile: PredictorProfile
+    answer: PredictorAnswer
+    time_rows: list[FormulaRow]
+    memory_rows: list[FormulaRow]
+    energy_rows: list[FormulaRow]
+    assumptions: str
+    energy_note: str
+    energy_caption: str
+    notes: list[str]
+    calibrated_with_rc: bool
+    trust: PredictorTrust
+
+
+class QualityPoint(BaseModel):
+    epoch: int
+    val_f1: float
+    train_f1: float
+
+
+class ErrorGroupRow(BaseModel):
+    gpu: str
+    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
+    n: int
+    median_abs_pct: float
+    mean_signed_pct: float
+    within_pct: float = Field(description="Share (0 to 1) of the runs within 20 % of the measured epoch time.")
+
+
+class QualityView(BaseModel):
+    """The F1 prior of the configuration and the predictor's record against measured epoch times."""
+
+    prior_applies: bool = Field(description="The prior is anchored to BigEarthNet runs.")
+    prior_note: str
+    expected_best_f1: float
+    band: float
+    confidence: str
+    best_epoch: int
+    early_stop_epoch: int
+    curve: list[QualityPoint]
+    notes: list[str]
+    groups: list[ErrorGroupRow]
+    done: int
+    total: int
+    running: bool
+
+
+class PredictorScalingPoint(BaseModel):
+    n_gpus: int
+    epoch_s: float
+    train_epoch_s: float
+    speedup: float
+    efficiency: float
+    bottleneck: str
+    vram_gb: float
+    fits: bool
+    energy_total_wh: float
+
+
+class CostRow(BaseModel):
+    provider: str
+    gpu: str
+    usd_per_hour: float
+    cost_usd: float
+    scaled: bool
+
+
+class PredictorScalingView(BaseModel):
+    strategy_used: str = Field(description="The strategy the points are for (data-parallel when the chosen one is not).")
+    note: str
+    points: list[PredictorScalingPoint]
+    gpu_hours: float = Field(description="GPU-hours the chosen configuration bills: total time x GPUs of a data-parallel run.")
+    cost: list[CostRow]
+
+
+class BenchmarkItem(BaseModel):
+    id: str
+    label: str
+    env: str
+    model: str
+    gpu: str
+
+
+class BenchmarkRow(BaseModel):
+    batch: int
+    trace: str
+    img_s_train: float | None = None
+    img_s_eval: float | None = None
+    peak_vram_gb: float | None = None
+    oom: bool
+    epoch_min: float | None = None
+
+
+class BenchmarkDdpRow(BaseModel):
+    n_gpus: int
+    global_batch: int | None = None
+    speedup: float | None = None
+    efficiency_pct: float | None = None
+    bottleneck: str = ""
+    train_epoch_min: float | None = None
+    total_h: float | None = None
+
+
+class BenchmarkPrecision(BaseModel):
+    fp32_img_s: float
+    tc_img_s: float
+    tc_precision: str
+    speedup: float
+
+
+class BenchmarkView(BaseModel):
+    id: str
+    model: str
+    gpu: str
+    vram_gb: float | None = None
+    free_vram_gb: float | None = None
+    params_m: float | None = None
+    sentence: str
+    best_img_s: float | None = None
+    fastest_epoch_min: float | None = None
+    max_batch: int | None = None
+    bound: str = Field(default="", description="io | compute | '' (not measured).")
+    rows: list[BenchmarkRow]
+    precision: BenchmarkPrecision | None = None
+    ddp: list[BenchmarkDdpRow]
+    details: list[str] = Field(description="System, memory and disk lines of the report.")
+    epochs: int
+    gpu_hours: float | None = None
+    cost: list[CostRow]
+
+
+class RunPredictionRow(BaseModel):
+    """What the predictor said for one run's own setup, and what the run measured."""
+
+    run_id: str
+    gpu: str | None = None
+    gpu_known: bool
+    n_gpus: int | None = None
+    batch_per_gpu: int | None = None
+    img_size: int
+    n_train: int | None = None
+    predicted_s: float | None = None
+    measured_s: float | None = None
+    error_pct: float | None = None
+    predicted_wh: float | None = None
+    measured_wh: float | None = None
+    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
+    throughput: str
+    skipped: str = ""
+    notes: list[str] = []
+
+
+class RunPredictions(BaseModel):
+    rows: list[RunPredictionRow]
+    done: int
+    total: int
+    running: bool
+
+
+class PredictionSetup(BaseModel):
+    """The Predictor form filled in from a run (the link "Predict this configuration")."""
+
+    available: bool
+    reason: str = ""
+    params: PredictorParams | None = None
+    notes: list[str] = []
