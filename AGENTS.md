@@ -94,7 +94,9 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   punto de entrada carga la config con `prepare_config` (perfil + `--set`) y `paravit doctor`
   diagnostica la máquina.
 - **Idioma:** documentación en español (registro canario: "ustedes", no "vosotros"); UI de la web en
-  inglés. En el código, seguir el idioma del fichero que se edita.
+  inglés por omisión y en español con el selector, según el glosario de
+  [`docs/web_idiomas.md`](docs/web_idiomas.md) (no todo se traduce). En el código, seguir el idioma
+  del fichero que se edita.
 - **YAML:** escribir los floats en decimal (`lr: 0.0001`); `1e-4` se parsea como string.
 - **Nombres de artefactos:** `tipo_DDMMYYYY_HHMMSS.{log,csv}`.
 - **Definición de hecho:** `uv run pytest -q` en verde, tests para la lógica nueva, docs afectadas
@@ -124,6 +126,6 @@ documentador, investigador, explorador); `CLAUDE.md` explica cuándo usar cada u
 
 Índice completo en [`docs/README.md`](docs/README.md). Lo más consultado:
 [arquitectura](docs/arquitectura.md) · [modelo de rendimiento](docs/performance_model.md) ·
-[infraestructura](docs/infraestructura.md) · [datasets](docs/datasets/README.md) · [modelos](docs/modelos/README.md) · [roadmap](docs/roadmap.md) ·
+[infraestructura](docs/infraestructura.md) · [datasets](docs/datasets/README.md) · [idiomas de la web](docs/web_idiomas.md) · [modelos](docs/modelos/README.md) · [roadmap](docs/roadmap.md) ·
 [guía de uso](docs/guia_de_uso.md) · [primeros pasos](docs/primeros_pasos.md) (instalar y primer
 entrenamiento).
