@@ -80,7 +80,16 @@ def test_the_main_metric_is_the_cards_even_when_most_runs_used_another_one():
     rows = [_row(f"f{i}", "medmnist_derma", 0.99, metric="F1") for i in range(3)] + [_row("a", "medmnist_derma", 0.80, metric="AUC")]
     top = best_by_dataset(rows)[0]
     assert (top.run_id, top.metric_name, top.n_runs, top.n_without_metric) == ("a", "AUC", 1, 3)
-    assert best_by_dataset([_row("f", "medmnist_derma", 0.9, metric="F1")]) == []     # none recorded it
+
+
+def test_without_any_run_of_the_main_metric_the_dataset_falls_back_to_the_most_used_one():
+    rows = [_row("a", "medmnist_derma", 0.7, metric="F1"), _row("b", "medmnist_derma", 0.9, metric="F1"),
+            _row("c", "medmnist_derma", 0.8, metric="Accuracy")]
+    top = best_by_dataset(rows)[0]
+    assert (top.run_id, top.metric_name, top.primary, top.missing_metric, top.n_runs) == ("b", "F1", False, "AUC", 2)
+    from src.api.best import top_runs
+    pool, ranked = top_runs(rows, "medmnist_derma", 5)
+    assert (pool.metric, pool.primary, pool.missing, [r.id for r in ranked]) == ("F1", False, "AUC", ["b", "a"])
 
 
 def test_a_tie_in_the_main_metric_goes_to_the_newest_run():

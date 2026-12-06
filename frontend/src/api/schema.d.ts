@@ -1161,6 +1161,11 @@ export interface components {
              * @description The dataset's main metric (QWK, AUC, F1...): the fixed one of its card, else the one most of its runs report.
              */
             metric_name: string;
+            /**
+             * Missing Metric
+             * @description The card's main metric when no run recorded it: the ranking then uses the most used one (primary is false).
+             */
+            missing_metric?: string | null;
             /** Model */
             model: string;
             /**
@@ -2045,6 +2050,11 @@ export interface components {
             best_val: number;
             /** Metric Name */
             metric_name: string;
+            /**
+             * Missing Metric
+             * @description The card's main metric when no run recorded it (the most used one is used instead).
+             */
+            missing_metric?: string | null;
             /** Model */
             model: string;
             /**
@@ -2289,6 +2299,11 @@ export interface components {
             best: components["schemas"]["DatasetRunRow"][];
             /** Metric Name */
             metric_name?: string | null;
+            /**
+             * Missing Metric
+             * @description The card's main metric when no run recorded it (the most used one is used instead).
+             */
+            missing_metric?: string | null;
             /**
              * N Runs
              * @description Runs of this dataset (all of them).

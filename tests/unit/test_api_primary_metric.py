@@ -69,9 +69,16 @@ def test_a_run_without_the_metric_is_left_out_and_counted(tmp_path):
     _run(tmp_path, "01102026_100000", f1=[0.2, 0.6], auc=[0.80, 0.90], select="auc")
     _run(tmp_path, "02102026_100000", f1=[0.7, 0.8], auc=None, select="f1")        # old run: no AUC column
     rows = _by_id(tmp_path)
-    assert rows["02102026_100000"].best_val is None
+    assert (rows["02102026_100000"].metric_name, rows["02102026_100000"].best_val) == ("F1", pytest.approx(0.8))   # its own figures
     top = best_by_dataset(list(rows.values()))[0]
     assert (top.run_id, top.metric_name, top.n_runs, top.n_without_metric) == ("01102026_100000", "AUC", 1, 1)
+
+
+def test_a_dataset_where_nobody_recorded_the_metric_falls_back_and_says_so(tmp_path):
+    _run(tmp_path, "01102026_100000", f1=[0.2, 0.6], auc=None, select="f1")
+    client = TestClient(create_app(tmp_path, dist=tmp_path / "no-dist"), base_url="http://127.0.0.1")
+    (best,) = client.get("/api/runs/best").json()
+    assert (best["metric_name"], best["primary"], best["missing_metric"], best["best_val"]) == ("F1", False, "AUC", 0.6)
 
 
 def test_the_endpoint_says_which_metric_it_is(tmp_path):

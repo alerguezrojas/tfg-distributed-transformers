@@ -5,7 +5,7 @@ PANDA y los externos de próstata, F1 macro en BigEarthNet, AUC en MedMNIST). Co
 terminados que la registraron, con su mejor valor de validación de esa métrica aunque el run eligiera
 su mejor época con otra (``RunStore.ranking_rows`` pone esa cifra en ``best_val``); los que no la
 registraron quedan fuera y se cuentan en ``n_without_metric``. Si el dataset no tiene métrica
-principal en la ficha, se mantiene la regla anterior: la métrica que más runs usan (si empatan, la del
+principal en la ficha, o ningún run la registró, se usa la regla anterior (``primary=False``; ``missing_metric`` dice cuál faltaba): la métrica que más runs usan (si empatan, la del
 run más reciente), como en ``runs_table.comparison_line``.
 """
 from __future__ import annotations
@@ -33,6 +33,7 @@ class _Pool(NamedTuple):
     runs: list[schemas.RunRow]      # the ones that compete
     primary: bool                   # the metric comes from the card (else the most used one)
     n_without_metric: int           # finished runs of the dataset that did not record it
+    missing: str | None = None      # the card's metric when no run recorded it (the most used one is used)
 
 
 def _pool(rows: Sequence[schemas.RunRow], dataset: str) -> _Pool | None:
@@ -42,14 +43,15 @@ def _pool(rows: Sequence[schemas.RunRow], dataset: str) -> _Pool | None:
     fixed = primary_name(dataset)
     if fixed is not None:
         pool = [r for r in mine if r.metric_name == fixed]
-        return _Pool(fixed, pool, True, len(done) - len(pool)) if pool else None
+        if pool:
+            return _Pool(fixed, pool, True, len(done) - len(pool))
     if not mine:
         return None
     counts = Counter(r.metric_name for r in mine)
     newest = {m: max(r.started_at for r in mine if r.metric_name == m) for m in counts}
     metric = max(counts, key=lambda m: (counts[m], newest[m]))     # the most used; a tie, the newest
     pool = [r for r in mine if r.metric_name == metric]
-    return _Pool(metric, pool, False, len(done) - len(pool))
+    return _Pool(metric, pool, False, len(done) - len(pool), fixed)
 
 
 def best_by_dataset(rows: Sequence[schemas.RunRow]) -> list[schemas.BestRun]:
@@ -67,7 +69,7 @@ def best_by_dataset(rows: Sequence[schemas.RunRow]) -> list[schemas.BestRun]:
         out.append(schemas.BestRun(
             dataset=dataset, metric_name=metric, run_id=top.id, title=top.title, model=top.model,
             started_at=top.started_at, best_val=top.best_val, test=top.test, n_runs=len(pool),
-            primary=found.primary, n_without_metric=found.n_without_metric))
+            primary=found.primary, n_without_metric=found.n_without_metric, missing_metric=found.missing))
     return out
 
 

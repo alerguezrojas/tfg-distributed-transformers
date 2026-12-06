@@ -58,7 +58,10 @@ export function BestRuns({ view }: { view: DatasetView }) {
           </table>
         </Panel>
       )}
-      {r.n_without_metric > 0 && r.metric_name && (
+      {r.missing_metric && r.metric_name && (
+        <p className="m-0 text-ui text-ink-2">{t("ds.runs.fallback", { missing: r.missing_metric, metric: r.metric_name })}</p>
+      )}
+      {r.n_without_metric > 0 && r.metric_name && r.primary && (
         <p className="m-0 text-ui text-ink-2">{t("ds.runs.skipped", { k: r.n_without_metric, metric: r.metric_name })}</p>
       )}
       {r.n_runs > 0 && (

@@ -302,7 +302,7 @@ class DatasetCatalog:
                 n_runs=sum(1 for r in rows if r.dataset == info.name),
                 best=None if top is None else ds.DatasetBest(
                     run_id=top.run_id, title=top.title, model=top.model, metric_name=top.metric_name,
-                    primary=top.primary, best_val=top.best_val, test=top.test, n_runs=top.n_runs,
+                    primary=top.primary, missing_metric=top.missing_metric, best_val=top.best_val, test=top.test, n_runs=top.n_runs,
                     n_without_metric=top.n_without_metric)))
         return out
 
@@ -494,7 +494,7 @@ class DatasetCatalog:
                                   n_runs=len(mine), n_scored=0, best=[])
         pool, top = ranked
         return ds.DatasetRuns(
-            metric_name=pool.metric, primary=pool.primary, n_runs=len(mine), n_scored=len(pool.runs),
+            metric_name=pool.metric, primary=pool.primary, missing_metric=pool.missing, n_runs=len(mine), n_scored=len(pool.runs),
             n_without_metric=pool.n_without_metric,
             best=[ds.DatasetRunRow(run_id=r.id, title=r.title, model=r.model, started_at=r.started_at,
                                    best_val=r.best_val, test=r.test, state=r.state, state_label=state_label(r.state))

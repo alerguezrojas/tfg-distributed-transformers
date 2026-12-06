@@ -21,6 +21,7 @@ class DatasetBest(BaseModel):
     best_val: float
     test: float | None = None
     n_runs: int = Field(description="Runs scored with that metric (the ones that competed).")
+    missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it (the most used one is used instead).")
     n_without_metric: int = Field(default=0, description="Finished runs left out because they did not record the metric.")
 
 
@@ -118,6 +119,7 @@ class DatasetRuns(BaseModel):
     primary: bool = Field(default=False, description="The metric is the fixed one of the dataset's card.")
     n_runs: int = Field(description="Runs of this dataset (all of them).")
     n_scored: int = Field(description="The ones that competed for the ranking.")
+    missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it (the most used one is used instead).")
     n_without_metric: int = Field(default=0, description="Finished runs left out because they did not record the metric.")
     best: list[DatasetRunRow]
 

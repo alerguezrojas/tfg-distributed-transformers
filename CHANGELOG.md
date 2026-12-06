@@ -14,7 +14,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   con otra; el test solo se muestra si es el de esa misma época. Los runs que no la registraron
   quedan fuera y se cuentan (`n_without_metric`). Las respuestas dicen cuál es la métrica y que es la
   principal (`primary`); las tarjetas y la página Dataset la nombran. Sin métrica en la ficha se
-  mantiene la regla de la más usada.
+  mantiene la regla de la más usada, que también se aplica si ningún run del dataset registró la
+  métrica de su ficha (`primary=false`, `missing_metric`, y la web lo indica).
 
 ## [1.8.0] - 2026-12-06
 

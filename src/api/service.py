@@ -331,7 +331,8 @@ class RunStore:
     def ranking_rows(self) -> list[schemas.RunRow]:
         """The rows to rank runs by (``best.py``): those of a dataset whose card fixes a main metric
         carry that metric in ``metric_name``, ``best_val`` and ``test`` instead of the one the run
-        selected its best epoch with (``None`` when the run did not record it)."""
+        selected its best epoch with. A run that did not record it keeps its own figures: ``best.py``
+        leaves it out, or falls back to them when no run of the dataset recorded the metric."""
         out = []
         for run in self.runs():
             row = self.row(run)
@@ -339,7 +340,8 @@ class RunStore:
             if key and row.state not in ("running", "waiting"):
                 metric = metric_info(key)
                 best, test = self._primary_score(run, metric, self.summary(run))
-                row = row.model_copy(update={"metric_name": metric.name, "best_val": best, "test": test})
+                if best is not None:        # else the row keeps its own metric (fallback if nobody recorded the main one)
+                    row = row.model_copy(update={"metric_name": metric.name, "best_val": best, "test": test})
             out.append(row)
         return out
 

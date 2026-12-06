@@ -490,7 +490,10 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   si no hay CSV) aunque el run eligiera su mejor época con otra. Los que no la registraron quedan
   fuera y la tarjeta lo dice ("Best of 4 runs, 1 without AUC"). El test que acompaña a la cifra es
   el de la misma época si el run lo evaluó; si no, ninguno. Un dataset sin métrica en la ficha
-  conserva la regla anterior (la métrica que más runs usan; si empatan, la del más reciente). Las
+  conserva la regla anterior (la métrica que más runs usan; si empatan, la del más reciente). Lo mismo
+  si ningún run del dataset registró la métrica de su ficha: no desaparece del bloque, se compara por la
+  más usada, la respuesta lleva `primary=false` y `missing_metric` (la que faltaba) y la tarjeta lo
+  dice ("No run records AUC; compared by F1"). Las
   respuestas llevan `primary` y `n_without_metric`. Streamlit ordena por el test; aquí se pidió la
   validación y el test del ganador se muestra al lado si existe.
 - **Nombres:** la tabla, el bloque y la paleta usan `lib/names.ts` (ViT-B/16, PANDA, BreastMNIST) con

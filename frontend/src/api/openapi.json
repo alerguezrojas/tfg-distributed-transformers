@@ -729,6 +729,18 @@
             "title": "Metric Name",
             "type": "string"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it: the ranking then uses the most used one (primary is false).",
+            "title": "Missing Metric"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -3058,6 +3070,18 @@
             "title": "Metric Name",
             "type": "string"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -3549,6 +3573,18 @@
               }
             ],
             "title": "Metric Name"
+          },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
           },
           "n_runs": {
             "description": "Runs of this dataset (all of them).",

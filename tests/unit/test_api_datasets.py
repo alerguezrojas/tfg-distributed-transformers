@@ -269,7 +269,7 @@ def test_runs_block_has_the_best_runs_and_counts(tmp_path):
     assert runs["n_runs"] == 1
     assert runs["n_scored"] == len(runs["best"])        # the toy run has no metric: nothing to rank
     none = _client(tmp_path).get("/api/datasets/panda").json()["runs"]
-    assert none == {"metric_name": "QWK", "primary": True, "n_runs": 0, "n_scored": 0, "n_without_metric": 0, "best": []}
+    assert none == {"metric_name": "QWK", "primary": True, "missing_metric": None, "n_runs": 0, "n_scored": 0, "n_without_metric": 0, "best": []}
 
 
 # ── Pictures ───────────────────────────────────────────────────────────────────

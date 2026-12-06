@@ -94,6 +94,14 @@ describe("Runs: best by dataset", () => {
     expect(within(panda!).getByText("Best of 1 runs")).toBeInTheDocument();
   });
 
+  it("says when no run records the main metric and the dataset is compared by another one", async () => {
+    const fallback: BestRun[] = [{ ...BEST[0]!, metric_name: "F1", primary: false, missing_metric: "AUC", n_without_metric: 0 }];
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": fallback });
+    renderRuns();
+    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
+    expect(within(section).getByText("No run records AUC; compared by F1")).toBeInTheDocument();
+  });
+
   it("leaves the page working when the endpoint fails", async () => {
     mockApi({ "/api/runs": ROWS });
     renderRuns();

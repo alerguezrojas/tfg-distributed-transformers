@@ -107,6 +107,7 @@ function BestByDataset({ live }: { live: boolean }) {
                   {b.test != null && <span className="tnum">{`, ${t("runs.best.test", { value: fmtMetric(b.test) })}`}</span>}
                 </p>
               </div>
+              {b.missing_metric && <p className="m-0 text-ui text-ink-2">{t("runs.best.fallback", { missing: b.missing_metric, metric: b.metric_name })}</p>}
               <p className="m-0 text-ui">
                 <Link to={`/runs/${b.run_id}`} className="font-medium text-ink hover:text-accent hover:underline" title={b.model || b.title}>
                   {b.model ? modelName(b.model) : splitTitle(b.title).name}
