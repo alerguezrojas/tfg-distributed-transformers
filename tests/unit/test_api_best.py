@@ -60,8 +60,45 @@ def test_top_runs_rank_with_the_rule_of_best_by_dataset():
     rows = [_row("a", "panda", 0.80), _row("b", "panda", 0.83), _row("c", "panda", 0.81),
             _row("odd", "panda", 0.99, metric="F1"), _row("run", "panda", 0.97, state="running"),
             _row("m", "medmnist_breast", 0.9, metric="AUC")]
-    metric, n, top = top_runs(rows, "panda", 2)
-    assert (metric, n, [r.id for r in top]) == ("QWK", 3, ["b", "c"])
+    pool, top = top_runs(rows, "panda", 2)
+    assert (pool.metric, len(pool.runs), [r.id for r in top]) == ("QWK", 3, ["b", "c"])
     assert top[0].id == best_by_dataset(rows)[1].run_id            # the first one is the one of /api/runs/best
     assert top_runs(rows, "sicapv2", 5) is None
     assert top_runs([_row("c", "panda", None)], "panda", 5) is None
+
+
+def test_a_dataset_with_a_main_metric_in_its_card_counts_the_runs_that_lack_it():
+    rows = [_row("a", "medmnist_derma", 0.90, metric="AUC"), _row("b", "medmnist_derma", 0.95, metric="AUC"),
+            _row("f1", "medmnist_derma", 0.99, metric="F1"),                       # recorded no AUC
+            _row("none", "medmnist_derma", None, metric="AUC"),                      # no score at all
+            _row("live", "medmnist_derma", 0.97, metric="AUC", state="running")]    # not final: not counted
+    top = best_by_dataset(rows)[0]
+    assert (top.run_id, top.metric_name, top.primary, top.n_runs, top.n_without_metric) == ("b", "AUC", True, 2, 2)
+
+
+def test_the_main_metric_is_the_cards_even_when_most_runs_used_another_one():
+    rows = [_row(f"f{i}", "medmnist_derma", 0.99, metric="F1") for i in range(3)] + [_row("a", "medmnist_derma", 0.80, metric="AUC")]
+    top = best_by_dataset(rows)[0]
+    assert (top.run_id, top.metric_name, top.n_runs, top.n_without_metric) == ("a", "AUC", 1, 3)
+
+
+def test_without_any_run_of_the_main_metric_the_dataset_falls_back_to_the_most_used_one():
+    rows = [_row("a", "medmnist_derma", 0.7, metric="F1"), _row("b", "medmnist_derma", 0.9, metric="F1"),
+            _row("c", "medmnist_derma", 0.8, metric="Accuracy")]
+    top = best_by_dataset(rows)[0]
+    assert (top.run_id, top.metric_name, top.primary, top.missing_metric, top.n_runs) == ("b", "F1", False, "AUC", 2)
+    from src.api.best import top_runs
+    pool, ranked = top_runs(rows, "medmnist_derma", 5)
+    assert (pool.metric, pool.primary, pool.missing, [r.id for r in ranked]) == ("F1", False, "AUC", ["b", "a"])
+
+
+def test_a_tie_in_the_main_metric_goes_to_the_newest_run():
+    rows = [_row("old", "medmnist_derma", 0.9, metric="AUC", started="2026-10-01T10:00:00"),
+            _row("new", "medmnist_derma", 0.9, metric="AUC", started="2026-11-01T10:00:00")]
+    assert best_by_dataset(rows)[0].run_id == "new"
+
+
+def test_a_dataset_without_a_card_keeps_the_most_used_metric_rule():
+    top = best_by_dataset([_row("a", "unknown", 0.5, metric="F1"), _row("b", "unknown", 0.6, metric="F1"),
+                           _row("c", "unknown", 0.9, metric="AUC")])[0]
+    assert (top.metric_name, top.primary, top.run_id, top.n_without_metric) == ("F1", False, "b", 1)

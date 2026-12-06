@@ -107,6 +107,7 @@ function BestByDataset({ live }: { live: boolean }) {
                   {b.test != null && <span className="tnum">{`, ${t("runs.best.test", { value: fmtMetric(b.test) })}`}</span>}
                 </p>
               </div>
+              {b.missing_metric && <p className="m-0 text-ui text-ink-2">{t("runs.best.fallback", { missing: b.missing_metric, metric: b.metric_name })}</p>}
               <p className="m-0 text-ui">
                 <Link to={`/runs/${b.run_id}`} className="font-medium text-ink hover:text-accent hover:underline" title={b.model || b.title}>
                   {b.model ? modelName(b.model) : splitTitle(b.title).name}
@@ -114,7 +115,7 @@ function BestByDataset({ live }: { live: boolean }) {
                 <span className="text-ink-2">{`, ${fmtDate(b.started_at)}`}</span>
               </p>
               <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 text-ui text-ink-2">
-                <span>{t("runs.best.of", { n: b.n_runs })}</span>
+                <span>{b.n_without_metric ? t("runs.best.ofSkipped", { n: b.n_runs, k: b.n_without_metric, metric: b.metric_name }) : t("runs.best.of", { n: b.n_runs })}</span>
                 <Link to={`/compare${compareSearch({ ...EMPTY_STATE, dataset: b.dataset })}`}>{t("runs.best.compare", { dataset: datasetName(b.dataset) })}</Link>
               </div>
             </Panel>

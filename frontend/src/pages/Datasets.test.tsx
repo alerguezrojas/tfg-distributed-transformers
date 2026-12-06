@@ -174,7 +174,8 @@ describe("Dataset page", () => {
     mockApi(API);
     renderAt("/datasets/panda");
     const section = (await screen.findByRole("heading", { name: "Best runs" })).closest("section")!;
-    expect(within(section).getByText(/Ranked by QWK, the best validation value of each run: 111 of 113 runs compete\./)).toBeInTheDocument();
+    expect(within(section).getByText(/Ranked by QWK, the main metric of this dataset: the best validation value of each run, whichever metric it chose its best epoch with\. 111 of 113 runs compete\./)).toBeInTheDocument();
+    expect(within(section).getByText("2 finished runs did not record QWK and are left out.")).toBeInTheDocument();
     const table = within(section).getByRole("table", { name: "Best runs of PANDA" });
     expect(within(table).getByText("0.862")).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/29112026_164316");

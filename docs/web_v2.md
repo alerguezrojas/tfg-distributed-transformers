@@ -490,11 +490,21 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   `duration_s` como tiempo transcurrido y, tras la primera época, estimación lineal del total).
   La consulta de Runs se repite cada 5 s mientras haya alguno; sin ninguno no se dibuja el bloque.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
-  cifra es la de la columna "Best val". No hay una métrica principal por dataset en la ficha (cada
-  run lleva la suya, `select_metric`): compiten los runs terminados de la métrica que más runs
-  tiene en ese dataset (si empatan, la del run más reciente) y la tarjeta dice cuántos fueron
-  ("Best of 53 runs"). Streamlit ordena por el test; aquí se pidió la validación y el test del
-  ganador se muestra al lado si existe.
+  cifra es la de la columna "Best val" cuando el run eligió su mejor época con la métrica principal.
+  Cada dataset tiene una **métrica principal fija** en su ficha (`DatasetCard.primary_metric`, sin
+  torch y fuera de `DatasetSpec`: la selección de la mejor época, `select_metric`, no cambia): QWK en
+  PANDA y los externos de próstata, F1 macro en BigEarthNet y AUC en MedMNIST (la del benchmark
+  oficial). Compiten todos los runs terminados que la registraron, con el mejor valor de validación
+  de esa métrica en sus épocas (`RunStore.ranking_rows` lo lee del CSV por época, o de los eventos
+  si no hay CSV) aunque el run eligiera su mejor época con otra. Los que no la registraron quedan
+  fuera y la tarjeta lo dice ("Best of 4 runs, 1 without AUC"). El test que acompaña a la cifra es
+  el de la misma época si el run lo evaluó; si no, ninguno. Un dataset sin métrica en la ficha
+  conserva la regla anterior (la métrica que más runs usan; si empatan, la del más reciente). Lo mismo
+  si ningún run del dataset registró la métrica de su ficha: no desaparece del bloque, se compara por la
+  más usada, la respuesta lleva `primary=false` y `missing_metric` (la que faltaba) y la tarjeta lo
+  dice ("No run records AUC; compared by F1"). Las
+  respuestas llevan `primary` y `n_without_metric`. Streamlit ordena por el test; aquí se pidió la
+  validación y el test del ganador se muestra al lado si existe.
 - **Nombres:** la tabla, el bloque y la paleta usan `lib/names.ts` (ViT-B/16, PANDA, BreastMNIST) con
   el id real en el `title`. El filtro de la tabla acepta id y nombre; el selector de dataset sigue
   filtrando por id.
@@ -514,7 +524,7 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
 - **Índice:** un panel por dataset del registro (clases, tarea, tamaños, métrica del mejor
   resultado, nº de runs y mejor resultado, igual que `/api/runs/best`).
 - **Página:** titular de una línea, tarjetas de tamaños, distribución de clases, ejemplos, mejores
-  runs (los 8 primeros por la métrica más usada del dataset; mismas cifras que la tabla, con
+  runs (los 8 primeros por la métrica principal del dataset; mismas cifras que `/api/runs/best`, con
   enlaces a Compare y a `/runs?dataset=`) y ficha (tarea, métrica, pérdida, hospitales, entrada,
   licencia, fuente, perfil de máquina y carpeta).
 - **De dónde sale cada cifra:** las clases, la tarea y los canales, del registro (un proceso hijo,

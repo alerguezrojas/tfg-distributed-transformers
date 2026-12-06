@@ -18,8 +18,8 @@ const ROWS = [
 ];
 
 const BEST: BestRun[] = [
-  { dataset: "medmnist_breast", metric_name: "AUC", run_id: "m1", title: ROWS[2]!.title, model: "vit_tiny_patch16_224", started_at: "2026-10-17T10:00:00", best_val: 0.915, test: null, n_runs: 1 },
-  { dataset: "panda", metric_name: "QWK", run_id: "r1", title: ROWS[1]!.title, model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", started_at: "2026-11-29T10:00:00", best_val: 0.826, test: 0.8, n_runs: 1 },
+  { dataset: "medmnist_breast", metric_name: "AUC", primary: true, run_id: "m1", title: ROWS[2]!.title, model: "vit_tiny_patch16_224", started_at: "2026-10-17T10:00:00", best_val: 0.915, test: null, n_runs: 1, n_without_metric: 2 },
+  { dataset: "panda", metric_name: "QWK", primary: true, run_id: "r1", title: ROWS[1]!.title, model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", started_at: "2026-11-29T10:00:00", best_val: 0.826, test: 0.8, n_runs: 1, n_without_metric: 0 },
 ];
 
 function mockApi(routes: Record<string, unknown>) {
@@ -82,6 +82,24 @@ describe("Runs: best by dataset", () => {
     expect(within(panda).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/r1");
     expect(within(panda).getByRole("link", { name: "Compare PANDA" })).toHaveAttribute("href", "/compare?dataset=panda");
     expect(within(cards[0]!).getByText("0.915")).toBeInTheDocument();
+  });
+
+  it("names the main metric and says how many runs were left out for not recording it", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
+    const [breast, panda] = within(section).getAllByRole("listitem");
+    expect(within(breast!).getByText("Best of 1 runs, 2 without AUC")).toBeInTheDocument();
+    expect(within(breast!).getByText(/AUC on validation/)).toBeInTheDocument();
+    expect(within(panda!).getByText("Best of 1 runs")).toBeInTheDocument();
+  });
+
+  it("says when no run records the main metric and the dataset is compared by another one", async () => {
+    const fallback: BestRun[] = [{ ...BEST[0]!, metric_name: "F1", primary: false, missing_metric: "AUC", n_without_metric: 0 }];
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": fallback });
+    renderRuns();
+    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
+    expect(within(section).getByText("No run records AUC; compared by F1")).toBeInTheDocument();
   });
 
   it("leaves the page working when the endpoint fails", async () => {

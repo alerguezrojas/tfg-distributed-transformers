@@ -83,9 +83,10 @@ def list_runs(store: RunStore = Depends(get_store)) -> list[schemas.RunRow]:
 
 @router.get("/runs/best", response_model=list[schemas.BestRun], summary="Best run of each dataset")
 def best_runs(store: RunStore = Depends(get_store)) -> list[schemas.BestRun]:
-    """For each dataset, the finished run with the highest validation value of its main metric
-    (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``."""
-    return best_by_dataset(store.rows())
+    """For each dataset, the finished run with the highest validation value of the dataset's main
+    metric (fixed in its card: QWK, F1 or AUC), whichever metric the run chose its best epoch with;
+    runs that did not record it are left out and counted. Declared before ``/runs/{run_id}``."""
+    return best_by_dataset(store.ranking_rows())
 
 
 @router.get("/runs/{run_id}", response_model=schemas.RunDetail, summary="Run summary")
