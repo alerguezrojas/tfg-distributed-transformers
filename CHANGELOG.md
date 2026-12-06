@@ -6,6 +6,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Dentro del modelo, recorrido y banco de trabajo** (web v2, [`docs/web_v2.md`](docs/web_v2.md)):
+  la pestaña abre en un recorrido guiado. La red real del run (leída de la tabla de arquitectura,
+  por posición de columna para que valga en los dos idiomas) queda fija en un panel oscuro y seis
+  pasos con scroll iluminan la parte que explican con lo que midió el monitor: rejilla real de
+  patches sobre una imagen, escala de activaciones con el bloque que más se alejó y su pico, tamaño
+  del paso frente al LLRD, entropía de atención por cabeza, Grad-CAM de la primera época frente a la
+  elegida y avisos por época. Los pasos sin datos no aparecen. El banco de trabajo enlaza métrica,
+  época y bloque (en la URL, enlazable): columna de la red con una línea por bloque a su escala,
+  ficha del bloque con todas sus medidas frente a la época 1 y sus cabezas, rejilla bloque x época
+  que se puede pulsar y avisos de la época; debajo siguen todas las vistas. `?tab=` abre el banco.
+  Lógica pura en `lib/insideTour.ts`; animación solo con `motion-safe` (respeta *reduced motion*).
 - **Paridad de *Inside the model* con Streamlit en la web v2** ([`docs/web_v2.md`](docs/web_v2.md)):
   tres pestañas nuevas. *Embeddings* (`GET /api/runs/{id}/embeddings?epoch=&method=pca|umap`):
   dispersión 2D con la misma proyección que Streamlit, color por clase real, predicha o acierto,

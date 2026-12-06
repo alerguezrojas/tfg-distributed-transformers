@@ -332,6 +332,19 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
+- **Inside, recorrido y banco de trabajo** (`pages/RunInside.tsx`, `components/inside/InsideTour`,
+  `InsideBench`, `NetworkFigure`; lógica en `lib/insideTour.ts`): `/runs/:id/inside` abre el
+  recorrido y `?mode=bench` (o un `?tab=` antiguo) el banco. La figura sale de
+  `/architecture` (`table` con `has_spec`, leída por posición de columna porque el servidor traduce
+  los nombres) y de los mapas de `/layer-study` con una fila por bloque (`blocks.N`, Swin
+  `layers.N.blocks.M`, ResNet `layerN.M`); el color usa el rango de todo el run para que signifique
+  lo mismo en cada época. Pasos: entrada (rejilla de patches si la forma es N x D con N cuadrado),
+  `act_rms` (lectura del pico: el bloque que más se alejó de su primera época), `step_norm` (frase
+  del LLRD), `attn_entropy` (cabezas del bloque más estrecho en la última muestra de `/attention`),
+  Grad-CAM (`/cases`, `/cases/{k}/evolution`) y avisos (`/alerts`). El paso activo lo decide un
+  `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
+  `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
+  esa época.
 - **Inside: Embeddings, Dynamics y Grad-CAM over time** (`components/inside/EmbeddingsView`,
   `DynamicsView`, `CamEvolutionView`; opciones y lógica en `lib/monitorCharts.ts`): dispersiones
   ECharts en `ChartCard` (tabla y CSV), con colores del sistema y el símbolo que cambia al pasar de
