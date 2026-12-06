@@ -33,6 +33,20 @@ class RunRow(BaseModel):
     planned_epochs: int | None = None
 
 
+class BestRun(BaseModel):
+    """The best run of one dataset by its main validation metric (top of the Runs page)."""
+
+    dataset: str
+    metric_name: str = Field(description="The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.")
+    run_id: str
+    title: str
+    model: str
+    started_at: str = Field(description="Start time of that run, ISO 8601 (local time, no zone).")
+    best_val: float = Field(description="Best validation value of the metric; the same number as the table's 'Best val'.")
+    test: float | None = Field(default=None, description="Held-out test value of that run, if it has one.")
+    n_runs: int = Field(description="Runs of the dataset scored with that metric (the ones that competed).")
+
+
 class Setting(BaseModel):
     name: str
     value: str

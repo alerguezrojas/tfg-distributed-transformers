@@ -25,6 +25,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "runs.col.run",
   "runs.col.dataset",
   "runs.col.test",
+  "runs.best.test",
+  "palette.group.runs",
   "run.tab.log",
   "live.batch",
   "logpage.log",

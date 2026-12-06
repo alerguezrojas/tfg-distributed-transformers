@@ -16,6 +16,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` las
   desactiva. Tests de cada rechazo (`test_api_launch.py`) y del frontend.
 
+- **Web v2: bloque superior de Runs y paleta de órdenes (Ctrl+K)** ([`docs/web_v2.md`](docs/web_v2.md)).
+  Antes de la tabla, "En curso" (runs `running` con su época de las planificadas, el tiempo
+  transcurrido y una estimación lineal del total, con enlace al run en directo; la lista se refresca
+  cada 5 s mientras haya alguno y el bloque desaparece si no hay) y "Mejor por dataset" (mayor
+  `best_val` de la métrica del dataset, con modelo, fecha y enlaces al run y a Compare). Nuevo
+  `GET /api/runs/best` (`src/api/best.py`, puro, sobre las filas de la tabla: la misma cifra que la
+  columna "Best val"; compiten los runs terminados de la métrica más usada del dataset). La tabla
+  muestra el modelo y el dataset con nombre legible (`lib/names.ts`, el id en el `title`) y el filtro
+  busca por id y por nombre. La paleta (`Ctrl+K`, `Cmd+K` en Mac y botón en la barra superior) busca
+  runs (modelo, dataset, fecha, id), páginas, pestañas del run actual y acciones (comparar el run,
+  cambiar de idioma o de tema), con coincidencia difusa propia (`lib/palette.ts`), teclado completo,
+  foco atrapado y `role="dialog"`; respeta `prefers-reduced-motion`. Textos en inglés y español.
+
 - **Idiomas de la web v2, parte 2 (servidor)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): la API
   responde en el idioma de la cabecera `X-Paravit-Lang` (`en` por omisión, `es`). Nuevo
   `src/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y

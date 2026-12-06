@@ -2,6 +2,7 @@ import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
+export type BestRun = components["schemas"]["BestRun"];
 export type RunDetail = components["schemas"]["RunDetail"];
 export type LiveProgress = components["schemas"]["LiveProgress"];
 export type TrainingView = components["schemas"]["TrainingView"];
@@ -116,6 +117,7 @@ export const runPath = (id: string, tail: string) => `/api/runs/${encodeURICompo
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
+  bestRuns: () => getJson<BestRun[]>("/api/runs/best"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
   training: (id: string) => getJson<TrainingView>(runPath(id, "training")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),

@@ -10,6 +10,12 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **En curso el 05/12/2026.**
+- **Web v2: bloque superior de Runs y paleta Ctrl+K** (rama `feat/web-runs-paleta`; entradas en
+  `CHANGELOG.md`). "En curso" y "Mejor por dataset" (`GET /api/runs/best`, mismas cifras que la
+  tabla), nombres legibles en la tabla y paleta de órdenes con teclado completo. Comprobado contra
+  `logs/` (los seis datasets coinciden con la tabla). Decisión pendiente: Streamlit ordenaba "mejor"
+  por test y aquí es por validación (lo pedido); los datasets con runs de dos métricas muestran
+  la más usada.
 - **Web v2, fase 3b: pestaña Errors de la página Run** (rama `feat/web-run-errors`; entradas en
   `CHANGELOG.md`). Ocho vistas con paridad con Streamlit, fuente validación/test y época en la URL,
   y endpoints `/api/runs/{id}/errors/*`. Comprobada en PANDA (ViT-B 29/11), MedMNIST y BigEarthNet.

@@ -712,6 +712,71 @@
         "title": "BenchmarkView",
         "type": "object"
       },
+      "BestRun": {
+        "description": "The best run of one dataset by its main validation metric (top of the Runs page).",
+        "properties": {
+          "best_val": {
+            "description": "Best validation value of the metric; the same number as the table's 'Best val'.",
+            "title": "Best Val",
+            "type": "number"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "metric_name": {
+            "description": "The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.",
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Runs of the dataset scored with that metric (the ones that competed).",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "Start time of that run, ISO 8601 (local time, no zone).",
+            "title": "Started At",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Held-out test value of that run, if it has one.",
+            "title": "Test"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "metric_name",
+          "run_id",
+          "title",
+          "model",
+          "started_at",
+          "best_val",
+          "n_runs"
+        ],
+        "title": "BestRun",
+        "type": "object"
+      },
       "CalBin": {
         "properties": {
           "accuracy": {
@@ -10045,6 +10110,32 @@
           }
         },
         "summary": "Runs table",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/best": {
+      "get": {
+        "description": "For each dataset, the finished run with the highest validation value of its main metric\n(the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.",
+        "operationId": "best_runs_api_runs_best_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BestRun"
+                  },
+                  "title": "Response Best Runs Api Runs Best Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Best run of each dataset",
         "tags": [
           "runs"
         ]

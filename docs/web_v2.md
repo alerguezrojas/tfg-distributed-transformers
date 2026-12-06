@@ -415,10 +415,10 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 
 | Streamlit | Qué hace | Web v2 | Estado |
 |---|---|---|---|
-| Runs: en curso | Runs activos con progreso y veredicto | Runs, bloque superior | pendiente |
-| Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | pendiente |
+| Runs: en curso | Runs activos con progreso y veredicto | Runs, bloque superior | hecho (época de las planificadas, tiempo y estimación; refresco cada 5 s) |
+| Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | hecho, con la mejor validación (`GET /api/runs/best`); Streamlit usa el test |
 | Runs: tabla y filtros | Todos los runs con veredicto | Runs | hecho |
-| Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | pendiente (nuevo) |
+| Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | hecho (nuevo) |
 | Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
 | Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
 | Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra superior, junto al tema | hecho en el cliente (parte 1); frases del servidor pendientes (parte 2) (nuevo) |
@@ -458,7 +458,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
 | — | Enlace "Predict this configuration" desde un run y enlaces a los runs reales de una configuración | Run y Predictor | nuevo; hecho (fase 6a) |
-| — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo |
+| — | Atajos de teclado (Ctrl+K, cambiar de pestaña) | Todas | nuevo; Ctrl+K hecho (las pestañas del run salen en la paleta), sin atajos de una tecla |
 
 ### Fases
 
@@ -471,8 +471,30 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 5. **Launch**, hecho en la fase 5 (sección «Rutas que escriben»; la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
 6. **Predictor** (hecho en la fase 6a) y **Dataset**.
-7. **Paleta de órdenes** y bloque superior de Runs.
+7. **Paleta de órdenes** y bloque superior de Runs: hechos (ver más abajo).
 8. **Retirar Streamlit** cuando el autor dé el visto bueno.
+
+### Bloque superior de Runs y paleta de órdenes
+
+- **En curso:** los runs con estado `running` de `/api/runs` (época hecha de las planificadas,
+  `duration_s` como tiempo transcurrido y, tras la primera época, estimación lineal del total).
+  La consulta de Runs se repite cada 5 s mientras haya alguno; sin ninguno no se dibuja el bloque.
+- **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
+  cifra es la de la columna "Best val". No hay una métrica principal por dataset en la ficha (cada
+  run lleva la suya, `select_metric`): compiten los runs terminados de la métrica que más runs
+  tiene en ese dataset (si empatan, la del run más reciente) y la tarjeta dice cuántos fueron
+  ("Best of 53 runs"). Streamlit ordena por el test; aquí se pidió la validación y el test del
+  ganador se muestra al lado si existe.
+- **Nombres:** la tabla, el bloque y la paleta usan `lib/names.ts` (ViT-B/16, PANDA, BreastMNIST) con
+  el id real en el `title`. El filtro de la tabla acepta id y nombre; el selector de dataset sigue
+  filtrando por id.
+- **Paleta:** `Ctrl+K`/`Cmd+K` o el botón de la barra superior. Grupos fijos (este run, páginas, acciones,
+  runs); sin texto salen las páginas, las acciones y los cinco runs más recientes. Coincidencia
+  propia (`lib/palette.ts`, sin dependencias): todas las palabras deben aparecer, sin mayúsculas ni
+  acentos; subcadena mejor que letras sueltas en orden, y estas solo para palabras de tres o más
+  letras y poco separadas. Combobox con `aria-activedescendant`, foco atrapado entre el campo y el botón de
+  cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Launch y Dataset entrarán
+  cuando existan sus rutas.
 
 ### Predictor: calibración y validación
 

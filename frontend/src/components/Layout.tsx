@@ -1,7 +1,11 @@
+import { Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
+import { isMac, isPaletteKey } from "../lib/palette";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
+import { CommandPalette } from "./CommandPalette";
 import { Segmented } from "./ui/primitives";
 
 const MODES = [
@@ -40,6 +44,20 @@ export function Layout() {
   const { mode, setMode } = useTheme();
   const { lang, setLang } = useLang();
   const t = useT();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K (Cmd+K on a Mac) opens the palette from any page, and closes it when it is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPaletteKey(e)) return;
+      e.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const keys = isMac() ? "Cmd K" : "Ctrl K";
   return (
     <div className="min-h-screen">
       <header className="border-b border-rule bg-surface/90">
@@ -64,6 +82,17 @@ export function Layout() {
             ))}
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t("palette.openLabel", { keys })}
+              aria-haspopup="dialog"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-3 text-ui text-ink-2 hover:text-ink"
+            >
+              <Search aria-hidden size={14} strokeWidth={1.5} />
+              <span className="max-sm:hidden">{t("palette.open")}</span>
+              <kbd className="font-sans text-xs max-sm:hidden">{keys}</kbd>
+            </button>
             <a href={classicUrl()} target="_blank" rel="noreferrer" className="text-ui text-ink-2 hover:text-ink">
               {t("nav.classic")}
               <span className="sr-only"> {t("nav.newTab")}</span>
@@ -84,6 +113,7 @@ export function Layout() {
         </nav>
       </header>
       <Outlet />
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 }

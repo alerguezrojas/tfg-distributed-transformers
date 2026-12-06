@@ -3,16 +3,20 @@ import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { RunsHighlights } from "../components/RunsHighlights";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Button, CheckBox, Input, LevelIcon, PageTitle, Panel, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import { compareHref, MAX_RUNS } from "../lib/compare";
+import { LIVE_MS } from "../lib/live";
+import { datasetName, modelName } from "../lib/names";
 import {
   distinct,
   filterRuns,
   NO_FILTER,
   mixedMetrics,
+  runningRuns,
   sortRuns,
   splitTitle,
   type RunFilter,
@@ -45,7 +49,12 @@ const COLUMNS: Column[] = [
 
 export function RunsPage() {
   const t = useT();
-  const { data, error, isPending } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const { data, error, isPending } = useQuery({
+    queryKey: ["runs"],
+    queryFn: api.runs,
+    // Ask again every few seconds while some run trains (the "Running now" block and the table follow it).
+    refetchInterval: (q) => (q.state.data && runningRuns(q.state.data).length ? LIVE_MS : false),
+  });
   const [filter, setFilter] = useState<RunFilter>(NO_FILTER);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
@@ -89,6 +98,8 @@ export function RunsPage() {
         </p>
       </div>
 
+      <RunsHighlights runs={data} />
+
       <div className="flex flex-wrap gap-2">
         <div className="relative min-w-48 flex-1 sm:max-w-72">
           <Search
@@ -113,7 +124,9 @@ export function RunsPage() {
         >
           <option value="">{t("runs.allDatasets")}</option>
           {distinct(data, (r) => r.dataset).map((d) => (
-            <option key={d}>{d}</option>
+            <option key={d} value={d}>
+              {datasetName(d)}
+            </option>
           ))}
         </Select>
         <Select
@@ -222,7 +235,9 @@ const CELL = "h-12 border-b border-rule-soft px-3 first:pl-6 last:pr-6 group-las
 
 function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: boolean; disabled: boolean; onPick: () => void }) {
   const t = useT();
-  const { name, details } = splitTitle(run.title);
+  const { name: shortName, details } = splitTitle(run.title);
+  // The readable model ('ViT-B/16'); the raw id stays in the tooltip. A run without a recorded model keeps its title.
+  const name = run.model ? modelName(run.model) : shortName;
   return (
     <tr className={cn("group hover:bg-surface-2", picked && "bg-accent-soft hover:bg-accent-soft")}>
       <td className={cn(CELL, "w-10 pr-0 pl-6")}>
@@ -240,12 +255,14 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
       <td className={cn(CELL, "max-w-60 min-w-40 truncate")}>
         {/* Narrow screens: the status column is hidden and only its dot stays, before the name. */}
         <StatusDot tone={toneOf(run.tone)} label={run.state_label} className="mr-2 sm:hidden" />
-        <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-accent hover:underline">
+        <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-accent hover:underline" title={run.model || undefined}>
           {name}
         </Link>
         {details && <span className="ml-2 text-ink-2">{details}</span>}
       </td>
-      <td className={cn(CELL, HIDE["dataset"])}>{run.dataset}</td>
+      <td className={cn(CELL, HIDE["dataset"])} title={run.dataset}>
+        {datasetName(run.dataset)}
+      </td>
       <td className={cn(CELL, HIDE["env"], "text-ink-2")}>{run.env}</td>
       <td className={cn(CELL, HIDE["started"], "text-right")}>{fmtDate(run.started_at)}</td>
       <td className={cn(CELL, HIDE["best"], "text-right")}>
