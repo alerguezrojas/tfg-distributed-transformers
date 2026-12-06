@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Corregido
+
+- `paravit estimate`: el titular da el tiempo por época y el total con entrenamiento más
+  validación (desglosados), igual que la energía y la página Launch; antes el tiempo era solo de
+  entrenamiento (#362). La tabla de la fórmula maestra pasa a llamarse "Train time / epoch".
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
