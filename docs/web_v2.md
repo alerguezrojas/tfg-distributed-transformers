@@ -154,6 +154,9 @@ fraccionaria y se adelgaza a 300 columnas como máximo.
 | `GET /api/runs/{run_id}/classes?epoch=` | `ClassReport`: matriz de confusión (filas = etiqueta real), soporte y recall por clase, exactitud y, si la tarea es ordinal, `within_one` (a una clase como mucho); `first` da lo mismo en la primera época con datos, para las deltas. Sale de `val_probs`/`val_targets` de `inspect_<sello>/epoch_NNN.npz` (la validación completa, solo si el monitor la guardó) |
 | `GET /api/runs/{run_id}/cases?epoch=` | `CaseSet`: los casos del panel de Grad-CAM (`index` = posición en `panel`) con etiqueta, predicción y probabilidades de la época; en PANDA también `sample_id`, `detail` (`Gleason 4+3`) y `provider` |
 | `GET /api/runs/{run_id}/cases/{k}/image?layer=tissue\|cam&epoch=` | JPEG de 512 px como mucho. `tissue`: la imagen original si el dataset está en esta máquina (`image_source: "dataset"`), si no la miniatura de 64 px ampliada a 256 px. `cam`: el mapa de la época ampliado (bicúbico) sobre `tissue` con `alpha = 0,75·c^1,2` y color magma(0,25 + 0,75·c), con una LUT de NumPy (sin matplotlib) |
+| `GET /api/runs/{run_id}/cases/{k}/evolution?max_epochs=` | `CamEvolution`: las épocas que guardaron mapa de Grad-CAM del caso `k` del panel (como mucho `max_epochs`, 8 por omisión, repartidas por igual con `thin_epochs`, siempre la primera y la última), cada una con la clase que explica el mapa (`cam_class`, `null` si no se guardó) y la predicha, y `total` de épocas con mapa. Las imágenes son `/cases/{k}/image?layer=cam&epoch=`. Mismo alcance que `/cases` (una etiqueta); 404 si no hay panel o el caso no existe |
+| `GET /api/runs/{run_id}/embeddings?epoch=&method=pca\|umap` | `EmbeddingView`: la proyección 2D (`project_2d`, la de Streamlit) de los embeddings del monitor en la época (por omisión la mejor con embeddings, si no la última); por muestra `pos`, `x`, `y`, `true`/`pred` (texto) y `true_group`/`pred_group` (clave de color: la clase, `multiple` o `none`; la predicha es la top-1) y `correct`. `method` es el efectivo: `umap` sin `umap-learn` instalado cae a `pca` y `note` lo dice. `epochs` lista las épocas con embeddings; cada época se proyecta sobre sus propios ejes. Sin embeddings, 200 con `available: false` y `reason` (`monitor.embeddings: true` con `--monitor`); época sin ellos o `method` inválido, 400/422 |
+| `GET /api/runs/{run_id}/dynamics` | `DynamicsView`: cartografía de datos (Swayamdipta et al., 2020) con `cartography()` sobre todas las épocas inspeccionadas: por muestra confianza media, variabilidad, fracción de épocas acertadas y `region` (`easy`/`ambiguous`/`hard`), `counts` por región, umbrales (`variability_cut`, `confidence_cut`) y `flips` (de acertar a fallar y al revés entre épocas inspeccionadas consecutivas, con el umbral de la última época). Con menos de dos épocas, 200 con `available: false` y la razón. Funciona con cualquier tarea; las miniaturas de la lista de muestras salen de `errors/samples/{pos}/image` (`has_thumbs`) |
 
 Solo tareas de una etiqueta (multiclase, ordinal o no); con multietiqueta o binaria, `available:
 false` y una razón. Sin `epoch`, la época es la mejor del veredicto si tiene datos, si no la última;
@@ -329,6 +332,12 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
+- **Inside: Embeddings, Dynamics y Grad-CAM over time** (`components/inside/EmbeddingsView`,
+  `DynamicsView`, `CamEvolutionView`; opciones y lógica en `lib/monitorCharts.ts`): dispersiones
+  ECharts en `ChartCard` (tabla y CSV), con colores del sistema y el símbolo que cambia al pasar de
+  seis clases. Sin datos, cada vista dice la `reason` del servidor (qué opción del entrenamiento la
+  produce). La región *hard* se explica como candidata a etiqueta errónea; las miniaturas de la
+  lista usan `errors/samples/{pos}/image`, y la tira del Grad-CAM, `/cases/{k}/image?layer=cam`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
   existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
@@ -401,7 +410,7 @@ una pregunta:
 | Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
 | Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, ritmo, sistema |
 | Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
-| Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (casi hecha) |
+| Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (hecha) |
 | Log | `/runs/:id/log` | Ajustes completos y log crudo |
 
 Cada pestaña con varias vistas usa **un solo** control segmentado (nunca pestañas dentro de
@@ -437,11 +446,11 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Errors: fuente val/test | Monitor de validación o `eval --save-predictions` | Errors | hecho (3b) |
 | Inside: Architecture | Figura coloreada, lectura de una muestra | Inside | hecho |
 | Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
-| Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
+| Inside: Grad-CAM | Atención por muestra y su evolución | Inside (pestaña *Grad-CAM over time*, y Overview) | hecho (tira de hasta 8 épocas por caso del panel) |
 | Inside en directo | Mapas por capa, alertas y pila de bloques que crecen mientras el run entrena | Inside, refresco en vivo | hecho (fase 3a, nuevo) |
 | Launch → Run en directo | Al lanzar, abrir el run y seguirlo (curvas, capas, sistema) sin recargar | Launch y Run | hecho (fase 5) |
-| Inside: Embeddings | Proyección 2D de los embeddings | Inside | pendiente |
-| Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
+| Inside: Embeddings | Proyección 2D de los embeddings | Inside | hecho (PCA o UMAP, color por clase real, predicha o acierto, selector de época) |
+| Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | hecho (regiones, muestras de una región con miniatura y cambios entre épocas) |
 | Details: ajustes y log | Tabla de ajustes, log con filtro | Log | hecho (fase 3a) |
 | Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | hecho (fase 5) |
 | Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | hecho (fase 4) |
@@ -467,7 +476,7 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 
 3. **Run completo**: pestañas Training y Log y refresco en directo de todas las pestañas (también
    capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); Errors (con fuente val/test), hecho en la fase 3b;
-   queda lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
+   la paridad de Inside (Grad-CAM por muestra, Embeddings, Dynamics) está hecha.
 4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
 5. **Launch**, hecho en la fase 5 (sección «Rutas que escriben»; la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
