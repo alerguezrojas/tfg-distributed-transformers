@@ -19,10 +19,9 @@
 - Lo que queda de paridad en *Inside* (Grad-CAM por muestra, embeddings, dinámica) y la
   importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad).
-- **Versión `develop → main`** con todo lo de abajo (cierra #336).
 - Incidencia #362: `paravit estimate` da el tiempo sin validación y la energía con ella.
 
-**Cerrado el 05-06/12/2026 (en `develop`, entradas en `CHANGELOG.md`, *Unreleased*).**
+**Cerrado el 05-06/12/2026 (versión 1.8.0, publicada en `main` el 06/12/2026; cierra #336).**
 - **Web v2 casi en paridad con Streamlit:** pestañas Training y Log con refresco en directo
   (PR #351), Errors con ocho vistas (PR #353), Compare (PR #352), Predictor (PR #354), bloque
   superior de Runs con "En curso" y "Mejor por dataset", nombres legibles y paleta Ctrl+K (PR #360).
@@ -46,7 +45,7 @@
 - **Pendiente de decidir (autor):** métrica principal por dataset en la `DatasetSpec` (hoy "Mejor
   por dataset" usa la más frecuente: DermaMNIST sale con F1 aunque su mejor AUC sea 0,941).
 
-**Cerrado el 04/12/2026 (después de la 1.7.0, en `develop`).**
+**Cerrado el 04/12/2026 (también en la 1.8.0).**
 - **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
   pasar a `main` en la próxima versión; entradas en `CHANGELOG.md`, *Unreleased*): CSP con el hash
   del script inline calculado con un parser de HTML, cabeceras `nosniff`, `Referrer-Policy` y

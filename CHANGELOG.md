@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-06
+
 ### Añadido
 
 - **Página Dataset de la web v2** (fase 6b, solo lectura; [`docs/web_v2.md`](docs/web_v2.md)): índice
@@ -144,6 +146,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Barra superior de la web v2 más compacta: el idioma se muestra como EN/ES y el tema con iconos (nombre completo en `aria-label`), para que quepa en una línea a 1360 px; los runs antiguos sin modelo registrado dicen "Model not recorded" en vez del nombre del dataset.
 - **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
   auto-alojada en lugar de IBM Plex, tokens claros y oscuros nuevos, superficies redondeadas,
   controles en píldora y barra superior en lugar de la lateral. La página Run se divide en
@@ -1305,7 +1308,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...v1.5.0
