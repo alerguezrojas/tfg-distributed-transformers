@@ -9,6 +9,12 @@ Cada cifra sale de la documentación (``docs/datasets/``) y está comprobada con
 reales: ``metadata.parquet`` (BigEarthNet), ``splits.csv`` (PANDA y los externos) y los ``.npz`` de
 MedMNIST. Cuando el dataset está en la máquina la web cuenta de nuevo sobre los ficheros y estas
 cifras solo son la referencia.
+
+``primary_metric`` es la métrica con la que la web compara los runs de un dataset (bloque "Mejor por
+dataset" y página Dataset): una fija por dataset, distinta de la ``select_by`` con la que cada run
+elige su mejor época (esa no cambia). Es la del benchmark o el reto de cada dataset: QWK en PANDA y los
+externos de próstata, F1 macro en BigEarthNet y AUC en MedMNIST. Sin ella, la web usa la métrica más
+usada por los runs del dataset.
 """
 from __future__ import annotations
 
@@ -28,6 +34,7 @@ class DatasetCard:
     input_size: int = 224                       # side (px) the models receive by default
     external: bool = False                      # validation only: it is not trained on
     negative_class: str | None = None           # binary: name of the class the output is not
+    primary_metric: str | None = None           # key of the metric the web ranks its runs by (qwk | auc | f1)
 
     @property
     def total(self) -> int:
@@ -39,38 +46,38 @@ _CARDS = (
         "bigearthnet", "patch", (("train", 237_871), ("val", 122_342), ("test", 119_825)),
         license="CDLA-Permissive-1.0",
         source="Clasen et al., reBEN: Refined BigEarthNet (IGARSS 2025)",
-        url="https://bigearth.net/", doc="bigearthnet.md"),
+        url="https://bigearth.net/", doc="bigearthnet.md", primary_metric="f1"),
     DatasetCard(
         "panda", "biopsy", (("train", 7_433), ("val", 1_593), ("test", 1_590)),
         license="CC BY-NC-SA 4.0",
         source="Bulten et al., PANDA challenge (Nature Medicine 2022)",
         url="https://doi.org/10.1038/s41591-021-01620-2", doc="panda.md",
-        providers=("radboud", "karolinska"), input_size=512),
+        providers=("radboud", "karolinska"), input_size=512, primary_metric="qwk"),
     DatasetCard(
         "sicapv2", "slide", (("test", 155),), license="CC BY 4.0",
         source="Silva-Rodriguez et al., SICAPv2 (Comput. Methods Programs Biomed. 2020)",
-        url="https://data.mendeley.com/datasets/9xxm58dvs3", doc="sicapv2.md", input_size=512, external=True),
+        url="https://data.mendeley.com/datasets/9xxm58dvs3", doc="sicapv2.md", input_size=512, external=True, primary_metric="qwk"),
     DatasetCard(
         "arvaniti_tma", "core", (("test", 886),), license="CC0 1.0",
         source="Arvaniti et al., Gleason grading of tissue microarrays (Sci. Rep. 2018)",
-        url="https://doi.org/10.7910/DVN/OCYCMP", doc="arvaniti.md", input_size=512, external=True),
+        url="https://doi.org/10.7910/DVN/OCYCMP", doc="arvaniti.md", input_size=512, external=True, primary_metric="qwk"),
     DatasetCard(
         "medmnist_breast", "image", (("train", 546), ("val", 78), ("test", 156)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Al-Dhabyani et al., 2020",
         url="https://medmnist.com", doc="medmnist.md",
-        negative_class="normal, benign"),
+        negative_class="normal, benign", primary_metric="auc"),
     DatasetCard(
         "medmnist_derma", "image", (("train", 7_007), ("val", 1_003), ("test", 2_005)),
         license="CC BY-NC 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); HAM10000, Tschandl et al., 2018",
-        url="https://medmnist.com", doc="medmnist.md"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
     DatasetCard(
         "medmnist_path", "patch", (("train", 89_996), ("val", 10_004), ("test", 7_180)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); NCT-CRC-HE-100K, Kather et al., 2019",
-        url="https://medmnist.com", doc="medmnist.md"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
     DatasetCard(
         "medmnist_chest", "image", (("train", 78_468), ("val", 11_219), ("test", 22_433)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); ChestX-ray14, Wang et al., 2017",
-        url="https://medmnist.com", doc="medmnist.md"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
 )
 
 CARDS: dict[str, DatasetCard] = {c.name: c for c in _CARDS}

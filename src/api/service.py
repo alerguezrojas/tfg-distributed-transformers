@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from src.api import schemas
+from src.data.cards import card_of
 from src.run_manifest import read_manifest
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
 from src.web.compare_tables import METRIC_LABELS
@@ -28,7 +29,7 @@ from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1, long_name_text, resolve_metric
+from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import get_lang, tr
@@ -326,6 +327,47 @@ class RunStore:
 
     def rows(self) -> list[schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
+
+    def ranking_rows(self) -> list[schemas.RunRow]:
+        """The rows to rank runs by (``best.py``): those of a dataset whose card fixes a main metric
+        carry that metric in ``metric_name``, ``best_val`` and ``test`` instead of the one the run
+        selected its best epoch with (``None`` when the run did not record it)."""
+        out = []
+        for run in self.runs():
+            row = self.row(run)
+            key = card_of(run.dataset).primary_metric
+            if key and row.state not in ("running", "waiting"):
+                metric = metric_info(key)
+                best, test = self._primary_score(run, metric, self.summary(run))
+                row = row.model_copy(update={"metric_name": metric.name, "best_val": best, "test": test})
+            out.append(row)
+        return out
+
+    def _primary_score(self, run: RunInfo, metric: MetricInfo, s: RunSummary) -> tuple[float | None, float | None]:
+        """Best validation value of ``metric`` over the run's epochs, and the held-out test of the
+        same epoch. The run's own figures when it selected with ``metric``; otherwise the best of the
+        epoch table (or of the ``epoch_end`` events), and the test only when that epoch is the one the
+        run evaluated (its selected one): a test of another epoch is never attached."""
+        if s.metric_name == metric.name:
+            return s.best, s.test
+        frame = self.frame(run)
+        epochs: dict[int, float] = {}
+        if has_values(frame, metric.column) and "epoch" in frame.columns:
+            for e, v in zip(frame["epoch"], frame[metric.column]):
+                if _num(e) is not None and _num(v) is not None:
+                    epochs[int(e)] = float(v)
+        else:
+            state = self.state(run)
+            for ev in state.epoch_ends if state else ():
+                val, e = ev.get("val"), _num(ev.get("epoch"))
+                v = _num(val.get(metric.key)) if isinstance(val, Mapping) else None
+                if e is not None and v is not None:
+                    epochs[int(e)] = v
+        if not epochs:
+            return None, None
+        top = max(epochs, key=lambda e: (epochs[e], -e))      # the first epoch of a tie
+        test = held_out_metric(run, parse_eval_csv, metric.key) if top == s.best_epoch else None
+        return epochs[top], test
 
     def epochs(self, run: RunInfo) -> list[int]:
         """Epoch numbers of the run's curves (the ones ``detail`` returns)."""

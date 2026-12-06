@@ -399,8 +399,9 @@ export interface paths {
         };
         /**
          * Best run of each dataset
-         * @description For each dataset, the finished run with the highest validation value of its main metric
-         *     (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.
+         * @description For each dataset, the finished run with the highest validation value of the dataset's main
+         *     metric (fixed in its card: QWK, F1 or AUC), whichever metric the run chose its best epoch with;
+         *     runs that did not record it are left out and counted. Declared before ``/runs/{run_id}``.
          */
         get: operations["best_runs_api_runs_best_get"];
         put?: never;
@@ -1157,7 +1158,7 @@ export interface components {
             dataset: string;
             /**
              * Metric Name
-             * @description The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.
+             * @description The dataset's main metric (QWK, AUC, F1...): the fixed one of its card, else the one most of its runs report.
              */
             metric_name: string;
             /** Model */
@@ -1167,6 +1168,18 @@ export interface components {
              * @description Runs of the dataset scored with that metric (the ones that competed).
              */
             n_runs: number;
+            /**
+             * N Without Metric
+             * @description Finished runs of the dataset left out because they did not record that metric.
+             * @default 0
+             */
+            n_without_metric: number;
+            /**
+             * Primary
+             * @description The metric is the one fixed for the dataset (its card), not the most used one.
+             * @default false
+             */
+            primary: boolean;
             /** Run Id */
             run_id: string;
             /**
@@ -2039,6 +2052,18 @@ export interface components {
              * @description Runs scored with that metric (the ones that competed).
              */
             n_runs: number;
+            /**
+             * N Without Metric
+             * @description Finished runs left out because they did not record the metric.
+             * @default 0
+             */
+            n_without_metric: number;
+            /**
+             * Primary
+             * @description The metric is the fixed one of the dataset's card.
+             * @default false
+             */
+            primary: boolean;
             /** Run Id */
             run_id: string;
             /** Test */
@@ -2195,7 +2220,7 @@ export interface components {
             in_channels: number;
             /**
              * Metric Name
-             * @description Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.
+             * @description Main metric: the fixed one of the dataset's card, else the one most of its runs report, else the usual one.
              */
             metric_name: string;
             /** N Classes */
@@ -2274,6 +2299,18 @@ export interface components {
              * @description The ones that competed for the ranking.
              */
             n_scored: number;
+            /**
+             * N Without Metric
+             * @description Finished runs left out because they did not record the metric.
+             * @default 0
+             */
+            n_without_metric: number;
+            /**
+             * Primary
+             * @description The metric is the fixed one of the dataset's card.
+             * @default false
+             */
+            primary: boolean;
         };
         /** DatasetSizes */
         DatasetSizes: {

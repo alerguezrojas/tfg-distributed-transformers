@@ -44,8 +44,12 @@
 - **`paravit estimate`** (PR #369, cierra #362): el titular da el tiempo con validación, como la
   energía. **SonarCloud** vuelve a la A en seguridad (PR #368) y Launch entra en la paleta Ctrl+K
   (PR #367).
-- **Pendiente de decidir (autor):** métrica principal por dataset en la `DatasetSpec` (hoy "Mejor
-  por dataset" usa la más frecuente: DermaMNIST sale con F1 aunque su mejor AUC sea 0,941).
+- **Métrica principal por dataset** (decidida por el autor, rama `feat/web-metrica-principal`):
+  `primary_metric` en la ficha ligera (`src/data/cards.py`; QWK en PANDA y los externos de próstata,
+  F1 macro en BigEarthNet, AUC en MedMNIST). "Mejor por dataset" y los mejores runs de la página
+  Dataset comparan todos los runs terminados que la registraron con su mejor valor de validación
+  de esa métrica, aunque eligieran su mejor época con otra; no cambia `select_metric` ni el
+  entrenamiento.
 
 **Cerrado el 04/12/2026 (también en la 1.8.0).**
 - **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al

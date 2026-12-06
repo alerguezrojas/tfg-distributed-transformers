@@ -20,7 +20,7 @@ import numpy as np
 
 from src.api import dataset_schemas as ds
 from src.api import schemas
-from src.api.best import best_by_dataset, top_runs
+from src.api.best import best_by_dataset, primary_name, top_runs
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
 from src.data.cards import DatasetCard, card_of
@@ -29,7 +29,7 @@ from src.web import dataset_local as local
 from src.web.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
 from src.web.dataset_stats import class_distribution_approximate
 from src.web.dataset_view import inspect_dir_of, val_class_counts
-from src.web.run_meta import RunMeta, long_name_text
+from src.web.run_meta import RunMeta, long_name_text, metric_info
 from src.web.run_registry import RunInfo
 
 MAX_BEST = 8
@@ -284,7 +284,7 @@ class DatasetCatalog:
     # ── index ──────────────────────────────────────────────────────────────────
 
     def index(self) -> list[ds.DatasetRow]:
-        rows = self._store.rows()
+        rows = self._store.ranking_rows()
         best = {b.dataset: b for b in best_by_dataset(rows)}
         out = []
         for info in self.infos().values():
@@ -297,12 +297,13 @@ class DatasetCatalog:
                 name=info.name, headline=headline(info.name, card, total, len(info.classes)), task=info.task,
                 ordinal=info.ordinal, n_classes=len(info.classes), in_channels=info.in_channels, sizes=sizes,
                 total=total, size_source=source, unit=_units(card),
-                metric_name=top.metric_name if top else info.meta.metric.name, external=card.external,
+                metric_name=top.metric_name if top else (primary_name(info.name) or info.meta.metric.name), external=card.external,
                 present=local.available(info.name, found.layout),
                 n_runs=sum(1 for r in rows if r.dataset == info.name),
                 best=None if top is None else ds.DatasetBest(
                     run_id=top.run_id, title=top.title, model=top.model, metric_name=top.metric_name,
-                    best_val=top.best_val, test=top.test, n_runs=top.n_runs)))
+                    primary=top.primary, best_val=top.best_val, test=top.test, n_runs=top.n_runs,
+                    n_without_metric=top.n_without_metric)))
         return out
 
     # ── one dataset ────────────────────────────────────────────────────────────
@@ -319,7 +320,7 @@ class DatasetCatalog:
             present=present, images=images, key=root_key(name), profile=found.profile,
             path=str(found.layout.root) if found.layout.root else None,
             hint="" if present else self.missing_hint(info))
-        rows = self._store.rows()
+        rows = self._store.ranking_rows()
         return ds.DatasetView(
             name=name, headline=headline(name, card, total, len(info.classes)), task=info.task,
             ordinal=info.ordinal, classes=list(info.classes), in_channels=info.in_channels, unit=_units(card),
@@ -334,7 +335,7 @@ class DatasetCatalog:
         out = [
             ds.DatasetFact(key="task", label=tr("Task", "Tarea"), value=task_label(info.task, info.ordinal)),
             ds.DatasetFact(key="metric", label=tr("Main metric", "Métrica principal"),
-                           value=long_name_text(meta.metric)),
+                           value=long_name_text(metric_info(card.primary_metric) if card.primary_metric else meta.metric)),
             ds.DatasetFact(key="loss", label=tr("Loss", "Pérdida"), value=self._loss(info)),
         ]
         if card.providers:
@@ -489,10 +490,12 @@ class DatasetCatalog:
         mine = [r for r in rows if r.dataset == info.name]
         ranked = top_runs(rows, info.name, MAX_BEST)
         if ranked is None:
-            return ds.DatasetRuns(n_runs=len(mine), n_scored=0, best=[])
-        metric, n, top = ranked
+            return ds.DatasetRuns(metric_name=primary_name(info.name), primary=primary_name(info.name) is not None,
+                                  n_runs=len(mine), n_scored=0, best=[])
+        pool, top = ranked
         return ds.DatasetRuns(
-            metric_name=metric, n_runs=len(mine), n_scored=n,
+            metric_name=pool.metric, primary=pool.primary, n_runs=len(mine), n_scored=len(pool.runs),
+            n_without_metric=pool.n_without_metric,
             best=[ds.DatasetRunRow(run_id=r.id, title=r.title, model=r.model, started_at=r.started_at,
                                    best_val=r.best_val, test=r.test, state=r.state, state_label=state_label(r.state))
                   for r in top])
