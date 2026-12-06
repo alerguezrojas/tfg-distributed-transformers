@@ -42,6 +42,19 @@ export type BenchmarkView = components["schemas"]["BenchmarkView"];
 export type RunPredictions = components["schemas"]["RunPredictions"];
 export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type LaunchOptions = components["schemas"]["LaunchOptions"];
+export type LaunchForm = components["schemas"]["LaunchForm"];
+export type LaunchRequest = components["schemas"]["LaunchRequest"];
+export type LaunchResult = components["schemas"]["LaunchResult"];
+export type CheckResponse = components["schemas"]["CheckResponse"];
+export type CheckItem = components["schemas"]["CheckItem"];
+export type EstimateView = components["schemas"]["EstimateView"];
+export type GpuView = components["schemas"]["GpuView"];
+export type StrategyChoice = components["schemas"]["StrategyChoice"];
+export type ConfigChoice = components["schemas"]["ConfigChoice"];
+export type LoggingPreset = components["schemas"]["LoggingPreset"];
+export type JobRow = components["schemas"]["JobRow"];
+export type JobDetail = components["schemas"]["JobDetail"];
 export type FormulaRow = components["schemas"]["FormulaRow"];
 
 export interface ArchitectureParams {
@@ -59,19 +72,36 @@ export class ApiError extends Error {
   }
 }
 
+/** The ApiError of a failed response: FastAPI's ``detail`` is a sentence (ours) or a list of
+ * validation errors (Pydantic). */
+async function failure(res: Response): Promise<ApiError> {
+  let detail = res.statusText;
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body.detail === "string") detail = body.detail;
+    else if (Array.isArray(body.detail)) detail = body.detail.map((d: { msg?: string }) => d.msg ?? "").filter(Boolean).join("; ") || detail;
+  } catch {
+    // not JSON: keep the status text
+  }
+  return new ApiError(res.status, detail);
+}
+
 export async function getJson<T>(path: string): Promise<T> {
   // The server words its phrases (verdicts, notes) in the language of the page.
   const res = await fetch(path, { headers: { Accept: "application/json", "X-Paravit-Lang": getLang() } });
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = (await res.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // not JSON: keep the status text
-    }
-    throw new ApiError(res.status, detail);
-  }
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+/** The writes of the Launch page. ``action`` is the value of the header the server requires
+ * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
+export async function postJson<T>(path: string, action: "check" | "launch" | "stop", body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
 }
 
@@ -111,6 +141,12 @@ export const api = {
     getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
   runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
   predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
+  launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
+  launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
+  launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),
+  jobs: () => getJson<JobRow[]>("/api/jobs"),
+  job: (id: string) => getJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
+  stopJob: (id: string) => postJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}/stop`, "stop", {}),
   speedup: (ids: string[], baseline: string | null) =>
     getJson<SpeedupView>("/api/compare/speedup" + query({ runs: ids.join(","), baseline })),
 };

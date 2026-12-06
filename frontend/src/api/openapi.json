@@ -1225,6 +1225,102 @@
         "title": "CaseSet",
         "type": "object"
       },
+      "CheckItem": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "ok",
+              "warn",
+              "error"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "label",
+          "detail"
+        ],
+        "title": "CheckItem",
+        "type": "object"
+      },
+      "CheckResponse": {
+        "properties": {
+          "can_launch": {
+            "title": "Can Launch",
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckItem"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Command",
+            "type": "array"
+          },
+          "command_text": {
+            "title": "Command Text",
+            "type": "string"
+          },
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Env",
+            "type": "object"
+          },
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateView"
+          },
+          "logging": {
+            "$ref": "#/components/schemas/LoggingPreset"
+          },
+          "needs_confirmation": {
+            "title": "Needs Confirmation",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems",
+          "checks",
+          "estimate",
+          "command",
+          "env",
+          "command_text",
+          "logging",
+          "can_launch",
+          "needs_confirmation"
+        ],
+        "title": "CheckResponse",
+        "type": "object"
+      },
       "ClassCounts": {
         "properties": {
           "fn": {
@@ -2251,6 +2347,94 @@
           "energy"
         ],
         "title": "CompareView",
+        "type": "object"
+      },
+      "ConfigChoice": {
+        "properties": {
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epochs"
+          },
+          "img_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Img Size"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "required": [
+          "path",
+          "label",
+          "dataset",
+          "model",
+          "epochs",
+          "batch_size",
+          "seed",
+          "img_size",
+          "precision"
+        ],
+        "title": "ConfigChoice",
         "type": "object"
       },
       "ConfusionResult": {
@@ -3304,6 +3488,126 @@
         "title": "ErrorsOverview",
         "type": "object"
       },
+      "EstimateView": {
+        "properties": {
+          "advice": {
+            "title": "Advice",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "calibrated": {
+            "title": "Calibrated",
+            "type": "boolean"
+          },
+          "capacity_gb": {
+            "title": "Capacity Gb",
+            "type": "number"
+          },
+          "energy_wh": {
+            "title": "Energy Wh",
+            "type": "number"
+          },
+          "epoch_s": {
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "fits": {
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "free_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Gb"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "max_batch": {
+            "title": "Max Batch",
+            "type": "integer"
+          },
+          "memory_error": {
+            "title": "Memory Error",
+            "type": "string"
+          },
+          "n_gpus": {
+            "title": "N Gpus",
+            "type": "integer"
+          },
+          "n_train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Train"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "size_source": {
+            "title": "Size Source",
+            "type": "string"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "string"
+          },
+          "time_error": {
+            "title": "Time Error",
+            "type": "string"
+          },
+          "total_s": {
+            "title": "Total S",
+            "type": "number"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "skipped",
+          "gpu",
+          "n_gpus",
+          "epoch_s",
+          "total_s",
+          "vram_gb",
+          "free_gb",
+          "capacity_gb",
+          "fits",
+          "max_batch",
+          "energy_wh",
+          "time_error",
+          "memory_error",
+          "calibrated",
+          "basis",
+          "notes",
+          "advice",
+          "n_train",
+          "size_source"
+        ],
+        "title": "EstimateView",
+        "type": "object"
+      },
       "Evolution": {
         "properties": {
           "epochs": {
@@ -3407,6 +3711,54 @@
           "formula"
         ],
         "title": "FormulaRow",
+        "type": "object"
+      },
+      "GpuView": {
+        "properties": {
+          "free": {
+            "title": "Free",
+            "type": "boolean"
+          },
+          "free_gb": {
+            "title": "Free Gb",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "memory_total_gb": {
+            "title": "Memory Total Gb",
+            "type": "number"
+          },
+          "memory_used_gb": {
+            "title": "Memory Used Gb",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "processes": {
+            "title": "Processes",
+            "type": "integer"
+          },
+          "utilization_pct": {
+            "title": "Utilization Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "memory_total_gb",
+          "memory_used_gb",
+          "free_gb",
+          "utilization_pct",
+          "processes",
+          "free"
+        ],
+        "title": "GpuView",
         "type": "object"
       },
       "GroupGap": {
@@ -3715,6 +4067,737 @@
         "title": "Intervals",
         "type": "object"
       },
+      "JobDetail": {
+        "properties": {
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Command",
+            "type": "array"
+          },
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "command_text": {
+            "title": "Command Text",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "git": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Git"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "started": {
+            "title": "Started",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "tail": {
+            "title": "Tail",
+            "type": "string"
+          },
+          "tail_truncated": {
+            "title": "Tail Truncated",
+            "type": "boolean"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "started",
+          "gpus",
+          "strategy",
+          "config",
+          "model",
+          "command_short",
+          "exit_code",
+          "run_id",
+          "command",
+          "command_text",
+          "tail",
+          "tail_truncated",
+          "user",
+          "git"
+        ],
+        "title": "JobDetail",
+        "type": "object"
+      },
+      "JobRow": {
+        "properties": {
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "started": {
+            "title": "Started",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "started",
+          "gpus",
+          "strategy",
+          "config",
+          "model",
+          "command_short",
+          "exit_code",
+          "run_id"
+        ],
+        "title": "JobRow",
+        "type": "object"
+      },
+      "LaunchForm": {
+        "additionalProperties": false,
+        "description": "Los valores del formulario. Todo se vuelve a validar en el servidor.",
+        "properties": {
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "config": {
+            "maxLength": 200,
+            "title": "Config",
+            "type": "string"
+          },
+          "epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epochs"
+          },
+          "estimate_gpu": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GPU to estimate for when none is detected.",
+            "title": "Estimate Gpu"
+          },
+          "estimate_n_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate N Gpus"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 16,
+            "title": "Gpus",
+            "type": "array"
+          },
+          "logging": {
+            "$ref": "#/components/schemas/LoggingForm"
+          },
+          "micro_batches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Micro Batches"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "n_train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training images, for the estimate only.",
+            "title": "N Train"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 16,
+            "title": "Overrides",
+            "type": "object"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "strategy": {
+            "maxLength": 32,
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "config"
+        ],
+        "title": "LaunchForm",
+        "type": "object"
+      },
+      "LaunchLimits": {
+        "properties": {
+          "batch_size": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Batch Size",
+            "type": "array"
+          },
+          "epochs": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Epochs",
+            "type": "array"
+          },
+          "micro_batches": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Micro Batches",
+            "type": "array"
+          },
+          "seed": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Seed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "epochs",
+          "batch_size",
+          "seed",
+          "micro_batches"
+        ],
+        "title": "LaunchLimits",
+        "type": "object"
+      },
+      "LaunchOptions": {
+        "properties": {
+          "configs": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigChoice"
+            },
+            "title": "Configs",
+            "type": "array"
+          },
+          "default_gpus": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Default Gpus",
+            "type": "object"
+          },
+          "estimate_gpus": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Estimate Gpus",
+            "type": "array"
+          },
+          "fns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fns",
+            "type": "array"
+          },
+          "gpus": {
+            "items": {
+              "$ref": "#/components/schemas/GpuView"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "gpus_note": {
+            "title": "Gpus Note",
+            "type": "string"
+          },
+          "inspects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inspects",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LaunchLimits"
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "override_keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Override Keys",
+            "type": "array"
+          },
+          "precisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Precisions",
+            "type": "array"
+          },
+          "presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LoggingPreset"
+            },
+            "title": "Presets",
+            "type": "object"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyChoice"
+            },
+            "title": "Strategies",
+            "type": "array"
+          },
+          "traces": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Traces",
+            "type": "array"
+          }
+        },
+        "required": [
+          "read_only",
+          "configs",
+          "strategies",
+          "gpus",
+          "gpus_note",
+          "default_gpus",
+          "models",
+          "estimate_gpus",
+          "presets",
+          "precisions",
+          "traces",
+          "layers",
+          "fns",
+          "inspects",
+          "override_keys",
+          "machine",
+          "limits"
+        ],
+        "title": "LaunchOptions",
+        "type": "object"
+      },
+      "LaunchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          },
+          "config": {
+            "maxLength": 200,
+            "title": "Config",
+            "type": "string"
+          },
+          "confirm_warnings": {
+            "default": false,
+            "title": "Confirm Warnings",
+            "type": "boolean"
+          },
+          "epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epochs"
+          },
+          "estimate_gpu": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GPU to estimate for when none is detected.",
+            "title": "Estimate Gpu"
+          },
+          "estimate_n_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate N Gpus"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 16,
+            "title": "Gpus",
+            "type": "array"
+          },
+          "idempotency_key": {
+            "description": "Generated by the client, once per form.",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "logging": {
+            "$ref": "#/components/schemas/LoggingForm"
+          },
+          "micro_batches": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Micro Batches"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "n_train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training images, for the estimate only.",
+            "title": "N Train"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 16,
+            "title": "Overrides",
+            "type": "object"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "strategy": {
+            "maxLength": 32,
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "config",
+          "idempotency_key"
+        ],
+        "title": "LaunchRequest",
+        "type": "object"
+      },
+      "LaunchResult": {
+        "properties": {
+          "already_launched": {
+            "title": "Already Launched",
+            "type": "boolean"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobDetail"
+          }
+        },
+        "required": [
+          "job",
+          "already_launched"
+        ],
+        "title": "LaunchResult",
+        "type": "object"
+      },
       "LayerHeatmap": {
         "description": "One metric as a layer x time matrix: ``z[i][j]`` is layer ``y[i]`` at time ``x[j]``.",
         "properties": {
@@ -3998,6 +5081,101 @@
           "applicable"
         ],
         "title": "LlrdStudy",
+        "type": "object"
+      },
+      "LoggingForm": {
+        "additionalProperties": false,
+        "description": "Qu\u00e9 registrar: un preajuste y, solo con ``custom``, las opciones sueltas.",
+        "properties": {
+          "fn": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Fn",
+            "type": "array"
+          },
+          "inspect": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Inspect",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Layers",
+            "type": "array"
+          },
+          "monitor": {
+            "default": false,
+            "title": "Monitor",
+            "type": "boolean"
+          },
+          "preset": {
+            "default": "basic",
+            "enum": [
+              "basic",
+              "full",
+              "custom"
+            ],
+            "title": "Preset",
+            "type": "string"
+          },
+          "trace": {
+            "default": "simple",
+            "maxLength": 16,
+            "title": "Trace",
+            "type": "string"
+          }
+        },
+        "title": "LoggingForm",
+        "type": "object"
+      },
+      "LoggingPreset": {
+        "properties": {
+          "fn": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fn",
+            "type": "array"
+          },
+          "inspect": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inspect",
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "monitor": {
+            "title": "Monitor",
+            "type": "boolean"
+          },
+          "trace": {
+            "title": "Trace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monitor",
+          "trace",
+          "layers",
+          "fn",
+          "inspect"
+        ],
+        "title": "LoggingPreset",
         "type": "object"
       },
       "MetricSeries": {
@@ -6695,6 +7873,75 @@
         "title": "SpeedupView",
         "type": "object"
       },
+      "StopRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "StopRequest",
+        "type": "object"
+      },
+      "StrategyChoice": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fixed_batch_precision": {
+            "title": "Fixed Batch Precision",
+            "type": "boolean"
+          },
+          "inspect_supported": {
+            "title": "Inspect Supported",
+            "type": "boolean"
+          },
+          "max_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Gpus"
+          },
+          "min_gpus": {
+            "title": "Min Gpus",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "trace_choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trace Choices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "reason",
+          "min_gpus",
+          "max_gpus",
+          "trace_choices",
+          "inspect_supported",
+          "fixed_batch_precision",
+          "note"
+        ],
+        "title": "StrategyChoice",
+        "type": "object"
+      },
       "SubgroupResult": {
         "properties": {
           "available": {
@@ -7614,7 +8861,7 @@
     }
   },
   "info": {
-    "description": "Read-only API over the logs/ of a ParaViT-Lab project.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -7735,6 +8982,251 @@
         "summary": "Speedup of the compared runs against a baseline",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "description": "The jobs launched from this machine, newest first, with their state and (once it exists)\nthe run they produce.",
+        "operationId": "list_jobs_api_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobRow"
+                  },
+                  "title": "Response List Jobs Api Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recent jobs",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "operationId": "get_job_api_jobs__job_id__get",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Lines",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One job with the tail of its output",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/stop": {
+      "post": {
+        "description": "SIGTERM and then SIGKILL to the job's processes, only those ``runner`` verifies as its own\n(same boot, same start time). It can take up to 35 s for DDP jobs.",
+        "operationId": "stop_job_api_jobs__job_id__stop_post",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a running job",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/launch": {
+      "post": {
+        "description": "Validates the form again, runs the preflight and starts the job as a detached process\n(``src/jobs/runner.launch``). Warnings need ``confirm_warnings``. A second request with the\nsame ``idempotency_key`` returns the first job and launches nothing.",
+        "operationId": "launch_job_api_launch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Launch a training",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/launch/check": {
+      "post": {
+        "description": "Problems, preflight, the predictor's estimate and the exact command. No effects (the\nestimate may profile a model in a child process the first time).",
+        "operationId": "check_api_launch_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check a form without launching",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/launch/options": {
+      "get": {
+        "description": "Launchable configs with their defaults, strategies (and whether this machine can run\nthem), GPUs from nvidia-smi, frequent models, logging presets and limits.",
+        "operationId": "get_options_api_launch_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaunchOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What the Launch form offers",
+        "tags": [
+          "launch"
         ]
       }
     },

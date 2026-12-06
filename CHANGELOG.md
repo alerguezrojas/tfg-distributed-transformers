@@ -6,6 +6,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Página Launch de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), «Rutas que escriben»): formulario
+  por pasos (qué entrenar, dónde con tarjetas de GPU, cómo, qué registrar), columna «Antes de
+  lanzar» con estimación del predictor, checks del preflight y comando copiable, vista del job en
+  directo (`/launch/jobs/<id>`, cola de la salida, enlace al run, parar con confirmación) y lista
+  de jobs recientes. API nueva: `GET /api/launch/options`, `POST /api/launch/check`,
+  `POST /api/launch`, `GET /api/jobs[/{id}]` y `POST /api/jobs/{id}/stop`; primeras rutas que
+  escriben, con una guardia común (cabecera propia, `Content-Type` JSON, `Origin`,
+  `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` las
+  desactiva. Tests de cada rechazo (`test_api_launch.py`) y del frontend.
+
 - **Idiomas de la web v2, parte 2 (servidor)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): la API
   responde en el idioma de la cabecera `X-Paravit-Lang` (`en` por omisión, `es`). Nuevo
   `src/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y

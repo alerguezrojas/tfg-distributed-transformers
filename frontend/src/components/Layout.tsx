@@ -16,10 +16,11 @@ function classicUrl(): string {
   return `http://${host}:8501`;
 }
 
-/** Only pages that exist: Launch and the rest join when they are built. */
+/** Only pages that exist: Dataset joins when it is built. */
 const NAV = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
+  { to: "/launch", label: "nav.launch" },
   { to: "/predictor", label: "nav.predictor" },
 ] as const;
 

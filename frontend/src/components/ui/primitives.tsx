@@ -189,7 +189,7 @@ export function Button({
     <button
       className={cn(
         control,
-        "inline-flex cursor-pointer items-center gap-1.5 hover:bg-surface-2",
+        "inline-flex cursor-pointer items-center gap-1.5 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
         primary && "border-ink bg-ink text-page hover:bg-ink hover:opacity-90",
         className,
       )}

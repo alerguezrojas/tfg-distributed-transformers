@@ -1,6 +1,7 @@
 """Aplicación FastAPI de la web v2 (docs/web_v2.md).
 
-Solo lectura de ``logs/``. Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
+Solo lectura de ``logs/`` salvo las rutas de Launch (``launch_routes.py``, con su guardia de
+seguridad y el modo ``--read-only``). Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
 cualquier otro ``Host`` (también frente a DNS rebinding). Sirve la API en ``/api`` y, si existe,
 el frontend construido (``frontend/dist``) como SPA en ``/``.
 """
@@ -20,7 +21,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import cases, compare, errors, inside, predictor, predictor_routes, schemas, training
+from src.api import (cases, compare, errors, inside, launch_routes, predictor, predictor_routes,
+                     schemas, training)
 from src.api.service import RunStore
 from src import i18n
 from src.i18n import tr
@@ -339,13 +341,20 @@ class SPAStaticFiles(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
-def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
-    """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``."""
+def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
+               port: int | None = None) -> FastAPI:
+    """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``.
+    ``read_only`` turns off the routes that launch and stop jobs; ``port`` is the one the server
+    listens on (the write routes accept only that origin)."""
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
-                  description="Read-only API over the logs/ of a ParaViT-Lab project.")
+                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch routes "
+                              "write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT)
+    base = Path(root) if root else ROOT
+    app.state.launch = launch_routes.LaunchState(
+        read_only=read_only, port=port, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
@@ -355,17 +364,19 @@ def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
+    app.include_router(launch_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
     return app
 
 
-def serve(port: int = DEFAULT_PORT, root: Path | None = None) -> None:
+def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False) -> None:
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root), host=HOST, port=port, log_level="info")
+    uvicorn.run(create_app(root, read_only=read_only, port=port), host=HOST, port=port,
+                log_level="info")
 
 
 def dist_ready(dist: Path | None = None) -> bool:

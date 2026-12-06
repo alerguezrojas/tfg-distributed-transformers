@@ -936,6 +936,8 @@ def dashboard(
 @app.command()
 def web(
     port: int = typer.Option(8600, help="Port of the web v2 server (always on 127.0.0.1)."),
+    read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
+                                   "trainings (the Launch page only shows the jobs)."),
 ) -> None:
     """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
     The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
@@ -945,8 +947,9 @@ def web(
         console.print(f"[yellow]The frontend is not built ({DIST} is missing). The API still "
                       "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
                       "--frozen-lockfile && pnpm build")
-    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (OpenAPI schema: /openapi.json)")
-    serve(port)
+    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (OpenAPI schema: /openapi.json)"
+                  + ("  [read-only]" if read_only else ""))
+    serve(port, read_only=read_only)
 
 
 def _run_row(r) -> dict:
