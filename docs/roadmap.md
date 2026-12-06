@@ -6,37 +6,40 @@
 
 ## Estado actual
 
-> Actualizado el 05/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 06/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso el 05/12/2026.**
-- **Web v2: bloque superior de Runs y paleta Ctrl+K** (rama `feat/web-runs-paleta`; entradas en
-  `CHANGELOG.md`). "En curso" y "Mejor por dataset" (`GET /api/runs/best`, mismas cifras que la
-  tabla), nombres legibles en la tabla y paleta de órdenes con teclado completo. Comprobado contra
-  `logs/` (los seis datasets coinciden con la tabla). Decisión pendiente: Streamlit ordenaba "mejor"
-  por test y aquí es por validación (lo pedido); los datasets con runs de dos métricas muestran
-  la más usada.
-- **Web v2, fase 3b: pestaña Errors de la página Run** (rama `feat/web-run-errors`; entradas en
-  `CHANGELOG.md`). Ocho vistas con paridad con Streamlit, fuente validación/test y época en la URL,
-  y endpoints `/api/runs/{id}/errors/*`. Comprobada en PANDA (ViT-B 29/11), MedMNIST y BigEarthNet.
-  Siguen *Launch* y lo que queda de Inside.
-- **Web v2, fase 6a: página Predictor** (rama `feat/web-predictor`; entradas en `CHANGELOG.md`).
-  Respuesta instantánea para una configuración, cinco vistas (Formulas, Quality, Scaling and cost,
-  Benchmark, Against real runs) y el enlace "Predict this configuration" desde un run. Cifras
-  comprobadas contra `paravit estimate` (ViT-B en 2 x T4 con DDP, ViT-S en V100 con AMP, ViT-S a
-  512 px con el tamaño de PANDA) y contra los runs de `logs/`. Falta *Dataset* (fase 6b), *Errors*,
-  *Launch* y la paleta de órdenes.
-- **Web v2, idiomas, parte 1 (frontend)** (rama `feat/web-idiomas-frontend`; depende del PR #356 con el
-  diseño): selector English/Español, 1066 textos en `frontend/src/i18n/` y cabecera `X-Paravit-Lang`.
-  **Parte 2 hecha** (rama `feat/web-idiomas-servidor`): la API responde en el idioma de la cabecera
-  (veredictos, notas, Compare, Predictor, Errors) con prueba de barrido en español. Queda traducir
-  solo lo que el servidor reciba de nuevo en fases futuras (Launch, Dataset).
-- **Web v2, fase 3a: pestañas Training y Log de la página Run y refresco en directo** (rama
-  `feat/web-run-training-log`; entradas en `CHANGELOG.md`). *Training* (curvas completas, ritmo y
-  sistema, con tabla y CSV por gráfica), *Log* (ajustes completos y log filtrable) y refresco cada
-  5 s de todas las pestañas del run mientras está `running`, con "Live" en la subbarra. Comprobado
-  contra `logs/` en tres runs (con eventos de sistema, con eventos por lote y solo con log). Después
-  van *Errors* (fase 3b), *Compare* y *Launch*.
+**Siguiente.**
+- **Dentro del modelo, rediseño:** dos maquetas con datos reales del ViT-B del 29/11 en el lienzo de
+  diseño privado (I1 "Recorrido", con la figura fija que cambia al hacer scroll, e I2 "Banco de
+  trabajo", con medida, época y bloque enlazados). **Pendiente de que el autor elija**; la
+  recomendación es I1 como entrada de la pestaña e I2 como modo de análisis. Base técnica en
+  [`research/visualizacion_modelo.md`](research/visualizacion_modelo.md) (CSP actual: ECharts, D3 y
+  Motion sí; Rive, Spline y PixiJS no).
+- **Página Dataset** (fase 6b) y lo que queda de paridad en *Inside* (Grad-CAM por muestra,
+  embeddings, dinámica).
+- **Versión `develop → main`** con todo lo de abajo (cierra #336).
+- Incidencia #362: `paravit estimate` da el tiempo sin validación y la energía con ella.
+
+**Cerrado el 05-06/12/2026 (en `develop`, entradas en `CHANGELOG.md`, *Unreleased*).**
+- **Web v2 casi en paridad con Streamlit:** pestañas Training y Log con refresco en directo
+  (PR #351), Errors con ocho vistas (PR #353), Compare (PR #352), Predictor (PR #354), bloque
+  superior de Runs con "En curso" y "Mejor por dataset", nombres legibles y paleta Ctrl+K (PR #360).
+- **Launch** (PR #361): formulario por pasos con estimación del predictor, comprobaciones y comando
+  exacto; vista de job en directo con enlace al run y botón Parar. Es la primera ruta que escribe:
+  cabecera propia sin CORS, `Origin` contra `Host`, `Sec-Fetch-Site`, límite real del cuerpo,
+  idempotencia, `JobSpec` por lista blanca y **token de escritura** al estilo Jupyter (`paravit web`
+  imprime el enlace; sin él solo se puede mirar). `--read-only` y `--no-token`. Revisado por el
+  agente revisor; tabla de amenazas en [`web_v2.md`](web_v2.md). Decisiones tomadas: "GPU ocupada"
+  es aviso con confirmación y "otro job en esas GPU" es error; las claves de idempotencia viven en
+  memoria.
+- **Idiomas** (PRs #356, #358, #359): selector English/Español; criterio y glosario en
+  [`web_idiomas.md`](web_idiomas.md) (términos científicos en inglés donde la comunidad los usa así).
+  El servidor responde en el idioma de la cabecera `X-Paravit-Lang` (`src/i18n.py`, fuera de
+  `src/web` para que el predictor no dependa de la web); Streamlit y la CLI siguen igual en inglés
+  (comprobado: salidas idénticas en 54 000 configuraciones del predictor y 40 000 veredictos).
+- **Pendiente de decidir (autor):** métrica principal por dataset en la `DatasetSpec` (hoy "Mejor
+  por dataset" usa la más frecuente: DermaMNIST sale con F1 aunque su mejor AUC sea 0,941).
 
 **Cerrado el 04/12/2026 (después de la 1.7.0, en `develop`).**
 - **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
@@ -69,12 +72,6 @@
   (`mosaics_l1_16x256`, valor por defecto de `data.mosaics`), no con los de 36. Los ids de validación
   del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` (y
   `data.providers.val`) y **ordenado por `image_id`** (el orden de `PandaDataset`).
-
-**Web v2, fase 5: Launch (06/12/2026, PR a `develop`).** Página `/launch` y vista de job
-(`/launch/jobs/<id>`) con paridad respecto a la de Streamlit (formulario, estimación, checks,
-comando, lanzar, seguir, parar) y modo `paravit web --read-only`. Seguridad de las rutas que
-escriben en [`web_v2.md`](web_v2.md). Siguiente: página Dataset y paleta de órdenes. Pendiente de
-decidir: si «GPU libre» debe ser aviso (ahora) o error.
 
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
