@@ -14,10 +14,9 @@ import streamlit as st
 
 from src.performance_model import (
     GPU_TABLE, MODEL_TABLE, ModelSpec, predict, predict_quality, gpu_spec,
-    DEFAULT_MICRO_BATCHES, MFU, STRATEGIES, SYNC_FORMULA, THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, estimate_rio, precision_factor,
-    BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, N_FULL_TRAIN, N_SUBSET_TRAIN,
-    eval_power_fraction_for, saved_bytes_factor, uses_saved_memory_model,
+    DEFAULT_MICRO_BATCHES, STRATEGIES, N_FULL_TRAIN, N_SUBSET_TRAIN,
 )
+from src.web import predictor_tables as tables
 from src.web.predictor_summary import Plan
 from src.web.run_estimate import DEFAULT_IMG_SIZE
 from src.web.ui import theme
@@ -38,17 +37,12 @@ def _profiled_spec(name: str, in_chans: int, num_classes: int, img_size: int) ->
     return resolve_model_spec(name, in_chans=in_chans, num_classes=num_classes, img_size=img_size)
 
 
-def _fmt_secs(s: float) -> str:
-    if s < 90:
-        return f"{s:.0f} s"
-    if s < 5400:
-        return f"{s / 60:.1f} min"
-    return f"{s / 3600:.1f} h"
+_fmt_secs = tables.fmt_secs
 
 
-def _row(term: str, value: str, formula: str) -> dict[str, str]:
-    """A row of the time, memory and energy tables."""
-    return {"Term": term, "Value": value, "Formula": formula}
+def _frame(rows: list[tables.Row]) -> pd.DataFrame:
+    """The rows of a formulas table as the dataframe Streamlit draws."""
+    return pd.DataFrame([{"Term": r.term, "Value": r.value, "Formula": r.formula} for r in rows])
 
 
 @dataclass
@@ -187,93 +181,31 @@ def plan_of(s: Setup, p) -> Plan:
 
 def _time_table(s: Setup, p) -> None:
     st.markdown("##### Time per epoch = max(compute, I/O) + sync")
-    st.dataframe(pd.DataFrame([
-        _row("Compute", f"{p.t_compute_s:.0f} s", "N / (r_c(precision) x n_gpus)"),
-        _row("Data I/O", f"{p.t_io_s:.0f} s", "N / r_io  (fixed, shared disk)"),
-        _row("Grad sync", f"{p.t_sync_s:.1f} s", SYNC_FORMULA.get(s.strategy, "").replace("—", "-")),
-        _row("Time per epoch", _fmt_secs(p.time_per_epoch_train_s), f"max({p.t_compute_s:.0f}, {p.t_io_s:.0f}) + {p.t_sync_s:.1f}, {p.bottleneck}-bound"),
-    ]), hide_index=True, width="stretch")
+    st.dataframe(_frame(tables.time_rows(s.strategy, p)), hide_index=True, width="stretch")
 
 
 def _memory_table(s: Setup, p, gs) -> None:
-    ms = s.ms
-    if not (ms and gs):
+    rows = tables.memory_rows(s.ms, gs, s.precision, p)
+    if not rows:
         return
-    amp = s.precision in ("amp", "bf16")
-    wo = BYTES_PER_PARAM_GRAD_OPT * ms.params_m * 1e6 / 1e9 + (2 * ms.params_m * 1e6 / 1e9 if amp else 0)
-    if uses_saved_memory_model(ms):
-        k = saved_bytes_factor(ms, s.precision)
-        act = k * ms.saved_gb_per_img * p.batch_per_gpu
-        act_formula = f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)"
-        overhead = _row("CUDA overhead", "-", "none, fitted on the allocator peak")
-    else:
-        act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
-        act_formula = (f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
-                       + ("" if ms.calibrated else " (estimated by rule)"))
-        overhead = _row("CUDA overhead", f"{CUDA_OVERHEAD_GB:.2f} GB", "context + cudnn")
     st.markdown("##### VRAM per GPU = weights, gradients and optimizer + activations + overhead")
-    st.dataframe(pd.DataFrame([
-        _row("Weights+grad+Adam", f"{wo:.2f} GB", f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")),
-        _row("Activations", f"{act:.2f} GB", act_formula),
-        overhead,
-        _row("Total", f"{p.vram_per_gpu_gb:.1f} GB", f"{gs.vram_gb:.0f} GB available, {'fits' if p.fits_in_memory else 'OOM'}, "
-                    f"max batch {p.recommended_batch}"),
-    ]), hide_index=True, width="stretch")
+    st.dataframe(_frame(rows), hide_index=True, width="stretch")
     if not p.fits_in_memory:
         st.error(f"Out of memory: needs about {p.vram_per_gpu_gb:.1f} GB and the GPU has "
                  f"{gs.vram_gb:.0f} GB. Largest batch that fits: {p.recommended_batch}.")
 
 
-def _energy_note(s: Setup, p) -> str:
-    """What the strategy does to the energy, in a sentence (empty when nothing to add)."""
-    if s.strategy == "ddp" and s.n_gpus > 1:
-        if p.efficiency >= 0.85:
-            return (" DDP scales well here (compute-bound): time drops about n times "
-                    "and total energy stays close to the single-GPU value.")
-        return (f" DDP is {p.bottleneck}-bound here: time barely drops while "
-                f"{s.n_gpus} GPUs draw full power, so total energy rises toward "
-                f"{s.n_gpus} times the single-GPU value.")
-    if s.strategy == "heterogeneous":
-        return (" Heterogeneous runs at the pace of the slow CPU worker and the GPU idles "
-                "while it waits, so this energy is a conservative (high) estimate.")
-    if s.strategy == "model_parallel" and s.n_gpus > 1:
-        return (" Naive model parallelism keeps every GPU powered but idle between "
-                "stages (counted at about 0.86 each) and does not save energy.")
-    if s.strategy == "pipeline" and s.n_gpus > 1:
-        return (" GPipe keeps every GPU busy except during the pipeline bubble. Power "
-                "grows with the fraction of the step each GPU works (calibrated on "
-                "2 T4).")
-    return ""
-
-
 def _energy_table(s: Setup, p) -> None:
-    n_work = round(p.power_total_w / p.avg_power_w) if p.avg_power_w else s.n_gpus
-    source = "measured calibration" if p.power_calibrated else "TDP fallback (not measured)"
     st.markdown("##### Energy per epoch = power x time")
-    st.dataframe(pd.DataFrame([
-        _row("Power / GPU", f"{p.avg_power_w:.0f} W", source),
-        _row("Total power", f"{p.power_total_w:.0f} W", f"{p.avg_power_w:.0f} W x {n_work} working GPUs"),
-        _row("Energy train", f"{p.energy_train_wh:.2f} Wh", f"{p.power_total_w:.0f} W x {p.time_per_epoch_train_s:.0f} s / 3600"),
-        _row("Energy eval", f"{p.energy_eval_wh:.2f} Wh", f"{eval_power_fraction_for(s.gpu_name):g} x {p.power_total_w:.0f} W x {p.time_per_epoch_eval_s:.0f} s / 3600"),
-        _row("Energy per epoch", f"{p.energy_per_epoch_wh:.2f} Wh", "train + eval"),
-        _row(f"Energy total ({s.epochs} ep)", f"{p.energy_total_wh:.1f} Wh", "energy per epoch x epochs"),
-    ]), hide_index=True, width="stretch")
-    st.caption("Power does not depend on precision (AMP saves energy through time). It is "
-               "calibrated per GPU from measured `--fn energy` runs, with a TDP fallback for "
-               "unmeasured GPUs." + _energy_note(s, p))
+    st.dataframe(_frame(tables.energy_rows(s.gpu_name, s.epochs, p, s.n_gpus)),
+                 hide_index=True, width="stretch")
+    st.caption(tables.ENERGY_CAPTION + tables.energy_note(s.strategy, s.n_gpus, p))
 
 
 def _assumptions(s: Setup, p, gs) -> None:
-    if not (s.ms and gs):
-        return
-    rio = estimate_rio(s.disk_type, s.nfs)
-    source = {THROUGHPUT_THREE_TERM: "compute + memory traffic + fixed cost per step",
-              THROUGHPUT_MEASURED: "measured"}.get(
-        p.throughput_model,
-        f"FLOPs only, MFU {MFU} x precision {precision_factor(gs, s.precision):.2f}")
-    st.caption(f"Assumptions: r_c = {p.train_ips_per_gpu:.0f} img/s per GPU at {s.precision} "
-               f"({source}), r_io = {rio:.0f} img/s "
-               f"({s.disk_type}{' with NFS' if s.nfs else ''}), {s.ms.params_m:.0f}M params.")
+    text = tables.assumptions(s.ms, gs, s.precision, s.disk_type, s.nfs, p)
+    if text:
+        st.caption(text)
 
 
 def render_formulas(s: Setup, p) -> None:

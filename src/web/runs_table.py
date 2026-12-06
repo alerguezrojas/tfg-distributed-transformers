@@ -10,7 +10,6 @@ import re
 from collections.abc import Mapping, Sequence
 
 from src.web.run_summary import RunSummary
-from src.web.ui import theme
 
 NO_VALUE = "-"
 _DATASET_TITLES = {"panda": "PANDA", "bigearthnet": "BigEarthNet"}
@@ -43,7 +42,7 @@ def _value(x: float | None) -> str:
     return NO_VALUE if x is None else f"{x:.3f}"
 
 
-_EARLY_STOP = re.compile(r"early stopped at epoch \d+")
+_EARLY_STOP = re.compile(r"early stopped at epoch \d+|parada temprana en la época \d+")
 
 
 def summary_text(s: RunSummary) -> str:
@@ -55,14 +54,19 @@ def summary_text(s: RunSummary) -> str:
     return s.verdict.headline
 
 
+_DUPLICATE = " (same timestamp as a run in another folder)"
+
+
 def table_rows(runs: Sequence, summaries: Mapping[str, RunSummary]) -> list[dict]:
-    """One row per run, keyed by the run's timestamp in ``summaries``."""
+    """One row per run, keyed by the run's id in ``summaries``."""
+    from src.web.ui import theme      # Streamlit lives behind it: the API reads this module too
     rows = []
     for r in runs:
-        s = summaries[r.timestamp]
+        s = summaries[r.run_id]
         rows.append({
             "Run": run_title(r), "Dataset": r.dataset, "Env": r.env,
-            "Status": theme.status_text(s.state), "Summary": summary_text(s),
+            "Status": theme.status_text(s.state),
+            "Summary": summary_text(s) + (_DUPLICATE if r.dup_tag else ""),
             "Metric": s.metric_name, "Best val": _value(s.best), "Test": _value(s.test),
             "Duration": duration_text(s.duration_s),
         })
@@ -73,7 +77,7 @@ def _scored(runs, summaries, dataset: str, field: str, metric_name: str) -> list
     """(value, run) of the dataset's runs that have ``field`` measured with ``metric_name``."""
     out = []
     for r in runs:
-        s = summaries.get(r.timestamp)
+        s = summaries.get(r.run_id)
         value = getattr(s, field, None) if s is not None else None
         if r.dataset == dataset and value is not None and s.metric_name == metric_name:
             out.append((value, r))
@@ -93,7 +97,7 @@ def comparison_line(run, summary: RunSummary, runs: Sequence,
     if mine is None:
         return None
     pool = _scored(runs, summaries, run.dataset, field, summary.metric_name)
-    others = [(v, r) for v, r in pool if r.timestamp != run.timestamp]
+    others = [(v, r) for v, r in pool if r.run_id != run.run_id]
     if not others:
         return None
     top_value, top_run = max(others, key=lambda p: p[0])

@@ -1,0 +1,139 @@
+// State and logic of the Launch form without React: defaults of a config, the request body, the
+// choices a strategy leaves open and the idempotency key.
+import type { ConfigChoice, LaunchForm, LaunchOptions, StrategyChoice } from "./api";
+
+export type Preset = "basic" | "full" | "custom";
+
+export interface CustomLogging {
+  monitor: boolean;
+  trace: string;
+  layers: string[];
+  fn: string[];
+  inspect: string[];
+}
+
+/** What the person typed. Numbers stay text until sent, so a half-typed value is not lost. */
+export interface FormState {
+  config: string;
+  model: string;
+  epochs: string;
+  seed: string;
+  strategy: string;
+  gpus: number[];
+  batch: string;
+  precision: string;
+  micro: string;
+  preset: Preset;
+  custom: CustomLogging;
+  overrides: Record<string, string>;
+  nTrain: string;
+  estGpu: string;
+  estN: string;
+}
+
+const text = (v: number | null | undefined) => (v == null ? "" : String(v));
+
+function firstOf<T>(items: T[], what: string): T {
+  const [first] = items;
+  if (first === undefined) throw new Error(`the server offered no ${what}`);
+  return first;
+}
+
+export function configOf(options: LaunchOptions, path: string): ConfigChoice {
+  return options.configs.find((c) => c.path === path) ?? firstOf(options.configs, "config");
+}
+
+export function strategyOf(options: LaunchOptions, name: string): StrategyChoice {
+  return options.strategies.find((s) => s.name === name) ?? firstOf(options.strategies, "strategy");
+}
+
+/** With no GPU on the machine every strategy can be estimated; otherwise only those it can run. */
+export function strategyAllowed(options: LaunchOptions, s: StrategyChoice): boolean {
+  return options.gpus.length === 0 || s.enabled;
+}
+
+/** The values a config declares (the form follows them until the person changes one). */
+export function withConfig(form: FormState, options: LaunchOptions, path: string): FormState {
+  const c = configOf(options, path);
+  return { ...form, config: c.path, model: c.model ?? "", epochs: text(c.epochs), seed: text(c.seed), batch: text(c.batch_size), precision: c.precision, overrides: {}, nTrain: "" };
+}
+
+/** The GPUs to preselect for a strategy, and the trace it has. */
+export function withStrategy(form: FormState, options: LaunchOptions, name: string): FormState {
+  const s = strategyOf(options, name);
+  const trace = s.trace_choices.includes(form.custom.trace) ? form.custom.trace : (s.trace_choices.at(-1) ?? "simple");
+  return {
+    ...form,
+    strategy: s.name,
+    gpus: options.default_gpus[s.name] ?? [],
+    micro: s.name === "pipeline" ? form.micro : "",
+    custom: { ...form.custom, trace, inspect: s.inspect_supported ? form.custom.inspect : [] },
+  };
+}
+
+export function initialForm(options: LaunchOptions): FormState {
+  const base: FormState = {
+    config: "", model: "", epochs: "", seed: "", strategy: "", gpus: [], batch: "", precision: "amp", micro: "", preset: "basic",
+    custom: { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] },
+    overrides: {}, nTrain: "", estGpu: options.estimate_gpus.includes("Tesla T4") ? "Tesla T4" : (options.estimate_gpus[0] ?? ""), estN: "",
+  };
+  const first = options.strategies.find((s) => strategyAllowed(options, s)) ?? firstOf(options.strategies, "strategy");
+  return withStrategy(withConfig(base, options, firstOf(options.configs, "config").path), options, first.name);
+}
+
+/** Pick or drop a GPU: a strategy that uses one GPU replaces the choice. */
+export function toggleGpu(gpus: number[], index: number, max: number | null): number[] {
+  if (gpus.includes(index)) return gpus.filter((g) => g !== index);
+  if (max === 1) return [index];
+  return [...gpus, index].sort((a, b) => a - b);
+}
+
+const WHOLE = /^\d+$/;
+
+/** Which numeric boxes hold something that is not a whole number (the form is not sent then). */
+export function badNumbers(f: FormState): string[] {
+  const boxes: [string, string][] = [["epochs", f.epochs], ["seed", f.seed], ["batch", f.batch], ["micro", f.micro], ["nTrain", f.nTrain], ["estN", f.estN]];
+  return boxes.filter(([, v]) => v.trim() !== "" && !WHOLE.test(v.trim())).map(([k]) => k);
+}
+
+const num = (v: string): number | null => (v.trim() === "" ? null : Number(v));
+
+/** The body of /api/launch/check (and, with a key, of /api/launch). */
+export function toBody(f: FormState, options: LaunchOptions): LaunchForm {
+  const s = strategyOf(options, f.strategy);
+  const overrides = Object.fromEntries(Object.entries(f.overrides).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, v.trim()]));
+  return {
+    strategy: f.strategy,
+    config: f.config,
+    model: f.model.trim() || null,
+    epochs: num(f.epochs),
+    seed: num(f.seed),
+    batch_size: s.fixed_batch_precision ? null : num(f.batch),
+    precision: s.fixed_batch_precision ? null : f.precision,
+    gpus: f.gpus,
+    micro_batches: f.strategy === "pipeline" ? num(f.micro) : null,
+    // Only "custom" reads the options; the others ride along at their defaults.
+    logging: f.preset === "custom" ? { preset: "custom", ...f.custom } : { preset: f.preset, monitor: false, trace: "simple" },
+    overrides,
+    n_train: num(f.nTrain),
+    estimate_gpu: options.gpus.length === 0 ? f.estGpu || null : null,
+    estimate_n_gpus: options.gpus.length === 0 ? num(f.estN) : null,
+  };
+}
+
+/** A new idempotency key (the server accepts 16 to 64 letters, digits, ``_`` and ``-``). */
+export function newKey(): string {
+  const c = typeof crypto === "object" ? crypto : undefined;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID().replaceAll("-", "");
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+}
+
+/** The states of a job in the order of the filter. */
+export const JOB_TONE = { running: "info", finished: "ok", failed: "error", unknown: "neutral" } as const;
+
+/** Poll a job while it runs or has only just started (it is "unknown" until its process shows). */
+export function jobInterval(status: string | undefined, startedS: number | undefined, nowMs: number): number | false {
+  if (status === "running") return 3000;
+  if (status === "unknown" && startedS != null && nowMs / 1000 - startedS < 90) return 3000;
+  return false;
+}

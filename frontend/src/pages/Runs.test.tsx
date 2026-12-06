@@ -1,0 +1,122 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppRoutes, Providers, createQueryClient } from "../App";
+import { ThemeProvider } from "../lib/theme";
+import type { BestRun } from "../lib/api";
+import { runRow } from "../test/fixtures";
+
+vi.mock("../components/EChart", () => ({
+  EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
+}));
+
+const ROWS = [
+  runRow({ id: "live", title: "vit_base, AMP (6 Dec 09:00)", model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", dataset: "panda", metric_name: "QWK", best_val: 0.5, state: "running", state_label: "Running", epochs_done: 3, planned_epochs: 12, duration_s: 600, started_at: "2026-12-06T09:00:00" }),
+  runRow({ id: "r1", title: "vit_base, AMP (29 Nov 10:00)", model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", dataset: "panda", metric_name: "QWK", best_val: 0.826, test: 0.8, started_at: "2026-11-29T10:00:00" }),
+  runRow({ id: "m1", title: "vit_tiny, AMP (17 Oct 10:00)", model: "vit_tiny_patch16_224", dataset: "medmnist_breast", metric_name: "AUC", best_val: 0.915, started_at: "2026-10-17T10:00:00" }),
+];
+
+const BEST: BestRun[] = [
+  { dataset: "medmnist_breast", metric_name: "AUC", run_id: "m1", title: ROWS[2]!.title, model: "vit_tiny_patch16_224", started_at: "2026-10-17T10:00:00", best_val: 0.915, test: null, n_runs: 1 },
+  { dataset: "panda", metric_name: "QWK", run_id: "r1", title: ROWS[1]!.title, model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", started_at: "2026-11-29T10:00:00", best_val: 0.826, test: 0.8, n_runs: 1 },
+];
+
+function mockApi(routes: Record<string, unknown>) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url in routes ? new Response(JSON.stringify(routes[url]), { status: 200 }) : new Response(JSON.stringify({ detail: "not found" }), { status: 404 }),
+    ),
+  );
+}
+
+function renderRuns() {
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 10_000, refetchOnWindowFocus: false } });
+  return render(
+    <ThemeProvider>
+      <Providers client={client}>
+        <MemoryRouter initialEntries={["/runs"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </Providers>
+    </ThemeProvider>,
+  );
+}
+
+beforeEach(() => vi.stubGlobal("matchMedia", () => ({ matches: false })));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Runs: running now", () => {
+  it("lists the runs in progress with their epoch, time and a link to the live page", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    const block = await screen.findByRole("region", { name: "Running now" });
+    expect(within(block).getByRole("link", { name: "ViT-B/16 on PANDA" })).toHaveAttribute("href", "/runs/live");
+    expect(within(block).getByText("3 of 12 epochs, 10 min elapsed, about 40 min in total")).toBeInTheDocument();
+    const bar = within(block).getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "3");
+    expect(bar).toHaveAttribute("aria-valuemax", "12");
+  });
+
+  it("is not drawn when nothing is running", async () => {
+    mockApi({ "/api/runs": ROWS.slice(1), "/api/runs/best": BEST });
+    renderRuns();
+    await screen.findByRole("heading", { name: "Best by dataset" });
+    expect(screen.queryByRole("region", { name: "Running now" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Runs: best by dataset", () => {
+  it("shows the value of the API for each dataset, with the model, the date and the links", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
+    const cards = within(section).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    const panda = cards[1]!;
+    expect(within(panda).getByText("PANDA")).toBeInTheDocument();
+    expect(within(panda).getByText("0.826")).toBeInTheDocument();
+    expect(within(panda).getByText(/QWK on validation/)).toHaveTextContent("QWK on validation, Test 0.800");
+    expect(within(panda).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/r1");
+    expect(within(panda).getByRole("link", { name: "Compare PANDA" })).toHaveAttribute("href", "/compare?dataset=panda");
+    expect(within(cards[0]!).getByText("0.915")).toBeInTheDocument();
+  });
+
+  it("leaves the page working when the endpoint fails", async () => {
+    mockApi({ "/api/runs": ROWS });
+    renderRuns();
+    await screen.findByRole("link", { name: "ViT-Ti/16" });
+    expect(screen.queryByRole("heading", { name: "Best by dataset" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Runs: readable names in the table", () => {
+  it("shows the model and the dataset by name, with the id in the tooltip", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    const row = (await screen.findAllByRole("link", { name: "ViT-Ti/16" }))
+      .map((l) => l.closest("tr"))
+      .find((r): r is HTMLTableRowElement => r !== null)!;
+    expect(within(row).getByRole("link", { name: "ViT-Ti/16" })).toHaveAttribute("title", "vit_tiny_patch16_224");
+    expect(within(row).getByText("BreastMNIST")).toHaveAttribute("title", "medmnist_breast");
+  });
+
+  it("keeps the filters working by id and by name, and the dataset selector by id", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    await screen.findByRole("heading", { name: "Best by dataset" });
+    const rowsOf = () => screen.getAllByRole("row").slice(1).length;
+    expect(rowsOf()).toBe(3);
+    await userEvent.type(screen.getByLabelText("Filter runs"), "vit_tiny_patch16");
+    expect(rowsOf()).toBe(1);
+    await userEvent.clear(screen.getByLabelText("Filter runs"));
+    await userEvent.type(screen.getByLabelText("Filter runs"), "ViT-B/16");
+    expect(rowsOf()).toBe(2);
+    await userEvent.clear(screen.getByLabelText("Filter runs"));
+    await userEvent.selectOptions(screen.getByLabelText("Dataset"), "medmnist_breast");
+    expect(screen.getByRole("option", { name: "BreastMNIST" })).toBeInTheDocument();
+    expect(rowsOf()).toBe(1);
+  });
+});

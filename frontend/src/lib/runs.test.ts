@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runRow } from "../test/fixtures";
-import { distinct, filterRuns, mixedMetrics, NO_FILTER, sortRuns, splitTitle } from "./runs";
+import { distinct, filterRuns, mixedMetrics, NO_FILTER, runProgress, runningRuns, sortRuns, splitTitle } from "./runs";
 
 const a = runRow({ id: "a", model: "resnet50", dataset: "panda", best_val: 0.8, started_at: "2026-11-01T10:00:00" });
 const b = runRow({ id: "b", model: "vit_tiny", dataset: "medmnist_breast", best_val: 0.9, started_at: "2026-11-02T10:00:00" });
@@ -9,6 +9,11 @@ const c = runRow({ id: "c", model: "vit_small", dataset: "panda", best_val: null
 describe("filterRuns", () => {
   it("matches every word of the text", () => {
     expect(filterRuns([a, b, c], { ...NO_FILTER, text: "resnet panda" }).map((r) => r.id)).toEqual(["a"]);
+  });
+  it("finds a run by its readable name as well as by its id", () => {
+    expect(filterRuns([a, b, c], { ...NO_FILTER, text: "ResNet-50" }).map((r) => r.id)).toEqual(["a"]);
+    expect(filterRuns([a, b, c], { ...NO_FILTER, text: "breastmnist" }).map((r) => r.id)).toEqual(["b"]);
+    expect(filterRuns([a, b, c], { ...NO_FILTER, text: "medmnist_breast" }).map((r) => r.id)).toEqual(["b"]);
   });
   it("combines the dataset and state selectors", () => {
     expect(filterRuns([a, b, c], { ...NO_FILTER, dataset: "panda" }).map((r) => r.id)).toEqual(["a", "c"]);
@@ -59,5 +64,20 @@ describe("splitTitle", () => {
 describe("distinct", () => {
   it("lists each value once, sorted", () => {
     expect(distinct([a, b, c], (r) => r.dataset)).toEqual(["medmnist_breast", "panda"]);
+  });
+});
+
+describe("runningRuns and runProgress", () => {
+  const live = runRow({ id: "l", state: "running", epochs_done: 3, planned_epochs: 12, duration_s: 600 });
+  it("keeps only the runs that are training", () => {
+    expect(runningRuns([a, live, c]).map((r) => r.id)).toEqual(["l"]);
+  });
+  it("gives the epochs, the time so far and a linear estimate of the whole run", () => {
+    expect(runProgress(live)).toEqual({ done: 3, total: 12, fraction: 0.25, elapsed: 600, estimate: 2400 });
+  });
+  it("invents nothing when the plan or the first epoch is missing", () => {
+    const p = runProgress({ ...live, planned_epochs: null, epochs_done: 0, duration_s: null });
+    expect(p).toEqual({ done: 0, total: null, fraction: null, elapsed: null, estimate: null });
+    expect(runProgress({ ...live, epochs_done: 12 }).estimate).toBeNull();
   });
 });

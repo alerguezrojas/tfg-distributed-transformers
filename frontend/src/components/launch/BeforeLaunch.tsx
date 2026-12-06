@@ -1,0 +1,135 @@
+import { useT } from "../../i18n";
+import type { CheckResponse, EstimateView } from "../../lib/api";
+import { fmtInt } from "../../lib/format";
+import { fmtDuration } from "../../lib/utils";
+import { Button, Panel } from "../ui/primitives";
+import { CheckRow, CommandBox } from "./common";
+
+function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-ink-2">{label}</dt>
+      <dd className="m-0 text-[20px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{value}</dd>
+      {sub && <dd className="m-0 text-xs text-ink-2">{sub}</dd>}
+    </div>
+  );
+}
+
+function Estimate({ e, epochs }: { e: EstimateView; epochs: number | null }) {
+  const t = useT();
+  if (e.skipped) return <p className="m-0 text-ui text-ink-2">{t("launch.noEstimate", { reason: e.skipped })}</p>;
+  const memory = e.free_gb != null ? t("launch.memFree", { need: fmtInt(e.vram_gb, 1), free: fmtInt(e.free_gb, 1) }) : t("launch.memCap", { need: fmtInt(e.vram_gb, 1), cap: fmtInt(e.capacity_gb) });
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+        <Figure label={t("launch.est.epoch")} value={fmtDuration(e.epoch_s)} />
+        <Figure label={epochs ? t("launch.est.totalN", { n: fmtInt(epochs) }) : t("launch.est.total")} value={fmtDuration(e.total_s)} />
+        <Figure label={t("launch.est.memory")} value={memory} sub={e.fits ? t("launch.est.fits") : t("launch.est.noFit")} />
+        <Figure label={t("launch.est.energy")} value={`${fmtInt(e.energy_wh)} Wh`} />
+      </dl>
+      <p className="m-0 text-xs text-ink-2">
+        {t("launch.est.basis", { gpu: e.gpu, n: e.n_gpus, images: e.n_train != null ? fmtInt(e.n_train) : "-", source: e.size_source })}{" "}
+        {t("launch.est.error", { time: e.time_error, memory: e.memory_error })}{" "}
+        {e.calibrated ? "" : t("launch.est.notFitted", { basis: e.basis })}
+      </p>
+      {e.advice && <p className="m-0 text-ui">{e.advice}</p>}
+      {e.notes.length > 0 && (
+        <details className="text-xs text-ink-2">
+          <summary className="cursor-pointer">{t("launch.est.notes")}</summary>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+            {e.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+interface Props {
+  check: CheckResponse | undefined;
+  error: string | null;
+  stale: boolean;
+  invalid: boolean;
+  readOnly: boolean;
+  locked: boolean;
+  epochs: number | null;
+  confirming: boolean;
+  launching: boolean;
+  launchError: string | null;
+  onLaunch: () => void;
+  onCancel: () => void;
+}
+
+/** The right column: what the predictor says, the checks, the exact command and the button. */
+export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, epochs, confirming, launching, launchError, onLaunch, onCancel }: Props) {
+  const t = useT();
+  const warnings = check?.checks.filter((c) => c.level === "warn") ?? [];
+  const canLaunch = !!check?.can_launch && !stale && !invalid && !readOnly && !locked && !launching;
+  let why = "";
+  if (readOnly) why = t("launch.why.readOnly");
+  else if (locked) why = t("launch.why.locked");
+  else if (invalid) why = t("launch.why.invalid");
+  else if (check && !check.can_launch) why = t("launch.why.errors");
+  return (
+    <Panel className="flex flex-col gap-5 px-6 py-6 sm:px-7" aria-busy={stale || undefined}>
+      <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{t("launch.before")}</h2>
+      {error && <p role="alert" className="m-0 text-ui text-critical">{t("launch.checkError", { message: error })}</p>}
+      {!check && !error && <p className="m-0 text-ui text-ink-2">{invalid ? t("launch.why.invalid") : t("launch.checking")}</p>}
+      {check && (
+        <>
+          <section className="flex flex-col gap-3">
+            <h3 className="m-0 text-ui font-medium">{t("launch.estimate")}</h3>
+            <Estimate e={check.estimate} epochs={epochs} />
+          </section>
+          <section className="flex flex-col gap-1">
+            <h3 className="m-0 text-ui font-medium">{t("launch.checks")}</h3>
+            <ul className="m-0 flex list-none flex-col p-0">
+              {check.checks.map((c) => (
+                <CheckRow key={c.id} item={c} />
+              ))}
+            </ul>
+          </section>
+          {check.command_text && (
+            <section className="flex flex-col gap-2">
+              <h3 className="m-0 text-ui font-medium">{t("launch.command")}</h3>
+              <CommandBox text={check.command_text} />
+            </section>
+          )}
+        </>
+      )}
+      {stale && check && <p role="status" className="m-0 text-xs text-ink-2">{t("launch.updating")}</p>}
+      {confirming && warnings.length > 0 && (
+        <div role="alertdialog" aria-label={t("launch.confirmTitle")} className="flex flex-col gap-3 rounded-2xl bg-warning-soft px-4 py-3">
+          <p className="m-0 text-ui font-medium">{t("launch.confirmTitle")}</p>
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-ui">
+            {warnings.map((w) => (
+              <li key={w.id}>{w.detail}</li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Button primary type="button" onClick={onLaunch} disabled={launching}>
+              {t("launch.confirmGo")}
+            </Button>
+            <Button type="button" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {launchError && <p role="alert" className="m-0 text-ui text-critical">{t("launch.launchError", { message: launchError })}</p>}
+      <div className="flex flex-col gap-2">
+        <Button primary type="button" disabled={!canLaunch || confirming} onClick={onLaunch} aria-describedby={why ? "launch-why" : undefined} className="justify-center">
+          {launching ? t("launch.launching") : t("launch.launch")}
+        </Button>
+        {why && (
+          <p id="launch-why" className="m-0 text-xs text-ink-2">
+            {why}
+          </p>
+        )}
+        <p className="m-0 text-xs text-ink-2">{t("launch.detached")}</p>
+      </div>
+    </Panel>
+  );
+}

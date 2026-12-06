@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { Panel, Segmented, Select, Status, TD, TH } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
@@ -7,10 +9,12 @@ import { HowToRead, Notice, queryStatus } from "./common";
 const fmtNum = (v: number | null | undefined) => (v == null ? "-" : Number(v.toPrecision(4)).toString());
 
 export function AlertsPanel({ runId }: { runId: string }) {
+  const t = useT();
   const [level, setLevel] = useState<"all" | "critical" | "warning">("all");
   const [code, setCode] = useState("all");
-  const q = useQuery({ queryKey: ["alerts", runId], queryFn: () => api.alerts(runId) });
-  const status = queryStatus(q, "the alerts");
+  const live = useLiveMs(runId);
+  const q = useQuery({ queryKey: ["alerts", runId], queryFn: () => api.alerts(runId), refetchInterval: live });
+  const status = queryStatus(q, t("alerts.what"));
   if (status || !q.data) return status;
   const d = q.data;
   const codes = [...new Set(d.alerts.map((a) => a.code))].sort();
@@ -19,11 +23,11 @@ export function AlertsPanel({ runId }: { runId: string }) {
   return (
     <div className="flex flex-col gap-4">
       {d.alerts.length === 0 ? (
-        <Notice>No alerts in this run.</Notice>
+        <Notice>{t("alerts.none")}</Notice>
       ) : (
         <>
           <div>
-            <h3 className="mb-1 text-sm font-semibold">Summary</h3>
+            <h3 className="mb-1 text-sm font-semibold">{t("alerts.summary")}</h3>
             {d.summary.length ? (
               <ul className="list-disc pl-5">
                 {d.summary.map((s) => (
@@ -31,25 +35,25 @@ export function AlertsPanel({ runId }: { runId: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-ui text-ink-2">The verdict has nothing to add.</p>
+              <p className="text-ui text-ink-2">{t("alerts.nothing")}</p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <p className="tnum">
-              {d.alerts.length} alerts: {d.n_critical} critical, {d.n_warning} warnings
+              {t("alerts.counts", { n: d.alerts.length, critical: d.n_critical, warning: d.n_warning })}
             </p>
             <Segmented
-              label="Alert level"
+              label={t("alerts.level")}
               value={level}
               onChange={setLevel}
               options={[
-                { value: "all", label: "All" },
-                { value: "critical", label: "Critical" },
-                { value: "warning", label: "Warning" },
+                { value: "all", label: t("alerts.all") },
+                { value: "critical", label: t("alerts.critical") },
+                { value: "warning", label: t("alerts.warning") },
               ]}
             />
-            <Select aria-label="Alert code" value={code} onChange={(e) => setCode(e.target.value)}>
-              <option value="all">All codes</option>
+            <Select aria-label={t("alerts.code")} value={code} onChange={(e) => setCode(e.target.value)}>
+              <option value="all">{t("alerts.allCodes")}</option>
               {codes.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -61,9 +65,9 @@ export function AlertsPanel({ runId }: { runId: string }) {
             <table className="w-full border-separate border-spacing-0 text-ui">
               <thead>
                 <tr>
-                  {["Time (UTC)", "Level", "Code", "Group", "Epoch", "Batch", "Value", "Threshold", "Message"].map((h) => (
+                  {(["alerts.colTime", "alerts.colLevel", "alerts.colCode", "alerts.colGroup", "alerts.colEpoch", "alerts.colBatch", "alerts.colValue", "alerts.colThreshold", "alerts.colMessage"] as const).map((h) => (
                     <th key={h} scope="col" className={TH}>
-                      {h}
+                      {t(h)}
                     </th>
                   ))}
                 </tr>
@@ -74,10 +78,10 @@ export function AlertsPanel({ runId }: { runId: string }) {
                     <td className={`${TD} whitespace-nowrap`}>{a.time?.replace("T", " ").replace("+00:00", "") ?? "-"}</td>
                     <td className={TD}>
                       <Status tone={a.level === "critical" ? "error" : "warn"}>
-                        {a.level === "critical" ? "Critical" : "Warning"}
+                        {a.level === "critical" ? t("alerts.levelCritical") : t("alerts.levelWarning")}
                       </Status>
                     </td>
-                    <td className={`${TD} whitespace-nowrap font-mono text-xs`}>{a.code}</td>
+                    <td className={`${TD} whitespace-nowrap text-ui`}>{a.code}</td>
                     <td className={`${TD} whitespace-nowrap`}>{a.group || "-"}</td>
                     <td className={TD}>{a.epoch ?? "-"}</td>
                     <td className={TD}>{a.batch ?? "-"}</td>
@@ -89,7 +93,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                 {!rows.length && (
                   <tr>
                     <td colSpan={9} className="px-3 py-6 text-center text-ink-2">
-                      No alert matches the filter.
+                      {t("alerts.noMatch")}
                     </td>
                   </tr>
                 )}
@@ -97,14 +101,12 @@ export function AlertsPanel({ runId }: { runId: string }) {
             </table>
           </Panel>
           <p className="text-ui text-ink-2">
-            {rows.length} of {d.alerts.length} shown, oldest first. The most recent {d.kept} alerts are kept.
+            {t("alerts.shown", { n: rows.length, total: d.alerts.length, kept: d.kept })}
           </p>
         </>
       )}
       <HowToRead>
-        The trainer raises an alert when a health rule fires: a NaN or diverging loss, overfitting, exploding gradients,
-        an update ratio out of range, a starved data loader or a hot or full GPU. The summary groups repeats into one
-        phrase per kind, as the run&apos;s verdict does. Critical alerts are the ones that usually need action.
+        {t("alerts.how")}
       </HowToRead>
     </div>
   );

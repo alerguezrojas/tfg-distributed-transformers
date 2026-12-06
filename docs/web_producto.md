@@ -119,6 +119,9 @@ formulario ya relleno).
 - Clúster y Kaggle: la web muestra el comando `srun`/`sbatch` y sigue los logs sincronizados; no
   lanza fuera de la máquina en la que corre.
 
+> **Web v2 (fase 5).** La página Launch de la web v2 sigue este diseño (lanza con `src/jobs/` como
+> proceso aparte) y su seguridad está en [`web_v2.md`](web_v2.md), sección «Rutas que escriben».
+
 ## 5. Fases
 
 | Fase | Contenido | Hecho cuando |

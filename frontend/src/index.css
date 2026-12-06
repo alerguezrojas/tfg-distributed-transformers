@@ -1,75 +1,124 @@
 @import "tailwindcss";
-@import "@fontsource/ibm-plex-sans/latin-400.css";
-@import "@fontsource/ibm-plex-sans/latin-500.css";
-@import "@fontsource/ibm-plex-sans/latin-600.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource-variable/geist/wght.css";
 
-/* Visual system ("laboratory instrument"; docs/web_v2.md, section "Sistema visual").
+/* Visual system, direction "H" (approved 04/12/2026; docs/web_v2.md, section "Sistema visual").
  * Light by default; dark follows the system unless <html data-theme="light"> forces light, and
  * <html data-theme="dark"> forces dark (index.html, ThemeProvider). The chart palettes in
  * src/lib/charts.ts mirror the values of these tokens (a test keeps them equal). */
 :root {
-  --page: #f6f7f8;
+  --page: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #f0f2f4;
-  --ink: #15181c;
-  --ink-2: #59616b;
-  --ink-3: #666e77;
-  --rule: #e2e5e8;
-  --rule-strong: #c9ced4;
-  --accent: #0b6e7a;
+  --surface-2: #f2f2f5;
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  /* Same value as ink-2: the system has two text levels; ink-3 survives for dots and icons. */
+  --ink-3: #6e6e73;
+  --rule: #e3e3e8;
+  --rule-soft: #ededf0;
+  --rule-strong: #c9c9d2;
+  --accent: #4c3fb0;
+  --accent-strong: #352b85;
+  --accent-soft: #ecebf8;
   --on-accent: #ffffff;
-  /* State: always a dot or an icon plus a label, never a series colour; the text stays in ink. */
-  --good: #0aac23;
-  --warning: #fbb315;
-  --serious: #f18a59;
-  --critical: #dc3c3d;
+  /* State: a dot or an icon plus a label; the soft tints only back a short status pill. */
+  --good: #1f7a4d;
+  --good-soft: #eef7f1;
+  --warning: #8a5300;
+  --warning-soft: #fff4db;
+  --serious: #c2410c;
+  --critical: #b23a0a;
+  --critical-soft: #fdf0e8;
+  /* Curves: validation metric = accent, validation loss = pink, training = grey. */
+  --val-loss: #d2557f;
+  --train: #8e90a0;
+  /* The dark block ("Inside the model") is dark in both themes. */
+  --slab: #17151f;
+  --slab-ink: #edebf5;
+  --slab-ink-2: #b4b0c8;
   /* Categorical series, in this fixed order; the colour follows the entity. */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #6a4ce2;
-  --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  --series-1: #4c3fb0;
+  --series-2: #c2410c;
+  --series-3: #1f7a4d;
+  --series-4: #d2557f;
+  --series-5: #0e7490;
+  --series-6: #a16207;
+  --tooltip-shadow: 0 1px 3px rgb(29 29 31 / 0.14);
+  --pill-shadow: 0 1px 3px rgb(29 29 31 / 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --page: #0e1013;
-    --surface: #16191d;
-    --surface-2: #1c2025;
-    --ink: #e6e8eb;
-    --ink-2: #9aa3ad;
-    --ink-3: #838b95;
-    --rule: #262b31;
-    --rule-strong: #3a4048;
-    --accent: #3db3bf;
-    --on-accent: #0e1013;
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #9887ef;
-    --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    --page: #0f0e14;
+    --surface: #18161f;
+    --surface-2: #211f2b;
+    --ink: #edebf5;
+    --ink-2: #a9a5bd;
+    --ink-3: #a9a5bd;
+    --rule: #2a2735;
+    --rule-soft: #221f2c;
+    --rule-strong: #3d394d;
+    --accent: #a99df2;
+    --accent-strong: #c6bef8;
+    --accent-soft: #2a2550;
+    --on-accent: #17151f;
+    --good: #5fcb93;
+    --good-soft: #15271e;
+    --warning: #f0b94d;
+    --warning-soft: #2e2410;
+    --serious: #f0885a;
+    --critical: #f4906a;
+    --critical-soft: #341f17;
+    --val-loss: #ea7fa3;
+    --train: #8f91a6;
+    --slab: #1d1a2c;
+    --slab-ink: #edebf5;
+    --slab-ink-2: #b4b0c8;
+    --series-1: #a99df2;
+    --series-2: #f0885a;
+    --series-3: #5fcb93;
+    --series-4: #ea7fa3;
+    --series-5: #56c2d6;
+    --series-6: #e0b35a;
+    --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+    --pill-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --page: #0e1013;
-  --surface: #16191d;
-  --surface-2: #1c2025;
-  --ink: #e6e8eb;
-  --ink-2: #9aa3ad;
-  --ink-3: #838b95;
-  --rule: #262b31;
-  --rule-strong: #3a4048;
-  --accent: #3db3bf;
-  --on-accent: #0e1013;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #9887ef;
-  --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  --page: #0f0e14;
+  --surface: #18161f;
+  --surface-2: #211f2b;
+  --ink: #edebf5;
+  --ink-2: #a9a5bd;
+  --ink-3: #a9a5bd;
+  --rule: #2a2735;
+  --rule-soft: #221f2c;
+  --rule-strong: #3d394d;
+  --accent: #a99df2;
+  --accent-strong: #c6bef8;
+  --accent-soft: #2a2550;
+  --on-accent: #17151f;
+  --good: #5fcb93;
+  --good-soft: #15271e;
+  --warning: #f0b94d;
+  --warning-soft: #2e2410;
+  --serious: #f0885a;
+  --critical: #f4906a;
+  --critical-soft: #341f17;
+  --val-loss: #ea7fa3;
+  --train: #8f91a6;
+  --slab: #1d1a2c;
+  --slab-ink: #edebf5;
+  --slab-ink-2: #b4b0c8;
+  --series-1: #a99df2;
+  --series-2: #f0885a;
+  --series-3: #5fcb93;
+  --series-4: #ea7fa3;
+  --series-5: #56c2d6;
+  --series-6: #e0b35a;
+  --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  --pill-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
 
@@ -81,26 +130,38 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-rule: var(--rule);
+  --color-rule-soft: var(--rule-soft);
   --color-rule-strong: var(--rule-strong);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
   --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-serious: var(--serious);
   --color-critical: var(--critical);
+  --color-critical-soft: var(--critical-soft);
+  --color-val-loss: var(--val-loss);
+  --color-train: var(--train);
+  --color-slab: var(--slab);
+  --color-slab-ink: var(--slab-ink);
+  --color-slab-ink-2: var(--slab-ink-2);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
 
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Geist, self-hosted (@fontsource-variable/geist). Monospace only for commands and code. */
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Type scale: 12 / 13 (base of the UI) / 14 / 16 / 20 / 24. */
+  /* Type scale: 12 / 14 (base of the dense UI) / 15 / 16 / 20 / 24. */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
-  --text-ui: 13px;
+  --text-ui: 14px;
   --text-ui--line-height: 20px;
-  --text-sm: 14px;
-  --text-sm--line-height: 20px;
+  --text-sm: 15px;
+  --text-sm--line-height: 22px;
   --text-base: 16px;
   --text-base--line-height: 24px;
   --text-xl: 20px;
@@ -108,9 +169,11 @@
   --text-2xl: 24px;
   --text-2xl--line-height: 32px;
 
-  /* Shape: 4 px in controls, 6 px in panels; no shadows except tooltips. */
-  --radius-control: 4px;
-  --radius-panel: 6px;
+  /* Shape: 24 px big surfaces, 32 px the dark block, 16 px images, pills for controls. */
+  --radius-surface: 24px;
+  --radius-slab: 32px;
+  --radius-image: 16px;
+  --radius-control: 999px;
 }
 
 html {
@@ -121,13 +184,24 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tabular figures in tables and axes; the big values keep proportional ones. */
-table,
+/* In the base layer, so the colour utilities on a link (text-ink...) still win. */
+@layer base {
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--accent-strong);
+    text-decoration: underline;
+  }
+}
+
 .tnum {
   font-variant-numeric: tabular-nums;
 }
@@ -137,12 +211,38 @@ table,
   outline-offset: 2px;
 }
 
-/* Small upper-case labels: 12 px, tracked. */
-@utility label {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* The command palette fades and rises in; with reduced motion it just appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .palette-fade {
+    animation: palette-fade 120ms ease-out;
+  }
+  .palette-pop {
+    animation: palette-pop 140ms ease-out;
+  }
+}
+
+@keyframes palette-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes palette-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
 }
 
 code,

@@ -4,6 +4,184 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-06
+
+### Añadido
+
+- **Página Dataset de la web v2** (fase 6b, solo lectura; [`docs/web_v2.md`](docs/web_v2.md)): índice
+  `/datasets` con un panel por dataset registrado (también los que no tienen runs o datos en la
+  máquina) y página `/datasets/:name` con titular, ficha (tarea, métrica, pérdida, hospitales,
+  entrada, licencia, fuente, si está en esta máquina), distribución de clases por partición con su
+  procedencia siempre dicha (contada en los ficheros locales, del monitor de un run o cifras de
+  referencia aproximadas) y lectura del desequilibrio, un ejemplo por clase (JPEG pequeño servido
+  por `GET /api/datasets/{name}/classes/{k}/image`, con validación estricta del nombre y del
+  índice) y los mejores runs con enlaces a Compare y a Runs filtrado (`/runs?dataset=`). Entra en
+  la barra superior y en la paleta Ctrl+K (páginas y cada dataset). API: `GET /api/datasets`,
+  `GET /api/datasets/{name}`; el registro lo lee un proceso hijo (`profile_worker catalog`) para
+  que la API siga sin importar torch. La importación de runs queda fuera (escribe en `logs/`).
+- `src/data/cards.py` (licencia, fuente y tamaños de referencia de cada dataset, sin torch),
+  `src/web/dataset_local.py` (recuentos y ejemplos desde los ficheros de la máquina),
+  `class_gallery_index` (parte pura de la galería de Streamlit, que la sigue usando igual),
+  `data_paths.dataset_location` y la entrada `data_roots.medmnist` también para `medmnist_*`.
+- **Página Launch de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), «Rutas que escriben»): formulario
+  por pasos (qué entrenar, dónde con tarjetas de GPU, cómo, qué registrar), columna «Antes de
+  lanzar» con estimación del predictor, checks del preflight y comando copiable, vista del job en
+  directo (`/launch/jobs/<id>`, cola de la salida, enlace al run, parar con confirmación) y lista
+  de jobs recientes. API nueva: `GET /api/launch/options`, `POST /api/launch/check`,
+  `POST /api/launch`, `GET /api/jobs[/{id}]` y `POST /api/jobs/{id}/stop`; primeras rutas que
+  escriben, con una guardia común (cabecera propia, `Content-Type` JSON, `Origin`,
+  `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` impide
+  lanzar y parar; un token de escritura (cookie que pone el enlace que imprime `paravit web`;
+  `--no-token` lo quita) protege frente a otros usuarios de la máquina; límite real del cuerpo (413). Tests de cada rechazo (`test_api_launch.py`) y del frontend.
+
+- **Web v2: bloque superior de Runs y paleta de órdenes (Ctrl+K)** ([`docs/web_v2.md`](docs/web_v2.md)).
+  Antes de la tabla, "En curso" (runs `running` con su época de las planificadas, el tiempo
+  transcurrido y una estimación lineal del total, con enlace al run en directo; la lista se refresca
+  cada 5 s mientras haya alguno y el bloque desaparece si no hay) y "Mejor por dataset" (mayor
+  `best_val` de la métrica del dataset, con modelo, fecha y enlaces al run y a Compare). Nuevo
+  `GET /api/runs/best` (`src/api/best.py`, puro, sobre las filas de la tabla: la misma cifra que la
+  columna "Best val"; compiten los runs terminados de la métrica más usada del dataset). La tabla
+  muestra el modelo y el dataset con nombre legible (`lib/names.ts`, el id en el `title`) y el filtro
+  busca por id y por nombre. La paleta (`Ctrl+K`, `Cmd+K` en Mac y botón en la barra superior) busca
+  runs (modelo, dataset, fecha, id), páginas, pestañas del run actual y acciones (comparar el run,
+  cambiar de idioma o de tema), con coincidencia difusa propia (`lib/palette.ts`), teclado completo,
+  foco atrapado y `role="dialog"`; respeta `prefers-reduced-motion`. Textos en inglés y español.
+
+- **Idiomas de la web v2, parte 2 (servidor)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): la API
+  responde en el idioma de la cabecera `X-Paravit-Lang` (`en` por omisión, `es`). Nuevo
+  `src/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y
+  middleware en `src/api/app.py`. Se traducen veredictos, resúmenes de run, notas, alertas, estados,
+  motivos de "no disponible", Compare (`CompareColumn.label`), Predictor (filas de fórmulas, notas,
+  errores de parámetros), mapas de capas, lectura de Errors y 404. Las cachés de texto incluyen el
+  idioma. `VerdictOut.loss_rise_from` da la época desde la que sube la pérdida de validación y
+  `lossShadeFrom` deja de leerla de la frase. Corregido el texto del mapa por épocas (decía rojo y
+  azul; la paleta es violeta y naranja). Prueba de barrido en español (`test_api_lang.py`).
+
+- **Investigación de visualización del modelo por dentro**
+  ([`docs/research/visualizacion_modelo.md`](docs/research/visualizacion_modelo.md)): referencias
+  (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con
+  scroll, librerías de animación y gráficos con peso medido y prueba de la CSP actual, y cinco
+  ideas ordenadas para *Inside the model* con los datos reales que usan.
+- **Idiomas de la web v2, parte 1 (frontend)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): selector
+  "English" / "Español" en la barra superior, junto al del tema; el idioma se guarda en
+  `localStorage` (`paravit-lang`), `?lang=es` lo fuerza y `<html lang>` lo sigue. Todos los textos
+  del cliente (Runs, Run con sus cinco pestañas, Compare y Predictor: títulos, ejes, leyendas,
+  tablas, `aria-label` y mensajes de error) salen de `frontend/src/i18n/` (`en.ts` fuente, `es.ts`
+  con el mismo tipo, 1066 claves). `lib/format.ts` da el formato de números (punto decimal y
+  espacio fino en los miles en español). El cliente manda `X-Paravit-Lang` en cada petición y
+  cambiar de idioma invalida las consultas. Tests de claves, parámetros, formato, selector y de
+  cada página en español sin textos sin traducir. Las frases que construye el servidor siguen en
+  inglés hasta la parte 2.
+- **Pestaña Errors de la página Run de la web v2** (fase 3b de [`docs/web_v2.md`](docs/web_v2.md)),
+  "Where and how does it go wrong?": ocho vistas en un segmentado (Confusion, Per class, ROC and PR,
+  Calibration, Operating point, Subgroups, Misclassified, Samples; las que no tienen datos van al
+  final, atenuadas, con la frase que dice qué las produce), selector de época y de fuente
+  validación/test, todo en la URL. Cada vista dice con qué época, fuente, datos y umbral se calculó,
+  se adapta a la tarea (ordinal, multiclase, binaria, multilabel) y trae tabla y CSV por gráfica. API
+  nueva `src/api/errors.py` bajo `/api/runs/{id}/errors` (miniaturas de cualquier muestra del
+  monitor sin tomar rutas de la URL). Cifras comprobadas contra los datos crudos y los CSV de
+  Streamlit en PANDA, MedMNIST (con test) y BigEarthNet. Los runs sin monitor que guardaron los CSV
+  de `--layers confusion` (muchos de la entrega) muestran Confusion y Per class desde esos CSV, con
+  la matriz en porcentaje de la clase real y una línea que dice de dónde sale y con qué regla de
+  decisión; el F1 coincide exactamente con el CSV en PathMNIST, ChestMNIST y BigEarthNet.
+- **Página Predictor de la web v2** (fase 6a del plan de [`docs/web_v2.md`](docs/web_v2.md)):
+  `/predictor` responde al instante para una configuración (modelo, GPU, estrategia, nº de GPUs,
+  precisión, lote, resolución, dataset y épocas): tiempo por época y total, memoria por GPU y si
+  cabe, energía, desglose de las fórmulas y el error que ha tenido el predictor en esa GPU. Un solo
+  control segmentado con las vistas Formulas, Quality (calibración *in-sample* frente a validación
+  *out-of-sample*), Scaling and cost, Benchmark y Against real runs; todo el estado vive en la URL.
+  Un run gana el enlace "Predict this configuration" (abre el Predictor con su configuración) y el
+  Predictor enlaza a los runs reales con esa configuración. API nueva: `GET /api/predictor/{options,
+  estimate,quality,scaling,benchmarks,runs}` y `GET /api/runs/{id}/prediction`
+  (`src/api/predictor.py`, `predictor_routes.py`). La API sigue sin torch: los modelos fuera de la
+  tabla se perfilan en un proceso hijo y se guardan en caché. La lógica común con Streamlit sale a
+  `src/web/predictor_tables.py` y `src/web/run_prediction.py` sin cambiar lo que muestra Streamlit.
+- **Página Compare de la web v2** (fase 4 del plan de [`docs/web_v2.md`](docs/web_v2.md)): un dataset
+  cada vez y hasta 12 runs; veredicto de una frase, tabla de valores finales con el mejor de cada
+  columna y "Hide identical columns" activado, métricas en la mejor época con diferencia frente a un
+  run de referencia, curvas superpuestas (banda de una desviación para las semillas agregadas),
+  speedup y eficiencia (con la predicción del benchmark y el escalado), energía y F1 por clase. La
+  selección entera viaja en la URL (`/compare?runs=a,b&dataset=…&ref=…&agg=0&base=…`); Runs gana
+  casillas y un botón "Compare", y "Compare" entra en la barra superior. Cada gráfica trae su tabla
+  y un botón para bajar sus datos en CSV. API nueva: `GET /api/compare` y `GET /api/compare/speedup`
+  (`src/api/compare.py`; los ids se validan contra el registro). La lógica se comparte con
+  Streamlit: sale de la pestaña a módulos puros `src/web/compare_summary.py`,
+  `compare_speedup.py` y `compare_perclass.py` (y los helpers del *bootstrap* a
+  `compare_headline.py`), sin cambiar lo que muestra Streamlit.
+- **Web v2: pestañas Training y Log de la página Run y refresco en directo** (fase 3a,
+  [`docs/web_v2.md`](docs/web_v2.md)). *Training* (`/runs/:id/training`, "How did training go?"):
+  un segmentado con *Curves* (pérdidas, todas las métricas de validación con la mejor época
+  marcada, línea del test y LR si la tabla de épocas lo tiene), *Pace* (segundos y muestras por
+  segundo por época y por lote, espera del DataLoader con su diagnóstico) y *System* (GPU,
+  memoria, potencia y temperatura, y la máquina, de los eventos `system`); las vistas sin datos
+  van al final atenuadas con la opción que las produce, y cada gráfica trae su tabla y un botón
+  CSV que se genera en el navegador. *Log* (`/runs/:id/log`): todos los ajustes con filtro, el
+  comando y el log con filtro de texto, líneas con anomalías y descarga. Con el run en marcha todas
+  las pestañas se refrescan cada 5 s (`refetchInterval`, que se apaga al terminar) y la subbarra
+  muestra "Live" con la época y el lote. API: `GET /api/runs/{id}/training`,
+  `GET /api/runs/{id}/log?lines=` (cola de 5000 líneas como máximo, respeta
+  `PARAVIT_WEB_MAX_BYTES`) y `RunDetail.live`; las respuestas de `/api/` llevan `Cache-Control:
+  no-store`. Corrige que el resumen de un run se cacheaba solo por mtime (ahora también por
+  tamaño). `src/web/log_anomalies.py` comparte con Streamlit qué líneas son anomalías. Tests de
+  pytest (incluido uno que hace crecer los eventos entre dos llamadas) y de Vitest.
+
+- **API de la web v2 para la página Run rediseñada** ([`docs/web_v2.md`](docs/web_v2.md)):
+  `RunDetail.val_metrics` (todas las métricas `val_*` por época, la principal primero),
+  `GET /api/runs/{id}/classes` (matriz de confusión, recall por clase, exactitud y `within_one`
+  de la validación completa), `GET /api/runs/{id}/cases` (casos del panel de Grad-CAM con su
+  predicción) y `GET /api/runs/{id}/cases/{k}/image` (imagen original o miniatura, con el mapa
+  de Grad-CAM superpuesto con una LUT magma en NumPy). Resolver de imágenes de PANDA en
+  `src/web/case_images.py` (orden de validación igual al de `PandaDataset`: por `image_id`).
+
+- **Web v2: Overview completa del diseño H** (`frontend/`): banda de cifras con la mejora desde la
+  época 1 (métrica principal; *within one grade* y *exact grade* si las clases son ordinales,
+  *Accuracy* si no; AUC si no es la principal), sección *Case by case* (visor de los casos del panel
+  de Grad-CAM con capa Tissue / Where it looks, probabilidades por clase y cuadrícula de miniaturas;
+  abre el fallo más dudoso), *Grade by grade* / *Class by class* (ejemplo, recall y soporte por clase,
+  matriz de confusión con texto calculado), pestaña de AUC en *How it learned* y nombres legibles
+  ("ViT-B/16 on PANDA", `lib/names.ts`). *Run details* pasa a un resumen legible con los ajustes
+  completos en un desplegable. API: `RunDetail.devices` (GPU del manifiesto, `env.devices`) y `val_metrics` desde los eventos `epoch_end` en los runs sin CSV (`--trace deep`); la banda se completa hasta 4 cifras con Precision, Recall, etc. Las
+  secciones sin datos (sin monitor, multietiqueta) no se muestran. Tests de Vitest de la lógica pura
+  y de las secciones, y de pytest para `devices`.
+
+### Cambiado
+
+- `own_origin` (guardia de las rutas que escriben) toma el esquema de la propia conexión en vez
+  de un `http://` fijo: mismo resultado en 127.0.0.1 y sin el aviso S5332 de SonarCloud.
+- La paleta Ctrl+K de la web v2 incluye la página Launch.
+- Barra superior de la web v2 más compacta: el idioma se muestra como EN/ES y el tema con iconos
+  (nombre completo en `aria-label`), para que quepa en una línea a 1360 px; los runs antiguos sin
+  modelo registrado dicen "Model not recorded" en vez del nombre del dataset.
+- **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
+  auto-alojada en lugar de IBM Plex, tokens claros y oscuros nuevos, superficies redondeadas,
+  controles en píldora y barra superior en lugar de la lateral. La página Run se divide en
+  *Overview* (`/runs/:id`: cabecera, banda de cifras, curvas con punto de la mejor época y
+  sombreado de la pérdida, bloque oscuro con la pila isométrica y el mapa de calor del RMS de
+  activación por bloque, detalles) e *Inside the model* (`/runs/:id/inside`). La página Runs usa el
+  mismo sistema. Tests de Vitest para el recorrido por bloque, el sombreado y las rutas.
+
+### Seguridad
+
+- **Web v2: refuerzos de la auditoría de la API** (incidencia #336, [`docs/web_v2.md`](docs/web_v2.md)):
+  cabeceras `Content-Security-Policy` (con el hash del script de tema calculado de
+  `frontend/dist/index.html` al arrancar), `X-Content-Type-Options`, `Referrer-Policy` y
+  `X-Frame-Options` en todas las respuestas; comprobado en Chrome sin violaciones en Runs y en
+  Run. Se quitan `/docs` y `/redoc` (Swagger desde un CDN sin SRI); `/openapi.json` se mantiene.
+- Tope de tamaño al leer `events_*.jsonl` y `train_*.log` (`src/web/size_limit.py`, 1 GB, cambiable
+  con `PARAVIT_WEB_MAX_BYTES`): el run se marca como demasiado grande para la web, también en
+  Streamlit, en vez de leerse entero.
+
+### Corregido
+
+- `paravit estimate`: el titular da el tiempo por época y el total con entrenamiento más
+  validación (desglosados), igual que la energía y la página Launch; antes el tiempo era solo de
+  entrenamiento (#362). La tabla de la fórmula maestra pasa a llamarse "Train time / epoch".
+- Un spec de arquitectura mal formado en los eventos ya no da un 500 en
+  `/api/runs/{id}/architecture`: se degrada a `svg=null` con una nota.
+- Dos runs con el mismo sello `DDMMYYYY_HHMMSS` en carpetas distintas ya no se pisan:
+  `discover_runs` empareja los artefactos dentro de la carpeta de cada `train_*.log` y les da un
+  `run_id` con sufijo de carpeta (`DDMMYYYY_HHMMSS-a1b2`); la tabla de runs lo avisa.
+
 ## [1.7.0] - 2026-12-03
 
 ### Añadido
@@ -1138,7 +1316,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.4.0...v1.5.0

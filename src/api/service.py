@@ -11,6 +11,7 @@ import math
 import re
 import time
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -19,65 +20,119 @@ from typing import Any
 import numpy as np
 
 from src.api import schemas
+from src.run_manifest import read_manifest
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
+from src.web.compare_tables import METRIC_LABELS
 from src.web.eval_parser import parse_eval_csv
 from src.web.events_reader import RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1
+from src.web.run_meta import F1, long_name_text, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
+from src.i18n import get_lang, tr
 
-_RUN_ID = re.compile(r"\d{8}_\d{6}")
+_RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
 _BUCKET_S = 30               # resolution of the "no writes for a while" check
 _MAX_CACHED = 512
 _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are thinned
 
 # Labels of the run states (the Streamlit web keeps its own, with colours, in ui/theme.py).
-STATE_LABELS = {
-    "running": "Running", "completed": "Finished", "early_stopped": "Early stopped",
-    "failed": "Failed", "interrupted": "Interrupted", "stalled": "Stalled",
-    "waiting": "Waiting", "unknown": "Unknown",
+_STATE_LABELS = {
+    "running": ("Running", "En curso"), "completed": ("Finished", "Terminado"),
+    "early_stopped": ("Early stopped", "Parada temprana"), "failed": ("Failed", "Fallido"),
+    "interrupted": ("Interrupted", "Interrumpido"), "stalled": ("Stalled", "Sin actividad"),
+    "waiting": ("Waiting", "En espera"), "unknown": ("Unknown", "Desconocido"),
 }
+
+
+def state_label(state: str) -> str:
+    """The run state as the table says it, in the language of the request."""
+    return tr(*_STATE_LABELS.get(state, _STATE_LABELS["unknown"]))
+
+
+def duplicate_note() -> str:
+    return tr("Another run in a different folder has the same timestamp; this one's id carries "
+              "a tag from its folder.",
+              "Otro run de una carpeta distinta tiene el mismo sello de tiempo; el id de este "
+              "lleva una etiqueta de su carpeta.")
 
 
 @dataclass(frozen=True)
 class LayerMetric:
     key: str
-    label: str
+    en_label: str
     source: str          # event type the values come from
     log: bool
     unit_range: bool
-    how_to_read: str
+    en_how: str
+    es_label: str = ""
+    es_how: str = ""
+
+    @property
+    def label(self) -> str:
+        return tr(self.en_label, self.es_label or self.en_label)
+
+    @property
+    def how_to_read(self) -> str:
+        return tr(self.en_how, self.es_how or self.en_how)
 
 
 LAYER_METRICS: tuple[LayerMetric, ...] = (
     LayerMetric("grad_norm", "Weight-gradient norm", "layers", True, False,
                 "How hard each layer is being pushed. Very small values in the first layers "
-                "mean the gradient vanishes on its way back; a bright band means it dominates."),
+                "mean the gradient vanishes on its way back; a bright band means it dominates.",
+                "Norma del gradiente",
+                "Con qué fuerza se empuja cada capa. Valores muy pequeños en las primeras capas "
+                "indican que el gradiente se desvanece al propagarse hacia atrás; una banda "
+                "clara indica que domina."),
     LayerMetric("weight_norm", "Weight norm", "layers", True, False,
                 "Size of each layer's weights. It should drift slowly; a layer that grows or "
-                "shrinks quickly is being rewritten by training."),
+                "shrinks quickly is being rewritten by training.",
+                "Norma de los pesos",
+                "Tamaño de los pesos de cada capa. Debería variar despacio; una capa que crece o "
+                "se encoge deprisa está siendo reescrita por el entrenamiento."),
     LayerMetric("update_ratio", "Update ratio", "layers", True, False,
                 "Size of one step relative to the weights. Around 1e-3 is healthy: much lower "
-                "and the layer barely learns, much higher and it is unstable."),
+                "and the layer barely learns, much higher and it is unstable.",
+                "Ratio de actualización",
+                "Tamaño de un paso respecto a los pesos. Alrededor de 1e-3 es sano: mucho menos "
+                "y la capa apenas aprende, mucho más y es inestable."),
     LayerMetric("act_rms", "Activation RMS", "activations", True, False,
                 "Typical size of each layer's output. It should stay in one range with depth; "
-                "an explosion or a collapse to zero points to a scaling problem."),
+                "an explosion or a collapse to zero points to a scaling problem.",
+                "RMS de las activaciones",
+                "Tamaño típico de la salida de cada capa. Debería mantenerse en un mismo rango a "
+                "lo largo de la profundidad; una explosión o un colapso a cero apunta a un "
+                "problema de escala."),
     LayerMetric("grad_rms", "Activation-gradient RMS", "activations", True, False,
                 "Size of the gradient reaching each layer's output. A drop of several decades "
-                "from the last blocks to the first means vanishing gradients."),
+                "from the last blocks to the first means vanishing gradients.",
+                "RMS del gradiente",
+                "Tamaño del gradiente que llega a la salida de cada capa. Una caída de varias "
+                "décadas desde los últimos bloques hasta los primeros indica gradientes que se "
+                "desvanecen."),
     LayerMetric("rel_update", "Residual update", "activations", True, False,
                 "How much each block changes its input (||out - in|| / ||in||). Near zero means "
-                "the block is almost an identity."),
+                "the block is almost an identity.",
+                "Actualización residual",
+                "Cuánto cambia cada bloque su entrada (||sal - ent|| / ||ent||). Cerca de cero, "
+                "el bloque es casi una identidad."),
     LayerMetric("eff_rank_frac", "Effective rank fraction", "activations", False, True,
                 "How many directions the block's tokens use, from 0 to 1. Values near 0 mean "
-                "the tokens collapse onto almost one direction."),
+                "the tokens collapse onto almost one direction.",
+                "Rango efectivo",
+                "Cuántas direcciones usan los tokens del bloque, de 0 a 1. Valores cercanos a 0 "
+                "indican que los tokens colapsan casi en una sola dirección."),
     LayerMetric("entropy", "Attention entropy", "activations", False, True,
                 "How spread each block's attention is, averaged over heads (0 to 1). Near 0 the "
-                "heads look at one token; near 1 the attention is still uniform."),
+                "heads look at one token; near 1 the attention is still uniform.",
+                "Entropía de la atención",
+                "Cuán repartida está la atención de cada bloque, promediada sobre las cabezas "
+                "(de 0 a 1). Cerca de 0, las cabezas miran a un solo token; cerca de 1, la "
+                "atención sigue siendo uniforme."),
 )
 
 
@@ -85,18 +140,36 @@ def _long_name(name: str, run: RunInfo) -> str:
     """Axis title of the metric the summary used: the run's own metric, or the F1 it fell back to
     when its epoch table lacks that metric's column (older runs)."""
     main = run.main_metric
-    return main.long_name if name == main.name else F1.long_name
+    return long_name_text(main if name == main.name else F1)
 
 
 def valid_run_id(run_id: str) -> bool:
     return _RUN_ID.fullmatch(run_id) is not None
 
 
-def _mtime(path: Path | None) -> float:
+def _version(path: Path | None) -> tuple[float, int]:
+    """(mtime, size) of a file, to tell whether it changed since a result was cached."""
     try:
-        return path.stat().st_mtime if path is not None else 0.0
+        st = path.stat() if path is not None else None
     except OSError:
-        return 0.0
+        st = None
+    return (st.st_mtime, st.st_size) if st is not None else (0.0, 0)
+
+
+def _count(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def live_progress(state: RunState | None, running: bool) -> schemas.LiveProgress | None:
+    """Epoch and batch in progress, for a run that is still training."""
+    if not running or state is None:
+        return None
+    last: dict[str, Any] = state.batches[-1] if state.batches else {}
+    same_epoch = last.get("epoch") == state.current_epoch
+    return schemas.LiveProgress(
+        epoch=state.current_epoch, epochs=state.planned_epochs,
+        batch=_count(last.get("batch")) if same_epoch else None,
+        n_batches=_count(last.get("n_batches")) if same_epoch else None)
 
 
 def _started_at(run: RunInfo) -> str:
@@ -105,6 +178,51 @@ def _started_at(run: RunInfo) -> str:
         return datetime.strptime(key, "%Y%m%d_%H%M%S").isoformat()
     except ValueError:
         return key
+
+
+def _devices(run: RunInfo, run_start: Mapping | None) -> list[str]:
+    """GPU names of the run (``env.devices``): the manifest's, else the ``run_start`` event's;
+    empty when neither recorded them."""
+    manifest = read_manifest(getattr(run, "manifest_path", None)) or {}
+    for source in (manifest, run_start or {}):
+        env = source.get("env")
+        names = env.get("devices") if isinstance(env, Mapping) else None
+        if isinstance(names, list) and names:
+            return [str(n) for n in names]
+    return []
+
+
+# Names of the ``val`` dict of an ``epoch_end`` event that the epoch CSV spells differently, and
+# the ones that are not a validation metric of their own.
+_EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
+_EVENT_SKIP = {"loss", "optimal_threshold", "f1_at_optimal_threshold"}
+
+
+def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[schemas.MetricSeries]:
+    """``val_metrics`` of a run that only has events: same keys (``val_<name>``), labels and order
+    (the main metric first, as :func:`resolve_metric` would pick it) as the CSV version."""
+    if state is None:
+        return []
+    by_epoch: dict[int, dict] = {}
+    for ev in state.epoch_ends:
+        val = ev.get("val")
+        epoch = _num(ev.get("epoch"))
+        if isinstance(val, Mapping) and epoch is not None:
+            by_epoch[int(epoch)] = val
+    keys: list[str] = []
+    for val in by_epoch.values():
+        for name in val:
+            key = "val_" + _EVENT_ALIAS.get(name, name)
+            if name not in _EVENT_SKIP and key not in keys:
+                keys.append(key)
+    main = run.main_metric.column if run.main_metric.column in keys else F1.column
+    keys.sort(key=lambda k: k != main)
+    raw = {"val_" + _EVENT_ALIAS.get(n, n): n for val in by_epoch.values() for n in val}
+    return [schemas.MetricSeries(
+        key=k, label=METRIC_LABELS.get(k, k[4:].replace("_", " ").capitalize()),
+        higher_is_better=True,
+        values=[_num(by_epoch[e].get(raw[k])) if e in by_epoch else None for e in epochs])
+        for k in keys]
 
 
 def _num(value: Any) -> float | None:
@@ -141,7 +259,7 @@ class RunStore:
     def runs(self) -> list[RunInfo]:
         now = time.monotonic()
         if now - self._loaded_at > self._ttl:
-            self._runs = {r.timestamp: r for r in discover_runs(self.root)}
+            self._runs = {r.run_id: r for r in discover_runs(self.root)}
             self._loaded_at = now
         return list(self._runs.values())
 
@@ -163,24 +281,26 @@ class RunStore:
             st = path.stat()
         except OSError:
             return None
-        key = (str(path), st.st_mtime_ns, st.st_size)
+        key = (str(path), st.st_mtime_ns, st.st_size, get_lang())   # the too-large note has text
         if key not in self._states:
             self._states.put(key, fold_events(path))
         return self._states[key]
 
-    def _frame(self, run: RunInfo):
+    def frame(self, run: RunInfo):
+        """The run's epoch table (the CSV, else the parsed log), read again on every call."""
         return load_epoch_frame(str(run.log_path),
                                 str(run.epoch_csv_path) if run.epoch_csv_path else None)
 
     def summary(self, run: RunInfo) -> RunSummary:
         now = time.time()
         paths = [run.events_path, run.log_path, run.epoch_csv_path, *run.test_csv_paths]
-        times = tuple(_mtime(p) for p in paths)
-        recent = now - max(times) < _RECENT_S
-        key = (run.timestamp, *times, int(now // _BUCKET_S) if recent else 0)
+        # mtime and size: two appends inside one timestamp tick still change the key.
+        versions = tuple(_version(p) for p in paths)
+        recent = now - max(v[0] for v in versions) < _RECENT_S
+        key = (run.run_id, get_lang(), *versions, int(now // _BUCKET_S) if recent else 0)
         if key not in self._summaries:
             test = held_out_metric(run, parse_eval_csv)
-            self._summaries.put(key, summarize(run, self._frame(run), self.state(run), test, now))
+            self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
         return self._summaries[key]
 
     # ── responses ──────────────────────────────────────────────────────────────
@@ -191,11 +311,13 @@ class RunStore:
         note, level = (v.problems[0], v.levels[0] if v.levels else "info") if v.problems else ("", "")
         if not note and s.state == "failed":
             note, level = v.headline, "serious"
+        if run.dup_tag and not note:
+            note, level = duplicate_note(), "info"
         return schemas.RunRow(
-            id=run.timestamp, title=f"{run.short_name()} ({run.started})",
+            id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
-            state_label=STATE_LABELS.get(s.state, STATE_LABELS["unknown"]),
+            state_label=state_label(s.state),
             tone=v.tone, verdict=v.headline, note=note, note_level=level,
             metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
@@ -205,17 +327,24 @@ class RunStore:
     def rows(self) -> list[schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
 
+    def epochs(self, run: RunInfo) -> list[int]:
+        """Epoch numbers of the run's curves (the ones ``detail`` returns)."""
+        s = self.summary(run)
+        snap = snapshot(run, self.frame(run), self.state(run), s.state, time.time())
+        return [e.epoch for e in snap.epochs]
+
     def detail(self, run: RunInfo) -> schemas.RunDetail:
         s = self.summary(run)
         state = self.state(run)
-        snap = snapshot(run, self._frame(run), state, s.state, time.time())
+        snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
         return schemas.RunDetail(
             run=self.row(run, s),
             verdict=schemas.VerdictOut(
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
                 problem_levels=list(v.levels),
-                best_epoch=v.best_epoch, best_metric=_num(v.best_metric)),
+                best_epoch=v.best_epoch, best_metric=_num(v.best_metric),
+                loss_rise_from=v.loss_rise_from),
             metric_name=s.metric_name, metric_long_name=_long_name(s.metric_name, run),
             command=command_of(run),
             settings=[schemas.Setting(name=n, value=val)
@@ -224,13 +353,38 @@ class RunStore:
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
-            has_layers=bool(state and (state.layers or state.activations)))
+            val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
+            devices=_devices(run, state.run_start if state else None),
+            has_layers=bool(state and (state.layers or state.activations)),
+            live=live_progress(state, s.state == "running"))
+
+    def _val_metrics(self, run: RunInfo, epochs: list[int],
+                     state: RunState | None = None) -> list[schemas.MetricSeries]:
+        """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
+        one value per epoch of ``curves`` (looked up by epoch number). Without a CSV (runs traced
+        with ``--trace deep``) the same series come from the ``epoch_end`` events."""
+        if run.epoch_csv_path is None:
+            return _event_metrics(run, epochs, state)
+        frame = self.frame(run)
+        if "epoch" not in frame.columns:
+            return []
+        keys = [c for c in frame.columns if c.startswith("val_") and c != "val_loss"]
+        main = resolve_metric(run.main_metric, frame).column
+        keys.sort(key=lambda c: c != main)                       # stable: the main one first
+        rows = frame.set_index("epoch")
+        out = []
+        for key in keys:
+            by_epoch = {int(e): _num(v) for e, v in rows[key].items() if _num(e) is not None}
+            out.append(schemas.MetricSeries(
+                key=key, label=METRIC_LABELS.get(key, key[4:].replace("_", " ").capitalize()),
+                higher_is_better=True, values=[by_epoch.get(e) for e in epochs]))
+        return out
 
     def layers(self, run: RunInfo) -> schemas.RunLayers:
         state = self.state(run)
         metrics = [] if state is None else [
             hm for m in LAYER_METRICS if (hm := _heatmap(m, state)) is not None]
-        return schemas.RunLayers(run_id=run.timestamp, metrics=metrics)
+        return schemas.RunLayers(run_id=run.run_id, metrics=metrics)
 
 
 def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:

@@ -1,29 +1,64 @@
 """Aplicación FastAPI de la web v2 (docs/web_v2.md).
 
-Solo lectura de ``logs/``. Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
+Solo lectura de ``logs/`` salvo las rutas de Launch (``launch_routes.py``, con su guardia de
+seguridad y el modo ``--read-only``). Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
 cualquier otro ``Host`` (también frente a DNS rebinding). Sirve la API en ``/api`` y, si existe,
 el frontend construido (``frontend/dist``) como SPA en ``/``.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import inside, schemas
+from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
+                     predictor, predictor_routes, schemas, training)
+from src.api.best import best_by_dataset
+from src.api import write_security
 from src.api.service import RunStore
+from src import i18n
+from src.i18n import tr
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8600
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "frontend" / "dist"
 _ALLOWED_HOSTS = [HOST, "localhost"]
+LANG_HEADER = "X-Paravit-Lang"
+
+
+class _InlineScripts(HTMLParser):
+    """Text of every ``<script>`` without ``src`` (the inline theme script of index.html): what
+    the CSP hashes. An HTML parser, not a regex, so any valid end tag (``</script >``) counts."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.scripts: list[str] = []
+        self._current: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and not any(name == "src" for name, _ in attrs):
+            self._current = []
+
+    def handle_data(self, data: str) -> None:
+        if self._current is not None:
+            self._current.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._current is not None:
+            self.scripts.append("".join(self._current))
+            self._current = None
+
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
@@ -35,7 +70,7 @@ def get_store(request: Request) -> RunStore:
 def _run_or_404(store: RunStore, run_id: str):
     run = store.get(run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
     return run
 
 
@@ -45,10 +80,39 @@ def list_runs(store: RunStore = Depends(get_store)) -> list[schemas.RunRow]:
     return store.rows()
 
 
+@router.get("/runs/best", response_model=list[schemas.BestRun], summary="Best run of each dataset")
+def best_runs(store: RunStore = Depends(get_store)) -> list[schemas.BestRun]:
+    """For each dataset, the finished run with the highest validation value of its main metric
+    (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``."""
+    return best_by_dataset(store.rows())
+
+
 @router.get("/runs/{run_id}", response_model=schemas.RunDetail, summary="Run summary")
 def get_run(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunDetail:
     """Configuration, final metrics, verdict and per-epoch curves of one run."""
     return store.detail(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/training", response_model=schemas.TrainingView,
+            summary="Training tab: learning rate, pace and system load")
+def get_training(run_id: str, store: RunStore = Depends(get_store)) -> schemas.TrainingView:
+    """What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch
+    table has it), seconds and samples per second per epoch and per batch, and the GPU and host
+    samples of the ``system`` events. Each part says whether it is available and, if not, the
+    option that produces it."""
+    run = _run_or_404(store, run_id)
+    live = store.summary(run).state == "running"
+    return training.training_view(run, store.state(run), store.frame(run), store.epochs(run), live)
+
+
+@router.get("/runs/{run_id}/log", response_model=schemas.RunLog, summary="Training log (tail)")
+def get_log(run_id: str, lines: int = Query(default=training.DEFAULT_LOG_LINES, ge=1,
+                                            le=training.MAX_LOG_LINES),
+            store: RunStore = Depends(get_store)) -> schemas.RunLog:
+    """The last ``lines`` lines of the run's training log with the total line count (so the page
+    can say it is showing the tail) and the lines that report an anomaly. A log over
+    ``PARAVIT_WEB_MAX_BYTES`` is not read."""
+    return training.log_view(_run_or_404(store, run_id), lines)
 
 
 @router.get("/runs/{run_id}/layers", response_model=schemas.RunLayers, summary="Layer heatmaps")
@@ -63,7 +127,7 @@ def get_layer_study(run_id: str, store: RunStore = Depends(get_store)) -> schema
     """Every per-layer statistic as a layer x epoch matrix with its change against the first
     epoch, the layer-wise LR decay check (ViT only) and a few plain readings."""
     run = _run_or_404(store, run_id)
-    return inside.layer_study(run.timestamp, store.state(run))
+    return inside.layer_study(run.run_id, store.state(run))
 
 
 def _unprocessable(exc: inside.BadParameter) -> HTTPException:
@@ -106,7 +170,7 @@ def get_histograms(run_id: str, kind: str | None = None, group: str | None = Non
     """The histograms of one layer ``group`` at every epoch, for ``kind`` weights or gradients."""
     run = _run_or_404(store, run_id)
     try:
-        return inside.histograms_view(run.timestamp, store.state(run), kind, group)
+        return inside.histograms_view(run.run_id, store.state(run), kind, group)
     except inside.BadParameter as exc:
         raise _unprocessable(exc) from exc
 
@@ -116,7 +180,160 @@ def get_alerts(run_id: str, store: RunStore = Depends(get_store)) -> schemas.Run
     """Chronological alerts of the run and the verdict's grouped summary of them."""
     run = _run_or_404(store, run_id)
     summary = list(store.summary(run).verdict.problems)
-    return inside.alerts_view(run.timestamp, store.state(run), summary)
+    return inside.alerts_view(run.run_id, store.state(run), summary)
+
+
+@router.get("/runs/{run_id}/classes", response_model=schemas.ClassReport,
+            summary="Confusion matrix and per-class recall")
+def get_classes(run_id: str, epoch: int | None = Query(default=None, ge=0),
+                store: RunStore = Depends(get_store)) -> schemas.ClassReport:
+    """Confusion matrix, recall per class and exact / within-one scores of the full validation
+    set at ``epoch`` (default: the best epoch if it has data, else the last one)."""
+    run = _run_or_404(store, run_id)
+    try:
+        return cases.class_report(run, store.summary(run).verdict.best_epoch, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/cases", response_model=schemas.CaseSet,
+            summary="Samples of the Grad-CAM panel")
+def get_cases(run_id: str, epoch: int | None = Query(default=None, ge=0),
+              store: RunStore = Depends(get_store)) -> schemas.CaseSet:
+    """The samples the monitor follows with Grad-CAM, with their prediction at ``epoch``
+    (default: the best epoch if it has data, else the last one)."""
+    run = _run_or_404(store, run_id)
+    try:
+        return cases.case_set(run, store.state(run), store.summary(run).verdict.best_epoch, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/cases/{k}/image", summary="Image of one case",
+            response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
+def get_case_image(run_id: str, k: int, layer: str = "tissue",
+                   epoch: int | None = Query(default=None, ge=0),
+                   store: RunStore = Depends(get_store)) -> Response:
+    """JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset
+    is on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM
+    map of ``epoch`` (default: the best one) on it."""
+    run = _run_or_404(store, run_id)
+    try:
+        data = cases.case_image(run, store.state(run), store.summary(run).verdict.best_epoch,
+                                k, layer, epoch)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except cases.NotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(content=data, media_type="image/jpeg")
+
+
+def _selection(store: RunStore, runs: str) -> list:
+    """The runs of ``?runs=`` (see :func:`compare.resolve_runs`) or the HTTP error they deserve."""
+    try:
+        return compare.resolve_runs(store, runs)
+    except compare.UnknownRun as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except compare.BadSelection as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/compare", response_model=schemas.CompareView, summary="Compare runs of one dataset")
+def get_compare(runs: str, aggregate: bool | None = None,
+                store: RunStore = Depends(get_store)) -> schemas.CompareView:
+    """Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1
+    per class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``
+    averages the runs that differ only in the seed (default: when there are some)."""
+    return compare.compare_view(store, _selection(store, runs), aggregate)
+
+
+@router.get("/compare/speedup", response_model=schemas.SpeedupView,
+            summary="Speedup of the compared runs against a baseline")
+def get_compare_speedup(runs: str, baseline: str | None = None,
+                        store: RunStore = Depends(get_store)) -> schemas.SpeedupView:
+    """Epoch time of the baseline over each run's, with notes, the benchmark's prediction and the
+    scaling against perfect data parallelism. ``baseline`` is a run id (default: a single-GPU
+    fp32 run)."""
+    selected = _selection(store, runs)
+    try:
+        return compare.speedup_view(store, selected, baseline)
+    except compare.BadSelection as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def inline_script_hashes(dist: Path) -> list[str]:
+    """CSP sources (``'sha256-...'``) of the inline scripts of ``dist/index.html``. Computed from
+    the built page when the app starts, so changing the theme script needs no edit here."""
+    try:
+        html = (dist / "index.html").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    parser = _InlineScripts()
+    parser.feed(html)
+    parser.close()
+    return ["'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'"
+            for code in parser.scripts if code.strip()]
+
+
+def content_security_policy(script_hashes: list[str]) -> str:
+    """The CSP of every response: the page and the API are the same origin and nothing is loaded
+    from elsewhere (fonts are self-hosted; ECharts and React set inline styles, hence
+    ``style-src 'unsafe-inline'``). It is the safety net of the one ``dangerouslySetInnerHTML``
+    (the architecture figure)."""
+    return "; ".join([
+        "default-src 'self'",
+        " ".join(["script-src 'self'", *script_hashes]),
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "connect-src 'self'",
+    ])
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Adds the security headers to every response (docs/web_v2.md, section Seguridad)."""
+
+    def __init__(self, app, csp: str) -> None:
+        super().__init__(app)
+        self._headers = {
+            "Content-Security-Policy": csp,
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+        }
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        for name, value in self._headers.items():
+            response.headers[name] = value
+        # A run in progress changes under the page: never let a browser or proxy keep an answer
+        # (a route whose answer changes rarely, like the example pictures of a dataset, says so itself).
+        if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+
+class LanguageMiddleware:
+    """Pone el idioma de la cabecera ``X-Paravit-Lang`` (``en`` o ``es``; otro valor, inglés) en
+    el ``ContextVar`` de ``src/i18n.py`` mientras dura la petición y lo restaura al acabar.
+    ASGI puro, para que el valor llegue tal cual a los endpoints (síncronos, en un hilo)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        raw = dict(scope.get("headers") or []).get(LANG_HEADER.lower().encode(), b"")
+        token = i18n.set_lang(raw.decode("latin-1"))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            i18n.reset_lang(token)
 
 
 class SPAStaticFiles(StaticFiles):
@@ -134,25 +351,48 @@ class SPAStaticFiles(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
-def create_app(root: Path | None = None, dist: Path | None = None) -> FastAPI:
-    """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``."""
-    app = FastAPI(title="ParaViT-Lab API", version="0.1.0",
-                  description="Read-only API over the logs/ of a ParaViT-Lab project.")
+def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
+               token: str | None = None) -> FastAPI:
+    """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``.
+    ``read_only`` turns off the routes that launch and stop jobs; ``token`` is the write token (None: not
+    required): the routes that write need the cookie that ``?token=`` sets."""
+    # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
+    # /openapi.json stays (``pnpm gen:api`` reads it).
+    app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
+                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch routes "
+                              "write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
-    app.include_router(router)
-
+    base = Path(root) if root else ROOT
+    app.state.launch = launch_routes.LaunchState(
+        read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
+    # Innermost first: the body limit and the token cookie sit inside the host check and headers.
+    app.add_middleware(write_security.BodyLimitMiddleware)
+    app.add_middleware(write_security.TokenCookieMiddleware, token=token)
+    app.add_middleware(SecurityHeadersMiddleware,
+                       csp=content_security_policy(inline_script_hashes(dist)))
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
+    app.add_middleware(LanguageMiddleware)
+    app.state.predictor = predictor.Predictor.for_store(app.state.store)
+    app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
+    app.include_router(router)
+    app.include_router(errors.router)
+    app.include_router(predictor_routes.router)
+    app.include_router(launch_routes.router)
+    app.include_router(dataset_routes.router)
+
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
     return app
 
 
-def serve(port: int = DEFAULT_PORT, root: Path | None = None) -> None:
+def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False,
+          token: str | None = None) -> None:
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root), host=HOST, port=port, log_level="info")
+    uvicorn.run(create_app(root, read_only=read_only, token=token), host=HOST, port=port,
+                log_level="info")
 
 
 def dist_ready(dist: Path | None = None) -> bool:

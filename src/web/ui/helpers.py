@@ -9,11 +9,14 @@ import streamlit as st
 
 from src.web.batch_parser import parse_batch_csv
 from src.web.dataset_stats import (
-    CLASS_NAMES, class_distribution_from_parquet, find_example_patches, load_rgb_image,
-    val_support_from_parquet, _canon_label,
+    class_distribution_from_parquet, class_gallery_index, find_example_patches,
+    load_rgb_image, val_support_from_parquet,
 )
 from src.web.benchmark_parser import parse_benchmark_csv
+from src.run_manifest import read_config_line
+from src.web.log_anomalies import detect_anomalies
 from src.web.log_parser import load_epoch_frame
+from src.web.size_limit import too_large_note
 from src.web.perclass_parser import parse_perclass_csv
 from src.web.data_paths import BigEarthNetPaths, bigearthnet_paths
 from src.web.dataset_view import inspect_dir_of
@@ -73,20 +76,7 @@ def _run_config(log_path_str: str) -> dict:
     """Extracts the 'Configuración: k=v | k=v | ...' line from the log → dict.
     Returns {} if the run predates this version (it does not record it).
     Note: the log key stays 'Configuración:' to match existing/backfilled logs."""
-    try:
-        for line in Path(log_path_str).read_text(errors="replace").splitlines():
-            i = line.find("Configuración:")
-            if i < 0:
-                continue
-            out = {}
-            for part in line[i + len("Configuración:"):].split("|"):
-                if "=" in part:
-                    k, v = part.split("=", 1)
-                    out[k.strip()] = v.strip()
-            return out
-    except Exception:
-        pass
-    return {}
+    return read_config_line(log_path_str)      # head of the log only: never the whole file
 
 
 # ── Cached dataset loaders ──────────────────────────────────────────────────────
@@ -134,50 +124,19 @@ def _load_example_images(parquet_str: str, root_str: str, class_name: str, n: in
 
 @st.cache_data(ttl=900)
 def _class_gallery(parquet_str: str, root_str: str):
-    """One example RGB patch per class + statistics, in a SINGLE pass over the
-    parquet (find_example_patches re-reads it per class — too slow for 19).
+    """One example RGB patch per class + statistics (the single pass over the parquet is
+    ``class_gallery_index``; this adds the images).
 
     Returns ``(avg_labels_per_patch, items)`` where each item is
     ``(class_name, count, pct_of_train_patches, image, all_labels_of_the_patch)``.
     The task is multi-label, so each example patch carries several classes.
     """
-    try:
-        df = pd.read_parquet(parquet_str, columns=["patch_id", "labels", "split"])
-    except Exception:
-        return 0.0, []
-    df = df[df["split"] == "train"]
-    n_train = max(len(df), 1)
-    first_pid: dict[str, str] = {}
-    first_labels: dict[str, list[str]] = {}
-    counts: dict[str, int] = {c: 0 for c in CLASS_NAMES}
-    total_label_occurrences = 0
-    for pid, arr in zip(df["patch_id"], df["labels"]):
-        if arr is None:
-            continue
-        # Canonicalise so abbreviated CLASS_NAMES match the metadata's full CORINE
-        # names — otherwise that class never gets an example and the gallery is 18/19.
-        labs = [_canon_label(x) for x in arr]
-        total_label_occurrences += len(labs)
-        for c in labs:
-            if c in counts:
-                counts[c] += 1
-        # Assign this patch as the example for at most ONE class that still needs
-        # one — so each class shows a DISTINCT image (patches are multi-label, so
-        # reusing a patch would make different classes look like duplicates).
-        for c in labs:
-            if c in counts and c not in first_pid:
-                first_pid[c] = pid
-                first_labels[c] = labs
-                break
-    avg_labels = total_label_occurrences / n_train
+    avg_labels, index = class_gallery_index(parquet_str)
     out = []
-    for c in CLASS_NAMES:
-        pid = first_pid.get(c)
-        if not pid:
-            continue
+    for c, count, pct, pid, labs in index:
         img = load_rgb_image(Path(root_str), pid)
         if img is not None:
-            out.append((c, counts[c], counts[c] / n_train * 100, img, first_labels[c]))
+            out.append((c, count, pct, img, labs))
     return avg_labels, out
 
 
@@ -273,21 +232,23 @@ def _get_configs() -> list[str]:
     return sorted(p.name for p in cfg_dir.glob("*.yaml"))
 
 
+def log_lines(log_path: Path) -> list[str]:
+    """The lines of a log, or none when it is over the size limit (src/web/size_limit.py)."""
+    if too_large_note(log_path):
+        return []
+    return log_path.read_text(errors="replace").splitlines()
+
+
 def _detect_anomalies(log_path: Path) -> list[str]:
-    keywords = ["EXPLODE", "VANISH", "DEAD", "OOM", "explosivo", "evanescente", "muertas"]
-    hits: list[str] = []
     try:
-        for line in log_path.read_text(errors="replace").splitlines():
-            if any(kw in line for kw in keywords):
-                hits.append(line.strip())
+        return detect_anomalies(log_lines(log_path))
     except Exception:
-        pass
-    return hits
+        return []
 
 
 def _read_log_tail(log_path: Path, n: int = 40) -> str:
     try:
-        lines = log_path.read_text(errors="replace").splitlines()
+        lines = log_lines(log_path)
         return "\n".join(lines[-n:])
     except Exception:
         return ""
@@ -297,7 +258,7 @@ def _parse_log_progress(log_path: Path) -> dict:
     import re
     result = {"epoch": 0, "epochs": 0, "last_val_f1": None, "last_val_loss": None}
     try:
-        lines = log_path.read_text(errors="replace").splitlines()
+        lines = log_lines(log_path)
         for line in reversed(lines):
             if "Epoch" in line and "/" in line:
                 mm = re.search(r"Epoch\s+(\d+)/(\d+)", line)

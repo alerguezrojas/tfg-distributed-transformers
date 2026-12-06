@@ -36,7 +36,7 @@ def draw_views(rc: RunCtx, tab: str, views: list[View]) -> None:
     ready = {v.label: v.ready(rc) for v in shown}
     label = st.segmented_control(
         f"{tab} view", [v.label for v in shown], default=shown[0].label,
-        key=f"run_{tab}_{rc.run.timestamp}", label_visibility="collapsed",
+        key=f"run_{tab}_{rc.run.run_id}", label_visibility="collapsed",
         format_func=lambda name: name if ready[name] else name + NO_DATA) or shown[0].label
     view = next(v for v in shown if v.label == label)
     if not ready[label]:

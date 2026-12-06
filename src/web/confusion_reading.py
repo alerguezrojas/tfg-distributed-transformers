@@ -14,6 +14,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from src.i18n import tr
+
 #: Tasks where each sample has one true class, so the stored matrix is a confusion matrix.
 SINGLE_LABEL_TASKS = ("multiclass", "binary")
 _ROW_SUM_TOLERANCE = 0.02       # rows of a row-normalised confusion matrix add up to 1
@@ -99,7 +101,8 @@ def within_one_grade(matrix: np.ndarray, counts: np.ndarray | None) -> float | N
 
 
 def _describe(m: Mistake) -> str:
-    return f"{m.true} predicted as {m.pred} ({_percent(m.share)} of {m.true})"
+    return tr("{t} predicted as {p} ({s} of {t})", "{t} predicha como {p} ({s} de {t})",
+              t=m.true, p=m.pred, s=_percent(m.share))
 
 
 def read_matrix(labels: list[str], matrix: np.ndarray, support: np.ndarray | None,
@@ -108,16 +111,22 @@ def read_matrix(labels: list[str], matrix: np.ndarray, support: np.ndarray | Non
     counts = cell_counts(matrix, support)
     top = top_mistake(labels, matrix, counts)
     if top is None:
-        return Reading("No class is mistaken for another at this epoch.")
+        return Reading(tr("No class is mistaken for another at this epoch.",
+                          "Ninguna clase se confunde con otra en esta época."))
     if not ordinal:
-        return Reading(f"The most frequent mistake is {_describe(top)}.", top=top)
+        return Reading(tr("The most frequent mistake is {d}.", "El error más frecuente es {d}.",
+                          d=_describe(top)), top=top)
     near = within_one_grade(matrix, counts)
-    detail = None if near is None else f"{_percent(near)} of the errors are within one grade."
+    detail = None if near is None else tr("{p} of the errors are within one grade.",
+                                          "El {p} de los errores está a un grado de diferencia.",
+                                          p=_percent(near))
     adjacent = abs(labels.index(top.true) - labels.index(top.pred)) == 1
     if near is not None and near >= 0.5 and adjacent:
-        return Reading(f"Most errors are between adjacent grades: {_describe(top)}.",
-                       detail, top)
-    return Reading(f"The most frequent mistake is {_describe(top)}.", detail, top)
+        return Reading(tr("Most errors are between adjacent grades: {d}.",
+                          "La mayoría de los errores son entre grados contiguos: {d}.",
+                          d=_describe(top)), detail, top)
+    return Reading(tr("The most frequent mistake is {d}.", "El error más frecuente es {d}.",
+                      d=_describe(top)), detail, top)
 
 
 def cell_text(share: float, n: int | None, diagonal: bool) -> str:

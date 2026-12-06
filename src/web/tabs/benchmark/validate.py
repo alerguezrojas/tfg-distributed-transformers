@@ -10,6 +10,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.web.benchmark_comparison import build_comparison
+from src.web.run_prediction import (
+    PRIOR_DATASET, benchmark_gpu, is_linear_probe, real_energy_per_epoch, run_batch, run_sizes,
+    select_benchmark)
 from src.run_manifest import read_manifest
 from src.web.benchmark_parser import (parse_ddp_scenarios, parse_benchmark_csv)
 from src.web.run_estimate import (DEFAULT_IMG_SIZE, RunEstimate, describe_throughput, estimate_run,
@@ -22,7 +25,7 @@ from src.web.ui.helpers import (_get_benchmark_csvs, _get_runs, _load_df, _run_c
 
 _VAL_F1 = "Val F1"
 # The empirical F1 prior (performance_model.expected_best_f1) is anchored to BigEarthNet runs.
-_PRIOR_DATASET = "bigearthnet"
+_PRIOR_DATASET = PRIOR_DATASET
 _NO_PRIOR = "no quality prior outside BigEarthNet"
 
 
@@ -37,16 +40,13 @@ def _short(lbl: str) -> str:
 
 
 def _is_linear_probe(r) -> bool:
-    """A frozen-backbone run (``freeze_backbone=true`` in its config line): its cost is not
-    the full fine-tuning the analytic predictor models, so it is left out of the comparison."""
-    return str(_run_config(str(r.log_path)).get("freeze_backbone", "")).lower() == "true"
+    """A frozen-backbone run (see ``run_prediction.is_linear_probe``)."""
+    return is_linear_probe(_run_config(str(r.log_path)))
 
 
 def _run_batch(r) -> int | None:
-    """Per-GPU batch the run used (from its config line) — to match the benchmark
-    row of the SAME batch (the benchmark is single-GPU, at that per-GPU batch)."""
-    m = re.search(r"\d+", str(_run_config(str(r.log_path)).get("batch", "")))
-    return int(m.group()) if m else None
+    """Per-GPU batch the run used (see ``run_prediction.run_batch``)."""
+    return run_batch(_run_config(str(r.log_path)))
 
 
 def _run_ngpus(r) -> int:
@@ -82,12 +82,9 @@ def _real_min_per_epoch(r) -> float | None:
 
 
 def _run_gpu(r, meta) -> tuple[str, str] | None:
-    """``(GPU name, where it comes from)``: the manifest's own device is read by the estimate;
-    here only the fallback — the hardware name of the benchmark report of the same model.
-    The environment is not used to guess a GPU."""
-    if meta and meta.get("hardware_name"):
-        return str(meta["hardware_name"]), "benchmark report of the same model"
-    return None
+    """Fallback GPU of the run: the hardware name of the benchmark report of the same model
+    (the manifest's own device is read by the estimate)."""
+    return benchmark_gpu(meta)
 
 
 def _perf_strategy(mode: str) -> str:
@@ -97,34 +94,11 @@ def _perf_strategy(mode: str) -> str:
 
 
 def _run_sizes(r, meta) -> tuple[int | None, int | None]:
-    """(n_train, n_val) for the run: from its config line, else the benchmark meta.
-    Returns (None, None) when the size is genuinely unknown (a run with no config line
-    matched to a benchmark with no #sizes) — we do NOT invent a default, because guessing
-    the wrong size makes the estimate wildly off (a full-dataset run guessed as a 5 000
-    subset, or vice-versa). n_val falls back to ~0.51× n_train (the BigEarthNet ratio)."""
-    cfg = _run_config(str(r.log_path))
-
-    def _i(v):
-        m = re.search(r"\d+", str(v)) if v is not None else None
-        return int(m.group()) if m else None
-
-    n_train = _i(cfg.get("train")) or (_i(meta.get("n_train")) if meta else None)
-    n_val = _i(cfg.get("val")) or (_i(meta.get("n_val")) if meta else None)
-    if n_train is None:
-        return None, None
-    return n_train, (n_val or round(n_train * 0.51))
+    """(n_train, n_val) of the run (see ``run_prediction.run_sizes``)."""
+    return run_sizes(_run_config(str(r.log_path)), meta)
 
 
-def _real_energy_per_epoch(df) -> float | None:
-    """Mean measured energy per epoch (Wh): train (J→Wh) + eval (already Wh)."""
-    total, have = 0.0, False
-    if "energy_train_j" in df.columns and df["energy_train_j"].notna().any():
-        total += float(df["energy_train_j"].mean()) / 3600.0
-        have = True
-    if "energy_eval_wh" in df.columns and df["energy_eval_wh"].notna().any():
-        total += float(df["energy_eval_wh"].mean())
-        have = True
-    return total if have else None
+_real_energy_per_epoch = real_energy_per_epoch
 
 
 def _cmp_metric(cmp, metric: str) -> tuple[float | None, float | None]:
@@ -137,24 +111,7 @@ def _cmp_metric(cmp, metric: str) -> tuple[float | None, float | None]:
     return None, None
 
 
-def _select_benchmark(parsed, env, model, bs):
-    """Pick the best benchmark report for a run from `parsed` (list of
-    (env, model, meta, df)). Same model is required; among those, prefer one that
-    contains the run's batch size, then the same environment, then one that records its
-    dataset size (#sizes). Returns (meta, df) or (None, None)."""
-    cands = [(e, mo, m, df) for (e, mo, m, df) in parsed if mo == model
-             and df is not None and "batch_size" in getattr(df, "columns", [])]
-    if not cands:
-        return None, None
-
-    def _score(item):
-        e, _mo, m, df = item
-        has_bs = bool(bs) and "batch_size" in getattr(df, "columns", []) and \
-            (df["batch_size"] == bs).any()
-        return (has_bs, e == env, m.get("n_train") is not None)
-
-    _e, _mo, m, df = max(cands, key=_score)
-    return m, df
+_select_benchmark = select_benchmark
 
 
 def _run_record(r, m, fdf) -> tuple[dict, object]:

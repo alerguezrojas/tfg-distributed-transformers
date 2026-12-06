@@ -1,0 +1,67 @@
+"""Mejor run por dataset (src/api/best.py y GET /api/runs/best): puro, sobre filas de la tabla."""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from src.api import schemas  # noqa: E402
+from src.api.app import create_app  # noqa: E402
+from src.api.best import best_by_dataset  # noqa: E402
+from tests.unit.test_api import STAMP, _make_run  # noqa: E402
+
+
+def _row(id_, dataset, best, *, metric="QWK", state="completed", started="2026-11-29T10:00:00", test=None):
+    return schemas.RunRow(
+        id=id_, title=f"vit ({id_})", started_at=started, dataset=dataset, env="local", mode="single",
+        model="vit_tiny_patch16_224", precision="amp", state=state, state_label=state, tone="ok",
+        verdict="", metric_name=metric, best_val=best, test=test)
+
+
+def test_the_best_run_of_each_dataset_by_its_own_metric():
+    rows = [_row("a", "panda", 0.80), _row("b", "panda", 0.83, test=0.79), _row("c", "medmnist_breast", 0.91, metric="AUC")]
+    best = best_by_dataset(rows)
+    assert [(b.dataset, b.run_id, b.metric_name, b.best_val) for b in best] == [
+        ("medmnist_breast", "c", "AUC", 0.91), ("panda", "b", "QWK", 0.83)]
+    assert best[1].test == pytest.approx(0.79) and best[1].n_runs == 2
+
+
+def test_running_failed_and_unscored_runs_do_not_compete():
+    rows = [_row("a", "panda", 0.70), _row("b", "panda", 0.95, state="running"), _row("c", "panda", None, state="failed")]
+    assert [b.run_id for b in best_by_dataset(rows)] == ["a"]
+    assert best_by_dataset([_row("c", "panda", None)]) == []
+
+
+def test_only_runs_of_the_datasets_usual_metric_compete_and_ties_go_to_the_newest():
+    rows = [_row("a", "panda", 0.8, started="2026-11-01T10:00:00"), _row("b", "panda", 0.8, started="2026-11-02T10:00:00"),
+            _row("odd", "panda", 0.99, metric="F1")]
+    top = best_by_dataset(rows)[0]
+    assert (top.run_id, top.metric_name, top.n_runs) == ("b", "QWK", 2)
+
+
+def test_the_endpoint_gives_the_figure_of_the_table(tmp_path):
+    _make_run(tmp_path)
+    client = TestClient(create_app(tmp_path, dist=tmp_path / "no-dist"), base_url="http://127.0.0.1")
+    table = client.get("/api/runs").json()[0]
+    best = client.get("/api/runs/best").json()
+    assert len(best) == 1
+    assert best[0]["run_id"] == STAMP == table["id"]
+    assert best[0]["best_val"] == table["best_val"] and best[0]["metric_name"] == table["metric_name"]
+
+
+def test_a_tie_between_metrics_goes_to_the_one_of_the_newest_run():
+    rows = [_row("a", "d", 0.9, metric="AUC", started="2026-10-01T10:00:00"), _row("b", "d", 0.5, metric="F1", started="2026-11-01T10:00:00")]
+    assert (best_by_dataset(rows)[0].metric_name, best_by_dataset(rows)[0].run_id) == ("F1", "b")
+
+
+def test_top_runs_rank_with_the_rule_of_best_by_dataset():
+    from src.api.best import top_runs
+    rows = [_row("a", "panda", 0.80), _row("b", "panda", 0.83), _row("c", "panda", 0.81),
+            _row("odd", "panda", 0.99, metric="F1"), _row("run", "panda", 0.97, state="running"),
+            _row("m", "medmnist_breast", 0.9, metric="AUC")]
+    metric, n, top = top_runs(rows, "panda", 2)
+    assert (metric, n, [r.id for r in top]) == ("QWK", 3, ["b", "c"])
+    assert top[0].id == best_by_dataset(rows)[1].run_id            # the first one is the one of /api/runs/best
+    assert top_runs(rows, "sicapv2", 5) is None
+    assert top_runs([_row("c", "panda", None)], "panda", 5) is None

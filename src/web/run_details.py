@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from src.run_manifest import read_config_line, read_manifest
+from src.i18n import fmt_int, tr
 
 Row = tuple[str, str]
 
@@ -29,17 +30,19 @@ def flatten_config(cfg: Mapping, prefix: str = "") -> list[Row]:
 
 def _identity(run) -> list[Row]:
     meta = run.meta
-    rows: list[Row] = [("Dataset", run.dataset), ("Model", run.model or "-"),
-                       ("Strategy", run.mode), ("Environment", run.env)]
+    rows: list[Row] = [("Dataset", run.dataset), (tr("Model", "Modelo"), run.model or "-"),
+                       (tr("Strategy", "Estrategia"), run.mode),
+                       (tr("Environment", "Entorno"), run.env)]
     if meta is None:
         return rows
-    task = (meta.task or "-") + (" (ordered classes)" if meta.ordinal else "")
-    rows.append(("Task", task))
-    rows.append(("Loss", meta.loss_label))
+    task = (meta.task or "-") + (tr(" (ordered classes)", " (clases ordenadas)") if meta.ordinal else "")
+    rows.append((tr("Task", "Tarea"), task))
+    rows.append((tr("Loss", "Pérdida"), meta.loss_label))
     if meta.seed is not None:
-        rows.append(("Seed", str(meta.seed)))
+        rows.append((tr("Seed", "Semilla"), str(meta.seed)))
     if meta.n_train and meta.n_val:
-        rows.append(("Train and val samples", f"{meta.n_train:,} and {meta.n_val:,}"))
+        rows.append((tr("Train and val samples", "Muestras de entrenamiento y validación"),
+                     tr("{a} and {b}", "{a} y {b}", a=fmt_int(meta.n_train), b=fmt_int(meta.n_val))))
     return rows
 
 

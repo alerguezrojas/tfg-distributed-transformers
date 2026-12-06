@@ -20,6 +20,8 @@ from typing import Any, Iterable
 
 import numpy as np
 
+from src.i18n import tr
+
 #: Statistics of the ``activations`` events (per block or stage).
 ACTIVATION_METRICS = ("act_rms", "grad_rms", "rel_update", "eff_rank_frac")
 #: Statistics of the ``layers`` events (per parameter group).
@@ -318,14 +320,21 @@ def readings(events: Iterable[dict[str, Any]]) -> list[Reading]:
             j = int(np.nanargmin(end))
             level = "warning" if end[j] < RANK_COLLAPSE_FRAC else "info"
             out.append(Reading("min_rank", level,
-                               "Lowest effective rank in the last epoch (median of its captures): "
-                               f"{fmt_fixed(end[j])} of the maximum in {_clean(rank.names[j])}.",
+                               tr("Lowest effective rank in the last epoch (median of its "
+                                  "captures): {v} of the maximum in {name}.",
+                                  "Rango efectivo más bajo en la última época (mediana de sus "
+                                  "capturas): {v} del máximo en {name}.",
+                                  v=fmt_fixed(end[j]), name=_clean(rank.names[j])),
                                float(end[j])))
             moved = change(rank)
             if np.isfinite(moved).any():
                 out.append(Reading("rank_change", "info",
-                                   f"Effective rank moved {fmt_fixed(np.nanmean(moved), signed=True)} on average "
-                                   "per block since the first epoch.", float(np.nanmean(moved))))
+                                   tr("Effective rank moved {v} on average per block since the "
+                                      "first epoch.",
+                                      "El rango efectivo ha variado {v} de media por bloque desde "
+                                      "la primera época.",
+                                      v=fmt_fixed(np.nanmean(moved), signed=True)),
+                                   float(np.nanmean(moved))))
     ent = entropy_series(events)
     if not ent.empty:
         end = depth_profile(ent, [int(ent.epoch.max())])
@@ -333,8 +342,11 @@ def readings(events: Iterable[dict[str, Any]]) -> list[Reading]:
             j = int(np.nanargmin(end))
             level = "warning" if end[j] < ENTROPY_LOW else "info"
             out.append(Reading("min_entropy", level,
-                               "Lowest mean attention entropy in the last epoch (median of its "
-                               f"captures): {fmt_fixed(end[j])} in {_clean(ent.names[j])}.",
+                               tr("Lowest mean attention entropy in the last epoch (median of "
+                                  "its captures): {v} in {name}.",
+                                  "Entropía media de la atención más baja en la última época "
+                                  "(mediana de sus capturas): {v} en {name}.",
+                                  v=fmt_fixed(end[j]), name=_clean(ent.names[j])),
                                float(end[j])))
     return out
 

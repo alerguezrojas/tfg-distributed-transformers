@@ -89,7 +89,13 @@ def _read_json(path: Path) -> dict | None:
 def job_dir(job_id: str, jobs_dir: Path | None = None) -> Path:
     if not _ID_RE.fullmatch(job_id):                  # an id, never a path
         raise ValueError(f"'{job_id}' is not a job id")
-    return Path(jobs_dir or JOBS_DIR) / job_id
+    # Second barrier: the resolved folder must stay inside the jobs folder (also rules out a
+    # job folder that is a symlink pointing elsewhere).
+    base = os.path.realpath(jobs_dir or JOBS_DIR)
+    path = os.path.realpath(os.path.join(base, job_id))
+    if not path.startswith(base + os.sep):
+        raise ValueError(f"'{job_id}' is not inside the jobs folder")
+    return Path(path)
 
 
 def load(job_id: str, jobs_dir: Path | None = None) -> JobRecord | None:

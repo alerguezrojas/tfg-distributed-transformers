@@ -6,8 +6,78 @@
 
 ## Estado actual
 
-> Actualizado el 03/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 06/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**Siguiente.**
+- **Dentro del modelo, rediseño:** dos maquetas con datos reales del ViT-B del 29/11 en el lienzo de
+  diseño privado (I1 "Recorrido", con la figura fija que cambia al hacer scroll, e I2 "Banco de
+  trabajo", con medida, época y bloque enlazados). **Pendiente de que el autor elija**; la
+  recomendación es I1 como entrada de la pestaña e I2 como modo de análisis. Base técnica en
+  [`research/visualizacion_modelo.md`](research/visualizacion_modelo.md) (CSP actual: ECharts, D3 y
+  Motion sí; Rive, Spline y PixiJS no).
+- Lo que queda de paridad en *Inside* (Grad-CAM por muestra, embeddings, dinámica) y la
+  importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
+  seguridad).
+
+**Cerrado el 05-06/12/2026 (versión 1.8.0, publicada en `main` el 06/12/2026; cierra #336).**
+- **Web v2 casi en paridad con Streamlit:** pestañas Training y Log con refresco en directo
+  (PR #351), Errors con ocho vistas (PR #353), Compare (PR #352), Predictor (PR #354), bloque
+  superior de Runs con "En curso" y "Mejor por dataset", nombres legibles y paleta Ctrl+K (PR #360).
+- **Launch** (PR #361): formulario por pasos con estimación del predictor, comprobaciones y comando
+  exacto; vista de job en directo con enlace al run y botón Parar. Es la primera ruta que escribe:
+  cabecera propia sin CORS, `Origin` contra `Host`, `Sec-Fetch-Site`, límite real del cuerpo,
+  idempotencia, `JobSpec` por lista blanca y **token de escritura** al estilo Jupyter (`paravit web`
+  imprime el enlace; sin él solo se puede mirar). `--read-only` y `--no-token`. Revisado por el
+  agente revisor; tabla de amenazas en [`web_v2.md`](web_v2.md). Decisiones tomadas: "GPU ocupada"
+  es aviso con confirmación y "otro job en esas GPU" es error; las claves de idempotencia viven en
+  memoria.
+- **Página Dataset** (PR #364): índice y página por dataset con distribución de clases (con su
+  procedencia), ejemplos y mejores runs, solo lectura. Cifras comprobadas contra los ficheros reales
+  (parquet de BigEarthNet, `splits.csv` de PANDA/SICAPv2/Arvaniti, `.npz` de MedMNIST). Barra
+  superior compacta (EN/ES e iconos de tema) para que quepa en una línea a 1360 px.
+- **Idiomas** (PRs #356, #358, #359): selector English/Español; criterio y glosario en
+  [`web_idiomas.md`](web_idiomas.md) (términos científicos en inglés donde la comunidad los usa así).
+  El servidor responde en el idioma de la cabecera `X-Paravit-Lang` (`src/i18n.py`, fuera de
+  `src/web` para que el predictor no dependa de la web); Streamlit y la CLI siguen igual en inglés
+  (comprobado: salidas idénticas en 54 000 configuraciones del predictor y 40 000 veredictos).
+- **`paravit estimate`** (PR #369, cierra #362): el titular da el tiempo con validación, como la
+  energía. **SonarCloud** vuelve a la A en seguridad (PR #368) y Launch entra en la paleta Ctrl+K
+  (PR #367).
+- **Pendiente de decidir (autor):** métrica principal por dataset en la `DatasetSpec` (hoy "Mejor
+  por dataset" usa la más frecuente: DermaMNIST sale con F1 aunque su mejor AUC sea 0,941).
+
+**Cerrado el 04/12/2026 (también en la 1.8.0).**
+- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
+  pasar a `main` en la próxima versión; entradas en `CHANGELOG.md`, *Unreleased*): CSP con el hash
+  del script inline calculado con un parser de HTML, cabeceras `nosniff`, `Referrer-Policy` y
+  `X-Frame-Options`, sin `/docs` ni `/redoc` (se mantiene `/openapi.json`), degradación ante
+  especificaciones de arquitectura mal formadas, tope de 1 GB por fichero leído
+  (`PARAVIT_WEB_MAX_BYTES`, también en las lecturas de log de Streamlit) e ids únicos cuando dos
+  runs comparten sello (sufijo derivado de la carpeta y etiqueta desambiguada).
+- **Diseño "H" de la web v2, aprobado por el autor el 04/12/2026.** En un lienzo de diseño privado
+  (fuera del repo) se probaron ocho direcciones para la página Run con datos reales del run de ViT-B
+  en VERODE del 29/11 (QWK 0,828): A-C rechazadas ("huelen a IA"); gustaron D (estilo Apple), F y G,
+  y se fundieron en **H**. Secciones de H: cabecera con titular; banda de cifras con la mejora desde
+  la época 1; visor de los 16 casos de validación del panel de Grad-CAM (etiqueta, predicción,
+  probabilidades por clase y capa tejido/atención); curvas en una ventana con pestañas y la nota del
+  sobreajuste informativo; bloque oscuro *Inside the model* (pila isométrica de bloques + mapa de
+  calor de `act_rms`); grado a grado (biopsia de ejemplo y recall por clase + matriz de confusión);
+  detalles del run.
+  - **Frontend (PR #346, mergeado):** sistema visual H en toda la web v2 (Geist autoalojada, tokens
+    claros y oscuros, barra superior en vez de lateral); Run dividida en Overview (`/runs/:id`) e
+    Inside the model (`/runs/:id/inside`) con cabecera, banda de cifras, curvas con pestañas, bloque
+    oscuro y detalles.
+  - **API (PR #345):** `RunDetail.val_metrics`, `/classes` (confusión, recall, exactitud,
+    `within_one` y primera época), `/cases` y `/cases/{k}/image?layer=tissue|cam` (mosaico original
+    de PANDA si está en la máquina y cuadra con el run; si no, la miniatura del monitor; Grad-CAM con
+    LUT magma en NumPy). Revisado por el agente revisor y con sus hallazgos aplicados. Comprobado con
+    el run del 29/11: época 14, exactitud 0,6755 y `within_one` 0,9033; caso 0 = `00a7fb88…`
+    (Gleason 4+3).
+- **Hallazgo de datos.** Ese run de ViT-B se entrenó con los mosaicos de 16 teselas
+  (`mosaics_l1_16x256`, valor por defecto de `data.mosaics`), no con los de 36. Los ids de validación
+  del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` (y
+  `data.providers.val`) y **ordenado por `image_id`** (el orden de `PandaDataset`).
 
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
@@ -28,7 +98,8 @@
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías
   de Impeccable y Trail of Bits se usan como texto revisado. Auditoría de seguridad de la API sin
-  bloqueantes; refuerzos pendientes en la incidencia #336.
+  bloqueantes; refuerzos aplicados (cabeceras CSP, sin `/docs`, tope de tamaño, sellos duplicados;
+  incidencia #336).
 - Retirada de momento la guía para colaboradores (`CONTRIBUTING.md`): la forma de trabajar entre
   varias personas la coordinarán el tutor y otros profesores.
 
@@ -153,7 +224,13 @@ convergencia. Local: MedMNIST derma, breast y chest (AUC de test 0,934, 0,894 y 
 lanzado desde la web. Logs en `logs/` (los `events_*`, `inspect_*` y `test_preds_*` no se
 commitean). VERODE queda sin trabajos.
 
-**Siguiente:** opinión del autor sobre la web v2 rediseñada; refuerzos de seguridad de la API (#336); web v2 fase 3 (Compare) y 4 (Launch); de la línea por capas,
+**Siguiente:** el diseño H de la Overview está completo y en `develop` (PR #347: visor de casos
+con Grad-CAM, grado a grado, deltas desde la época 1, nombres legibles y detalles). La auditoría de
+datos del revisor (05/12/2026) recalculó desde `logs/` la banda, la confusión, los casos, las
+imágenes, el Grad-CAM, *Inside the model* y los detalles en PANDA, BigEarthNet y DermaMNIST, y
+recorrió los 186 runs sin errores; se corrigieron la entrada de MedMNIST, el tiempo por época, el
+batch por GPU en DDP, la Accuracy en multietiqueta y el texto del visor. Hallazgos menores en la
+incidencia #348. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 4 (Launch; Compare hecha el 05/12, PR de `feat/web-compare`); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo

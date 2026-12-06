@@ -16,6 +16,7 @@ import pandas as pd
 
 from src.analysis.bootstrap import metrics_with_ci
 from src.analysis.curves import roc_curve
+from src.i18n import fmt_int, tr
 from src.analysis.operating_point import (
     operating_point, predictive_values, threshold_for_sensitivity, youden_threshold,
 )
@@ -30,8 +31,9 @@ _BLOCK_ELEMENTS = 4_000_000          # max elements of a (resamples x N) block
 
 def ci_note(n_boot: int, alpha: float = ALPHA, seed: int = DEFAULT_SEED) -> str:
     """The sentence that must accompany every interval of the page."""
-    return (f"{100 * (1 - alpha):.0f}% CI, percentile bootstrap, n={n_boot:,} resamples "
-            f"(seed {seed}).")
+    return tr("{c}% CI, percentile bootstrap, n={n} resamples (seed {s}).",
+              "IC del {c} %, bootstrap por percentiles, n={n} remuestreos (semilla {s}).",
+              c=f"{100 * (1 - alpha):.0f}", n=fmt_int(n_boot), s=seed)
 
 
 def fmt_ci(estimate: float, lo: float, hi: float, pattern: str = "{:.3f}") -> str:
@@ -170,8 +172,10 @@ def clinical_report(probs, targets, cls: int, criterion: str = "fixed", threshol
     y = np.asarray(targets, dtype=np.float64)[:, [cls]] > 0.5
     n_pos = int(y.sum())
     if n_pos == 0 or n_pos == len(y):
-        return {"ok": False, "reason": "The class has no positive or no negative samples in "
-                                       "this data, so it has no operating point."}
+        return {"ok": False, "reason": tr(
+            "The class has no positive or no negative samples in this data, so it has no "
+            "operating point.", "La clase no tiene muestras positivas o no tiene negativas en "
+            "estos datos, así que no tiene punto de operación.")}
     if criterion == "sensitivity":
         thr = float(threshold_for_sensitivity(p, y, "binary", sens_target)["threshold"][0])
     elif criterion == "youden":
@@ -233,28 +237,40 @@ def interpret_slope(slope: float, se: float | None = None) -> tuple[str, str]:
     """(level, text) for the calibration slope. ``over`` / ``under`` when the Wald 95% interval
     (or, without a standard error, a ±0.1 band) excludes 1; ``ok`` otherwise; ``none`` if NaN."""
     if slope is None or not math.isfinite(slope):
-        return "none", "The calibration slope is undefined (one outcome value or no fit)."
+        return "none", tr("The calibration slope is undefined (one outcome value or no fit).",
+                          "La pendiente de calibración no está definida (un solo valor de "
+                          "resultado o sin ajuste).")
     half = 1.96 * se if se is not None and math.isfinite(se) else _SLOPE_TOL
     if slope + half < 1.0:
-        return "over", (f"Slope {slope:.2f} < 1: overconfident. Predictions are too extreme "
-                        "(high probabilities too high, low ones too low).")
+        return "over", tr("Slope {s:.2f} < 1: overconfident. Predictions are too extreme (high "
+                          "probabilities too high, low ones too low).",
+                          "Pendiente {s:.2f} < 1: exceso de confianza. Las predicciones son "
+                          "demasiado extremas (las probabilidades altas, demasiado altas; las "
+                          "bajas, demasiado bajas).", s=slope)
     if slope - half > 1.0:
-        return "under", (f"Slope {slope:.2f} > 1: underconfident. Predictions are too moderate, "
-                         "the model could be more decisive.")
-    return "ok", f"Slope {slope:.2f}: compatible with 1 (well calibrated in spread)."
+        return "under", tr("Slope {s:.2f} > 1: underconfident. Predictions are too moderate, the "
+                           "model could be more decisive.",
+                           "Pendiente {s:.2f} > 1: falta de confianza. Las predicciones son "
+                           "demasiado moderadas, el modelo podría ser más decidido.", s=slope)
+    return "ok", tr("Slope {s:.2f}: compatible with 1 (well calibrated in spread).",
+                    "Pendiente {s:.2f}: compatible con 1 (dispersión bien calibrada).", s=slope)
 
 
 def interpret_citl(intercept: float, tol: float = 0.1) -> str:
     """Text for the calibration-in-the-large (intercept with the slope fixed at 1)."""
     if intercept is None or not math.isfinite(intercept):
-        return "Intercept undefined."
+        return tr("Intercept undefined.", "Intercepto no definido.")
     if abs(intercept) < tol:
-        return f"Intercept {intercept:+.2f}: close to 0 (no systematic bias in the risk)."
+        return tr("Intercept {i:+.2f}: close to 0 (no systematic bias in the risk).",
+                  "Intercepto {i:+.2f}: cercano a 0 (sin sesgo sistemático en el riesgo).",
+                  i=intercept)
     if intercept > 0:
-        return (f"Intercept {intercept:+.2f} > 0: the event happens more often than predicted "
-                "(risk underestimated).")
-    return (f"Intercept {intercept:+.2f} < 0: the event happens less often than predicted "
-            "(risk overestimated).")
+        return tr("Intercept {i:+.2f} > 0: the event happens more often than predicted (risk "
+                  "underestimated).", "Intercepto {i:+.2f} > 0: el evento ocurre más a menudo de "
+                  "lo predicho (riesgo subestimado).", i=intercept)
+    return tr("Intercept {i:+.2f} < 0: the event happens less often than predicted (risk "
+              "overestimated).", "Intercepto {i:+.2f} < 0: el evento ocurre menos a menudo de lo "
+              "predicho (riesgo sobreestimado).", i=intercept)
 
 
 def calibration_class_table(classes: Sequence[str], per_class: dict, stats: dict,
@@ -274,6 +290,13 @@ def calibration_class_table(classes: Sequence[str], per_class: dict, stats: dict
 
 SUBGROUP_LABELS = {"auc": "AUC", "f1": "F1", "sensitivity": "Sensitivity",
                    "specificity": "Specificity", "ece": "ECE"}
+_SUBGROUP_ES = {"Sensitivity": "Sensibilidad", "Specificity": "Especificidad"}
+
+
+def subgroup_label(metric: str) -> str:
+    """Name of a subgroup metric in the language of the request."""
+    label = SUBGROUP_LABELS[metric]
+    return tr(label, _SUBGROUP_ES.get(label, label))
 
 
 def bin_groups(values, n_bins: int = 4, max_unique: int = 12) -> np.ndarray:
@@ -290,10 +313,10 @@ def bin_groups(values, n_bins: int = 4, max_unique: int = 12) -> np.ndarray:
                                for i in range(len(edges) - 1)])
             out = labels[idx].astype(object)
             if a.dtype.kind == "f":
-                out[~np.isfinite(a)] = "missing"
+                out[~np.isfinite(a)] = tr("missing", "sin dato")
             return out.astype(str)
         if a.dtype.kind == "f":
-            return np.where(np.isfinite(a), a.astype(str), "missing")
+            return np.where(np.isfinite(a), a.astype(str), tr("missing", "sin dato"))
     return a.astype(str)
 
 

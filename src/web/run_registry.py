@@ -10,14 +10,17 @@ during training. The web dashboard renders every chart interactively from them.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src.i18n import is_es
 from src.web.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
 
 _TIMESTAMP_RE = re.compile(r"(\d{8}_\d{6})")
 _TEST_CSV_RE = re.compile(r"^(?:test|eval)_(\d{8}_\d{6})\.csv$")
+_ID_TAG_LEN = 4                 # hex digits of the folder hash that tell duplicated stamps apart
 _PRECISION_RE = re.compile(r"precision=(fp32|tf32|amp|bf16)")
 
 
@@ -40,6 +43,7 @@ def _read_precision(log_path: Path) -> str:
 # Kept as a literal (not imported from src.data) so the web stays torch-free.
 _DEFAULT_DATASET = "bigearthnet"
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_MONTHS_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
 def timestamp_sort_key(ts: str) -> str:
     """Chronological sort key (YYYYMMDD_HHMMSS) of a run timestamp.
@@ -85,6 +89,16 @@ class RunInfo:
     # test_*/eval_*.csv of the folder that no run claims by stamp (not attributed to any run)
     unassigned_test_csv_paths: list[Path] = field(default_factory=list)
 
+    # Set by discover_runs when another run (another folder) has the same timestamp: a short,
+    # stable tag derived from this run's folder, so the two stay distinguishable.
+    dup_tag: str = ""
+
+    @property
+    def run_id(self) -> str:
+        """Identifier of the run in the web: its timestamp, plus ``-<tag>`` when the timestamp is
+        shared with a run of another folder. Safe in a URL; never used to build a path."""
+        return f"{self.timestamp}-{self.dup_tag}" if self.dup_tag else self.timestamp
+
     @property
     def sort_key(self) -> str:
         """Chronological sort key (YYYYMMDD_HHMMSS); see :func:`timestamp_sort_key`."""
@@ -99,28 +113,35 @@ class RunInfo:
         else:                      # legacy YYYYMMDD
             day, month = ts[6:8], ts[4:6]
         time_str = f"{ts[9:11]}:{ts[11:13]}" + (f":{ts[13:15]}" if self.label_seconds else "")
-        return f"{int(day)} {_MONTHS[int(month) - 1]} {time_str}"
+        months = _MONTHS_ES if is_es() else _MONTHS
+        return f"{int(day)} {months[int(month) - 1]} {time_str}"
 
-    def short_name(self, with_seed: bool = True) -> str:
-        """Presentation name without date, environment or dataset (those are table columns):
-        'swinv2_tiny_window8_256, AMP, seed 42, 1024 px'. Defaults (single, fp32, simple
-        trace) are implicit and the ubiquitous '_patch16_224' model suffix is dropped."""
-        parts = [self.model.replace("_patch16_224", "") if self.model else self.dataset]
+    def name_parts(self, with_seed: bool = True) -> list[str]:
+        """What follows the model in :meth:`short_name`: the strategy (if not single), the
+        precision (if not fp32), 'deep' and the run's tags."""
+        parts = []
         if self.mode != "single":
             parts.append(self.mode)
         if self.precision and self.precision != "fp32":
             parts.append(self.precision.upper())
         if self.trace_mode == "deep":
             parts.append("deep")
-        parts += self._tags(with_seed=with_seed)
-        return ", ".join(parts)
+        return parts + self._tags(with_seed=with_seed)
+
+    def short_name(self, with_seed: bool = True) -> str:
+        """Presentation name without date, environment or dataset (those are table columns):
+        'swinv2_tiny_window8_256, AMP, seed 42, 1024 px'. Defaults (single, fp32, simple
+        trace) are implicit and the ubiquitous '_patch16_224' model suffix is dropped."""
+        head = self.model.replace("_patch16_224", "") if self.model else self.dataset
+        return ", ".join([head, *self.name_parts(with_seed)])
 
     @property
     def label(self) -> str:
         """Display label and key of the run in the web: short start date and short name,
         e.g. '10 Jun 21:18 vit_base, ddp, AMP'. Two runs that would share it get their
         seconds (a timestamp is unique per run)."""
-        return f"{self.started} {self.short_name()}"
+        base = f"{self.started} {self.short_name()}"
+        return f"{base} [{self.dup_tag}]" if self.dup_tag else base
 
     def _tags(self, with_seed: bool = True) -> list[str]:
         return self.meta.tags(with_seed=with_seed) if self.meta else []
@@ -134,7 +155,7 @@ class RunInfo:
     def seed_group_key(self) -> tuple:
         """Equal for runs that differ at most in the seed (never shared by a run that
         does not record its seed)."""
-        extra = self.meta.group_key(self.timestamp) if self.meta else ("single", self.timestamp)
+        extra = self.meta.group_key(self.run_id) if self.meta else ("single", self.run_id)
         return (self.env, self.dataset, self.model, self.mode, self.trace_mode, *extra)
 
     @property
@@ -165,7 +186,8 @@ def _env_mode_model_from_path(log_path: Path, logs_root: Path) -> tuple[str, str
 def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
     """Scans logs/ recursively and returns runs sorted by timestamp desc."""
     logs_root = root / "logs"
-    runs: dict[str, RunInfo] = {}
+    # A run is its stamp *in its folder*: the same DDMMYYYY_HHMMSS in two folders are two runs.
+    runs: dict[tuple[Path, str], RunInfo] = {}
 
     if not logs_root.exists():
         return []
@@ -180,7 +202,7 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
         ts = m.group(1)
         is_deep = "deep" in name
         env, mode, model, dataset = _env_mode_model_from_path(log_path, logs_root)
-        runs[ts] = RunInfo(
+        runs[(log_path.parent, ts)] = RunInfo(
             timestamp=ts,
             log_path=log_path,
             trace_mode="deep" if is_deep else "simple",
@@ -191,35 +213,33 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
     if not runs:
         return []
 
-    for csv_path in logs_root.rglob("batch_metrics_*.csv"):
-        m = _TIMESTAMP_RE.search(csv_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].batch_csv_path is None:
-            runs[m.group(1)].batch_csv_path = csv_path
+    by_stamp: dict[str, list[RunInfo]] = {}
+    for r in runs.values():
+        by_stamp.setdefault(r.timestamp, []).append(r)
 
-    for csv_path in logs_root.rglob("epoch_metrics_*.csv"):
-        m = _TIMESTAMP_RE.search(csv_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].epoch_csv_path is None:
-            runs[m.group(1)].epoch_csv_path = csv_path
+    def owner(path: Path, ts: str) -> RunInfo | None:
+        """The run an artifact belongs to: the one with that stamp in the artifact's folder, else
+        (an artifact kept apart from its log) the only run with that stamp. An ambiguous stamp
+        in another folder is nobody's."""
+        own = runs.get((path.parent, ts))
+        if own is not None:
+            return own
+        same = by_stamp.get(ts, [])
+        return same[0] if len(same) == 1 else None
 
-    for csv_path in logs_root.rglob("perclass_metrics_*.csv"):
-        m = _TIMESTAMP_RE.search(csv_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].perclass_csv_path is None:
-            runs[m.group(1)].perclass_csv_path = csv_path
+    def attach(pattern: str, attr: str) -> None:
+        for path in logs_root.rglob(pattern):
+            m = _TIMESTAMP_RE.search(path.stem)
+            r = owner(path, m.group(1)) if m else None
+            if r is not None and getattr(r, attr) is None:
+                setattr(r, attr, path)
 
-    for jsonl_path in logs_root.rglob("events_*.jsonl"):
-        m = _TIMESTAMP_RE.search(jsonl_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].events_path is None:
-            runs[m.group(1)].events_path = jsonl_path
-
-    for json_path in logs_root.rglob("run_*.json"):
-        m = _TIMESTAMP_RE.search(json_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].manifest_path is None:
-            runs[m.group(1)].manifest_path = json_path
-
-    for csv_path in logs_root.rglob("confusion_matrix_*.csv"):
-        m = _TIMESTAMP_RE.search(csv_path.stem)
-        if m and m.group(1) in runs and runs[m.group(1)].confusion_matrix_csv_path is None:
-            runs[m.group(1)].confusion_matrix_csv_path = csv_path
+    attach("batch_metrics_*.csv", "batch_csv_path")
+    attach("epoch_metrics_*.csv", "epoch_csv_path")
+    attach("perclass_metrics_*.csv", "perclass_csv_path")
+    attach("events_*.jsonl", "events_path")
+    attach("run_*.json", "manifest_path")
+    attach("confusion_matrix_*.csv", "confusion_matrix_csv_path")
 
     # Held-out test CSVs: test_<ts>.csv / eval_<ts>.csv belong to the run with that stamp.
     # Any other test_*/eval_*.csv (no stamp, or one of no run) is NOT attributed: the folder's
@@ -229,8 +249,9 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
     for pat in ("test_*.csv", "eval_*.csv"):
         for csv_path in logs_root.rglob(pat):
             m = _TEST_CSV_RE.match(csv_path.name)
-            if m and m.group(1) in runs:
-                runs[m.group(1)].test_csv_paths.append(csv_path)
+            r = owner(csv_path, m.group(1)) if m else None
+            if r is not None:
+                r.test_csv_paths.append(csv_path)
             else:
                 _unassigned_by_dir.setdefault(csv_path.parent, []).append(csv_path)
     runs_per_dir: dict[Path, int] = {}
@@ -244,6 +265,18 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
             loose = []
         r.test_csv_paths.sort()
         r.unassigned_test_csv_paths = loose
+
+    # Same stamp in several folders: each gets a tag from its folder (stable while it stays put).
+    # If two folders share the 4-digit tag, the tag grows until every id is distinct.
+    for twins in by_stamp.values():
+        if len(twins) > 1:
+            digests = [hashlib.sha1(r.log_path.parent.relative_to(logs_root).as_posix().encode(),
+                                    usedforsecurity=False).hexdigest() for r in twins]
+            n = _ID_TAG_LEN
+            while len({d[:n] for d in digests}) < len(twins) and n < 40:
+                n += 1
+            for r, d in zip(twins, digests):
+                r.dup_tag = d[:n]
 
     for r in runs.values():
         r.meta = load_run_meta(r)

@@ -4,6 +4,372 @@
  */
 
 export interface paths {
+    "/api/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare runs of one dataset
+         * @description Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1
+         *     per class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``
+         *     averages the runs that differ only in the seed (default: when there are some).
+         */
+        get: operations["get_compare_api_compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/compare/speedup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speedup of the compared runs against a baseline
+         * @description Epoch time of the baseline over each run's, with notes, the benchmark's prediction and the
+         *     scaling against perfect data parallelism. ``baseline`` is a run id (default: a single-GPU
+         *     fp32 run).
+         */
+        get: operations["get_compare_speedup_api_compare_speedup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every registered dataset
+         * @description One entry per dataset of the registry, also those with no runs or no data on this machine:
+         *     task, classes, sizes, main metric, number of runs and the best result if there is one.
+         */
+        get: operations["list_datasets_api_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dataset
+         * @description The fact sheet, the class distribution (with where it comes from), the examples on offer
+         *     and the best runs of the dataset. ``name`` is looked up in the registry, never used as a path.
+         */
+        get: operations["get_dataset_api_datasets__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}/classes/{k}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Example picture of one class
+         * @description A small JPEG of the example of class ``k`` (its position in ``distribution.classes``), when
+         *     the dataset is on this machine.
+         */
+        get: operations["get_example_image_api_datasets__name__classes__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent jobs
+         * @description The jobs launched from this machine, newest first, with their state and (once it exists)
+         *     the run they produce.
+         */
+        get: operations["list_jobs_api_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One job with the tail of its output */
+        get: operations["get_job_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a running job
+         * @description SIGTERM and then SIGKILL to the job's processes, only those ``runner`` verifies as its own
+         *     (same boot, same start time). It can take up to 35 s for DDP jobs.
+         */
+        post: operations["stop_job_api_jobs__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch a training
+         * @description Validates the form again, runs the preflight and starts the job as a detached process
+         *     (``src/jobs/runner.launch``). Warnings need ``confirm_warnings``. A second request with the
+         *     same ``idempotency_key`` returns the first job and launches nothing.
+         */
+        post: operations["launch_job_api_launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a form without launching
+         * @description Problems, preflight, the predictor's estimate and the exact command. No effects (the
+         *     estimate may profile a model in a child process the first time).
+         */
+        post: operations["check_api_launch_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Launch form offers
+         * @description Launchable configs with their defaults, strategies (and whether this machine can run
+         *     them), GPUs from nvidia-smi, frequent models, logging presets and limits.
+         */
+        get: operations["get_options_api_launch_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports of `paravit benchmark` */
+        get: operations["get_benchmarks_api_predictor_benchmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/benchmarks/{bench_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One benchmark report
+         * @description The summary, per-batch table, precision comparison, DDP scenarios and cloud cost of one
+         *     report; ``epochs`` sets the length the cost is for.
+         */
+        get: operations["get_benchmark_api_predictor_benchmarks__bench_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prediction for one configuration
+         * @description Time per epoch and in total, memory per GPU, energy, the formulas behind them and the
+         *     predictor's record on that GPU. A model outside the curated table (or another resolution)
+         *     is profiled the first time, in a child process: it can take a few seconds.
+         */
+        get: operations["get_estimate_api_predictor_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Predictor form offers
+         * @description Models, GPUs, strategies, precisions, image sizes, dataset presets, the defaults and the
+         *     limits of every number.
+         */
+        get: operations["get_options_api_predictor_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expected F1 and the predictor's error against measurements */
+        get: operations["get_quality_api_predictor_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The predictor against every real run
+         * @description What the predictor said for each run's own setup next to what it measured. The first call
+         *     starts the pass over the logs in the background; ``running`` says whether it is still going.
+         */
+        get: operations["get_run_predictions_api_predictor_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/predictor/scaling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scaling with the number of GPUs and cloud cost */
+        get: operations["get_scaling_api_predictor_scaling_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs": {
         parameters: {
             query?: never;
@@ -16,6 +382,27 @@ export interface paths {
          * @description Every run found under ``logs/``, newest first, with a one-sentence verdict.
          */
         get: operations["list_runs_api_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/best": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Best run of each dataset
+         * @description For each dataset, the finished run with the highest validation value of its main metric
+         *     (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.
+         */
+        get: operations["best_runs_api_runs_best_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -106,6 +493,275 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Samples of the Grad-CAM panel
+         * @description The samples the monitor follows with Grad-CAM, with their prediction at ``epoch``
+         *     (default: the best epoch if it has data, else the last one).
+         */
+        get: operations["get_cases_api_runs__run_id__cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/cases/{k}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of one case
+         * @description JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset
+         *     is on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM
+         *     map of ``epoch`` (default: the best one) on it.
+         */
+        get: operations["get_case_image_api_runs__run_id__cases__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confusion matrix and per-class recall
+         * @description Confusion matrix, recall per class and exact / within-one scores of the full validation
+         *     set at ``epoch`` (default: the best epoch if it has data, else the last one).
+         */
+        get: operations["get_classes_api_runs__run_id__classes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Errors tab: sources, epochs and the views with data
+         * @description What the tab can show: the sources (validation monitor, test predictions), the inspected
+         *     epochs (default: the best), the task and classes and which of the eight views have data.
+         */
+        get: operations["get_errors_api_runs__run_id__errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reliability diagram, ECE and calibration slope */
+        get: operations["get_calibration_api_runs__run_id__errors_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/confusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Confusion matrix of a source and epoch
+         * @description Counts of true class (rows) against predicted class (columns). Multi-label tasks give the
+         *     co-activation matrix (cell i, j: samples labelled i and predicted j) and the pairs ranked by
+         *     lift. ``data=subset`` (default) is the monitored set whose samples a cell can list.
+         */
+        get: operations["get_confusion_api_runs__run_id__errors_confusion_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/curves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ROC and precision-recall curves, threshold sweep and intervals
+         * @description ROC and PR per class and micro, macro AUC and AP, the metrics against the threshold, the
+         *     per-class table at ``threshold`` and, with ``n_boot`` (200, 1000 or 2000), percentile
+         *     bootstrap intervals of the macro metrics (and of each class with ``per_class_ci``).
+         */
+        get: operations["get_curves_api_runs__run_id__errors_curves_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/operating-point": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sensitivity, specificity and predictive values at a chosen threshold
+         * @description One class against the rest (the probability of that class is thresholded, not the argmax in
+         *     multiclass): a fixed or recorded threshold, the one that reaches a target sensitivity, or
+         *     Youden's J, with bootstrap intervals, an optional prevalence for the predictive values and,
+         *     for ordered classes, the cut-offs "grade >= k".
+         */
+        get: operations["get_operating_point_api_runs__run_id__errors_operating_point_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/per-class": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Precision, recall and F1 of each class
+         * @description Precision, recall and F1 of each class at ``threshold`` (default: the one the epoch
+         *     recorded; the argmax in multiclass), with the samples of the class (support) and, for
+         *     validation, the trend over the inspected epochs (each at its own recorded threshold unless
+         *     ``threshold`` is given).
+         */
+        get: operations["get_per_class_api_runs__run_id__errors_per_class_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monitored samples with their prediction (filters, cells, worst errors)
+         * @description A page of the validation samples the monitor follows, with filters: the confusion cell
+         *     (``true`` and ``pred``), one class's TP, FP or FN (``cls`` and ``kind``), right or wrong, flips
+         *     against the previous epoch, and a sort (highest loss first gives the worst errors).
+         */
+        get: operations["get_samples_api_runs__run_id__errors_samples_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples/{pos}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One monitored sample: its prediction and probability by epoch */
+        get: operations["get_sample_api_runs__run_id__errors_samples__pos__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/samples/{pos}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of a monitored sample
+         * @description JPEG of the sample's monitor thumbnail enlarged to ``size`` px, or with its Grad-CAM map
+         *     (only the samples of the Grad-CAM panel have one).
+         */
+        get: operations["get_sample_image_api_runs__run_id__errors_samples__pos__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/errors/subgroups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics by group (centre, sex, age band...) */
+        get: operations["get_subgroups_api_runs__run_id__errors_subgroups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -159,6 +815,68 @@ export interface paths {
          * @description Layer x time matrices of the ``layers`` and ``activations`` events of the run.
          */
         get: operations["get_run_layers_api_runs__run_id__layers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training log (tail)
+         * @description The last ``lines`` lines of the run's training log with the total line count (so the page
+         *     can say it is showing the tail) and the lines that report an anomaly. A log over
+         *     ``PARAVIT_WEB_MAX_BYTES`` is not read.
+         */
+        get: operations["get_log_api_runs__run_id__log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Predictor form filled in from a run */
+        get: operations["get_run_setup_api_runs__run_id__prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training tab: learning rate, pace and system load
+         * @description What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch
+         *     table has it), seconds and samples per second per epoch and per batch, and the GPU and host
+         *     samples of the ``system`` events. Each part says whether it is available and, if not, the
+         *     option that produces it.
+         */
+        get: operations["get_training_api_runs__run_id__training_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -319,6 +1037,1286 @@ export interface components {
              */
             z: (number | null)[][];
         };
+        /** BenchmarkDdpRow */
+        BenchmarkDdpRow: {
+            /**
+             * Bottleneck
+             * @default
+             */
+            bottleneck: string;
+            /** Efficiency Pct */
+            efficiency_pct?: number | null;
+            /** Global Batch */
+            global_batch?: number | null;
+            /** N Gpus */
+            n_gpus: number;
+            /** Speedup */
+            speedup?: number | null;
+            /** Total H */
+            total_h?: number | null;
+            /** Train Epoch Min */
+            train_epoch_min?: number | null;
+        };
+        /** BenchmarkItem */
+        BenchmarkItem: {
+            /** Env */
+            env: string;
+            /** Gpu */
+            gpu: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string;
+        };
+        /** BenchmarkPrecision */
+        BenchmarkPrecision: {
+            /** Fp32 Img S */
+            fp32_img_s: number;
+            /** Speedup */
+            speedup: number;
+            /** Tc Img S */
+            tc_img_s: number;
+            /** Tc Precision */
+            tc_precision: string;
+        };
+        /** BenchmarkRow */
+        BenchmarkRow: {
+            /** Batch */
+            batch: number;
+            /** Epoch Min */
+            epoch_min?: number | null;
+            /** Img S Eval */
+            img_s_eval?: number | null;
+            /** Img S Train */
+            img_s_train?: number | null;
+            /** Oom */
+            oom: boolean;
+            /** Peak Vram Gb */
+            peak_vram_gb?: number | null;
+            /** Trace */
+            trace: string;
+        };
+        /** BenchmarkView */
+        BenchmarkView: {
+            /** Best Img S */
+            best_img_s?: number | null;
+            /**
+             * Bound
+             * @description io | compute | '' (not measured).
+             * @default
+             */
+            bound: string;
+            /** Cost */
+            cost: components["schemas"]["CostRow"][];
+            /** Ddp */
+            ddp: components["schemas"]["BenchmarkDdpRow"][];
+            /**
+             * Details
+             * @description System, memory and disk lines of the report.
+             */
+            details: string[];
+            /** Epochs */
+            epochs: number;
+            /** Fastest Epoch Min */
+            fastest_epoch_min?: number | null;
+            /** Free Vram Gb */
+            free_vram_gb?: number | null;
+            /** Gpu */
+            gpu: string;
+            /** Gpu Hours */
+            gpu_hours?: number | null;
+            /** Id */
+            id: string;
+            /** Max Batch */
+            max_batch?: number | null;
+            /** Model */
+            model: string;
+            /** Params M */
+            params_m?: number | null;
+            precision?: components["schemas"]["BenchmarkPrecision"] | null;
+            /** Rows */
+            rows: components["schemas"]["BenchmarkRow"][];
+            /** Sentence */
+            sentence: string;
+            /** Vram Gb */
+            vram_gb?: number | null;
+        };
+        /**
+         * BestRun
+         * @description The best run of one dataset by its main validation metric (top of the Runs page).
+         */
+        BestRun: {
+            /**
+             * Best Val
+             * @description Best validation value of the metric; the same number as the table's 'Best val'.
+             */
+            best_val: number;
+            /** Dataset */
+            dataset: string;
+            /**
+             * Metric Name
+             * @description The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.
+             */
+            metric_name: string;
+            /** Model */
+            model: string;
+            /**
+             * N Runs
+             * @description Runs of the dataset scored with that metric (the ones that competed).
+             */
+            n_runs: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Started At
+             * @description Start time of that run, ISO 8601 (local time, no zone).
+             */
+            started_at: string;
+            /**
+             * Test
+             * @description Held-out test value of that run, if it has one.
+             */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /** CalBin */
+        CalBin: {
+            /** Accuracy */
+            accuracy: number | null;
+            /** Confidence */
+            confidence: number | null;
+            /** Count */
+            count: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+        };
+        /** CalClass */
+        CalClass: {
+            /** Ace */
+            ace: number | null;
+            /** Brier */
+            brier: number | null;
+            /** Ece */
+            ece: number | null;
+            /** Intercept */
+            intercept: number | null;
+            /** Mce */
+            mce: number | null;
+            /** Name */
+            name: string;
+            /** Positives */
+            positives: number;
+            /** Slope */
+            slope: number | null;
+        };
+        /** CalibrationResult */
+        CalibrationResult: {
+            /** Adaptive Ece */
+            adaptive_ece: number | null;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Basis
+             * @default
+             */
+            basis: string;
+            /** Bins */
+            bins: components["schemas"]["CalBin"][];
+            /** Brier */
+            brier: number | null;
+            /** Classes */
+            classes: components["schemas"]["CalClass"][];
+            /** Classwise Ece */
+            classwise_ece: number | null;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Ece */
+            ece: number | null;
+            /** Epoch */
+            epoch: number | null;
+            evolution: components["schemas"]["Evolution"] | null;
+            /** Intercept */
+            intercept: number | null;
+            /**
+             * Level
+             * @default none
+             */
+            level: string;
+            /** Mce */
+            mce: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Bins
+             * @default 15
+             */
+            n_bins: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /**
+             * Reading
+             * @default
+             */
+            reading: string;
+            /** Reason */
+            reason: string | null;
+            /** Slope */
+            slope: number | null;
+            /** Slope Se */
+            slope_se: number | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /**
+             * Task
+             * @default multilabel
+             */
+            task: string;
+        };
+        /** Case */
+        Case: {
+            /**
+             * Detail
+             * @description Extra description of the sample, e.g. 'Gleason 4+3'.
+             */
+            detail?: string | null;
+            /**
+             * Has Cam
+             * @description The epoch stored a Grad-CAM map for this case.
+             */
+            has_cam: boolean;
+            /**
+             * Index
+             * @description Position k in the Grad-CAM panel.
+             */
+            index: number;
+            /**
+             * Label
+             * @description True class (index in `classes`).
+             */
+            label: number;
+            /**
+             * Pred
+             * @description Predicted class at the chosen epoch.
+             */
+            pred: number;
+            /**
+             * Probs
+             * @description Class probabilities at the chosen epoch.
+             */
+            probs: number[];
+            /**
+             * Provider
+             * @description Centre that provided the sample.
+             */
+            provider?: string | null;
+            /**
+             * Sample Id
+             * @description Id of the sample in its dataset, if known.
+             */
+            sample_id?: string | null;
+        };
+        /**
+         * CaseSet
+         * @description The samples of the Grad-CAM panel with their prediction at one epoch.
+         */
+        CaseSet: {
+            /** Available */
+            available: boolean;
+            /**
+             * Cases
+             * @default []
+             */
+            cases: components["schemas"]["Case"][];
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /** Epoch */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Epochs with stored predictions.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Image Source
+             * @description dataset (original images on this machine) | thumbnail (64 px thumbnails from the monitor).
+             * @default thumbnail
+             */
+            image_source: string;
+            /**
+             * Ordinal
+             * @default false
+             */
+            ordinal: boolean;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** CheckItem */
+        CheckItem: {
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ok" | "warn" | "error";
+        };
+        /** CheckResponse */
+        CheckResponse: {
+            /** Can Launch */
+            can_launch: boolean;
+            /** Checks */
+            checks: components["schemas"]["CheckItem"][];
+            /** Command */
+            command: string[];
+            /** Command Text */
+            command_text: string;
+            /** Env */
+            env: {
+                [key: string]: string;
+            };
+            estimate: components["schemas"]["EstimateView"];
+            logging: components["schemas"]["LoggingPreset"];
+            /** Needs Confirmation */
+            needs_confirmation: boolean;
+            /** Problems */
+            problems: string[];
+        };
+        /** ClassCounts */
+        ClassCounts: {
+            /** Fn */
+            fn: number;
+            /** Fp */
+            fp: number;
+            /** Name */
+            name: string;
+            /** Tn */
+            tn: number;
+            /** Tp */
+            tp: number;
+        };
+        /** ClassCurves */
+        ClassCurves: {
+            /** Name */
+            name: string;
+            pr: components["schemas"]["Curve"];
+            roc: components["schemas"]["Curve"];
+        };
+        /** ClassMetrics */
+        ClassMetrics: {
+            /** Ap */
+            ap: number | null;
+            /** Auc */
+            auc: number | null;
+            /** Ci */
+            ci: {
+                [key: string]: components["schemas"]["Interval"];
+            } | null;
+            /** F1 */
+            f1: number | null;
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: number | null;
+            /** Sensitivity */
+            sensitivity: number | null;
+            /** Specificity */
+            specificity: number | null;
+            /** Support */
+            support: number;
+        };
+        /** ClassProb */
+        ClassProb: {
+            /** Index */
+            index: number;
+            /** Name */
+            name: string;
+            /** Prob */
+            prob: number;
+        };
+        /**
+         * ClassReport
+         * @description Confusion matrix and per-class recall of the full validation set at one epoch.
+         */
+        ClassReport: {
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Confusion
+             * @description Row = true class, column = predicted.
+             * @default []
+             */
+            confusion: number[][];
+            /**
+             * Epoch
+             * @description Epoch the numbers are from.
+             */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Epochs with full-validation data.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Exact
+             * @description Share of exact matches.
+             */
+            exact?: number | null;
+            /** @description Scores of the first epoch with data, for the deltas. */
+            first?: components["schemas"]["FirstEpochScores"] | null;
+            /**
+             * Ordinal
+             * @description The classes are ordered (e.g. ISUP grades).
+             * @default false
+             */
+            ordinal: boolean;
+            /**
+             * Reason
+             * @description Why it is not available (when it is not).
+             */
+            reason?: string | null;
+            /**
+             * Recall
+             * @description Recall of each class; null without samples.
+             * @default []
+             */
+            recall: (number | null)[];
+            /**
+             * Support
+             * @description Samples of each true class.
+             * @default []
+             */
+            support: number[];
+            /**
+             * Within One
+             * @description Share within one class of the truth; only for ordinal tasks.
+             */
+            within_one?: number | null;
+        };
+        /** ClassRow */
+        ClassRow: {
+            /** F1 */
+            f1: number | null;
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: number | null;
+            /** Recall */
+            recall: number | null;
+            /** Support */
+            support: number | null;
+        };
+        /** ClassTrend */
+        ClassTrend: {
+            /** F1 */
+            f1: (number | null)[];
+            /** Name */
+            name: string;
+            /** Precision */
+            precision: (number | null)[];
+            /** Recall */
+            recall: (number | null)[];
+        };
+        /** CompareColumn */
+        CompareColumn: {
+            /**
+             * Best
+             * @description Rows holding the best value of the column.
+             */
+            best: number[];
+            /**
+             * Empty
+             * @description A result column nobody has a value for: never shown.
+             */
+            empty: boolean;
+            /**
+             * Identical
+             * @description Every series has the same value: hidden by 'Hide identical columns'.
+             */
+            identical: boolean;
+            /**
+             * Key
+             * @description Stable name of the column (English).
+             */
+            key: string;
+            /**
+             * Label
+             * @description Header in the language of the request.
+             * @default
+             */
+            label: string;
+            /**
+             * Result
+             * @description A result column (it stays visible when its values are equal).
+             */
+            result: boolean;
+        };
+        /** CompareCurve */
+        CompareCurve: {
+            /** Epochs */
+            epochs: number[];
+            /**
+             * Mean
+             * @description The value, or the mean over the seeds of the group.
+             */
+            mean: (number | null)[];
+            /**
+             * N
+             * @description Runs that reached each epoch; null for a single run.
+             */
+            n?: number[] | null;
+            /**
+             * Series
+             * @description Index into `series`.
+             */
+            series: number;
+            /**
+             * Std
+             * @description Standard deviation over the seeds; null for a single run.
+             */
+            std?: (number | null)[] | null;
+        };
+        /** CompareCurveSet */
+        CompareCurveSet: {
+            /** Curves */
+            curves: components["schemas"]["CompareCurve"][];
+            /** Higher Is Better */
+            higher_is_better?: boolean | null;
+            /**
+             * Key
+             * @description Column of the epoch table, e.g. 'val_loss'.
+             */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** CompareEnergy */
+        CompareEnergy: {
+            /** Eval Wh */
+            eval_wh: number;
+            /** Run Id */
+            run_id: string;
+            /** Train Wh */
+            train_wh: number;
+        };
+        /** CompareHeadline */
+        CompareHeadline: {
+            /**
+             * Basis
+             * @description test | validation: what the ranking is on.
+             */
+            basis: string;
+            paired?: components["schemas"]["ComparePaired"] | null;
+            /**
+             * Template
+             * @description The same sentence with '{s0}', '{s1}'... where series 0, 1... are named, so the page can name them its own way.
+             */
+            template: string;
+            /**
+             * Text
+             * @description The sentence, with each series named by what tells it apart.
+             */
+            text: string;
+        };
+        /** CompareMetricRow */
+        CompareMetricRow: {
+            /**
+             * Best
+             * @description Series with the highest value.
+             */
+            best: number | null;
+            /**
+             * Name
+             * @description Validation metric, e.g. 'QWK'.
+             */
+            name: string;
+            /**
+             * Values
+             * @description One per series, at each run's best epoch of the main metric.
+             */
+            values: (number | null)[];
+        };
+        /**
+         * ComparePaired
+         * @description Paired bootstrap of the best series minus the second on the held-out test set.
+         */
+        ComparePaired: {
+            /** Diff */
+            diff: number;
+            /** Hi */
+            hi: number;
+            /** Lo */
+            lo: number;
+            /**
+             * Metric
+             * @description e.g. 'test QWK'.
+             */
+            metric: string;
+        };
+        /** ComparePerClass */
+        ComparePerClass: {
+            /**
+             * Classes
+             * @description Best detected first.
+             */
+            classes: string[];
+            /**
+             * F1
+             * @description Row per class, column per run (last epoch).
+             */
+            f1: (number | null)[][];
+            /** Never Detected */
+            never_detected: string[];
+            /** Run Ids */
+            run_ids: string[];
+        };
+        /**
+         * CompareRun
+         * @description A run of the selection, with what the page needs to name it.
+         */
+        CompareRun: {
+            /** Dataset */
+            dataset: string;
+            /** Env */
+            env: string;
+            /** Id */
+            id: string;
+            /** Mode */
+            mode: string;
+            /**
+             * Model
+             * @description Backbone id, '' for the oldest runs.
+             */
+            model: string;
+            /**
+             * Parts
+             * @description What follows the model in the run's short name: strategy (if not single), precision (if not fp32), 'deep', then tags such as 'seed 43' or '512 px'.
+             */
+            parts: string[];
+            /** Precision */
+            precision: string;
+            /**
+             * Started
+             * @description Short start date, e.g. '29 Nov 07:47'.
+             */
+            started: string;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+        };
+        /**
+         * CompareSeries
+         * @description What the page draws as one entry: a run, or the runs of one configuration that differ only
+         *     in the seed (mean and standard deviation over them).
+         */
+        CompareSeries: {
+            /**
+             * Label
+             * @description The label the Streamlit page draws (date and short name).
+             */
+            label: string;
+            /** Model */
+            model: string;
+            /** N */
+            n: number;
+            /**
+             * Parts
+             * @description Like `CompareRun.parts`; a seed group has no seed tag.
+             */
+            parts: string[];
+            /**
+             * Run Ids
+             * @description Runs of the series, in the order of the selection.
+             */
+            run_ids: string[];
+            /** Seeds */
+            seeds: number[];
+            /**
+             * Started
+             * @description Start date of a single run; empty for a seed group.
+             */
+            started: string;
+        };
+        /** CompareTable */
+        CompareTable: {
+            /** Columns */
+            columns: components["schemas"]["CompareColumn"][];
+            /**
+             * Rows
+             * @description One row per series, one text cell per column.
+             */
+            rows: string[][];
+        };
+        /**
+         * CompareView
+         * @description Everything the Compare page shows for one selection of runs of one dataset.
+         */
+        CompareView: {
+            /** Aggregated */
+            aggregated: boolean;
+            /**
+             * Can Aggregate
+             * @description Some runs differ only in the seed.
+             */
+            can_aggregate: boolean;
+            /** Curve Sets */
+            curve_sets: components["schemas"]["CompareCurveSet"][];
+            /** Dataset */
+            dataset: string;
+            /** Energy */
+            energy: components["schemas"]["CompareEnergy"][];
+            headline?: components["schemas"]["CompareHeadline"] | null;
+            /**
+             * Metric Name
+             * @description The dataset's main metric, e.g. 'QWK'.
+             */
+            metric_name: string;
+            /** Metrics */
+            metrics: components["schemas"]["CompareMetricRow"][];
+            perclass?: components["schemas"]["ComparePerClass"] | null;
+            /** Runs */
+            runs: components["schemas"]["CompareRun"][];
+            /** Series */
+            series: components["schemas"]["CompareSeries"][];
+            table: components["schemas"]["CompareTable"];
+            /** Test Metric Name */
+            test_metric_name: string;
+        };
+        /** ConfigChoice */
+        ConfigChoice: {
+            /** Batch Size */
+            batch_size: number | null;
+            /** Dataset */
+            dataset: string;
+            /** Epochs */
+            epochs: number | null;
+            /** Img Size */
+            img_size: number | null;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Path */
+            path: string;
+            /** Precision */
+            precision: string;
+            /** Seed */
+            seed: number | null;
+        };
+        /** ConfusionResult */
+        ConfusionResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Clickable
+             * @default false
+             */
+            clickable: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * Kind
+             * @default single
+             */
+            kind: string;
+            /** Matrix */
+            matrix: number[][];
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Per Class */
+            per_class: components["schemas"]["ClassCounts"][];
+            /** Reading */
+            reading: string | null;
+            /** Reading Detail */
+            reading_detail: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Top Confusions */
+            top_confusions: components["schemas"]["TopConfusion"][];
+        };
+        /** CostRow */
+        CostRow: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Gpu */
+            gpu: string;
+            /** Provider */
+            provider: string;
+            /** Scaled */
+            scaled: boolean;
+            /** Usd Per Hour */
+            usd_per_hour: number;
+        };
+        /** Curve */
+        Curve: {
+            /** Score */
+            score: number | null;
+            /** X */
+            x: number[];
+            /** Y */
+            y: number[];
+        };
+        /** CurvesResult */
+        CurvesResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: components["schemas"]["ClassCurves"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            evolution: components["schemas"]["Evolution"] | null;
+            intervals: components["schemas"]["Intervals"] | null;
+            /** Macro Ap */
+            macro_ap: number | null;
+            /** Macro Auc */
+            macro_auc: number | null;
+            micro: components["schemas"]["ClassCurves"] | null;
+            /** Micro Ap */
+            micro_ap: number | null;
+            /** Micro Auc */
+            micro_auc: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            sweep: components["schemas"]["Sweep"] | null;
+            /** Table */
+            table: components["schemas"]["ClassMetrics"][];
+            /**
+             * Task
+             * @default multilabel
+             */
+            task: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+        };
+        /** Cutoff */
+        Cutoff: {
+            /** Auc */
+            auc: number | null;
+            /** Label */
+            label: string;
+            /** N Neg */
+            n_neg: number;
+            /** N Pos */
+            n_pos: number;
+            /** Npv */
+            npv: number | null;
+            /** Ppv */
+            ppv: number | null;
+            /** Sensitivity */
+            sensitivity: number | null;
+            /** Specificity */
+            specificity: number | null;
+        };
+        /**
+         * DatasetBest
+         * @description The best finished run of a dataset: the figure of ``/api/runs/best``.
+         */
+        DatasetBest: {
+            /** Best Val */
+            best_val: number;
+            /** Metric Name */
+            metric_name: string;
+            /** Model */
+            model: string;
+            /**
+             * N Runs
+             * @description Runs scored with that metric (the ones that competed).
+             */
+            n_runs: number;
+            /** Run Id */
+            run_id: string;
+            /** Test */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DatasetData
+         * @description Whether the dataset is on this machine, and what to do when it is not.
+         */
+        DatasetData: {
+            /**
+             * Hint
+             * @description What is needed (empty when present): the phrase for the missing data.
+             */
+            hint: string;
+            /**
+             * Images
+             * @description Example images can be made here.
+             */
+            images: boolean;
+            /**
+             * Key
+             * @description The `data_roots` key of the machine profiles that places it.
+             */
+            key: string;
+            /** Path */
+            path?: string | null;
+            /**
+             * Present
+             * @description The labels can be counted here.
+             */
+            present: boolean;
+            /**
+             * Profile
+             * @description Machine profile that found it.
+             */
+            profile?: string | null;
+        };
+        /** DatasetDistribution */
+        DatasetDistribution: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Run Id
+             * @description The run whose monitor gave them (source run).
+             */
+            run_id?: string | null;
+            /**
+             * Source
+             * @description metadata (counted on this machine) | run (a run's monitor) | reference (figures included) | none
+             */
+            source: string;
+            /**
+             * Source Text
+             * @description Where the figures come from, in a sentence.
+             */
+            source_text: string;
+            /** Splits */
+            splits: components["schemas"]["SplitDistribution"][];
+        };
+        /** DatasetExample */
+        DatasetExample: {
+            /**
+             * Index
+             * @description Position in `distribution.classes`: the key of the image route.
+             */
+            index: number;
+            /** Label */
+            label: string;
+            /**
+             * Labels
+             * @description All labels of a multi-label example.
+             */
+            labels?: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /** DatasetExamples */
+        DatasetExamples: {
+            /** Available */
+            available: boolean;
+            /**
+             * Hint
+             * @description Why there are no pictures, or how they were chosen.
+             */
+            hint: string;
+            /** Items */
+            items: components["schemas"]["DatasetExample"][];
+        };
+        /**
+         * DatasetFact
+         * @description One line of the fact sheet: a label and its value, both already in the request's language.
+         */
+        DatasetFact: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** DatasetLink */
+        DatasetLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
+        /** DatasetPreset */
+        DatasetPreset: {
+            /** Id */
+            id: string;
+            /** In Chans */
+            in_chans: number;
+            /** Label */
+            label: string;
+            /** Num Classes */
+            num_classes: number;
+            /**
+             * Train
+             * @description Train images per epoch.
+             */
+            train: number;
+            /**
+             * Val
+             * @description Validation images; None = about 0.51 x train.
+             */
+            val?: number | null;
+        };
+        /**
+         * DatasetRow
+         * @description One panel of the index: what a dataset is and how its runs went.
+         */
+        DatasetRow: {
+            best?: components["schemas"]["DatasetBest"] | null;
+            /**
+             * External
+             * @description Validation only: models are tested on it, not trained.
+             */
+            external: boolean;
+            /**
+             * Headline
+             * @description One sentence with the essentials, in the language of the request.
+             */
+            headline: string;
+            /** In Channels */
+            in_channels: number;
+            /**
+             * Metric Name
+             * @description Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.
+             */
+            metric_name: string;
+            /** N Classes */
+            n_classes: number;
+            /**
+             * N Runs
+             * @description Runs of this dataset found in logs/.
+             */
+            n_runs: number;
+            /**
+             * Name
+             * @description Registry name (`data.name`), safe in a URL.
+             */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            /**
+             * Present
+             * @description The data is on this machine.
+             */
+            present: boolean;
+            /**
+             * Size Source
+             * @description metadata (counted on this machine) | reference (the documented figures) | unknown
+             */
+            size_source: string;
+            sizes: components["schemas"]["DatasetSizes"];
+            /**
+             * Task
+             * @description multilabel | multiclass | binary
+             */
+            task: string;
+            /**
+             * Total
+             * @description Samples of all the splits.
+             */
+            total?: number | null;
+            /**
+             * Unit
+             * @description What a sample is, in the language of the request (patches, biopsies...).
+             */
+            unit: string;
+        };
+        /** DatasetRunRow */
+        DatasetRunRow: {
+            /** Best Val */
+            best_val: number;
+            /** Model */
+            model: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+            /** Test */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /** DatasetRuns */
+        DatasetRuns: {
+            /** Best */
+            best: components["schemas"]["DatasetRunRow"][];
+            /** Metric Name */
+            metric_name?: string | null;
+            /**
+             * N Runs
+             * @description Runs of this dataset (all of them).
+             */
+            n_runs: number;
+            /**
+             * N Scored
+             * @description The ones that competed for the ranking.
+             */
+            n_scored: number;
+        };
+        /** DatasetSizes */
+        DatasetSizes: {
+            /** Test */
+            test?: number | null;
+            /** Train */
+            train?: number | null;
+            /** Val */
+            val?: number | null;
+        };
+        /**
+         * DatasetView
+         * @description The page of one dataset.
+         */
+        DatasetView: {
+            /** Classes */
+            classes: string[];
+            data: components["schemas"]["DatasetData"];
+            distribution: components["schemas"]["DatasetDistribution"];
+            examples: components["schemas"]["DatasetExamples"];
+            /** External */
+            external: boolean;
+            /** Facts */
+            facts: components["schemas"]["DatasetFact"][];
+            /** Headline */
+            headline: string;
+            /** In Channels */
+            in_channels: number;
+            /** Links */
+            links: components["schemas"]["DatasetLink"][];
+            /** Name */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            runs: components["schemas"]["DatasetRuns"];
+            /** Size Source */
+            size_source: string;
+            sizes: components["schemas"]["DatasetSizes"];
+            /** Task */
+            task: string;
+            /** Unit */
+            unit: string;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -391,6 +2389,160 @@ export interface components {
              */
             values: (number | null)[][];
         };
+        /** ErrorGroupRow */
+        ErrorGroupRow: {
+            /** Gpu */
+            gpu: string;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             */
+            kind: string;
+            /** Mean Signed Pct */
+            mean_signed_pct: number;
+            /** Median Abs Pct */
+            median_abs_pct: number;
+            /** N */
+            n: number;
+            /**
+             * Within Pct
+             * @description Share (0 to 1) of the runs within 20 % of the measured epoch time.
+             */
+            within_pct: number;
+        };
+        /** ErrorSource */
+        ErrorSource: {
+            /** Available */
+            available: boolean;
+            /** Detail */
+            detail: string | null;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ErrorView
+         * @description One view of the tab: ``needs`` is the sentence shown when it has no data.
+         */
+        ErrorView: {
+            /** Available */
+            available: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Needs */
+            needs: string;
+        };
+        /**
+         * ErrorsOverview
+         * @description What the Errors tab can show for a run: sources, inspected epochs and the views.
+         */
+        ErrorsOverview: {
+            /** Available */
+            available: boolean;
+            /** Best Epoch */
+            best_epoch: number | null;
+            /** Classes */
+            classes: string[];
+            /** Epoch */
+            epoch: number | null;
+            /** Epochs */
+            epochs: number[];
+            /** Groups */
+            groups: string[];
+            /**
+             * Has Thumbs
+             * @default false
+             */
+            has_thumbs: boolean;
+            /** N Full */
+            n_full: number | null;
+            /** N Monitored */
+            n_monitored: number | null;
+            /** N Test */
+            n_test: number | null;
+            /**
+             * Ordinal
+             * @default false
+             */
+            ordinal: boolean;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Sources */
+            sources: components["schemas"]["ErrorSource"][];
+            /** Task */
+            task: string | null;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+            /** Views */
+            views: components["schemas"]["ErrorView"][];
+        };
+        /** EstimateView */
+        EstimateView: {
+            /** Advice */
+            advice: string;
+            /** Basis */
+            basis: string;
+            /** Calibrated */
+            calibrated: boolean;
+            /** Capacity Gb */
+            capacity_gb: number;
+            /** Energy Wh */
+            energy_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** Free Gb */
+            free_gb: number | null;
+            /** Gpu */
+            gpu: string;
+            /** Max Batch */
+            max_batch: number;
+            /** Memory Error */
+            memory_error: string;
+            /** N Gpus */
+            n_gpus: number;
+            /** N Train */
+            n_train: number | null;
+            /** Notes */
+            notes: string[];
+            /** Size Source */
+            size_source: string;
+            /** Skipped */
+            skipped: string;
+            /** Time Error */
+            time_error: string;
+            /** Total S */
+            total_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** Evolution */
+        Evolution: {
+            /** Epochs */
+            epochs: number[];
+            /** Series */
+            series: {
+                [key: string]: (number | null)[];
+            };
+        };
         /** Finding */
         Finding: {
             /**
@@ -400,6 +2552,75 @@ export interface components {
             level: string;
             /** Message */
             message: string;
+        };
+        /** FirstEpochScores */
+        FirstEpochScores: {
+            /** Epoch */
+            epoch: number;
+            /** Exact */
+            exact: number;
+            /** Within One */
+            within_one?: number | null;
+        };
+        /** FormulaRow */
+        FormulaRow: {
+            /** Formula */
+            formula: string;
+            /** Term */
+            term: string;
+            /** Value */
+            value: string;
+        };
+        /** GpuView */
+        GpuView: {
+            /** Free */
+            free: boolean;
+            /** Free Gb */
+            free_gb: number;
+            /** Index */
+            index: number;
+            /** Memory Total Gb */
+            memory_total_gb: number;
+            /** Memory Used Gb */
+            memory_used_gb: number;
+            /** Name */
+            name: string;
+            /** Processes */
+            processes: number;
+            /** Utilization Pct */
+            utilization_pct: number;
+        };
+        /** GroupGap */
+        GroupGap: {
+            /** Gap */
+            gap: number | null;
+            /** High */
+            high: number | null;
+            /** High Group */
+            high_group: string | null;
+            /** Low */
+            low: number | null;
+            /** Low Group */
+            low_group: string | null;
+            /** Metric */
+            metric: string;
+        };
+        /** GroupRow */
+        GroupRow: {
+            /** Ci */
+            ci: {
+                [key: string]: (number | null)[];
+            } | null;
+            /** Group */
+            group: string;
+            /** Metrics */
+            metrics: {
+                [key: string]: number | null;
+            };
+            /** N */
+            n: number;
+            /** Small */
+            small: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -435,6 +2656,249 @@ export interface components {
             ridge_epochs: number[];
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
+        };
+        /**
+         * Interval
+         * @description A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).
+         */
+        Interval: {
+            /** Estimate */
+            estimate: number | null;
+            /** Hi */
+            hi: number | null;
+            /** Lo */
+            lo: number | null;
+        };
+        /** Intervals */
+        Intervals: {
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["Interval"];
+            };
+            /** N Boot */
+            n_boot: number;
+            /** Note */
+            note: string;
+            /** Seed */
+            seed: number;
+        };
+        /** JobDetail */
+        JobDetail: {
+            /** Command */
+            command: string[];
+            /** Command Short */
+            command_short: string;
+            /** Command Text */
+            command_text: string;
+            /** Config */
+            config: string;
+            /** Exit Code */
+            exit_code: number | null;
+            /** Git */
+            git: string | null;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Started */
+            started: number;
+            /** Status */
+            status: string;
+            /** Strategy */
+            strategy: string;
+            /** Tail */
+            tail: string;
+            /** Tail Truncated */
+            tail_truncated: boolean;
+            /** User */
+            user: string;
+        };
+        /** JobRow */
+        JobRow: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Exit Code */
+            exit_code: number | null;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Started */
+            started: number;
+            /** Status */
+            status: string;
+            /** Strategy */
+            strategy: string;
+        };
+        /**
+         * LaunchForm
+         * @description Los valores del formulario. Todo se vuelve a validar en el servidor.
+         */
+        LaunchForm: {
+            /** Batch Size */
+            batch_size?: number | null;
+            /** Config */
+            config: string;
+            /** Epochs */
+            epochs?: number | null;
+            /**
+             * Estimate Gpu
+             * @description GPU to estimate for when none is detected.
+             */
+            estimate_gpu?: string | null;
+            /** Estimate N Gpus */
+            estimate_n_gpus?: number | null;
+            /** Gpus */
+            gpus?: number[];
+            logging?: components["schemas"]["LoggingForm"];
+            /** Micro Batches */
+            micro_batches?: number | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * N Train
+             * @description Training images, for the estimate only.
+             */
+            n_train?: number | null;
+            /** Overrides */
+            overrides?: {
+                [key: string]: string;
+            };
+            /** Precision */
+            precision?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Strategy */
+            strategy: string;
+        };
+        /** LaunchLimits */
+        LaunchLimits: {
+            /** Batch Size */
+            batch_size: [
+                number,
+                number
+            ];
+            /** Epochs */
+            epochs: [
+                number,
+                number
+            ];
+            /** Micro Batches */
+            micro_batches: [
+                number,
+                number
+            ];
+            /** Seed */
+            seed: [
+                number,
+                number
+            ];
+        };
+        /** LaunchOptions */
+        LaunchOptions: {
+            /** Configs */
+            configs: components["schemas"]["ConfigChoice"][];
+            /** Default Gpus */
+            default_gpus: {
+                [key: string]: number[];
+            };
+            /** Estimate Gpus */
+            estimate_gpus: string[];
+            /** Fns */
+            fns: string[];
+            /** Gpus */
+            gpus: components["schemas"]["GpuView"][];
+            /** Gpus Note */
+            gpus_note: string;
+            /** Inspects */
+            inspects: string[];
+            /** Layers */
+            layers: string[];
+            limits: components["schemas"]["LaunchLimits"];
+            /** Machine */
+            machine: string | null;
+            /** Models */
+            models: string[];
+            /** Override Keys */
+            override_keys: string[];
+            /** Precisions */
+            precisions: string[];
+            /** Presets */
+            presets: {
+                [key: string]: components["schemas"]["LoggingPreset"];
+            };
+            /** Read Only */
+            read_only: boolean;
+            /** Strategies */
+            strategies: components["schemas"]["StrategyChoice"][];
+            /** Traces */
+            traces: string[];
+            /** Write Locked */
+            write_locked: boolean;
+        };
+        /** LaunchRequest */
+        LaunchRequest: {
+            /** Batch Size */
+            batch_size?: number | null;
+            /** Config */
+            config: string;
+            /**
+             * Confirm Warnings
+             * @default false
+             */
+            confirm_warnings: boolean;
+            /** Epochs */
+            epochs?: number | null;
+            /**
+             * Estimate Gpu
+             * @description GPU to estimate for when none is detected.
+             */
+            estimate_gpu?: string | null;
+            /** Estimate N Gpus */
+            estimate_n_gpus?: number | null;
+            /** Gpus */
+            gpus?: number[];
+            /**
+             * Idempotency Key
+             * @description Generated by the client, once per form.
+             */
+            idempotency_key: string;
+            logging?: components["schemas"]["LoggingForm"];
+            /** Micro Batches */
+            micro_batches?: number | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * N Train
+             * @description Training images, for the estimate only.
+             */
+            n_train?: number | null;
+            /** Overrides */
+            overrides?: {
+                [key: string]: string;
+            };
+            /** Precision */
+            precision?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Strategy */
+            strategy: string;
+        };
+        /** LaunchResult */
+        LaunchResult: {
+            /** Already Launched */
+            already_launched: boolean;
+            job: components["schemas"]["JobDetail"];
         };
         /**
          * LayerHeatmap
@@ -489,6 +2953,29 @@ export interface components {
             run_id: string;
         };
         /**
+         * LiveProgress
+         * @description Where a run that is still training is (only for state `running`).
+         */
+        LiveProgress: {
+            /**
+             * Batch
+             * @description Latest batch event of that epoch, if the batch monitor is on.
+             */
+            batch?: number | null;
+            /**
+             * Epoch
+             * @description Epoch in progress (latest `epoch_start`).
+             */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Planned epochs.
+             */
+            epochs?: number | null;
+            /** N Batches */
+            n_batches?: number | null;
+        };
+        /**
          * LlrdStudy
          * @description Step size per block against the layer-wise LR decay schedule.
          */
@@ -533,6 +3020,632 @@ export interface components {
             /** Slope */
             slope?: number | null;
         };
+        /**
+         * LoggingForm
+         * @description Qué registrar: un preajuste y, solo con ``custom``, las opciones sueltas.
+         */
+        LoggingForm: {
+            /** Fn */
+            fn?: string[];
+            /** Inspect */
+            inspect?: string[];
+            /** Layers */
+            layers?: string[];
+            /**
+             * Monitor
+             * @default false
+             */
+            monitor: boolean;
+            /**
+             * Preset
+             * @default basic
+             * @enum {string}
+             */
+            preset: "basic" | "full" | "custom";
+            /**
+             * Trace
+             * @default simple
+             */
+            trace: string;
+        };
+        /** LoggingPreset */
+        LoggingPreset: {
+            /** Fn */
+            fn: string[];
+            /** Inspect */
+            inspect: string[];
+            /** Layers */
+            layers: string[];
+            /** Monitor */
+            monitor: boolean;
+            /** Trace */
+            trace: string;
+        };
+        /**
+         * MetricSeries
+         * @description One validation metric per epoch, aligned with ``RunDetail.curves``.
+         */
+        MetricSeries: {
+            /** Higher Is Better */
+            higher_is_better: boolean;
+            /**
+             * Key
+             * @description Column of the epoch table, e.g. 'val_qwk'.
+             */
+            key: string;
+            /**
+             * Label
+             * @description Short name, e.g. 'QWK'.
+             */
+            label: string;
+            /**
+             * Values
+             * @description One value per entry of `curves`; null where missing.
+             */
+            values: (number | null)[];
+        };
+        /** OperatingResult */
+        OperatingResult: {
+            /** Auc */
+            auc: number | null;
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Cls
+             * @default 0
+             */
+            cls: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Criteria */
+            criteria: string[];
+            /**
+             * Criterion
+             * @default fixed
+             */
+            criterion: string;
+            /** Cutoffs */
+            cutoffs: components["schemas"]["Cutoff"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Interval Note */
+            interval_note: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["Interval"];
+            };
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Boot
+             * @default 0
+             */
+            n_boot: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Point */
+            point: number[];
+            /** Prevalence Observed */
+            prevalence_observed: number | null;
+            /** Prevalence Used */
+            prevalence_used: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Roc X */
+            roc_x: number[];
+            /** Roc Y */
+            roc_y: number[];
+            /** Sens Target */
+            sens_target: number | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Threshold Warning */
+            threshold_warning: string | null;
+        };
+        /**
+         * PaceBatches
+         * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
+         */
+        PaceBatches: {
+            /** Data Time S */
+            data_time_s: (number | null)[];
+            /**
+             * N Events
+             * @description Batch events kept by the server (the most recent ones).
+             */
+            n_events: number;
+            /**
+             * Progress
+             * @description Fractional epoch: (epoch - 1) + batch / n_batches.
+             */
+            progress: number[];
+            /** Samples Per S */
+            samples_per_s: (number | null)[];
+            /** Step Time S */
+            step_time_s: (number | null)[];
+        };
+        /** PaceDiagnosis */
+        PaceDiagnosis: {
+            /**
+             * Level
+             * @description bad | warn | ok | none (inspector_data.diagnose_data_wait).
+             */
+            level: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * PaceEpochs
+         * @description Per finished epoch; every list has one entry per epoch of `epochs`.
+         */
+        PaceEpochs: {
+            /** Data Wait Frac */
+            data_wait_frac: (number | null)[];
+            /** Epochs */
+            epochs: number[];
+            /** Samples Per S */
+            samples_per_s: (number | null)[];
+            /** Time S */
+            time_s: (number | null)[];
+        };
+        /** PaceKpis */
+        PaceKpis: {
+            /** Data Wait Frac */
+            data_wait_frac?: number | null;
+            /** Mean Samples Per S */
+            mean_samples_per_s?: number | null;
+            /** Median Step Ms */
+            median_step_ms?: number | null;
+            /** P95 Step Ms */
+            p95_step_ms?: number | null;
+        };
+        /** PerClassResult */
+        PerClassResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Classes */
+            classes: components["schemas"]["ClassRow"][];
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Threshold Note */
+            threshold_note: string | null;
+            /** Trend */
+            trend: components["schemas"]["ClassTrend"][];
+            /** Trend Epochs */
+            trend_epochs: number[];
+        };
+        /**
+         * PredictionSetup
+         * @description The Predictor form filled in from a run (the link "Predict this configuration").
+         */
+        PredictionSetup: {
+            /** Available */
+            available: boolean;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            params?: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** PredictionView */
+        PredictionView: {
+            answer: components["schemas"]["PredictorAnswer"];
+            /** Assumptions */
+            assumptions: string;
+            /** Calibrated With Rc */
+            calibrated_with_rc: boolean;
+            /** Energy Caption */
+            energy_caption: string;
+            /** Energy Note */
+            energy_note: string;
+            /** Energy Rows */
+            energy_rows: components["schemas"]["FormulaRow"][];
+            /** Memory Rows */
+            memory_rows: components["schemas"]["FormulaRow"][];
+            /** Notes */
+            notes: string[];
+            params: components["schemas"]["PredictorParams"];
+            profile: components["schemas"]["PredictorProfile"];
+            /** Time Rows */
+            time_rows: components["schemas"]["FormulaRow"][];
+            trust: components["schemas"]["PredictorTrust"];
+        };
+        /**
+         * PredictorAnswer
+         * @description The numbers of one configuration. An epoch is training plus validation; the inspection
+         *     of a run (monitor, Grad-CAM) is not part of it.
+         */
+        PredictorAnswer: {
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Bottleneck */
+            bottleneck: string;
+            /** Efficiency */
+            efficiency: number;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Energy Total Wh */
+            energy_total_wh: number;
+            /**
+             * Epoch S
+             * @description Time of one epoch, training plus validation.
+             */
+            epoch_s: number;
+            /** Epochs */
+            epochs: number;
+            /** Eval Epoch S */
+            eval_epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** Gpu Vram Gb */
+            gpu_vram_gb?: number | null;
+            /** Recommended Batch */
+            recommended_batch: number;
+            /**
+             * Sentence
+             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             */
+            sentence: string;
+            /** Speedup */
+            speedup: number;
+            /** Throughput Source */
+            throughput_source: string;
+            /**
+             * Total S
+             * @description `epochs` epochs, training plus validation.
+             */
+            total_s: number;
+            /** Train Epoch S */
+            train_epoch_s: number;
+            /** Train Ips Per Gpu */
+            train_ips_per_gpu: number;
+            /** Train Total S */
+            train_total_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorGpu */
+        PredictorGpu: {
+            /** Fp32 Tflops */
+            fp32_tflops: number;
+            /** Name */
+            name: string;
+            /**
+             * Power Calibrated
+             * @description The power per GPU was measured here; otherwise a TDP fallback.
+             */
+            power_calibrated: boolean;
+            /**
+             * Throughput Fit
+             * @description measured | transferred | none: whether the AMP throughput fit was measured on this GPU or moved from another by the datasheets.
+             */
+            throughput_fit: string;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorLimits */
+        PredictorLimits: {
+            /** Batch */
+            batch: [
+                number,
+                number
+            ];
+            /** Epochs */
+            epochs: [
+                number,
+                number
+            ];
+            /** Micro Batches */
+            micro_batches: [
+                number,
+                number
+            ];
+            /** N Gpus */
+            n_gpus: [
+                number,
+                number
+            ];
+            /** Rc */
+            rc: [
+                number,
+                number
+            ];
+            /** Train */
+            train: [
+                number,
+                number
+            ];
+        };
+        /** PredictorModelOption */
+        PredictorModelOption: {
+            /** Gflops Fwd */
+            gflops_fwd: number;
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+        };
+        /** PredictorOptions */
+        PredictorOptions: {
+            /** Datasets */
+            datasets: components["schemas"]["DatasetPreset"][];
+            defaults: components["schemas"]["PredictorParams"];
+            /** Disks */
+            disks: string[];
+            /** Gpus */
+            gpus: components["schemas"]["PredictorGpu"][];
+            /** Img Sizes */
+            img_sizes: number[];
+            limits: components["schemas"]["PredictorLimits"];
+            /**
+             * Models
+             * @description The curated, calibrated models. Any other timm name is profiled in a child process.
+             */
+            models: components["schemas"]["PredictorModelOption"][];
+            /** Precisions */
+            precisions: string[];
+            /**
+             * Seen Models
+             * @description Models of the runs in logs/ outside the curated table.
+             */
+            seen_models: string[];
+            /** Strategies */
+            strategies: string[];
+        };
+        /**
+         * PredictorParams
+         * @description The configuration the predictor answers for (every field is a query parameter).
+         */
+        PredictorParams: {
+            /**
+             * Batch
+             * @description Global batch size (split across the GPUs of a data-parallel run).
+             */
+            batch: number;
+            /**
+             * Dataset
+             * @description Preset id, or 'custom'.
+             */
+            dataset: string;
+            /** Disk */
+            disk: string;
+            /** Epochs */
+            epochs: number;
+            /** Gpu */
+            gpu: string;
+            /** Img Size */
+            img_size: number;
+            /** In Chans */
+            in_chans: number;
+            /** Micro Batches */
+            micro_batches: number;
+            /** Model */
+            model: string;
+            /** N Gpus */
+            n_gpus: number;
+            /** Num Classes */
+            num_classes: number;
+            /** Precision */
+            precision: string;
+            /**
+             * Rc
+             * @description Measured single-GPU fp32 img/s to calibrate with.
+             */
+            rc?: number | null;
+            /** Strategy */
+            strategy: string;
+            /** Train */
+            train: number;
+            /** Val */
+            val?: number | null;
+        };
+        /** PredictorProfile */
+        PredictorProfile: {
+            /**
+             * Calibrated
+             * @description A curated table entry (False = profiled automatically).
+             */
+            calibrated: boolean;
+            /** Gflops Fwd */
+            gflops_fwd: number;
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+            /** Saved Gb Per Img */
+            saved_gb_per_img?: number | null;
+        };
+        /** PredictorScalingPoint */
+        PredictorScalingPoint: {
+            /** Bottleneck */
+            bottleneck: string;
+            /** Efficiency */
+            efficiency: number;
+            /** Energy Total Wh */
+            energy_total_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** N Gpus */
+            n_gpus: number;
+            /** Speedup */
+            speedup: number;
+            /** Train Epoch S */
+            train_epoch_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** PredictorScalingView */
+        PredictorScalingView: {
+            /** Cost */
+            cost: components["schemas"]["CostRow"][];
+            /**
+             * Gpu Hours
+             * @description GPU-hours the chosen configuration bills: total time x GPUs of a data-parallel run.
+             */
+            gpu_hours: number;
+            /** Note */
+            note: string;
+            /** Points */
+            points: components["schemas"]["PredictorScalingPoint"][];
+            /**
+             * Strategy Used
+             * @description The strategy the points are for (data-parallel when the chosen one is not).
+             */
+            strategy_used: string;
+        };
+        /**
+         * PredictorTrust
+         * @description How far the predictor can be trusted on the chosen GPU, from the real runs of logs/.
+         */
+        PredictorTrust: {
+            /**
+             * Done
+             * @description Runs already checked.
+             */
+            done: number;
+            /** Gpu */
+            gpu: string;
+            /** Median Abs Pct */
+            median_abs_pct?: number | null;
+            /**
+             * N Runs
+             * @description Runs on this GPU with both a prediction and a measured epoch time.
+             */
+            n_runs: number;
+            /**
+             * Running
+             * @description The first pass over the logs is still going.
+             */
+            running: boolean;
+            /** Sentence */
+            sentence: string;
+            /** Total */
+            total: number;
+        };
+        /** QualityPoint */
+        QualityPoint: {
+            /** Epoch */
+            epoch: number;
+            /** Train F1 */
+            train_f1: number;
+            /** Val F1 */
+            val_f1: number;
+        };
+        /**
+         * QualityView
+         * @description The F1 prior of the configuration and the predictor's record against measured epoch times.
+         */
+        QualityView: {
+            /** Band */
+            band: number;
+            /** Best Epoch */
+            best_epoch: number;
+            /** Confidence */
+            confidence: string;
+            /** Curve */
+            curve: components["schemas"]["QualityPoint"][];
+            /** Done */
+            done: number;
+            /** Early Stop Epoch */
+            early_stop_epoch: number;
+            /** Expected Best F1 */
+            expected_best_f1: number;
+            /** Groups */
+            groups: components["schemas"]["ErrorGroupRow"][];
+            /** Notes */
+            notes: string[];
+            /**
+             * Prior Applies
+             * @description The prior is anchored to BigEarthNet runs.
+             */
+            prior_applies: boolean;
+            /** Prior Note */
+            prior_note: string;
+            /** Running */
+            running: boolean;
+            /** Total */
+            total: number;
+        };
         /** Reading */
         Reading: {
             /** Code */
@@ -575,10 +3688,18 @@ export interface components {
             /** Curves */
             curves: components["schemas"]["EpochCurvePoint"][];
             /**
+             * Devices
+             * @description GPU names recorded in the run's manifest (`env.devices`); empty if none.
+             * @default []
+             */
+            devices: string[];
+            /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).
              */
             has_layers: boolean;
+            /** @description Current epoch and batch while the run is `running`; else null. */
+            live?: components["schemas"]["LiveProgress"] | null;
             /** Metric Long Name */
             metric_long_name: string;
             /** Metric Name */
@@ -586,6 +3707,12 @@ export interface components {
             run: components["schemas"]["RunRow"];
             /** Settings */
             settings: components["schemas"]["Setting"][];
+            /**
+             * Val Metrics
+             * @description Every val_* column of the epoch table except val_loss (which is in `curves`), the main metric first; empty without an epoch table.
+             * @default []
+             */
+            val_metrics: components["schemas"]["MetricSeries"][];
             verdict: components["schemas"]["VerdictOut"];
         };
         /** RunHistograms */
@@ -612,6 +3739,122 @@ export interface components {
             run_id: string;
         };
         /**
+         * RunLog
+         * @description The tail of a run's training log.
+         */
+        RunLog: {
+            /**
+             * Anomalies
+             * @description Up to 5 lines that report an anomaly (exploding or vanishing gradients, dead units, OOM) over the whole log.
+             * @default []
+             */
+            anomalies: string[];
+            /** Available */
+            available: boolean;
+            /**
+             * First Line
+             * @description 1-based number of the first returned line.
+             * @default 1
+             */
+            first_line: number;
+            /**
+             * Lines
+             * @description The last `lines` lines at most, in order.
+             * @default []
+             */
+            lines: string[];
+            /**
+             * N Anomalies
+             * @default 0
+             */
+            n_anomalies: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Note
+             * @description Why the log is not served (missing, too large).
+             * @default
+             */
+            note: string;
+            /**
+             * Size Bytes
+             * @default 0
+             */
+            size_bytes: number;
+            /**
+             * Total Lines
+             * @default 0
+             */
+            total_lines: number;
+            /**
+             * Truncated
+             * @description `total_lines` is more than were returned.
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /**
+         * RunPredictionRow
+         * @description What the predictor said for one run's own setup, and what the run measured.
+         */
+        RunPredictionRow: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Error Pct */
+            error_pct?: number | null;
+            /** Gpu */
+            gpu?: string | null;
+            /** Gpu Known */
+            gpu_known: boolean;
+            /** Img Size */
+            img_size: number;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             */
+            kind: string;
+            /** Measured S */
+            measured_s?: number | null;
+            /** Measured Wh */
+            measured_wh?: number | null;
+            /** N Gpus */
+            n_gpus?: number | null;
+            /** N Train */
+            n_train?: number | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Predicted S */
+            predicted_s?: number | null;
+            /** Predicted Wh */
+            predicted_wh?: number | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Skipped
+             * @default
+             */
+            skipped: string;
+            /** Throughput */
+            throughput: string;
+        };
+        /** RunPredictions */
+        RunPredictions: {
+            /** Done */
+            done: number;
+            /** Rows */
+            rows: components["schemas"]["RunPredictionRow"][];
+            /** Running */
+            running: boolean;
+            /** Total */
+            total: number;
+        };
+        /**
          * RunRow
          * @description One row of the Runs table.
          */
@@ -633,7 +3876,7 @@ export interface components {
             epochs_done: number;
             /**
              * Id
-             * @description Stable run id (the run's timestamp); safe to use in a URL.
+             * @description Stable run id: the run's timestamp, plus '-' and a folder tag when another run shares it; safe to use in a URL.
              */
             id: string;
             /** Metric Name */
@@ -691,6 +3934,133 @@ export interface components {
              */
             verdict: string;
         };
+        /** SampleDetail */
+        SampleDetail: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /** Cam Class */
+            cam_class: string | null;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Epochs */
+            epochs: number[];
+            /**
+             * Has Cam
+             * @default false
+             */
+            has_cam: boolean;
+            /** Lines */
+            lines: components["schemas"]["TrajectoryLine"][];
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Reason */
+            reason: string | null;
+            row: components["schemas"]["SampleRow"] | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+        };
+        /** SamplePage */
+        SamplePage: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /**
+             * Has Thumbs
+             * @default false
+             */
+            has_thumbs: boolean;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Right
+             * @default 0
+             */
+            n_right: number;
+            /**
+             * N Samples
+             * @default 0
+             */
+            n_samples: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            /** Previous Epoch */
+            previous_epoch: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Rows */
+            rows: components["schemas"]["SampleRow"][];
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** SamplePoint */
         SamplePoint: {
             /** Batch */
@@ -698,12 +4068,456 @@ export interface components {
             /** Epoch */
             epoch: number;
         };
+        /** SampleRow */
+        SampleRow: {
+            /** Confidence */
+            confidence: number;
+            /** Correct */
+            correct: boolean;
+            /**
+             * Flip
+             * @default
+             */
+            flip: string;
+            /** Loss */
+            loss: number | null;
+            /** Pos */
+            pos: number;
+            /** Pred */
+            pred: string;
+            /** Top */
+            top: components["schemas"]["ClassProb"][];
+            /** True */
+            true: string;
+        };
+        /** ScalingPoint */
+        ScalingPoint: {
+            /** Epoch Min */
+            epoch_min: number;
+            /** Run Id */
+            run_id: string;
+            /** Workers */
+            workers: number;
+        };
+        /** ScalingView */
+        ScalingView: {
+            /** Points */
+            points: components["schemas"]["ScalingPoint"][];
+            /**
+             * Theoretical Min
+             * @description Perfect scaling from the baseline, minutes per epoch.
+             */
+            theoretical_min: number[];
+            /** Workers */
+            workers: number[];
+        };
         /** Setting */
         Setting: {
             /** Name */
             name: string;
             /** Value */
             value: string;
+        };
+        /** SpeedupNote */
+        SpeedupNote: {
+            /**
+             * Level
+             * @description info | warn
+             */
+            level: string;
+            /** Text */
+            text: string;
+        };
+        /** SpeedupPrediction */
+        SpeedupPrediction: {
+            /** Error Pct */
+            error_pct: number;
+            /** Measured */
+            measured: number;
+            /** Predicted */
+            predicted: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Within
+             * @description Within 15 % of the prediction.
+             */
+            within: boolean;
+        };
+        /** SpeedupRow */
+        SpeedupRow: {
+            /** Baseline */
+            baseline: boolean;
+            /** Mean Epoch S */
+            mean_epoch_s: number;
+            /** Notes */
+            notes: string[];
+            /** Run Id */
+            run_id: string;
+            /**
+             * Speedup
+             * @description Baseline epoch time over this run's.
+             */
+            speedup: number | null;
+        };
+        /** SpeedupView */
+        SpeedupView: {
+            /** Available */
+            available: boolean;
+            /** Baseline Id */
+            baseline_id?: string | null;
+            /**
+             * Candidates
+             * @description Runs that can be the baseline (they have epoch timing).
+             * @default []
+             */
+            candidates: string[];
+            /**
+             * Excluded
+             * @description Selected runs without epoch timing.
+             * @default 0
+             */
+            excluded: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: components["schemas"]["SpeedupNote"][];
+            prediction?: components["schemas"]["SpeedupPrediction"] | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["SpeedupRow"][];
+            scaling?: components["schemas"]["ScalingView"] | null;
+        };
+        /** SplitDistribution */
+        SplitDistribution: {
+            /**
+             * Counts
+             * @description Samples per class (positives, when a sample can have several).
+             */
+            counts: number[];
+            /**
+             * Labels Per Sample
+             * @description Multi-label only: mean labels per sample.
+             */
+            labels_per_sample?: number | null;
+            /** Largest */
+            largest: string;
+            /**
+             * N
+             * @description Samples of the split (None if not known).
+             */
+            n?: number | null;
+            /**
+             * Providers
+             * @description Samples per hospital, where there are several.
+             */
+            providers?: {
+                [key: string]: number;
+            };
+            /**
+             * Ratio
+             * @description Largest class over smallest (None if a class is empty).
+             */
+            ratio?: number | null;
+            /**
+             * Reading
+             * @description How to read the imbalance, in the language of the request.
+             */
+            reading: string;
+            /** Smallest */
+            smallest: string;
+            /**
+             * Split
+             * @description train | val | test (validation of a run's monitor: val)
+             */
+            split: string;
+        };
+        /** StopRequest */
+        StopRequest: Record<string, never>;
+        /** StrategyChoice */
+        StrategyChoice: {
+            /** Enabled */
+            enabled: boolean;
+            /** Fixed Batch Precision */
+            fixed_batch_precision: boolean;
+            /** Inspect Supported */
+            inspect_supported: boolean;
+            /** Max Gpus */
+            max_gpus: number | null;
+            /** Min Gpus */
+            min_gpus: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
+            /** Trace Choices */
+            trace_choices: string[];
+        };
+        /** SubgroupResult */
+        SubgroupResult: {
+            /**
+             * Available
+             * @default true
+             */
+            available: boolean;
+            /**
+             * Data
+             * @default subset
+             */
+            data: string;
+            /** Epoch */
+            epoch: number | null;
+            /** Gaps */
+            gaps: components["schemas"]["GroupGap"][];
+            /** Groups */
+            groups: components["schemas"]["GroupRow"][];
+            /** Interval Note */
+            interval_note: string | null;
+            /**
+             * Min Size
+             * @default 20
+             */
+            min_size: number;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /**
+             * N Boot
+             * @default 0
+             */
+            n_boot: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Origin
+             * @default monitor
+             */
+            origin: string;
+            /**
+             * Origin Note
+             * @default
+             */
+            origin_note: string;
+            overall: components["schemas"]["GroupRow"] | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @default val
+             */
+            source: string;
+            /** Threshold */
+            threshold: number | null;
+            /** Variable */
+            variable: string | null;
+            /** Variables */
+            variables: string[];
+        };
+        /** Sweep */
+        Sweep: {
+            /** Best F1 */
+            best_f1: number;
+            /** Best Threshold */
+            best_threshold: number;
+            /** F1 */
+            f1: (number | null)[];
+            /** Precision */
+            precision: (number | null)[];
+            /** Sensitivity */
+            sensitivity: (number | null)[];
+            /** Specificity */
+            specificity: (number | null)[];
+            /** Thresholds */
+            thresholds: number[];
+        };
+        /**
+         * SystemGpu
+         * @description Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample).
+         */
+        SystemGpu: {
+            /** Index */
+            index: number;
+            /** Mem Total Mb */
+            mem_total_mb?: number | null;
+            /** Mem Used Mb */
+            mem_used_mb: (number | null)[];
+            /** Name */
+            name: string;
+            /** Power W */
+            power_w: (number | null)[];
+            /** T S */
+            t_s: number[];
+            /** Temp C */
+            temp_c: (number | null)[];
+            /** Util Pct */
+            util_pct: (number | null)[];
+        };
+        /** SystemGpuSummary */
+        SystemGpuSummary: {
+            /**
+             * Energy Wh
+             * @description Trapezoidal integral of the sampled power: an estimate, not a metered value.
+             */
+            energy_wh?: number | null;
+            /** Index */
+            index: number;
+            /** Mem Mean Mb */
+            mem_mean_mb?: number | null;
+            /** Mem Peak Mb */
+            mem_peak_mb?: number | null;
+            /** Name */
+            name: string;
+            /** Power Mean W */
+            power_mean_w?: number | null;
+            /** Power Peak W */
+            power_peak_w?: number | null;
+            /** Temp Peak C */
+            temp_peak_c?: number | null;
+            /** Util Mean Pct */
+            util_mean_pct?: number | null;
+            /** Util Peak Pct */
+            util_peak_pct?: number | null;
+        };
+        /** SystemHost */
+        SystemHost: {
+            /** Cpu Pct */
+            cpu_pct: (number | null)[];
+            /** Proc Cpu Pct */
+            proc_cpu_pct: (number | null)[];
+            /** Proc Rss Mb */
+            proc_rss_mb: (number | null)[];
+            /** Ram Used Pct */
+            ram_used_pct: (number | null)[];
+            /** T S */
+            t_s: number[];
+        };
+        /** TopConfusion */
+        TopConfusion: {
+            /** Lift */
+            lift: number;
+            /** Pred */
+            pred: string;
+            /** True */
+            true: string;
+            /** Value */
+            value: number;
+        };
+        /**
+         * TrainingCurves
+         * @description What the Curves view needs beyond ``RunDetail`` (losses, metrics and the test value are there).
+         */
+        TrainingCurves: {
+            /**
+             * Available
+             * @description At least one epoch has finished.
+             */
+            available: boolean;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Lr
+             * @description Learning rate per epoch, one value per entry of `epochs`; null when the epoch table has no such column.
+             */
+            lr?: (number | null)[] | null;
+            /**
+             * Needs
+             * @description Sentence shown when `available` is false.
+             */
+            needs: string;
+        };
+        /** TrainingPace */
+        TrainingPace: {
+            /** Available */
+            available: boolean;
+            /**
+             * Batch Hint
+             * @description What produces the per-batch chart when it is missing.
+             * @default
+             */
+            batch_hint: string;
+            batches?: components["schemas"]["PaceBatches"] | null;
+            diagnosis?: components["schemas"]["PaceDiagnosis"] | null;
+            epochs?: components["schemas"]["PaceEpochs"] | null;
+            /** @default {} */
+            kpis: components["schemas"]["PaceKpis"];
+            /** Needs */
+            needs: string;
+        };
+        /** TrainingSystem */
+        TrainingSystem: {
+            /** Available */
+            available: boolean;
+            /**
+             * Gpus
+             * @default []
+             */
+            gpus: components["schemas"]["SystemGpu"][];
+            host?: components["schemas"]["SystemHost"] | null;
+            /**
+             * Mean Total Power W
+             * @description Mean of the power summed over GPUs.
+             */
+            mean_total_power_w?: number | null;
+            /**
+             * N Samples
+             * @description ``system`` events kept by the server.
+             * @default 0
+             */
+            n_samples: number;
+            /** Needs */
+            needs: string;
+            /**
+             * Summary
+             * @default []
+             */
+            summary: components["schemas"]["SystemGpuSummary"][];
+            /**
+             * Thinned
+             * @description The series were thinned to at most `max_points` samples each (the summary uses all of them).
+             * @default false
+             */
+            thinned: boolean;
+            /** Total Energy Wh */
+            total_energy_wh?: number | null;
+        };
+        /** TrainingView */
+        TrainingView: {
+            curves: components["schemas"]["TrainingCurves"];
+            /**
+             * Live
+             * @description The run is still training: the data grow.
+             */
+            live: boolean;
+            pace: components["schemas"]["TrainingPace"];
+            /** Run Id */
+            run_id: string;
+            system: components["schemas"]["TrainingSystem"];
+        };
+        /** TrajectoryLine */
+        TrajectoryLine: {
+            /** Index */
+            index: number;
+            /** Is True */
+            is_true: boolean;
+            /** Name */
+            name: string;
+            /** Probs */
+            probs: (number | null)[];
         };
         /** ValidationError */
         ValidationError: {
@@ -726,6 +4540,8 @@ export interface components {
             best_metric?: number | null;
             /** Headline */
             headline: string;
+            /** Loss Rise From */
+            loss_rise_from?: number | null;
             /**
              * Problem Levels
              * @default []
@@ -748,6 +4564,560 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_compare_api_compare_get: {
+        parameters: {
+            query: {
+                runs: string;
+                aggregate?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_compare_speedup_api_compare_speedup_get: {
+        parameters: {
+            query: {
+                runs: string;
+                baseline?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeedupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_datasets_api_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetRow"][];
+                };
+            };
+        };
+    };
+    get_dataset_api_datasets__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_example_image_api_datasets__name__classes__k__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                k: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_api_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRow"][];
+                };
+            };
+        };
+    };
+    get_job_api_jobs__job_id__get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_job_api_jobs__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_job_api_launch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_launch_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_options_api_launch_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchOptions"];
+                };
+            };
+        };
+    };
+    get_benchmarks_api_predictor_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkItem"][];
+                };
+            };
+        };
+    };
+    get_benchmark_api_predictor_benchmarks__bench_id__get: {
+        parameters: {
+            query?: {
+                epochs?: number;
+            };
+            header?: never;
+            path: {
+                bench_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_estimate_api_predictor_estimate_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_options_api_predictor_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictorOptions"];
+                };
+            };
+        };
+    };
+    get_quality_api_predictor_quality_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_predictions_api_predictor_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPredictions"];
+                };
+            };
+        };
+    };
+    get_scaling_api_predictor_scaling_get: {
+        parameters: {
+            query?: {
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictorScalingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_runs_get: {
         parameters: {
             query?: never;
@@ -764,6 +5134,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRow"][];
+                };
+            };
+        };
+    };
+    best_runs_api_runs_best_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestRun"][];
                 };
             };
         };
@@ -899,6 +5289,491 @@ export interface operations {
             };
         };
     };
+    get_cases_api_runs__run_id__cases_get: {
+        parameters: {
+            query?: {
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseSet"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_case_image_api_runs__run_id__cases__k__image_get: {
+        parameters: {
+            query?: {
+                layer?: string;
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                k: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_classes_api_runs__run_id__classes_get: {
+        parameters: {
+            query?: {
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_errors_api_runs__run_id__errors_get: {
+        parameters: {
+            query?: {
+                source?: ("val" | "test") | null;
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_api_runs__run_id__errors_calibration_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                bins?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_confusion_api_runs__run_id__errors_confusion_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfusionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_curves_api_runs__run_id__errors_curves_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+                n_boot?: number;
+                per_class_ci?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurvesResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_operating_point_api_runs__run_id__errors_operating_point_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                cls?: number;
+                criterion?: "fixed" | "validation" | "sensitivity" | "youden";
+                threshold?: number | null;
+                target?: number;
+                prevalence?: number | null;
+                n_boot?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatingResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_per_class_api_runs__run_id__errors_per_class_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                data?: ("full" | "subset") | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerClassResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_samples_api_runs__run_id__errors_samples_get: {
+        parameters: {
+            query?: {
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                threshold?: number | null;
+                true?: number | null;
+                pred?: number | null;
+                cls?: number | null;
+                kind?: ("tp" | "fp" | "fn") | null;
+                outcome?: "all" | "correct" | "wrong";
+                flip?: "all" | "changed" | "to_wrong" | "to_right";
+                sort?: "position" | "loss_desc" | "loss_asc" | "confidence_desc" | "confidence_asc";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamplePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_api_runs__run_id__errors_samples__pos__get: {
+        parameters: {
+            query?: {
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                threshold?: number | null;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sample_image_api_runs__run_id__errors_samples__pos__image_get: {
+        parameters: {
+            query?: {
+                layer?: "tissue" | "cam";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                pos: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subgroups_api_runs__run_id__errors_subgroups_get: {
+        parameters: {
+            query?: {
+                source?: "val" | "test";
+                /** @description Inspected epoch (validation); default the best */
+                epoch?: number | null;
+                variable?: string | null;
+                bins?: number;
+                threshold?: number | null;
+                min_size?: number;
+                n_boot?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubgroupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_histograms_api_runs__run_id__histograms_get: {
         parameters: {
             query?: {
@@ -982,6 +5857,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunLayers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_log_api_runs__run_id__log_get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_setup_api_runs__run_id__prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredictionSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_training_api_runs__run_id__training_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingView"];
                 };
             };
             /** @description Validation Error */

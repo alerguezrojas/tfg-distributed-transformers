@@ -1,4 +1,5 @@
 import type { RunRow } from "./api";
+import { datasetName, modelName } from "./names";
 
 export type SortKey = "started_at" | "dataset" | "env" | "state" | "best_val" | "test" | "duration_s";
 export type SortDir = "asc" | "desc";
@@ -11,13 +12,14 @@ export interface RunFilter {
 
 export const NO_FILTER: RunFilter = { text: "", dataset: "", state: "" };
 
-/** Runs matching the free text (title, model, dataset, env, verdict) and the two selectors. */
+/** Runs matching the free text (title, model, dataset, env, verdict: by id and by readable name,
+ * so 'vit_base' and 'ViT-B' both find a ViT-B/16) and the two selectors. */
 export function filterRuns(runs: RunRow[], f: RunFilter): RunRow[] {
   const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
   return runs.filter((r) => {
     if (f.dataset && r.dataset !== f.dataset) return false;
     if (f.state && r.state !== f.state) return false;
-    const hay = `${r.title} ${r.model} ${r.dataset} ${r.env} ${r.verdict}`.toLowerCase();
+    const hay = `${r.title} ${r.model} ${modelName(r.model)} ${r.dataset} ${datasetName(r.dataset)} ${r.env} ${r.verdict}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
@@ -64,4 +66,27 @@ export function splitTitle(title: string): { name: string; details: string } {
 
 export function distinct(runs: RunRow[], pick: (r: RunRow) => string): string[] {
   return [...new Set(runs.map(pick))].sort();
+}
+
+/** The runs that are training right now, newest first (the order the API lists them in). */
+export function runningRuns(runs: RunRow[]): RunRow[] {
+  return runs.filter((r) => r.state === "running");
+}
+
+/** What the "Running now" block says of a run: epochs done of the planned ones (a fraction from 0
+ * to 1, null when the plan is unknown), the time so far and, once an epoch is done, a linear
+ * estimate of the whole run. Nothing is invented: a missing figure stays null. */
+export function runProgress(run: RunRow): {
+  done: number;
+  total: number | null;
+  fraction: number | null;
+  elapsed: number | null;
+  estimate: number | null;
+} {
+  const total = run.planned_epochs ?? null;
+  const done = run.epochs_done;
+  const fraction = total ? Math.min(1, done / total) : null;
+  const elapsed = run.duration_s ?? null;
+  const estimate = elapsed != null && total && done > 0 && done < total ? (elapsed / done) * total : null;
+  return { done, total, fraction, elapsed, estimate };
 }

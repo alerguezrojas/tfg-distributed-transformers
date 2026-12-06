@@ -20,6 +20,7 @@ from xml.sax.saxutils import escape
 
 from src.models.arch_format import fmt_shape
 from src.web.architecture_view import color_range, fmt_params, scaled
+from src.i18n import tr
 
 
 def _attr(s: str) -> str:
@@ -57,12 +58,16 @@ _FILL_OPACITY = 0.20
 def caption(arch: dict, spec: dict | None) -> str:
     """One line under the figure: model, family, trainable parameters and input size."""
     total = sum(int(n.get("params") or 0) for n in arch.get("nodes") or [])
-    fam = FAMILY_LABEL.get(spec["family"], "model") if spec else "model"
-    text = (f"{arch.get('model') or 'Model'}, {fam}, {fmt_params(total)} trainable parameters"
-            + (f", input {arch['img_size']} px" if arch.get("img_size") else ""))
+    fam = FAMILY_LABEL.get(spec["family"], tr("model", "modelo")) if spec else tr("model", "modelo")
+    text = (tr("{m}, {fam}, {n} trainable parameters", "{m}, {fam}, {n} parámetros entrenables",
+               m=arch.get("model") or tr("Model", "Modelo"), fam=fam, n=fmt_params(total))
+            + (tr(", input {s} px", ", entrada de {s} px", s=arch["img_size"])
+               if arch.get("img_size") else ""))
     if spec:
-        text += (". The figure follows the paper of the family and is read off the real model. "
-                 "The colour is the metric at the chosen sample.")
+        text += tr(". The figure follows the paper of the family and is read off the real model. "
+                   "The colour is the metric at the chosen sample.",
+                   ". La figura sigue el artículo de la familia y se obtiene del modelo real. El "
+                   "color es la métrica en la muestra elegida.")
     return text
 
 

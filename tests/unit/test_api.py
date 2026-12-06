@@ -101,6 +101,49 @@ def test_run_detail_has_curves_and_settings(client):
     assert {"name": "training.lr", "value": "0.0001"} in d["settings"]
 
 
+def test_val_metrics_from_events_when_there_is_no_epoch_csv(client):
+    d = client.get(f"/api/runs/{STAMP}").json()
+    assert [m["key"] for m in d["val_metrics"]] == ["val_auc"]          # val_loss is in `curves`
+    auc = d["val_metrics"][0]
+    assert auc["label"] == "AUC" and auc["values"] == pytest.approx([0.6, 0.7, 0.8])
+
+
+def test_val_metrics_of_events_use_the_csv_names_and_put_the_main_one_first(tmp_path):
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    folder.mkdir(parents=True)
+    (folder / f"train_{STAMP}.log").write_text("Iniciando entrenamiento\n", encoding="utf-8")
+    evs = _events(with_layers=False)
+    for ev in evs:
+        if ev["type"] == "epoch_end":
+            ev["val"] = {"loss": 0.5, "f1": 0.3, "accuracy": 0.9, "precision": 0.4, "recall": 0.2,
+                         "auc": 0.7, "optimal_threshold": 0.2, "f1_at_optimal_threshold": 0.4}
+    (folder / f"events_{STAMP}.jsonl").write_text(
+        "\n".join(json.dumps(e) for e in evs) + "\n", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    keys = [m["key"] for m in c.get(f"/api/runs/{STAMP}").json()["val_metrics"]]
+    assert keys == ["val_auc", "val_f1", "val_acc", "val_prec", "val_rec"]
+
+
+def test_val_metrics_of_the_real_deep_trace_run():
+    folder = ROOT / "logs" / "verode" / "single" / "vit_small_patch16_224"
+    if not (folder / "events_30112026_182719.jsonl").exists():
+        pytest.skip("run 30112026_182719 is not in this checkout")
+    c = TestClient(create_app(ROOT, dist=ROOT / "no-dist"), base_url="http://127.0.0.1")
+    d = c.get("/api/runs/30112026_182719").json()
+    assert d["val_metrics"] and d["val_metrics"][0]["key"] == "val_f1"
+    assert all(len(m["values"]) == len(d["curves"]) for m in d["val_metrics"])
+
+
+def test_run_detail_devices_from_manifest(tmp_path, client):
+    assert client.get(f"/api/runs/{STAMP}").json()["devices"] == []        # no manifest, no devices
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    manifest = {"v": 1, "type": "run_manifest", "run_id": STAMP, "dataset": "medmnist_breast",
+                "env": {"host": "pc", "devices": ["Tesla V100-PCIE-32GB"]}}
+    (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    assert c.get(f"/api/runs/{STAMP}").json()["devices"] == ["Tesla V100-PCIE-32GB"]
+
+
 def test_layers_heatmaps_in_depth_order(client):
     data = client.get(f"/api/runs/{STAMP}/layers").json()
     assert data["run_id"] == STAMP
@@ -344,3 +387,146 @@ def test_alert_groups_are_shown_without_the_backbone_prefix():
                         group="backbone.norm", epoch=1, batch=3)]
     d = inside.alerts_view(STAMP, state, [])
     assert d.alerts[0].group == "norm"
+
+
+# ── Refuerzos de seguridad (#336) ───────────────────────────────────────────
+
+def _dist_with_theme_script(tmp_path, code="document.documentElement.dataset.x = 1;"):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(
+        f'<html><head><script>{code}</script></head><body>'
+        '<script type="module" src="/assets/a.js"></script></body></html>', encoding="utf-8")
+    return dist
+
+
+def test_security_headers_with_the_hash_of_the_inline_script(tmp_path):
+    import base64
+    import hashlib
+    code = "document.documentElement.dataset.x = 1;"
+    c = TestClient(create_app(tmp_path, dist=_dist_with_theme_script(tmp_path, code)),
+                   base_url="http://127.0.0.1")
+    digest = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
+    for path in ("/", "/api/runs", "/api/nope"):          # page, API and 404 alike
+        h = c.get(path).headers
+        csp = h["content-security-policy"]
+        assert f"script-src 'self' 'sha256-{digest}'" in csp
+        for part in ("default-src 'self'", "style-src 'self' 'unsafe-inline'",
+                     "img-src 'self' data:", "font-src 'self'", "object-src 'none'",
+                     "base-uri 'none'", "frame-ancestors 'none'", "connect-src 'self'"):
+            assert part in csp
+        assert "unsafe-eval" not in csp and "script-src 'self' 'unsafe-inline'" not in csp
+        assert h["x-content-type-options"] == "nosniff"
+        assert h["referrer-policy"] == "no-referrer"
+        assert h["x-frame-options"] == "DENY"
+
+
+def test_csp_hash_follows_the_script_and_without_dist_has_none(tmp_path):
+    from src.api.app import inline_script_hashes
+    a = inline_script_hashes(_dist_with_theme_script(tmp_path, "var a = 1;"))
+    (tmp_path / "dist" / "index.html").write_text("<script>var a = 2;</script>", encoding="utf-8")
+    b = inline_script_hashes(tmp_path / "dist")
+    assert len(a) == len(b) == 1 and a != b                # the module script (src) is not hashed
+    assert inline_script_hashes(tmp_path / "nowhere") == []
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "nowhere"), base_url="http://127.0.0.1")
+    assert "script-src 'self';" in c.get("/api/runs").headers["content-security-policy"]
+
+
+def test_csp_hash_reads_scripts_with_an_html_parser(tmp_path):
+    import base64
+    import hashlib
+
+    from src.api.app import inline_script_hashes
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(
+        '<script type="module" src="/a.js"></script><SCRIPT>var t = "<b>";</script >'
+        "<script>  </script>", encoding="utf-8")
+    digest = base64.b64encode(hashlib.sha256(b'var t = "<b>";').digest()).decode()
+    assert inline_script_hashes(dist) == [f"'sha256-{digest}'"]   # src and blank ones skipped
+
+
+def test_swagger_pages_are_gone_but_openapi_stays(client):
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 200
+
+
+_BAD_SPEC = {"family": "vit", "table": [{"stage": "x", "params": "many"}], "params": 10,
+             "nodes": 3, "detail": []}
+
+
+def test_malformed_architecture_spec_degrades_without_a_500(tmp_path):
+    state = RunState()
+    state.architecture = {"model": "m", "family": "vit", "nodes": [{"id": "a", "kind": "block"}],
+                          "spec": _BAD_SPEC}
+    view = inside.architecture_view(state, None, None, None)
+    assert view.available and view.svg is None and view.has_spec is False
+    assert "malformed" in view.note
+
+
+def test_malformed_architecture_spec_through_the_route(tmp_path):
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    folder.mkdir(parents=True)
+    (folder / f"train_{STAMP}.log").write_text("x\n", encoding="utf-8")
+    bad = _ev("architecture", model="m", family="vit", nodes=[{"id": "a", "kind": "block"}],
+              spec=_BAD_SPEC)
+    (folder / f"events_{STAMP}.jsonl").write_text(json.dumps(bad) + "\n", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    r = c.get(f"/api/runs/{STAMP}/architecture")
+    assert r.status_code == 200 and r.json()["svg"] is None and r.json()["note"]
+
+
+def test_a_spec_that_breaks_the_drawing_is_caught(monkeypatch):
+    def boom(*a, **k):
+        raise KeyError("stages")
+    monkeypatch.setattr(inside, "render_svg", boom)
+    state = RunState()
+    state.architecture = {"model": "m", "family": "vit", "nodes": [{"id": "a", "kind": "block"}],
+                          "spec": {"family": "vit", "table": [{"stage": "x"}]}}
+    view = inside.architecture_view(state, None, None, None)
+    assert view.svg is None and "malformed" in view.note
+
+
+# Sellos duplicados: dos carpetas con el mismo DDMMYYYY_HHMMSS son dos runs.
+
+def _two_runs_same_stamp(root):
+    for model in ("vit_tiny_patch16_224", "vit_small_patch16_224"):
+        folder = root / "logs" / "local" / "medmnist_breast" / "single" / model
+        folder.mkdir(parents=True)
+        (folder / f"train_{STAMP}.log").write_text("x\n", encoding="utf-8")
+        lines = "\n".join(json.dumps(e) for e in _events(2, with_layers=False))
+        (folder / f"events_{STAMP}.jsonl").write_text(lines + "\n", encoding="utf-8")
+        (folder / f"epoch_metrics_{STAMP}.csv").write_text(
+            "epoch,train_loss,val_loss,val_auc\n1,0.5,0.4,0.6\n", encoding="utf-8")
+
+
+def test_duplicated_stamps_give_distinct_stable_ids_and_a_warning(tmp_path):
+    _two_runs_same_stamp(tmp_path)
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    rows = c.get("/api/runs").json()
+    ids = [r["id"] for r in rows]
+    assert len(ids) == 2 and len(set(ids)) == 2
+    assert all(i.startswith(STAMP + "-") and valid_run_id(i) for i in ids)
+    assert all("same timestamp" in r["note"] for r in rows)
+    again = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    assert sorted(r["id"] for r in again.get("/api/runs").json()) == sorted(ids)   # stable
+    assert c.get(f"/api/runs/{STAMP}").status_code == 404        # the bare stamp is ambiguous
+    # each id opens its own run, with its own artifacts
+    models = {c.get(f"/api/runs/{i}").json()["run"]["model"] for i in ids}
+    assert models == {"vit_tiny_patch16_224", "vit_small_patch16_224"}
+
+
+def test_run_ids_accept_the_folder_tag_only_in_its_shape():
+    assert valid_run_id("01122026_100000-a1b2")
+    for bad in ("01122026_100000-", "01122026_100000-A1B2", "01122026_100000-a1b2c",
+                "01122026_100000-../x"):
+        assert not valid_run_id(bad)
+
+
+def test_corrupt_nodes_do_not_break_the_caption_or_the_findings():
+    state = RunState()
+    state.architecture = {"model": "m", "family": "vit",
+                          "nodes": [{"id": "a", "kind": "block", "params": "many"}]}
+    view = inside.architecture_view(state, None, None, None)
+    assert view.available and view.caption == "" and "malformed" in view.note

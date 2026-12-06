@@ -46,7 +46,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`; `paravit train --detach` y `paravit jobs` |
 | `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
 | `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Launch, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py`, lógica de la página Launch en `launch_form.py` |
-| `src/api/` | API de la web v2 (FastAPI, solo lectura de `logs/`, sin torch): `schemas.py` (modelos Pydantic), `service.py` (reutiliza la lógica de `src/web/`), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
+| `src/api/` | API de la web v2 (FastAPI, sin torch; lee `logs/` y solo las rutas de Launch escriben, con guardia común y `--read-only`, [diseño](docs/web_v2.md)): `schemas.py` (modelos Pydantic), `service.py` (reutiliza la lógica de `src/web/`), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
 | `frontend/` | Web v2 (Vite + React 19 + TypeScript, pnpm, Tailwind 4, ECharts): páginas Runs y Run con mapas de calor por capa; tipos generados del OpenAPI (`pnpm gen:api`) |
 | `scripts/` | Puntos de entrada por estrategia (`train_single_gpu.py`, `train_ddp.py`, …) + `benchmark.py`, `eval.py`, `predict.py`, `select_ensemble.py`, `compare_predictions.py`, `predictor_architecture_study.py` |
 | `src/slurm.py`, `cluster/` | `paravit train --launcher slurm` (rendezvous `c10d`, mismo comando en todos los nodos), plantillas `cluster/slurm/*.sbatch` y receta Apptainer; [guía](cluster/README.md) |
@@ -94,7 +94,9 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   punto de entrada carga la config con `prepare_config` (perfil + `--set`) y `paravit doctor`
   diagnostica la máquina.
 - **Idioma:** documentación en español (registro canario: "ustedes", no "vosotros"); UI de la web en
-  inglés. En el código, seguir el idioma del fichero que se edita.
+  inglés por omisión y en español con el selector, según el glosario de
+  [`docs/web_idiomas.md`](docs/web_idiomas.md) (no todo se traduce). En el código, seguir el idioma
+  del fichero que se edita.
 - **YAML:** escribir los floats en decimal (`lr: 0.0001`); `1e-4` se parsea como string.
 - **Nombres de artefactos:** `tipo_DDMMYYYY_HHMMSS.{log,csv}`.
 - **Definición de hecho:** `uv run pytest -q` en verde, tests para la lógica nueva, docs afectadas
@@ -124,6 +126,6 @@ documentador, investigador, explorador); `CLAUDE.md` explica cuándo usar cada u
 
 Índice completo en [`docs/README.md`](docs/README.md). Lo más consultado:
 [arquitectura](docs/arquitectura.md) · [modelo de rendimiento](docs/performance_model.md) ·
-[infraestructura](docs/infraestructura.md) · [datasets](docs/datasets/README.md) · [modelos](docs/modelos/README.md) · [roadmap](docs/roadmap.md) ·
+[infraestructura](docs/infraestructura.md) · [datasets](docs/datasets/README.md) · [idiomas de la web](docs/web_idiomas.md) · [modelos](docs/modelos/README.md) · [roadmap](docs/roadmap.md) ·
 [guía de uso](docs/guia_de_uso.md) · [primeros pasos](docs/primeros_pasos.md) (instalar y primer
 entrenamiento).

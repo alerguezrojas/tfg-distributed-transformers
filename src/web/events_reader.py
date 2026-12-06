@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.web.size_limit import too_large_note
 from src.web.run_registry import (
     _DEFAULT_DATASET, _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
 )
@@ -84,6 +85,7 @@ class RunState:
     mtime: float | None = None              # file mtime, set by the follower
     n_events: int = 0
     n_ignored: int = 0                      # unparseable lines + unknown types/versions
+    too_large: str = ""                     # why the file was not read (src/web/size_limit.py)
 
     # ── folding ────────────────────────────────────────────────────────────────
 
@@ -263,8 +265,9 @@ class EventsFollower:
     trailing newline).
     """
 
-    def __init__(self, path: Path | str):
+    def __init__(self, path: Path | str, max_bytes: int | None = None):
         self.path = Path(path)
+        self.max_bytes = max_bytes          # None: the limit of src/web/size_limit.py
         self.offset = 0
         self.state = RunState()
 
@@ -281,6 +284,10 @@ class EventsFollower:
         if st.st_size < self.offset:        # truncated or replaced: start over
             self.reset()
         self.state.mtime = st.st_mtime
+        note = too_large_note(self.path, self.max_bytes)
+        if note:                            # not read: the run is marked, not folded
+            self.state.too_large = note
+            return 0
         if st.st_size == self.offset:
             return 0
         try:

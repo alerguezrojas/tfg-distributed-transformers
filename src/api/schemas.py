@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 class RunRow(BaseModel):
     """One row of the Runs table."""
 
-    id: str = Field(description="Stable run id (the run's timestamp); safe to use in a URL.")
+    id: str = Field(description="Stable run id: the run's timestamp, plus '-' and a folder tag when another run shares it; safe to use in a URL.")
     title: str = Field(description="What was trained, e.g. 'vit_base, AMP (29 Nov 22:35)'.")
     started_at: str = Field(description="Start time, ISO 8601 (local time, no zone).")
     dataset: str
@@ -33,6 +33,20 @@ class RunRow(BaseModel):
     planned_epochs: int | None = None
 
 
+class BestRun(BaseModel):
+    """The best run of one dataset by its main validation metric (top of the Runs page)."""
+
+    dataset: str
+    metric_name: str = Field(description="The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.")
+    run_id: str
+    title: str
+    model: str
+    started_at: str = Field(description="Start time of that run, ISO 8601 (local time, no zone).")
+    best_val: float = Field(description="Best validation value of the metric; the same number as the table's 'Best val'.")
+    test: float | None = Field(default=None, description="Held-out test value of that run, if it has one.")
+    n_runs: int = Field(description="Runs of the dataset scored with that metric (the ones that competed).")
+
+
 class Setting(BaseModel):
     name: str
     value: str
@@ -46,6 +60,9 @@ class VerdictOut(BaseModel):
     problem_levels: list[str] = []
     best_epoch: int | None = None
     best_metric: float | None = None
+    # Epoch from which the validation loss starts rising (the problem that names it), for the
+    # shaded band of the curves; the frontend no longer reads it out of the problem sentences.
+    loss_rise_from: int | None = None
 
 
 class EpochCurvePoint(BaseModel):
@@ -56,6 +73,25 @@ class EpochCurvePoint(BaseModel):
     epoch_time_s: float | None = None
 
 
+class MetricSeries(BaseModel):
+    """One validation metric per epoch, aligned with ``RunDetail.curves``."""
+
+    key: str = Field(description="Column of the epoch table, e.g. 'val_qwk'.")
+    label: str = Field(description="Short name, e.g. 'QWK'.")
+    higher_is_better: bool
+    values: list[float | None] = Field(description="One value per entry of `curves`; null where missing.")
+
+
+class LiveProgress(BaseModel):
+    """Where a run that is still training is (only for state `running`)."""
+
+    epoch: int | None = Field(default=None, description="Epoch in progress (latest `epoch_start`).")
+    epochs: int | None = Field(default=None, description="Planned epochs.")
+    batch: int | None = Field(default=None, description="Latest batch event of that epoch, if the "
+                                                        "batch monitor is on.")
+    n_batches: int | None = None
+
+
 class RunDetail(BaseModel):
     run: RunRow
     verdict: VerdictOut
@@ -64,7 +100,14 @@ class RunDetail(BaseModel):
     command: str | None = None
     settings: list[Setting]
     curves: list[EpochCurvePoint]
+    val_metrics: list[MetricSeries] = Field(
+        default=[], description="Every val_* column of the epoch table except val_loss (which is in "
+                                "`curves`), the main metric first; empty without an epoch table.")
+    devices: list[str] = Field(
+        default=[], description="GPU names recorded in the run's manifest (`env.devices`); empty if none.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
+    live: LiveProgress | None = Field(
+        default=None, description="Current epoch and batch while the run is `running`; else null.")
 
 
 class LayerHeatmap(BaseModel):
@@ -231,3 +274,632 @@ class RunAlerts(BaseModel):
     n_warning: int
     kept: int = Field(description="Most recent alerts the reader keeps.")
     alerts: list[AlertRow]
+
+
+# ── Classes and cases (the Run page's class report and Grad-CAM panel) ─────────────────────
+
+class FirstEpochScores(BaseModel):
+    epoch: int
+    exact: float
+    within_one: float | None = None
+
+
+class ClassReport(BaseModel):
+    """Confusion matrix and per-class recall of the full validation set at one epoch."""
+
+    available: bool
+    reason: str | None = Field(default=None, description="Why it is not available (when it is not).")
+    epoch: int | None = Field(default=None, description="Epoch the numbers are from.")
+    epochs: list[int] = Field(default=[], description="Epochs with full-validation data.")
+    classes: list[str] = []
+    ordinal: bool = Field(default=False, description="The classes are ordered (e.g. ISUP grades).")
+    confusion: list[list[int]] = Field(default=[], description="Row = true class, column = predicted.")
+    support: list[int] = Field(default=[], description="Samples of each true class.")
+    recall: list[float | None] = Field(default=[], description="Recall of each class; null without samples.")
+    exact: float | None = Field(default=None, description="Share of exact matches.")
+    within_one: float | None = Field(
+        default=None, description="Share within one class of the truth; only for ordinal tasks.")
+    first: FirstEpochScores | None = Field(
+        default=None, description="Scores of the first epoch with data, for the deltas.")
+
+
+class Case(BaseModel):
+    index: int = Field(description="Position k in the Grad-CAM panel.")
+    sample_id: str | None = Field(default=None, description="Id of the sample in its dataset, if known.")
+    label: int = Field(description="True class (index in `classes`).")
+    pred: int = Field(description="Predicted class at the chosen epoch.")
+    probs: list[float] = Field(description="Class probabilities at the chosen epoch.")
+    detail: str | None = Field(default=None, description="Extra description of the sample, e.g. 'Gleason 4+3'.")
+    provider: str | None = Field(default=None, description="Centre that provided the sample.")
+    has_cam: bool = Field(description="The epoch stored a Grad-CAM map for this case.")
+
+
+class CaseSet(BaseModel):
+    """The samples of the Grad-CAM panel with their prediction at one epoch."""
+
+    available: bool
+    reason: str | None = None
+    epoch: int | None = None
+    epochs: list[int] = Field(default=[], description="Epochs with stored predictions.")
+    classes: list[str] = []
+    ordinal: bool = False
+    image_source: str = Field(default="thumbnail", description="dataset (original images on this "
+                              "machine) | thumbnail (64 px thumbnails from the monitor).")
+    cases: list[Case] = []
+
+
+# ── Compare (phase 4) ──────────────────────────────────────────────────────────────────────
+
+class CompareRun(BaseModel):
+    """A run of the selection, with what the page needs to name it."""
+
+    id: str
+    started: str = Field(description="Short start date, e.g. '29 Nov 07:47'.")
+    model: str = Field(description="Backbone id, '' for the oldest runs.")
+    parts: list[str] = Field(description="What follows the model in the run's short name: strategy "
+                             "(if not single), precision (if not fp32), 'deep', then tags such as "
+                             "'seed 43' or '512 px'.")
+    dataset: str
+    env: str
+    mode: str
+    precision: str
+    state: str
+    state_label: str
+
+
+class CompareSeries(BaseModel):
+    """What the page draws as one entry: a run, or the runs of one configuration that differ only
+    in the seed (mean and standard deviation over them)."""
+
+    run_ids: list[str] = Field(description="Runs of the series, in the order of the selection.")
+    n: int
+    seeds: list[int]
+    parts: list[str] = Field(description="Like `CompareRun.parts`; a seed group has no seed tag.")
+    model: str
+    started: str = Field(description="Start date of a single run; empty for a seed group.")
+    label: str = Field(description="The label the Streamlit page draws (date and short name).")
+
+
+class ComparePaired(BaseModel):
+    """Paired bootstrap of the best series minus the second on the held-out test set."""
+
+    diff: float
+    lo: float
+    hi: float
+    metric: str = Field(description="e.g. 'test QWK'.")
+
+
+class CompareHeadline(BaseModel):
+    text: str = Field(description="The sentence, with each series named by what tells it apart.")
+    template: str = Field(description="The same sentence with '{s0}', '{s1}'... where series 0, 1... "
+                          "are named, so the page can name them its own way.")
+    basis: str = Field(description="test | validation: what the ranking is on.")
+    paired: ComparePaired | None = None
+
+
+class CompareColumn(BaseModel):
+    key: str = Field(description="Stable name of the column (English).")
+    label: str = Field(default="", description="Header in the language of the request.")
+    result: bool = Field(description="A result column (it stays visible when its values are equal).")
+    identical: bool = Field(description="Every series has the same value: hidden by 'Hide identical columns'.")
+    empty: bool = Field(description="A result column nobody has a value for: never shown.")
+    best: list[int] = Field(description="Rows holding the best value of the column.")
+
+
+class CompareTable(BaseModel):
+    columns: list[CompareColumn]
+    rows: list[list[str]] = Field(description="One row per series, one text cell per column.")
+
+
+class CompareMetricRow(BaseModel):
+    name: str = Field(description="Validation metric, e.g. 'QWK'.")
+    values: list[float | None] = Field(description="One per series, at each run's best epoch of the main metric.")
+    best: int | None = Field(description="Series with the highest value.")
+
+
+class CompareCurve(BaseModel):
+    series: int = Field(description="Index into `series`.")
+    epochs: list[int]
+    mean: list[float | None] = Field(description="The value, or the mean over the seeds of the group.")
+    std: list[float | None] | None = Field(default=None, description="Standard deviation over the seeds; null for a single run.")
+    n: list[int] | None = Field(default=None, description="Runs that reached each epoch; null for a single run.")
+
+
+class CompareCurveSet(BaseModel):
+    key: str = Field(description="Column of the epoch table, e.g. 'val_loss'.")
+    label: str
+    higher_is_better: bool | None = None
+    curves: list[CompareCurve]
+
+
+class CompareEnergy(BaseModel):
+    run_id: str
+    train_wh: float
+    eval_wh: float
+
+
+class ComparePerClass(BaseModel):
+    classes: list[str] = Field(description="Best detected first.")
+    run_ids: list[str]
+    f1: list[list[float | None]] = Field(description="Row per class, column per run (last epoch).")
+    never_detected: list[str]
+
+
+class CompareView(BaseModel):
+    """Everything the Compare page shows for one selection of runs of one dataset."""
+
+    dataset: str
+    metric_name: str = Field(description="The dataset's main metric, e.g. 'QWK'.")
+    test_metric_name: str
+    can_aggregate: bool = Field(description="Some runs differ only in the seed.")
+    aggregated: bool
+    runs: list[CompareRun]
+    series: list[CompareSeries]
+    headline: CompareHeadline | None = None
+    table: CompareTable
+    metrics: list[CompareMetricRow]
+    curve_sets: list[CompareCurveSet]
+    energy: list[CompareEnergy]
+    perclass: ComparePerClass | None = None
+
+
+class SpeedupRow(BaseModel):
+    run_id: str
+    mean_epoch_s: float
+    speedup: float | None = Field(description="Baseline epoch time over this run's.")
+    baseline: bool
+    notes: list[str]
+
+
+class SpeedupNote(BaseModel):
+    level: str = Field(description="info | warn")
+    text: str
+
+
+class SpeedupPrediction(BaseModel):
+    run_id: str
+    predicted: float
+    measured: float
+    error_pct: float
+    within: bool = Field(description="Within 15 % of the prediction.")
+
+
+class ScalingPoint(BaseModel):
+    run_id: str
+    workers: int
+    epoch_min: float
+
+
+class ScalingView(BaseModel):
+    workers: list[int]
+    theoretical_min: list[float] = Field(description="Perfect scaling from the baseline, minutes per epoch.")
+    points: list[ScalingPoint]
+
+
+class SpeedupView(BaseModel):
+    available: bool
+    reason: str | None = None
+    excluded: int = Field(default=0, description="Selected runs without epoch timing.")
+    baseline_id: str | None = None
+    candidates: list[str] = Field(default=[], description="Runs that can be the baseline (they have epoch timing).")
+    rows: list[SpeedupRow] = []
+    notes: list[SpeedupNote] = []
+    prediction: SpeedupPrediction | None = None
+    scaling: ScalingView | None = None
+
+
+# ── Training and Log tabs ──────────────────────────────────────────────────────────────────
+
+class TrainingCurves(BaseModel):
+    """What the Curves view needs beyond ``RunDetail`` (losses, metrics and the test value are there)."""
+
+    available: bool = Field(description="At least one epoch has finished.")
+    needs: str = Field(description="Sentence shown when `available` is false.")
+    epochs: list[int] = []
+    lr: list[float | None] | None = Field(
+        default=None, description="Learning rate per epoch, one value per entry of `epochs`; "
+                                  "null when the epoch table has no such column.")
+
+
+class PaceDiagnosis(BaseModel):
+    level: str = Field(description="bad | warn | ok | none (inspector_data.diagnose_data_wait).")
+    text: str
+
+
+class PaceEpochs(BaseModel):
+    """Per finished epoch; every list has one entry per epoch of `epochs`."""
+
+    epochs: list[int]
+    time_s: list[float | None]
+    samples_per_s: list[float | None]
+    data_wait_frac: list[float | None]
+
+
+class PaceBatches(BaseModel):
+    """Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most."""
+
+    n_events: int = Field(description="Batch events kept by the server (the most recent ones).")
+    progress: list[float] = Field(description="Fractional epoch: (epoch - 1) + batch / n_batches.")
+    samples_per_s: list[float | None]
+    step_time_s: list[float | None]
+    data_time_s: list[float | None]
+
+
+class PaceKpis(BaseModel):
+    mean_samples_per_s: float | None = None
+    data_wait_frac: float | None = None
+    median_step_ms: float | None = None
+    p95_step_ms: float | None = None
+
+
+class TrainingPace(BaseModel):
+    available: bool
+    needs: str
+    epochs: PaceEpochs | None = None
+    batches: PaceBatches | None = None
+    kpis: PaceKpis = PaceKpis()
+    diagnosis: PaceDiagnosis | None = None
+    batch_hint: str = Field(default="", description="What produces the per-batch chart when it is missing.")
+
+
+class SystemGpu(BaseModel):
+    """Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample)."""
+
+    index: int
+    name: str
+    t_s: list[float]
+    util_pct: list[float | None]
+    mem_used_mb: list[float | None]
+    power_w: list[float | None]
+    temp_c: list[float | None]
+    mem_total_mb: float | None = None
+
+
+class SystemGpuSummary(BaseModel):
+    index: int
+    name: str
+    util_mean_pct: float | None = None
+    util_peak_pct: float | None = None
+    mem_mean_mb: float | None = None
+    mem_peak_mb: float | None = None
+    power_mean_w: float | None = None
+    power_peak_w: float | None = None
+    temp_peak_c: float | None = None
+    energy_wh: float | None = Field(default=None, description="Trapezoidal integral of the sampled "
+                                    "power: an estimate, not a metered value.")
+
+
+class SystemHost(BaseModel):
+    t_s: list[float]
+    cpu_pct: list[float | None]
+    ram_used_pct: list[float | None]
+    proc_cpu_pct: list[float | None]
+    proc_rss_mb: list[float | None]
+
+
+class TrainingSystem(BaseModel):
+    available: bool
+    needs: str
+    n_samples: int = Field(default=0, description="``system`` events kept by the server.")
+    thinned: bool = Field(default=False, description="The series were thinned to at most "
+                          "`max_points` samples each (the summary uses all of them).")
+    gpus: list[SystemGpu] = []
+    summary: list[SystemGpuSummary] = []
+    total_energy_wh: float | None = None
+    mean_total_power_w: float | None = Field(default=None, description="Mean of the power summed over GPUs.")
+    host: SystemHost | None = None
+
+
+class TrainingView(BaseModel):
+    run_id: str
+    live: bool = Field(description="The run is still training: the data grow.")
+    curves: TrainingCurves
+    pace: TrainingPace
+    system: TrainingSystem
+
+
+class RunLog(BaseModel):
+    """The tail of a run's training log."""
+
+    available: bool
+    name: str = ""
+    note: str = Field(default="", description="Why the log is not served (missing, too large).")
+    lines: list[str] = Field(default=[], description="The last `lines` lines at most, in order.")
+    first_line: int = Field(default=1, description="1-based number of the first returned line.")
+    total_lines: int = 0
+    truncated: bool = Field(default=False, description="`total_lines` is more than were returned.")
+    size_bytes: int = 0
+    anomalies: list[str] = Field(default=[], description="Up to 5 lines that report an anomaly "
+                                 "(exploding or vanishing gradients, dead units, OOM) over the whole log.")
+    n_anomalies: int = 0
+
+
+# ── Predictor ──────────────────────────────────────────────────────────────────────────────
+
+
+class PredictorGpu(BaseModel):
+    name: str
+    vram_gb: float
+    fp32_tflops: float
+    power_calibrated: bool = Field(description="The power per GPU was measured here; otherwise a TDP fallback.")
+    throughput_fit: str = Field(description="measured | transferred | none: whether the AMP throughput "
+                                "fit was measured on this GPU or moved from another by the datasheets.")
+
+
+class PredictorModelOption(BaseModel):
+    name: str
+    params_m: float
+    gflops_fwd: float
+
+
+class DatasetPreset(BaseModel):
+    id: str
+    label: str
+    train: int = Field(description="Train images per epoch.")
+    val: int | None = Field(default=None, description="Validation images; None = about 0.51 x train.")
+    in_chans: int
+    num_classes: int
+
+
+class PredictorParams(BaseModel):
+    """The configuration the predictor answers for (every field is a query parameter)."""
+
+    model: str
+    gpu: str
+    strategy: str
+    n_gpus: int
+    micro_batches: int
+    precision: str
+    disk: str
+    dataset: str = Field(description="Preset id, or 'custom'.")
+    train: int
+    val: int | None = None
+    batch: int = Field(description="Global batch size (split across the GPUs of a data-parallel run).")
+    epochs: int
+    img_size: int
+    in_chans: int
+    num_classes: int
+    rc: float | None = Field(default=None, description="Measured single-GPU fp32 img/s to calibrate with.")
+
+
+class PredictorLimits(BaseModel):
+    n_gpus: tuple[int, int]
+    batch: tuple[int, int]
+    epochs: tuple[int, int]
+    train: tuple[int, int]
+    micro_batches: tuple[int, int]
+    rc: tuple[float, float]
+
+
+class PredictorOptions(BaseModel):
+    models: list[PredictorModelOption] = Field(description="The curated, calibrated models. Any other "
+                                               "timm name is profiled in a child process.")
+    seen_models: list[str] = Field(description="Models of the runs in logs/ outside the curated table.")
+    gpus: list[PredictorGpu]
+    strategies: list[str]
+    precisions: list[str]
+    disks: list[str]
+    img_sizes: list[int]
+    datasets: list[DatasetPreset]
+    defaults: PredictorParams
+    limits: PredictorLimits
+
+
+class FormulaRow(BaseModel):
+    term: str
+    value: str
+    formula: str
+
+
+class PredictorProfile(BaseModel):
+    name: str
+    params_m: float
+    gflops_fwd: float
+    calibrated: bool = Field(description="A curated table entry (False = profiled automatically).")
+    saved_gb_per_img: float | None = None
+
+
+class PredictorAnswer(BaseModel):
+    """The numbers of one configuration. An epoch is training plus validation; the inspection
+    of a run (monitor, Grad-CAM) is not part of it."""
+
+    sentence: str = Field(description="The one-line answer, the same sentence the Streamlit page opens with.")
+    epoch_s: float = Field(description="Time of one epoch, training plus validation.")
+    train_epoch_s: float
+    eval_epoch_s: float
+    total_s: float = Field(description="`epochs` epochs, training plus validation.")
+    train_total_s: float
+    epochs: int
+    batch_per_gpu: int
+    vram_gb: float
+    gpu_vram_gb: float | None = None
+    fits: bool
+    recommended_batch: int
+    energy_epoch_wh: float
+    energy_total_wh: float
+    bottleneck: str
+    speedup: float
+    efficiency: float
+    train_ips_per_gpu: float
+    throughput_source: str
+
+
+class PredictorTrust(BaseModel):
+    """How far the predictor can be trusted on the chosen GPU, from the real runs of logs/."""
+
+    gpu: str
+    n_runs: int = Field(description="Runs on this GPU with both a prediction and a measured epoch time.")
+    median_abs_pct: float | None = None
+    sentence: str
+    done: int = Field(description="Runs already checked.")
+    total: int
+    running: bool = Field(description="The first pass over the logs is still going.")
+
+
+class PredictionView(BaseModel):
+    params: PredictorParams
+    profile: PredictorProfile
+    answer: PredictorAnswer
+    time_rows: list[FormulaRow]
+    memory_rows: list[FormulaRow]
+    energy_rows: list[FormulaRow]
+    assumptions: str
+    energy_note: str
+    energy_caption: str
+    notes: list[str]
+    calibrated_with_rc: bool
+    trust: PredictorTrust
+
+
+class QualityPoint(BaseModel):
+    epoch: int
+    val_f1: float
+    train_f1: float
+
+
+class ErrorGroupRow(BaseModel):
+    gpu: str
+    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
+    n: int
+    median_abs_pct: float
+    mean_signed_pct: float
+    within_pct: float = Field(description="Share (0 to 1) of the runs within 20 % of the measured epoch time.")
+
+
+class QualityView(BaseModel):
+    """The F1 prior of the configuration and the predictor's record against measured epoch times."""
+
+    prior_applies: bool = Field(description="The prior is anchored to BigEarthNet runs.")
+    prior_note: str
+    expected_best_f1: float
+    band: float
+    confidence: str
+    best_epoch: int
+    early_stop_epoch: int
+    curve: list[QualityPoint]
+    notes: list[str]
+    groups: list[ErrorGroupRow]
+    done: int
+    total: int
+    running: bool
+
+
+class PredictorScalingPoint(BaseModel):
+    n_gpus: int
+    epoch_s: float
+    train_epoch_s: float
+    speedup: float
+    efficiency: float
+    bottleneck: str
+    vram_gb: float
+    fits: bool
+    energy_total_wh: float
+
+
+class CostRow(BaseModel):
+    provider: str
+    gpu: str
+    usd_per_hour: float
+    cost_usd: float
+    scaled: bool
+
+
+class PredictorScalingView(BaseModel):
+    strategy_used: str = Field(description="The strategy the points are for (data-parallel when the chosen one is not).")
+    note: str
+    points: list[PredictorScalingPoint]
+    gpu_hours: float = Field(description="GPU-hours the chosen configuration bills: total time x GPUs of a data-parallel run.")
+    cost: list[CostRow]
+
+
+class BenchmarkItem(BaseModel):
+    id: str
+    label: str
+    env: str
+    model: str
+    gpu: str
+
+
+class BenchmarkRow(BaseModel):
+    batch: int
+    trace: str
+    img_s_train: float | None = None
+    img_s_eval: float | None = None
+    peak_vram_gb: float | None = None
+    oom: bool
+    epoch_min: float | None = None
+
+
+class BenchmarkDdpRow(BaseModel):
+    n_gpus: int
+    global_batch: int | None = None
+    speedup: float | None = None
+    efficiency_pct: float | None = None
+    bottleneck: str = ""
+    train_epoch_min: float | None = None
+    total_h: float | None = None
+
+
+class BenchmarkPrecision(BaseModel):
+    fp32_img_s: float
+    tc_img_s: float
+    tc_precision: str
+    speedup: float
+
+
+class BenchmarkView(BaseModel):
+    id: str
+    model: str
+    gpu: str
+    vram_gb: float | None = None
+    free_vram_gb: float | None = None
+    params_m: float | None = None
+    sentence: str
+    best_img_s: float | None = None
+    fastest_epoch_min: float | None = None
+    max_batch: int | None = None
+    bound: str = Field(default="", description="io | compute | '' (not measured).")
+    rows: list[BenchmarkRow]
+    precision: BenchmarkPrecision | None = None
+    ddp: list[BenchmarkDdpRow]
+    details: list[str] = Field(description="System, memory and disk lines of the report.")
+    epochs: int
+    gpu_hours: float | None = None
+    cost: list[CostRow]
+
+
+class RunPredictionRow(BaseModel):
+    """What the predictor said for one run's own setup, and what the run measured."""
+
+    run_id: str
+    gpu: str | None = None
+    gpu_known: bool
+    n_gpus: int | None = None
+    batch_per_gpu: int | None = None
+    img_size: int
+    n_train: int | None = None
+    predicted_s: float | None = None
+    measured_s: float | None = None
+    error_pct: float | None = None
+    predicted_wh: float | None = None
+    measured_wh: float | None = None
+    kind: str = Field(description="calibration (in-sample) | validation (out-of-sample)")
+    throughput: str
+    skipped: str = ""
+    notes: list[str] = []
+
+
+class RunPredictions(BaseModel):
+    rows: list[RunPredictionRow]
+    done: int
+    total: int
+    running: bool
+
+
+class PredictionSetup(BaseModel):
+    """The Predictor form filled in from a run (the link "Predict this configuration")."""
+
+    available: bool
+    reason: str = ""
+    params: PredictorParams | None = None
+    notes: list[str] = []

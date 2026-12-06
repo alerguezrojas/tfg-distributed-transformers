@@ -1,14 +1,18 @@
-import { ExternalLink, Table2 } from "lucide-react";
+import { Monitor, Moon, Search, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { LANGS, useLang, useT, type Lang } from "../i18n";
+import { isMac, isPaletteKey } from "../lib/palette";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
+import { CommandPalette } from "./CommandPalette";
 import { Segmented } from "./ui/primitives";
 
-const MODES: readonly { value: ThemeMode; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
+const MODES = [
+  { value: "system", label: "theme.system" },
+  { value: "light", label: "theme.light" },
+  { value: "dark", label: "theme.dark" },
+] as const;
 
 /** The Streamlit dashboard, on its usual port of the same machine. */
 function classicUrl(): string {
@@ -16,55 +20,111 @@ function classicUrl(): string {
   return `http://${host}:8501`;
 }
 
-const NAV = [{ to: "/runs", label: "Runs", icon: Table2 }];
+/** The pages of the dashboard, the same five as Streamlit. */
+const NAV = [
+  { to: "/runs", label: "nav.runs" },
+  { to: "/compare", label: "nav.compare" },
+  { to: "/launch", label: "nav.launch" },
+  { to: "/predictor", label: "nav.predictor" },
+  { to: "/datasets", label: "nav.dataset" },
+] as const;
 
-/** Fixed 220 px sidebar on wide screens; a compact header on narrow ones. */
+/** Three stacked layers: the mark of the project. */
+function Mark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="shrink-0">
+      <path d="M11 2 L20 6.5 L11 11 L2 6.5 Z" fill="var(--accent)" />
+      <path d="M2 10.5 L11 15 L20 10.5" fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M2 14.5 L11 19 L20 14.5" fill="none" stroke="var(--accent)" strokeOpacity="0.45" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ModeIcon({ mode }: { mode: ThemeMode }) {
+  const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : Monitor;
+  return <Icon aria-hidden size={15} strokeWidth={1.6} className="block" />;
+}
+
+/** Top bar on every page: brand and version, the pages, the classic dashboard and the theme. */
 export function Layout() {
   const { mode, setMode } = useTheme();
+  const { lang, setLang } = useLang();
+  const t = useT();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Ctrl+K (Cmd+K on a Mac) opens the palette from any page, and closes it when it is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPaletteKey(e)) return;
+      e.preventDefault();
+      setPaletteOpen((open) => !open);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const keys = isMac() ? "Cmd K" : "Ctrl K";
   return (
-    <div className="min-h-screen md:flex">
-      <aside className="flex flex-col gap-3 border-b border-rule bg-surface px-4 py-3 md:sticky md:top-0 md:h-screen md:w-[220px] md:shrink-0 md:gap-6 md:border-r md:border-b-0 md:px-0 md:py-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:flex-col md:items-stretch md:gap-6">
-          <Link to="/runs" className="flex items-baseline gap-2 md:px-5">
-            <span className="text-base font-semibold tracking-tight">ParaViT-Lab</span>
-            <span className="font-mono text-xs text-ink-3">v{__APP_VERSION__}</span>
+    <div className="min-h-screen">
+      <header className="border-b border-rule bg-surface/90">
+        <nav
+          aria-label={t("nav.main")}
+          className="mx-auto flex min-h-[56px] max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-2 md:px-6"
+        >
+          <Link to="/runs" className="flex items-center gap-2.5 text-[15px] font-semibold text-ink hover:no-underline">
+            <Mark />
+            ParaViT-Lab
+            <span className="text-xs font-normal text-ink-2">v{__APP_VERSION__}</span>
           </Link>
-          <nav aria-label="Main" className="flex md:flex-col">
-            {NAV.map(({ to, label, icon: Icon }) => (
+          <div className="flex gap-5 text-ui">
+            {NAV.map(({ to, label }) => (
               <NavLink
                 key={to}
                 to={to}
-                className={({ isActive }) =>
-                  cn(
-                    "flex h-8 items-center gap-2.5 border-l-2 px-3 text-ui md:px-[18px]",
-                    isActive ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
-                  )
-                }
+                className={({ isActive }) => cn("py-1", isActive ? "font-medium text-ink" : "text-ink-2 hover:text-ink")}
               >
-                <Icon aria-hidden size={16} strokeWidth={1.5} />
-                {label}
+                {t(label)}
               </NavLink>
             ))}
-          </nav>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 md:mt-auto md:flex-col md:items-stretch md:gap-3 md:px-5">
-          <a
-            href={classicUrl()}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1.5 text-ui text-ink-2 hover:text-ink"
-          >
-            Classic dashboard
-            <ExternalLink aria-hidden size={14} strokeWidth={1.5} />
-          </a>
-          <Segmented label="Colour theme" options={MODES} value={mode} onChange={setMode} />
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-8 md:py-8">
-          <Outlet />
-        </div>
-      </main>
+          </div>
+          <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={t("palette.openLabel", { keys })}
+              aria-haspopup="dialog"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-3 text-ui text-ink-2 hover:text-ink"
+            >
+              <Search aria-hidden size={14} strokeWidth={1.5} />
+              <span className="max-sm:hidden">{t("palette.open")}</span>
+              <kbd className="font-sans text-xs max-sm:hidden">{keys}</kbd>
+            </button>
+            <a href={classicUrl()} target="_blank" rel="noreferrer" className="text-ui text-ink-2 hover:text-ink">
+              {t("nav.classic")}
+              <span className="sr-only"> {t("nav.newTab")}</span>
+            </a>
+            <Segmented<Lang>
+              label={t("lang.label")}
+              options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`), short: l.toUpperCase() }))}
+              value={lang}
+              onChange={setLang}
+            />
+            <Segmented<ThemeMode>
+              label={t("theme.label")}
+              options={MODES.map((m) => ({ value: m.value, label: t(m.label), icon: <ModeIcon mode={m.value} /> }))}
+              value={mode}
+              onChange={setMode}
+            />
+          </div>
+        </nav>
+      </header>
+      <Outlet />
+      {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   );
+}
+
+/** The width and gutters of a page's content. */
+export function Page({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <main className={cn("mx-auto min-w-0 max-w-[1200px] px-4 py-8 md:px-6 md:py-12", className)}>{children}</main>;
 }

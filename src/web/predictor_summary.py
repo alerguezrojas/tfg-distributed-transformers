@@ -11,6 +11,7 @@ import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from src.i18n import tr
 from src.web.runs_table import duration_text
 
 _VENDOR_PREFIXES = ("NVIDIA ", "Tesla ", "GeForce ")
@@ -53,20 +54,23 @@ def _energy_text(kwh: float) -> str:
 def _where(plan: Plan) -> str:
     on = f"{plan.n_gpus} x {short_gpu(plan.gpu)}" if plan.n_gpus > 1 else short_gpu(plan.gpu)
     split = "" if plan.strategy == "single" else f" ({plan.strategy})"
-    return f"{short_model(plan.model)} on {on}{split}"
+    return tr("{m} on {on}{s}", "{m} en {on}{s}", m=short_model(plan.model), on=on, s=split)
 
 
 def prediction_line(plan: Plan, typical_error_pct: float | None = None) -> str:
     """'vit_small on 2 x T4 (ddp): 4 min per epoch, 1 h 02 min for 15 epochs, 3.1 GB per GPU,
     0.21 kWh. Typical error 15 %.' A configuration that does not fit says so first."""
-    text = (f"{_where(plan)}: {duration_text(plan.epoch_s)} per epoch, "
-            f"{duration_text(plan.total_s)} for {plan.epochs} epochs, "
-            f"{plan.vram_gb:.1f} GB per GPU, {_energy_text(plan.energy_kwh)}.")
+    text = tr("{w}: {e} per epoch, {t} for {n} epochs, {v:.1f} GB per GPU, {kw}.",
+              "{w}: {e} por época, {t} para {n} épocas, {v:.1f} GB por GPU, {kw}.",
+              w=_where(plan), e=duration_text(plan.epoch_s), t=duration_text(plan.total_s),
+              n=plan.epochs, v=plan.vram_gb, kw=_energy_text(plan.energy_kwh))
     if not plan.fits:
-        have = "" if plan.gpu_vram_gb is None else f" and the GPU has {plan.gpu_vram_gb:.0f} GB"
-        text = f"Does not fit in memory: it needs {plan.vram_gb:.1f} GB per GPU{have}. " + text
+        have = ("" if plan.gpu_vram_gb is None
+                else tr(" and the GPU has {g:.0f} GB", " y la GPU tiene {g:.0f} GB", g=plan.gpu_vram_gb))
+        text = tr("Does not fit in memory: it needs {v:.1f} GB per GPU{h}. ",
+                  "No cabe en memoria: necesita {v:.1f} GB por GPU{h}. ", v=plan.vram_gb, h=have) + text
     if typical_error_pct is not None:
-        text += f" Typical error {typical_error_pct:.0f} %."
+        text += tr(" Typical error {e:.0f} %.", " Error típico del {e:.0f} %.", e=typical_error_pct)
     return text
 
 
@@ -80,11 +84,15 @@ def validation_sentence(errors_pct: Sequence[float], gpu: str) -> str:
     """How the time prediction did against the real runs on ``gpu`` (signed errors, in percent)."""
     err = typical_error(errors_pct)
     if err is None:
-        return (f"No real run on {gpu} has the data the predictor needs, so its error on this "
-                "GPU is not checked.")
+        return tr("No real run on {g} has the data the predictor needs, so its error on this GPU "
+                  "is not checked.", "Ningún run real en {g} tiene los datos que necesita el "
+                  "predictor, así que no se comprueba su error en esta GPU.", g=gpu)
     n = len(errors_pct)
-    runs = "1 real run" if n == 1 else f"{n} real runs"
-    return f"Against {runs} on this GPU the median time error is {err:.0f} %."
+    runs = (tr("1 real run", "1 run real") if n == 1
+            else tr("{n} real runs", "{n} runs reales", n=n))
+    return tr("Against {r} on this GPU the median time error is {e:.0f} %.",
+              "Frente a {r} en esta GPU, el error mediano del tiempo es del {e:.0f} %.",
+              r=runs, e=err)
 
 
 def benchmark_line(model: str, gpu: str, best_img_s: float | None, fastest_epoch_min: float | None,
@@ -92,11 +100,12 @@ def benchmark_line(model: str, gpu: str, best_img_s: float | None, fastest_epoch
     """'vit_base on T4, measured: up to 210 img/s, fastest epoch 3.2 min, largest batch 128.'"""
     parts = []
     if best_img_s:
-        parts.append(f"up to {best_img_s:.0f} img/s")
+        parts.append(tr("up to {v:.0f} img/s", "hasta {v:.0f} img/s", v=best_img_s))
     if fastest_epoch_min:
-        parts.append(f"fastest epoch {fastest_epoch_min:.1f} min")
+        parts.append(tr("fastest epoch {v:.1f} min", "época más rápida {v:.1f} min", v=fastest_epoch_min))
     if max_batch:
-        parts.append(f"largest batch {max_batch}")
+        parts.append(tr("largest batch {v}", "mayor batch {v}", v=max_batch))
     if not parts:
         return None
-    return f"{short_model(model)} on {short_gpu(gpu)}, measured: {', '.join(parts)}."
+    return tr("{m} on {g}, measured: {p}.", "{m} en {g}, medido: {p}.", m=short_model(model),
+              g=short_gpu(gpu), p=", ".join(parts))
