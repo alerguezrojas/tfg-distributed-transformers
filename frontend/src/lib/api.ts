@@ -26,6 +26,13 @@ export type MetricSeries = components["schemas"]["MetricSeries"];
 export type ClassReport = components["schemas"]["ClassReport"];
 export type CaseSet = components["schemas"]["CaseSet"];
 export type Case = components["schemas"]["Case"];
+export type CamEvolution = components["schemas"]["CamEvolution"];
+export type CamEpoch = components["schemas"]["CamEpoch"];
+export type EmbeddingView = components["schemas"]["EmbeddingView"];
+export type EmbeddingPoint = components["schemas"]["EmbeddingPoint"];
+export type DynamicsView = components["schemas"]["DynamicsView"];
+export type DynamicsSample = components["schemas"]["DynamicsSample"];
+export type FlipCount = components["schemas"]["FlipCount"];
 export type SamplePoint = components["schemas"]["SamplePoint"];
 export type CompareView = components["schemas"]["CompareView"];
 export type CompareRun = components["schemas"]["CompareRun"];
@@ -138,6 +145,10 @@ export const api = {
   alerts: (id: string) => getJson<RunAlerts>(runPath(id, "alerts")),
   classes: (id: string) => getJson<ClassReport>(runPath(id, "classes")),
   cases: (id: string) => getJson<CaseSet>(runPath(id, "cases")),
+  camEvolution: (id: string, k: number) => getJson<CamEvolution>(runPath(id, `cases/${k}/evolution`)),
+  embeddings: (id: string, epoch: number | null, method: "pca" | "umap") =>
+    getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
+  dynamics: (id: string) => getJson<DynamicsView>(runPath(id, "dynamics")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
   predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),

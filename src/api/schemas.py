@@ -331,6 +331,84 @@ class CaseSet(BaseModel):
     cases: list[Case] = []
 
 
+class CamEpoch(BaseModel):
+    epoch: int
+    cam_class: int | None = Field(default=None, description="Class the map explains (index in `classes`), if stored.")
+
+
+class CamEvolution(BaseModel):
+    """The Grad-CAM maps of one panel case across epochs (at most `max_epochs`, evenly spaced)."""
+
+    index: int = Field(description="Position k in the Grad-CAM panel.")
+    pos: int = Field(description="Position of the sample in the monitor set.")
+    label: int = Field(description="True class (index in `classes`).")
+    classes: list[str] = []
+    total: int = Field(description="Epochs that stored Grad-CAM maps (the rows are a selection).")
+    epochs: list[CamEpoch] = Field(default=[], description="Epochs with a map, ascending; image at "
+                                   "`/cases/{index}/image?layer=cam&epoch=`.")
+
+
+class EmbeddingPoint(BaseModel):
+    pos: int = Field(description="Position of the sample in the monitor set.")
+    x: float
+    y: float
+    true: str = Field(description="True class(es) as text.")
+    pred: str = Field(description="Predicted class(es) as text.")
+    true_group: str = Field(description="Colour key by true class: the class, 'multiple' or 'none'.")
+    pred_group: str = Field(description="Colour key by predicted class: the top-1 class.")
+    correct: bool
+
+
+class EmbeddingView(BaseModel):
+    """2-D projection of the penultimate-layer vectors of the monitored samples at one epoch."""
+
+    available: bool
+    reason: str | None = None
+    epoch: int | None = None
+    epochs: list[int] = Field(default=[], description="Epochs with stored embeddings.")
+    classes: list[str] = []
+    task: str | None = None
+    method: str | None = Field(default=None, description="Projection used: pca | umap (pca when "
+                               "umap was asked for but is not installed).")
+    umap_available: bool = False
+    note: str | None = Field(default=None, description="Why the method differs from the one asked for.")
+    points: list[EmbeddingPoint] = []
+
+
+class DynamicsSample(BaseModel):
+    pos: int = Field(description="Position of the sample in the monitor set.")
+    true: str
+    pred: str = Field(description="Prediction at the last epoch.")
+    correct: bool = Field(description="Right at the last epoch.")
+    confidence: float = Field(description="Mean probability of the true label across epochs.")
+    variability: float = Field(description="Standard deviation of that probability.")
+    correctness: float = Field(description="Fraction of epochs in which the sample was right.")
+    region: str = Field(description="easy | ambiguous | hard")
+
+
+class FlipCount(BaseModel):
+    epoch: int = Field(description="The epoch the change is measured at (against the previous inspected one).")
+    to_wrong: int
+    to_right: int
+
+
+class DynamicsView(BaseModel):
+    """Data cartography (Swayamdipta et al., 2020) and right/wrong flips between epochs."""
+
+    available: bool
+    reason: str | None = None
+    epochs: list[int] = Field(default=[], description="Inspected epochs the numbers use.")
+    classes: list[str] = []
+    task: str | None = None
+    threshold: float | None = Field(default=None, description="Decision threshold of the last epoch.")
+    variability_cut: float | None = Field(default=None, description="Variability above which a sample is ambiguous.")
+    confidence_cut: float | None = Field(default=None, description="Confidence separating easy from hard.")
+    counts: dict[str, int] = {}
+    samples: list[DynamicsSample] = []
+    flips: list[FlipCount] = []
+    has_thumbs: bool = Field(default=False, description="The monitor stored thumbnails (sample image route).")
+
+
 # ── Compare (phase 4) ──────────────────────────────────────────────────────────────────────
 
 class CompareRun(BaseModel):

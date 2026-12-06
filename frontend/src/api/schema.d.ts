@@ -515,6 +515,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/cases/{k}/evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Grad-CAM maps of one case across epochs
+         * @description The epochs that stored a Grad-CAM map of panel case ``k`` (at most ``max_epochs``, evenly
+         *     spaced, first and last included), with the class each map explains and the prediction. The
+         *     images are ``/cases/{k}/image?layer=cam&epoch=``.
+         */
+        get: operations["get_cam_evolution_api_runs__run_id__cases__k__evolution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/cases/{k}/image": {
         parameters: {
             query?: never;
@@ -550,6 +572,50 @@ export interface paths {
          *     set at ``epoch`` (default: the best epoch if it has data, else the last one).
          */
         get: operations["get_classes_api_runs__run_id__classes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/dynamics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data cartography and flips between epochs
+         * @description Per monitored sample: mean confidence, variability, fraction of epochs right and region
+         *     (easy / ambiguous / hard), plus the samples that flip between consecutive epochs. It needs two
+         *     inspected epochs; without them the answer is 200 with ``available: false`` and the reason.
+         */
+        get: operations["get_dynamics_api_runs__run_id__dynamics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/embeddings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 2-D projection of the embeddings
+         * @description The monitored samples projected to 2-D at ``epoch`` (default: the best epoch if it has
+         *     embeddings, else the last one). ``umap`` falls back to ``pca`` (and says so in ``note``) when
+         *     umap-learn is not installed. Each epoch is projected on its own axes.
+         */
+        get: operations["get_embeddings_api_runs__run_id__embeddings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1319,6 +1385,53 @@ export interface components {
              * @default multilabel
              */
             task: string;
+        };
+        /** CamEpoch */
+        CamEpoch: {
+            /**
+             * Cam Class
+             * @description Class the map explains (index in `classes`), if stored.
+             */
+            cam_class?: number | null;
+            /** Epoch */
+            epoch: number;
+        };
+        /**
+         * CamEvolution
+         * @description The Grad-CAM maps of one panel case across epochs (at most `max_epochs`, evenly spaced).
+         */
+        CamEvolution: {
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Epochs
+             * @description Epochs with a map, ascending; image at `/cases/{index}/image?layer=cam&epoch=`.
+             * @default []
+             */
+            epochs: components["schemas"]["CamEpoch"][];
+            /**
+             * Index
+             * @description Position k in the Grad-CAM panel.
+             */
+            index: number;
+            /**
+             * Label
+             * @description True class (index in `classes`).
+             */
+            label: number;
+            /**
+             * Pos
+             * @description Position of the sample in the monitor set.
+             */
+            pos: number;
+            /**
+             * Total
+             * @description Epochs that stored Grad-CAM maps (the rows are a selection).
+             */
+            total: number;
         };
         /** Case */
         Case: {
@@ -2369,6 +2482,186 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** DynamicsSample */
+        DynamicsSample: {
+            /**
+             * Confidence
+             * @description Mean probability of the true label across epochs.
+             */
+            confidence: number;
+            /**
+             * Correct
+             * @description Right at the last epoch.
+             */
+            correct: boolean;
+            /**
+             * Correctness
+             * @description Fraction of epochs in which the sample was right.
+             */
+            correctness: number;
+            /**
+             * Pos
+             * @description Position of the sample in the monitor set.
+             */
+            pos: number;
+            /**
+             * Pred
+             * @description Prediction at the last epoch.
+             */
+            pred: string;
+            /**
+             * Region
+             * @description easy | ambiguous | hard
+             */
+            region: string;
+            /** True */
+            true: string;
+            /**
+             * Variability
+             * @description Standard deviation of that probability.
+             */
+            variability: number;
+        };
+        /**
+         * DynamicsView
+         * @description Data cartography (Swayamdipta et al., 2020) and right/wrong flips between epochs.
+         */
+        DynamicsView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Confidence Cut
+             * @description Confidence separating easy from hard.
+             */
+            confidence_cut?: number | null;
+            /**
+             * Counts
+             * @default {}
+             */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Epochs
+             * @description Inspected epochs the numbers use.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Flips
+             * @default []
+             */
+            flips: components["schemas"]["FlipCount"][];
+            /**
+             * Has Thumbs
+             * @description The monitor stored thumbnails (sample image route).
+             * @default false
+             */
+            has_thumbs: boolean;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["DynamicsSample"][];
+            /** Task */
+            task?: string | null;
+            /**
+             * Threshold
+             * @description Decision threshold of the last epoch.
+             */
+            threshold?: number | null;
+            /**
+             * Variability Cut
+             * @description Variability above which a sample is ambiguous.
+             */
+            variability_cut?: number | null;
+        };
+        /** EmbeddingPoint */
+        EmbeddingPoint: {
+            /** Correct */
+            correct: boolean;
+            /**
+             * Pos
+             * @description Position of the sample in the monitor set.
+             */
+            pos: number;
+            /**
+             * Pred
+             * @description Predicted class(es) as text.
+             */
+            pred: string;
+            /**
+             * Pred Group
+             * @description Colour key by predicted class: the top-1 class.
+             */
+            pred_group: string;
+            /**
+             * True
+             * @description True class(es) as text.
+             */
+            true: string;
+            /**
+             * True Group
+             * @description Colour key by true class: the class, 'multiple' or 'none'.
+             */
+            true_group: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * EmbeddingView
+         * @description 2-D projection of the penultimate-layer vectors of the monitored samples at one epoch.
+         */
+        EmbeddingView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /** Epoch */
+            epoch?: number | null;
+            /**
+             * Epochs
+             * @description Epochs with stored embeddings.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Method
+             * @description Projection used: pca | umap (pca when umap was asked for but is not installed).
+             */
+            method?: string | null;
+            /**
+             * Note
+             * @description Why the method differs from the one asked for.
+             */
+            note?: string | null;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["EmbeddingPoint"][];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
+            /**
+             * Umap Available
+             * @default false
+             */
+            umap_available: boolean;
+        };
         /** EpochCurvePoint */
         EpochCurvePoint: {
             /** Epoch */
@@ -2613,6 +2906,18 @@ export interface components {
             exact: number;
             /** Within One */
             within_one?: number | null;
+        };
+        /** FlipCount */
+        FlipCount: {
+            /**
+             * Epoch
+             * @description The epoch the change is measured at (against the previous inspected one).
+             */
+            epoch: number;
+            /** To Right */
+            to_right: number;
+            /** To Wrong */
+            to_wrong: number;
         };
         /** FormulaRow */
         FormulaRow: {
@@ -5374,6 +5679,40 @@ export interface operations {
             };
         };
     };
+    get_cam_evolution_api_runs__run_id__cases__k__evolution_get: {
+        parameters: {
+            query?: {
+                max_epochs?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                k: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CamEvolution"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_case_image_api_runs__run_id__cases__k__image_get: {
         parameters: {
             query?: {
@@ -5429,6 +5768,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dynamics_api_runs__run_id__dynamics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_embeddings_api_runs__run_id__embeddings_get: {
+        parameters: {
+            query?: {
+                epoch?: number | null;
+                method?: "pca" | "umap";
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbeddingView"];
                 };
             };
             /** @description Validation Error */
