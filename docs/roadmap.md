@@ -16,9 +16,9 @@
   recomendación es I1 como entrada de la pestaña e I2 como modo de análisis. Base técnica en
   [`research/visualizacion_modelo.md`](research/visualizacion_modelo.md) (CSP actual: ECharts, D3 y
   Motion sí; Rive, Spline y PixiJS no).
-- Lo que queda de paridad en *Inside* (Grad-CAM por muestra, embeddings, dinámica) y la
-  importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
-  seguridad).
+- La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
+  seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
+  Grad-CAM; PR de `feat/web-inside-paridad`).
 - Incidencia #362: `paravit estimate` da el tiempo sin validación y la energía con ella.
 
 **Cerrado el 05-06/12/2026 (versión 1.8.0, publicada en `main` el 06/12/2026; cierra #336).**

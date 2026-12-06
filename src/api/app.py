@@ -22,6 +22,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
+                     monitor_views,
                      predictor, predictor_routes, schemas, training)
 from src.api.best import best_by_dataset
 from src.api import write_security
@@ -226,6 +227,45 @@ def get_case_image(run_id: str, k: int, layer: str = "tissue",
     except cases.NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return Response(content=data, media_type="image/jpeg")
+
+
+@router.get("/runs/{run_id}/cases/{k}/evolution", response_model=schemas.CamEvolution,
+            summary="Grad-CAM maps of one case across epochs")
+def get_cam_evolution(run_id: str, k: int,
+                      max_epochs: int = Query(default=monitor_views.DEFAULT_STRIP, ge=2, le=64),
+                      store: RunStore = Depends(get_store)) -> schemas.CamEvolution:
+    """The epochs that stored a Grad-CAM map of panel case ``k`` (at most ``max_epochs``, evenly
+    spaced, first and last included), with the class each map explains and the prediction. The
+    images are ``/cases/{k}/image?layer=cam&epoch=``."""
+    run = _run_or_404(store, run_id)
+    try:
+        return monitor_views.cam_evolution(run, k, max_epochs)
+    except cases.NotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/embeddings", response_model=schemas.EmbeddingView,
+            summary="2-D projection of the embeddings")
+def get_embeddings(run_id: str, epoch: int | None = Query(default=None, ge=0),
+                   method: Literal["pca", "umap"] = "pca",
+                   store: RunStore = Depends(get_store)) -> schemas.EmbeddingView:
+    """The monitored samples projected to 2-D at ``epoch`` (default: the best epoch if it has
+    embeddings, else the last one). ``umap`` falls back to ``pca`` (and says so in ``note``) when
+    umap-learn is not installed. Each epoch is projected on its own axes."""
+    run = _run_or_404(store, run_id)
+    try:
+        return monitor_views.embedding_view(run, store.summary(run).verdict.best_epoch, epoch, method)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/dynamics", response_model=schemas.DynamicsView,
+            summary="Data cartography and flips between epochs")
+def get_dynamics(run_id: str, store: RunStore = Depends(get_store)) -> schemas.DynamicsView:
+    """Per monitored sample: mean confidence, variability, fraction of epochs right and region
+    (easy / ambiguous / hard), plus the samples that flip between consecutive epochs. It needs two
+    inspected epochs; without them the answer is 200 with ``available: false`` and the reason."""
+    return monitor_views.dynamics_view(_run_or_404(store, run_id))
 
 
 def _selection(store: RunStore, runs: str) -> list:

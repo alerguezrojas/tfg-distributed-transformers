@@ -4,6 +4,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Paridad de *Inside the model* con Streamlit en la web v2** ([`docs/web_v2.md`](docs/web_v2.md)):
+  tres pestañas nuevas. *Embeddings* (`GET /api/runs/{id}/embeddings?epoch=&method=pca|umap`):
+  dispersión 2D con la misma proyección que Streamlit, color por clase real, predicha o acierto,
+  selector de época y aviso de que cada época usa sus propios ejes; UMAP cae a PCA (y lo dice) si
+  `umap-learn` no está. *Dynamics* (`GET /api/runs/{id}/dynamics`): cartografía de datos de
+  Swayamdipta et al. (2020) con confianza, variabilidad, fracción de épocas acertadas y región por
+  muestra, recuentos, lista de muestras de una región con miniatura (las "hard" explicadas como
+  candidatas a etiqueta errónea) y barras de cambios entre épocas; con menos de dos épocas dice qué
+  hace falta. *Grad-CAM over time* (`GET /api/runs/{id}/cases/{k}/evolution`): tira de hasta ocho
+  épocas del caso elegido, cada mapa con la clase que explica. Lógica en `src/api/monitor_views.py`
+  (reutiliza `src/analysis` y `src/web/inspector_data.py`, sin torch) y `lib/monitorCharts.ts`.
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
