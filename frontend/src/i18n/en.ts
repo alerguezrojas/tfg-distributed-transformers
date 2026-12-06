@@ -1283,6 +1283,8 @@ export const en = {
   "launch.est.error": "Typical error: time {time}, memory {memory}.",
   "launch.est.notFitted": "Not fitted on this GPU or precision: {basis}.",
   "launch.est.notes": "Notes of the predictor",
+  "launch.locked": "This browser has no write permission: open the web with the link that paravit web prints when it starts (it sets a cookie). You can still estimate and copy the command.",
+  "launch.why.locked": "Open the web with the link that paravit web prints to launch or stop jobs.",
   "launch.why.readOnly": "Read-only mode: the web does not launch jobs.",
   "launch.why.invalid": "Some numbers are not whole numbers.",
   "launch.why.errors": "Fix the errors above to launch.",

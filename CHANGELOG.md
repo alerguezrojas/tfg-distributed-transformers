@@ -13,8 +13,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   de jobs recientes. API nueva: `GET /api/launch/options`, `POST /api/launch/check`,
   `POST /api/launch`, `GET /api/jobs[/{id}]` y `POST /api/jobs/{id}/stop`; primeras rutas que
   escriben, con una guardia común (cabecera propia, `Content-Type` JSON, `Origin`,
-  `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` las
-  desactiva. Tests de cada rechazo (`test_api_launch.py`) y del frontend.
+  `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` impide
+  lanzar y parar; un token de escritura (cookie que pone el enlace que imprime `paravit web`;
+  `--no-token` lo quita) protege frente a otros usuarios de la máquina; límite real del cuerpo (413). Tests de cada rechazo (`test_api_launch.py`) y del frontend.
 
 - **Web v2: bloque superior de Runs y paleta de órdenes (Ctrl+K)** ([`docs/web_v2.md`](docs/web_v2.md)).
   Antes de la tabla, "En curso" (runs `running` con su época de las planificadas, el tiempo

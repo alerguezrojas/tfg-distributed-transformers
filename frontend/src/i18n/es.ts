@@ -1284,6 +1284,8 @@ export const es: Record<MessageKey, string> = {
   "launch.est.error": "Error típico: tiempo {time}, memoria {memory}.",
   "launch.est.notFitted": "Sin ajuste para esta GPU o precisión: {basis}.",
   "launch.est.notes": "Notas del predictor",
+  "launch.locked": "Este navegador no tiene permiso de escritura: abrir la web con el enlace que imprime paravit web al arrancar (pone una cookie). Se puede estimar y copiar el comando.",
+  "launch.why.locked": "Para lanzar o parar jobs hay que abrir la web con el enlace que imprime paravit web.",
   "launch.why.readOnly": "Modo solo lectura: la web no lanza jobs.",
   "launch.why.invalid": "Hay números que no son enteros.",
   "launch.why.errors": "Para lanzar hay que corregir los errores de arriba.",

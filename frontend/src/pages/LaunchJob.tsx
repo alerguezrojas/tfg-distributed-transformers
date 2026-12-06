@@ -32,6 +32,7 @@ export function LaunchJobPage() {
     },
   });
   const readOnly = options.data?.read_only ?? false;
+  const locked = !readOnly && (options.data?.write_locked ?? false);
   const j = job.data;
   const missing = job.error instanceof ApiError && job.error.status === 404;
 
@@ -64,8 +65,8 @@ export function LaunchJobPage() {
 
           {j.status === "running" && (
             <Panel className="flex flex-col gap-3 px-6 py-5">
-              {readOnly ? (
-                <p className="m-0 text-ui text-ink-2">{t("launch.job.readOnlyStop")}</p>
+              {readOnly || locked ? (
+                <p className="m-0 text-ui text-ink-2">{readOnly ? t("launch.job.readOnlyStop") : t("launch.why.locked")}</p>
               ) : asking ? (
                 <div role="alertdialog" aria-label={t("launch.stop.title")} className="flex flex-col gap-3">
                   <p className="m-0 text-ui">{t("launch.stop.confirm")}</p>

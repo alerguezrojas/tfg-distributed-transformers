@@ -8,12 +8,20 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Level = Literal["ok", "warn", "error"]
 Preset = Literal["basic", "full", "custom"]
 KEY_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 JOB_ID_PATTERN = r"^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$"
+
+
+Short = Annotated[str, StringConstraints(max_length=32)]
+Key = Annotated[str, StringConstraints(max_length=48)]
+Value = Annotated[str, StringConstraints(max_length=64)]
+MAX_IMAGES = 1_000_000_000
 
 
 class _In(BaseModel):
@@ -31,9 +39,9 @@ class LoggingForm(_In):
     preset: Preset = "basic"
     monitor: bool = False
     trace: str = Field("simple", max_length=16)
-    layers: list[str] = Field(default_factory=list, max_length=8)
-    fn: list[str] = Field(default_factory=list, max_length=8)
-    inspect: list[str] = Field(default_factory=list, max_length=8)
+    layers: list[Short] = Field(default_factory=list, max_length=8)
+    fn: list[Short] = Field(default_factory=list, max_length=8)
+    inspect: list[Short] = Field(default_factory=list, max_length=8)
 
 
 class LaunchForm(_In):
@@ -48,10 +56,10 @@ class LaunchForm(_In):
     gpus: list[int] = Field(default_factory=list, max_length=16)
     micro_batches: int | None = None
     logging: LoggingForm = Field(default_factory=LoggingForm)
-    overrides: dict[str, str] = Field(default_factory=dict, max_length=16)
-    n_train: int | None = Field(None, description="Training images, for the estimate only.")
+    overrides: dict[Key, Value] = Field(default_factory=dict, max_length=16)
+    n_train: int | None = Field(None, ge=1, le=MAX_IMAGES, description="Training images, for the estimate only.")
     estimate_gpu: str | None = Field(None, max_length=60, description="GPU to estimate for when none is detected.")
-    estimate_n_gpus: int | None = None
+    estimate_n_gpus: int | None = Field(None, ge=1, le=16)
 
 
 class LaunchRequest(LaunchForm):
@@ -117,6 +125,7 @@ class LaunchLimits(_Out):
 
 class LaunchOptions(_Out):
     read_only: bool
+    write_locked: bool
     configs: list[ConfigChoice]
     strategies: list[StrategyChoice]
     gpus: list[GpuView]

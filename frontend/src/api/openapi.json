@@ -4383,6 +4383,8 @@
           "estimate_n_gpus": {
             "anyOf": [
               {
+                "maximum": 16.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -4428,6 +4430,8 @@
           "n_train": {
             "anyOf": [
               {
+                "maximum": 1000000000.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -4439,9 +4443,13 @@
           },
           "overrides": {
             "additionalProperties": {
+              "maxLength": 64,
               "type": "string"
             },
             "maxProperties": 16,
+            "propertyNames": {
+              "maxLength": 48
+            },
             "title": "Overrides",
             "type": "object"
           },
@@ -4666,10 +4674,15 @@
             },
             "title": "Traces",
             "type": "array"
+          },
+          "write_locked": {
+            "title": "Write Locked",
+            "type": "boolean"
           }
         },
         "required": [
           "read_only",
+          "write_locked",
           "configs",
           "strategies",
           "gpus",
@@ -4741,6 +4754,8 @@
           "estimate_n_gpus": {
             "anyOf": [
               {
+                "maximum": 16.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -4792,6 +4807,8 @@
           "n_train": {
             "anyOf": [
               {
+                "maximum": 1000000000.0,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -4803,9 +4820,13 @@
           },
           "overrides": {
             "additionalProperties": {
+              "maxLength": 64,
               "type": "string"
             },
             "maxProperties": 16,
+            "propertyNames": {
+              "maxLength": 48
+            },
             "title": "Overrides",
             "type": "object"
           },
@@ -5154,6 +5175,7 @@
         "properties": {
           "fn": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
             "maxItems": 8,
@@ -5162,6 +5184,7 @@
           },
           "inspect": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
             "maxItems": 8,
@@ -5170,6 +5193,7 @@
           },
           "layers": {
             "items": {
+              "maxLength": 32,
               "type": "string"
             },
             "maxItems": 8,

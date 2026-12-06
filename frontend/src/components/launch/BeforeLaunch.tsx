@@ -23,7 +23,7 @@ function Estimate({ e, epochs }: { e: EstimateView; epochs: number | null }) {
     <div className="flex flex-col gap-3">
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
         <Figure label={t("launch.est.epoch")} value={fmtDuration(e.epoch_s)} />
-        <Figure label={epochs ? t("launch.est.totalN", { n: epochs }) : t("launch.est.total")} value={fmtDuration(e.total_s)} />
+        <Figure label={epochs ? t("launch.est.totalN", { n: fmtInt(epochs) }) : t("launch.est.total")} value={fmtDuration(e.total_s)} />
         <Figure label={t("launch.est.memory")} value={memory} sub={e.fits ? t("launch.est.fits") : t("launch.est.noFit")} />
         <Figure label={t("launch.est.energy")} value={`${fmtInt(e.energy_wh)} Wh`} />
       </dl>
@@ -53,6 +53,7 @@ interface Props {
   stale: boolean;
   invalid: boolean;
   readOnly: boolean;
+  locked: boolean;
   epochs: number | null;
   confirming: boolean;
   launching: boolean;
@@ -62,12 +63,13 @@ interface Props {
 }
 
 /** The right column: what the predictor says, the checks, the exact command and the button. */
-export function BeforeLaunch({ check, error, stale, invalid, readOnly, epochs, confirming, launching, launchError, onLaunch, onCancel }: Props) {
+export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, epochs, confirming, launching, launchError, onLaunch, onCancel }: Props) {
   const t = useT();
   const warnings = check?.checks.filter((c) => c.level === "warn") ?? [];
-  const canLaunch = !!check?.can_launch && !stale && !invalid && !readOnly && !launching;
+  const canLaunch = !!check?.can_launch && !stale && !invalid && !readOnly && !locked && !launching;
   let why = "";
   if (readOnly) why = t("launch.why.readOnly");
+  else if (locked) why = t("launch.why.locked");
   else if (invalid) why = t("launch.why.invalid");
   else if (check && !check.can_launch) why = t("launch.why.errors");
   return (

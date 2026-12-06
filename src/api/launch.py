@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from src.api import launch_schemas as ls
-from src.api.predictor import Predictor
+from src.api.predictor import IMG_SIZES, Predictor
 from src.api.service import RunStore
 from src.i18n import tr
 from src.jobs import hardware, preflight, runner
@@ -86,12 +86,12 @@ def known_models(predictor: Predictor, configs: list[lf.ConfigOption]) -> list[s
                               [c.model for c in configs])
 
 
-def options(predictor: Predictor, read_only: bool) -> ls.LaunchOptions:
+def options(predictor: Predictor, read_only: bool, locked: bool = False) -> ls.LaunchOptions:
     gpus = hardware.gpus()
     configs = lf.train_configs()
     machine = lf.active_machine()
     return ls.LaunchOptions(
-        read_only=read_only,
+        read_only=read_only, write_locked=locked,
         configs=[ls.ConfigChoice(path=c.path, label=c.label, dataset=c.dataset, model=c.model,
                                  epochs=c.epochs, batch_size=c.batch_size, seed=c.seed,
                                  img_size=c.img_size, precision=lf.default_precision(c))
@@ -327,6 +327,13 @@ def estimate(a: Assessment, predictor: Predictor) -> ls.EstimateView:
             "Model '{m}' is not in the predictor's table or in any earlier run; estimate it in the "
             "Predictor page.", "El modelo '{m}' no está en la tabla del predictor ni en ningún run "
             "anterior; estimarlo en la página Predictor.", m=model))
+    size_px = lf.image_size(cfg, a.values.overrides)
+    if size_px is not None and size_px not in IMG_SIZES:
+        # Another resolution would be profiled by running the model: only the sizes the
+        # Predictor page offers are.
+        return _skipped(tr("A resolution of {s} px is not one the predictor offers ({l}); estimate it in the Predictor page.",
+                           "Una resolución de {s} px no es de las que ofrece el predictor ({l}); estimarla en la página Predictor.",
+                           s=size_px, l=", ".join(str(i) for i in IMG_SIZES)))
     by_index = {g.index: g for g in a.gpus}
     spec = a.spec
     free_gb = None

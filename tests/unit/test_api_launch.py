@@ -36,6 +36,7 @@ def _gpu(index=0, used=100, processes=()):
 def env(tmp_path, monkeypatch):
     """App on a temp root with one free GPU, a fake runner and a dataset check that passes."""
     calls = {"launch": [], "stop": []}
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))       # profiles and token: never ~/.cache
     gpus = [_gpu(0)]
     monkeypatch.setattr(hardware, "gpus", lambda runner=None: list(gpus))
     monkeypatch.setattr(preflight, "_check_dataset", lambda spec: Check("dataset", True, "data.root found"))
@@ -60,6 +61,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "launch", fake_launch)
     monkeypatch.setattr(runner, "stop", fake_stop)
     app = create_app(tmp_path, dist=tmp_path / "no-dist")
+    monkeypatch.setattr(app.state.predictor.profiles, "dataset", lambda name, compute=True: (3, 19))  # no torch child
     client = TestClient(app, base_url=HOST)
     return type("Env", (), {"client": client, "calls": calls, "gpus": gpus, "root": tmp_path,
                             "app": app, "mp": monkeypatch})
@@ -160,6 +162,17 @@ def test_check_estimate_is_skipped_for_an_unknown_model(env):
     assert "Predictor" in out["estimate"]["skipped"]
 
 
+def test_check_never_profiles_an_arbitrary_resolution(env):
+    env.mp.setattr(env.app.state.predictor.profiles, "model",
+                   lambda *a, **k: pytest.fail("profiles.model must not be called"))
+    h = {**GOOD, "X-Paravit-Action": "check"}
+    out = post(env, "/api/launch/check", form(n_train=5000, overrides={"model.img_size": "333"}), headers=h).json()
+    assert "333 px" in out["estimate"]["skipped"] and out["can_launch"] is True
+    es = post(env, "/api/launch/check", form(n_train=5000, overrides={"data.image_size": "333"}),
+              headers={**h, "X-Paravit-Lang": "es"}).json()
+    assert "resolución de 333 px" in es["estimate"]["skipped"]
+
+
 # ── Launch ────────────────────────────────────────────────────────────────────────────────
 
 def test_launch_starts_the_job_with_the_validated_spec(env):
@@ -245,14 +258,16 @@ def test_guard_accepts_the_own_origin_with_either_name(env):
     assert _launch(env, {**GOOD, "Origin": "http://127.0.0.1"}).status_code == 200
 
 
-def test_guard_checks_the_origin_against_the_configured_port(tmp_path, monkeypatch):
+def test_guard_compares_the_origin_with_the_host_header_whatever_the_port(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     monkeypatch.setattr(hardware, "gpus", lambda runner=None: [_gpu(0)])
-    c = TestClient(create_app(tmp_path, dist=tmp_path / "x", port=8600), base_url="http://127.0.0.1:8600")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1:9123")  # an SSH tunnel
     body = {**form(), "idempotency_key": KEY}
-    bad = c.post("/api/launch", json=body, headers={**GOOD, "Origin": "http://127.0.0.1:8601"})
-    assert bad.status_code == 403
-    good = c.post("/api/launch", json=body, headers={**GOOD, "Origin": "http://localhost:8600"})
-    assert good.status_code != 403
+    ok = c.post("/api/launch", json=body, headers={**GOOD, "Origin": "http://127.0.0.1:9123"})
+    assert ok.status_code != 403
+    for origin in ("http://127.0.0.1:8600", "http://localhost:9123", "https://127.0.0.1:9123"):
+        bad = c.post("/api/launch", json=body, headers={**GOOD, "Origin": origin})
+        assert bad.status_code == 403, origin
 
 
 def test_guard_rejects_cross_site_fetch_metadata(env):
@@ -274,9 +289,28 @@ def test_guard_accepts_json_with_a_charset(env):
     assert r.status_code == 200
 
 
-def test_guard_rejects_an_oversized_body(env):
+def test_body_over_the_limit_is_refused_by_length_and_when_chunked(env):
     r = env.client.post("/api/launch", content=b"{" + b" " * 70_000 + b"}", headers=GOOD)
     assert r.status_code == 413
+
+    def chunks():                                    # no Content-Length: counted as it is read
+        for _ in range(40):
+            yield b" " * 4096
+    r = env.client.post("/api/launch", content=chunks(), headers=GOOD)
+    assert r.status_code == 413
+    assert env.calls["launch"] == []
+    small = env.client.post("/api/launch/check", json=form(), headers={**GOOD, "X-Paravit-Action": "check"})
+    assert small.status_code == 200
+
+
+def test_long_override_keys_values_and_bad_sizes_are_refused(env):
+    h = {**GOOD, "X-Paravit-Action": "check"}
+    assert post(env, "/api/launch/check", form(overrides={"k" * 100: "1"}), headers=h).status_code == 422
+    assert post(env, "/api/launch/check", form(overrides={"training.lr": "1" * 200}), headers=h).status_code == 422
+    assert post(env, "/api/launch/check", form(model="m" * 500), headers=h).status_code == 422
+    for bad in (0, -5, 10 ** 12):
+        assert post(env, "/api/launch/check", form(n_train=bad), headers=h).status_code == 422, bad
+    assert post(env, "/api/launch/check", form(estimate_n_gpus=0), headers=h).status_code == 422
 
 
 def test_there_is_no_cors(env):
@@ -309,17 +343,110 @@ def test_read_only_mode_refuses_the_writes_with_a_clear_message(tmp_path, monkey
     assert calls == []
 
 
-def test_every_route_that_is_not_a_get_goes_through_the_guard():
+def _api_routes(routes):
+    """Every APIRoute of an app, also those inside included routers."""
+    for r in routes:
+        inner = getattr(getattr(r, "original_router", None), "routes", None) or getattr(r, "routes", None)
+        if inner is not None:
+            yield from _api_routes(inner)
+        elif hasattr(r, "dependant"):
+            yield r
+
+
+def test_every_route_that_is_not_a_get_goes_through_the_guard(env):
     """A new POST/PUT/DELETE added to the API without ``write_guard`` fails here."""
-    from src.api import app as app_mod, errors, launch_routes, predictor_routes
-    seen = []
-    for router in (app_mod.router, errors.router, predictor_routes.router, launch_routes.router):
-        for route in router.routes:
-            if set(route.methods) - {"GET", "HEAD", "OPTIONS"}:
-                deps = [d.call.__qualname__ for d in route.dependant.dependencies]
-                assert any("write_guard" in d for d in deps), (route.path, deps)
-                seen.append(route.path)
+    seen, reads = [], 0
+    for route in _api_routes(env.app.routes):
+        if set(route.methods) - {"GET", "HEAD", "OPTIONS"}:
+            deps = [d.call.__qualname__ for d in route.dependant.dependencies]
+            assert any("write_guard" in d for d in deps), (route.path, deps)
+            seen.append(route.path)
+        else:
+            reads += 1
+    assert reads > 20                                  # the walk really reaches the other routers
     assert sorted(seen) == ["/api/jobs/{job_id}/stop", "/api/launch", "/api/launch/check"]
+
+
+# ── Write token (cookie) ──────────────────────────────────────────────────────────────────
+
+TOKEN = "t" * 43
+
+
+@pytest.fixture
+def locked(env):
+    app = create_app(env.root, dist=env.root / "no-dist", token=TOKEN)
+    return TestClient(app, base_url=HOST, follow_redirects=False)
+
+
+def test_writes_need_the_token_cookie(env, locked):
+    body = {**form(), "idempotency_key": KEY}
+    r = locked.post("/api/launch", json=body, headers=GOOD)
+    assert r.status_code == 403 and "paravit web" in r.json()["detail"]
+    r = locked.post("/api/launch", json=body, headers={**GOOD, "X-Paravit-Lang": "es"})
+    assert "enlace que imprime paravit web" in r.json()["detail"]
+    bad = locked.post("/api/launch", json=body, headers={**GOOD, "Cookie": "paravit_token=wrong"})
+    assert bad.status_code == 403
+    stop = locked.post("/api/jobs/06122026_100000_ab12/stop", json={}, headers={**GOOD, "X-Paravit-Action": "stop"})
+    assert stop.status_code == 403
+    assert env.calls["launch"] == [] and env.calls["stop"] == []
+    ok = locked.post("/api/launch", json=body, headers={**GOOD, "Cookie": f"paravit_token={TOKEN}"})
+    assert ok.status_code == 200
+
+
+def test_reads_and_checks_stay_open_without_the_cookie(locked):
+    assert locked.get("/api/jobs").status_code == 200
+    opts = locked.get("/api/launch/options").json()
+    assert opts["write_locked"] is True
+    assert locked.post("/api/launch/check", json=form(), headers={**GOOD, "X-Paravit-Action": "check"}).status_code == 200
+    unlocked = locked.get("/api/launch/options", headers={"Cookie": f"paravit_token={TOKEN}"}).json()
+    assert unlocked["write_locked"] is False
+
+
+def test_the_right_token_in_the_address_sets_the_cookie_and_redirects_without_it(locked):
+    r = locked.get(f"/runs?token={TOKEN}&lang=es")
+    assert r.status_code == 303 and r.headers["location"] == "/runs?lang=es"
+    cookie = r.headers["set-cookie"]
+    assert cookie.startswith(f"paravit_token={TOKEN}") and "HttpOnly" in cookie
+    assert "SameSite=Strict" in cookie and "Path=/" in cookie
+    assert locked.get(f"/?token={TOKEN}").headers["location"] == "/"
+
+
+def test_a_wrong_token_does_not_set_the_cookie(locked):
+    for bad in ("nope", "", TOKEN[:-1], TOKEN + "x"):
+        r = locked.get(f"/api/jobs?token={bad}")
+        assert r.status_code == 200 and "set-cookie" not in r.headers, bad
+
+
+def test_a_foreign_host_cannot_get_the_cookie(locked):
+    r = locked.get(f"/api/jobs?token={TOKEN}", headers={"Host": "evil.example"})
+    assert r.status_code == 400 and "set-cookie" not in r.headers
+
+
+def test_the_token_file_is_private_and_rewritten_safely(tmp_path):
+    from src.api import write_security as ws
+    path = tmp_path / "new" / "dir" / "web_token"
+    ws.write_token_file("abc", path)
+    assert path.read_text() == "abc" and path.stat().st_mode & 0o777 == 0o600
+    path.chmod(0o644)
+    ws.write_token_file("def", path)                                     # existing file: replaced, 0600 again
+    assert path.read_text() == "def" and path.stat().st_mode & 0o777 == 0o600
+    other = tmp_path / "other"
+    other.write_text("keep")
+    path.unlink()
+    path.symlink_to(other)
+    ws.write_token_file("ghi", path)                                     # a planted link is not followed
+    assert other.read_text() == "keep" and not path.is_symlink() and path.read_text() == "ghi"
+
+
+def test_tokens_are_random_and_long():
+    from src.api import write_security as ws
+    a, b = ws.new_token(), ws.new_token()
+    assert a != b and len(a) >= 43
+
+
+def test_the_default_token_path_follows_the_cache_folder(env):
+    from src.api import write_security as ws
+    assert ws.default_token_path() == env.root / "cache" / "paravit" / "web_token"
 
 
 # ── Jobs ──────────────────────────────────────────────────────────────────────────────────

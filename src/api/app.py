@@ -24,6 +24,7 @@ from starlette.types import Scope
 from src.api import (cases, compare, errors, inside, launch_routes, predictor, predictor_routes,
                      schemas, training)
 from src.api.best import best_by_dataset
+from src.api import write_security
 from src.api.service import RunStore
 from src import i18n
 from src.i18n import tr
@@ -350,10 +351,10 @@ class SPAStaticFiles(StaticFiles):
 
 
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
-               port: int | None = None) -> FastAPI:
+               token: str | None = None) -> FastAPI:
     """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``.
-    ``read_only`` turns off the routes that launch and stop jobs; ``port`` is the one the server
-    listens on (the write routes accept only that origin)."""
+    ``read_only`` turns off the routes that launch and stop jobs; ``token`` is the write token (None: not
+    required): the routes that write need the cookie that ``?token=`` sets."""
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
@@ -362,8 +363,11 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.state.store = RunStore(root or ROOT)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
-        read_only=read_only, port=port, jobs_dir=base / "jobs", logs_dir=base / "logs")
+        read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
+    # Innermost first: the body limit and the token cookie sit inside the host check and headers.
+    app.add_middleware(write_security.BodyLimitMiddleware)
+    app.add_middleware(write_security.TokenCookieMiddleware, token=token)
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
@@ -379,11 +383,12 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     return app
 
 
-def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False) -> None:
+def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = False,
+          token: str | None = None) -> None:
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root, read_only=read_only, port=port), host=HOST, port=port,
+    uvicorn.run(create_app(root, read_only=read_only, token=token), host=HOST, port=port,
                 log_level="info")
 
 

@@ -14,6 +14,7 @@ const STRATEGIES: LaunchOptions["strategies"] = [
 export function launchOptions(over: Partial<LaunchOptions> = {}): LaunchOptions {
   return {
     read_only: false,
+    write_locked: false,
     configs: [
       { path: "configs/train.yaml", label: "train.yaml (bigearthnet)", dataset: "bigearthnet", model: "vit_base_patch16_224", epochs: 15, batch_size: 32, seed: 42, img_size: 224, precision: "amp" },
       { path: "configs/panda.yaml", label: "panda.yaml (panda)", dataset: "panda", model: "vit_small_patch16_224", epochs: 30, batch_size: 16, seed: null, img_size: 512, precision: "amp" },

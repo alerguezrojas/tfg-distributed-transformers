@@ -97,6 +97,7 @@ function Launcher({ options }: { options: LaunchOptions }) {
   return (
     <>
       {options.read_only && <Notice>{t("launch.readOnly")}</Notice>}
+      {!options.read_only && options.write_locked && <Notice>{t("launch.locked")}</Notice>}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
         <LaunchFormView options={options} form={form} onChange={onChange} preset={check.data?.logging ?? options.presets["basic"] ?? { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] }} />
         <div className="lg:sticky lg:top-6">
@@ -106,6 +107,7 @@ function Launcher({ options }: { options: LaunchOptions }) {
             stale={stale}
             invalid={invalid}
             readOnly={options.read_only}
+            locked={options.write_locked}
             epochs={body.epochs ?? null}
             confirming={confirming}
             launching={launch.isPending}

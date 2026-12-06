@@ -1,7 +1,7 @@
 """Rutas de la página Launch: las únicas de la API que escriben (docs/web_v2.md, "Rutas que escriben").
 
 Todo lo que no es un GET pasa por ``write_guard``, la dependencia común de seguridad: modo solo
-lectura, cabecera propia, ``Content-Type: application/json``, ``Origin`` y ``Sec-Fetch-Site``.
+lectura, token (cookie), cabecera propia, ``Content-Type: application/json``, ``Origin`` y ``Sec-Fetch-Site``.
 La API no habilita CORS, así que una web ajena no puede hacer la petición con cabecera propia (el
 navegador exige un preflight que nadie contesta). Los procesos los lanza ``src/jobs/runner``
 (argv, nunca shell); el servidor vuelve a validar todo y no se fía de ``/api/launch/check``.
@@ -17,15 +17,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Request
 
-from src.api import launch, launch_schemas as ls
+from src.api import launch, launch_schemas as ls, write_security
 from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
 from src.jobs import runner
 
 ACTION_HEADER = "X-Paravit-Action"
-MAX_BODY_BYTES = 65_536
-_ORIGIN_HOSTS = ("127.0.0.1", "localhost")
 _REMEMBERED = 256                     # idempotency keys kept (the oldest are forgotten)
 
 router = APIRouter(prefix="/api", tags=["launch"])
@@ -35,12 +33,12 @@ router = APIRouter(prefix="/api", tags=["launch"])
 
 @dataclass
 class LaunchState:
-    """What the write routes share: read-only flag, port, where jobs live and the launches
+    """What the write routes share: read-only flag, write token, where jobs live and the launches
     already made (idempotency key to body fingerprint and job id). One lock covers the whole
     validate-and-launch, so two clicks cannot both pass the preflight."""
 
     read_only: bool = False
-    port: int | None = None
+    token: str | None = None         # None: no token required (--no-token, tests)
     jobs_dir: Path = runner.JOBS_DIR
     logs_dir: Path = runner.LOGS_DIR
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -66,15 +64,19 @@ def get_store(request: Request) -> RunStore:
 
 # ── The guard ───────────────────────────────────────────────────────────────────────────────
 
-def allowed_origins(request: Request, port: int | None) -> set[str]:
-    """The only origins the page can have: this machine's name or address on the server's port
-    (the one it listens on; with no port set, the one of the ``Host`` header)."""
-    if port is None:
-        _, _, raw = request.headers.get("host", "").partition(":")
-        suffix = f":{raw}" if raw.isdigit() else ""
-    else:
-        suffix = f":{port}"
-    return {f"http://{host}{suffix}" for host in _ORIGIN_HOSTS}
+def own_origin(request: Request) -> str:
+    """The origin of the page that talks to this server: ``http://`` plus the ``Host`` header.
+    ``TrustedHostMiddleware`` already limits its name to 127.0.0.1 and localhost; the port is
+    whatever the browser used (an SSH tunnel on another local port, the ``pnpm dev`` proxy)."""
+    return "http://" + request.headers.get("host", "")
+
+
+def write_locked(request: Request, state: LaunchState) -> bool:
+    """The server asks for the write token and this browser has not presented it."""
+    if state.token is None:
+        return False
+    return not write_security.token_matches(
+        write_security.cookie_value(list(request.scope["headers"])), state.token)
 
 
 def _forbidden(en: str, es: str, status: int = 403) -> HTTPException:
@@ -91,6 +93,9 @@ def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None
         if writes and state.read_only:
             raise _forbidden("The web is in read-only mode (paravit web --read-only): it does not launch or stop jobs.",
                              "La web está en modo solo lectura (paravit web --read-only): no lanza ni para jobs.")
+        if writes and write_locked(request, state):
+            raise _forbidden("Writing needs the link that paravit web prints: open the web with it (it sets a cookie).",
+                             "Para escribir hay que abrir la web con el enlace que imprime paravit web (pone una cookie).")
         if request.headers.get(ACTION_HEADER) != action:
             raise HTTPException(status_code=403, detail=tr(
                 "Missing or wrong {h} header.", "Falta la cabecera {h} o no es correcta.", h=ACTION_HEADER))
@@ -99,14 +104,11 @@ def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None
             raise _forbidden("The content type must be application/json.",
                              "El tipo de contenido debe ser application/json.", status=415)
         origin = request.headers.get("origin")
-        if origin is not None and origin not in allowed_origins(request, state.port):
+        if origin is not None and origin != own_origin(request):
             raise _forbidden("Request from another origin.", "Petición desde otro origen.")
         site = request.headers.get("sec-fetch-site")
         if site is not None and site != "same-origin":
             raise _forbidden("Request from another site.", "Petición desde otro sitio.")
-        length = request.headers.get("content-length", "0")
-        if length.isdigit() and int(length) > MAX_BODY_BYTES:
-            raise _forbidden("The request is too large.", "La petición es demasiado grande.", status=413)
 
     return guard
 
@@ -114,11 +116,11 @@ def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None
 # ── Reads ───────────────────────────────────────────────────────────────────────────────────
 
 @router.get("/launch/options", response_model=ls.LaunchOptions, summary="What the Launch form offers")
-def get_options(state: LaunchState = Depends(get_state),
+def get_options(request: Request, state: LaunchState = Depends(get_state),
                 predictor: Predictor = Depends(get_predictor)) -> ls.LaunchOptions:
     """Launchable configs with their defaults, strategies (and whether this machine can run
     them), GPUs from nvidia-smi, frequent models, logging presets and limits."""
-    return launch.options(predictor, state.read_only)
+    return launch.options(predictor, state.read_only, write_locked(request, state))
 
 
 @router.get("/jobs", response_model=list[ls.JobRow], summary="Recent jobs")

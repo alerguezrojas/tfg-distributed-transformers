@@ -2507,6 +2507,8 @@ export interface components {
             strategies: components["schemas"]["StrategyChoice"][];
             /** Traces */
             traces: string[];
+            /** Write Locked */
+            write_locked: boolean;
         };
         /** LaunchRequest */
         LaunchRequest: {

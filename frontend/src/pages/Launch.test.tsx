@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
-import { checkResponse, jobDetail, jobRow, launchOptions } from "../test/launchFixtures";
+import { checkResponse, estimateView, jobDetail, jobRow, launchOptions } from "../test/launchFixtures";
 
 interface Call {
   method: string;
@@ -200,6 +200,24 @@ describe("Launch page", () => {
     renderAt("/launch");
     expect(await screen.findByText(/The web is in read-only mode/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Launch" })).toBeDisabled();
+  });
+
+  it("when the browser has no write cookie says how to get it and cannot launch", async () => {
+    mockApi({ ...BASE, "/api/launch/options": launchOptions({ write_locked: true }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/has no write permission/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Launch" })).toBeDisabled();
+    expect(screen.getByText("Open the web with the link that paravit web prints to launch or stop jobs.")).toBeInTheDocument();
+  });
+
+  it("writes thousands with the language's separator in every figure", async () => {
+    setCurrentLang("es");
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ estimate: estimateView({ energy_wh: 4015, n_train: 237871 }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/^4\s015 Wh$/)).toBeInTheDocument();
+    expect(screen.getByText(/237\s871 imágenes/)).toBeInTheDocument();
+    expect(screen.getByText(/^De 1 a 1\s000$/)).toBeInTheDocument();
+    setCurrentLang("en");
   });
 
   it("lists the recent jobs with their state and the link to the run", async () => {

@@ -71,7 +71,7 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
               ))}
             </datalist>
           </Labelled>
-          <WholeInput label={t("launch.epochs")} value={form.epochs} onChange={(v) => set("epochs", v)} invalid={bad.has("epochs")} hint={t("launch.range", { a: options.limits.epochs[0], b: options.limits.epochs[1] })} />
+          <WholeInput label={t("launch.epochs")} value={form.epochs} onChange={(v) => set("epochs", v)} invalid={bad.has("epochs")} hint={t("launch.range", { a: fmtInt(options.limits.epochs[0]), b: fmtInt(options.limits.epochs[1]) })} />
           <WholeInput label={t("launch.seed")} value={form.seed} onChange={(v) => set("seed", v)} invalid={bad.has("seed")} placeholder={t("launch.seedDefault")} />
         </div>
       </Step>
