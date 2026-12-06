@@ -23,6 +23,7 @@ from pathlib import Path
 from src.api.profiles import ProfileStore
 from src.performance_model import gpu_spec
 from src.run_manifest import read_config_line, read_manifest
+from src.i18n import get_lang, use_lang
 from src.web.benchmark_parser import parse_benchmark_csv
 from src.web.run_estimate import estimate_run, inputs_from_run
 from src.web.run_prediction import (
@@ -92,8 +93,9 @@ class RunEngine:
         self._profiles = profiles
         self._describe = describe or (lambda t: t)
         self._lock = threading.Lock()
-        self._done: dict[str, tuple[tuple, RunPrediction | None]] = {}
-        self._thread: threading.Thread | None = None
+        # Records carry text (notes, the reason a run was skipped): one set per language.
+        self._done: dict[tuple[str, str], tuple[tuple, RunPrediction | None]] = {}
+        self._threads: dict[str, threading.Thread] = {}
         self._benchmarks: tuple[tuple, list] | None = None
 
     # ── what there is to do ─────────────────────────────────────────────────────
@@ -113,11 +115,11 @@ class RunEngine:
             self._benchmarks = (key, parsed)
         return self._benchmarks[1]
 
-    def _pending(self) -> list[RunInfo]:
+    def _pending(self, lang: str) -> list[RunInfo]:
         runs = self._store.runs()
         with self._lock:
             return [r for r in runs
-                    if self._done.get(r.run_id, (None,))[0] != self._key(r)]
+                    if self._done.get((lang, r.run_id), (None,))[0] != self._key(r)]
 
     @staticmethod
     def _key(run: RunInfo) -> tuple:
@@ -155,39 +157,43 @@ class RunEngine:
 
     # ── the pass over the logs ──────────────────────────────────────────────────
 
-    def compute_pending(self) -> None:
-        """Predict every run that is new or changed (newest first). Blocking: tests call it
-        directly, the page lets a thread do it."""
+    def compute_pending(self, lang: str | None = None) -> None:
+        """Predict every run that is new or changed (newest first), with the texts in ``lang``
+        (default: the request's). Blocking: tests call it directly, the page lets a thread do it."""
+        lang = lang or get_lang()
         reports = self._benchmark_reports()
-        for run in sorted(self._pending(), key=lambda r: r.sort_key, reverse=True):
-            key = self._key(run)
-            try:
-                record = self.predict_run(run, reports)
-            except Exception:      # a log that cannot be read must not stop the others
-                record = None
-            with self._lock:
-                self._done[run.run_id] = (key, record)
+        with use_lang(lang):
+            for run in sorted(self._pending(lang), key=lambda r: r.sort_key, reverse=True):
+                key = self._key(run)
+                try:
+                    record = self.predict_run(run, reports)
+                except Exception:      # a log that cannot be read must not stop the others
+                    record = None
+                with self._lock:
+                    self._done[(lang, run.run_id)] = (key, record)
 
-    def _worker(self) -> None:
+    def _worker(self, lang: str) -> None:
         try:
-            self.compute_pending()
+            self.compute_pending(lang)
         finally:
             with self._lock:
-                self._thread = None
+                self._threads.pop(lang, None)
 
     def snapshot(self, start: bool = True) -> Snapshot:
         """What is known now, starting the background pass if some run is still to do."""
+        lang = get_lang()
         runs = self._store.runs()
-        todo = self._pending()
+        todo = self._pending(lang)
         ids = {r.run_id for r in runs}
         with self._lock:
-            if start and todo and self._thread is None:
-                self._thread = threading.Thread(target=self._worker, name="predictor-runs",
-                                                daemon=True)
-                self._thread.start()
-            running = self._thread is not None
-            records = [rec for rid, (_key, rec) in self._done.items()
-                       if rec is not None and rid in ids]
+            if start and todo and lang not in self._threads:
+                thread = threading.Thread(target=self._worker, args=(lang,), name="predictor-runs",
+                                          daemon=True)
+                self._threads[lang] = thread
+                thread.start()
+            running = lang in self._threads
+            records = [rec for (lg, rid), (_key, rec) in self._done.items()
+                       if lg == lang and rec is not None and rid in ids]
         return Snapshot(records=records, total=len(runs), done=len(runs) - len(todo),
                         running=running)
 

@@ -19,9 +19,10 @@ from src.api.service import LAYER_METRICS, LayerMetric, _num
 from src.web.arch_figure import FAMILY_LABEL, caption, render_svg
 from src.web.architecture_view import (
     NODE_METRICS, UNIT_METRICS, block_count, diagnose, entropy_matrix, generic_rows,
-    nearest_layers, samples, short, spec_of, stage_rows, values,
+    nearest_layers, node_label, samples, short, spec_of, stage_rows, values,
 )
 from src.web.events_reader import MAX_ALERTS, RunState
+from src.i18n import pct as pct_text, tr
 from src.web.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
 
 _RIDGE_EPOCHS = 14
@@ -29,18 +30,32 @@ _RIDGE_EPOCHS = 14
 # Text of each statistic of layer_study (the ones of the heatmaps keep the text of LAYER_METRICS).
 _STEP = LayerMetric("step_norm", "Optimizer step size", "layers", True, False,
                     "Size of one optimizer step, ||dw|| = update ratio x weight norm. Under "
-                    "layer-wise LR decay it should grow with depth, block by block.")
+                    "layer-wise LR decay it should grow with depth, block by block.",
+                    "Tamaño del paso del optimizador",
+                    "Tamaño de un paso del optimizador, ||dw|| = ratio de actualización x norma de "
+                    "los pesos. Con decaimiento del learning rate por capas (LLRD) debería crecer "
+                    "con la profundidad, bloque a bloque.")
 _BY_STUDY_KEY = {("attn_entropy" if m.key == "entropy" else m.key): m for m in LAYER_METRICS}
 _BY_STUDY_KEY[ls.STEP] = _STEP
 
-ENTROPY_HOW = ("Each row is an attention block and each column a head, from 0 (the head looks at "
+_ENTROPY_HOW_EN = ("Each row is an attention block and each column a head, from 0 (the head looks at "
                "a single token: collapse) to 1 (it spreads its attention over every token, or "
                "every token of its window in Swin). One image: 64 queries (ViT) or 16 windows "
                "(Swin).")
-HISTOGRAM_HOW = ("Left, the distribution of one layer group at the chosen epoch. Right, the same "
+_HISTOGRAM_HOW_EN = ("Left, the distribution of one layer group at the chosen epoch. Right, the same "
                  "group epoch after epoch (first epoch at the bottom): a distribution that "
                  "widens or shifts shows the layer being rewritten; gradients that shrink to a "
                  "spike at zero show it stops learning.")
+
+_ENTROPY_HOW_ES = ("Cada fila es un bloque de atención y cada columna una cabeza, de 0 (la cabeza "
+                   "mira a un solo token: colapso) a 1 (reparte la atención entre todos los "
+                   "tokens, o entre todos los de su ventana en Swin). Una sola imagen: 64 queries "
+                   "(ViT) o 16 ventanas (Swin).")
+_HISTOGRAM_HOW_ES = ("A la izquierda, la distribución de un grupo de capas en la época elegida. A "
+                     "la derecha, el mismo grupo época tras época (la primera abajo): una "
+                     "distribución que se ensancha o se desplaza indica que la capa se está "
+                     "reescribiendo; unos gradientes que se reducen a un pico en cero indican que "
+                     "deja de aprender.")
 
 
 # What a hand-edited or truncated ``architecture`` event can raise while the figure is built.
@@ -52,8 +67,11 @@ class BadParameter(ValueError):
 
 
 _OMITTED_NOTE = {
-    "rel_update": "Blocks that change the shape of their input (downsampling, a wider stage) have "
-                  "no residual update to compare, so they are not drawn.",
+    "rel_update": ("Blocks that change the shape of their input (downsampling, a wider stage) "
+                   "have no residual update to compare, so they are not drawn.",
+                   "Los bloques que cambian la forma de su entrada (reducción de resolución, una "
+                   "etapa más ancha) no tienen actualización residual con la que comparar, así "
+                   "que no se dibujan."),
 }
 
 
@@ -95,11 +113,13 @@ def epoch_maps(events: list[dict[str, Any]]) -> list[schemas.EpochMap]:
         out.append(schemas.EpochMap(
             key=key, label=meta.label, log=log, unit_range=meta.unit_range,
             how_to_read=meta.how_to_read,
-            change_label=f"log10 ratio vs epoch {first}" if log else f"difference vs epoch {first}",
+            change_label=(tr("log10 ratio vs epoch {e}", "log10 del cociente respecto a la época {e}", e=first)
+                          if log else tr("difference vs epoch {e}", "diferencia respecto a la época {e}", e=first)),
             epochs=[int(e) for e in epochs], layers=[n for n, h in zip(names, has) if h],
             values=_grid(mat.T), change=_grid(moved.T), omitted_layers=omitted,
-            omitted_note=_OMITTED_NOTE.get(key, "These layers have no value for this statistic.")
-            if omitted else ""))
+            omitted_note=tr(*_OMITTED_NOTE.get(key, (
+                "These layers have no value for this statistic.",
+                "Estas capas no tienen valor para esta estadística."))) if omitted else ""))
     return out
 
 
@@ -120,22 +140,30 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
         return schemas.LlrdStudy(applicable=False, reason=reason, decay=decay)
 
     if state is None or not state.layers:
-        return no("This run has no layer events, so the step size per block is unknown.")
+        return no(tr("This run has no layer events, so the step size per block is unknown.",
+                     "Este run no tiene eventos por capa, así que se desconoce el tamaño del paso "
+                     "de cada bloque."))
     decay = _llrd_decay(state)
     if decay is None or not ls.is_valid_decay(decay):
-        return no("This run did not use layer-wise learning-rate decay (training.llrd_decay is "
-                  "not set).", decay)
+        return no(tr("This run did not use layer-wise learning-rate decay (training.llrd_decay is "
+                     "not set).", "Este run no usó decaimiento del learning rate por capas "
+                     "(`training.llrd_decay` no está definido)."), decay)
     family = _spec_family(state)
     if family != "vit":
-        what = FAMILY_LABEL.get(family or "", "this network")
-        return no(f"The check needs one parameter group per block, all of the same size, which "
-                  f"only a ViT has. In {what} the groups are stages or blocks of very different "
-                  "size, so the step size mixes the learning rate with the size of the group.",
-                  decay)
+        what = FAMILY_LABEL.get(family or "", tr("this network", "esta red"))
+        return no(tr("The check needs one parameter group per block, all of the same size, which "
+                     "only a ViT has. In {what} the groups are stages or blocks of very different "
+                     "size, so the step size mixes the learning rate with the size of the group.",
+                     "La comprobación necesita un grupo de parámetros por bloque, todos del mismo "
+                     "tamaño, algo que solo tiene un ViT. En {what} los grupos son etapas o "
+                     "bloques de tamaños muy distintos, así que el tamaño del paso mezcla el "
+                     "learning rate con el tamaño del grupo.", what=what), decay)
     names, steps = ls.llrd_profile(events)
     chk = ls.llrd_check(events, decay)
     if chk is None:
-        return no("Fewer than three blocks with a positive step size: nothing to fit.", decay)
+        return no(tr("Fewer than three blocks with a positive step size: nothing to fit.",
+                     "Hay menos de tres bloques con un tamaño de paso positivo: no hay nada que "
+                     "ajustar."), decay)
     x = np.arange(len(steps), dtype=float)
     measured = np.log10(steps)
     schedule = measured.mean() + chk.expected * (x - x.mean())
@@ -144,7 +172,9 @@ def llrd_study(state: RunState | None, events: list[dict[str, Any]]) -> schemas.
         measured=[float(v) for v in measured], schedule=[float(v) for v in schedule],
         slope=_num(chk.slope), expected=_num(chk.expected), fraction=_num(chk.fraction),
         r2=_num(chk.r2),
-        sentence=f"Step size follows {chk.fraction:.0%} of the LLRD schedule (R² {ls.fmt_fixed(chk.r2)}).")
+        sentence=tr("Step size follows {f} of the LLRD schedule (R² {r2}).",
+                    "El tamaño del paso sigue el {f} de lo que prevé el LLRD (R² {r2}).",
+                    f=pct_text(f"{100 * chk.fraction:.0f}"), r2=ls.fmt_fixed(chk.r2)))
 
 
 def layer_study(run_id: str, state: RunState | None) -> schemas.LayerStudy:
@@ -163,7 +193,7 @@ def _sample_points(pts: list[tuple[int, int]]) -> list[schemas.SamplePoint]:
 
 def arch_metrics(arch: dict[str, Any]) -> list[schemas.ArchMetric]:
     keys = [k for k in NODE_METRICS if k != "entropy" or arch.get("family") in ("vit", "swin")]
-    return [schemas.ArchMetric(key=k, label=NODE_METRICS[k][0], source=NODE_METRICS[k][1],
+    return [schemas.ArchMetric(key=k, label=node_label(k), source=NODE_METRICS[k][1],
                                log=NODE_METRICS[k][2], unit_range=k in UNIT_METRICS)
             for k in keys]
 
@@ -174,9 +204,12 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     if not arch:
         return schemas.ArchitectureView(
             available=False,
-            reason="This run has no architecture description. It needs the monitor (monitor.enabled) "
-                   "with monitor.architecture on, which samples one training batch every "
-                   "training.log_batch_every batches.")
+            reason=tr("This run has no architecture description. It needs the monitor "
+                      "(monitor.enabled) with monitor.architecture on, which samples one training "
+                      "batch every training.log_batch_every batches.",
+                      "Este run no tiene descripción de la arquitectura. Se necesita el monitor "
+                      "(`monitor.enabled`) con `monitor.architecture` activado, que muestrea un "
+                      "batch de entrenamiento cada `training.log_batch_every` batches."))
     malformed = False
     try:
         spec = spec_of(arch)
@@ -186,29 +219,32 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
     metrics = arch_metrics(arch)
     chosen = metric or metrics[0].key
     if chosen not in {m.key for m in metrics}:
-        raise BadParameter(f"unknown metric {chosen!r}")
-    label, source, log = NODE_METRICS[chosen]
+        raise BadParameter(tr("unknown metric {m!r}", "métrica desconocida {m!r}", m=chosen))
+    svg_label, source, log = NODE_METRICS[chosen]  # the formal figure stays in English
     acts = list(state.activations)
     pts = samples(acts)
     idx = len(pts) - 1 if sample is None else sample
     if pts and not 0 <= idx < len(pts):
-        raise BadParameter(f"sample {sample} out of range (0-{len(pts) - 1})")
+        raise BadParameter(tr("sample {s} out of range (0-{n})", "muestra {s} fuera de rango (0-{n})",
+                              s=sample, n=len(pts) - 1))
     act = acts[idx] if pts else None
     lay = nearest_layers(state.layers, *pts[idx]) if pts else None
     vals = values(chosen, act, lay) if pts else {}
     if block is not None and not 0 <= block < max(n_blocks, 1):
-        raise BadParameter(f"block {block} out of range")
+        raise BadParameter(tr("block {b} out of range", "bloque {b} fuera de rango", b=block))
     used = (n_blocks - 1 if block is None else block) if n_blocks >= 2 else None
     note = None
     if not pts:
-        note = "The architecture is known but no batch has been sampled yet."
+        note = tr("The architecture is known but no batch has been sampled yet.",
+                  "Se conoce la arquitectura, pero todavía no se ha muestreado ningún batch.")
     elif source == "layers" and not vals:
-        note = "No layers event for this sample (it needs monitor.layers)."
+        note = tr("No layers event for this sample (it needs monitor.layers).",
+                  "No hay evento `layers` para esta muestra (se necesita `monitor.layers`).")
     svg, rows = None, None
     if spec is not None:
         unit = chosen in UNIT_METRICS
         try:
-            svg = render_svg(spec, vals or None, log=log, label=label, theme="inherit", block=used,
+            svg = render_svg(spec, vals or None, log=log, label=svg_label, theme="inherit", block=used,
                              vmin=0.0 if unit else None, vmax=1.0 if unit else None,
                              palette="blue-dark" if dark else "blue")
             rows = stage_rows(spec)
@@ -221,20 +257,27 @@ def architecture_view(state: RunState | None, metric: str | None, sample: int | 
             rows = []
     table = [{k: "" if v is None else str(v) for k, v in row.items()} for row in rows]
     if malformed:
-        note = ("The formal specification of the network recorded in this run is malformed, so "
-                "the figure cannot be drawn: only the generic table of modules is shown. "
-                + (note or "")).strip()
+        note = (tr("The formal specification of the network recorded in this run is malformed, so "
+                   "the figure cannot be drawn: only the generic table of modules is shown. ",
+                   "La especificación formal de la red guardada en este run está mal formada, así "
+                   "que no se puede dibujar la figura: solo se muestra la tabla genérica de "
+                   "módulos. ") + (note or "")).strip()
     elif spec is None:
-        note = ("This run has no formal specification of the network (it was recorded before the "
-                "figure existed, or building it failed): only the generic table of modules is "
-                "shown. " + (note or "")).strip()
+        note = (tr("This run has no formal specification of the network (it was recorded before "
+                   "the figure existed, or building it failed): only the generic table of modules "
+                   "is shown. ",
+                   "Este run no tiene especificación formal de la red (se registró antes de que "
+                   "existiera la figura, o falló su construcción): solo se muestra la tabla "
+                   "genérica de módulos. ") + (note or "")).strip()
     try:
         cap = caption(arch, spec)
         findings = [schemas.Finding(level=lv, message=m) for lv, m in diagnose(arch, act, lay)]
     except _MALFORMED:
         cap, findings = "", []
-        note = ((note or "") + " The architecture description of this run is malformed: its "
-                "caption and findings are left out.").strip()
+        note = ((note or "") + " " + tr(
+            "The architecture description of this run is malformed: its caption and findings are "
+            "left out.", "La descripción de la arquitectura de este run está mal formada: se "
+            "omiten su pie de figura y sus hallazgos.")).strip()
     return schemas.ArchitectureView(
         available=True, model=arch.get("model"), caption=cap,
         has_spec=spec is not None, samples=_sample_points(pts), sample=idx if pts else None,
@@ -248,19 +291,23 @@ def attention_view(state: RunState | None, sample: int | None) -> schemas.Attent
     pts = samples(acts)
     if not pts:
         return schemas.AttentionEntropy(
-            available=False, reason="This run has no activation samples (they need the monitor).")
+            available=False, reason=tr("This run has no activation samples (they need the monitor).",
+                                       "Este run no tiene muestras de activaciones (se necesita el monitor)."))
     idx = len(acts) - 1 if sample is None else sample      # samples() is one per event
     if not 0 <= idx < len(acts):
-        raise BadParameter(f"sample {sample} out of range (0-{len(acts) - 1})")
+        raise BadParameter(tr("sample {s} out of range (0-{n})", "muestra {s} fuera de rango (0-{n})",
+                              s=sample, n=len(acts) - 1))
     blocks, z = entropy_matrix(acts[idx])
     if not blocks:
         return schemas.AttentionEntropy(
             available=False, samples=_sample_points(pts), sample=idx,
-            reason="Attention entropy is measured for the attention of ViT and Swin (timm); this "
-                   "model has none, or the sample has no data.")
+            reason=tr("Attention entropy is measured for the attention of ViT and Swin (timm); this "
+                      "model has none, or the sample has no data.",
+                      "La entropía de la atención se mide en la atención de ViT y Swin (timm); este "
+                      "modelo no la tiene, o la muestra no tiene datos."))
     return schemas.AttentionEntropy(
         available=True, samples=_sample_points(pts), sample=idx, blocks=blocks,
-        heads=int(z.shape[1]), z=_grid(z), how_to_read=ENTROPY_HOW)
+        heads=int(z.shape[1]), z=_grid(z), how_to_read=tr(_ENTROPY_HOW_EN, _ENTROPY_HOW_ES))
 
 
 # ── Histograms ─────────────────────────────────────────────────────────────────────────────
@@ -273,7 +320,7 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
         return schemas.RunHistograms(run_id=run_id, kinds=[])
     chosen = kind or next(iter(by_kind))
     if chosen not in by_kind:
-        raise BadParameter(f"this run has no {chosen!r} histograms")
+        raise BadParameter(tr("this run has no {k!r} histograms", "este run no tiene histogramas {k!r}", k=chosen))
     hist = by_kind[chosen]
     per_epoch = {e: histograms_for_epoch(hist, e) for e in sorted(hist)}
     per_epoch = {e: g for e, g in per_epoch.items() if g}
@@ -284,13 +331,13 @@ def histograms_view(run_id: str, state: RunState | None, kind: str | None, group
     # The groups are shown without the ``backbone.`` prefix; the query takes either spelling.
     by_shown = {short(n): n for n in groups}
     if group is not None and group not in by_shown and group not in groups:
-        raise BadParameter(f"unknown group {group!r}")
+        raise BadParameter(tr("unknown group {g!r}", "grupo desconocido {g!r}", g=group))
     g = by_shown.get(group, group) if group is not None else _default_group(groups)
     series = [schemas.HistogramEpoch(epoch=e, edges=[float(v) for v in per_epoch[e][g][0]],
                                      counts=[float(v) for v in per_epoch[e][g][1]])
               for e in epochs if g in per_epoch[e]]
     return schemas.RunHistograms(
-        run_id=run_id, kinds=list(by_kind), how_to_read=HISTOGRAM_HOW,
+        run_id=run_id, kinds=list(by_kind), how_to_read=tr(_HISTOGRAM_HOW_EN, _HISTOGRAM_HOW_ES),
         data=schemas.HistogramSet(kind=chosen, groups=[short(n) for n in groups], group=short(g),
                                   epochs=[s.epoch for s in series],
                                   ridge_epochs=thin_epochs([s.epoch for s in series], _RIDGE_EPOCHS),

@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.api import schemas
-from src.api.service import STATE_LABELS, RunStore, _num, valid_run_id
+from src.api.service import RunStore, _num, state_label, valid_run_id
 from src.web.compare_headline import (
     Entry, Paired, basis_of, compare_sentence, held_out_values, load_paired, paired_paths,
     pred_paths, series_entries,
@@ -26,9 +26,10 @@ from src.web.compare_headline import (
 from src.web.compare_perclass import last_epoch_f1, never_detected, perclass_matrix
 from src.web.compare_speedup import (
     DISTRIBUTED_MODES, HETERO_NOTE, MODEL_PARALLEL_NOTE, PREDICTION_TOLERANCE, baseline_rank,
-    predicted_2gpu_speedup, speedup_notes,
+    note_text, predicted_2gpu_speedup, speedup_notes,
 )
-from src.web.compare_summary import summary_frame, table_layout
+from src.web.compare_summary import column_label, summary_frame, table_layout
+from src.i18n import cat, get_lang, tr
 from src.web.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
 from src.web.eval_parser import parse_eval_csv
 from src.web.log_parser import load_epoch_frame
@@ -46,6 +47,13 @@ _CURVE_NAMES = {
     "val_loss": "Validation loss", "train_loss": "Training loss", "train_f1": "Training F1",
     "epoch_time": "Epoch time (s)", "energy_train_wh": "Training energy per epoch (Wh)",
     "energy_eval_wh": "Evaluation energy per epoch (Wh)", "power_train_w": "Training power (W)",
+}
+_CURVE_NAMES_ES = {
+    "Validation loss": "Pérdida de validación", "Training loss": "Pérdida de entrenamiento",
+    "Training F1": "F1 de entrenamiento", "Epoch time (s)": "Tiempo por época (s)",
+    "Training energy per epoch (Wh)": "Energía de entrenamiento por época (Wh)",
+    "Evaluation energy per epoch (Wh)": "Energía de evaluación por época (Wh)",
+    "Training power (W)": "Potencia de entrenamiento (W)",
 }
 _LOWER_IS_BETTER = ("val_loss", "train_loss", "epoch_time", "energy_train_wh", "energy_eval_wh",
                     "power_train_w")
@@ -66,19 +74,20 @@ def resolve_runs(store: RunStore, raw: str) -> list[RunInfo]:
     registry; they must be 1 to ``MAX_RUNS`` and of one dataset."""
     ids = list(dict.fromkeys(x.strip() for x in raw.split(",") if x.strip()))
     if not ids:
-        raise BadSelection("Select at least one run.")
+        raise BadSelection(tr("Select at least one run.", "Seleccionar al menos un run."))
     if len(ids) > MAX_RUNS:
-        raise BadSelection(f"Compare at most {MAX_RUNS} runs.")
+        raise BadSelection(tr("Compare at most {n} runs.", "Comparar como máximo {n} runs.", n=MAX_RUNS))
     runs = []
     for run_id in ids:
         if not valid_run_id(run_id):
-            raise BadSelection("Not a run id.")
+            raise BadSelection(tr("Not a run id.", "No es el id de un run."))
         run = store.get(run_id)
         if run is None:
-            raise UnknownRun("Run not found")
+            raise UnknownRun(tr("Run not found", "Run no encontrado"))
         runs.append(run)
     if len({r.dataset for r in runs}) > 1:
-        raise BadSelection("Compare runs of one dataset: each has its own main metric.")
+        raise BadSelection(tr("Compare runs of one dataset: each has its own main metric.",
+                              "Comparar runs de un solo dataset: cada uno tiene su propia métrica principal."))
     return runs
 
 
@@ -183,12 +192,12 @@ def _headline(series: Sequence[Series], entries: list[Entry], metric: MetricInfo
 def _table(series: list[Series], entries: list[Entry], metric: MetricInfo,
            test_metric: MetricInfo) -> schemas.CompareTable:
     frame = summary_frame(series, metric, entries, test_metric,
-                          status=lambda s: STATE_LABELS.get(s, STATE_LABELS["unknown"]),
+                          status=state_label,
                           duration=_fmt_duration)
     layout = table_layout(frame, [e.time_s for e in entries])
     return schemas.CompareTable(
-        columns=[schemas.CompareColumn(key=name, result=result, identical=identical, empty=empty,
-                                       best=sorted(best))
+        columns=[schemas.CompareColumn(key=name, label=column_label(name), result=result,
+                                       identical=identical, empty=empty, best=sorted(best))
                  for name, result, identical, empty, best in layout],
         rows=[[str(v) for v in row] for row in frame.itertuples(index=False)])
 
@@ -243,8 +252,10 @@ def _curve_sets(series: list[Series], metric: MetricInfo) -> list[schemas.Compar
             continue
         name = METRIC_LABELS.get(column)
         higher = None if column == "epoch_time" else column not in _LOWER_IS_BETTER
+        label = (cat(_CURVE_NAMES[column], _CURVE_NAMES_ES) if column in _CURVE_NAMES
+                 else tr("Validation {n}", "{n} de validación", n=name) if name else column)
         out.append(schemas.CompareCurveSet(
-            key=column, label=_CURVE_NAMES.get(column) or (f"Validation {name}" if name else column),
+            key=column, label=label,
             higher_is_better=higher, curves=curves))
     return out
 
@@ -286,7 +297,7 @@ def _run_ref(r: RunInfo, state: str) -> schemas.CompareRun:
     return schemas.CompareRun(
         id=r.run_id, started=r.started, model=r.model, parts=r.name_parts(), dataset=r.dataset,
         env=r.env, mode=r.mode, precision=r.precision or "fp32", state=state,
-        state_label=STATE_LABELS.get(state, STATE_LABELS["unknown"]))
+        state_label=state_label(state))
 
 
 def _series_ref(s: Series) -> schemas.CompareSeries:
@@ -312,7 +323,7 @@ def compare_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | Non
                  ) -> schemas.CompareView:
     """Everything of the Compare page for ``runs`` (one dataset). ``aggregate`` None means
     "average the seeds when there are some", like the Streamlit page."""
-    key = ("view", str(store.root), tuple(r.run_id for r in runs), aggregate, _stamp(runs))
+    key = ("view", get_lang(), str(store.root), tuple(r.run_id for r in runs), aggregate, _stamp(runs))
     return _cached(key, lambda: _build_view(store, runs, aggregate))  # type: ignore[return-value]
 
 
@@ -343,7 +354,7 @@ def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
                  ) -> schemas.SpeedupView:
     """Every selected run against one baseline: the epoch time over theirs. The default baseline
     is a single-GPU fp32 simple-trace run (the natural 1.00x); ``baseline`` is a run id."""
-    key = ("speedup", str(store.root), tuple(r.run_id for r in runs), baseline, _stamp(runs))
+    key = ("speedup", get_lang(), str(store.root), tuple(r.run_id for r in runs), baseline, _stamp(runs))
     return _cached(key, lambda: _build_speedup(store, runs, baseline))  # type: ignore[return-value]
 
 
@@ -354,10 +365,12 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
              if _has(frames[r.run_id], "epoch_time")]
     if len(timed) < 2:
         return schemas.SpeedupView(
-            available=False, reason="Speedup needs two selected runs with epoch timing.")
+            available=False, reason=tr("Speedup needs two selected runs with epoch timing.",
+                                       "El speedup necesita dos runs seleccionados con tiempos por época."))
     ids = [r.run_id for r, _ in timed]
     if baseline is not None and baseline not in ids:
-        raise BadSelection("The baseline is not one of the selected runs with epoch timing.")
+        raise BadSelection(tr("The baseline is not one of the selected runs with epoch timing.",
+                              "La referencia no es uno de los runs seleccionados con tiempos por época."))
     base_r, base_t = (next(t for t in timed if t[0].run_id == baseline) if baseline
                       else max(timed, key=lambda t: baseline_rank(t[0])))
 
@@ -375,9 +388,9 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
     others = [(r, speed(t)) for r, t in timed if r.run_id != base_r.run_id]
     notes = []
     if any(r.mode == "model_parallel" for r, _ in others):
-        notes.append(schemas.SpeedupNote(level="info", text=MODEL_PARALLEL_NOTE))
+        notes.append(schemas.SpeedupNote(level="info", text=note_text(MODEL_PARALLEL_NOTE)))
     if any(r.mode == "ddp_hetero" and sp is not None and sp < 1 for r, sp in others):
-        notes.append(schemas.SpeedupNote(level="warn", text=HETERO_NOTE))
+        notes.append(schemas.SpeedupNote(level="warn", text=note_text(HETERO_NOTE)))
 
     prediction = None
     if base_r.mode == "single":

@@ -6,6 +6,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Idiomas de la web v2, parte 2 (servidor)** ([`docs/web_idiomas.md`](docs/web_idiomas.md)): la API
+  responde en el idioma de la cabecera `X-Paravit-Lang` (`en` por omisión, `es`). Nuevo
+  `src/i18n.py` (`ContextVar`, `tr()`, formatos con espacio fino en los miles y "20 %") y
+  middleware en `src/api/app.py`. Se traducen veredictos, resúmenes de run, notas, alertas, estados,
+  motivos de "no disponible", Compare (`CompareColumn.label`), Predictor (filas de fórmulas, notas,
+  errores de parámetros), mapas de capas, lectura de Errors y 404. Las cachés de texto incluyen el
+  idioma. `VerdictOut.loss_rise_from` da la época desde la que sube la pérdida de validación y
+  `lossShadeFrom` deja de leerla de la frase. Corregido el texto del mapa por épocas (decía rojo y
+  azul; la paleta es violeta y naranja). Prueba de barrido en español (`test_api_lang.py`).
+
 - **Investigación de visualización del modelo por dentro**
   ([`docs/research/visualizacion_modelo.md`](docs/research/visualizacion_modelo.md)): referencias
   (LLM Visualization, Transformer Explainer, Netron, Distill, AttentionViz) y webs de producto con

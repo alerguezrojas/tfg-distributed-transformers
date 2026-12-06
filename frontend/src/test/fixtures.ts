@@ -94,7 +94,7 @@ export function runLayers(): RunLayers {
 export function runDetail(): RunDetail {
   return {
     run: runRow(),
-    verdict: { headline: "Finished in 2 min. Best val AUC 0.915.", tone: "ok", problems: ["Overfitting since epoch 2", "Update/weight ratio out of range at epoch 3"], problem_levels: ["serious", "info"], best_epoch: 3, best_metric: 0.915 },
+    verdict: { headline: "Finished in 2 min. Best val AUC 0.915.", tone: "ok", problems: ["Overfitting since epoch 2", "Update/weight ratio out of range at epoch 3"], problem_levels: ["serious", "info"], best_epoch: 3, best_metric: 0.915, loss_rise_from: 2 },
     metric_name: "AUC",
     metric_long_name: "ROC AUC (macro)",
     command: null,

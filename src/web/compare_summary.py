@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 import pandas as pd
 
 from src.web.compare_headline import Entry
+from src.i18n import is_es, tr
 from src.web.compare_tables import best_positions, hide_identical_columns
 from src.web.run_meta import AUC, MetricInfo
 from src.web.run_registry import RunInfo
@@ -49,7 +50,7 @@ def duration_cell(seconds: list[float], fmt: Callable[[float], str] = hms_text) 
     vals = [s for s in seconds if isinstance(s, (int, float)) and not math.isnan(s)]
     if not vals:
         return DASH
-    return fmt(sum(vals) / len(vals)) + ("" if len(vals) == 1 else " (mean)")
+    return fmt(sum(vals) / len(vals)) + ("" if len(vals) == 1 else tr(" (mean)", " (media)"))
 
 
 def optional(value: float | None, digits: int = 3) -> str:
@@ -113,9 +114,31 @@ def summary_frame(series: list[Series], metric: MetricInfo, entries: list[Entry]
             "Input (px)": same([m.img_size for m in metas]),
             "Batch": same([m.batch_size for m in metas]),
             "LR": same([m.lr for m in metas]),
-            "Train and val": same([f"{m.n_train} and {m.n_val}" for m in metas if m.n_train]),
+            "Train and val": same([tr("{a} and {b}", "{a} y {b}", a=m.n_train, b=m.n_val)
+                                   for m in metas if m.n_train]),
         })
     return pd.DataFrame(rows)
+
+
+_COLUMN_ES = {
+    "Status": "Estado", "Started": "Inicio", "Env": "Entorno", "Best epoch": "Mejor época",
+    "Seeds": "Semillas", "Epochs": "Épocas", "Train time": "Tiempo de entrenamiento",
+    ENERGY: "Energía (kWh)", "Model": "Modelo", "Strategy": "Estrategia",
+    "Precision": "Precisión", "Loss": "Pérdida", "Providers": "Proveedores",
+    "Input (px)": "Entrada (px)", "Train and val": "Entrenamiento y validación",
+}
+
+
+def column_label(key: str) -> str:
+    """Header of a column of :func:`summary_frame` in the language of the request. The key is the
+    stable name (English); the metric columns are ``Best val X``, ``Final X`` and ``Test X``."""
+    if not is_es():
+        return key
+    for prefix, text in (("Best val ", "Mejor {} de validación"), ("Final ", "{} final"),
+                         ("Test ", "{} de test")):
+        if key.startswith(prefix):
+            return text.format(key[len(prefix):])
+    return _COLUMN_ES.get(key, key)
 
 
 def is_empty(column: pd.Series) -> bool:

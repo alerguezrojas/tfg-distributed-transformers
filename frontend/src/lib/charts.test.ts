@@ -184,33 +184,27 @@ describe("charts shape", () => {
 
 describe("lossShadeFrom", () => {
   const curve = (vals: number[]) => vals.map((v, i) => ({ epoch: i + 1, train_loss: 1, val_loss: v, val_metric: 0.5, epoch_time_s: 1 }));
-  const detail = (problems: string[], vals: number[]) => ({
+  const detail = (from: number | null, vals: number[], problems: string[] = []) => ({
     curves: curve(vals),
-    verdict: { ...runDetail().verdict, problems, problem_levels: problems.map(() => "info") },
+    verdict: { ...runDetail().verdict, loss_rise_from: from, problems },
   });
 
-  it("starts at the epoch the verdict names when the validation loss really ends higher", () => {
-    const d = detail(["Validation loss rose from epoch 3 and diverged at epoch 4, while the metric kept improving"], [1, 0.8, 0.7, 1.2, 2]);
-    expect(lossShadeFrom(d)).toBe(3);
+  it("starts at the epoch the server names when the validation loss really ends higher", () => {
+    expect(lossShadeFrom(detail(3, [1, 0.8, 0.7, 1.2, 2]))).toBe(3);
   });
 
-  it("understands the overfitting wording ('since epoch N')", () => {
-    expect(lossShadeFrom(detail(["Overfitting since epoch 2 (val loss up 3 epochs while train loss falls)"], [1, 0.7, 0.9, 1.1]))).toBe(2);
+  it("does not depend on the language of the problem sentences", () => {
+    expect(lossShadeFrom(detail(2, [1, 0.7, 0.9, 1.1], ["Sobreajuste desde la época 2"]))).toBe(2);
   });
 
-  it("does not shade without a loss problem in the verdict", () => {
-    expect(lossShadeFrom(detail(["Gradient spikes from epoch 2, 5 times"], [1, 0.8, 1.5, 2]))).toBeNull();
-    expect(lossShadeFrom(detail([], [1, 0.8, 1.5, 2]))).toBeNull();
+  it("does not shade without an epoch from the server", () => {
+    expect(lossShadeFrom(detail(null, [1, 0.8, 1.5, 2], ["Validation loss diverged"]))).toBeNull();
   });
 
   it("does not shade when the data do not back the epoch (unknown epoch, or the loss ends lower)", () => {
-    expect(lossShadeFrom(detail(["Validation loss rose from epoch 9"], [1, 0.8, 0.9]))).toBeNull();
-    expect(lossShadeFrom(detail(["Validation loss rose from epoch 2"], [1, 0.9, 0.8, 0.7]))).toBeNull();
-    expect(lossShadeFrom(detail(["Validation loss rose from epoch 3"], [1, 0.9, 0.8]))).toBeNull(); // nothing after it
-  });
-
-  it("does not shade a loss problem with no epoch in it", () => {
-    expect(lossShadeFrom(detail(["Validation loss diverged"], [1, 0.8, 1.5, 2]))).toBeNull();
+    expect(lossShadeFrom(detail(9, [1, 0.8, 0.9]))).toBeNull();
+    expect(lossShadeFrom(detail(2, [1, 0.9, 0.8, 0.7]))).toBeNull();
+    expect(lossShadeFrom(detail(3, [1, 0.9, 0.8]))).toBeNull(); // nothing after it
   });
 });
 

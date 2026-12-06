@@ -24,6 +24,7 @@ from src.api.service import _num
 from src.run_manifest import read_manifest
 from src.web import case_images
 from src.web.dataset_view import inspect_dir_of
+from src.i18n import tr
 from src.web.run_registry import RunInfo
 from src.web.size_limit import too_large_note
 
@@ -99,14 +100,26 @@ def _monitor(directory: Path) -> MonitorSet | None:
 def _epoch(directory: Path, files: dict[int, Path], epoch: int):
     path = files.get(epoch)
     if path is None:
-        raise BadEpoch(f"Epoch {epoch} has no stored data")
+        raise BadEpoch(_no_data(epoch))
     note = too_large_note(path)
     if note:
         raise BadEpoch(note)
     try:
         return load_epoch(directory, next(e for e in files if e == epoch))
     except (OSError, ValueError) as exc:
-        raise BadEpoch(f"Epoch {epoch} has no readable inspection data") from exc
+        raise BadEpoch(tr("Epoch {e} has no readable inspection data",
+                          "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc
+
+
+def _no_data(epoch: int) -> str:
+    return tr("Epoch {e} has no stored data", "La época {e} no tiene datos guardados", e=epoch)
+
+
+def _no_inspection() -> str:
+    return tr("This run has no inspection data (the prediction monitor was off or its files are "
+              "not here).",
+              "Este run no tiene datos de inspección (el monitor de predicciones estaba "
+              "desactivado o sus ficheros no están aquí).")
 
 
 def _choose(epochs: list[int], epoch: int | None, best: int | None) -> int:
@@ -115,8 +128,9 @@ def _choose(epochs: list[int], epoch: int | None, best: int | None) -> int:
     if epoch is not None:
         found = [e for e in epochs if e == epoch]
         if not found:
-            raise BadEpoch(f"Epoch {epoch} has no stored data (epochs with data: "
-                           f"{epochs[0]}-{epochs[-1]})" if epochs else f"Epoch {epoch} has no stored data")
+            raise BadEpoch(tr("Epoch {e} has no stored data (epochs with data: {a}-{b})",
+                              "La época {e} no tiene datos guardados (épocas con datos: {a}-{b})",
+                              e=epoch, a=epochs[0], b=epochs[-1]) if epochs else _no_data(epoch))
         return found[0]
     return best if best in epochs else epochs[-1]
 
@@ -128,8 +142,11 @@ def _single_label(run: RunInfo, monitor: MonitorSet | None) -> tuple[list[str], 
     classes = list(monitor.classes) if monitor else list(meta.classes if meta else ())
     ordinal = bool(meta.ordinal) if meta else False
     if task != "multiclass":
-        what = f"a {task} task" if task else "an unknown task"
-        return classes, ordinal, f"This view needs a single-label (multiclass) task; this run has {what}."
+        what = tr("a {t} task", "una tarea {t}", t=task) if task else tr("an unknown task", "una tarea desconocida")
+        return classes, ordinal, tr(
+            "This view needs a single-label (multiclass) task; this run has {what}.",
+            "Esta vista necesita una tarea de una sola etiqueta (multiclase); este run tiene {what}.",
+            what=what)
     return classes, ordinal, None
 
 
@@ -148,8 +165,7 @@ def _scores(probs: np.ndarray, targets: np.ndarray, ordinal: bool, n: int):
 def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> schemas.ClassReport:
     directory = inspect_dir_of(run)
     if directory is None:
-        return schemas.ClassReport(available=False, reason="This run has no inspection data "
-                                   "(the prediction monitor was off or its files are not here).")
+        return schemas.ClassReport(available=False, reason=_no_inspection())
     monitor = _monitor(directory)
     classes, ordinal, reason = _single_label(run, monitor)
     if reason:
@@ -159,12 +175,15 @@ def class_report(run: RunInfo, best_epoch: int | None, epoch: int | None) -> sch
     if not epochs:
         return schemas.ClassReport(
             available=False, ordinal=ordinal, classes=classes,
-            reason="No epoch stored the full validation predictions (the monitor skips them when "
-                   "the validation set is too large).")
+            reason=tr("No epoch stored the full validation predictions (the monitor skips them when "
+                      "the validation set is too large).",
+                      "Ninguna época guardó las predicciones de la validación completa (el monitor "
+                      "las omite cuando el conjunto de validación es demasiado grande)."))
     chosen = _choose(epochs, epoch, best_epoch)
     data = _epoch(directory, files, chosen)
     if data.val_probs is None or data.val_targets is None:
-        raise BadEpoch(f"Epoch {chosen} has no full-validation predictions")
+        raise BadEpoch(tr("Epoch {e} has no full-validation predictions",
+                          "La época {e} no tiene predicciones de la validación completa", e=chosen))
     n = data.val_probs.shape[1]
     confusion, exact, within = _scores(data.val_probs, data.val_targets, ordinal, n)
     first = (chosen, exact, within)
@@ -262,22 +281,24 @@ def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
 def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None) -> schemas.CaseSet:
     directory = inspect_dir_of(run)
     if directory is None:
-        return schemas.CaseSet(available=False, reason="This run has no inspection data (the "
-                               "prediction monitor was off or its files are not here).")
+        return schemas.CaseSet(available=False, reason=_no_inspection())
     monitor = _monitor(directory)
     if monitor is None:
-        return schemas.CaseSet(available=False, reason="monitor_set.npz is missing or too large.")
+        return schemas.CaseSet(available=False, reason=tr("monitor_set.npz is missing or too large.",
+                                                                "Falta monitor_set.npz o es demasiado grande."))
     classes, ordinal, reason = _single_label(run, monitor)
     if reason:
         return schemas.CaseSet(available=False, reason=reason, classes=classes, ordinal=ordinal)
     if monitor.panel is None or len(monitor.panel) == 0:
         return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
-                               reason="The monitor stored no Grad-CAM panel for this run.")
+                               reason=tr("The monitor stored no Grad-CAM panel for this run.",
+                                         "El monitor no guardó ningún panel de Grad-CAM para este run."))
     files = _epoch_files(directory)
     epochs = _epochs_with(files, "probs")
     if not epochs:
         return schemas.CaseSet(available=False, classes=classes, ordinal=ordinal,
-                               reason="No epoch has stored predictions.")
+                               reason=tr("No epoch has stored predictions.",
+                                         "Ninguna época ha guardado predicciones."))
     chosen = _choose(epochs, epoch, best_epoch)
     data = _epoch(directory, files, chosen)
     root, cfg, bios = _biopsies(run, state, directory, monitor)
@@ -334,7 +355,7 @@ def _tissue(run: RunInfo, state: Any, directory: Path, monitor: MonitorSet, k: i
         except (OSError, ValueError, Image.DecompressionBombError):
             pass                                    # unreadable mosaic: the thumbnail will do
     if monitor.thumbs is None:
-        raise NotFound("This run stored no thumbnails")
+        raise NotFound(tr("This run stored no thumbnails", "Este run no guardó miniaturas"))
     thumb = Image.fromarray(np.asarray(monitor.thumbs[int(monitor.panel[k])]).astype(np.uint8))
     return np.asarray(thumb.resize((THUMB_SIDE, THUMB_SIDE), Image.Resampling.BILINEAR))
 
@@ -366,15 +387,16 @@ def case_image(run: RunInfo, state: Any, best_epoch: int | None, k: int, layer: 
                epoch: int | None) -> bytes:
     """JPEG of case ``k``: its tissue, or the tissue with the Grad-CAM map of ``epoch`` over it."""
     if layer not in ("tissue", "cam"):
-        raise BadEpoch("layer must be 'tissue' or 'cam'")
+        raise BadEpoch(tr("layer must be 'tissue' or 'cam'", "`layer` debe ser 'tissue' o 'cam'"))
     directory = inspect_dir_of(run)
     if directory is None:
-        raise NotFound("This run has no inspection data")
+        raise NotFound(tr("This run has no inspection data", "Este run no tiene datos de inspección"))
     monitor = _monitor(directory)
     if monitor is None or monitor.panel is None:
-        raise NotFound("This run has no Grad-CAM panel")
+        raise NotFound(tr("This run has no Grad-CAM panel", "Este run no tiene panel de Grad-CAM"))
     if not 0 <= k < len(monitor.panel):
-        raise NotFound(f"Case {k} is not in the panel (0-{len(monitor.panel) - 1})")
+        raise NotFound(tr("Case {k} is not in the panel (0-{n})", "El caso {k} no está en el panel (0-{n})",
+                          k=k, n=len(monitor.panel) - 1))
     _, _, reason = _single_label(run, monitor)
     if reason:
         raise NotFound(reason)
@@ -383,7 +405,7 @@ def case_image(run: RunInfo, state: Any, best_epoch: int | None, k: int, layer: 
     if layer == "cam":
         epochs = _epochs_with(files, "probs")          # the same epochs as /cases
         if not epochs:
-            raise NotFound("No epoch stored predictions")
+            raise NotFound(tr("No epoch stored predictions", "Ninguna época guardó predicciones"))
         chosen = _choose(epochs, epoch, best_epoch)
         paths.append(files[chosen])
     key = (str(directory), k, layer, chosen, tuple(f.stat().st_mtime_ns for f in paths),
@@ -394,7 +416,8 @@ def case_image(run: RunInfo, state: Any, best_epoch: int | None, k: int, layer: 
         if chosen is not None:
             data = _epoch(directory, files, chosen)
             if data.cam is None or k >= len(data.cam):
-                raise NotFound(f"Epoch {chosen} stored no Grad-CAM map for case {k}")
+                raise NotFound(tr("Epoch {e} stored no Grad-CAM map for case {k}",
+                                  "La época {e} no guardó mapa de Grad-CAM para el caso {k}", e=chosen, k=k))
             tissue = overlay(tissue, data.cam[k])
         buf = io.BytesIO()
         Image.fromarray(tissue).save(buf, format="JPEG", quality=JPEG_QUALITY)

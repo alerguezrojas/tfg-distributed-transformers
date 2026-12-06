@@ -4,6 +4,7 @@ import type { CompareView, SpeedupView } from "../lib/api";
 export function compareView(over: Partial<CompareView> = {}): CompareView {
   const col = (key: string, o: Partial<CompareView["table"]["columns"][number]> = {}) => ({
     key,
+    label: key,
     result: false,
     identical: false,
     empty: false,

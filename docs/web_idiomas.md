@@ -107,11 +107,20 @@ español por alguien del campo, no como una traducción automática:
   El selector va en la barra superior, junto al del tema ("English" / "Español"). Los formatos de
   número salen de un solo módulo (`lib/format.ts`) que sigue la regla de §1.
 - **Frases del servidor** (veredictos, lecturas, notas, "needs"): el cliente manda la cabecera
-  `X-Paravit-Lang: es`; un middleware la pone en un `ContextVar` (`src/web/i18n.py`, por omisión
+  `X-Paravit-Lang: es`; un middleware la pone en un `ContextVar` (`src/i18n.py`, por omisión
   `en`) y quien construye la frase llama a `tr("English {x}", "Español {x}", x=…)`. Streamlit no
   pone la variable, así que sigue en inglés sin cambios. Toda caché que guarde texto lleva el
   idioma en la clave (lo comprueba un test: pedir en inglés, luego en español, y recibir español).
 - **Comprobación**: un test recorre los runs de prueba en español y falla si una respuesta de la
   API deja una frase en inglés fuera de la lista de términos del glosario que se quedan en inglés.
 
-**Estado (05/12/2026):** parte 1 (frontend) hecha: selector, `t()`/`useT()`, `lib/format.ts`, cabecera `X-Paravit-Lang` y todos los textos del cliente en `frontend/src/i18n/`. Falta la parte 2 (frases del servidor): mientras tanto, veredictos, notas, nombres de columnas de la tabla de Compare y filas de fórmulas del Predictor siguen en inglés.
+**Estado (05/12/2026):** parte 1 (frontend) hecha: selector, `t()`/`useT()`, `lib/format.ts`, cabecera `X-Paravit-Lang` y todos los textos del cliente en `frontend/src/i18n/`. Parte 2 (frases del servidor) hecha: `src/i18n.py` (idioma por petición en un `ContextVar`,
+`tr(en, es, **campos)` y formatos), middleware de `src/api/app.py` que lee `X-Paravit-Lang`, y
+veredictos, resúmenes, notas, alertas, estados, motivos de "no disponible", Compare (cabeceras con
+`label`; `key` sigue siendo el identificador en inglés), Predictor, mapas de capas y pestaña Errors
+pasan por `tr()`. Las cachés de texto llevan el idioma en la clave. El frontend ya no lee la época del
+sobreajuste de la frase: el veredicto trae `loss_rise_from`. Decisiones: el SVG formal de la red se
+queda en inglés (como en los artículos); el `message` de una alerta es el texto que registró el
+entrenamiento y no se traduce; Streamlit no cambia (idioma por omisión: inglés). La prueba
+`tests/unit/test_api_lang.py` recorre los endpoints en español y falla si queda una frase inglesa
+(heurística documentada en el propio test).

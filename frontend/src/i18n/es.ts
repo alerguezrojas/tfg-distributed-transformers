@@ -56,6 +56,7 @@ export const es: Record<MessageKey, string> = {
   // Run page
   "run.loading": "Cargando run...",
   "run.notFound": "Este run no existe.",
+  "run.heading": "{model} en {dataset}",
   "run.back": "Volver a los runs",
   "run.live": "En directo",
   "run.pages": "Páginas del run",
@@ -380,7 +381,7 @@ export const es: Record<MessageKey, string> = {
   "inside.omitted": "No dibujadas ({n}): {names}. {note}",
   "inside.mapHow": "Cada fila es una capa (la primera arriba) y cada columna una época: la mediana de las capturas tomadas en ella.",
   "inside.logScale": "Los colores están en escala logarítmica: cada paso es un factor de diez.",
-  "inside.changeHow": "Los colores muestran cuánto se movió cada capa desde la primera época ({label}); el rojo es más alto y el azul más bajo{extra}.",
+  "inside.changeHow": "Los colores muestran cuánto se movió cada capa desde la primera época ({label}); el naranja es más alto y el violeta más bajo{extra}.",
   "inside.changeLog": ", y +1 significa diez veces mayor",
   "inside.tipEpoch": "época {n}",
   "inside.colourScale": "Escala de color: {label}",

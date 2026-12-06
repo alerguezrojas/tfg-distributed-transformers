@@ -3,7 +3,8 @@
 The web opens each page with a conclusion instead of charts. The caller normalises whatever
 it has (the events stream, an ``epoch_metrics_*.csv``) into a :class:`RunSnapshot`
 (``src/web/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
-:class:`Verdict`. The text is English because the web UI is. Contract: ``docs/inspeccion.md``.
+:class:`Verdict`. The text is English unless the request asks for Spanish (``src/i18n.py``: the API sets the
+language, Streamlit does not). Contract: ``docs/inspeccion.md``.
 
 Alert kinds (``src/training/alerts.py``) are split in two:
 
@@ -24,6 +25,8 @@ import enum
 import math
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+
+from src.i18n import tr
 
 SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
 #: Order in which serious problems are told (the first one is the headline of RUNNING_PROBLEM):
@@ -99,6 +102,10 @@ class Verdict:
     eta: datetime | None = None
     #: "serious" or "info" for each of ``problems`` (same order); filled by :func:`verdict`.
     levels: tuple[str, ...] = ()
+    #: Epoch from which the validation loss rises, as the first loss-related phrase of ``problems``
+    #: tells it (overfitting "since", divergence "at"); None when none names an epoch. Lets the
+    #: frontend shade the stretch without reading the text.
+    loss_rise_from: int | None = None
 
 
 # ── Formatting ────────────────────────────────────────────────────────────────
@@ -173,11 +180,45 @@ def _alert_epoch(alert: dict) -> int | None:
 
 
 _BASE_TEXT = {
-    "grad_explosion": "Gradient explosion",
-    "nan_loss": "Loss became NaN",
-    "loss_divergence": "Validation loss diverged",
-    "update_ratio_out_of_range": "Update/weight ratio out of range",
+    "grad_explosion": ("Gradient explosion", "Explosión del gradiente"),
+    "nan_loss": ("Loss became NaN", "La pérdida pasó a NaN"),
+    "loss_divergence": ("Validation loss diverged", "La pérdida de validación divergió"),
+    "update_ratio_out_of_range": ("Update/weight ratio out of range",
+                                  "Ratio actualización/peso fuera de rango"),
 }
+#: Spanish phrases of the alert codes that have no English entry above (English falls back to the
+#: code itself, as Streamlit always did).
+_ES_TEXT = {
+    "dataloader_bound": "El DataLoader limita el entrenamiento",
+    "gpu_memory_high": "Memoria de la GPU casi llena",
+    "gpu_temp_high": "Temperatura de la GPU alta",
+    "throughput_drop": "Caída del throughput",
+}
+
+
+def _base_text(code: str) -> str:
+    plain = code.replace("_", " ").capitalize()
+    if code in _BASE_TEXT:
+        return tr(*_BASE_TEXT[code])
+    return tr(plain, _ES_TEXT.get(code, plain))
+
+
+def _epoch_ref(prep: str, n: int) -> str:
+    """'at epoch 4' / 'en la época 4' (``prep``: ``at``, ``from`` or ``since``)."""
+    es = {"at": "en", "from": "desde", "since": "desde"}[prep]
+    return tr("{p} epoch {n}", "{w} la época {n}", p=prep, w=es, n=n)
+
+
+def _val_name(name: str) -> str:
+    """'val QWK' / 'QWK de validación' ('loss' is the validation loss itself)."""
+    if name == "loss":
+        return tr("val loss", "pérdida de validación")
+    return tr("val {n}", "{n} de validación", n=name)
+
+
+def _cap(text: str) -> str:
+    """First letter in capitals ('val QWK' -> 'Val QWK', 'QWK de validación' stays)."""
+    return text[:1].upper() + text[1:]
 
 
 def _first(alerts: list[dict]) -> dict:
@@ -228,16 +269,22 @@ def _overfitting(group: list[dict], alerts: list[dict], best_epoch: int | None =
     selection metric still improved during every rise, a milder phrase that says so."""
     if _all_harmless(group, alerts, best_epoch):
         start = _rise_start(_first(group))
-        since = f" since epoch {start}" if start is not None else ""
-        return (f"Val loss rising{since} while the selection metric still improves (best at "
-                f"epoch {best_epoch}); the kept checkpoint is not affected")
+        since = " " + _epoch_ref("since", start) if start is not None else ""
+        return tr("Val loss rising{since} while the selection metric still improves (best at "
+                  "epoch {best}); the kept checkpoint is not affected",
+                  "La pérdida de validación sube{since} mientras la métrica de selección sigue "
+                  "mejorando (mejor en la época {best}); el checkpoint guardado no se ve afectado",
+                  since=since, best=best_epoch)
     first = _first([a for a in group if not _harmless(a, alerts, best_epoch)])
     n = first.get("threshold")
     n = int(n) if _num(n) else None
     start = _rise_start(first)
-    since = f" since epoch {start}" if start is not None else ""
-    rising = f"up {n} epochs" if n else "up several epochs"
-    return f"Overfitting{since} (val loss {rising} while train loss falls)"
+    since = " " + _epoch_ref("since", start) if start is not None else ""
+    rising = tr("up {n} epochs", "sube {n} épocas", n=n) if n else tr("up several epochs",
+                                                                       "sube varias épocas")
+    return tr("Overfitting{since} (val loss {rising} while train loss falls)",
+              "Sobreajuste{since} (la pérdida de validación {rising} mientras la de "
+              "entrenamiento baja)", since=since, rising=rising)
 
 
 def _describe(code: str, group: list[dict], grad_clip: float | None = None,
@@ -247,25 +294,31 @@ def _describe(code: str, group: list[dict], grad_clip: float | None = None,
         return _overfitting(group, alerts, best_epoch)
     epochs = [e for e in map(_alert_epoch, group) if e is not None]
     if code == "loss_divergence" and _all_harmless(group, alerts, best_epoch):
-        at = f" at epoch {min(epochs)}" if epochs else ""
-        return (f"Validation loss rose far above its best{at}, but the selection metric still "
-                f"improved (best at epoch {best_epoch}); the kept checkpoint is not affected")
+        at = " " + _epoch_ref("at", min(epochs)) if epochs else ""
+        return tr("Validation loss rose far above its best{at}, but the selection metric still "
+                  "improved (best at epoch {best}); the kept checkpoint is not affected",
+                  "La pérdida de validación subió muy por encima de su mínimo{at}, pero la "
+                  "métrica de selección siguió mejorando (mejor en la época {best}); el "
+                  "checkpoint guardado no se ve afectado", at=at, best=best_epoch)
     if code == _GRAD and grad_clip:
-        base = "Gradient spikes"
-        where = f" from epoch {min(epochs)}" if epochs else ""
-        times = "" if len(group) == 1 else f", {len(group)} times"
-        return f"{base}{where}{times} (clipped to {grad_clip:g}, so harmless)"
-    base = _BASE_TEXT.get(code) or code.replace("_", " ").capitalize()
+        where = " " + _epoch_ref("from", min(epochs)) if epochs else ""
+        times = "" if len(group) == 1 else tr(", {n} times", ", {n} veces", n=len(group))
+        return tr("Gradient spikes{where}{times} (clipped to {clip:g}, so harmless)",
+                  "Picos de gradiente{where}{times} (recortados a {clip:g}, sin efecto)",
+                  where=where, times=times, clip=grad_clip)
+    base = _base_text(code)
     n = len(group)
+    times = tr("{n} times", "{n} veces", n=n)
     if not epochs:
-        return base if n == 1 else f"{base} ({n} times)"
+        return base if n == 1 else f"{base} ({times})"
     first, last = min(epochs), max(epochs)
     if n == 1:
-        return f"{base} at epoch {first}"
+        return f"{base} {_epoch_ref('at', first)}"
     if first == last:
-        return f"{base} at epoch {first} ({n} times)"
+        return f"{base} {_epoch_ref('at', first)} ({times})"
     # A repeated alert is told by where it starts, never as if it were all at the first epoch.
-    return f"{base} from epoch {first} to {last} ({n} times)"
+    return (f"{base} " + tr("from epoch {a} to {b}", "de la época {a} a la {b}", a=first, b=last)
+            + f" ({times})")
 
 
 def _serious(code: str, grad_clip: float | None) -> bool:
@@ -312,10 +365,12 @@ def _merged(by_code: dict[str, list[dict]], alerts: list[dict], best_epoch: int 
     """One phrase for a harmless overfitting and the harmless divergence of the same rise."""
     start = _rise_start(_first(by_code["overfitting"]))
     div = min(e for e in map(_alert_epoch, by_code["loss_divergence"]) if e is not None)
-    since = f" from epoch {start}" if start is not None else ""
-    return (f"Validation loss rose{since} and diverged at epoch {div}, while the selection "
-            f"metric kept improving (best at epoch {best_epoch}); the kept checkpoint is not "
-            "affected")
+    since = " " + _epoch_ref("from", start) if start is not None else ""
+    return tr("Validation loss rose{since} and diverged at epoch {div}, while the selection "
+              "metric kept improving (best at epoch {best}); the kept checkpoint is not affected",
+              "La pérdida de validación subió{since} y divergió en la época {div}, mientras la "
+              "métrica de selección seguía mejorando (mejor en la época {best}); el checkpoint "
+              "guardado no se ve afectado", since=since, div=div, best=best_epoch)
 
 
 def group_alerts(alerts: list[dict], grad_clip: float | None = None,
@@ -325,6 +380,33 @@ def group_alerts(alerts: list[dict], grad_clip: float | None = None,
     ``best_epoch`` (of the selection metric) overfitting and loss divergence are informative when
     that metric reached its best after the validation loss began to rise."""
     return [text for text, _ in _grouped(alerts, grad_clip, best_epoch)]
+
+
+def loss_rise_from(snapshot: RunSnapshot) -> int | None:
+    """Epoch named by the first problem about the validation loss (see ``Verdict.loss_rise_from``),
+    in the order ``problems`` lists them."""
+    pts, name, higher = _series(snapshot)
+    best = _loss_free(name, _best(pts, higher))
+    by_code: dict[str, list[dict]] = {}
+    for a in snapshot.alerts:
+        by_code.setdefault(str(a.get("code", "alert")), []).append(a)
+    order = sorted(by_code, key=lambda c: _rank(c, by_code[c], snapshot.grad_clip, best,
+                                                snapshot.alerts))
+    for code in order:
+        if code not in _LOSS_KINDS:
+            continue
+        group = by_code[code]
+        epochs = [e for e in map(_alert_epoch, group) if e is not None]
+        if code == "overfitting":
+            alerts = snapshot.alerts
+            pool = group if _all_harmless(group, alerts, best) else [
+                a for a in group if not _harmless(a, alerts, best)]
+            start = _rise_start(_first(pool))
+        else:
+            start = min(epochs) if epochs else None
+        if start is not None:
+            return start
+    return None
 
 
 def problem_levels(snapshot: RunSnapshot) -> list[str]:
@@ -350,17 +432,21 @@ def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None
 
 def _failed(snap: RunSnapshot, problems: tuple[str, ...], best: tuple[int, float] | None) -> Verdict:
     done = len(snap.epochs)
-    after = f"after {done} epoch{'' if done == 1 else 's'}"
+    after = tr("after {n} epoch{s}", "tras {n} {epochs}", n=done, s="" if done == 1 else "s",
+               epochs="época" if done == 1 else "épocas")
     err = " ".join((snap.error or "").split())
     if snap.end_status == "interrupted":
-        text = f"Run interrupted {after}."
+        text = tr("Run interrupted {after}.", "Run interrumpido {after}.", after=after)
     elif _OOM_TEXT in err.lower():
-        text = (f"Run failed {after}: the GPU ran out of memory (CUDA out of memory). "
-                "Try a smaller batch size.")
+        text = tr("Run failed {after}: the GPU ran out of memory (CUDA out of memory). "
+                  "Try a smaller batch size.",
+                  "Run fallido {after}: la GPU se quedó sin memoria (CUDA out of memory). "
+                  "Probar con un batch más pequeño.", after=after)
     elif err:
-        text = f"Run failed {after}: {err[:_MAX_ERROR_CHARS]}"
+        text = (tr("Run failed {after}: ", "Run fallido {after}: ", after=after)
+                + err[:_MAX_ERROR_CHARS])
     else:
-        text = f"Run failed {after}."
+        text = tr("Run failed {after}.", "Run fallido {after}.", after=after)
     return Verdict(State.FAILED, "error", text, problems, *(best or (None, None)))
 
 
@@ -377,12 +463,15 @@ def _finished(snap: RunSnapshot, name: str, problems: tuple[str, ...],
     total = snap.total_time_s
     if not _num(total):
         total = sum(float(e.epoch_time_s) for e in snap.epochs if _num(e.epoch_time_s)) or None
-    text = f"Finished in {_minutes(total)}" if total else "Finished"
+    text = tr("Finished in {t}", "Terminado en {t}", t=_minutes(total)) if total \
+        else tr("Finished", "Terminado")
     if stopped_early(snap):
-        text += f" (early stopped at epoch {snap.epochs[-1].epoch})"
+        text += tr(" (early stopped at epoch {n})", " (parada temprana en la época {n})",
+                   n=snap.epochs[-1].epoch)
     text += "."
     if best:
-        text += f" Best val {name} {best[1]:.3f} at epoch {best[0]}"
+        text += tr(" Best {vn} {v:.3f} at epoch {e}", " Mejor {vn} {v:.3f} en la época {e}",
+                   vn=_val_name(name), v=best[1], e=best[0])
         if _num(snap.test_metric):
             text += f"; test {snap.test_metric:.3f}"
         text += "."
@@ -392,7 +481,8 @@ def _finished(snap: RunSnapshot, name: str, problems: tuple[str, ...],
 def _stalled(last: datetime, now: datetime, problems: tuple[str, ...],
              best: tuple[int, float] | None) -> Verdict:
     ago = _minutes(max((now - last).total_seconds(), 0))
-    text = f"No updates since {_clock(last)} ({ago} ago)."
+    text = tr("No updates since {c} ({ago} ago).", "Sin novedades desde las {c} (hace {ago}).",
+              c=_clock(last), ago=ago)
     return Verdict(State.STALLED, "warn", text, problems, *(best or (None, None)))
 
 
@@ -401,22 +491,25 @@ def _running(snap: RunSnapshot, now: datetime, problems: tuple[str, ...], platea
     pts, name, higher = _series(snap)
     best = _best(pts, higher)
     last_epoch = snap.epochs[-1].epoch
-    planned = f" of {snap.planned_epochs}" if snap.planned_epochs else ""
-    head = f"Epoch {last_epoch}{planned}."
+    planned = tr(" of {n}", " de {n}", n=snap.planned_epochs) if snap.planned_epochs else ""
+    head = tr("Epoch {e}{planned}.", "Época {e}{planned}.", e=last_epoch, planned=planned)
     best_kw = best or (None, None)
     if _recent_serious(snap.alerts, last_epoch, snap.grad_clip, _loss_free(name, best)):
-        top = next((p for p in problems), "Training problem")
+        top = next((p for p in problems), tr("Training problem", "Problema en el entrenamiento"))
         return Verdict(State.RUNNING_PROBLEM, "warn", f"{head} {top}.", problems, *best_kw)
     if not pts:
-        return Verdict(State.RUNNING_PLATEAU, "info", f"{head} No metric logged yet.",
+        return Verdict(State.RUNNING_PLATEAU, "info", f"{head} " + tr("No metric logged yet.", "Aún no hay métrica registrada."),
                        problems, *best_kw)
     eta = _eta(snap, now)
     if _improving(pts, higher, plateau_epochs):
-        text = f"{head} Val {name} {pts[-1][1]:.3f}{_trend(len(pts), plateau_epochs)}."
+        text = (f"{head} {_cap(_val_name(name))} {pts[-1][1]:.3f}"
+                f"{_trend(len(pts), plateau_epochs)}.")
         if eta:
-            text += f" Expected to finish at {_clock(eta)}."
+            text += " " + tr("Expected to finish at {c}.", "Fin previsto a las {c}.", c=_clock(eta))
         return Verdict(State.RUNNING_IMPROVING, "ok", text, problems, *best_kw, eta)
-    text = f"{head} No improvement since epoch {best[0]} (val {name} {best[1]:.3f})."
+    text = f"{head} " + tr("No improvement since epoch {e} ({vn} {v:.3f}).",
+                           "Sin mejora desde la época {e} ({vn} {v:.3f}).",
+                           e=best[0], vn=_val_name(name), v=best[1])
     return Verdict(State.RUNNING_PLATEAU, "info", text, problems, *best_kw, eta)
 
 
@@ -432,8 +525,8 @@ def _trend(n_points: int, k: int) -> str:
     if span < 1:
         return ""
     if span == 1:
-        return ", improving"
-    return f", improving over the last {span} epochs"
+        return tr(", improving", ", mejorando")
+    return tr(", improving over the last {n} epochs", ", mejorando en las últimas {n} épocas", n=span)
 
 
 def _last_seen(snap: RunSnapshot) -> datetime | None:
@@ -444,7 +537,8 @@ def verdict(snapshot: RunSnapshot, now: datetime | float, *, stalled_after_s: fl
             plateau_epochs: int = 3) -> Verdict:
     """Sums the run up. Order: ended (failed / finished) > stalled > no epochs > running."""
     v = _verdict(snapshot, now, stalled_after_s, plateau_epochs)
-    return replace(v, levels=tuple(problem_levels(snapshot)[:len(v.problems)]))
+    return replace(v, levels=tuple(problem_levels(snapshot)[:len(v.problems)]),
+                   loss_rise_from=loss_rise_from(snapshot))
 
 
 def _verdict(snapshot: RunSnapshot, now: datetime | float, stalled_after_s: float,
@@ -463,9 +557,11 @@ def _verdict(snapshot: RunSnapshot, now: datetime | float, stalled_after_s: floa
     if not snapshot.epochs:
         started = _dt(snapshot.started_at)
         if started is None:
-            return Verdict(State.NO_DATA, "info", "No data yet.")
+            return Verdict(State.NO_DATA, "info", tr("No data yet.", "Aún no hay datos."))
         return Verdict(State.STARTING, "info",
-                       f"Started at {_clock(started)}, first epoch not finished yet.", problems)
+                       tr("Started at {c}, first epoch not finished yet.",
+                          "Iniciado a las {c}; la primera época aún no ha terminado.",
+                          c=_clock(started)), problems)
     return _running(snapshot, now_dt, problems, plateau_epochs)
 
 
@@ -474,11 +570,19 @@ def _verdict(snapshot: RunSnapshot, now: datetime | float, stalled_after_s: floa
 def compare_verdict(name_a: str, name_b: str, diff: float, ci_low: float, ci_high: float,
                     metric: str = "test QWK") -> str:
     """'A beats B on test QWK by +0.021 (95% CI +0.004 to +0.038)' or 'no significant
-    difference'. ``diff`` is A minus B; the interval is significant when it excludes 0."""
-    ci = f"(95% CI {ci_low:+.3f} to {ci_high:+.3f})"
+    difference'. ``diff`` is A minus B; the interval is significant when it excludes 0.
+    ``metric`` is the phrase as it reads in the current language."""
+    ci = tr("(95% CI {lo:+.3f} to {hi:+.3f})", "(IC del 95 %: {lo:+.3f} a {hi:+.3f})",
+            lo=ci_low, hi=ci_high)
     if ci_low > 0:
-        return f"{name_a} beats {name_b} on {metric} by {diff:+.3f} {ci}"
+        return tr("{a} beats {b} on {m} by {d:+.3f} {ci}",
+                  "{a} supera a {b} en {m} por {d:+.3f} {ci}",
+                  a=name_a, b=name_b, m=metric, d=diff, ci=ci)
     if ci_high < 0:
-        return f"{name_b} beats {name_a} on {metric} by {-diff:+.3f} {ci}"
-    return (f"No significant difference between {name_a} and {name_b} on {metric} "
-            f"({diff:+.3f}, 95% CI {ci_low:+.3f} to {ci_high:+.3f})")
+        return tr("{b} beats {a} on {m} by {d:+.3f} {ci}",
+                  "{b} supera a {a} en {m} por {d:+.3f} {ci}",
+                  a=name_a, b=name_b, m=metric, d=-diff, ci=ci)
+    return tr("No significant difference between {a} and {b} on {m} "
+              "({d:+.3f}, 95% CI {lo:+.3f} to {hi:+.3f})",
+              "Sin diferencia significativa entre {a} y {b} en {m} ({d:+.3f}; IC del 95 %: "
+              "{lo:+.3f} a {hi:+.3f})", a=name_a, b=name_b, m=metric, d=diff, lo=ci_low, hi=ci_high)

@@ -46,6 +46,9 @@ class VerdictOut(BaseModel):
     problem_levels: list[str] = []
     best_epoch: int | None = None
     best_metric: float | None = None
+    # Epoch from which the validation loss starts rising (the problem that names it), for the
+    # shaded band of the curves; the frontend no longer reads it out of the problem sentences.
+    loss_rise_from: int | None = None
 
 
 class EpochCurvePoint(BaseModel):
@@ -361,7 +364,8 @@ class CompareHeadline(BaseModel):
 
 
 class CompareColumn(BaseModel):
-    key: str
+    key: str = Field(description="Stable name of the column (English).")
+    label: str = Field(default="", description="Header in the language of the request.")
     result: bool = Field(description="A result column (it stays visible when its values are equal).")
     identical: bool = Field(description="Every series has the same value: hidden by 'Hide identical columns'.")
     empty: bool = Field(description="A result column nobody has a value for: never shown.")

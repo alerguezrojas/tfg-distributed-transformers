@@ -1296,8 +1296,17 @@ export interface components {
              * @description Every series has the same value: hidden by 'Hide identical columns'.
              */
             identical: boolean;
-            /** Key */
+            /**
+             * Key
+             * @description Stable name of the column (English).
+             */
             key: string;
+            /**
+             * Label
+             * @description Header in the language of the request.
+             * @default
+             */
+            label: string;
             /**
              * Result
              * @description A result column (it stays visible when its values are equal).
@@ -3570,6 +3579,8 @@ export interface components {
             best_metric?: number | null;
             /** Headline */
             headline: string;
+            /** Loss Rise From */
+            loss_rise_from?: number | null;
             /**
              * Problem Levels
              * @default []

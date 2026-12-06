@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from src.i18n import tr
 from src.api import predictor, schemas
 from src.api.service import RunStore
 
@@ -104,7 +105,7 @@ def get_benchmark(bench_id: str, epochs: int = Query(30, ge=1, le=_L.epochs[1]),
     report; ``epochs`` sets the length the cost is for."""
     view = predictor.benchmark(store, bench_id, epochs)
     if view is None:
-        raise HTTPException(status_code=404, detail="Benchmark report not found")
+        raise HTTPException(status_code=404, detail=tr("Benchmark report not found", "Informe de benchmark no encontrado"))
     return view
 
 
@@ -121,5 +122,5 @@ def get_run_predictions(pred: predictor.Predictor = Depends(get_predictor)) -> s
 def get_run_setup(run_id: str, store: RunStore = Depends(get_store)) -> schemas.PredictionSetup:
     run = store.get(run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="Run not found")
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
     return predictor.run_setup(store, run)

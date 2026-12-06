@@ -339,26 +339,19 @@ export interface CurveMarks {
 }
 
 /** First epoch of the shaded stretch of the Loss tab, or ``null`` when it must not be drawn.
- * The shade only appears when the verdict itself reports the validation loss rising: a problem
- * whose text speaks of the validation loss (or of overfitting) and names an epoch ("from epoch
- * 9", "since epoch 2", "at epoch 10"). That epoch must be one of the curve's and the validation
- * loss must really end above its value there; otherwise it is not drawn (a shade that the data
- * do not back would say more than the verdict). The stretch runs to the last epoch. */
+ * The shade only appears when the verdict itself reports the validation loss rising: the server
+ * sends the epoch it names (``verdict.loss_rise_from``, the same in every language). That epoch
+ * must be one of the curve's and the validation loss must really end above its value there;
+ * otherwise it is not drawn (a shade that the data do not back would say more than the verdict).
+ * The stretch runs to the last epoch. */
 export function lossShadeFrom(d: Pick<RunDetail, "curves" | "verdict">): number | null {
-  // The server writes its verdict in the language of the request: English or Spanish phrases.
-  const talksAboutLoss = /\b(val(?:idation)?\s+loss|overfitting|pérdida de validación|sobreajuste)/i;
-  const epochOf = /\b(?:from|since|at|desde|en)\s+(?:la\s+)?(?:epoch|época)\s+(\d+)/i;
-  for (const text of d.verdict.problems) {
-    if (!talksAboutLoss.test(text)) continue;
-    const epoch = Number(epochOf.exec(text)?.[1]);
-    if (!Number.isFinite(epoch)) continue;
-    const known = d.curves.filter((c) => c.val_loss != null);
-    const start = known.find((c) => c.epoch === epoch)?.val_loss;
-    const end = known[known.length - 1];
-    if (start == null || !end || end.epoch <= epoch || (end.val_loss ?? 0) <= start) continue;
-    return epoch;
-  }
-  return null;
+  const epoch = d.verdict.loss_rise_from;
+  if (epoch == null) return null;
+  const known = d.curves.filter((c) => c.val_loss != null);
+  const start = known.find((c) => c.epoch === epoch)?.val_loss;
+  const end = known[known.length - 1];
+  if (start == null || !end || end.epoch <= epoch || (end.val_loss ?? 0) <= start) return null;
+  return epoch;
 }
 
 /** Loss: training is context (grey, dashed), validation is pink. ``shade`` marks the epochs from

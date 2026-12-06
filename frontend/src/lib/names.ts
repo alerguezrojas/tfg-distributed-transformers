@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+
 // Readable names for the models and datasets of a run. The backend has no display names (the
 // DatasetSpec and BackboneSpec cards carry a description, not a title), so the table lives here:
 // a pure function with a fallback, so an unknown id is shown as it is, never hidden.
@@ -57,5 +59,5 @@ export function modelName(id: string): string {
 /** The heading of a run: '{model} on {dataset}'; a run whose model was not recorded (the oldest
  * ones) is just its dataset. */
 export function runHeading(model: string, dataset: string): string {
-  return model ? `${modelName(model)} on ${datasetName(dataset)}` : datasetName(dataset);
+  return model ? t("run.heading", { model: modelName(model), dataset: datasetName(dataset) }) : datasetName(dataset);
 }

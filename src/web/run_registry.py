@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src.i18n import is_es
 from src.web.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
 
 _TIMESTAMP_RE = re.compile(r"(\d{8}_\d{6})")
@@ -42,6 +43,7 @@ def _read_precision(log_path: Path) -> str:
 # Kept as a literal (not imported from src.data) so the web stays torch-free.
 _DEFAULT_DATASET = "bigearthnet"
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_MONTHS_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
 def timestamp_sort_key(ts: str) -> str:
     """Chronological sort key (YYYYMMDD_HHMMSS) of a run timestamp.
@@ -111,7 +113,8 @@ class RunInfo:
         else:                      # legacy YYYYMMDD
             day, month = ts[6:8], ts[4:6]
         time_str = f"{ts[9:11]}:{ts[11:13]}" + (f":{ts[13:15]}" if self.label_seconds else "")
-        return f"{int(day)} {_MONTHS[int(month) - 1]} {time_str}"
+        months = _MONTHS_ES if is_es() else _MONTHS
+        return f"{int(day)} {months[int(month) - 1]} {time_str}"
 
     def name_parts(self, with_seed: bool = True) -> list[str]:
         """What follows the model in :meth:`short_name`: the strategy (if not single), the

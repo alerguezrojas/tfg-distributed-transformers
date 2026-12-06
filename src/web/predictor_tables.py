@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from src.i18n import is_es, tr
+
 from src.performance_model import (
     BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, MFU, SYNC_FORMULA, THROUGHPUT_MEASURED,
     THROUGHPUT_THREE_TERM, GpuSpec, ModelSpec, eval_power_fraction_for, estimate_rio,
@@ -32,14 +34,31 @@ def fmt_secs(s: float) -> str:
     return f"{s / 3600:.1f} h"
 
 
+_BOUND_ES = {"compute": "cómputo", "io": "E/S", "sync": "sincronización"}
+_SYNC_ES = {"(one GPU)": "(una GPU)", "(ring all-reduce)": "(all-reduce en anillo)",
+            "(activations between stages)": "(activaciones entre etapas)"}
+
+
+def _sync_formula(strategy: str) -> str:
+    text = SYNC_FORMULA.get(strategy, "").replace("—", "-")
+    if is_es():
+        for en, es in _SYNC_ES.items():
+            text = text.replace(en, es)
+    return text
+
+
 def time_rows(strategy: str, p) -> list[Row]:
     """Time per epoch = max(compute, I/O) + sync."""
+    bound = (f"limitado por {_BOUND_ES.get(p.bottleneck, p.bottleneck)}" if is_es()
+             else f"{p.bottleneck}-bound")
     return [
-        Row("Compute", f"{p.t_compute_s:.0f} s", "N / (r_c(precision) x n_gpus)"),
-        Row("Data I/O", f"{p.t_io_s:.0f} s", "N / r_io  (fixed, shared disk)"),
-        Row("Grad sync", f"{p.t_sync_s:.1f} s", SYNC_FORMULA.get(strategy, "").replace("—", "-")),
-        Row("Time per epoch", fmt_secs(p.time_per_epoch_train_s),
-            f"max({p.t_compute_s:.0f}, {p.t_io_s:.0f}) + {p.t_sync_s:.1f}, {p.bottleneck}-bound"),
+        Row(tr("Compute", "Cómputo"), f"{p.t_compute_s:.0f} s", "N / (r_c(precision) x n_gpus)"),
+        Row(tr("Data I/O", "E/S de datos"), f"{p.t_io_s:.0f} s",
+            tr("N / r_io  (fixed, shared disk)", "N / r_io  (fijo, disco compartido)")),
+        Row(tr("Grad sync", "Sincronización de gradientes"), f"{p.t_sync_s:.1f} s",
+            _sync_formula(strategy)),
+        Row(tr("Time per epoch", "Tiempo por época"), fmt_secs(p.time_per_epoch_train_s),
+            f"max({p.t_compute_s:.0f}, {p.t_io_s:.0f}) + {p.t_sync_s:.1f}, {bound}"),
     ]
 
 
@@ -54,38 +73,47 @@ def memory_rows(spec: ModelSpec | None, gpu: GpuSpec | None, precision: str, p) 
     if uses_saved_memory_model(spec):
         k = saved_bytes_factor(spec, precision)
         act = k * spec.saved_gb_per_img * p.batch_per_gpu
-        act_formula = f"{p.batch_per_gpu} × {k:.2f} × {spec.saved_gb_per_img:.3f} GB/img (saved bytes)"
-        overhead = Row("CUDA overhead", "-", "none, fitted on the allocator peak")
+        act_formula = (f"{p.batch_per_gpu} × {k:.2f} × {spec.saved_gb_per_img:.3f} GB/img "
+                       + tr("(saved bytes)", "(bytes guardados)"))
+        overhead = Row(tr("CUDA overhead", "Sobrecarga de CUDA"), "-",
+                       tr("none, fitted on the allocator peak", "ninguna, ajustada al pico del allocator"))
     else:
         act = spec.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
         act_formula = (f"{p.batch_per_gpu} × {spec.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
-                       + ("" if spec.calibrated else " (estimated by rule)"))
-        overhead = Row("CUDA overhead", f"{CUDA_OVERHEAD_GB:.2f} GB", "context + cudnn")
+                       + ("" if spec.calibrated else tr(" (estimated by rule)", " (estimado por regla)")))
+        overhead = Row(tr("CUDA overhead", "Sobrecarga de CUDA"), f"{CUDA_OVERHEAD_GB:.2f} GB",
+                       tr("context + cudnn", "contexto + cudnn"))
     return [
-        Row("Weights+grad+Adam", f"{wo:.2f} GB",
-            f"16 B × {spec.params_m:.0f}M" + (" + fp16 copy" if amp else "")),
-        Row("Activations", f"{act:.2f} GB", act_formula),
+        Row(tr("Weights+grad+Adam", "Pesos+gradientes+Adam"), f"{wo:.2f} GB",
+            f"16 B × {spec.params_m:.0f}M" + tr(" + fp16 copy", " + copia fp16") if amp
+            else f"16 B × {spec.params_m:.0f}M"),
+        Row(tr("Activations", "Activaciones"), f"{act:.2f} GB", act_formula),
         overhead,
         Row("Total", f"{p.vram_per_gpu_gb:.1f} GB",
-            f"{gpu.vram_gb:.0f} GB available, {'fits' if p.fits_in_memory else 'OOM'}, "
-            f"max batch {p.recommended_batch}"),
+            tr("{g:.0f} GB available, {fit}, max batch {b}",
+               "{g:.0f} GB disponibles, {fit}, batch máximo {b}", g=gpu.vram_gb,
+               fit=tr("fits", "cabe") if p.fits_in_memory else "OOM", b=p.recommended_batch)),
     ]
 
 
 def energy_rows(gpu_name: str, epochs: int, p, n_gpus: int) -> list[Row]:
     """Energy per epoch = power x time."""
     n_work = round(p.power_total_w / p.avg_power_w) if p.avg_power_w else n_gpus
-    source = "measured calibration" if p.power_calibrated else "TDP fallback (not measured)"
+    source = (tr("measured calibration", "calibración medida") if p.power_calibrated
+              else tr("TDP fallback (not measured)", "valor de respaldo según el TDP (no medido)"))
     return [
-        Row("Power / GPU", f"{p.avg_power_w:.0f} W", source),
-        Row("Total power", f"{p.power_total_w:.0f} W", f"{p.avg_power_w:.0f} W x {n_work} working GPUs"),
-        Row("Energy train", f"{p.energy_train_wh:.2f} Wh",
+        Row(tr("Power / GPU", "Potencia / GPU"), f"{p.avg_power_w:.0f} W", source),
+        Row(tr("Total power", "Potencia total"), f"{p.power_total_w:.0f} W",
+            tr("{w:.0f} W x {n} working GPUs", "{w:.0f} W x {n} GPU en uso", w=p.avg_power_w, n=n_work)),
+        Row(tr("Energy train", "Energía de entrenamiento"), f"{p.energy_train_wh:.2f} Wh",
             f"{p.power_total_w:.0f} W x {p.time_per_epoch_train_s:.0f} s / 3600"),
-        Row("Energy eval", f"{p.energy_eval_wh:.2f} Wh",
+        Row(tr("Energy eval", "Energía de evaluación"), f"{p.energy_eval_wh:.2f} Wh",
             f"{eval_power_fraction_for(gpu_name):g} x {p.power_total_w:.0f} W x "
             f"{p.time_per_epoch_eval_s:.0f} s / 3600"),
-        Row("Energy per epoch", f"{p.energy_per_epoch_wh:.2f} Wh", "train + eval"),
-        Row(f"Energy total ({epochs} ep)", f"{p.energy_total_wh:.1f} Wh", "energy per epoch x epochs"),
+        Row(tr("Energy per epoch", "Energía por época"), f"{p.energy_per_epoch_wh:.2f} Wh",
+            tr("train + eval", "entrenamiento + evaluación")),
+        Row(tr("Energy total ({e} ep)", "Energía total ({e} ép.)", e=epochs),
+            f"{p.energy_total_wh:.1f} Wh", tr("energy per epoch x epochs", "energía por época x épocas")),
     ]
 
 
@@ -93,27 +121,45 @@ def energy_note(strategy: str, n_gpus: int, p) -> str:
     """What the strategy does to the energy, in a sentence (empty when nothing to add)."""
     if strategy == "ddp" and n_gpus > 1:
         if p.efficiency >= 0.85:
-            return (" DDP scales well here (compute-bound): time drops about n times "
-                    "and total energy stays close to the single-GPU value.")
-        return (f" DDP is {p.bottleneck}-bound here: time barely drops while "
-                f"{n_gpus} GPUs draw full power, so total energy rises toward "
-                f"{n_gpus} times the single-GPU value.")
+            return tr(" DDP scales well here (compute-bound): time drops about n times and total "
+                      "energy stays close to the single-GPU value.",
+                      " El DDP escala bien aquí (limitado por cómputo): el tiempo baja unas n "
+                      "veces y la energía total se mantiene cerca de la de una sola GPU.")
+        return tr(" DDP is {b}-bound here: time barely drops while {n} GPUs draw full power, so "
+                  "total energy rises toward {n} times the single-GPU value.",
+                  " El DDP está limitado por {b} aquí: el tiempo apenas baja mientras {n} GPU "
+                  "consumen a plena potencia, así que la energía total sube hacia {n} veces la de "
+                  "una sola GPU.", b=tr(p.bottleneck, _BOUND_ES.get(p.bottleneck, p.bottleneck)),
+                  n=n_gpus)
     if strategy == "heterogeneous":
-        return (" Heterogeneous runs at the pace of the slow CPU worker and the GPU idles "
-                "while it waits, so this energy is a conservative (high) estimate.")
+        return tr(" Heterogeneous runs at the pace of the slow CPU worker and the GPU idles while "
+                  "it waits, so this energy is a conservative (high) estimate.",
+                  " El modo heterogéneo avanza al ritmo del worker lento de CPU y la GPU espera "
+                  "parada, así que esta energía es una estimación conservadora (alta).")
     if strategy == "model_parallel" and n_gpus > 1:
-        return (" Naive model parallelism keeps every GPU powered but idle between "
-                "stages (counted at about 0.86 each) and does not save energy.")
+        return tr(" Naive model parallelism keeps every GPU powered but idle between stages "
+                  "(counted at about 0.86 each) and does not save energy.",
+                  " El paralelismo de modelo simple mantiene todas las GPU encendidas pero "
+                  "paradas entre etapas (se cuentan a unos 0.86 cada una) y no ahorra energía.")
     if strategy == "pipeline" and n_gpus > 1:
-        return (" GPipe keeps every GPU busy except during the pipeline bubble. Power "
-                "grows with the fraction of the step each GPU works (calibrated on "
-                "2 T4).")
+        return tr(" GPipe keeps every GPU busy except during the pipeline bubble. Power grows with "
+                  "the fraction of the step each GPU works (calibrated on 2 T4).",
+                  " GPipe mantiene ocupadas todas las GPU salvo durante la burbuja del pipeline. "
+                  "La potencia crece con la fracción del paso en que trabaja cada GPU (calibrada "
+                  "en 2 T4).")
     return ""
 
 
 ENERGY_CAPTION = ("Power does not depend on precision (AMP saves energy through time). It is "
                   "calibrated per GPU from measured `--fn energy` runs, with a TDP fallback for "
                   "unmeasured GPUs.")
+_ENERGY_CAPTION_ES = ("La potencia no depende de la precisión (AMP ahorra energía porque reduce el tiempo). "
+                      "Se calibra por GPU con runs de `--fn energy` medidos, con un valor de "
+                      "respaldo según el TDP para las GPU sin medir.")
+
+
+def energy_caption() -> str:
+    return tr(ENERGY_CAPTION, _ENERGY_CAPTION_ES)
 
 
 def assumptions(spec: ModelSpec | None, gpu: GpuSpec | None, precision: str, disk_type: str,
@@ -122,10 +168,15 @@ def assumptions(spec: ModelSpec | None, gpu: GpuSpec | None, precision: str, dis
     if not (spec and gpu):
         return ""
     rio = estimate_rio(disk_type, nfs)
-    source = {THROUGHPUT_THREE_TERM: "compute + memory traffic + fixed cost per step",
-              THROUGHPUT_MEASURED: "measured"}.get(
+    source = {THROUGHPUT_THREE_TERM: tr("compute + memory traffic + fixed cost per step",
+                                        "cómputo + tráfico de memoria + coste fijo por paso"),
+              THROUGHPUT_MEASURED: tr("measured", "medido")}.get(
         p.throughput_model,
-        f"FLOPs only, MFU {MFU} x precision {precision_factor(gpu, precision):.2f}")
-    return (f"Assumptions: r_c = {p.train_ips_per_gpu:.0f} img/s per GPU at {precision} "
-            f"({source}), r_io = {rio:.0f} img/s "
-            f"({disk_type}{' with NFS' if nfs else ''}), {spec.params_m:.0f}M params.")
+        tr("FLOPs only, MFU {m} x precision {f:.2f}", "solo FLOPs, MFU {m} x precisión {f:.2f}",
+           m=MFU, f=precision_factor(gpu, precision)))
+    return tr("Assumptions: r_c = {rc:.0f} img/s per GPU at {pr} ({src}), r_io = {rio:.0f} img/s "
+              "({disk}{nfs}), {p:.0f}M params.",
+              "Supuestos: r_c = {rc:.0f} img/s por GPU con {pr} ({src}), r_io = {rio:.0f} img/s "
+              "({disk}{nfs}), {p:.0f} M de parámetros.", rc=p.train_ips_per_gpu, pr=precision,
+              src=source, rio=rio, disk=disk_type, nfs=tr(" with NFS", " con NFS") if nfs else "",
+              p=spec.params_m)
