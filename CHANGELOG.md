@@ -4,6 +4,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- La paleta Ctrl+K de la web v2 incluye la página Launch.
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
