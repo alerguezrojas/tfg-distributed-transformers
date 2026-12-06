@@ -6,6 +6,7 @@ import { AppRoutes, Providers, createQueryClient } from "../App";
 import { LangProvider, getLang, setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
 import { runDetail, runRow } from "../test/fixtures";
+import { runTags } from "../lib/names";
 
 vi.mock("../components/EChart", () => ({
   EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
@@ -246,5 +247,12 @@ describe("Command palette: the current run and the actions", () => {
     expect(await screen.findByRole("dialog", { name: "Paleta de órdenes" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Cambiar a English" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Buscar runs, páginas y acciones" })).toBeInTheDocument();
+  });
+});
+
+describe("runTags", () => {
+  it("keeps the settings between the model and the date", () => {
+    expect(runTags("vit_base.augreg2_in21k_ft_in1k, AMP, 512 px (29 Nov 22:35)")).toBe("AMP, 512 px");
+    expect(runTags("resnet50 (17 Oct 13:39)")).toBe("");
   });
 });

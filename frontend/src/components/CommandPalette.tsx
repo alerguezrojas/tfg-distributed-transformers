@@ -6,7 +6,7 @@ import { LANGS, useLang, useT, type Lang } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { api } from "../lib/api";
 import { compareHref } from "../lib/compare";
-import { runHeading } from "../lib/names";
+import { runHeading, runTags } from "../lib/names";
 import { GROUP_ORDER, moveIndex, search, type PaletteGroup, type PaletteItem } from "../lib/palette";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn, fmtDate } from "../lib/utils";
@@ -75,7 +75,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         id: `run:${r.id}`,
         group: "runs",
         label: runHeading(r.model, r.dataset),
-        hint: `${fmtDate(r.started_at)}, ${r.state_label}`,
+        hint: [runTags(r.title), fmtDate(r.started_at), r.state_label].filter(Boolean).join(", "),
         keywords: `${r.id} ${r.title} ${r.model} ${r.dataset} ${r.env} ${r.started_at}`,
         perform: go(`/runs/${encodeURIComponent(r.id)}`),
       });
