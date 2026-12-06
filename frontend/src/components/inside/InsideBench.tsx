@@ -157,8 +157,11 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
           </thead>
           <tbody>
             {all.map((m) => {
-              const now = m.rows[block]?.[e] ?? null;
-              const then = m.rows[block]?.[0] ?? null;
+              // Matched by block name and epoch number: the maps need not share their rows.
+              const row = m.rows[m.names.indexOf(name)];
+              const j = m.epochs.indexOf(epoch);
+              const now = (j >= 0 ? row?.[j] : null) ?? null;
+              const then = row?.[0] ?? null;
               let change = "-";
               if (now != null && then != null) {
                 if (m.log && now > 0 && then > 0) change = ratioText(now / then, (v) => fmtValue(v, 2));
