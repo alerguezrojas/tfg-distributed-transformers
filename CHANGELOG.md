@@ -152,6 +152,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- `own_origin` (guardia de las rutas que escriben) toma el esquema de la propia conexión en vez
+  de un `http://` fijo: mismo resultado en 127.0.0.1 y sin el aviso S5332 de SonarCloud.
+- La paleta Ctrl+K de la web v2 incluye la página Launch.
 - Barra superior de la web v2 más compacta: el idioma se muestra como EN/ES y el tema con iconos (nombre completo en `aria-label`), para que quepa en una línea a 1360 px; los runs antiguos sin modelo registrado dicen "Model not recorded" en vez del nombre del dataset.
 - **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
   auto-alojada en lugar de IBM Plex, tokens claros y oscuros nuevos, superficies redondeadas,

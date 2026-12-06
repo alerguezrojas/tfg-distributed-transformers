@@ -65,10 +65,11 @@ def get_store(request: Request) -> RunStore:
 # ── The guard ───────────────────────────────────────────────────────────────────────────────
 
 def own_origin(request: Request) -> str:
-    """The origin of the page that talks to this server: ``http://`` plus the ``Host`` header.
-    ``TrustedHostMiddleware`` already limits its name to 127.0.0.1 and localhost; the port is
-    whatever the browser used (an SSH tunnel on another local port, the ``pnpm dev`` proxy)."""
-    return "http://" + request.headers.get("host", "")
+    """The origin of the page that talks to this server: the scheme of this connection (``http``
+    on 127.0.0.1) plus the ``Host`` header. ``TrustedHostMiddleware`` already limits its name to
+    127.0.0.1 and localhost; the port is whatever the browser used (an SSH tunnel on another
+    local port, the ``pnpm dev`` proxy)."""
+    return f"{request.url.scheme}://{request.headers.get('host', '')}"
 
 
 def write_locked(request: Request, state: LaunchState) -> bool:
