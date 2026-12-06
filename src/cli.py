@@ -592,15 +592,17 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     console.print(Panel(
         f"[bold]{model}[/] · {gpu} · {strategy} ×{n_gpus} · {precision} · "
         f"{dataset_size:,} imgs/epoch\n"
-        f"[bold]{_fmt_secs(p.time_per_epoch_train_s)}[/]/epoch{sp}  ·  "
+        f"[bold]{_fmt_secs(p.time_per_epoch_total_s)}[/]/epoch "
+        f"({_fmt_secs(p.time_per_epoch_train_s)} train + "
+        f"{_fmt_secs(p.time_per_epoch_eval_s)} val){sp}  ·  "
         f"{p.vram_per_gpu_gb:.1f} GB/GPU {fit}  ·  "
-        f"total [bold]{_fmt_secs(p.time_total_train_s)}[/] for {epochs} ep  ·  "
+        f"total [bold]{_fmt_secs(p.time_total_s)}[/] for {epochs} ep  ·  "
         f"~{p.energy_per_epoch_wh:.1f} Wh/epoch ([bold]{p.energy_total_wh:.0f} Wh[/] total)  ·  "
         f"bottleneck [bold]{p.bottleneck}[/]",
         title="Prediction", border_style="cyan", expand=False))
 
     # ── Time / epoch: the master formula with the values plugged in ──────────────
-    tt = Table(title="Time / epoch = max(compute, I/O) + sync", border_style="cyan")
+    tt = Table(title="Train time / epoch = max(compute, I/O) + sync", border_style="cyan")
     tt.add_column("Term", style="bold"); tt.add_column("Value", justify="right")
     tt.add_column("Formula", style="dim")
     tt.add_row("Compute", f"{p.t_compute_s:.0f} s", "N / (r_c(precision) · n_gpus)")
