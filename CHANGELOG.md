@@ -6,6 +6,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Página Launch de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), «Rutas que escriben»): formulario
+  por pasos (qué entrenar, dónde con tarjetas de GPU, cómo, qué registrar), columna «Antes de
+  lanzar» con estimación del predictor, checks del preflight y comando copiable, vista del job en
+  directo (`/launch/jobs/<id>`, cola de la salida, enlace al run, parar con confirmación) y lista
+  de jobs recientes. API nueva: `GET /api/launch/options`, `POST /api/launch/check`,
+  `POST /api/launch`, `GET /api/jobs[/{id}]` y `POST /api/jobs/{id}/stop`; primeras rutas que
+  escriben, con una guardia común (cabecera propia, `Content-Type` JSON, `Origin`,
+  `Sec-Fetch-Site`, idempotencia, revalidación en el servidor). `paravit web --read-only` impide
+  lanzar y parar; un token de escritura (cookie que pone el enlace que imprime `paravit web`;
+  `--no-token` lo quita) protege frente a otros usuarios de la máquina; límite real del cuerpo (413). Tests de cada rechazo (`test_api_launch.py`) y del frontend.
+
 - **Web v2: bloque superior de Runs y paleta de órdenes (Ctrl+K)** ([`docs/web_v2.md`](docs/web_v2.md)).
   Antes de la tabla, "En curso" (runs `running` con su época de las planificadas, el tiempo
   transcurrido y una estimación lineal del total, con enlace al run en directo; la lista se refresca

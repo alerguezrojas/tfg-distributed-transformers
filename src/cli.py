@@ -936,17 +936,31 @@ def dashboard(
 @app.command()
 def web(
     port: int = typer.Option(8600, help="Port of the web v2 server (always on 127.0.0.1)."),
+    no_token: bool = typer.Option(False, "--no-token", help="Do not ask for the write token (any "
+                                  "local user who can reach the port could launch jobs)."),
+    read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
+                                   "trainings (the Launch page only shows the jobs)."),
 ) -> None:
     """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
     The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
+    from src.api import write_security
     from src.api.app import DIST, dist_ready, serve
 
     if not dist_ready():
         console.print(f"[yellow]The frontend is not built ({DIST} is missing). The API still "
                       "works; to build the UI:[/yellow]\n  cd frontend && pnpm install "
                       "--frozen-lockfile && pnpm build")
-    console.print(f"ParaViT-Lab web v2 at http://127.0.0.1:{port}  (OpenAPI schema: /openapi.json)")
-    serve(port)
+    token = None
+    url = f"http://127.0.0.1:{port}"
+    if not no_token and not read_only:
+        token = write_security.new_token()
+        where = write_security.write_token_file(token)
+        url += f"/?token={token}"
+        console.print(f"Write token saved in {where} (mode 0600). Open the web with this link so "
+                      "this browser can launch and stop jobs:")
+    console.print(f"ParaViT-Lab web v2 at {url}  (OpenAPI schema: /openapi.json)"
+                  + ("  [read-only]" if read_only else ""))
+    serve(port, read_only=read_only, token=token)
 
 
 def _run_row(r) -> dict:

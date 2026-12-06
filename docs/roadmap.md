@@ -70,6 +70,12 @@
   del monitor se emparejan con `train.csv` unido a `splits.csv`, filtrado por `split == "val"` (y
   `data.providers.val`) y **ordenado por `image_id`** (el orden de `PandaDataset`).
 
+**Web v2, fase 5: Launch (06/12/2026, PR a `develop`).** Página `/launch` y vista de job
+(`/launch/jobs/<id>`) con paridad respecto a la de Streamlit (formulario, estimación, checks,
+comando, lanzar, seguir, parar) y modo `paravit web --read-only`. Seguridad de las rutas que
+escriben en [`web_v2.md`](web_v2.md). Siguiente: página Dataset y paleta de órdenes. Pendiente de
+decidir: si «GPU libre» debe ser aviso (ahora) o error.
+
 **Versión 1.7.0 (03/12/2026), en `main`.** Recoge lo hecho desde la 1.6.0 (detalle en `CHANGELOG.md`):
 - **Web v2** (FastAPI + React, [web_v2.md](web_v2.md); `paravit web`, puerto 8600): páginas Runs y
   Run con *Inside the model* (mapas capa × época y capa × tiempo, comprobación del LLRD, figura

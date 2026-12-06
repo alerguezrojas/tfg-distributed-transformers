@@ -164,7 +164,7 @@ describe("Predictor page", () => {
     mockApi(API);
     renderAt("/predictor");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(1, 4)).toEqual(["Runs", "Compare", "Predictor"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(1, 5)).toEqual(["Runs", "Compare", "Launch", "Predictor"]);
   });
 });
 

@@ -99,6 +99,42 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
   el run se muestra como *Too large for the web*, con el motivo.
 
+### Rutas que escriben (Launch)
+
+Primera vez que la API escribe: lanza, sigue y para entrenamientos con `src/jobs/` (el mismo
+comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código está en
+`src/api/launch_routes.py` (rutas y guardia), `launch.py` (lógica) y `launch_schemas.py`.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/launch/options` | Configs lanzables, estrategias y si esta máquina puede usarlas, GPU (`nvidia-smi`), modelos, presets, límites, `read_only` |
+| `POST /api/launch/check` | Sin efectos: problemas, preflight, estimación del predictor y comando exacto (argv) |
+| `POST /api/launch` | Revalida todo y lanza; devuelve el job (idempotente por clave) |
+| `GET /api/jobs`, `GET /api/jobs/{id}` | Lista y detalle (estado, cola de la salida, `run_id` cuando existe su manifiesto) |
+| `POST /api/jobs/{id}/stop` | SIGTERM y luego SIGKILL, solo a lo que `runner` verifica como suyo |
+
+Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
+
+| Amenaza | Defensa |
+|---|---|
+| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch` o `stop`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
+| DNS rebinding | `TrustedHostMiddleware` (el nombre del `Host` solo puede ser `127.0.0.1` o `localhost`) y el chequeo de `Origin`; el servidor escucha solo en 127.0.0.1 |
+| Otro usuario de la misma máquina (puede llegar a 127.0.0.1) | Token de escritura al estilo Jupyter: `paravit web` genera `secrets.token_urlsafe(32)` al arrancar, lo guarda en `~/.cache/paravit/web_token` (0600, el fichero se recrea sin seguir enlaces) e imprime `http://127.0.0.1:<puerto>/?token=...`. Pedir cualquier página con el token correcto (comparación en tiempo constante) pone la cookie `paravit_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`) y redirige a la URL sin el token. `write_guard` exige la cookie en las rutas que escriben (403 con la instrucción si falta); las lecturas siguen abiertas y `check` no la exige. `paravit web --no-token` lo desactiva: entonces cualquier usuario local que alcance el puerto puede lanzar y parar jobs; úsese solo en una máquina de un solo usuario. El token llega ya generado a `create_app(token=...)`: no se lee el fichero en cada petición. Con `--read-only` no hay token (nada escribe) |
+| Doble clic o reintento | Clave de idempotencia generada por el cliente (16 a 64 caracteres), guardada con la huella del formulario: la misma clave devuelve el mismo job y no lanza otro; con otro formulario, 409. Un cerrojo cubre validar y lanzar, así que dos peticiones no pasan a la vez el preflight; el botón se desactiva y se ignora el segundo clic |
+| Inyección en argv | `JobSpec.validate` (lista blanca por campo, rangos, regex del modelo, claves de `--set` cerradas) y argv como lista, nunca shell; esquemas Pydantic estrictos (tipos exactos, campos de más prohibidos, topes de longitud) y un límite real del cuerpo: un middleware ASGI (`BodyLimitMiddleware`) rechaza con 413 los POST de `/api` de más de 64 KB, por `Content-Length` y, si no lo hay (chunked), contando los bytes al leer; además topes de longitud en cada texto, clave y valor del formulario y rangos en `n_train` y `estimate_n_gpus` |
+| Config fuera de `configs/` | Debe ser una de las configs de entrenamiento que ofrece `options`, y `JobSpec.config_path` exige un `.yaml` dentro de `configs/` sin `..` |
+| Id de job con `../` | Regex estricta `^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$` en la ruta (422) y `runner.job_dir` la repite |
+| Parar procesos ajenos | Solo `runner.stop`: PID con el mismo arranque y hora de inicio, nunca el propio grupo ni init; solo jobs en marcha (409 si no) |
+| Fiarse del chequeo previo | `POST /api/launch` vuelve a validar y a pasar el preflight; los avisos exigen `confirm_warnings: true` y los errores bloquean siempre |
+| La web no debe lanzar ni parar | `paravit web --read-only`: las rutas que lanzan y paran dan 403 con un mensaje claro y la UI lo indica; `check` (sin efectos) sigue disponible |
+
+Toda ruta que no es GET lleva `Depends(write_guard(...))`, y una prueba recorre los routers y falla
+si aparece una sin guardia. Decisiones: `GPUs libres` es un aviso (se puede lanzar tras confirmarlo)
+y el choque con otro job, un error; la estimación de modelos que no están en la tabla ni en ningún
+run, o de resoluciones fuera de `predictor.IMG_SIZES`, se remite a la página Predictor (la API no perfila ni modelos ni resoluciones arbitrarios); los textos técnicos de
+`JobSpec` (rutas, nombres de campo) se muestran tal cual en inglés. Las claves de idempotencia viven
+en memoria (se pierden al reiniciar la web).
+
 ### Endpoints de la fase 1
 
 | Ruta | Respuesta |
@@ -403,11 +439,11 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Inside: Layers | Mapas de calor y histogramas | Inside | hecho |
 | Inside: Grad-CAM | Atención por muestra y su evolución | Inside (y Overview) | parcial |
 | Inside en directo | Mapas por capa, alertas y pila de bloques que crecen mientras el run entrena | Inside, refresco en vivo | hecho (fase 3a, nuevo) |
-| Launch → Run en directo | Al lanzar, abrir el run y seguirlo (curvas, capas, sistema) sin recargar | Launch y Run | pendiente (nuevo) |
+| Launch → Run en directo | Al lanzar, abrir el run y seguirlo (curvas, capas, sistema) sin recargar | Launch y Run | hecho (fase 5) |
 | Inside: Embeddings | Proyección 2D de los embeddings | Inside | pendiente |
 | Inside: Dynamics | Mapa de datos: confianza frente a variabilidad | Inside | pendiente |
 | Details: ajustes y log | Tabla de ajustes, log con filtro | Log | hecho (fase 3a) |
-| Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | pendiente |
+| Launch | Formulario, estimación, comprobaciones, lanzar, seguir y parar trabajos | Launch | hecho (fase 5) |
 | Compare: resumen | Tabla de valores finales, ocultar columnas iguales | Compare | hecho (fase 4) |
 | Compare: métricas y superposición | Curvas superpuestas, diferencia frente a un run de referencia | Compare | hecho (fase 4) |
 | Compare: speedup y energía | Aceleración y eficiencia DDP, energía por run | Compare | hecho (fase 4) |
@@ -433,7 +469,7 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
    capa por capa en *Inside the model* mientras entrena), hecho en la fase 3a (PR #351); Errors (con fuente val/test), hecho en la fase 3b;
    queda lo que falta de Inside (Grad-CAM por muestra, Embeddings, Dynamics).
 4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
-5. **Launch** (la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
+5. **Launch**, hecho en la fase 5 (sección «Rutas que escriben»; la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
 6. **Predictor** (hecho en la fase 6a) y **Dataset**.
 7. **Paleta de órdenes** y bloque superior de Runs: hechos (ver más abajo).

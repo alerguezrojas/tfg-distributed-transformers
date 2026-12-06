@@ -48,6 +48,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent jobs
+         * @description The jobs launched from this machine, newest first, with their state and (once it exists)
+         *     the run they produce.
+         */
+        get: operations["list_jobs_api_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One job with the tail of its output */
+        get: operations["get_job_api_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a running job
+         * @description SIGTERM and then SIGKILL to the job's processes, only those ``runner`` verifies as its own
+         *     (same boot, same start time). It can take up to 35 s for DDP jobs.
+         */
+        post: operations["stop_job_api_jobs__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch a training
+         * @description Validates the form again, runs the preflight and starts the job as a detached process
+         *     (``src/jobs/runner.launch``). Warnings need ``confirm_warnings``. A second request with the
+         *     same ``idempotency_key`` returns the first job and launches nothing.
+         */
+        post: operations["launch_job_api_launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a form without launching
+         * @description Problems, preflight, the predictor's estimate and the exact command. No effects (the
+         *     estimate may profile a model in a child process the first time).
+         */
+        post: operations["check_api_launch_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Launch form offers
+         * @description Launchable configs with their defaults, strategies (and whether this machine can run
+         *     them), GPUs from nvidia-smi, frequent models, logging presets and limits.
+         */
+        get: operations["get_options_api_launch_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/benchmarks": {
         parameters: {
             query?: never;
@@ -1198,6 +1321,41 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** CheckItem */
+        CheckItem: {
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ok" | "warn" | "error";
+        };
+        /** CheckResponse */
+        CheckResponse: {
+            /** Can Launch */
+            can_launch: boolean;
+            /** Checks */
+            checks: components["schemas"]["CheckItem"][];
+            /** Command */
+            command: string[];
+            /** Command Text */
+            command_text: string;
+            /** Env */
+            env: {
+                [key: string]: string;
+            };
+            estimate: components["schemas"]["EstimateView"];
+            logging: components["schemas"]["LoggingPreset"];
+            /** Needs Confirmation */
+            needs_confirmation: boolean;
+            /** Problems */
+            problems: string[];
+        };
         /** ClassCounts */
         ClassCounts: {
             /** Fn */
@@ -1605,6 +1763,27 @@ export interface components {
             /** Test Metric Name */
             test_metric_name: string;
         };
+        /** ConfigChoice */
+        ConfigChoice: {
+            /** Batch Size */
+            batch_size: number | null;
+            /** Dataset */
+            dataset: string;
+            /** Epochs */
+            epochs: number | null;
+            /** Img Size */
+            img_size: number | null;
+            /** Label */
+            label: string;
+            /** Model */
+            model: string | null;
+            /** Path */
+            path: string;
+            /** Precision */
+            precision: string;
+            /** Seed */
+            seed: number | null;
+        };
         /** ConfusionResult */
         ConfusionResult: {
             /**
@@ -1978,6 +2157,47 @@ export interface components {
             /** Views */
             views: components["schemas"]["ErrorView"][];
         };
+        /** EstimateView */
+        EstimateView: {
+            /** Advice */
+            advice: string;
+            /** Basis */
+            basis: string;
+            /** Calibrated */
+            calibrated: boolean;
+            /** Capacity Gb */
+            capacity_gb: number;
+            /** Energy Wh */
+            energy_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Fits */
+            fits: boolean;
+            /** Free Gb */
+            free_gb: number | null;
+            /** Gpu */
+            gpu: string;
+            /** Max Batch */
+            max_batch: number;
+            /** Memory Error */
+            memory_error: string;
+            /** N Gpus */
+            n_gpus: number;
+            /** N Train */
+            n_train: number | null;
+            /** Notes */
+            notes: string[];
+            /** Size Source */
+            size_source: string;
+            /** Skipped */
+            skipped: string;
+            /** Time Error */
+            time_error: string;
+            /** Total S */
+            total_s: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
         /** Evolution */
         Evolution: {
             /** Epochs */
@@ -2014,6 +2234,25 @@ export interface components {
             term: string;
             /** Value */
             value: string;
+        };
+        /** GpuView */
+        GpuView: {
+            /** Free */
+            free: boolean;
+            /** Free Gb */
+            free_gb: number;
+            /** Index */
+            index: number;
+            /** Memory Total Gb */
+            memory_total_gb: number;
+            /** Memory Used Gb */
+            memory_used_gb: number;
+            /** Name */
+            name: string;
+            /** Processes */
+            processes: number;
+            /** Utilization Pct */
+            utilization_pct: number;
         };
         /** GroupGap */
         GroupGap: {
@@ -2106,6 +2345,224 @@ export interface components {
             note: string;
             /** Seed */
             seed: number;
+        };
+        /** JobDetail */
+        JobDetail: {
+            /** Command */
+            command: string[];
+            /** Command Short */
+            command_short: string;
+            /** Command Text */
+            command_text: string;
+            /** Config */
+            config: string;
+            /** Exit Code */
+            exit_code: number | null;
+            /** Git */
+            git: string | null;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Started */
+            started: number;
+            /** Status */
+            status: string;
+            /** Strategy */
+            strategy: string;
+            /** Tail */
+            tail: string;
+            /** Tail Truncated */
+            tail_truncated: boolean;
+            /** User */
+            user: string;
+        };
+        /** JobRow */
+        JobRow: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Exit Code */
+            exit_code: number | null;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Started */
+            started: number;
+            /** Status */
+            status: string;
+            /** Strategy */
+            strategy: string;
+        };
+        /**
+         * LaunchForm
+         * @description Los valores del formulario. Todo se vuelve a validar en el servidor.
+         */
+        LaunchForm: {
+            /** Batch Size */
+            batch_size?: number | null;
+            /** Config */
+            config: string;
+            /** Epochs */
+            epochs?: number | null;
+            /**
+             * Estimate Gpu
+             * @description GPU to estimate for when none is detected.
+             */
+            estimate_gpu?: string | null;
+            /** Estimate N Gpus */
+            estimate_n_gpus?: number | null;
+            /** Gpus */
+            gpus?: number[];
+            logging?: components["schemas"]["LoggingForm"];
+            /** Micro Batches */
+            micro_batches?: number | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * N Train
+             * @description Training images, for the estimate only.
+             */
+            n_train?: number | null;
+            /** Overrides */
+            overrides?: {
+                [key: string]: string;
+            };
+            /** Precision */
+            precision?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Strategy */
+            strategy: string;
+        };
+        /** LaunchLimits */
+        LaunchLimits: {
+            /** Batch Size */
+            batch_size: [
+                number,
+                number
+            ];
+            /** Epochs */
+            epochs: [
+                number,
+                number
+            ];
+            /** Micro Batches */
+            micro_batches: [
+                number,
+                number
+            ];
+            /** Seed */
+            seed: [
+                number,
+                number
+            ];
+        };
+        /** LaunchOptions */
+        LaunchOptions: {
+            /** Configs */
+            configs: components["schemas"]["ConfigChoice"][];
+            /** Default Gpus */
+            default_gpus: {
+                [key: string]: number[];
+            };
+            /** Estimate Gpus */
+            estimate_gpus: string[];
+            /** Fns */
+            fns: string[];
+            /** Gpus */
+            gpus: components["schemas"]["GpuView"][];
+            /** Gpus Note */
+            gpus_note: string;
+            /** Inspects */
+            inspects: string[];
+            /** Layers */
+            layers: string[];
+            limits: components["schemas"]["LaunchLimits"];
+            /** Machine */
+            machine: string | null;
+            /** Models */
+            models: string[];
+            /** Override Keys */
+            override_keys: string[];
+            /** Precisions */
+            precisions: string[];
+            /** Presets */
+            presets: {
+                [key: string]: components["schemas"]["LoggingPreset"];
+            };
+            /** Read Only */
+            read_only: boolean;
+            /** Strategies */
+            strategies: components["schemas"]["StrategyChoice"][];
+            /** Traces */
+            traces: string[];
+            /** Write Locked */
+            write_locked: boolean;
+        };
+        /** LaunchRequest */
+        LaunchRequest: {
+            /** Batch Size */
+            batch_size?: number | null;
+            /** Config */
+            config: string;
+            /**
+             * Confirm Warnings
+             * @default false
+             */
+            confirm_warnings: boolean;
+            /** Epochs */
+            epochs?: number | null;
+            /**
+             * Estimate Gpu
+             * @description GPU to estimate for when none is detected.
+             */
+            estimate_gpu?: string | null;
+            /** Estimate N Gpus */
+            estimate_n_gpus?: number | null;
+            /** Gpus */
+            gpus?: number[];
+            /**
+             * Idempotency Key
+             * @description Generated by the client, once per form.
+             */
+            idempotency_key: string;
+            logging?: components["schemas"]["LoggingForm"];
+            /** Micro Batches */
+            micro_batches?: number | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * N Train
+             * @description Training images, for the estimate only.
+             */
+            n_train?: number | null;
+            /** Overrides */
+            overrides?: {
+                [key: string]: string;
+            };
+            /** Precision */
+            precision?: string | null;
+            /** Seed */
+            seed?: number | null;
+            /** Strategy */
+            strategy: string;
+        };
+        /** LaunchResult */
+        LaunchResult: {
+            /** Already Launched */
+            already_launched: boolean;
+            job: components["schemas"]["JobDetail"];
         };
         /**
          * LayerHeatmap
@@ -2226,6 +2683,47 @@ export interface components {
             sentence?: string | null;
             /** Slope */
             slope?: number | null;
+        };
+        /**
+         * LoggingForm
+         * @description Qué registrar: un preajuste y, solo con ``custom``, las opciones sueltas.
+         */
+        LoggingForm: {
+            /** Fn */
+            fn?: string[];
+            /** Inspect */
+            inspect?: string[];
+            /** Layers */
+            layers?: string[];
+            /**
+             * Monitor
+             * @default false
+             */
+            monitor: boolean;
+            /**
+             * Preset
+             * @default basic
+             * @enum {string}
+             */
+            preset: "basic" | "full" | "custom";
+            /**
+             * Trace
+             * @default simple
+             */
+            trace: string;
+        };
+        /** LoggingPreset */
+        LoggingPreset: {
+            /** Fn */
+            fn: string[];
+            /** Inspect */
+            inspect: string[];
+            /** Layers */
+            layers: string[];
+            /** Monitor */
+            monitor: boolean;
+            /** Trace */
+            trace: string;
         };
         /**
          * MetricSeries
@@ -3359,6 +3857,29 @@ export interface components {
             rows: components["schemas"]["SpeedupRow"][];
             scaling?: components["schemas"]["ScalingView"] | null;
         };
+        /** StopRequest */
+        StopRequest: Record<string, never>;
+        /** StrategyChoice */
+        StrategyChoice: {
+            /** Enabled */
+            enabled: boolean;
+            /** Fixed Batch Precision */
+            fixed_batch_precision: boolean;
+            /** Inspect Supported */
+            inspect_supported: boolean;
+            /** Max Gpus */
+            max_gpus: number | null;
+            /** Min Gpus */
+            min_gpus: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Reason */
+            reason: string;
+            /** Trace Choices */
+            trace_choices: string[];
+        };
         /** SubgroupResult */
         SubgroupResult: {
             /**
@@ -3723,6 +4244,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_jobs_api_jobs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRow"][];
+                };
+            };
+        };
+    };
+    get_job_api_jobs__job_id__get: {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_job_api_jobs__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_job_api_launch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_launch_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_options_api_launch_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchOptions"];
                 };
             };
         };
