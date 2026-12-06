@@ -4,12 +4,6 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-### Corregido
-
-- `paravit estimate`: el titular da el tiempo por época y el total con entrenamiento más
-  validación (desglosados), igual que la energía y la página Launch; antes el tiempo era solo de
-  entrenamiento (#362). La tabla de la fórmula maestra pasa a llamarse "Train time / epoch".
-
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
@@ -155,7 +149,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - `own_origin` (guardia de las rutas que escriben) toma el esquema de la propia conexión en vez
   de un `http://` fijo: mismo resultado en 127.0.0.1 y sin el aviso S5332 de SonarCloud.
 - La paleta Ctrl+K de la web v2 incluye la página Launch.
-- Barra superior de la web v2 más compacta: el idioma se muestra como EN/ES y el tema con iconos (nombre completo en `aria-label`), para que quepa en una línea a 1360 px; los runs antiguos sin modelo registrado dicen "Model not recorded" en vez del nombre del dataset.
+- Barra superior de la web v2 más compacta: el idioma se muestra como EN/ES y el tema con iconos
+  (nombre completo en `aria-label`), para que quepa en una línea a 1360 px; los runs antiguos sin
+  modelo registrado dicen "Model not recorded" en vez del nombre del dataset.
 - **Web v2: sistema visual "H"** (aprobado el 04/12/2026, [`docs/web_v2.md`](docs/web_v2.md)): Geist
   auto-alojada en lugar de IBM Plex, tokens claros y oscuros nuevos, superficies redondeadas,
   controles en píldora y barra superior en lugar de la lateral. La página Run se divide en
@@ -177,6 +173,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- `paravit estimate`: el titular da el tiempo por época y el total con entrenamiento más
+  validación (desglosados), igual que la energía y la página Launch; antes el tiempo era solo de
+  entrenamiento (#362). La tabla de la fórmula maestra pasa a llamarse "Train time / epoch".
 - Un spec de arquitectura mal formado en los eventos ya no da un 500 en
   `/api/runs/{id}/architecture`: se degrada a `svg=null` con una nota.
 - Dos runs con el mismo sello `DDMMYYYY_HHMMSS` en carpetas distintas ya no se pisan:
