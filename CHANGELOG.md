@@ -4,6 +4,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- `own_origin` (guardia de las rutas que escriben) toma el esquema de la propia conexión en vez
+  de un `http://` fijo: mismo resultado en 127.0.0.1 y sin el aviso S5332 de SonarCloud.
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
