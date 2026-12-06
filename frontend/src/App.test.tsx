@@ -40,49 +40,49 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Runs page", () => {
   const rows = [
-    runRow({ id: "a", title: "resnet50 (1 Dec)", dataset: "panda", best_val: 0.7 }),
+    runRow({ id: "a", title: "resnet50 (1 Dec)", model: "resnet50", dataset: "panda", best_val: 0.7 }),
     runRow({ id: "b", title: "vit_tiny (2 Dec)", dataset: "medmnist_breast", best_val: 0.9 }),
   ];
 
   it("lists the runs with a link to each and filters them", async () => {
     mockApi({ "/api/runs": rows });
     renderAt("/");
-    const link = await screen.findByRole("link", { name: "resnet50" });
+    const link = await screen.findByRole("link", { name: "ResNet-50" });
     expect(link).toHaveAttribute("href", "/runs/a");
-    expect(screen.getByRole("link", { name: "vit_tiny" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ViT-Ti/16" })).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Filter runs"), "resnet");
-    expect(screen.queryByRole("link", { name: "vit_tiny" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ViT-Ti/16" })).not.toBeInTheDocument();
     expect(screen.getByText(/1 of 2 runs/)).toBeInTheDocument();
   });
 
   it("shows the first problem as a note with its level icon, and nothing when there is none", async () => {
     mockApi({
       "/api/runs": [
-        runRow({ id: "a", title: "resnet50 (1 Dec)", note: "Validation loss diverged at epoch 4", note_level: "serious" }),
+        runRow({ id: "a", title: "resnet50 (1 Dec)", model: "resnet50", note: "Validation loss diverged at epoch 4", note_level: "serious" }),
         runRow({ id: "b", title: "vit_tiny (2 Dec)", note: "Update/weight ratio out of range", note_level: "info" }),
-        runRow({ id: "c", title: "vit_small (3 Dec)" }),
+        runRow({ id: "c", title: "vit_small (3 Dec)", model: "vit_small_patch16_224" }),
       ],
     });
     renderAt("/runs");
-    const row = (await screen.findByRole("link", { name: "resnet50" })).closest("tr")!;
+    const row = (await screen.findByRole("link", { name: "ResNet-50" })).closest("tr")!;
     expect(within(row).getByText("Validation loss diverged at epoch 4")).toHaveAttribute("class", expect.stringContaining("truncate"));
     expect(within(row).getByRole("img", { name: "Warning" })).toBeInTheDocument();
-    const info = screen.getByRole("link", { name: "vit_tiny" }).closest("tr")!;
+    const info = screen.getByRole("link", { name: "ViT-Ti/16" }).closest("tr")!;
     expect(within(info).getByRole("img", { name: "Note" })).toBeInTheDocument();
-    const none = screen.getByRole("link", { name: "vit_small" }).closest("tr")!;
+    const none = screen.getByRole("link", { name: "ViT-S/16" }).closest("tr")!;
     expect(within(none).queryByRole("img", { name: /Warning|Note/ })).not.toBeInTheDocument();
   });
 
   it("sorts by a column when its header is clicked", async () => {
     mockApi({ "/api/runs": rows });
     renderAt("/runs");
-    await screen.findByRole("link", { name: "resnet50" });
+    await screen.findByRole("link", { name: "ResNet-50" });
     await userEvent.click(screen.getByRole("button", { name: "Best val" }));
     const first = () => within(screen.getAllByRole("row")[1]!).getAllByRole("link")[0];
-    expect(first()).toHaveTextContent("vit_tiny"); // descending: 0.9 first
+    expect(first()).toHaveTextContent("ViT-Ti/16"); // descending: 0.9 first
     await userEvent.click(screen.getByRole("button", { name: /Best val/ }));
-    expect(first()).toHaveTextContent("resnet50");
+    expect(first()).toHaveTextContent("ResNet-50");
   });
 });
 

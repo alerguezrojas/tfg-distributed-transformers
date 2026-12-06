@@ -61,3 +61,12 @@ export function modelName(id: string): string {
 export function runHeading(model: string, dataset: string): string {
   return model ? t("run.heading", { model: modelName(model), dataset: datasetName(dataset) }) : datasetName(dataset);
 }
+
+
+/** The settings that tell apart runs with the same heading: the title minus its model and date
+ * ("vit_base, AMP, 512 px (29 Nov 22:35)" gives "AMP, 512 px"). */
+export function runTags(title: string): string {
+  const body = title.replace(/\s*\([^)]*\)\s*$/, "");
+  const comma = body.indexOf(", ");
+  return comma < 0 ? "" : body.slice(comma + 2);
+}

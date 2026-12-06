@@ -204,6 +204,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/best": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Best run of each dataset
+         * @description For each dataset, the finished run with the highest validation value of its main metric
+         *     (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.
+         */
+        get: operations["best_runs_api_runs_best_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -935,6 +956,45 @@ export interface components {
             sentence: string;
             /** Vram Gb */
             vram_gb?: number | null;
+        };
+        /**
+         * BestRun
+         * @description The best run of one dataset by its main validation metric (top of the Runs page).
+         */
+        BestRun: {
+            /**
+             * Best Val
+             * @description Best validation value of the metric; the same number as the table's 'Best val'.
+             */
+            best_val: number;
+            /** Dataset */
+            dataset: string;
+            /**
+             * Metric Name
+             * @description The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.
+             */
+            metric_name: string;
+            /** Model */
+            model: string;
+            /**
+             * N Runs
+             * @description Runs of the dataset scored with that metric (the ones that competed).
+             */
+            n_runs: number;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Started At
+             * @description Start time of that run, ISO 8601 (local time, no zone).
+             */
+            started_at: string;
+            /**
+             * Test
+             * @description Held-out test value of that run, if it has one.
+             */
+            test?: number | null;
+            /** Title */
+            title: string;
         };
         /** CalBin */
         CalBin: {
@@ -3914,6 +3974,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRow"][];
+                };
+            };
+        };
+    };
+    best_runs_api_runs_best_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestRun"][];
                 };
             };
         };

@@ -222,6 +222,29 @@ body {
   }
 }
 
+/* The command palette fades and rises in; with reduced motion it just appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .palette-fade {
+    animation: palette-fade 120ms ease-out;
+  }
+  .palette-pop {
+    animation: palette-pop 140ms ease-out;
+  }
+}
+
+@keyframes palette-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes palette-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
 code,
 pre {
   font-family: var(--font-mono);
