@@ -108,6 +108,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 
 - Clúster VERODE: el nodo de login no tiene AVX2 (usar siempre `srun`); `uv sync` instala torch cu13,
   incompatible con el driver → reinstalar cu118. Detalle en [`docs/infraestructura.md`](docs/infraestructura.md).
+- Los PR de seguridad de Dependabot se abren contra `main` (la rama por defecto), ignorando
+  `target-branch`: cambiar la base a `develop` antes de mergear (`gh api -X PATCH repos/{owner}/{repo}/pulls/N -f base=develop`).
 - NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`.
 - Los tests y la CI usan torch CPU; no asumir CUDA en tests.
 - PC del autor con 15 GB de RAM: la batería de tests llega a ~4,5 GB; nunca dos a la vez y, en
