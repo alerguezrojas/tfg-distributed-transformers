@@ -180,10 +180,10 @@ describe("Runs page selection", () => {
     renderAt("/runs");
     const compare = await screen.findByRole("button", { name: "Compare" });
     expect(compare).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: /Select swin_tiny_patch4_window7_224 to compare/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Select Swin-T to compare/ }));
     expect(screen.getByText("1 selected")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Select vit_tiny to compare/ })).toBeDisabled(); // another dataset
-    await userEvent.click(screen.getAllByRole("checkbox", { name: /Select vit_base.* to compare/ })[0]!);
+    expect(screen.getByRole("checkbox", { name: /Select ViT-Ti\/16 to compare/ })).toBeDisabled(); // another dataset
+    await userEvent.click(screen.getAllByRole("checkbox", { name: /Select ViT-B\/16 to compare/ })[0]!);
     expect(compare).toBeEnabled();
     await userEvent.click(compare);
     expect(screen.getByTestId("where").textContent).toMatch(/^\/compare\?(dataset=panda&)?runs=/);
