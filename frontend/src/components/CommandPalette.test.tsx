@@ -133,6 +133,7 @@ describe("Command palette: results", () => {
     const groups = within(dialog()).getAllByRole("group").map((g) => g.getAttribute("aria-labelledby")).map((id) => document.getElementById(id!)?.textContent);
     expect(groups).toEqual(["Pages", "Actions", "Runs"]);
     expect(within(dialog()).getByRole("option", { name: "Compare" })).toBeInTheDocument();
+    expect(within(dialog()).getByRole("option", { name: "Launch" })).toBeInTheDocument();
     expect(within(dialog()).getByRole("option", { name: "Switch to Español" })).toBeInTheDocument();
     expect(within(dialog()).getByRole("option", { name: "Theme: Dark" })).toBeInTheDocument();
   });
