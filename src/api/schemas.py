@@ -37,7 +37,8 @@ class BestRun(BaseModel):
     """The best run of one dataset by its main validation metric (top of the Runs page)."""
 
     dataset: str
-    metric_name: str = Field(description="The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.")
+    metric_name: str = Field(description="The dataset's main metric (QWK, AUC, F1...): the fixed one of its card, else the one most of its runs report.")
+    primary: bool = Field(default=False, description="The metric is the one fixed for the dataset (its card), not the most used one.")
     run_id: str
     title: str
     model: str
@@ -45,6 +46,8 @@ class BestRun(BaseModel):
     best_val: float = Field(description="Best validation value of the metric; the same number as the table's 'Best val'.")
     test: float | None = Field(default=None, description="Held-out test value of that run, if it has one.")
     n_runs: int = Field(description="Runs of the dataset scored with that metric (the ones that competed).")
+    missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it: the ranking then uses the most used one (primary is false).")
+    n_without_metric: int = Field(default=0, description="Finished runs of the dataset left out because they did not record that metric.")
 
 
 class Setting(BaseModel):

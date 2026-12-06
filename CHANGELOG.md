@@ -18,6 +18,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   épocas del caso elegido, cada mapa con la clase que explica. Lógica en `src/api/monitor_views.py`
   (reutiliza `src/analysis` y `src/web/inspector_data.py`, sin torch) y `lib/monitorCharts.ts`.
 
+### Cambiado
+
+- **Métrica principal fija por dataset en la web v2:** `DatasetCard.primary_metric` en
+  `src/data/cards.py` (QWK en PANDA, SICAPv2 y Arvaniti; F1 macro en BigEarthNet; AUC en MedMNIST),
+  sin tocar `DatasetSpec` ni la selección de la mejor época. "Mejor por dataset"
+  (`GET /api/runs/best`) y los mejores runs de la página Dataset comparan todos los runs terminados
+  que registraron esa métrica con su mejor valor de validación, aunque el run eligiera su mejor época
+  con otra; el test solo se muestra si es el de esa misma época. Los runs que no la registraron
+  quedan fuera y se cuentan (`n_without_metric`). Las respuestas dicen cuál es la métrica y que es la
+  principal (`primary`); las tarjetas y la página Dataset la nombran. Sin métrica en la ficha se
+  mantiene la regla de la más usada, que también se aplica si ningún run del dataset registró la
+  métrica de su ficha (`primary=false`, `missing_metric`, y la web lo indica).
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido

@@ -17,9 +17,12 @@ class DatasetBest(BaseModel):
     title: str
     model: str
     metric_name: str
+    primary: bool = Field(default=False, description="The metric is the fixed one of the dataset's card.")
     best_val: float
     test: float | None = None
     n_runs: int = Field(description="Runs scored with that metric (the ones that competed).")
+    missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it (the most used one is used instead).")
+    n_without_metric: int = Field(default=0, description="Finished runs left out because they did not record the metric.")
 
 
 class DatasetRow(BaseModel):
@@ -35,7 +38,7 @@ class DatasetRow(BaseModel):
     total: int | None = Field(default=None, description="Samples of all the splits.")
     size_source: str = Field(description="metadata (counted on this machine) | reference (the documented figures) | unknown")
     unit: str = Field(description="What a sample is, in the language of the request (patches, biopsies...).")
-    metric_name: str = Field(description="Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.")
+    metric_name: str = Field(description="Main metric: the fixed one of the dataset's card, else the one most of its runs report, else the usual one.")
     external: bool = Field(description="Validation only: models are tested on it, not trained.")
     present: bool = Field(description="The data is on this machine.")
     n_runs: int = Field(description="Runs of this dataset found in logs/.")
@@ -113,8 +116,11 @@ class DatasetRunRow(BaseModel):
 
 class DatasetRuns(BaseModel):
     metric_name: str | None = None
+    primary: bool = Field(default=False, description="The metric is the fixed one of the dataset's card.")
     n_runs: int = Field(description="Runs of this dataset (all of them).")
     n_scored: int = Field(description="The ones that competed for the ranking.")
+    missing_metric: str | None = Field(default=None, description="The card's main metric when no run recorded it (the most used one is used instead).")
+    n_without_metric: int = Field(default=0, description="Finished runs left out because they did not record the metric.")
     best: list[DatasetRunRow]
 
 

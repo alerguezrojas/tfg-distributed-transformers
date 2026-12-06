@@ -725,9 +725,21 @@
             "type": "string"
           },
           "metric_name": {
-            "description": "The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.",
+            "description": "The dataset's main metric (QWK, AUC, F1...): the fixed one of its card, else the one most of its runs report.",
             "title": "Metric Name",
             "type": "string"
+          },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it: the ranking then uses the most used one (primary is false).",
+            "title": "Missing Metric"
           },
           "model": {
             "title": "Model",
@@ -737,6 +749,18 @@
             "description": "Runs of the dataset scored with that metric (the ones that competed).",
             "title": "N Runs",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs of the dataset left out because they did not record that metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the one fixed for the dataset (its card), not the most used one.",
+            "title": "Primary",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -3121,6 +3145,18 @@
             "title": "Metric Name",
             "type": "string"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -3129,6 +3165,18 @@
             "description": "Runs scored with that metric (the ones that competed).",
             "title": "N Runs",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs left out because they did not record the metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the fixed one of the dataset's card.",
+            "title": "Primary",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -3451,7 +3499,7 @@
             "type": "integer"
           },
           "metric_name": {
-            "description": "Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.",
+            "description": "Main metric: the fixed one of the dataset's card, else the one most of its runs report, else the usual one.",
             "title": "Metric Name",
             "type": "string"
           },
@@ -3601,6 +3649,18 @@
             ],
             "title": "Metric Name"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
+          },
           "n_runs": {
             "description": "Runs of this dataset (all of them).",
             "title": "N Runs",
@@ -3610,6 +3670,18 @@
             "description": "The ones that competed for the ranking.",
             "title": "N Scored",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs left out because they did not record the metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the fixed one of the dataset's card.",
+            "title": "Primary",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11364,7 +11436,7 @@
     },
     "/api/runs/best": {
       "get": {
-        "description": "For each dataset, the finished run with the highest validation value of its main metric\n(the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.",
+        "description": "For each dataset, the finished run with the highest validation value of the dataset's main\nmetric (fixed in its card: QWK, F1 or AUC), whichever metric the run chose its best epoch with;\nruns that did not record it are left out and counted. Declared before ``/runs/{run_id}``.",
         "operationId": "best_runs_api_runs_best_get",
         "responses": {
           "200": {

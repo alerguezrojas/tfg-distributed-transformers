@@ -43,8 +43,10 @@ export function pandaView(over: Partial<DatasetView> = {}): DatasetView {
     },
     runs: {
       metric_name: "QWK",
+      primary: true,
       n_runs: 113,
       n_scored: 111,
+      n_without_metric: 2,
       best: [
         { run_id: "29112026_164316", title: "vit_base, AMP (29 Nov 16:43)", model: "vit_base_patch16_224", started_at: "2026-11-29T16:43:16", best_val: 0.862, test: 0.84, state: "completed", state_label: "Finished" },
         { run_id: "29112026_114300", title: "swin_tiny, AMP (29 Nov 11:43)", model: "swin_tiny_patch4_window7_224", started_at: "2026-11-29T11:43:00", best_val: 0.854, test: null, state: "early_stopped", state_label: "Early stopped" },
@@ -68,7 +70,7 @@ export function chestAbsent(): DatasetView {
     data: { present: false, images: false, key: "medmnist", profile: null, path: null, hint: "The data is not on this machine. Set `data_roots.medmnist` in a machine profile." },
     distribution: { source: "none", source_text: "No figures: the data is not on this machine and no run of this dataset left its class counts.", approximate: false, classes, splits: [] },
     examples: { available: false, hint: "The data is not on this machine. Set `data_roots.medmnist` in a machine profile.", items: [] },
-    runs: { metric_name: null, n_runs: 0, n_scored: 0, best: [] },
+    runs: { metric_name: null, primary: false, n_runs: 0, n_scored: 0, n_without_metric: 0, best: [] },
     facts: [{ key: "machine", label: "On this machine", value: "No" }],
     links: [],
   });
@@ -77,9 +79,9 @@ export function chestAbsent(): DatasetView {
 export function datasetRows(): DatasetRow[] {
   const sizes = { train: 7433, val: 1593, test: 1590 };
   return [
-    { name: "bigearthnet", headline: "480,038 Sentinel-2 patches labelled with 19 CORINE land-cover classes", task: "multilabel", ordinal: false, n_classes: 19, in_channels: 3, sizes: { train: 237871, val: 122342, test: 119825 }, total: 480038, size_source: "metadata", unit: "patches", metric_name: "F1", external: false, present: true, n_runs: 53, best: { run_id: "27052026_210223", title: "vit_base (27 May)", model: "vit_base_patch16_224", metric_name: "F1", best_val: 0.6816, test: null, n_runs: 53 } },
+    { name: "bigearthnet", headline: "480,038 Sentinel-2 patches labelled with 19 CORINE land-cover classes", task: "multilabel", ordinal: false, n_classes: 19, in_channels: 3, sizes: { train: 237871, val: 122342, test: 119825 }, total: 480038, size_source: "metadata", unit: "patches", metric_name: "F1", external: false, present: true, n_runs: 53, best: { run_id: "27052026_210223", title: "vit_base (27 May)", model: "vit_base_patch16_224", metric_name: "F1", best_val: 0.6816, test: null, primary: true, n_runs: 53, n_without_metric: 0 } },
     { name: "medmnist_chest", headline: "112,120 chest X-rays with 14 findings, several per image", task: "multilabel", ordinal: false, n_classes: 14, in_channels: 1, sizes: { train: 78468, val: 11219, test: 22433 }, total: 112120, size_source: "reference", unit: "images", metric_name: "AUC", external: false, present: false, n_runs: 0, best: null },
-    { name: "panda", headline: "10,616 prostate biopsies graded in 6 ISUP grades", task: "multiclass", ordinal: true, n_classes: 6, in_channels: 3, sizes, total: 10616, size_source: "metadata", unit: "biopsies", metric_name: "QWK", external: false, present: true, n_runs: 113, best: { run_id: "29112026_164316", title: "vit_base (29 Nov)", model: "vit_base_patch16_224", metric_name: "QWK", best_val: 0.862, test: 0.84, n_runs: 111 } },
+    { name: "panda", headline: "10,616 prostate biopsies graded in 6 ISUP grades", task: "multiclass", ordinal: true, n_classes: 6, in_channels: 3, sizes, total: 10616, size_source: "metadata", unit: "biopsies", metric_name: "QWK", external: false, present: true, n_runs: 113, best: { run_id: "29112026_164316", title: "vit_base (29 Nov)", model: "vit_base_patch16_224", metric_name: "QWK", best_val: 0.862, test: 0.84, primary: true, n_runs: 111, n_without_metric: 0 } },
     { name: "sicapv2", headline: "155 prostate slides graded in 6 ISUP grades, for external validation", task: "multiclass", ordinal: true, n_classes: 6, in_channels: 3, sizes: { train: null, val: null, test: 155 }, total: 155, size_source: "metadata", unit: "slides", metric_name: "QWK", external: true, present: true, n_runs: 0, best: null },
   ];
 }
