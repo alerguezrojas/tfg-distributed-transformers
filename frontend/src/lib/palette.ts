@@ -1,10 +1,10 @@
 // Logic of the command palette (Ctrl+K) that needs no React: the fuzzy match and the ordering of
 // the results. The items themselves are built by components/CommandPalette.tsx.
 
-export type PaletteGroup = "run" | "pages" | "actions" | "runs";
+export type PaletteGroup = "run" | "pages" | "datasets" | "actions" | "runs";
 
 /** Order in which the groups are listed. */
-export const GROUP_ORDER: readonly PaletteGroup[] = ["run", "pages", "actions", "runs"];
+export const GROUP_ORDER: readonly PaletteGroup[] = ["run", "pages", "datasets", "actions", "runs"];
 
 export interface PaletteItem {
   id: string;
@@ -81,7 +81,8 @@ export function search(
       .map((item, order) => ({ item, order, score: fuzzyScore(query, `${item.label} ${item.hint ?? ""} ${item.keywords ?? ""}`) }))
       .filter((s): s is { item: PaletteItem; order: number; score: number } => s.score !== null)
       .sort((a, b) => b.score - a.score || a.order - b.order);
-    const cap = empty && group === "runs" ? (caps.emptyRuns ?? 5) : perGroup;
+    // Without a query the runs are capped and the datasets stay out (the page of Datasets is in Pages).
+    const cap = empty ? (group === "runs" ? (caps.emptyRuns ?? 5) : group === "datasets" ? 0 : perGroup) : perGroup;
     out.push(...scored.slice(0, cap).map((s) => s.item));
   }
   return out;

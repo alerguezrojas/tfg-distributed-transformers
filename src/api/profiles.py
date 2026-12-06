@@ -131,3 +131,18 @@ class ProfileStore:
                 return None
             self._put(key, cached)
         return None if cached is None else (int(cached[0]), int(cached[1]))
+
+    def catalog(self) -> dict[str, dict] | None:
+        """What the registry says of every dataset (``classes``, ``task``, ``in_channels``,
+        ``ordinal``), or None if it cannot be read. It is kept in the cache file under the date of
+        the dataset modules, so a new or edited dataset is read again."""
+        newest = max((f.stat().st_mtime_ns for f in (ROOT / "src" / "data").glob("*.py")), default=0)
+        key = f"catalog|{newest}"
+        cached = self._get(key)
+        if cached is _MISSING:
+            with self._one_at_a_time:
+                cached = self._run(["catalog"])
+            if cached is _MISSING:
+                return None
+            self._put(key, cached)
+        return cached if isinstance(cached, dict) else None

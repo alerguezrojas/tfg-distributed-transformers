@@ -1,7 +1,8 @@
 """Profile one model or dataset in a process of its own, so the API never imports torch.
 
 ``python -m src.api.profile_worker model NAME IN_CHANS NUM_CLASSES IMG_SIZE`` prints the model
-card (``ModelSpec``) as JSON, ``... dataset NAME`` prints ``[in_channels, num_classes]``, and
+card (``ModelSpec``) as JSON, ``... dataset NAME`` prints ``[in_channels, num_classes]``,
+``... catalog`` prints what the registry says of every dataset (classes, task, channels), and
 ``null`` for what cannot be built. ``profiles.ProfileStore`` runs it and caches the answer.
 """
 from __future__ import annotations
@@ -23,12 +24,24 @@ def _dataset(name: str):
     return None if found is None else list(found)
 
 
+def _catalog():
+    from src.data.registry import available_datasets, get_dataset_spec
+    out = {}
+    for name in available_datasets():
+        spec = get_dataset_spec(name)
+        out[name] = {"classes": list(spec.classes), "task": spec.task,
+                     "in_channels": spec.in_channels, "ordinal": spec.ordinal}
+    return out
+
+
 def main(argv: list[str]) -> int:
     kind, args = argv[0], argv[1:]
     if kind == "model" and len(args) == 4:
         out = _model(args[0], int(args[1]), int(args[2]), int(args[3]))
     elif kind == "dataset" and len(args) == 1:
         out = _dataset(args[0])
+    elif kind == "catalog" and not args:
+        out = _catalog()
     else:
         return 2
     print(json.dumps(out))

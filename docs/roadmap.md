@@ -10,6 +10,11 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **En curso el 05/12/2026.**
+- **Web v2, fase 6b: página Dataset** (rama `feat/web-dataset`; entradas en `CHANGELOG.md`). Índice y
+  página por dataset con distribución de clases (procedencia dicha), ejemplos y mejores runs, solo
+  lectura. Cifras comprobadas contra los ficheros reales de la máquina (parquet de BigEarthNet,
+  `splits.csv` de PANDA/SICAPv2/Arvaniti, `.npz` de MedMNIST). Pendiente de diseño aparte: la
+  importación de runs (escribe en `logs/`).
 - **Web v2: bloque superior de Runs y paleta Ctrl+K** (rama `feat/web-runs-paleta`; entradas en
   `CHANGELOG.md`). "En curso" y "Mejor por dataset" (`GET /api/runs/best`, mismas cifras que la
   tabla), nombres legibles en la tabla y paleta de órdenes con teclado completo. Comprobado contra

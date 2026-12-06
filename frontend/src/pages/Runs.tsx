@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { RunsHighlights } from "../components/RunsHighlights";
 import { useT } from "../i18n";
@@ -55,7 +55,9 @@ export function RunsPage() {
     // Ask again every few seconds while some run trains (the "Running now" block and the table follow it).
     refetchInterval: (q) => (q.state.data && runningRuns(q.state.data).length ? LIVE_MS : false),
   });
-  const [filter, setFilter] = useState<RunFilter>(NO_FILTER);
+  // ``?dataset=`` opens the table already filtered (the Dataset page links here).
+  const [search] = useSearchParams();
+  const [filter, setFilter] = useState<RunFilter>({ ...NO_FILTER, dataset: search.get("dataset") ?? "" });
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
   const navigate = useNavigate();

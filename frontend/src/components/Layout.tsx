@@ -20,12 +20,13 @@ function classicUrl(): string {
   return `http://${host}:8501`;
 }
 
-/** Only pages that exist: Dataset joins when it is built. */
+/** The pages of the dashboard, the same five as Streamlit. */
 const NAV = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
   { to: "/launch", label: "nav.launch" },
   { to: "/predictor", label: "nav.predictor" },
+  { to: "/datasets", label: "nav.dataset" },
 ] as const;
 
 /** Three stacked layers: the mark of the project. */

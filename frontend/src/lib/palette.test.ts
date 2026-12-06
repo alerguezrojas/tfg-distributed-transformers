@@ -80,3 +80,19 @@ describe("isPaletteKey", () => {
     expect(isPaletteKey(key({ ctrlKey: true, key: "j" }))).toBe(false);
   });
 });
+
+describe("datasets in the palette", () => {
+  const items = [
+    item("p1", "pages", "Dataset"),
+    item("d1", "datasets", "PANDA", { keywords: "panda dataset multiclass" }),
+    item("d2", "datasets", "ChestMNIST", { keywords: "medmnist_chest dataset" }),
+    item("r1", "runs", "ViT-B/16 on PANDA"),
+  ];
+  it("stay out of the list without a query, the Dataset page does not", () => {
+    expect(search(items, "").map((i) => i.id)).toEqual(["p1", "r1"]);
+  });
+  it("come between the pages and the runs when asked for, by name or by id", () => {
+    expect(search(items, "panda").map((i) => i.id)).toEqual(["d1", "r1"]);
+    expect(search(items, "medmnist_chest").map((i) => i.id)).toEqual(["d2"]);
+  });
+});

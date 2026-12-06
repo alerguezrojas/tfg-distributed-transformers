@@ -21,8 +21,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import (cases, compare, errors, inside, launch_routes, predictor, predictor_routes,
-                     schemas, training)
+from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
+                     predictor, predictor_routes, schemas, training)
 from src.api.best import best_by_dataset
 from src.api import write_security
 from src.api.service import RunStore
@@ -309,8 +309,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         for name, value in self._headers.items():
             response.headers[name] = value
-        # A run in progress changes under the page: never let a browser or proxy keep an answer.
-        if request.url.path.startswith("/api/"):
+        # A run in progress changes under the page: never let a browser or proxy keep an answer
+        # (a route whose answer changes rarely, like the example pictures of a dataset, says so itself).
+        if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -373,10 +374,12 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
     app.add_middleware(LanguageMiddleware)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
+    app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
+    app.include_router(dataset_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

@@ -3035,6 +3035,273 @@
         "title": "Cutoff",
         "type": "object"
       },
+      "DatasetBest": {
+        "description": "The best finished run of a dataset: the figure of ``/api/runs/best``.",
+        "properties": {
+          "best_val": {
+            "title": "Best Val",
+            "type": "number"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Runs scored with that metric (the ones that competed).",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "title",
+          "model",
+          "metric_name",
+          "best_val",
+          "n_runs"
+        ],
+        "title": "DatasetBest",
+        "type": "object"
+      },
+      "DatasetData": {
+        "description": "Whether the dataset is on this machine, and what to do when it is not.",
+        "properties": {
+          "hint": {
+            "description": "What is needed (empty when present): the phrase for the missing data.",
+            "title": "Hint",
+            "type": "string"
+          },
+          "images": {
+            "description": "Example images can be made here.",
+            "title": "Images",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The `data_roots` key of the machine profiles that places it.",
+            "title": "Key",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "present": {
+            "description": "The labels can be counted here.",
+            "title": "Present",
+            "type": "boolean"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Machine profile that found it.",
+            "title": "Profile"
+          }
+        },
+        "required": [
+          "present",
+          "images",
+          "key",
+          "hint"
+        ],
+        "title": "DatasetData",
+        "type": "object"
+      },
+      "DatasetDistribution": {
+        "properties": {
+          "approximate": {
+            "default": false,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run whose monitor gave them (source run).",
+            "title": "Run Id"
+          },
+          "source": {
+            "description": "metadata (counted on this machine) | run (a run's monitor) | reference (figures included) | none",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_text": {
+            "description": "Where the figures come from, in a sentence.",
+            "title": "Source Text",
+            "type": "string"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/SplitDistribution"
+            },
+            "title": "Splits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source",
+          "source_text",
+          "classes",
+          "splits"
+        ],
+        "title": "DatasetDistribution",
+        "type": "object"
+      },
+      "DatasetExample": {
+        "properties": {
+          "index": {
+            "description": "Position in `distribution.classes`: the key of the image route.",
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "labels": {
+            "description": "All labels of a multi-label example.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "index",
+          "label"
+        ],
+        "title": "DatasetExample",
+        "type": "object"
+      },
+      "DatasetExamples": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "hint": {
+            "description": "Why there are no pictures, or how they were chosen.",
+            "title": "Hint",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetExample"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "hint",
+          "items"
+        ],
+        "title": "DatasetExamples",
+        "type": "object"
+      },
+      "DatasetFact": {
+        "description": "One line of the fact sheet: a label and its value, both already in the request's language.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "title": "DatasetFact",
+        "type": "object"
+      },
+      "DatasetLink": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "DatasetLink",
+        "type": "object"
+      },
       "DatasetPreset": {
         "properties": {
           "id": {
@@ -3079,6 +3346,335 @@
           "num_classes"
         ],
         "title": "DatasetPreset",
+        "type": "object"
+      },
+      "DatasetRow": {
+        "description": "One panel of the index: what a dataset is and how its runs went.",
+        "properties": {
+          "best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetBest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external": {
+            "description": "Validation only: models are tested on it, not trained.",
+            "title": "External",
+            "type": "boolean"
+          },
+          "headline": {
+            "description": "One sentence with the essentials, in the language of the request.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "in_channels": {
+            "title": "In Channels",
+            "type": "integer"
+          },
+          "metric_name": {
+            "description": "Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.",
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "n_classes": {
+            "title": "N Classes",
+            "type": "integer"
+          },
+          "n_runs": {
+            "description": "Runs of this dataset found in logs/.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "name": {
+            "description": "Registry name (`data.name`), safe in a URL.",
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "present": {
+            "description": "The data is on this machine.",
+            "title": "Present",
+            "type": "boolean"
+          },
+          "size_source": {
+            "description": "metadata (counted on this machine) | reference (the documented figures) | unknown",
+            "title": "Size Source",
+            "type": "string"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/DatasetSizes"
+          },
+          "task": {
+            "description": "multilabel | multiclass | binary",
+            "title": "Task",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Samples of all the splits.",
+            "title": "Total"
+          },
+          "unit": {
+            "description": "What a sample is, in the language of the request (patches, biopsies...).",
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "headline",
+          "task",
+          "ordinal",
+          "n_classes",
+          "in_channels",
+          "sizes",
+          "size_source",
+          "unit",
+          "metric_name",
+          "external",
+          "present",
+          "n_runs"
+        ],
+        "title": "DatasetRow",
+        "type": "object"
+      },
+      "DatasetRunRow": {
+        "properties": {
+          "best_val": {
+            "title": "Best Val",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "title",
+          "model",
+          "started_at",
+          "best_val",
+          "state",
+          "state_label"
+        ],
+        "title": "DatasetRunRow",
+        "type": "object"
+      },
+      "DatasetRuns": {
+        "properties": {
+          "best": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetRunRow"
+            },
+            "title": "Best",
+            "type": "array"
+          },
+          "metric_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Name"
+          },
+          "n_runs": {
+            "description": "Runs of this dataset (all of them).",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "n_scored": {
+            "description": "The ones that competed for the ranking.",
+            "title": "N Scored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n_runs",
+          "n_scored",
+          "best"
+        ],
+        "title": "DatasetRuns",
+        "type": "object"
+      },
+      "DatasetSizes": {
+        "properties": {
+          "test": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train"
+          },
+          "val": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Val"
+          }
+        },
+        "title": "DatasetSizes",
+        "type": "object"
+      },
+      "DatasetView": {
+        "description": "The page of one dataset.",
+        "properties": {
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DatasetData"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/DatasetDistribution"
+          },
+          "examples": {
+            "$ref": "#/components/schemas/DatasetExamples"
+          },
+          "external": {
+            "title": "External",
+            "type": "boolean"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "in_channels": {
+            "title": "In Channels",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "runs": {
+            "$ref": "#/components/schemas/DatasetRuns"
+          },
+          "size_source": {
+            "title": "Size Source",
+            "type": "string"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/DatasetSizes"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "headline",
+          "task",
+          "ordinal",
+          "classes",
+          "in_channels",
+          "unit",
+          "sizes",
+          "size_source",
+          "external",
+          "facts",
+          "links",
+          "data",
+          "distribution",
+          "examples",
+          "runs"
+        ],
+        "title": "DatasetView",
         "type": "object"
       },
       "EpochCurvePoint": {
@@ -7962,6 +8558,89 @@
         "title": "SpeedupView",
         "type": "object"
       },
+      "SplitDistribution": {
+        "properties": {
+          "counts": {
+            "description": "Samples per class (positives, when a sample can have several).",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "labels_per_sample": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Multi-label only: mean labels per sample.",
+            "title": "Labels Per Sample"
+          },
+          "largest": {
+            "title": "Largest",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Samples of the split (None if not known).",
+            "title": "N"
+          },
+          "providers": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Samples per hospital, where there are several.",
+            "title": "Providers",
+            "type": "object"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Largest class over smallest (None if a class is empty).",
+            "title": "Ratio"
+          },
+          "reading": {
+            "description": "How to read the imbalance, in the language of the request.",
+            "title": "Reading",
+            "type": "string"
+          },
+          "smallest": {
+            "title": "Smallest",
+            "type": "string"
+          },
+          "split": {
+            "description": "train | val | test (validation of a run's monitor: val)",
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "split",
+          "counts",
+          "largest",
+          "smallest",
+          "reading"
+        ],
+        "title": "SplitDistribution",
+        "type": "object"
+      },
       "StopRequest": {
         "additionalProperties": false,
         "properties": {},
@@ -9071,6 +9750,123 @@
         "summary": "Speedup of the compared runs against a baseline",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "description": "One entry per dataset of the registry, also those with no runs or no data on this machine:\ntask, classes, sizes, main metric, number of runs and the best result if there is one.",
+        "operationId": "list_datasets_api_datasets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetRow"
+                  },
+                  "title": "Response List Datasets Api Datasets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every registered dataset",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{name}": {
+      "get": {
+        "description": "The fact sheet, the class distribution (with where it comes from), the examples on offer\nand the best runs of the dataset. ``name`` is looked up in the registry, never used as a path.",
+        "operationId": "get_dataset_api_datasets__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One dataset",
+        "tags": [
+          "datasets"
+        ]
+      }
+    },
+    "/api/datasets/{name}/classes/{k}/image": {
+      "get": {
+        "description": "A small JPEG of the example of class ``k`` (its position in ``distribution.classes``), when\nthe dataset is on this machine.",
+        "operationId": "get_example_image_api_datasets__name__classes__k__image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "k",
+            "required": true,
+            "schema": {
+              "title": "K",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Example picture of one class",
+        "tags": [
+          "datasets"
         ]
       }
     },

@@ -454,7 +454,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | hecho (fase 6a) |
 | Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | hecho (fase 6a) |
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
-| Dataset | Historia del dataset, distribución de clases, ejemplos, modelos de datos | Dataset | pendiente |
+| Dataset | Historia del dataset, distribución de clases, ejemplos | Dataset | hecho (fase 6b) |
 | Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
@@ -471,7 +471,7 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 4. **Compare**, con selección desde la tabla de Runs: hecho en la fase 4 (PR #352).
 5. **Launch**, hecho en la fase 5 (sección «Rutas que escriben»; la API deja de ser solo de lectura: `POST` solo desde 127.0.0.1 y con cabecera
    propia contra CSRF; los procesos los lanza `src/jobs/`, igual que la CLI).
-6. **Predictor** (hecho en la fase 6a) y **Dataset**.
+6. **Predictor** (hecho en la fase 6a) y **Dataset** (hecho en la fase 6b, solo lectura).
 7. **Paleta de órdenes** y bloque superior de Runs: hechos (ver más abajo).
 8. **Retirar Streamlit** cuando el autor dé el visto bueno.
 
@@ -494,8 +494,38 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   propia (`lib/palette.ts`, sin dependencias): todas las palabras deben aparecer, sin mayúsculas ni
   acentos; subcadena mejor que letras sueltas en orden, y estas solo para palabras de tres o más
   letras y poco separadas. Combobox con `aria-activedescendant`, foco atrapado entre el campo y el botón de
-  cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Launch y Dataset entrarán
-  cuando existan sus rutas.
+  cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Dataset ya está (la página y,
+  al escribir, cada dataset en su grupo; sin texto solo sale la página); Launch entrará cuando se pida.
+
+### Página Dataset (fase 6b)
+
+Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (lógica),
+`dataset_routes.py` (solo `GET`) y `dataset_schemas.py`.
+
+- **Índice:** un panel por dataset del registro (clases, tarea, tamaños, métrica del mejor
+  resultado, nº de runs y mejor resultado, igual que `/api/runs/best`).
+- **Página:** titular de una línea, tarjetas de tamaños, distribución de clases, ejemplos, mejores
+  runs (los 8 primeros por la métrica más usada del dataset; mismas cifras que la tabla, con
+  enlaces a Compare y a `/runs?dataset=`) y ficha (tarea, métrica, pérdida, hospitales, entrada,
+  licencia, fuente, perfil de máquina y carpeta).
+- **De dónde sale cada cifra:** las clases, la tarea y los canales, del registro (un proceso hijo,
+  `profile_worker catalog`, con caché en disco ligada a la fecha de `src/data/*.py`: la API sigue sin
+  torch); licencia, fuente y tamaños de referencia, de `src/data/cards.py`; los tamaños y las cuentas
+  por clase, **de los ficheros de esta máquina** cuando están (`metadata.parquet`, `splits.csv`, `.npz`;
+  rutas de `data_roots` de los perfiles) y, si no, del monitor de un run (`inspect_*`, solo la
+  validación) o, para BigEarthNet, de las cifras aproximadas de Streamlit. La página lo dice en un
+  recuadro antes de la gráfica (`distribution.source`: `metadata`, `run`, `reference`, `none`).
+  Las clases ordenadas (ISUP) se dibujan en su orden; las demás, por tamaño.
+- **Ejemplos:** un JPEG pequeño por clase (192 a 384 px) en
+  `GET /api/datasets/{name}/classes/{k}/image`: el nombre solo se busca en el registro, `k` es un
+  entero que se compara con el número de entradas, y el fichero sale de los CSV o parquet del
+  dataset, nunca de la petición. Caché en memoria y `Cache-Control: private, max-age=300` (única
+  ruta de `/api` que no es `no-store`). Sin los datos, la frase de qué falta y en qué clave de
+  `data_roots` se fija.
+- **Paridad con Streamlit:** la galería de BigEarthNet (un parche distinto por clase, etiquetas
+  extra y cuenta con porcentaje), las cifras de partición, la mezcla de clases de validación de un
+  run y las miniaturas del monitor (como fuente de la distribución) están. No están, a propósito, los
+  «modelos de datos» ni la importación de runs (escribe en `logs/`: se diseñará aparte).
 
 ### Predictor: calibración y validación
 

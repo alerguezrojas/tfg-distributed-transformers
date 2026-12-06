@@ -9,6 +9,7 @@ const DATASETS: Record<string, string> = {
   bigearthnet: "BigEarthNet",
   sicapv2: "SICAPv2",
   arvaniti: "Arvaniti",
+  arvaniti_tma: "Arvaniti",
   medmnist_derma: "DermaMNIST",
   medmnist_breast: "BreastMNIST",
   medmnist_chest: "ChestMNIST",
