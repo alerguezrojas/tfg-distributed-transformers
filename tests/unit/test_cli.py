@@ -319,3 +319,29 @@ def test_arch_command_prints_the_stage_table_and_saves_the_figure(tmp_path):
     assert "conv5_x" in res.output
     assert "BasicBlock" in res.output
     assert ET.parse(out).getroot().tag.endswith("svg")
+
+
+def _secs(text):
+    value, unit = text.split()
+    return float(value) * {"s": 1, "min": 60, "h": 3600}[unit]
+
+
+def test_estimate_headline_time_covers_train_and_val_like_the_energy():
+    """Issue #362: the headline time and the energy describe the same epoch (train + val)."""
+    import re
+    from typer.testing import CliRunner
+    from src.cli import app
+    r = CliRunner().invoke(app, ["estimate", "--model", "vit_base_patch16_224",
+                                 "--gpu", "RTX 3060 Ti", "--strategy", "single", "--n-gpus", "1",
+                                 "--batch", "32", "--precision", "amp", "--epochs", "30",
+                                 "--dataset-size", "237871"], terminal_width=240)
+    assert r.exit_code == 0, r.output
+    out = " ".join(r.output.replace("│", " ").split())
+    unit = r"([\d.]+ (?:s|min|h))"
+    m = re.search(unit + r"/epoch \(" + unit + r" train \+ " + unit + r" val\)", out)
+    assert m, out
+    epoch, train, val = (_secs(g) for g in m.groups())
+    assert val > 0 and abs(epoch - (train + val)) <= 0.1 * 60      # rounding of "x.y min"
+    total = re.search(r"total " + unit + r" for 30 ep", out)
+    assert total, out
+    assert abs(_secs(total.group(1)) - 30 * epoch) <= 0.02 * 30 * epoch

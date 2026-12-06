@@ -18,8 +18,8 @@
   Motion sí; Rive, Spline y PixiJS no).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
-  Grad-CAM; PR de `feat/web-inside-paridad`).
-- Incidencia #362: `paravit estimate` da el tiempo sin validación y la energía con ella.
+  Grad-CAM; PR #370). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni
+  binarias (mismo alcance que `/cases`).
 
 **Cerrado el 05-06/12/2026 (versión 1.8.0, publicada en `main` el 06/12/2026; cierra #336).**
 - **Web v2 casi en paridad con Streamlit:** pestañas Training y Log con refresco en directo
@@ -42,6 +42,9 @@
   El servidor responde en el idioma de la cabecera `X-Paravit-Lang` (`src/i18n.py`, fuera de
   `src/web` para que el predictor no dependa de la web); Streamlit y la CLI siguen igual en inglés
   (comprobado: salidas idénticas en 54 000 configuraciones del predictor y 40 000 veredictos).
+- **`paravit estimate`** (PR #369, cierra #362): el titular da el tiempo con validación, como la
+  energía. **SonarCloud** vuelve a la A en seguridad (PR #368) y Launch entra en la paleta Ctrl+K
+  (PR #367).
 - **Pendiente de decidir (autor):** métrica principal por dataset en la `DatasetSpec` (hoy "Mejor
   por dataset" usa la más frecuente: DermaMNIST sale con F1 aunque su mejor AUC sea 0,941).
 
