@@ -21,6 +21,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from src.api import cases, compare, errors, inside, predictor, predictor_routes, schemas, training
+from src.api.best import best_by_dataset
 from src.api.service import RunStore
 from src import i18n
 from src.i18n import tr
@@ -74,6 +75,13 @@ def _run_or_404(store: RunStore, run_id: str):
 def list_runs(store: RunStore = Depends(get_store)) -> list[schemas.RunRow]:
     """Every run found under ``logs/``, newest first, with a one-sentence verdict."""
     return store.rows()
+
+
+@router.get("/runs/best", response_model=list[schemas.BestRun], summary="Best run of each dataset")
+def best_runs(store: RunStore = Depends(get_store)) -> list[schemas.BestRun]:
+    """For each dataset, the finished run with the highest validation value of its main metric
+    (the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``."""
+    return best_by_dataset(store.rows())
 
 
 @router.get("/runs/{run_id}", response_model=schemas.RunDetail, summary="Run summary")
