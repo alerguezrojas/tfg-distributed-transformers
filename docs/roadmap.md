@@ -10,16 +10,27 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Siguiente.**
-- **Dentro del modelo, rediseño:** dos maquetas con datos reales del ViT-B del 29/11 en el lienzo de
-  diseño privado (I1 "Recorrido", con la figura fija que cambia al hacer scroll, e I2 "Banco de
-  trabajo", con medida, época y bloque enlazados). **Pendiente de que el autor elija**; la
-  recomendación es I1 como entrada de la pestaña e I2 como modo de análisis. Base técnica en
-  [`research/visualizacion_modelo.md`](research/visualizacion_modelo.md) (CSP actual: ECharts, D3 y
-  Motion sí; Rive, Spline y PixiJS no).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
   Grad-CAM; PR #370). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni
   binarias (mismo alcance que `/cases`).
+
+**Cerrado el 06/12/2026, después de la 1.8.0 (en `develop`, entradas en `CHANGELOG.md`, *Unreleased*).**
+- **Dentro del modelo, rediseño** (decidido por delegación del autor: las dos maquetas). La pestaña
+  abre en un **recorrido** (I1): la red real del run, leída de su tabla de arquitectura, queda fija
+  en un panel oscuro y seis pasos con scroll la van iluminando con lo que midió el monitor (de la
+  imagen a los tokens con la rejilla real de patches, escala de activaciones con el bloque que más
+  se alejó y su pico, tamaño del paso frente al LLRD, entropía de atención por cabeza, Grad-CAM de la
+  primera época frente a la elegida en un caso y avisos por época). Los pasos sin datos en el run no
+  aparecen. El **banco de trabajo** (I2) enlaza métrica, época y bloque (en la URL): columna de la red
+  con una línea pequeña por bloque, ficha del bloque con todas sus medidas frente a la época 1 y sus
+  cabezas, rejilla bloque x época que se puede pulsar y avisos de esa época; debajo, todas las vistas
+  del estudio. Los enlaces antiguos con `?tab=` abren el banco en esa vista. Comprobado en Chrome
+  con el ViT-B de PANDA del 29/11 en inglés y español, claro y oscuro, y a 400 px.
+- **Métrica principal por dataset** (PR #372): `primary_metric` en la ficha (`src/data/cards.py`):
+  QWK en PANDA, SICAPv2 y Arvaniti; F1 macro en BigEarthNet; AUC en MedMNIST. "Mejor por dataset"
+  compara el mejor valor de esa métrica aunque el run eligiera su época con otra; si ningún run la
+  registró, vuelve a la más usada y lo dice.
 
 **Cerrado el 05-06/12/2026 (versión 1.8.0, publicada en `main` el 06/12/2026; cierra #336).**
 - **Web v2 casi en paridad con Streamlit:** pestañas Training y Log con refresco en directo
@@ -45,12 +56,6 @@
 - **`paravit estimate`** (PR #369, cierra #362): el titular da el tiempo con validación, como la
   energía. **SonarCloud** vuelve a la A en seguridad (PR #368) y Launch entra en la paleta Ctrl+K
   (PR #367).
-- **Métrica principal por dataset** (decidida por el autor, rama `feat/web-metrica-principal`):
-  `primary_metric` en la ficha ligera (`src/data/cards.py`; QWK en PANDA y los externos de próstata,
-  F1 macro en BigEarthNet, AUC en MedMNIST). "Mejor por dataset" y los mejores runs de la página
-  Dataset comparan todos los runs terminados que la registraron con su mejor valor de validación
-  de esa métrica, aunque eligieran su mejor época con otra; no cambia `select_metric` ni el
-  entrenamiento.
 
 **Cerrado el 04/12/2026 (también en la 1.8.0).**
 - **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
