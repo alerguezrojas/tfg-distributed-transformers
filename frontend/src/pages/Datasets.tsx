@@ -63,7 +63,7 @@ function Card({ row }: { row: DatasetRow }) {
             <p className="tnum m-0 font-medium">{t("ds.card.best", { value: fmtMetric(row.best.best_val), metric: row.best.metric_name })}</p>
             <p className="m-0 text-ink-2">
               <Link to={`/runs/${row.best.run_id}`} title={row.best.model || row.best.title}>
-                {t("ds.card.bestOf", { model: row.best.model ? modelName(row.best.model) : datasetName(row.name), n: row.best.n_runs })}
+                {t("ds.card.bestOf", { model: row.best.model ? modelName(row.best.model) : t("names.unknownModel"), n: row.best.n_runs })}
               </Link>
             </p>
           </>

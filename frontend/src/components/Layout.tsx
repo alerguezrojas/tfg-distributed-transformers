@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Monitor, Moon, Search, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
@@ -38,6 +38,11 @@ function Mark() {
       <path d="M2 14.5 L11 19 L20 14.5" fill="none" stroke="var(--accent)" strokeOpacity="0.45" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
+}
+
+function ModeIcon({ mode }: { mode: ThemeMode }) {
+  const Icon = mode === "light" ? Sun : mode === "dark" ? Moon : Monitor;
+  return <Icon aria-hidden size={15} strokeWidth={1.6} className="block" />;
 }
 
 /** Top bar on every page: brand and version, the pages, the classic dashboard and the theme. */
@@ -100,13 +105,13 @@ export function Layout() {
             </a>
             <Segmented<Lang>
               label={t("lang.label")}
-              options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`) }))}
+              options={LANGS.map((l) => ({ value: l, label: t(`lang.${l}`), short: l.toUpperCase() }))}
               value={lang}
               onChange={setLang}
             />
             <Segmented<ThemeMode>
               label={t("theme.label")}
-              options={MODES.map((m) => ({ value: m.value, label: t(m.label) }))}
+              options={MODES.map((m) => ({ value: m.value, label: t(m.label), icon: <ModeIcon mode={m.value} /> }))}
               value={mode}
               onChange={setMode}
             />

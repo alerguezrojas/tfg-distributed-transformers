@@ -17,6 +17,7 @@ export const es: Record<MessageKey, string> = {
   "lang.label": "Idioma",
   "lang.en": "English",
   "lang.es": "Español",
+  "names.unknownModel": "Modelo no registrado",
   "common.loading": "Cargando...",
   "level.critical": "Crítico",
   "level.warning": "Aviso",

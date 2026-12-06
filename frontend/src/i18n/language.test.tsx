@@ -91,7 +91,9 @@ describe("language selector", () => {
   it("offers English and Español next to the theme, and starts in English", async () => {
     renderAt("/runs");
     const group = await screen.findByRole("group", { name: en["lang.label"] });
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["English", "Español"]);
+    // Short visible labels, full accessible names.
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["EN", "ES"]);
+    expect(within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["English", "Español"]);
     expect(within(group).getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("group", { name: en["theme.label"] })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");

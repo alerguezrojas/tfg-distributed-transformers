@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { DatasetView } from "../../lib/api";
 import { compareDatasetHref, runsOfDatasetHref } from "../../lib/datasets";
-import { datasetName, modelName, runHeading } from "../../lib/names";
+import { datasetName, modelName } from "../../lib/names";
 import { splitTitle } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Block } from "../predictor/common";
@@ -41,7 +41,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
                   <td className={cn(TD, "pl-6 tabular-nums text-ink-2")}>{i + 1}</td>
                   <td className={cn(TD, "min-w-0")}>
                     <Link to={`/runs/${run.run_id}`} className="font-medium text-ink hover:text-accent hover:underline" title={run.model || run.title}>
-                      {run.model ? modelName(run.model) : runHeading(run.model, view.name)}
+                      {run.model ? modelName(run.model) : t("names.unknownModel")}
                     </Link>
                     <span className="ml-2 text-ink-2">{splitTitle(run.title).details}</span>
                     <span className="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap text-ink-2">

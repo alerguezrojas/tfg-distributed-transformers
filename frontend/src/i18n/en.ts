@@ -16,6 +16,7 @@ export const en = {
   "lang.label": "Language",
   "lang.en": "English",
   "lang.es": "Español",
+  "names.unknownModel": "Model not recorded",
   "common.loading": "Loading...",
   "level.critical": "Critical",
   "level.warning": "Warning",
