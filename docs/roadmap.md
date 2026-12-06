@@ -14,6 +14,11 @@
   seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
   Grad-CAM; PR #370). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni
   binarias (mismo alcance que `/cases`).
+- Publicar la **1.9.0** con lo que hay en *Unreleased* (Inside rediseñado, métrica principal por
+  dataset, paridad de *Inside*), siguiendo el flujo de versión de `AGENTS.md`.
+- Para ver la web al retomar: `uv sync`, `cd frontend && pnpm install --frozen-lockfile && pnpm build` y `uv run paravit.py web`
+  (puerto 8600; imprime el enlace con el token para lanzar). En el PC del autor corría como unidad
+  transitoria de systemd, que no sobrevive al reinicio.
 
 **Cerrado el 06/12/2026, después de la 1.8.0 (en `develop`, entradas en `CHANGELOG.md`, *Unreleased*).**
 - **Dentro del modelo, rediseño** (decidido por delegación del autor: las dos maquetas). La pestaña

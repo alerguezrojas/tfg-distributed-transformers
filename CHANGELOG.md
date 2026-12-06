@@ -31,6 +31,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- **Dependencias del frontend:** `minimatch` 11.0.10 (PR #371, actualización de seguridad de
+  Dependabot, que entró en `main` y se trae a `develop`). `AGENTS.md` anota que estos PR se abren
+  contra `main` y hay que cambiarles la base.
 - **Métrica principal fija por dataset en la web v2:** `DatasetCard.primary_metric` en
   `src/data/cards.py` (QWK en PANDA, SICAPv2 y Arvaniti; F1 macro en BigEarthNet; AUC en MedMNIST),
   sin tocar `DatasetSpec` ni la selección de la mejor época. "Mejor por dataset"
