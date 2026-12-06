@@ -53,3 +53,15 @@ def test_the_endpoint_gives_the_figure_of_the_table(tmp_path):
 def test_a_tie_between_metrics_goes_to_the_one_of_the_newest_run():
     rows = [_row("a", "d", 0.9, metric="AUC", started="2026-10-01T10:00:00"), _row("b", "d", 0.5, metric="F1", started="2026-11-01T10:00:00")]
     assert (best_by_dataset(rows)[0].metric_name, best_by_dataset(rows)[0].run_id) == ("F1", "b")
+
+
+def test_top_runs_rank_with_the_rule_of_best_by_dataset():
+    from src.api.best import top_runs
+    rows = [_row("a", "panda", 0.80), _row("b", "panda", 0.83), _row("c", "panda", 0.81),
+            _row("odd", "panda", 0.99, metric="F1"), _row("run", "panda", 0.97, state="running"),
+            _row("m", "medmnist_breast", 0.9, metric="AUC")]
+    metric, n, top = top_runs(rows, "panda", 2)
+    assert (metric, n, [r.id for r in top]) == ("QWK", 3, ["b", "c"])
+    assert top[0].id == best_by_dataset(rows)[1].run_id            # the first one is the one of /api/runs/best
+    assert top_runs(rows, "sicapv2", 5) is None
+    assert top_runs([_row("c", "panda", None)], "panda", 5) is None

@@ -16,8 +16,9 @@
   recomendación es I1 como entrada de la pestaña e I2 como modo de análisis. Base técnica en
   [`research/visualizacion_modelo.md`](research/visualizacion_modelo.md) (CSP actual: ECharts, D3 y
   Motion sí; Rive, Spline y PixiJS no).
-- **Página Dataset** (fase 6b) y lo que queda de paridad en *Inside* (Grad-CAM por muestra,
-  embeddings, dinámica).
+- Lo que queda de paridad en *Inside* (Grad-CAM por muestra, embeddings, dinámica) y la
+  importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
+  seguridad).
 - **Versión `develop → main`** con todo lo de abajo (cierra #336).
 - Incidencia #362: `paravit estimate` da el tiempo sin validación y la energía con ella.
 
@@ -33,6 +34,10 @@
   agente revisor; tabla de amenazas en [`web_v2.md`](web_v2.md). Decisiones tomadas: "GPU ocupada"
   es aviso con confirmación y "otro job en esas GPU" es error; las claves de idempotencia viven en
   memoria.
+- **Página Dataset** (PR #364): índice y página por dataset con distribución de clases (con su
+  procedencia), ejemplos y mejores runs, solo lectura. Cifras comprobadas contra los ficheros reales
+  (parquet de BigEarthNet, `splits.csv` de PANDA/SICAPv2/Arvaniti, `.npz` de MedMNIST). Barra
+  superior compacta (EN/ES e iconos de tema) para que quepa en una línea a 1360 px.
 - **Idiomas** (PRs #356, #358, #359): selector English/Español; criterio y glosario en
   [`web_idiomas.md`](web_idiomas.md) (términos científicos en inglés donde la comunidad los usa así).
   El servidor responde en el idioma de la cabecera `X-Paravit-Lang` (`src/i18n.py`, fuera de

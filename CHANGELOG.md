@@ -6,6 +6,21 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Página Dataset de la web v2** (fase 6b, solo lectura; [`docs/web_v2.md`](docs/web_v2.md)): índice
+  `/datasets` con un panel por dataset registrado (también los que no tienen runs o datos en la
+  máquina) y página `/datasets/:name` con titular, ficha (tarea, métrica, pérdida, hospitales,
+  entrada, licencia, fuente, si está en esta máquina), distribución de clases por partición con su
+  procedencia siempre dicha (contada en los ficheros locales, del monitor de un run o cifras de
+  referencia aproximadas) y lectura del desequilibrio, un ejemplo por clase (JPEG pequeño servido
+  por `GET /api/datasets/{name}/classes/{k}/image`, con validación estricta del nombre y del
+  índice) y los mejores runs con enlaces a Compare y a Runs filtrado (`/runs?dataset=`). Entra en
+  la barra superior y en la paleta Ctrl+K (páginas y cada dataset). API: `GET /api/datasets`,
+  `GET /api/datasets/{name}`; el registro lo lee un proceso hijo (`profile_worker catalog`) para
+  que la API siga sin importar torch. La importación de runs queda fuera (escribe en `logs/`).
+- `src/data/cards.py` (licencia, fuente y tamaños de referencia de cada dataset, sin torch),
+  `src/web/dataset_local.py` (recuentos y ejemplos desde los ficheros de la máquina),
+  `class_gallery_index` (parte pura de la galería de Streamlit, que la sigue usando igual),
+  `data_paths.dataset_location` y la entrada `data_roots.medmnist` también para `medmnist_*`.
 - **Página Launch de la web v2** ([`docs/web_v2.md`](docs/web_v2.md), «Rutas que escriben»): formulario
   por pasos (qué entrenar, dónde con tarjetas de GPU, cómo, qué registrar), columna «Antes de
   lanzar» con estimación del predictor, checks del preflight y comando copiable, vista del job en

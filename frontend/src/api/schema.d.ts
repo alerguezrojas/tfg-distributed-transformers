@@ -48,6 +48,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every registered dataset
+         * @description One entry per dataset of the registry, also those with no runs or no data on this machine:
+         *     task, classes, sizes, main metric, number of runs and the best result if there is one.
+         */
+        get: operations["list_datasets_api_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dataset
+         * @description The fact sheet, the class distribution (with where it comes from), the examples on offer
+         *     and the best runs of the dataset. ``name`` is looked up in the registry, never used as a path.
+         */
+        get: operations["get_dataset_api_datasets__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{name}/classes/{k}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Example picture of one class
+         * @description A small JPEG of the example of class ``k`` (its position in ``distribution.classes``), when
+         *     the dataset is on this machine.
+         */
+        get: operations["get_example_image_api_datasets__name__classes__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -1960,6 +2023,137 @@ export interface components {
             /** Specificity */
             specificity: number | null;
         };
+        /**
+         * DatasetBest
+         * @description The best finished run of a dataset: the figure of ``/api/runs/best``.
+         */
+        DatasetBest: {
+            /** Best Val */
+            best_val: number;
+            /** Metric Name */
+            metric_name: string;
+            /** Model */
+            model: string;
+            /**
+             * N Runs
+             * @description Runs scored with that metric (the ones that competed).
+             */
+            n_runs: number;
+            /** Run Id */
+            run_id: string;
+            /** Test */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * DatasetData
+         * @description Whether the dataset is on this machine, and what to do when it is not.
+         */
+        DatasetData: {
+            /**
+             * Hint
+             * @description What is needed (empty when present): the phrase for the missing data.
+             */
+            hint: string;
+            /**
+             * Images
+             * @description Example images can be made here.
+             */
+            images: boolean;
+            /**
+             * Key
+             * @description The `data_roots` key of the machine profiles that places it.
+             */
+            key: string;
+            /** Path */
+            path?: string | null;
+            /**
+             * Present
+             * @description The labels can be counted here.
+             */
+            present: boolean;
+            /**
+             * Profile
+             * @description Machine profile that found it.
+             */
+            profile?: string | null;
+        };
+        /** DatasetDistribution */
+        DatasetDistribution: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Classes */
+            classes: string[];
+            /**
+             * Run Id
+             * @description The run whose monitor gave them (source run).
+             */
+            run_id?: string | null;
+            /**
+             * Source
+             * @description metadata (counted on this machine) | run (a run's monitor) | reference (figures included) | none
+             */
+            source: string;
+            /**
+             * Source Text
+             * @description Where the figures come from, in a sentence.
+             */
+            source_text: string;
+            /** Splits */
+            splits: components["schemas"]["SplitDistribution"][];
+        };
+        /** DatasetExample */
+        DatasetExample: {
+            /**
+             * Index
+             * @description Position in `distribution.classes`: the key of the image route.
+             */
+            index: number;
+            /** Label */
+            label: string;
+            /**
+             * Labels
+             * @description All labels of a multi-label example.
+             */
+            labels?: string[];
+            /** Note */
+            note?: string | null;
+        };
+        /** DatasetExamples */
+        DatasetExamples: {
+            /** Available */
+            available: boolean;
+            /**
+             * Hint
+             * @description Why there are no pictures, or how they were chosen.
+             */
+            hint: string;
+            /** Items */
+            items: components["schemas"]["DatasetExample"][];
+        };
+        /**
+         * DatasetFact
+         * @description One line of the fact sheet: a label and its value, both already in the request's language.
+         */
+        DatasetFact: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** DatasetLink */
+        DatasetLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
         /** DatasetPreset */
         DatasetPreset: {
             /** Id */
@@ -1980,6 +2174,148 @@ export interface components {
              * @description Validation images; None = about 0.51 x train.
              */
             val?: number | null;
+        };
+        /**
+         * DatasetRow
+         * @description One panel of the index: what a dataset is and how its runs went.
+         */
+        DatasetRow: {
+            best?: components["schemas"]["DatasetBest"] | null;
+            /**
+             * External
+             * @description Validation only: models are tested on it, not trained.
+             */
+            external: boolean;
+            /**
+             * Headline
+             * @description One sentence with the essentials, in the language of the request.
+             */
+            headline: string;
+            /** In Channels */
+            in_channels: number;
+            /**
+             * Metric Name
+             * @description Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.
+             */
+            metric_name: string;
+            /** N Classes */
+            n_classes: number;
+            /**
+             * N Runs
+             * @description Runs of this dataset found in logs/.
+             */
+            n_runs: number;
+            /**
+             * Name
+             * @description Registry name (`data.name`), safe in a URL.
+             */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            /**
+             * Present
+             * @description The data is on this machine.
+             */
+            present: boolean;
+            /**
+             * Size Source
+             * @description metadata (counted on this machine) | reference (the documented figures) | unknown
+             */
+            size_source: string;
+            sizes: components["schemas"]["DatasetSizes"];
+            /**
+             * Task
+             * @description multilabel | multiclass | binary
+             */
+            task: string;
+            /**
+             * Total
+             * @description Samples of all the splits.
+             */
+            total?: number | null;
+            /**
+             * Unit
+             * @description What a sample is, in the language of the request (patches, biopsies...).
+             */
+            unit: string;
+        };
+        /** DatasetRunRow */
+        DatasetRunRow: {
+            /** Best Val */
+            best_val: number;
+            /** Model */
+            model: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+            /** Test */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /** DatasetRuns */
+        DatasetRuns: {
+            /** Best */
+            best: components["schemas"]["DatasetRunRow"][];
+            /** Metric Name */
+            metric_name?: string | null;
+            /**
+             * N Runs
+             * @description Runs of this dataset (all of them).
+             */
+            n_runs: number;
+            /**
+             * N Scored
+             * @description The ones that competed for the ranking.
+             */
+            n_scored: number;
+        };
+        /** DatasetSizes */
+        DatasetSizes: {
+            /** Test */
+            test?: number | null;
+            /** Train */
+            train?: number | null;
+            /** Val */
+            val?: number | null;
+        };
+        /**
+         * DatasetView
+         * @description The page of one dataset.
+         */
+        DatasetView: {
+            /** Classes */
+            classes: string[];
+            data: components["schemas"]["DatasetData"];
+            distribution: components["schemas"]["DatasetDistribution"];
+            examples: components["schemas"]["DatasetExamples"];
+            /** External */
+            external: boolean;
+            /** Facts */
+            facts: components["schemas"]["DatasetFact"][];
+            /** Headline */
+            headline: string;
+            /** In Channels */
+            in_channels: number;
+            /** Links */
+            links: components["schemas"]["DatasetLink"][];
+            /** Name */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            runs: components["schemas"]["DatasetRuns"];
+            /** Size Source */
+            size_source: string;
+            sizes: components["schemas"]["DatasetSizes"];
+            /** Task */
+            task: string;
+            /** Unit */
+            unit: string;
         };
         /** EpochCurvePoint */
         EpochCurvePoint: {
@@ -3857,6 +4193,50 @@ export interface components {
             rows: components["schemas"]["SpeedupRow"][];
             scaling?: components["schemas"]["ScalingView"] | null;
         };
+        /** SplitDistribution */
+        SplitDistribution: {
+            /**
+             * Counts
+             * @description Samples per class (positives, when a sample can have several).
+             */
+            counts: number[];
+            /**
+             * Labels Per Sample
+             * @description Multi-label only: mean labels per sample.
+             */
+            labels_per_sample?: number | null;
+            /** Largest */
+            largest: string;
+            /**
+             * N
+             * @description Samples of the split (None if not known).
+             */
+            n?: number | null;
+            /**
+             * Providers
+             * @description Samples per hospital, where there are several.
+             */
+            providers?: {
+                [key: string]: number;
+            };
+            /**
+             * Ratio
+             * @description Largest class over smallest (None if a class is empty).
+             */
+            ratio?: number | null;
+            /**
+             * Reading
+             * @description How to read the imbalance, in the language of the request.
+             */
+            reading: string;
+            /** Smallest */
+            smallest: string;
+            /**
+             * Split
+             * @description train | val | test (validation of a run's monitor: val)
+             */
+            split: string;
+        };
         /** StopRequest */
         StopRequest: Record<string, never>;
         /** StrategyChoice */
@@ -4235,6 +4615,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeedupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_datasets_api_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetRow"][];
+                };
+            };
+        };
+    };
+    get_dataset_api_datasets__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_example_image_api_datasets__name__classes__k__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+                k: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description Validation Error */

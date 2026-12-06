@@ -225,7 +225,8 @@ export function Check({ label, className, ...p }: Omit<InputHTMLAttributes<HTMLI
 interface SegmentedProps<T extends string> {
   label: string;
   /** ``muted`` dims an option that leads to an empty view (it can still be chosen). */
-  options: readonly { value: T; label: string; muted?: boolean }[];
+  /** ``short`` or ``icon`` replace the visible text; ``label`` stays the accessible name. */
+  options: readonly { value: T; label: string; muted?: boolean; short?: string; icon?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
@@ -245,10 +246,12 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
+          aria-label={o.short || o.icon ? o.label : undefined}
+          title={o.short || o.icon ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          className={cn(SEGMENT, o.value === value ? SEGMENT_ON : SEGMENT_OFF, o.muted && "opacity-60")}
+          className={cn(SEGMENT, (o.short || o.icon) && "px-2.5", o.value === value ? SEGMENT_ON : SEGMENT_OFF, o.muted && "opacity-60")}
         >
-          {o.label}
+          {o.icon ?? o.short ?? o.label}
         </button>
       ))}
     </div>

@@ -11,6 +11,8 @@ const RunOverview = lazy(() => import("./pages/RunOverview").then((m) => ({ defa
 const ComparePage = lazy(() => import("./pages/Compare").then((m) => ({ default: m.ComparePage })));
 const RunErrors = lazy(() => import("./pages/RunErrors").then((m) => ({ default: m.RunErrors })));
 const PredictorPage = lazy(() => import("./pages/Predictor").then((m) => ({ default: m.PredictorPage })));
+const DatasetsPage = lazy(() => import("./pages/Datasets").then((m) => ({ default: m.DatasetsPage })));
+const DatasetPage = lazy(() => import("./pages/Dataset").then((m) => ({ default: m.DatasetPage })));
 const LaunchPage = lazy(() => import("./pages/Launch").then((m) => ({ default: m.LaunchPage })));
 const LaunchJobPage = lazy(() => import("./pages/LaunchJob").then((m) => ({ default: m.LaunchJobPage })));
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
@@ -105,6 +107,22 @@ export function AppRoutes() {
           element={
             <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <PredictorPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="datasets"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <DatasetsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="datasets/:name"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <DatasetPage />
             </Suspense>
           }
         />

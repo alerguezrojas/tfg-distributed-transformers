@@ -6,7 +6,8 @@ import { LANGS, useLang, useT, type Lang } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { api } from "../lib/api";
 import { compareHref } from "../lib/compare";
-import { runHeading, runTags } from "../lib/names";
+import { datasetHref } from "../lib/datasets";
+import { datasetName, runHeading, runTags } from "../lib/names";
 import { GROUP_ORDER, moveIndex, search, type PaletteGroup, type PaletteItem } from "../lib/palette";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn, fmtDate } from "../lib/utils";
@@ -15,6 +16,7 @@ const PAGES: { to: string; label: MessageKey }[] = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
   { to: "/predictor", label: "nav.predictor" },
+  { to: "/datasets", label: "nav.dataset" },
 ];
 
 const RUN_TABS: { to: string; label: MessageKey }[] = [
@@ -34,6 +36,7 @@ const MODES: { value: ThemeMode; label: MessageKey }[] = [
 const GROUP_LABEL: Record<PaletteGroup, MessageKey> = {
   run: "palette.group.run",
   pages: "palette.group.pages",
+  datasets: "palette.group.datasets",
   actions: "palette.group.actions",
   runs: "palette.group.runs",
 };
@@ -48,6 +51,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const here = useMatch("/runs/:id/*");
   const currentId = here?.params.id ?? null;
   const { data: runs } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const { data: datasets } = useQuery({ queryKey: ["datasets"], queryFn: api.datasets, retry: false });
 
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -63,6 +67,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       for (const tab of RUN_TABS) out.push({ id: `tab:${tab.to}`, group: "run", label: t(tab.label), perform: go(`/runs/${encodeURIComponent(currentId)}${tab.to ? `/${tab.to}` : ""}`) });
     }
     for (const p of PAGES) out.push({ id: `page:${p.to}`, group: "pages", label: t(p.label), perform: go(p.to) });
+    for (const d of datasets ?? []) {
+      out.push({
+        id: `dataset:${d.name}`,
+        group: "datasets",
+        label: datasetName(d.name),
+        hint: t("palette.dataset.hint"),
+        keywords: `${d.name} dataset ${d.task} ${d.headline}`,
+        perform: go(datasetHref(d.name)),
+      });
+    }
     if (currentId) out.push({ id: "act:compare", group: "actions", label: t("palette.action.compare"), keywords: "compare", perform: go(compareHref([currentId])) });
     for (const l of LANGS as readonly Lang[]) {
       if (l !== lang) out.push({ id: `act:lang:${l}`, group: "actions", label: t("palette.action.lang", { lang: t(`lang.${l}`) }), keywords: "language idioma", perform: () => setLang(l) });
@@ -81,7 +95,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       });
     }
     return out;
-  }, [t, navigate, currentId, lang, setLang, mode, setMode, runs]);
+  }, [t, navigate, currentId, lang, setLang, mode, setMode, runs, datasets]);
 
   const results = useMemo(() => search(items, query), [items, query]);
   const current = Math.min(active, Math.max(results.length - 1, 0));
