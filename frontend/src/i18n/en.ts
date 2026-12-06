@@ -496,7 +496,7 @@ export const en = {
   "emb.col.outcome": "Outcome",
   "dyn.what": "the dynamics",
   "dyn.none": "This run has no dynamics data.",
-  "dyn.lead": "{n} inspected epochs, from {first} to {last}. Confidence is the mean probability of the true label across epochs and variability its standard deviation. Hard is low and stable, easy is high and stable, ambiguous is the most variable third.",
+  "dyn.lead": "Uses every inspected epoch up to the last one ({n} epochs, from {first} to {last}). Confidence is the mean probability of the true label across epochs and variability its standard deviation. Hard is low and stable, easy is high and stable, ambiguous is the most variable third.",
   "dyn.byRegion": "Region",
   "dyn.byCorrect": "Epochs right",
   "dyn.always": "always right",

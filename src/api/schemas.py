@@ -331,7 +331,6 @@ class CaseSet(BaseModel):
 class CamEpoch(BaseModel):
     epoch: int
     cam_class: int | None = Field(default=None, description="Class the map explains (index in `classes`), if stored.")
-    pred: int = Field(description="Class the model predicts for the case at this epoch.")
 
 
 class CamEvolution(BaseModel):

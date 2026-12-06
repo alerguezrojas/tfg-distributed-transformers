@@ -9,20 +9,21 @@ parte de una ruta). Sin torch ni Streamlit.
 from __future__ import annotations
 
 import importlib.util
+import zipfile
 
 import numpy as np
 
+from src.analysis._common import predict
 from src.analysis.dynamics import cartography, flips, prob_of_true, sample_correct
 from src.analysis.projection import project_2d
 from src.api import cases, schemas
 from src.api.service import _num
-from src.i18n import tr
+from src.i18n import get_lang, tr
 from src.web.dataset_view import inspect_dir_of
 from src.web.inspector_data import predicted_label, prediction_table, primary_label, thin_epochs
 from src.web.run_registry import RunInfo
 from src.web.size_limit import too_large_note
 
-METHODS = ("pca", "umap")
 REGIONS = ("easy", "ambiguous", "hard")      # the order of the counts and the legend
 DEFAULT_STRIP = 8                            # epochs of the Grad-CAM evolution strip
 
@@ -57,10 +58,24 @@ def _open(run: RunInfo):
 
 # ── Embeddings ─────────────────────────────────────────────────────────────────────────────
 
+def _words(text: str) -> str:
+    """The words ``prediction_table`` writes in English (binary labels, no class), translated here
+    so that the table keeps the text Streamlit shows."""
+    return {"positive": tr("positive", "positivo"), "negative": tr("negative", "negativo"),
+            "none": tr("none", "ninguna")}.get(text, text)
+
+
+def _groups(probs, targets, task: str, classes: list[str], thr: float):
+    """Colour keys by true class and by predicted class. In binary the prediction is the threshold
+    (an argmax over one column would always say class 0)."""
+    true_g = primary_label(targets, classes)
+    if task == "binary":
+        return true_g, primary_label(predict(np.asarray(probs, dtype=np.float64), task, thr), classes)
+    return true_g, predicted_label(probs, classes)
+
+
 def embedding_view(run: RunInfo, best_epoch: int | None, epoch: int | None,
                    method: str) -> schemas.EmbeddingView:
-    if method not in METHODS:
-        raise cases.BadEpoch(tr("method must be 'pca' or 'umap'", "`method` debe ser 'pca' o 'umap'"))
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None:
         return schemas.EmbeddingView(available=False, reason=reason)
@@ -77,25 +92,27 @@ def embedding_view(run: RunInfo, best_epoch: int | None, epoch: int | None,
     used = method if umap_ok else "pca"
     key = ("emb", str(directory), chosen, used, _version(files[chosen], directory / "monitor_set.npz"))
 
-    def make() -> schemas.EmbeddingView:
+    def make() -> list[tuple]:
+        # Only the expensive part is cached (language- and request-neutral); the rest is built below.
         data = cases._epoch(directory, files, chosen)
         xy = project_2d(data.embeddings, used)
-        classes = list(monitor.classes)
         thr = data.threshold if data.threshold is not None else 0.5
-        table = prediction_table(data.probs, monitor.targets, data.loss, monitor.task, classes, thr)
-        true_g, pred_g = primary_label(monitor.targets, classes), predicted_label(data.probs, classes)
-        points = [schemas.EmbeddingPoint(
-            pos=int(r.pos), x=_num(xy[i, 0]) or 0.0, y=_num(xy[i, 1]) or 0.0, true=r.true,
-            pred=r.pred, true_group=str(true_g[i]), pred_group=str(pred_g[i]),
-            correct=bool(r.correct)) for i, r in enumerate(table.itertuples())]
-        return schemas.EmbeddingView(
-            available=True, epoch=chosen, epochs=epochs, classes=classes, task=monitor.task,
-            method=used, umap_available=umap_ok, points=points,
-            note=None if used == method else tr(
-                "UMAP is not installed (`pip install umap-learn`); showing PCA.",
-                "UMAP no está instalado (`pip install umap-learn`); se muestra PCA."))
+        table = prediction_table(data.probs, monitor.targets, data.loss, monitor.task,
+                                 list(monitor.classes), thr)
+        true_g, pred_g = _groups(data.probs, monitor.targets, monitor.task, list(monitor.classes), thr)
+        return [(int(r.pos), _num(xy[i, 0]) or 0.0, _num(xy[i, 1]) or 0.0, r.true, r.pred,
+                 str(true_g[i]), str(pred_g[i]), bool(r.correct))
+                for i, r in enumerate(table.itertuples())]
 
-    return _MEMO.get(key, make)
+    points = [schemas.EmbeddingPoint(pos=p, x=x, y=y, true=_words(t), pred=_words(q),
+                                     true_group=tg, pred_group=pg, correct=ok)
+              for p, x, y, t, q, tg, pg, ok in _MEMO.get(key, make)]
+    return schemas.EmbeddingView(
+        available=True, epoch=chosen, epochs=epochs, classes=list(monitor.classes), task=monitor.task,
+        method=used, umap_available=umap_ok, points=points,
+        note=None if used == method else tr(
+            "UMAP is not installed (`pip install umap-learn`); showing PCA.",
+            "UMAP no está instalado (`pip install umap-learn`); se muestra PCA."))
 
 
 # ── Data cartography ───────────────────────────────────────────────────────────────────────
@@ -112,7 +129,7 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
                       "and train a few epochs.",
                       "La cartografía necesita al menos dos épocas inspeccionadas. Conviene un "
                       "`monitor.every` bajo y entrenar unas cuantas épocas."))
-    key = ("dyn", str(directory), tuple(epochs),
+    key = ("dyn", get_lang(), str(directory), tuple(epochs),
            _version(*(files[e] for e in epochs), directory / "monitor_set.npz"))
 
     def make() -> schemas.DynamicsView:
@@ -127,7 +144,7 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
         carto = cartography(pt, ok)
         table = prediction_table(last.probs, targets, last.loss, task, classes, thr)
         samples = [schemas.DynamicsSample(
-            pos=int(r.pos), true=r.true, pred=r.pred, correct=bool(r.correct),
+            pos=int(r.pos), true=_words(r.true), pred=_words(r.pred), correct=bool(r.correct),
             confidence=_num(carto["confidence"][i]) or 0.0,
             variability=_num(carto["variability"][i]) or 0.0,
             correctness=_num(carto["correctness"][i]) or 0.0, region=str(carto["region"][i]))
@@ -172,11 +189,10 @@ def cam_evolution(run: RunInfo, k: int, max_epochs: int) -> schemas.CamEvolution
                 if k >= z["cam"].shape[0]:
                     continue
                 ci = int(z["cam_class"][k]) if "cam_class" in z.files else None
-                pred = int(np.asarray(z["probs"][pos], dtype=np.float32).argmax())
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
             continue
         rows.append(schemas.CamEpoch(
-            epoch=e, cam_class=ci if ci is not None and 0 <= ci < len(classes) else None, pred=pred))
+            epoch=e, cam_class=ci if ci is not None and 0 <= ci < len(classes) else None))
     return schemas.CamEvolution(
         index=k, pos=pos, label=int(monitor.targets[pos].argmax()), classes=classes,
         total=len(with_cam), epochs=rows)

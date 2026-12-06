@@ -1377,11 +1377,6 @@ export interface components {
             cam_class?: number | null;
             /** Epoch */
             epoch: number;
-            /**
-             * Pred
-             * @description Class the model predicts for the case at this epoch.
-             */
-            pred: number;
         };
         /**
          * CamEvolution

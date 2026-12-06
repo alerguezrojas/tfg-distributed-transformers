@@ -48,16 +48,18 @@ def _make_run(root: Path, *, task="multiclass", epochs=EPOCHS, emb=EMB_EPOCHS, c
     d = folder / f"inspect_{STAMP}"
     d.mkdir()
     rng = np.random.default_rng(3)
+    nc = 1 if task == "binary" else NC
+    names = ["malignant"] if task == "binary" else ["a", "b", "c"]
     if task == "multiclass":
         targets = np.eye(NC, dtype=np.uint8)[rng.integers(0, NC, M)]
     else:
-        targets = (rng.random((M, NC)) < 0.4).astype(np.uint8)
+        targets = (rng.random((M, nc)) < 0.4).astype(np.uint8)
     extra = {"panel": np.array([0, 5, 9, 14])} if panel else {}
     np.savez_compressed(d / "monitor_set.npz", indices=np.arange(M) * 2, targets=targets,
                         thumbs=rng.integers(0, 255, (M, 64, 64, 3), dtype=np.uint8),
-                        classes=np.array(["a", "b", "c"]), task=np.array(task), **extra)
+                        classes=np.array(names), task=np.array(task), **extra)
     for ep in sorted(set(epochs) | set(cam)):
-        arrays = {"probs": rng.random((M, NC)).astype(np.float16),
+        arrays = {"probs": rng.random((M, nc)).astype(np.float16),
                   "loss": np.zeros(M, np.float32), "threshold": np.float32(0.5)}
         if ep in emb:
             arrays["embeddings"] = rng.normal(size=(M, D)).astype(np.float16)
@@ -81,13 +83,10 @@ def make_client(tmp_path):
 
 # ── Embeddings ─────────────────────────────────────────────────────────────────────────────
 
-def test_embeddings_default_epoch_and_points(make_client):
-    c = make_client()
-    j = c.get(f"/api/runs/{STAMP}/embeddings").json()
-    assert j["available"] and j["epochs"] == [1, 3]
-    assert j["epoch"] == 3 and j["method"] == "pca" and len(j["points"]) == M
-    data, mon = load_epoch(c.inspect_dir, 3), load_monitor_set(c.inspect_dir)
+def _check_points(c, j, epoch):
+    data, mon = load_epoch(c.inspect_dir, epoch), load_monitor_set(c.inspect_dir)
     xy = project_2d(data.embeddings, "pca")
+    assert j["epoch"] == epoch and j["method"] == "pca" and len(j["points"]) == M
     p = j["points"][4]
     assert (p["x"], p["y"]) == (pytest.approx(xy[4, 0]), pytest.approx(xy[4, 1]))
     assert p["true"] == mon.classes[int(mon.targets[4].argmax())] == p["true_group"]
@@ -95,6 +94,79 @@ def test_embeddings_default_epoch_and_points(make_client):
     assert [q["pos"] for q in j["points"]] == list(range(M))
     assert sum(q["correct"] for q in j["points"]) == int(
         sample_correct(data.probs, mon.targets, "multiclass").sum())
+
+
+def test_embeddings_default_is_the_best_epoch_when_it_has_embeddings(make_client):
+    c = make_client(emb=(1, 5))                      # the events' best epoch is 5
+    j = c.get(f"/api/runs/{STAMP}/embeddings").json()
+    assert j["available"] and j["epochs"] == [1, 5]
+    _check_points(c, j, 5)
+
+
+def test_embeddings_default_falls_back_to_the_last_epoch(make_client):
+    c = make_client()                                # the best epoch (5) has none: 1 and 3 do
+    j = c.get(f"/api/runs/{STAMP}/embeddings").json()
+    assert j["epochs"] == [1, 3]
+    _check_points(c, j, 3)
+
+
+def test_embeddings_cache_does_not_leak_the_note_between_methods(make_client, monkeypatch):
+    monkeypatch.setattr(monitor_views, "has_umap", lambda: False)
+    c = make_client()
+    url = f"/api/runs/{STAMP}/embeddings"
+    assert c.get(url + "?method=pca").json()["note"] is None
+    assert "UMAP" in c.get(url + "?method=umap").json()["note"]      # same cached projection
+    assert c.get(url + "?method=pca").json()["note"] is None
+
+
+def test_embeddings_cache_does_not_keep_the_language(make_client, monkeypatch):
+    monkeypatch.setattr(monitor_views, "has_umap", lambda: False)
+    c = make_client()
+    url = f"/api/runs/{STAMP}/embeddings?method=umap"
+    assert "not installed" in c.get(url).json()["note"]
+    assert "no está instalado" in c.get(url, headers={"X-Paravit-Lang": "es"}).json()["note"]
+    assert "not installed" in c.get(url).json()["note"]
+
+
+def test_embeddings_epochs_list_follows_new_files(make_client):
+    c = make_client()
+    url = f"/api/runs/{STAMP}/embeddings"
+    assert c.get(url).json()["epochs"] == [1, 3]
+    rng = np.random.default_rng(0)
+    np.savez_compressed(c.inspect_dir / "epoch_012.npz", probs=rng.random((M, NC)).astype(np.float16),
+                        loss=np.zeros(M, np.float32), embeddings=rng.normal(size=(M, D)).astype(np.float16))
+    j = c.get(url).json()
+    assert j["epochs"] == [1, 3, 12] and j["epoch"] == 12
+
+
+def test_embeddings_binary_colours_the_prediction_by_the_threshold(make_client):
+    c = make_client(task="binary")
+    j = c.get(f"/api/runs/{STAMP}/embeddings?epoch=3").json()
+    probs = load_epoch(c.inspect_dir, 3).probs.astype(np.float32)[:, 0]
+    assert [p["pred_group"] for p in j["points"]] == ["malignant" if v > 0.5 else "none" for v in probs]
+    assert {p["pred_group"] for p in j["points"]} == {"malignant", "none"}
+    assert {p["true"] for p in j["points"]} <= {"positive", "negative"}
+    es = c.get(f"/api/runs/{STAMP}/embeddings?epoch=3", headers={"X-Paravit-Lang": "es"}).json()
+    assert {p["true"] for p in es["points"]} <= {"positivo", "negativo"}
+    d = c.get(f"/api/runs/{STAMP}/dynamics", headers={"X-Paravit-Lang": "es"}).json()
+    assert {s["pred"] for s in d["samples"]} <= {"positivo", "negativo"}
+
+
+def test_half_written_files_are_skipped_not_500(make_client):
+    c = make_client()
+    (c.inspect_dir / "epoch_020.npz").write_bytes(b"PK\x03\x04 truncated")
+    assert c.get(f"/api/runs/{STAMP}/embeddings").json()["epochs"] == [1, 3]
+    assert c.get(f"/api/runs/{STAMP}/dynamics").json()["epochs"] == list(EPOCHS)
+    (c.inspect_dir / "monitor_set.npz").write_bytes(b"PK\x03\x04 truncated")
+    for route in ("embeddings", "dynamics"):
+        r = c.get(f"/api/runs/{STAMP}/{route}")
+        assert r.status_code == 200 and not r.json()["available"]
+
+
+def test_dynamics_unreadable_epoch_is_400(make_client):
+    c = make_client()
+    np.savez_compressed(c.inspect_dir / "epoch_020.npz", probs=np.zeros((M, NC), np.float16))   # no loss
+    assert c.get(f"/api/runs/{STAMP}/dynamics").status_code == 400
 
 
 def test_embeddings_epoch_and_errors(make_client):

@@ -497,7 +497,7 @@ export const es: Record<MessageKey, string> = {
   "emb.col.outcome": "Acierto",
   "dyn.what": "la dinámica",
   "dyn.none": "Este run no tiene datos de dinámica.",
-  "dyn.lead": "{n} épocas inspeccionadas, de la {first} a la {last}. La confianza es la probabilidad media de la etiqueta real a lo largo de las épocas y la variabilidad, su desviación típica. Difícil es baja y estable, fácil es alta y estable, ambigua es el tercio más variable.",
+  "dyn.lead": "Usa todas las épocas inspeccionadas hasta la última ({n} épocas, de la {first} a la {last}). La confianza es la probabilidad media de la etiqueta real a lo largo de las épocas y la variabilidad, su desviación típica. Difícil es baja y estable, fácil es alta y estable, ambigua es el tercio más variable.",
   "dyn.byRegion": "Región",
   "dyn.byCorrect": "Épocas acertadas",
   "dyn.always": "siempre acierta",

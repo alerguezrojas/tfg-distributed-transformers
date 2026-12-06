@@ -265,7 +265,10 @@ def get_dynamics(run_id: str, store: RunStore = Depends(get_store)) -> schemas.D
     """Per monitored sample: mean confidence, variability, fraction of epochs right and region
     (easy / ambiguous / hard), plus the samples that flip between consecutive epochs. It needs two
     inspected epochs; without them the answer is 200 with ``available: false`` and the reason."""
-    return monitor_views.dynamics_view(_run_or_404(store, run_id))
+    try:
+        return monitor_views.dynamics_view(_run_or_404(store, run_id))
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 def _selection(store: RunStore, runs: str) -> list:

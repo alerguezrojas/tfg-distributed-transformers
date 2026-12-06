@@ -176,8 +176,8 @@ const evolution = (k: number): CamEvolution => ({
   classes: ["ISUP 0", "ISUP 1"],
   total: 10,
   epochs: [
-    { epoch: 1, cam_class: 1, pred: 0 },
-    { epoch: 5, cam_class: null, pred: 0 },
+    { epoch: 1, cam_class: 1 },
+    { epoch: 5, cam_class: null },
   ],
 });
 

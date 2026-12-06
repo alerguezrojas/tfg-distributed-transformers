@@ -1158,16 +1158,10 @@
           "epoch": {
             "title": "Epoch",
             "type": "integer"
-          },
-          "pred": {
-            "description": "Class the model predicts for the case at this epoch.",
-            "title": "Pred",
-            "type": "integer"
           }
         },
         "required": [
-          "epoch",
-          "pred"
+          "epoch"
         ],
         "title": "CamEpoch",
         "type": "object"
