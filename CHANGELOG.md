@@ -8,6 +8,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
+  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
+  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
 - **Dentro del modelo, recorrido y banco de trabajo** (web v2, [`docs/web_v2.md`](docs/web_v2.md)):
   la pestaña abre en un recorrido guiado. La red real del run (leída de la tabla de arquitectura,
   por posición de columna para que valga en los dos idiomas) queda fija en un panel oscuro y seis
