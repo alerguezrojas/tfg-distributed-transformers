@@ -105,7 +105,7 @@ durante el paso; la copia a CPU y la escritura, en el *batch hook*, fuera del ti
 
 | Clave | Forma y tipo | Significado |
 |---|---|---|
-| `modules` | `(L,)` str | Nombre de cada módulo hoja (sin `Identity`), en orden de ejecución del *forward*; un módulo compartido sale una vez, con los tiempos sumados |
+| `modules` | `(L,)` str | Nombre de cada módulo hoja (sin `Identity`), en orden de ejecución del *forward*; un módulo llamado varias veces en el *forward* sale una vez, con los datos de su primera llamada |
 | `kinds` | `(L,)` str | Clase del módulo (`Linear`, `LayerNorm`, `GELU`, `Conv2d`...) |
 | `blocks` | `(B,)` str | Nombres de los bloques (los mismos y en el mismo orden que `blocks` de 4.1); el fichero del paso se entiende sin el de la muestra |
 | `block` | `(L,)` int64 | Índice del bloque en `blocks` (−1 fuera de los bloques) |
@@ -118,7 +118,7 @@ durante el paso; la copia a CPU y la escritura, en el *batch hook*, fuera del ti
 | `block_fwd_ms`, `block_bwd_ms` | `(B,)` float32 | Tiempo de *forward* y *backward* de cada bloque, sin el coste de las estadísticas que se calculan dentro de él (NaN si no se pudo medir, p. ej. el *backward* del primer bloque con el backbone congelado) |
 | `step_ms` | `()` float32 | Tiempo del paso completo (*forward*, *backward* y optimizador) |
 | `timer` | `()` str | `cuda_event` o `cpu_wall` |
-| `epoch`, `batch` | `()` int64 | Dónde se tomó |
+| `epoch`, `batch` | `()` int64 | Dónde se tomó (`epoch` es la que notifica el monitor, relativa a la sesión: con `--resume` coincide con la del fichero `epoch_<EEE>.npz`) |
 
 ### 4.3 Cómo se mide el tiempo
 
@@ -128,7 +128,15 @@ durante el paso; la copia a CPU y la escritura, en el *batch hook*, fuera del ti
   gradiente). Los eventos miden tiempo de GPU; el coste de Python de los propios *hooks* puede
   aparecer como huecos entre módulos y se informa como la diferencia entre `step_ms` y la suma.
 - **CPU:** `time.perf_counter` (`timer = cpu_wall`).
-- En paralelismo de modelo, cada bloque se mide en su dispositivo.
+- En paralelismo de modelo, cada bloque se mide en su dispositivo. Con micro-lotes (`micro_batches > 1`,
+  paralelismo de modelo o *pipeline*) cada módulo se ejecuta una vez por micro-lote: **los tiempos y
+  los estadísticos son los del primer micro-lote** (de ahí, las `_STEP_SAMPLES` primeras imágenes de
+  ese micro-lote); `step_ms` sí es el paso entero.
+- Los eventos se leen tras una sincronización explícita al escribir el fichero, fuera del paso medido;
+  un par de eventos ilegible (p. ej. de dispositivos distintos) da NaN con un aviso.
+- Se evita capturar el mismo batch que el monitor de arquitectura (sus SVD y sincronizaciones
+  inflarían los tiempos): el objetivo pasa al siguiente batch que no capture, dentro de la época; si
+  no hay ninguno (p. ej. `log_batch_every: 1`), esa época no tiene paso. El `batch` guardado es el real.
 - No se usa `register_full_backward_hook` (falla con operaciones *in place*, p. ej. `ReLU(inplace=True)`
   de ResNet).
 
