@@ -13,7 +13,8 @@
 ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md), PR #377) y cerrada
 la #324 (PR #376). El autor eligió como siguiente la vista visual por capas al estilo de tvis, ligada
 al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)), captura
-y web en paralelo contra ese contrato. También en marcha: #348 (PR #379, en corrección tras la
+y web en paralelo contra ese contrato. La **captura está hecha** (`src/training/xray.py`, `--xray`;
+pendiente de merge); faltan la web y medir el sobrecoste en un run real corto en la RTX 3060 Ti. También en marcha: #348 (PR #379, en corrección tras la
 revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
 coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa).
 

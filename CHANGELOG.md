@@ -6,6 +6,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Radiografía de un run: captura** ([`docs/diseno_radiografia.md`](docs/diseno_radiografia.md),
+  `src/training/xray.py`). Con `--xray` o `monitor.xray.enabled` (implica el monitor), cada época
+  inspeccionada deja `xray_<EEE>.npz` (una muestra del panel de Grad-CAM bloque a bloque: norma y
+  cambio de cada token, atención por cabeza recalculada desde `qkv` imagen a imagen, *rollout* de
+  Abnar y Zuidema y filas de atención por parche de consulta) y `step_<EEE>.npz` (un paso de
+  entrenamiento módulo a módulo: estadísticos, histograma, neuronas apagadas, RMS de gradiente,
+  pesos y tiempos medidos con `torch.cuda.Event`, por módulo y por bloque), más el evento `xray`.
+  No cambia el entrenamiento (test de pesos idénticos), no usa números aleatorios y un fallo la
+  desactiva con un aviso. `--xray` también en `paravit train`, `--detach` y `JobSpec.xray`. La web
+  llega en otro PR.
 - **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
   qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
   diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
