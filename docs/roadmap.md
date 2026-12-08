@@ -6,21 +6,23 @@
 
 ## Estado actual
 
-> Actualizado el 06/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**En curso (08/12/2026).** Comparativa con `tvis` y `deepkit-ml` que pidió el tutor (ideas para
+inspirarse, sin copiar; irá en `docs/research/`), y las incidencias #348 (hallazgos menores de la
+web v2) y #324 (cabezas auxiliares en el estudio de convergencia del benchmark).
 
 **Siguiente.**
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
   Grad-CAM; PR #370). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni
   binarias (mismo alcance que `/cases`).
-- Publicar la **1.9.0** con lo que hay en *Unreleased* (Inside rediseñado, métrica principal por
-  dataset, paridad de *Inside*), siguiendo el flujo de versión de `AGENTS.md`.
 - Para ver la web al retomar: `uv sync`, `cd frontend && pnpm install --frozen-lockfile && pnpm build` y `uv run paravit.py web`
   (puerto 8600; imprime el enlace con el token para lanzar). En el PC del autor corría como unidad
   transitoria de systemd, que no sobrevive al reinicio.
 
-**Cerrado el 06/12/2026, después de la 1.8.0 (en `develop`, entradas en `CHANGELOG.md`, *Unreleased*).**
+**Publicado en la 1.9.0 (08/12/2026; cerrado el 06/12, después de la 1.8.0).**
 - **Dentro del modelo, rediseño** (decidido por delegación del autor: las dos maquetas). La pestaña
   abre en un **recorrido** (I1): la red real del run, leída de su tabla de arquitectura, queda fija
   en un panel oscuro y seis pasos con scroll la van iluminando con lo que midió el monitor (de la
