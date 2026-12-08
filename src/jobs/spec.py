@@ -85,6 +85,7 @@ class JobSpec:
     layers: tuple[str, ...] = ()
     fn: tuple[str, ...] = ()
     monitor: bool = False
+    xray: bool = False
     inspect: tuple[str, ...] = ()
     n_gpus: int = 2                    # as in the CLI; only ddp uses it
     micro_batches: int | None = None
@@ -213,7 +214,8 @@ class JobSpec:
         return cli.build_train_cmd(
             self.strategy, config, model=self.model, epochs=self.epochs, trace=self.trace,
             precision=self.precision, layers=list(self.layers) or None,
-            fn=list(self.fn) or None, n_gpus=self.n_gpus, monitor=self.monitor, seed=self.seed,
+            fn=list(self.fn) or None, n_gpus=self.n_gpus, monitor=self.monitor, xray=self.xray,
+            seed=self.seed,
             machine=self.machine, overrides=list(self.overrides) or None,
             batch_size=self.batch_size, inspect=list(self.inspect) or None,
             micro_batches=self.micro_batches)

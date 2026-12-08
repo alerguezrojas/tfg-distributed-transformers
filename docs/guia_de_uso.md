@@ -82,6 +82,7 @@ alias). `--help` funciona en cada subcomando.
 | `select-ensemble` | Elige un conjunto de runs solo con validación y lo evalúa una vez en test | No |
 | `runs` | Tabla de todos los entrenamientos registrados con su mejor F1 | No |
 | `report` | Informe HTML autocontenido de un run (métricas con IC, calibración, TRIPOD+AI) | No |
+| `health` | Informe de salud de un run en texto o JSON (estado, veredicto, alertas con su prueba); código de salida 2 si hay alertas críticas | No |
 | `dashboard` | Abre el panel web en `http://localhost:8501` | No |
 
 ### `estimate` — predecir sin entrenar
@@ -154,6 +155,7 @@ Opciones principales:
 | `--layers` | `plot,confusion,batch-monitor,hooks` | Decoradores de aspecto, combinables por comas |
 | `--fn` | `timing,energy` | Cronometraje por fase y energía de todas las GPU del run |
 | `--monitor` | | Monitor de predicciones: en cada época guarda qué predice el modelo para un subconjunto fijo de validación (con miniaturas), su pérdida por imagen, *embeddings*, mapas Grad-CAM y estadísticas por capa ([detalle](inspeccion.md)). No cambia el entrenamiento |
+| `--xray` | | Radiografía: en cada época inspeccionada guarda una muestra seguida bloque a bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso de entrenamiento módulo a módulo (estadísticos, gradientes y tiempos medidos). Implica `--monitor`; se ajusta con `monitor.xray` ([detalle](inspeccion.md), [diseño](diseno_radiografia.md)) |
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
@@ -373,6 +375,48 @@ Sin `inspect_<sello>/` o sin eventos `system`, la sección lo dice e indica qué
 (`--monitor`, `monitor.system_interval_s`). La evaluación usa la validación: no sustituye a `eval`
 sobre test.
 
+### `health` — salud de un run, para la terminal y para agentes
+
+```bash
+uv run paravit.py health 29112026_223539                  # por sello o id (se busca bajo logs/)
+uv run paravit.py health logs/local/medmnist_derma/single/vit_tiny_patch16_224   # carpeta o fichero del run
+uv run paravit.py health 25102026_120000 --json           # lo mismo, estructurado
+```
+
+Resume un run en pocas líneas: estado, veredicto (el de la web), épocas y duración, mejor época y
+valor de la métrica principal del dataset (la de su ficha: QWK en PANDA, AUC en MedMNIST, F1 macro en
+BigEarthNet) y las alertas agrupadas por código con su recuento y la primera época. Cada hallazgo
+lleva **el dato que lo prueba** (valor medido frente a umbral, época, batch y grupo de la primera
+vez) y **dónde verlo**: la página de la web (`/runs/<id>/training` o `/runs/<id>/inside`) y un
+comando `jq` que imprime los eventos `alert` de ese código. No hay reglas propias: usa el veredicto
+(`src/analysis/verdict.py`) y los eventos `alert` que el run ya registró. Solo lee `logs/`, sin torch
+ni GPU. Un run sin `events_*.jsonl` (sin traza) muestra el veredicto de su CSV y avisa de que no hay
+alertas disponibles.
+
+**Código de salida:** `0` correcto (aunque haya avisos `warning`), `1` si el argumento no identifica
+un run (o el sello es ambiguo), `3` si el run lanzó alguna alerta `critical` (hoy solo `nan_loss`) y
+`4` si el run falló (`status` `failed`, por cualquier causa, incluida la falta de memoria de la GPU).
+Si pasa lo uno y lo otro sale `3`, que dice por qué. El `2` queda para los errores de uso de
+Click/Typer (argumento que falta u opción desconocida). Así sirve en un `if` de un script o de un
+agente.
+
+**Esquema de `--json`** (`schema: 1`; solo se añaden claves, no se renombran ni se quitan):
+
+| Clave | Contenido |
+|---|---|
+| `schema` | Versión del esquema (1) |
+| `run` | `id`, `stamp`, `dataset`, `model`, `strategy`, `env`, `precision` (o `null`), `folder` y `events` (rutas relativas al repositorio; `events` es `null` sin traza) |
+| `status` | `finished`, `running`, `stalled`, `failed` o `unknown` |
+| `state` | Estado fino de la web: `completed`, `early_stopped`, `running`, `waiting`, `stalled`, `failed`, `interrupted` o `unknown` |
+| `verdict` | `headline`, `tone` (`ok`, `info`, `warn`, `error`), `problems` (frases) y `levels` (`serious` o `info`, uno por frase) |
+| `epochs` | `done`, `planned` (o `null`) y `duration_s` (o `null`) |
+| `best` | `metric` (nombre), `key`, `val` (mejor valor de validación o `null`), `epoch` (o `null`: si el run eligió su mejor época con otra métrica no se da) y `test` (o `null`) |
+| `alerts_available` | `false` si el run no tiene `events_*.jsonl` |
+| `critical` | `true` si algún hallazgo es `critical` (el código de salida es 3) |
+| `exit_code` | El código de salida del comando (0, 3 o 4; el 1 no genera informe) |
+| `findings` | Lista ordenada: críticos primero, luego los `serious` y por último el resto, y dentro de cada grupo por primera época: `code`, `level`, `serious` (si hace que el veredicto sea un problema), `count`, `first_epoch`, `evidence` (`epoch`, `batch`, `group`, `value`, `threshold`, `message` de la primera vez) y `where` (`page`, `command`) |
+| `notes` | Avisos en texto (sin eventos, métrica principal distinta de la del run) |
+
 ## 4. Los ficheros de configuración
 
 Estructura de un config (YAML):
@@ -545,7 +589,7 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
 | `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
-| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)); no se versiona |
+| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)), y con `--xray` la pareja `xray_`/`step_` de cada época; no se versiona |
 | `test_<fecha>.csv` | Resultado de la evaluación en test (si se ejecutó `eval`); el sello es el del run, y la web solo lo muestra en ese run (los `test_*.csv` sin el sello de ningún run quedan sin asignar) |
 | `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); la pestaña *Errors* de *Run* las lee |
 
@@ -703,6 +747,10 @@ arriba abajo:
 3. **Estimate.** Tiempo por época y total, memoria pico por GPU frente a la libre, energía y el error
    típico del predictor en esa GPU (calibrada, extrapolada o con el modelo solo de FLOPs). Se
    recalcula al cambiar cualquier campo. Si no cabe, sugiere lote menor, AMP o *grad checkpointing*.
+   Con el monitor o el modo deep activos aparece **Cost of recording**: lo que costaron en runs
+   anteriores del mismo modelo (si no, de su familia o los más cercanos, y lo dice), con enlaces a
+   esos runs, y la medida controlada de [`inspeccion.md`](inspeccion.md). Es lo medido, no una
+   predicción: sin runs comparables lo indica.
 4. **Checks.** Los de `preflight()` (formulario, config, dataset, GPU existentes y libres, choque con
    otros jobs) más la memoria. Con uno en rojo el botón queda deshabilitado.
 5. **Command.** El comando exacto, con `CUDA_VISIBLE_DEVICES` delante. **Launch** pide confirmación

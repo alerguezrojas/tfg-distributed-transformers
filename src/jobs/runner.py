@@ -45,6 +45,7 @@ _ID_RE = JOB_ID_RE
 # Popen objects of the jobs started by THIS process: only those are ever waited on (reaping a
 # child that is not ours would steal the exit code of someone else's subprocess).
 _CHILDREN: dict[int, subprocess.Popen] = {}
+_REAP_WAIT_S = 0.5     # how long a status read waits for a job that wrote exit.json to end
 
 
 @dataclass
@@ -167,10 +168,19 @@ def _verified(record: JobRecord) -> bool:
     return boot_id() == record.boot_id and start_time(record.pid) == record.starttime
 
 
-def _reap(pid: int) -> bool:
-    """Poll our own Popen for ``pid``; once it ended, drop it from the registry (True)."""
+def _reap(pid: int, wait_s: float = 0.0) -> bool:
+    """Poll our own Popen for ``pid``; once it ended, drop it from the registry (True).
+
+    ``wait_s`` > 0 waits that long for it to end: the job writes ``exit.json`` just before it
+    exits, so a status read in between sees it finished while the process is still closing."""
     child = _CHILDREN.get(pid)
-    if child is not None and child.poll() is not None:
+    if child is None:
+        return False
+    try:
+        ended = child.wait(timeout=wait_s) if wait_s > 0 else child.poll()
+    except subprocess.TimeoutExpired:
+        ended = None
+    if ended is not None:
         del _CHILDREN[pid]
         return True
     return False
@@ -285,6 +295,8 @@ def status(job_id: str, jobs_dir: Path | None = None) -> str:
     if done is None and _alive(record):
         return RUNNING
     done = done or exit_info(job_id, jobs_dir)        # it may have ended between the two reads
+    if done is not None:
+        _reap(record.pid, wait_s=_REAP_WAIT_S)       # exit.json comes just before the exit
     return _exit_status(done) if done is not None else UNKNOWN
 
 

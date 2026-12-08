@@ -108,10 +108,34 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/launch/options` | Configs lanzables, estrategias y si esta máquina puede usarlas, GPU (`nvidia-smi`), modelos, presets, límites, `read_only` |
-| `POST /api/launch/check` | Sin efectos: problemas, preflight, estimación del predictor y comando exacto (argv) |
+| `POST /api/launch/check` | Sin efectos: problemas, preflight, estimación del predictor, coste medido del registro (`overhead`) y comando exacto (argv) |
 | `POST /api/launch` | Revalida todo y lanza; devuelve el job (idempotente por clave) |
 | `GET /api/jobs`, `GET /api/jobs/{id}` | Lista y detalle (estado, cola de la salida, `run_id` cuando existe su manifiesto) |
 | `POST /api/jobs/{id}/stop` | SIGTERM y luego SIGKILL, solo a lo que `runner` verifica como suyo |
+
+**Coste medido del registro (`overhead`).** Si el formulario activa el monitor o `--trace deep`,
+`check` devuelve `overhead` con lo que esas opciones costaron en runs anteriores, nunca una
+predicción (`src/analysis/inspection_cost.py`, puro; `RunStore.measures()` lee los runs terminados):
+
+- `monitor`: segundos medios de una captura (los `seconds` del evento `inspection`, que se escribe
+  tras el `epoch_end`, así que no cuenta en `epoch_time_s`) y su porcentaje de la época mediana del
+  mismo run (entrenamiento y validación). El porcentaje es la mediana entre runs, por eso no es
+  exactamente segundos entre época. No incluye lo que el monitor registra durante el paso.
+- `deep`: cociente de la época mediana de runs con `--trace deep` entre la de runs de la misma
+  configuración sin él (dataset, entorno, estrategia, precisión, modelo, tamaño de batch, imágenes de
+  entrenamiento, resolución y si llevaban monitor, para no mezclar su coste); mediana de los
+  cocientes. Si ninguna pareja coincide en todo eso no hay cifra (`deep` es `null`): la clave no
+  se relaja. Es época completa (entrenamiento y validación, `epoch_time_s`), mientras que la
+  referencia es solo el tiempo de entrenamiento de la época.
+- `scope`: de qué runs sale (`model`, `family` si no hay del mismo modelo, `other`, otros modelos, si tampoco hay de
+  su familia), con `models` y hasta cinco `run_ids` como prueba. Sin runs comparables, `monitor` o
+  `deep` son `null` y la web lo dice (`model_runs` distingue "hay runs de este modelo pero ninguno
+  comparable" de "no hay ninguno").
+- `reference_*`: la medida controlada de `docs/inspeccion.md` (Inventario: +9 % el monitor, ×3,0 el
+  modo deep; fuente `docs/research/datos/sobrecoste_inspeccion.csv`), que un test comprueba contra su
+  CSV.
+
+El texto lo pone la web (claves `launch.cost.*`): la API solo da cifras.
 
 Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
@@ -175,7 +199,7 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 
 | Ruta | Respuesta |
 |---|---|
-| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run y F1 por clase |
+| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte (`*_same`: al menos dos runs lo registraron y coinciden), lo que registró un solo run (`*_single`) y las rutas (`paths`, que dependen del equipo). Sin valor hay dos casos: `unset` es verdadero si la configuración del run es completa, un manifiesto `training` o `events`, y no tiene la clave, así que usó el valor por defecto del código y cuenta como diferencia (`data.name` ausente se rellena con el dataset por defecto, `src.machine.DEFAULT_DATASET`, el mismo que `dataset_name_from_config`); si no, el run no registró el dato (p. ej. un manifiesto `log`, reconstruido) y nunca es una diferencia. Lógica en `src/analysis/config_diff.py`) |
 | `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
 
 `runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
@@ -345,6 +369,32 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
+- **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
+  lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo
+  si `RunDetail.has_xray`. Rutas: `GET /runs/{id}/xray` (índice: épocas con muestra y con paso,
+  muestras con miniatura PNG en data URI y clase real, bloques, rejilla, cabezas, filas de atención,
+  reloj), `/xray/sample?epoch=&sample=` (mapas `[bloque][fila][col]`, clase predicha y probabilidades
+  de `epoch_<EEE>.npz`), `/xray/attention?epoch=&sample=&block=&head=` (bajo demanda) y
+  `/xray/step?epoch=` (módulos, histogramas, tiempos; `measured_ms` = forward de cada bloque
+  (`block_fwd_ms`, medido alrededor del bloque entero) + forward de los módulos hoja fuera de los
+  bloques + backward de cada bloque, y `outside_ms` = `step_ms - measured_ms`: optimizador, pérdida,
+  backward fuera de los bloques y coste de los hooks; `leaf_fwd_ms` es lo que suman los módulos hoja
+  de cada bloque, menos que su forward porque la atención q·k, el softmax y las sumas residuales corren
+  entre ellos). Un `.npz` ilegible o incoherente no tumba el índice: esa época se omite con una nota
+  (`notes`). Épocas, muestra,
+  bloque o cabeza inexistentes dan 404; un `.npz` sin las claves del contrato, 400. Los valores se
+  redondean a tres cifras significativas y `token_change` es `null` donde el bloque cambia la forma
+  de su entrada (se dice "no comparable"). Estado en la URL: `epoch`, `block` y `head` (desde 1), `sample` (desde 0, como
+  en la API), `query` (posición de la consulta guardada, desde 0), `layer`
+  (`token_norm|token_change|attn|rollout`), `stepEpoch` y `order` (`depth|time`). Al volver al banco
+  se conservan `epoch` y `block`, que comparten, y se quitan los demás. Las claves de la atención de
+  una consulta se suman en `key_grid` (kh × kw celdas de h/kh × w/kw patches): el mapa y su texto lo
+  dicen. La cabecera dice la clase real y la predicha con la probabilidad de cada clase predicha
+  (multietiqueta), y distingue "sin probabilidades guardadas" de "ninguna clase supera el umbral"; la
+  lectura de la atención da el % que va a los tokens de prefijo (`attn_prefix`). El mapa se dibuja en un `<canvas>` de una celda por píxel ampliado con
+  `image-rendering: pixelated`; la escala de cada capa es la misma en todos los bloques (máximo sobre
+  todos), salvo la del mapa de un patch, que es propia. Clic en la imagen (o el selector "Query
+  patch", accesible con teclado) pide la fila de atención de la consulta guardada más cercana.
 - **Inside: Embeddings, Dynamics y Grad-CAM over time** (`components/inside/EmbeddingsView`,
   `DynamicsView`, `CamEvolutionView`; opciones y lógica en `lib/monitorCharts.ts`): dispersiones
   ECharts en `ChartCard` (tabla y CSV), con colores del sistema y el símbolo que cambia al pasar de
@@ -353,7 +403,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   lista usan `errors/samples/{pos}/image`, y la tira del Grad-CAM, `/cases/{k}/image?layer=cam`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
-  existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
+  existan (no inventa filas), `RunDetail.devices` (GPU visibles del rank 0) y `gpus_used` (las usadas) aportan el hardware y `git_commit`/`git_dirty` la versión del código (fila "Code" de la ficha; "with uncommitted changes" solo si el run lo registró).
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
@@ -391,7 +441,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
   veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
-  buscable con chips (`RunPicker`), y secciones como las del Overview. Los runs se nombran con
+  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
   `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el

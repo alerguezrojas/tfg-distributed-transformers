@@ -13,6 +13,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Level = Literal["ok", "warn", "error"]
+CostScope = Literal["model", "family", "other"]
 Preset = Literal["basic", "full", "custom"]
 KEY_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 JOB_ID_PATTERN = r"^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$"
@@ -175,6 +176,40 @@ class EstimateView(_Out):
     size_source: str
 
 
+class MonitorCostView(_Out):
+    """Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la época."""
+    scope: CostScope
+    n_runs: int
+    models: list[str]
+    run_ids: list[str]
+    capture_s: float
+    epoch_s: float
+    capture_pct: float
+
+
+class DeepCostView(_Out):
+    """Lo medido de ``--trace deep``: veces que dura más la época que en runs iguales sin él."""
+    scope: CostScope
+    n_runs: int
+    models: list[str]
+    run_ids: list[str]
+    factor: float
+
+
+class OverheadView(_Out):
+    """Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opción
+    está activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qué opciones lo están.
+    La referencia es la tabla medida de ``docs/inspeccion.md``."""
+    monitor_on: bool
+    deep_on: bool
+    model_runs: bool = Field(description="Hay runs anteriores de este modelo (comparables o no).")
+    monitor: MonitorCostView | None
+    deep: DeepCostView | None
+    reference_monitor_pct: float
+    reference_deep_factor: float
+    reference_source: str
+
+
 class CheckResponse(_Out):
     problems: list[str]
     checks: list[CheckItem]
@@ -185,6 +220,7 @@ class CheckResponse(_Out):
     logging: LoggingPreset
     can_launch: bool
     needs_confirmation: bool
+    overhead: OverheadView | None = None
 
 
 # ── Jobs ────────────────────────────────────────────────────────────────────────────────────

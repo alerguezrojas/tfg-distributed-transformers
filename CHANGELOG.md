@@ -4,6 +4,122 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-08
+
+### Añadido
+
+- **Radiografía de un run: captura** ([`docs/diseno_radiografia.md`](docs/diseno_radiografia.md),
+  `src/training/xray.py`). Con `--xray` o `monitor.xray.enabled` (implica el monitor), cada época
+  inspeccionada deja `xray_<EEE>.npz` (una muestra del panel de Grad-CAM bloque a bloque: norma y
+  cambio de cada token, atención por cabeza recalculada desde `qkv` imagen a imagen, *rollout* de
+  Abnar y Zuidema y filas de atención por parche de consulta) y `step_<EEE>.npz` (un paso de
+  entrenamiento módulo a módulo: estadísticos, histograma, neuronas apagadas, RMS de gradiente,
+  pesos y tiempos medidos con `torch.cuda.Event`, por módulo y por bloque), más el evento `xray`.
+  No cambia el entrenamiento (test de pesos idénticos), no usa números aleatorios y un fallo la
+  desactiva con un aviso. `--xray` también en `paravit train`, `--detach` y `JobSpec.xray`. La web
+  llega en otro PR.
+  Tras la revisión: con `--resume` los ficheros usan la época notificada, `--xray` implica
+  `monitor.enabled` en la configuración efectiva (las alertas por batch siguen activas), con
+  micro-lotes se mide el primero, el paso evita los batches del monitor de arquitectura, `units_off`
+  decide el eje de canales por módulo (ConvNeXt), la atención se calcula en float32 sin autocast y
+  los eventos se leen tras una sincronización explícita. `step_<EEE>.npz` añade `overhead_ms`, el
+  coste de la propia medida dentro de `step_ms`; la API lo expone (y `outside_ms` ya lo descuenta) y
+  la web lo separa del tiempo fuera de los módulos.
+- **Modo *X-ray* (Radiografía) en *Inside the model*** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`docs/diseno_radiografia.md`](docs/diseno_radiografia.md)): API y web de la radiografía de un run.
+  Cuatro rutas sin torch (`/xray`, `/xray/sample`, `/xray/attention`, `/xray/step`) que leen los
+  `xray_*.npz` y `step_*.npz` con NumPy (validación de época, muestra, bloque y cabeza con 404 claros,
+  floats a tres cifras significativas, caché por versión del fichero) y `has_xray` en el detalle del
+  run. La página añade el tercer modo (`?mode=xray`, con `epoch`, `sample`, `block`, `head`, `layer`):
+  una imagen bloque a bloque con mapa de energía de tokens, reescritura por bloque, atención por
+  cabeza o rollout (escala fija a lo largo de los bloques), reproducción solo al pulsar y respetando
+  *reduced motion*, rejilla de cabezas y adónde mira un patch; y un paso módulo a módulo con tiempo de
+  forward y backward por bloque, el tiempo fuera de los módulos, la pila plegable con histogramas y la
+  ficha de cada módulo, diciendo siempre qué reloj se usó. Fixture sintético del contrato en
+  `tests/fixtures/make_xray_run.py`.
+- **Sobrecoste medido de la radiografía** ([`docs/inspeccion.md`](docs/inspeccion.md), inventario):
+  en la RTX 3060 Ti con DermaMNIST, `--xray` sobre `--monitor` alarga la época un 0,5 % en ViT-Ti
+  (fp32, lote 128) y un 0,2 % en ViT-B/16 (AMP, lote 32), lo mismo que tarda la captura al final de
+  la época (0,07 s y 0,12 s); unos 0,5 MB o 2 MB por época en disco y la misma AUC con y sin ella.
+  Datos en `docs/research/datos/sobrecoste_radiografia.csv` y los ocho runs en `logs/`.
+- **`paravit health RUN [--json]`** ([`docs/guia_de_uso.md`](docs/guia_de_uso.md)): informe de salud de
+  un run en texto llano o JSON estable, pensado para la terminal, el clúster por SSH y agentes de
+  código. Da el estado (terminado, en curso, sin actividad o fallido), el veredicto, la mejor época y
+  la métrica principal del dataset y las alertas agrupadas por código (recuento y primera época), cada
+  una con el dato que la prueba (valor frente a umbral) y dónde verla (página de la web y comando
+  `jq` sobre el evento). Código de salida 0 correcto, 1 si no encuentra el run, 3 si lanzó una alerta
+  `critical` y 4 si falló (el 2 queda para los errores de uso de Typer). No reimplementa reglas (usa `RunStore`, el veredicto y los eventos `alert`) y no importa
+  torch. Sin eventos no hay alertas y lo dice. Idea 4.1 de la comparativa con tvis y Deepkit.
+- **Coste medido del monitor y del modo deep en Launch** ([`docs/web_v2.md`](docs/web_v2.md)): con el
+  monitor o `--trace deep` activos, "Antes de lanzar" muestra lo **medido** en runs anteriores del
+  mismo modelo (si no, de su familia; si no, de otros modelos, y lo dice): los segundos de una captura
+  del monitor frente a la duración de la época y cuántas veces más dura una época con el modo deep que
+  en runs iguales sin él (mismo batch, imágenes, resolución y monitor; sin pareja así, no hay cifra), con enlaces a los runs de donde sale. Junto a ello, la medida controlada de
+  `docs/inspeccion.md` (+9 % el monitor, ×3,0 el modo deep). Sin runs comparables, lo dice: nunca una
+  predicción. Lógica pura en `src/analysis/inspection_cost.py`; `POST /api/launch/check` devuelve el
+  campo nuevo `overhead`. Idea 4.6 de la comparativa.
+
+- **`git_dirty` en el run** (idea 4.4 de la [comparativa](docs/research/comparativa_tvis_deepkit.md)):
+  `env.git_dirty` del `run_start` y del manifiesto dice si había cambios sin commitear en el código
+  (`src`, `scripts`, `configs`, `paravit.py`, `pyproject.toml`, `uv.lock`, `frontend/src`) al empezar:
+  `git --no-optional-locks status --porcelain --untracked-files=no`, *timeout* de 5 s, solo rank 0;
+  `null` sin git; no aparece en los runs antiguos, sin cambiar la versión del esquema. La API lo
+  expone en `RunDetail` (`git_commit`, `git_dirty`) y la ficha del run muestra "Code" con el commit y
+  "with uncommitted changes" solo si el run lo dice.
+- **Compare: qué cambió** (idea 4.2, web v2): sección con solo lo que difiere entre los runs
+  comparados, en configuración (manifiesto aplanado a claves `a.b.c`, o la línea `Configuración:` en
+  los runs antiguos) y entorno (GPU, número de GPU, Python, torch, timm, commit y `git_dirty`). Los
+  valores iguales se ocultan con un contador y se pueden ver. Distingue "default" (clave ausente en
+  una configuración completa, de un manifiesto `training` o `events`: el run usó el valor por
+  defecto del código; `data.name` se rellena con el dataset por defecto del código, `src.machine.DEFAULT_DATASET`, igual al del registro) de "not
+  recorded" (el run no guardó el dato, p. ej. un manifiesto reconstruido del log); los ajustes que
+  registró un solo run no cuentan como iguales y las rutas (dependen del equipo) van en un grupo
+  plegado. Lógica pura en `src/analysis/config_diff.py`, `CompareView.diff` en la API.
+- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
+  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
+  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
+
+### Cambiado
+
+- **Radiografía más legible** (`frontend/`, vista `?mode=xray`). Selector de escala de color
+  ("Escala común a todos los bloques" / "Escala de este mapa", ambas lineales; parámetro `scale` de
+  la URL): la atención empieza con la escala de su propio mapa (de su mínimo a su máximo) y los
+  mapas de tokens con la común; el *rollout* siempre con la suya y sin selector. La leyenda dice
+  siempre el rango pintado. Las miniaturas de cabezas comparten la escala del máximo del bloque
+  (se muestran solo en "Atención de una cabeza" o con un patch elegido). Las notas de la rejilla
+  salen solo cuando aplican, y el porcentaje de atención al prefijo ya no se redondea a "0 %"
+  (`<0.1%`, o un decimal por debajo del 1 %).
+
+### Corregido
+
+- **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
+  distribuido, `launch.py` destruía el grupo de procesos sin esperar a los demás ranks; con gloo,
+  destruirlo mientras otro rank aún tiene trabajo en curso puede abortar el proceso ("terminate
+  called without an active exception", visto en `test_grad_accum_ddp`). Ahora hay un `barrier`
+  antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
+  escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
+  siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
+- **Runs "en curso" en un clon recién hecho:** un run que solo tiene log contaba como en curso si
+  su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
+  los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
+  (`finished_log_state` en `src/web/run_status.py`).
+- **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
+  las GPU visibles del rank 0, no las usadas; el detalle añade `gpus_used` (world size, `single` = 1,
+  mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the
+  visible 2 × Tesla T4") o no se puede saber ("(visible GPUs)"); el batch por GPU usa también
+  `gpus_used`. (2) El test del run deep real (que se salta sin `events_*.jsonl`) tiene ahora un
+  equivalente sintético que corre en la CI. (3) *Veredicto*: la época que cita el texto y el sombreado de la pérdida
+  (`loss_rise_from`) ya no son "época de la alerta menos el umbral" a secas, sino la que sigue al
+  último valor dentro del 5 % del mínimo (el ruido de `val_loss` en PANDA es del 3-7 %), si es
+  anterior, buscando solo desde la alerta de overfitting anterior; así el sombreado empieza donde
+  la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). El nivel (serious o info)
+  sigue contando desde el umbral: ningún run cambia de nivel. Cambian 12 de los 186 runs. Además,
+  `gpu_count` reconoce la carpeta `ddp_hetero` (1 GPU) y el batch por GPU solo se reparte en `ddp`.
+- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
+  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
+  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
+  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
+
 ## [1.9.0] - 2026-12-08
 
 ### Añadido
@@ -1359,7 +1475,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0

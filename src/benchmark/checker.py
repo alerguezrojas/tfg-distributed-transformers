@@ -63,7 +63,7 @@ class BenchmarkChecker:
         self._spec = dataset_spec_from_config(self._config)
         # Input side the training uses (model.img_size); 224 when unset.
         self._img_size = (self._config.get("model") or {}).get("img_size")
-        self._task = self._spec.make_task()
+        self._task = self._spec.make_task(self._config)   # con las cabezas auxiliares de la config
         # Opciones de memoria del entrenamiento (training.grad_accum_steps / grad_checkpointing)
         # que el benchmark también aplica, para medir su efecto real.
         self._train_cfg = self._config.get("training") or {}
@@ -73,7 +73,7 @@ class BenchmarkChecker:
     def run(self) -> BenchmarkReport:
         print(f"Cargando modelo {self._model_name}...")
         model = build_model(model_name=self._model_name, pretrained=False,
-                            num_classes=self._spec.num_classes,
+                            num_classes=self._spec.head_outputs(self._config.get("data")),
                             in_chans=self._spec.in_channels,
                             img_size=self._img_size,
                             pooling=(self._config.get("model") or {}).get("pooling"))

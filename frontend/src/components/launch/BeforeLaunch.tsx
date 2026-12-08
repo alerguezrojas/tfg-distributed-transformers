@@ -4,6 +4,7 @@ import { fmtInt } from "../../lib/format";
 import { fmtDuration } from "../../lib/utils";
 import { Button, Panel } from "../ui/primitives";
 import { CheckRow, CommandBox } from "./common";
+import { CostOfRecording } from "./CostOfRecording";
 
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -83,6 +84,7 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
             <h3 className="m-0 text-ui font-medium">{t("launch.estimate")}</h3>
             <Estimate e={check.estimate} epochs={epochs} />
           </section>
+          {check.overhead && <CostOfRecording o={check.overhead} />}
           <section className="flex flex-col gap-1">
             <h3 className="m-0 text-ui font-medium">{t("launch.checks")}</h3>
             <ul className="m-0 flex list-none flex-col p-0">

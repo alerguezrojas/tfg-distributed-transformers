@@ -198,6 +198,24 @@ class TestMonitorSection:
         with pytest.raises(ConfigError, match="mapping"):
             validate_config(self._with([1, 2]))
 
+    def test_valid_xray(self):
+        validate_config(self._with({"xray": {"enabled": True, "samples": 2, "attention_rows": 2,
+                                             "step": False, "key_grid": 8}}))
+        validate_config(self._with({"xray": None}))
+
+    @pytest.mark.parametrize("xray, message", [
+        ({"smaples": 1}, "monitor.xray.smaples is not a known key"),
+        ({"samples": 0}, "monitor.xray.samples must be >= 1"),
+        ({"step": 1}, "monitor.xray.step must be bool"),
+        ({"histogram_bins": 1}, "must be >= 2"),
+        ({"samples": 2, "attention_rows": 3}, "attention_rows must be <= samples"),
+        ([1], "monitor.xray must be a mapping"),
+    ])
+    def test_invalid_xray(self, xray, message):
+        cfg = self._with({"xray": xray})
+        with pytest.raises(ConfigError, match=message):
+            validate_config(cfg)
+
 
 class TestCheckpointKeep:
     @pytest.mark.parametrize("keep", ["best_last", "all", None])

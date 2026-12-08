@@ -96,7 +96,7 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
                     precision: str | None = None, layers: list[str] | None = None,
                     fn: list[str] | None = None, n_gpus: int = 2, nnodes: int = 1,
                     node_rank: int = 0, master_addr: str = "localhost",
-                    master_port: int = 29500, monitor: bool = False,
+                    master_port: int = 29500, monitor: bool = False, xray: bool = False,
                     seed: int | None = None, data_root: str | None = None,
                     machine: str | None = None,
                     overrides: list[str] | None = None, batch_size: int | None = None,
@@ -138,6 +138,8 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
     common += ["--trace", trace]                      # every script accepts --trace
     if monitor:
         common += ["--monitor"]                       # every script accepts --monitor
+    if xray:
+        common += ["--xray"]                          # ... and --xray
     if precision and precision != "fp32" and "precision" not in spec.unsupported:
         common += ["--precision", precision]          # fp32 is the implicit default
     if layers:
@@ -364,6 +366,9 @@ def train(
     monitor: bool = typer.Option(False, "--monitor",
                                  help="Per-sample predictions, embeddings, Grad-CAM and "
                                       "layer stats every epoch (see the web Inspector)."),
+    xray: bool = typer.Option(False, "--xray",
+                              help="X-ray: one sample block by block and one training step "
+                                   "module by module (implies --monitor; see docs/inspeccion.md)."),
     batch_size: Optional[int] = typer.Option(None, help="Override training.batch_size (per GPU in ddp)."),
     resume: Optional[str] = typer.Option(None, help="Checkpoint (.pt or run folder) to resume from."),
     inspect: Optional[str] = typer.Option(None, help="Comma-separated: model-summary,grad-monitor,"
@@ -396,8 +401,8 @@ def train(
                               precision=precision, layers=_csv(layers), fn=_csv(fn),
                               n_gpus=n_gpus, nnodes=nnodes, node_rank=node_rank,
                               master_addr=master_addr, master_port=master_port,
-                              monitor=monitor, seed=seed, data_root=data_root, machine=machine,
-                              overrides=set_, batch_size=batch_size, resume=resume,
+                              monitor=monitor, xray=xray, seed=seed, data_root=data_root,
+                              machine=machine, overrides=set_, batch_size=batch_size, resume=resume,
                               inspect=_csv(inspect), launcher=launcher,
                               micro_batches=micro_batches)
     except ValueError as err:
@@ -436,7 +441,7 @@ def _detach_train(opts: Mapping) -> None:
         strategy=opts["strategy"], config=opts["config"], model=opts["model"],
         epochs=opts["epochs"], seed=opts["seed"], batch_size=opts["batch_size"],
         precision=opts["precision"], trace=opts["trace"], layers=tuple(_csv(opts["layers"]) or ()),
-        fn=tuple(_csv(opts["fn"]) or ()), monitor=opts["monitor"],
+        fn=tuple(_csv(opts["fn"]) or ()), monitor=opts["monitor"], xray=opts["xray"],
         inspect=tuple(_csv(opts["inspect"]) or ()), n_gpus=opts["n_gpus"],
         micro_batches=opts["micro_batches"], gpus=gpu_ids, machine=opts["machine"],
         overrides=tuple(opts["set_"] or ()))
@@ -1050,6 +1055,33 @@ def report(
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(1)
     console.print(f"[green]Report written:[/] {out}")
+
+
+@app.command()
+def health(
+    run: str = typer.Argument(..., help="A run id or DDMMYYYY_HHMMSS stamp (searched under logs/), "
+                                        "or a path to a file or folder of the run."),
+    json_out: bool = typer.Option(False, "--json", help="Print the report as JSON (schema in "
+                                  "docs/guia_de_uso.md) instead of text."),
+) -> None:
+    """Health report of a run in plain text or JSON: status, verdict, best epoch and main metric,
+    and its alerts by code (count, first epoch), each with the datum that proves it and where to
+    see it. Reads logs only (no torch, no GPU). Exit code 0, 1 if the run is not found, 3 if it
+    raised a critical alert, 4 if it failed (2 is Typer's usage error)."""
+    import json
+
+    from src.api.service import RunStore
+    from src.api import run_health as rh
+
+    store = RunStore(ROOT)
+    try:
+        report = rh.build(store, rh.resolve(store, run))
+    except rh.RunNotFound as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(rh.EXIT_ERROR)
+    typer.echo(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) if json_out
+               else rh.render_text(report))
+    raise typer.Exit(report.exit_code)
 
 
 @app.command()

@@ -57,10 +57,24 @@ monitor:
     gpu_mem_pct: 95.0             # memoria de GPU usada (%)
     gpu_temp_c: 85.0              # temperatura de GPU (°C)
     throughput_drop_factor: 0.5   # muestras/s < k × mediana de las épocas anteriores
+  xray:                   # radiografía: una muestra y un paso, capa a capa (todas opcionales)
+    enabled: false        # también con --xray
+    samples: 4            # imágenes del panel de Grad-CAM que se siguen (las S primeras)
+    attention_rows: 1     # de esas, cuántas guardan adónde mira cada parche (pesa más)
+    queries: 6            # rejilla k × k de parches de consulta para esas filas
+    key_grid: 16          # las claves se agregan a lo sumo a key_grid × key_grid (suma de masa)
+    step: true            # radiografía de un paso de entrenamiento por época inspeccionada
+    step_batch: 10        # batch capturado (se acota a la época y, con acumulación, al que cierra el grupo)
+    histogram_bins: 32
 ```
 
 `--monitor` en `train_single_gpu.py`, `train_ddp.py`, `train_heterogeneous_ddp.py` y el de
-paralelismo de modelo equivale a `monitor.enabled: true`.
+paralelismo de modelo equivale a `monitor.enabled: true`. `--xray` (también en `paravit train`)
+equivale a `monitor.xray.enabled: true` e **implica el monitor**: pedir la radiografía a propósito
+lo activa, con sus valores por omisión, aunque `monitor.enabled` esté apagado (lo mismo ocurre si
+solo se escribe `monitor.xray.enabled: true` en el YAML). Se captura en las mismas épocas que el
+monitor de predicciones (`monitor.every`). La muestra sale del panel de Grad-CAM, así que
+`gradcam: 0` la deja sin muestra (el paso sigue funcionando).
 
 ## Eventos nuevos
 
@@ -69,6 +83,7 @@ paralelismo de modelo equivale a `monitor.enabled: true`.
 | `system` | `gpus`: lista de `{index, uuid, name, util_pct, mem_used_mb, mem_total_mb, power_w, temp_c, sm_clock_mhz}`; `cpu_pct` (equipo), `ram_used_pct`, `proc_cpu_pct`, `proc_rss_mb` | Cada `system_interval_s` s desde un hilo aparte (sin NVML: `gpus` vacío) |
 | `monitor_start` | `dir` (relativo al log), `samples`, `panel`, `classes`, `full_val`, `embedding_dim` | Al empezar el run, si el monitor está activo |
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
+| `xray` | `epoch`, `files` (relativos al log: `xray_<EEE>.npz` y, si se capturó el paso, `step_<EEE>.npz`), `seconds` (lo que tardó la captura de la muestra más la escritura del paso, para el coste de la inspección) | Tras cada época inspeccionada, si `monitor.xray` ([diseño](diseno_radiografia.md)) |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
 | `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}`; `spec`: descripción formal de la red (ver `docs/eventos.md`) | Una vez, tras el primer batch capturado, si `monitor.architecture` |
@@ -195,9 +210,9 @@ proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
   en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
   esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
-## Inventario de las opciones por capa y su coste (01/12/2026)
+## Inventario de las opciones por capa y su coste (01/12/2026; radiografía, 08/12/2026)
 
-Hay cuatro sistemas que miden cosas por capa. Se solapan en parte y cuestan muy distinto:
+Hay cinco sistemas que miden cosas por capa. Se solapan en parte y cuestan muy distinto:
 
 | Opción | Qué mide | Dónde lo deja | Cuándo | Sobrecoste medido |
 |---|---|---|---|---|
@@ -206,11 +221,22 @@ Hay cuatro sistemas que miden cosas por capa. Se solapan en parte y cuestan muy 
 | `--trace deep --inspect grad-monitor` | media, desviación y máximo de la salida de **cada módulo hoja**, fracción de valores con \|x\| < 1e-6, norma del gradiente por módulo y por parámetro | solo el log de texto | **todos** los batches | **×3,0** |
 | `… batch-table`, `anomalies`, `model-summary` | tabla por capa cada N batches; avisos de "neuronas muertas", gradiente que se desvanece o explota; resumen de torchinfo | log de texto | cada N batches / fin de época / inicio | sin coste extra apreciable sobre `grad-monitor` |
 | `--layers hooks` | media de \|activación\| de cada `nn.Linear` | log de texto | cada 5 épocas | +8 % |
+| `--xray` (radiografía, [diseño](diseno_radiografia.md)) | por imagen y bloque: norma y cambio de cada token, atención de cada cabeza y rollout; en un paso real, distribución de la salida, gradiente y tiempo de **cada módulo hoja** | `inspect_*/xray_*.npz` y `step_*.npz` (web) | 4 imágenes al final de la época y un paso por época | +0,5 % (ViT-Ti) y +0,2 % (ViT-B) sobre `--monitor` |
 
 Medida: DermaMNIST, ViT-Ti a 224, lote 128, RTX 3060 Ti, tiempo de entrenamiento de la época 2,
 dos repeticiones por opción (12,1-12,2 s sin nada; 36,6-37,6 s con `grad-monitor`). Ninguna opción
 cambia el resultado: AUC de validación 0,9099 en las 12 ejecuciones. Datos:
 [`research/datos/sobrecoste_inspeccion.csv`](research/datos/sobrecoste_inspeccion.csv).
+
+La radiografía se midió aparte (08/12/2026), en la misma máquina y con DermaMNIST: ViT-Ti a 224 con
+lote 128 en fp32, y ViT-B/16 a 224 con lote 32 y AMP. Hubo dos runs de 3 épocas con `--monitor` y dos
+con `--monitor --xray` por modelo. En las épocas 2 y 3, la época pasa de 13,56 s a 13,64 s en ViT-Ti
+y de 44,02 s a 44,11 s en ViT-B. En los dos casos la diferencia es lo que tarda la propia captura al
+final de la época (0,07 s y 0,12 s): el paso medido y los *hooks* no se notan en el resto de la época.
+Cada época deja unos 0,5 MB (ViT-Ti) o 2 MB (ViT-B) de `xray_*.npz` y unos 14 KB de `step_*.npz`.
+Las cuatro ejecuciones de cada modelo dan la misma AUC (0,9210 y 0,9459): observar no cambia el
+entrenamiento. Datos: [`research/datos/sobrecoste_radiografia.csv`](research/datos/sobrecoste_radiografia.csv)
+(runs `08122026_2143`-`2156` en `logs/local/medmnist_derma/single/`).
 
 **Lectura:**
 
@@ -224,6 +250,10 @@ cambia el resultado: AUC de validación 0,9099 en las 12 ejecuciones. Datos:
 - Recomendación: el monitor (eventos, web) es la vía principal. El modo deep queda para depurar
   en consola, y conviene que muestree (cada N batches) en vez de medir todos. `--layers hooks` es
   candidata a retirarse. La medida de activaciones muertas o saturadas, si se añade, va al monitor.
+
+Launch muestra estas cifras (+9 %, ×3,0, sobre el tiempo de entrenamiento de la época) junto a lo medido en los runs anteriores del mismo modelo:
+los segundos de una captura frente a la época y la razón entre épocas (con validación) con y sin el modo deep, solo entre runs iguales en batch, imágenes, resolución y monitor
+(`src/analysis/inspection_cost.py`; [`web_v2.md`](web_v2.md)). Un test comprueba las constantes contra el CSV.
 
 El análisis conjunto de estos datos en varios runs (LLRD, cambios por profundidad, colapso y
 si anticipan problemas) está en [estudio_capas.md](estudio_capas.md).
@@ -356,6 +386,40 @@ puede ocupar decenas de MB. Ficheros NumPy comprimidos (`np.savez_compressed`):
 | `val_probs` | `(N, C)` float16 | Probabilidades de toda la validación (si `N×C ≤ full_val_max`) |
 | `val_targets` | `(N, C)` uint8 | Etiquetas reales alineadas con `val_probs` |
 | `threshold` | `()` float32 | Umbral óptimo de validación de la época (o 0,5) |
+
+**`xray_<EEE>.npz` y `step_<EEE>.npz`** (con `monitor.xray`, una pareja por época inspeccionada):
+la muestra seguida bloque a bloque (mapas de tokens, atención por cabeza y *rollout*) y un paso
+de entrenamiento módulo a módulo (estadísticos, histogramas, gradientes y tiempos medidos). Las
+claves, formas y tipos están en el contrato [`diseno_radiografia.md`](diseno_radiografia.md) (§4.1
+y §4.2); la captura es `src/training/xray.py`. Cómo se mide, en corto:
+
+- **Muestra** (`capture_sample`): un *forward* aparte en el contexto de la captura del monitor (eval,
+  sin gradiente, mismo *autocast*). La atención se recalcula desde la salida de `qkv` (como la
+  entropía), **de una imagen en una**, para no materializar `S × N × N × H`. Solo la `Attention`
+  estándar de ViT escribe `attn_*`, `rollout` y `query_index`; Swin y CNN solo los mapas de tokens
+  (en la rejilla del primer bloque, repitiendo celdas). `token_change` es NaN donde el bloque cambia
+  la forma de su entrada (el primer bloque de cada etapa de ResNet).
+- **Paso** (`StepXRay`): *hooks* siempre registrados en cada módulo hoja y en cada bloque, que solo
+  trabajan en el batch armado (`step_batch`). Lo escrito en el *batch hook*, que el `Trainer` llama
+  tras el optimizador y antes del siguiente `zero_grad`: ahí `.grad` sigue disponible
+  (`wgrad_rms`; bajo AMP ya viene sin escalar, y con `grad_clip` tras recortar). `grad_rms`, que se
+  mide durante el *backward*, se divide por la escala de AMP como en el monitor de arquitectura.
+  El histograma se calcula en el dispositivo (sin sincronizar, equivale a `torch.histc`). Los tiempos
+  usan `torch.cuda.Event` (`timer = cuda_event`) o `perf_counter` en CPU (`cpu_wall`); a `block_fwd_ms`
+  y `block_bwd_ms` se les resta el tiempo de las propias estadísticas que se calculan dentro del bloque,
+  y `step_ms` es el paso entero con ese coste incluido. El fichero añade `blocks` (los nombres a los
+  que apunta `block`).
+
+Detalles del paso: con micro-lotes (`micro_batches > 1`) los tiempos y estadísticos son los del
+**primer micro-lote**; el batch capturado se desplaza al siguiente que no capture el monitor de
+arquitectura (sus SVD inflarían los tiempos; sin ninguno en la época, no hay paso); la atención y el
+*rollout* se calculan en float32 sin *autocast*; `units_off` toma el eje de canales del módulo
+anterior (`Linear`/`LayerNorm`: último; convolución o normalización por canal: el 1); y los eventos
+se leen tras una sincronización explícita, fuera del paso medido. `--xray` activa de verdad el
+monitor (`monitor.enabled` efectivo, también para las alertas por batch).
+
+Observar no cambia el entrenamiento (sin números aleatorios, los *hooks* de tensor no devuelven
+nada) y cualquier error desactiva la radiografía con un aviso, sin parar el run.
 
 **`groups.npz`** (opcional; lo escribe el monitor cuando el dataset de validación expone un método
 `groups()` que devuelve `{variable: vector por muestra}`, también si llega envuelto en `Subset`;
