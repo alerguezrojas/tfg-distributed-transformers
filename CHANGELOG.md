@@ -35,6 +35,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   forward y backward por bloque, el tiempo fuera de los módulos, la pila plegable con histogramas y la
   ficha de cada módulo, diciendo siempre qué reloj se usó. Fixture sintético del contrato en
   `tests/fixtures/make_xray_run.py`.
+- **Sobrecoste medido de la radiografía** ([`docs/inspeccion.md`](docs/inspeccion.md), inventario):
+  en la RTX 3060 Ti con DermaMNIST, `--xray` sobre `--monitor` alarga la época un 0,5 % en ViT-Ti
+  (fp32, lote 128) y un 0,2 % en ViT-B/16 (AMP, lote 32), lo mismo que tarda la captura al final de
+  la época (0,07 s y 0,12 s); unos 0,5 MB o 2 MB por época en disco y la misma AUC con y sin ella.
+  Datos en `docs/research/datos/sobrecoste_radiografia.csv` y los ocho runs en `logs/`.
 - **`paravit health RUN [--json]`** ([`docs/guia_de_uso.md`](docs/guia_de_uso.md)): informe de salud de
   un run en texto llano o JSON estable, pensado para la terminal, el clúster por SSH y agentes de
   código. Da el estado (terminado, en curso, sin actividad o fallido), el veredicto, la mejor época y
@@ -71,6 +76,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
   qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
   diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
+
+### Cambiado
+
+- **Radiografía más legible** (`frontend/`, vista `?mode=xray`). Selector de escala de color
+  ("Escala común a todos los bloques" / "Escala de este mapa", ambas lineales; parámetro `scale` de
+  la URL): la atención empieza con la escala de su propio mapa (de su mínimo a su máximo) y los
+  mapas de tokens con la común; el *rollout* siempre con la suya y sin selector. La leyenda dice
+  siempre el rango pintado. Las miniaturas de cabezas comparten la escala del máximo del bloque
+  (se muestran solo en "Atención de una cabeza" o con un patch elegido). Las notas de la rejilla
+  salen solo cuando aplican, y el porcentaje de atención al prefijo ya no se redondea a "0 %"
+  (`<0.1%`, o un decimal por debajo del 1 %).
 
 ### Corregido
 

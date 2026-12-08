@@ -165,8 +165,13 @@ Dos paneles, con la estética de la web (la figura en el panel oscuro, colores d
 1. **Una muestra, bloque a bloque.** La imagen grande con un mapa encima y un deslizador de
    profundidad (bloque 1 a B) que se puede reproducir paso a paso (solo al pulsar; respeta *reduced
    motion*). Capa del mapa: energía de los tokens, cuánto reescribe el bloque, atención de una
-   cabeza o *rollout*. Al lado, la rejilla de cabezas del bloque (mapas pequeños, uno por cabeza;
-   clic para elegir). Clic en un parche de la imagen: adónde mira ese parche (la consulta guardada
+   cabeza o *rollout*. La escala de color es lineal y la leyenda dice siempre su rango: común a
+   todos los bloques o la del propio mapa (de su mínimo a su máximo), a elección en energía,
+   reescritura y atención (por omisión, común en las dos primeras y propia en la atención); el
+   *rollout* y el mapa de un patch tienen siempre la suya. Al lado, la rejilla de cabezas del bloque
+   (mapas pequeños, uno por cabeza, todos en la escala del máximo del bloque; solo en la atención o
+   con un patch elegido; clic para elegir). Las notas sobre la rejilla (repetición de celdas en
+   Swin y CNN, agregado de claves) solo salen cuando aplican. Clic en un parche de la imagen: adónde mira ese parche (la consulta guardada
    más cercana, marcada). Encima, clase real, predicha y probabilidad.
 2. **Un paso, módulo a módulo.** La pila de módulos agrupada por bloques (plegable), cada fila con
    su histograma en miniatura, RMS de activación y gradiente, neuronas apagadas y una barra de tiempo;

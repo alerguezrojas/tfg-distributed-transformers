@@ -210,9 +210,9 @@ proyecto está en [`docs/modelos/figuras/`](modelos/figuras/).
   en ResNet, la última BatchNorm de cada bloque empieza a cero (`zero_init_last` de timm), así que
   esos bloques no cambian su entrada ni reciben gradiente en sus convoluciones al principio.
 
-## Inventario de las opciones por capa y su coste (01/12/2026)
+## Inventario de las opciones por capa y su coste (01/12/2026; radiografía, 08/12/2026)
 
-Hay cuatro sistemas que miden cosas por capa. Se solapan en parte y cuestan muy distinto:
+Hay cinco sistemas que miden cosas por capa. Se solapan en parte y cuestan muy distinto:
 
 | Opción | Qué mide | Dónde lo deja | Cuándo | Sobrecoste medido |
 |---|---|---|---|---|
@@ -221,11 +221,22 @@ Hay cuatro sistemas que miden cosas por capa. Se solapan en parte y cuestan muy 
 | `--trace deep --inspect grad-monitor` | media, desviación y máximo de la salida de **cada módulo hoja**, fracción de valores con \|x\| < 1e-6, norma del gradiente por módulo y por parámetro | solo el log de texto | **todos** los batches | **×3,0** |
 | `… batch-table`, `anomalies`, `model-summary` | tabla por capa cada N batches; avisos de "neuronas muertas", gradiente que se desvanece o explota; resumen de torchinfo | log de texto | cada N batches / fin de época / inicio | sin coste extra apreciable sobre `grad-monitor` |
 | `--layers hooks` | media de \|activación\| de cada `nn.Linear` | log de texto | cada 5 épocas | +8 % |
+| `--xray` (radiografía, [diseño](diseno_radiografia.md)) | por imagen y bloque: norma y cambio de cada token, atención de cada cabeza y rollout; en un paso real, distribución de la salida, gradiente y tiempo de **cada módulo hoja** | `inspect_*/xray_*.npz` y `step_*.npz` (web) | 4 imágenes al final de la época y un paso por época | +0,5 % (ViT-Ti) y +0,2 % (ViT-B) sobre `--monitor` |
 
 Medida: DermaMNIST, ViT-Ti a 224, lote 128, RTX 3060 Ti, tiempo de entrenamiento de la época 2,
 dos repeticiones por opción (12,1-12,2 s sin nada; 36,6-37,6 s con `grad-monitor`). Ninguna opción
 cambia el resultado: AUC de validación 0,9099 en las 12 ejecuciones. Datos:
 [`research/datos/sobrecoste_inspeccion.csv`](research/datos/sobrecoste_inspeccion.csv).
+
+La radiografía se midió aparte (08/12/2026), en la misma máquina y con DermaMNIST: ViT-Ti a 224 con
+lote 128 en fp32, y ViT-B/16 a 224 con lote 32 y AMP. Hubo dos runs de 3 épocas con `--monitor` y dos
+con `--monitor --xray` por modelo. En las épocas 2 y 3, la época pasa de 13,56 s a 13,64 s en ViT-Ti
+y de 44,02 s a 44,11 s en ViT-B. En los dos casos la diferencia es lo que tarda la propia captura al
+final de la época (0,07 s y 0,12 s): el paso medido y los *hooks* no se notan en el resto de la época.
+Cada época deja unos 0,5 MB (ViT-Ti) o 2 MB (ViT-B) de `xray_*.npz` y unos 14 KB de `step_*.npz`.
+Las cuatro ejecuciones de cada modelo dan la misma AUC (0,9210 y 0,9459): observar no cambia el
+entrenamiento. Datos: [`research/datos/sobrecoste_radiografia.csv`](research/datos/sobrecoste_radiografia.csv)
+(runs `08122026_2143`-`2156` en `logs/local/medmnist_derma/single/`).
 
 **Lectura:**
 

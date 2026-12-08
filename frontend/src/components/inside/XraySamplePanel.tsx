@@ -6,8 +6,9 @@ import { api, type XrayIndex, type XraySample } from "../../lib/api";
 import { fmtValue } from "../../lib/charts";
 import { cn } from "../../lib/utils";
 import {
-  cellAt, cellBox, cellOf, clampInt, fmtShare, isNotComparable, layerMax, layersAvailable, maxOf, nearestQuery, nextBlock, peakOf, pickEpoch,
-  type Grid, type XrayLayer,
+  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtShare, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange,
+  maxOf, nearestQuery, nextBlock, peakOf, pickEpoch, scaleEnds,
+  type Grid, type ScaleMode, type XrayLayer,
 } from "../../lib/xray";
 import { Notice, queryStatus } from "./common";
 import { Segmented, Select } from "../ui/primitives";
@@ -24,6 +25,8 @@ export interface XrayState {
   block: number;
   head: number;
   layer: XrayLayer;
+  /** Chosen colour scale, or null for the one the layer starts with. */
+  scale: ScaleMode | null;
   /** Chosen stored query (position in ``query_index``), or null. */
   query: number | null;
 }
@@ -59,6 +62,7 @@ export function XraySamplePanel({
   const layers = layersAvailable(hasAttention);
   const layer = layers.includes(state.layer) ? state.layer : "token_norm";
   const block = clampInt(state.block, 1, Math.max(1, nBlocks), nBlocks);
+  const scale = state.scale ?? defaultScale(layer);
   const head = clampInt(state.head, 1, Math.max(1, index.heads ?? 1), 1);
   const canQuery = hasAttention && sample < index.attention_rows && index.query_index.length > 0;
   const activeQuery = canQuery && state.query != null && state.query < index.query_index.length ? state.query : null;
@@ -99,8 +103,8 @@ export function XraySamplePanel({
   // What is drawn: the stored query's attention if one is chosen, else the chosen layer.
   const attMap = activeQuery != null && att.data && att.data.block === block - 1 && att.data.head === head - 1 ? (att.data.maps[activeQuery] as Grid | undefined) : undefined;
   const shown = attMap
-    ? { map: attMap, max: maxOf(attMap), layer: "query" as const, fixed: false }
-    : layerMap(d, layer, block - 1, head - 1, maxima);
+    ? { map: attMap, min: 0, max: maxOf(attMap), layer: "query" as const, fixed: false }
+    : layerMap(d, layer, block - 1, head - 1, maxima, scale);
   const layerName = t(`xray.layer.${shown.layer}`);
   const peak = peakOf(shown.map);
   // The keys of a query are added up on kh x kw cells, each grouping n x m patches.
@@ -120,8 +124,12 @@ export function XraySamplePanel({
       ? t("xray.how.query", { row: qCell.row + 1, col: qCell.col + 1, head, block, n: cellN, m: cellM })
       : shown.layer === "attn" && prefix == null
         ? t("xray.how.attnNoPrefix", { head, block, query: queryText })
-        : t(`xray.how.${shown.layer}`, { block, head, query: queryText, prefix: fmtShare(prefix) });
+        : shown.layer === "attn" && isTinyShare(prefix)
+          ? t("xray.how.attnTiny", { head, block, query: queryText })
+          : t(`xray.how.${shown.layer}`, { block, head, query: queryText, prefix: fmtSmallShare(prefix) });
 
+  // The keys of a query are added up on coarser cells only when the key grid is smaller than the maps.
+  const keyFactor = index.key_grid.length === 2 && index.key_grid[0]! > 0 && index.key_grid[1]! > 0 ? Math.max(gh / index.key_grid[0]!, gw / index.key_grid[1]!) : 1;
   const header = predictionHeader(t, d.classes, d.label, d.pred, d.probs);
 
   const onPick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -131,9 +139,14 @@ export function XraySamplePanel({
     const c = cellAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, gh, gw);
     setQuery(nearestQuery(index.query_index, gw, c.row, c.col));
   };
-  const choose = (l: XrayLayer) => set({ layer: l, query: null });
+  const choose = (l: XrayLayer) => set({ layer: l, scale: null, query: null });
   // With a query chosen the map stays on it (for the new head); else the map turns to attention.
-  const pickHead = (h: number) => set(activeQuery != null ? { head: h + 1 } : { head: h + 1, layer: "attn" });
+  const pickHead = (h: number) => set(activeQuery != null ? { head: h + 1 } : { head: h + 1, layer: "attn", scale: null });
+  // The heads are shown where they say something: the attention map, or the map of a patch (they
+  // choose the head it reads). Within the block they share one scale, so they compare with each other.
+  const showHeads = hasAttention && !!d.attn_cls && (layer === "attn" || activeQuery != null);
+  const headsMax = maxOf(d.attn_cls?.[block - 1]);
+  const [, headsHi] = scaleEnds(headsMax);
 
   return (
     <section aria-labelledby="xray-sample" className="flex flex-col gap-5">
@@ -172,6 +185,17 @@ export function XraySamplePanel({
           value={layer}
           onChange={choose}
         />
+        {hasScaleChoice(layer, activeQuery != null) && (
+          <Segmented
+            label={t("xray.scale")}
+            options={[
+              { value: "common" as const, label: t("xray.scale.common") },
+              { value: "own" as const, label: t("xray.scale.own") },
+            ]}
+            value={scale}
+            onChange={(v) => set({ scale: v })}
+          />
+        )}
       </div>
 
       <div className="rounded-slab bg-slab p-5 text-slab-ink sm:p-6">
@@ -185,7 +209,7 @@ export function XraySamplePanel({
               {info?.thumbnail && (
                 <img src={info.thumbnail} alt={t("xray.thumbAlt", { n: sample + 1 })} className="absolute inset-0 size-full object-cover [image-rendering:pixelated]" />
               )}
-              <HeatCanvas map={shown.map} max={shown.max} stops={SLAB_HEX} label={alt} className="absolute inset-0 size-full" />
+              <HeatCanvas map={shown.map} min={shown.min} max={shown.max} stops={SLAB_HEX} label={alt} className="absolute inset-0 size-full" />
               {qCell && (
                 <span
                   aria-hidden
@@ -200,6 +224,7 @@ export function XraySamplePanel({
             <ScaleLegend
               stops={SLAB_HEX}
               max={shown.max}
+              min={shown.min}
               text={(lo, hi) => t(shown.fixed ? "xray.legend.fixed" : "xray.legend.own", { min: lo, max: hi })}
             />
             <div className="flex flex-col gap-2">
@@ -242,7 +267,7 @@ export function XraySamplePanel({
 
           <div className="flex min-w-0 flex-col gap-4">
             <p className="m-0 max-w-prose text-ui text-slab-ink">{how}</p>
-            {hasAttention && d.attn_cls ? (
+            {showHeads && d.attn_cls ? (
               <div className="flex flex-col gap-2">
                 <h3 className="m-0 text-ui font-medium text-slab-ink">{t("xray.heads", { n: block })}</h3>
                 <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2 p-0">
@@ -258,16 +283,16 @@ export function XraySamplePanel({
                           h + 1 === head ? "border-[#b9b0f2]" : "border-transparent hover:border-white/30",
                         )}
                       >
-                        <HeatCanvas map={m} max={maxima.attn} stops={SLAB_HEX} label="" alpha={1} floor={1} className="aspect-square w-full" />
+                        <HeatCanvas map={m} max={headsMax} stops={SLAB_HEX} label="" alpha={1} floor={1} className="aspect-square w-full" />
                       </button>
                     </li>
                   ))}
                 </ul>
-                <p className="m-0 text-xs text-slab-ink-2">{t("xray.headsNote")}</p>
+                <p className="m-0 text-xs text-slab-ink-2">{t("xray.headsNote", { max: headsHi })}</p>
               </div>
-            ) : (
+            ) : !hasAttention ? (
               <p className="m-0 text-ui text-slab-ink-2">{t("xray.noAttention")}</p>
-            )}
+            ) : null}
 
             {hasAttention && (
               <div className="flex flex-col gap-2">
@@ -308,8 +333,10 @@ export function XraySamplePanel({
                 )}
               </div>
             )}
-            <p className="m-0 text-xs text-slab-ink-2">{t("xray.gridNote", { h: gh, w: gw })}</p>
-            {index.key_grid.length === 2 && index.key_grid[0]! > 0 && index.key_grid[1]! > 0 && (
+            {/* The index does not say which blocks were repeated to fit the grid; only the networks that
+                shrink the image (Swin, ResNet) lack standard attention, so the note goes with that. */}
+            {!hasAttention && <p className="m-0 text-xs text-slab-ink-2">{t("xray.gridNote", { h: gh, w: gw })}</p>}
+            {keyFactor > 1 && (
               <p className="m-0 text-xs text-slab-ink-2">
                 {t("xray.gridKeys", { kh: index.key_grid[0]!, kw: index.key_grid[1]!, n: gh / index.key_grid[0]!, m: gw / index.key_grid[1]! })}
               </p>
@@ -340,13 +367,22 @@ function boxStyle(b: ReturnType<typeof cellBox>) {
   return { left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` };
 }
 
-/** The map of ``layer`` at a block and head, with its scale (the maximum over every block). */
+/** The map of ``layer`` at a block and head, with its scale: 0 to the maximum over every block when
+ * it is the common one, the range of the map itself when it is its own. The rollout has no common
+ * scale (it does not change with the depth). */
 function layerMap(
   d: XraySample, layer: XrayLayer, block: number, head: number,
-  max: { token_norm: number; token_change: number; attn: number; rollout: number },
-): { map: Grid; max: number; layer: XrayLayer; fixed: boolean } {
-  if (layer === "attn" && d.attn_cls) return { map: d.attn_cls[block]?.[head] ?? [], max: max.attn, layer, fixed: true };
-  if (layer === "rollout" && d.rollout) return { map: d.rollout, max: max.rollout, layer, fixed: true };
-  const grids = layer === "token_change" ? d.token_change : d.token_norm;
-  return { map: grids[block] ?? [], max: layer === "token_change" ? max.token_change : max.token_norm, layer: layer === "token_change" ? layer : "token_norm", fixed: true };
+  max: { token_norm: number; token_change: number; attn: number; rollout: number }, mode: ScaleMode,
+): { map: Grid; min: number; max: number; layer: XrayLayer; fixed: boolean } {
+  const own = (map: Grid, l: XrayLayer) => ({ map, ...mapRange(map), layer: l, fixed: false });
+  const common = (map: Grid, m: number, l: XrayLayer) => ({ map, min: 0, max: m, layer: l, fixed: true });
+  if (layer === "attn" && d.attn_cls) {
+    const map = d.attn_cls[block]?.[head] ?? [];
+    return mode === "own" ? own(map, layer) : common(map, max.attn, layer);
+  }
+  if (layer === "rollout" && d.rollout) return own(d.rollout, layer);
+  const change = layer === "token_change";
+  const map = (change ? d.token_change : d.token_norm)[block] ?? [];
+  const l = change ? layer : "token_norm";
+  return mode === "own" ? own(map, l) : common(map, change ? max.token_change : max.token_norm, l);
 }

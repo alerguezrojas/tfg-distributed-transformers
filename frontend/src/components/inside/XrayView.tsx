@@ -4,13 +4,13 @@ import { useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { useLiveMs } from "../../lib/live";
-import { clampInt, isLayer, type ModuleOrder } from "../../lib/xray";
+import { clampInt, isLayer, isScaleMode, type ModuleOrder } from "../../lib/xray";
 import { Notice, queryStatus } from "./common";
 import { XraySamplePanel, type XrayState } from "./XraySamplePanel";
 import { XrayStepPanel } from "./XrayStepPanel";
 
 /** The URL keys of this mode, so that leaving it can clean them up. */
-export const XRAY_PARAMS = ["epoch", "sample", "block", "head", "layer", "query", "stepEpoch", "order"] as const;
+export const XRAY_PARAMS = ["epoch", "sample", "block", "head", "layer", "scale", "query", "stepEpoch", "order"] as const;
 /** The ones the workbench does not use: leaving X-ray keeps ``epoch`` and ``block`` (it uses them too). */
 export const XRAY_ONLY_PARAMS = XRAY_PARAMS.filter((k) => k !== "epoch" && k !== "block");
 
@@ -48,12 +48,14 @@ export function XrayView({ runId, bestEpoch }: { runId: string; bestEpoch: numbe
   if (!x.available) return <Notice>{x.reason ?? t("xray.sample.none")}</Notice>;
 
   const layer = params.get("layer");
+  const scale = params.get("scale");
   const sampleState: XrayState = {
     epoch: num(params.get("epoch")),
     sample: clampInt(params.get("sample"), 0, 1_000_000, 0),
     block: clampInt(params.get("block"), 1, 1_000_000, x.blocks.length),
     head: clampInt(params.get("head"), 1, 1_000_000, 1),
     layer: isLayer(layer) ? layer : "token_norm",
+    scale: isScaleMode(scale) ? scale : null,
     query: num(params.get("query")) != null && num(params.get("query"))! >= 0 ? Math.trunc(num(params.get("query"))!) : null,
   };
   const order: ModuleOrder = params.get("order") === "time" ? "time" : "depth";
