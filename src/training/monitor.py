@@ -41,10 +41,18 @@ MONITOR_DEFAULTS: dict = {
     "architecture": True, "attention": True, "system_interval_s": 5,
 }
 
+#: Defaults of ``monitor.xray`` (docs/diseno_radiografia.md §3).
+XRAY_DEFAULTS: dict = {
+    "enabled": False, "samples": 4, "attention_rows": 1, "queries": 6, "key_grid": 16,
+    "step": True, "step_batch": 10, "histogram_bins": 32,
+}
+
 
 def monitor_config(cfg: dict) -> dict:
-    """The ``monitor:`` section of a config with every default filled in."""
-    return {**MONITOR_DEFAULTS, **(cfg.get("monitor") or {})}
+    """The ``monitor:`` section of a config with every default filled in (``xray`` is a nested
+    section with its own defaults)."""
+    section = cfg.get("monitor") or {}
+    return {**MONITOR_DEFAULTS, **section, "xray": {**XRAY_DEFAULTS, **(section.get("xray") or {})}}
 
 
 # ── Model helpers ─────────────────────────────────────────────────────────────
@@ -262,6 +270,9 @@ class PredictionMonitor(TrainingListener):
         self._classes = list(classes)
         self._sink = sink
         self._cfg = {**MONITOR_DEFAULTS, **config}
+        self._cfg["xray"] = {**XRAY_DEFAULTS, **(config.get("xray") or {})}
+        self.xray_step = None                    # StepXRay, set by the builder (xray on)
+        self._xray_ok = True
         self._log_dir = Path(log_dir)
         self.dir = self._log_dir / f"inspect_{timestamp}"
         self._val = val_dataset
@@ -271,6 +282,7 @@ class PredictionMonitor(TrainingListener):
         self._targets: torch.Tensor | None = None
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
+        self._xray_pending = None
         self._warned = False
 
     # ── helpers ──────────────────────────────────────────────────────────────
@@ -354,12 +366,14 @@ class PredictionMonitor(TrainingListener):
             return
         self._sink.emit("inspection", epoch=epoch, file=self._rel(path),
                         seconds=round(time.time() - t0, 3))
+        self._emit_xray(epoch)
 
     def _capture(self, epoch: int, val_m: dict) -> Path:
         model = forward_module(self._trainer.model)
         core = core_classifier(self._trainer.model)
         device = self._trainer.device
         was_training = model.training
+        xray_s = 0.0
         head = last_linear(core) if self._cfg["embeddings"] else None
         feats: list[torch.Tensor] = []
         hook = (head.register_forward_hook(lambda _m, inp, _o: feats.append(inp[0].detach()))
@@ -390,6 +404,9 @@ class PredictionMonitor(TrainingListener):
                 hook = None
             if len(self._panel) and self._cam_ok:
                 arrays.update(self._cams(model, core, device, arrays["probs"]))
+            t_xray = time.time()
+            xray = self._xray_sample(model, core, device)
+            xray_s = time.time() - t_xray
         finally:
             if hook is not None:
                 hook.remove()
@@ -397,7 +414,52 @@ class PredictionMonitor(TrainingListener):
         arrays.update(self._full_val(val_m))
         path = self.dir / f"epoch_{epoch:03d}.npz"
         np.savez_compressed(path, **arrays)
+        self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
         return path
+
+    # ── X-ray (docs/diseno_radiografia.md) ───────────────────────────────────
+
+    def _xray_sample(self, model, core, device) -> dict | None:
+        """Arrays of ``xray_<EEE>.npz`` for the panel's first ``samples`` images, or ``None``
+        (off, no panel, or failed: warned once and disabled, the capture goes on)."""
+        cfg = self._cfg["xray"]
+        n = min(int(cfg["samples"]), len(self._panel))
+        if not (cfg["enabled"] and self._xray_ok and n):
+            return None
+        try:
+            from src.training.xray import capture_sample
+            positions = self._panel[:n]
+            images = torch.stack([self._val[int(self._indices[p])][0] for p in positions])
+            return capture_sample(model, core, images.to(device), positions, cfg,
+                                  getattr(self._trainer, "_autocast", None))
+        except Exception as exc:  # noqa: BLE001 — never stop the training
+            self._xray_ok = False
+            self._warn("x-ray of the sample", exc)
+            return None
+
+    def _emit_xray(self, epoch: int) -> None:
+        """Write ``xray_<EEE>.npz`` and emit the ``xray`` event with the files of the epoch (the
+        sample and, if the step was captured, ``step_<EEE>.npz``)."""
+        pending, self._xray_pending = self._xray_pending, None
+        step = self.xray_step.results.pop(epoch, None) if self.xray_step is not None else None
+        if pending is None and step is None:
+            return
+        files, seconds = [], 0.0
+        try:
+            if pending is not None and pending[0] == epoch:
+                path = self.dir / f"xray_{epoch:03d}.npz"
+                t0 = time.time()
+                np.savez_compressed(path, **pending[1])
+                files.append(self._rel(path))
+                seconds += pending[2] + time.time() - t0
+        except Exception as exc:  # noqa: BLE001
+            self._xray_ok = False
+            self._warn("x-ray file", exc)
+        if step is not None:
+            files.append(self._rel(step[0]))
+            seconds += step[1]
+        if files:
+            self._sink.emit("xray", epoch=epoch, files=files, seconds=round(seconds, 3))
 
     def _cams(self, model, core, device, probs: np.ndarray) -> dict:
         images = torch.stack([self._val[int(self._indices[p])][0] for p in self._panel])

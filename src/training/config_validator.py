@@ -337,6 +337,14 @@ _MONITOR_KEYS: dict[str, tuple[type, float | None]] = {
 }
 
 
+# monitor.xray.* (docs/diseno_radiografia.md): key → (type, minimum)
+_XRAY_KEYS: dict[str, tuple[type, float | None]] = {
+    "enabled": (bool, None), "step": (bool, None), "samples": (int, 1),
+    "attention_rows": (int, 0), "queries": (int, 1), "key_grid": (int, 1),
+    "step_batch": (int, 1), "histogram_bins": (int, 2),
+}
+
+
 # monitor.alerts.* (docs/inspeccion.md): key → (type, minimum)
 _ALERT_KEYS: dict[str, tuple[type, float | None]] = {
     "enabled": (bool, None), "loss_divergence_factor": (float, 1), "overfit_epochs": (int, 1),
@@ -383,4 +391,15 @@ def _check_monitor(monitor: dict, errors: list) -> None:
                               f"got {lo!r} >= {hi!r}")
         else:
             errors.append(f"monitor.alerts must be a mapping, got {type(alerts).__name__}")
-    _check_typed("monitor", monitor, _MONITOR_KEYS, errors, extra_keys=("alerts",))
+    xray = monitor.get("xray")
+    if xray is not None:
+        if isinstance(xray, dict):
+            _check_typed("monitor.xray", xray, _XRAY_KEYS, errors)
+            if "attention_rows" in xray and "samples" in xray \
+                    and isinstance(xray["attention_rows"], int) and isinstance(xray["samples"], int) \
+                    and xray["attention_rows"] > xray["samples"]:
+                errors.append("monitor.xray.attention_rows must be <= samples, "
+                              f"got {xray['attention_rows']!r} > {xray['samples']!r}")
+        else:
+            errors.append(f"monitor.xray must be a mapping, got {type(xray).__name__}")
+    _check_typed("monitor", monitor, _MONITOR_KEYS, errors, extra_keys=("alerts", "xray"))

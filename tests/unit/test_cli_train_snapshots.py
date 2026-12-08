@@ -50,3 +50,9 @@ def test_train_command_with_every_option(strategy):
 @pytest.mark.parametrize("strategy", sorted(MIN_CMDS))
 def test_train_command_defaults(strategy):
     assert build_train_cmd(strategy, "c.yaml") == MIN_CMDS[strategy]
+
+
+def test_xray_flag_is_forwarded_after_monitor():
+    cmd = build_train_cmd("single", "c.yaml", monitor=True, xray=True)
+    assert cmd.index("--monitor") < cmd.index("--xray")
+    assert "--xray" not in build_train_cmd("single", "c.yaml")

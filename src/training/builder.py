@@ -37,6 +37,7 @@ from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
 from src.training.architecture_monitor import ArchitectureMonitor
 from src.training.monitor import LayerStatsMonitor, PredictionMonitor, monitor_config
+from src.training.xray import StepXRay
 from src.training.system_sampler import SystemSampler, visible_gpu_uuids
 from src.training.decorators import (
     TracingDecorator,
@@ -98,6 +99,7 @@ class TrainingSessionBuilder:
         self._model_parallel: tuple | None = None     # None → not model-parallel; else (devices, split_block, micro_batches)
         self._output_mode: str | None = None         # None → "ddp"/"single" por defecto
         self._monitor: bool = False                   # --monitor (or monitor.enabled)
+        self._xray: bool = False                      # --xray (or monitor.xray.enabled)
 
     # ── Fluent configuration API ─────────────────────────────────────────────
 
@@ -132,6 +134,12 @@ class TrainingSessionBuilder:
     def with_monitor(self, enabled: bool = True) -> "TrainingSessionBuilder":
         """Enable the prediction and layer monitors (same as ``monitor.enabled``)."""
         self._monitor = enabled
+        return self
+
+    def with_xray(self, enabled: bool = True) -> "TrainingSessionBuilder":
+        """Enable the x-ray (one sample and one step, layer by layer; same as
+        ``monitor.xray.enabled``). It implies the monitor, like ``--monitor`` does."""
+        self._xray = enabled
         return self
 
     def with_inspect(self, *features: str) -> "TrainingSessionBuilder":
@@ -517,7 +525,9 @@ class TrainingSessionBuilder:
             # batch's loss is known when its `layers` event is evaluated.
             self._attach_alerts(trainer, base, sink, cfg)
             self._attach_monitors(trainer, base, sink, cfg, spec, task, log_dir)
-        elif self._trace == "off" and (self._monitor or monitor_config(cfg)["enabled"]):
+        elif self._trace == "off" and (self._monitor or self._xray
+                                       or monitor_config(cfg)["enabled"]
+                                       or monitor_config(cfg)["xray"]["enabled"]):
             warnings.warn("the prediction monitor writes to the event stream, which "
                           "--trace off disables: the monitor is not active",
                           RuntimeWarning, stacklevel=2)
@@ -529,15 +539,26 @@ class TrainingSessionBuilder:
     def _attach_monitors(self, trainer, base, sink, cfg, spec, task, log_dir) -> None:
         """Prediction and layer monitors (``monitor.enabled`` or ``--monitor``)."""
         mon = monitor_config(cfg)
-        if not (mon["enabled"] or self._monitor):
+        xray_on = bool(mon["xray"]["enabled"] or self._xray)
+        if not (mon["enabled"] or self._monitor or xray_on):
             return
+        if self._xray:                       # --xray: the same as monitor.xray.enabled
+            mon["xray"]["enabled"] = True
         # Note: with layer statistics the Trainer has a batch hook, so it computes the
         # per-batch metrics dict every batch (small CPU work; no number changes).
         data_cfg = cfg["data"]
-        trainer.add_listener(PredictionMonitor(
+        predictions = PredictionMonitor(
             base, spec.dataset(data_cfg, "val"), task, spec.classes, sink, log_dir,
             self._timestamp, mon, batch_size=cfg["training"]["batch_size"],
-            num_workers=min(int(data_cfg.get("num_workers", 0)), 4)))
+            num_workers=min(int(data_cfg.get("num_workers", 0)), 4))
+        trainer.add_listener(predictions)
+        if xray_on and mon["xray"]["step"]:
+            # One training step per inspected epoch, module by module; the prediction monitor
+            # announces its file in the epoch's `xray` event.
+            step = StepXRay(base, predictions.dir, mon["xray"], every=mon["every"])
+            trainer.add_listener(step)
+            base.register_batch_hook(step.on_batch)
+            predictions.xray_step = step
         if mon["layers"]:
             layers = LayerStatsMonitor(
                 base, sink,
