@@ -152,7 +152,7 @@ function StepBody({
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className={cn("grid gap-6", mod && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
           <div className="flex min-w-0 flex-col gap-2 lg:order-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="m-0 text-base font-semibold">{t("xray.stack.title")}</h3>
@@ -228,7 +228,7 @@ function TimeBar({ ms, max }: { ms: number | null | undefined; max: number }) {
       <span aria-hidden className="block h-1.5 min-w-0 flex-1 rounded-full bg-white/10">
         <span className="block h-full rounded-full" style={{ width: `${barWidth(ms, max)}%`, background: FWD }} />
       </span>
-      <span className="tnum w-14 shrink-0 text-right text-xs text-slab-ink-2">{fmtMs(ms)}</span>
+      <span className="tnum w-16 shrink-0 whitespace-nowrap text-right text-xs text-slab-ink-2">{fmtMs(ms)}</span>
     </span>
   );
 }

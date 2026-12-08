@@ -369,6 +369,22 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
+- **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
+  lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo
+  si `RunDetail.has_xray`. Rutas: `GET /runs/{id}/xray` (índice: épocas con muestra y con paso,
+  muestras con miniatura PNG en data URI y clase real, bloques, rejilla, cabezas, filas de atención,
+  reloj), `/xray/sample?epoch=&sample=` (mapas `[bloque][fila][col]`, clase predicha y probabilidades
+  de `epoch_<EEE>.npz`), `/xray/attention?epoch=&sample=&block=&head=` (bajo demanda) y
+  `/xray/step?epoch=` (módulos, histogramas, tiempos; `measured_ms` = forward de todos los módulos
+  más backward de todos los bloques y `outside_ms` = `step_ms - measured_ms`). Épocas, muestra,
+  bloque o cabeza inexistentes dan 404; un `.npz` sin las claves del contrato, 400. Los valores se
+  redondean a tres cifras significativas y `token_change` es `null` donde el bloque cambia la forma
+  de su entrada (se dice "no comparable"). Estado en la URL: `epoch`, `sample`, `block` y `head`
+  (desde 1), `layer` (`token_norm|token_change|attn|rollout`), `stepEpoch` y `order`
+  (`depth|time`). El mapa se dibuja en un `<canvas>` de una celda por píxel ampliado con
+  `image-rendering: pixelated`; la escala de cada capa es la misma en todos los bloques (máximo sobre
+  todos), salvo la del mapa de un patch, que es propia. Clic en la imagen (o el selector "Query
+  patch", accesible con teclado) pide la fila de atención de la consulta guardada más cercana.
 - **Inside: Embeddings, Dynamics y Grad-CAM over time** (`components/inside/EmbeddingsView`,
   `DynamicsView`, `CamEvolutionView`; opciones y lógica en `lib/monitorCharts.ts`): dispersiones
   ECharts en `ChartCard` (tabla y CSV), con colores del sistema y el símbolo que cambia al pasar de
