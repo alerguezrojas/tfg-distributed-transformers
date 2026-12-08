@@ -109,6 +109,7 @@ export function xrayStep(over: Partial<XrayStep> = {}): XrayStep {
     timer: "cuda_event",
     step_ms: 30,
     measured_ms: 20.6,
+    overhead_ms: null,
     outside_ms: 9.4,
     bins: 5,
     blocks: [

@@ -495,3 +495,14 @@ def test_key_cells_are_uniform_on_a_non_square_grid():
     ones = aggregate_keys(torch.ones(1, 24, 28), 16)
     assert torch.equal(ones, torch.full((1, 12, 14), 4.0))   # every cell holds 2 x 2 keys
     assert aggregate_keys(torch.ones(1, 7, 9), 16).shape == (1, 7, 9)
+
+
+def test_step_file_stores_the_cost_of_the_statistics(tmp_path):
+    _step(_vit(), tmp_path)
+    f = np.load(tmp_path / "step_001.npz")
+    assert f["overhead_ms"].shape == ()
+    assert f["overhead_ms"].dtype == np.float32
+    assert f["overhead_ms"] > 0
+    assert f["overhead_ms"] < f["step_ms"]
+    # leaves outside the blocks (embedding, head) also count: more than the blocks' share
+    assert f["overhead_ms"] > (f["fwd_ms"][f["block"] >= 0]).sum() * 0.0

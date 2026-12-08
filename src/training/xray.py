@@ -571,22 +571,26 @@ class StepXRay(TrainingListener):
         return act, hist, cols
 
     def _block_times(self):
-        """``(block_fwd_ms, block_bwd_ms)``: each block's time without the cost of the
-        statistics computed inside it (NaN where it could not be measured)."""
+        """``(block_fwd_ms, block_bwd_ms, overhead_ms)``: each block's time without the cost of
+        the statistics computed inside it (NaN where it could not be measured), and the total
+        cost of those statistics, also outside the blocks (NaN-safe sum)."""
         n_blocks = len(self._blocks)
         fwd = np.full(n_blocks, float("nan"), np.float32)
         bwd = fwd.copy()
         spent = {"f": np.zeros(n_blocks), "b": np.zeros(n_blocks)}
+        total = 0.0
         for phase, block, a, b in self._overhead:
+            ms = self._clock.ms(a, b)
+            total += 0.0 if math.isnan(ms) else ms
             if block >= 0:
-                spent[phase][block] += self._clock.ms(a, b)
+                spent[phase][block] += ms
         for i in range(n_blocks):
             if i in self._bfwd and self._bfwd[i][0] is not None:
                 fwd[i] = max(0.0, self._clock.ms(*self._bfwd[i]) - spent["f"][i])
             span = self._bbwd.get(i)
             if span is not None and None not in span:
                 bwd[i] = max(0.0, self._clock.ms(*span) - spent["b"][i])
-        return fwd, bwd
+        return fwd, bwd, total
 
     def _architecture_batch(self, batch: int, n_batches: int) -> bool:
         """Is ``batch`` one the ArchitectureMonitor captures (the first of the epoch and the one
@@ -665,7 +669,7 @@ class StepXRay(TrainingListener):
         scale = self._armed_scale if scaled else 1.0
         names = list(self._rec)
         act, hist, cols = self._leaf_columns(names, scale)
-        fwd, bwd = self._block_times()
+        fwd, bwd, overhead = self._block_times()
         arrays = {"modules": np.array(names, dtype=str),
                   "kinds": np.array([type(self._leaves[n]).__name__ for n in names], dtype=str),
                   "block": np.array([self._block_of[n] for n in names], dtype=np.int64),
@@ -673,6 +677,7 @@ class StepXRay(TrainingListener):
                   "act": act, "act_hist": hist, **cols,
                   "block_fwd_ms": fwd, "block_bwd_ms": bwd,
                   "step_ms": np.array(self._clock.ms(self._t0, t_end), dtype=np.float32),
+                  "overhead_ms": np.array(overhead, dtype=np.float32),
                   "timer": np.array(self._clock.name), "epoch": np.array(epoch, dtype=np.int64),
                   "batch": np.array(batch, dtype=np.int64)}
         self._dir.mkdir(parents=True, exist_ok=True)

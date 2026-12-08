@@ -116,7 +116,8 @@ durante el paso; la copia a CPU y la escritura, en el *batch hook*, fuera del ti
 | `w_rms`, `wgrad_rms` | `(L,)` float32 | RMS de los pesos y de su gradiente tras el *backward* (NaN sin parámetros) |
 | `fwd_ms` | `(L,)` float32 | Tiempo del *forward* de cada módulo |
 | `block_fwd_ms`, `block_bwd_ms` | `(B,)` float32 | Tiempo de *forward* y *backward* de cada bloque, sin el coste de las estadísticas que se calculan dentro de él (NaN si no se pudo medir, p. ej. el *backward* del primer bloque con el backbone congelado) |
-| `step_ms` | `()` float32 | Tiempo del paso completo (*forward*, *backward* y optimizador) |
+| `step_ms` | `()` float32 | Tiempo del paso completo (*forward*, *backward* y optimizador), con el coste de la propia medida incluido |
+| `overhead_ms` | `()` float32 | Coste de la propia medida: suma de los tramos que ocupan las estadísticas, el histograma y los *hooks* de gradiente (también los de módulos fuera de los bloques). `step_ms − medido − overhead_ms` es el tiempo real fuera de los módulos (optimizador, pérdida, *backward* fuera de los bloques, escalado). No incluye el coste de Python de los *hooks* antes de cada marca. Ausente en ficheros de capturas anteriores: la API da `null` |
 | `timer` | `()` str | `cuda_event` o `cpu_wall` |
 | `epoch`, `batch` | `()` int64 | Dónde se tomó (`epoch` es la que notifica el monitor, relativa a la sesión: con `--resume` coincide con la del fichero `epoch_<EEE>.npz`) |
 

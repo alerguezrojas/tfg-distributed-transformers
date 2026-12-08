@@ -11176,8 +11176,20 @@
                 "type": "null"
               }
             ],
-            "description": "`step_ms - measured_ms`: optimizer, loss, the backward outside the blocks and the hooks' own cost.",
+            "description": "`step_ms - measured_ms - overhead_ms`: optimizer, loss, the backward outside the blocks and the scaler. Without `overhead_ms` (older files) it still includes the hooks' own cost.",
             "title": "Outside Ms"
+          },
+          "overhead_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cost of the measurement itself (the statistics, histograms and gradient hooks computed inside the step); null in files of an older capture, which do not carry it.",
+            "title": "Overhead Ms"
           },
           "step_ms": {
             "anyOf": [
@@ -11202,6 +11214,7 @@
           "timer",
           "step_ms",
           "measured_ms",
+          "overhead_ms",
           "outside_ms",
           "bins",
           "blocks",

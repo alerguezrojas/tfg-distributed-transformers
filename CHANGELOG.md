@@ -20,7 +20,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `monitor.enabled` en la configuración efectiva (las alertas por batch siguen activas), con
   micro-lotes se mide el primero, el paso evita los batches del monitor de arquitectura, `units_off`
   decide el eje de canales por módulo (ConvNeXt), la atención se calcula en float32 sin autocast y
-  los eventos se leen tras una sincronización explícita.
+  los eventos se leen tras una sincronización explícita. `step_<EEE>.npz` añade `overhead_ms`, el
+  coste de la propia medida dentro de `step_ms`; la API lo expone (y `outside_ms` ya lo descuenta) y
+  la web lo separa del tiempo fuera de los módulos.
 - **Modo *X-ray* (Radiografía) en *Inside the model*** ([`docs/web_v2.md`](docs/web_v2.md),
   [`docs/diseno_radiografia.md`](docs/diseno_radiografia.md)): API y web de la radiografía de un run.
   Cuatro rutas sin torch (`/xray`, `/xray/sample`, `/xray/attention`, `/xray/step`) que leen los

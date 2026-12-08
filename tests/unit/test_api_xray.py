@@ -174,6 +174,7 @@ def test_step_matches_the_arrays_and_computes_the_time_outside_the_modules(make_
     measured = float(z["block_fwd_ms"].sum() + z["fwd_ms"][z["block"] < 0].sum() + z["block_bwd_ms"].sum())
     assert j["measured_ms"] == pytest.approx(measured, rel=1e-3)
     assert j["outside_ms"] == pytest.approx(7.5, rel=1e-2) and j["step_ms"] == pytest.approx(float(z["step_ms"]), rel=1e-3)
+    assert j["overhead_ms"] == pytest.approx(3.0)       # the cost of the measurement is apart
     assert [b["name"] for b in j["blocks"]] == fx.block_names("vit")
     assert j["blocks"][1]["bwd_ms"] == pytest.approx(float(z["block_bwd_ms"][1]), rel=1e-3)
     assert j["timer"] == "cuda_event" and j["batch"] == 10 and j["epoch"] == 2
@@ -294,3 +295,10 @@ def test_step_with_wrong_lengths_is_a_400(make_client):
 def test_out_of_range_names_are_translated(make_client):
     r = make_client().get(f"{URL}/xray/attention?epoch=1&sample=0&block=9&head=0", headers={"X-Paravit-Lang": "es"})
     assert r.status_code == 404 and "bloque" in r.json()["detail"]
+
+
+def test_step_without_overhead_keeps_the_old_outside_time(make_client):
+    c = make_client(kind="cnn")                         # a step file of an older capture
+    j = c.get(f"{URL}/xray/step?epoch=2").json()
+    assert j["overhead_ms"] is None
+    assert j["outside_ms"] == pytest.approx(7.5, rel=1e-2)

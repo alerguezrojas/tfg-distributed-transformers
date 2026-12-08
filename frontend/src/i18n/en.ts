@@ -1674,6 +1674,7 @@ export const en = {
   "xray.collapseAll": "Collapse all",
   "xray.stack.title": "Modules",
   "xray.group": "Block {n}",
+  "xray.outside.split": "The step took {step}. {measured} is measured: the forward of every block and of the modules outside the blocks, plus the backward of every block. The cost of the measurement itself (statistics, histograms and gradient hooks) is {overhead}. The other {outside} ({share}) is time outside the modules: the optimizer, the loss and the backward of what lies outside the blocks.",
   "xray.group.outside": "Outside the blocks",
   "xray.group.summary": "{count} modules, forward {fwd}, of it {leaf} in its leaf modules",
   "xray.col.module": "Module",
