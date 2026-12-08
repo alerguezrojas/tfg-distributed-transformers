@@ -9,21 +9,29 @@
 > Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (08/12/2026).** Hecha la comparativa con `tvis` y `deepkit-ml` que pidió el tutor
-([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md), PR #377) y cerrada
-la #324 (PR #376). El autor eligió como siguiente la vista visual por capas al estilo de tvis, ligada
-al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)), captura
-y web en paralelo contra ese contrato (la captura está hecha, `src/training/xray.py`, `--xray`; la API y el modo *X-ray* de la web, hechos en la rama
-`feat/radiografia-web`; falta la auditoría contra los `.npz` de un run real). También en marcha: #348 (PR #379, en corrección tras la
-revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
-coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa; 4.1 y 4.6, hechas
-en el PR #382).
+**Hecho en develop, sin publicar aún (08/12/2026).** A raíz de la comparativa con `tvis` y
+`deepkit-ml` que pidió el tutor ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md),
+PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo deep):
+- **Radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)): captura con
+  `--xray` (`src/training/xray.py`, PR #384), API y modo *X-ray* de "Dentro del modelo" (PR #385) y
+  legibilidad de los mapas (PR #387). Auditada contra los `.npz` de un ViT-B real
+  (`logs/local/medmnist_derma/single/vit_base_patch16_224/`, runs del 08/12): las cifras de la web
+  cuadran con los ficheros. Sobrecoste medido: +0,5 % (ViT-Ti) y +0,2 % (ViT-B) sobre `--monitor`,
+  misma AUC ([`inspeccion.md`](inspeccion.md), PR #386). El paso guarda aparte el coste de la propia
+  medida (`overhead_ms`): en ViT-B, de 251 ms, 157 son módulos, 67 la medida y 27 el optimizador.
+- Ideas 4.1 (`paravit health`), 4.2 y 4.4 (diferencias de configuración y entorno en Compare,
+  `git_dirty`) y 4.6 (coste medido en Launch) de la comparativa; #348 y #324 cerradas; dos fallos
+  intermitentes de la CI con causa real arreglados (PR #383).
 
 **Siguiente.**
+- Publicar la 1.10.0 con lo anterior.
+- Idea 4.3 de la comparativa, la de más valor para el artículo: con los tiempos por bloque que ya
+  guarda la radiografía (`block_fwd_ms`, `block_bwd_ms`, eventos CUDA), contrastar el término de
+  cómputo del predictor bloque a bloque en varios modelos (separando calibración y validación).
+- Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
-  seguridad). La paridad de *Inside* con Streamlit está hecha (embeddings, dinámica y evolución del
-  Grad-CAM; PR #370). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni
-  binarias (mismo alcance que `/cases`).
+  seguridad). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni binarias
+  (mismo alcance que `/cases`).
 - Para ver la web al retomar: `uv sync`, `cd frontend && pnpm install --frozen-lockfile && pnpm build` y `uv run paravit.py web`
   (puerto 8600; imprime el enlace con el token para lanzar). En el PC del autor corría como unidad
   transitoria de systemd, que no sobrevive al reinicio.
@@ -810,6 +818,15 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
 - [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
       umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
 - [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
+      La medida por neurona ya se captura en la radiografía (`units_off`: unidades que no pasan
+      de 0 en ningún token, tras cada activación); falta la alerta y umbrales con runs reales.
+- [x] **Radiografía de un run** (08/12/2026, PR #380, #384, #385, #387;
+      [diseno_radiografia.md](diseno_radiografia.md)): con `--xray`, cuatro imágenes bloque a
+      bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso real
+      módulo a módulo (distribución de la salida, gradiente, tiempo por bloque y hoja con eventos
+      CUDA y el coste de la propia medida aparte). Modo *X-ray* de "Dentro del modelo" en la web v2.
+      Cuesta +0,2-0,5 % sobre `--monitor` ([inspeccion.md](inspeccion.md)). Es el sucesor
+      muestreado del modo deep; que `--trace deep` la use es el siguiente paso (diseño, §6).
 - [x] Ver si algo de lo anterior anticipa un problema (sobreajuste, meseta) antes que las curvas de
       validación; si no, decirlo (01/12: no en los 8 runs de PANDA; el gradiente por bloque sigue a
       la pérdida de entrenamiento. Hallazgo lateral: la alerta de sobreajuste salta mientras el QWK
