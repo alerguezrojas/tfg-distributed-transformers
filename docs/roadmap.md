@@ -9,9 +9,13 @@
 > Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (08/12/2026).** Comparativa con `tvis` y `deepkit-ml` que pidió el tutor (ideas para
-inspirarse, sin copiar; irá en `docs/research/`), y las incidencias #348 (hallazgos menores de la
-web v2) y #324 (cabezas auxiliares en el estudio de convergencia del benchmark).
+**En curso (08/12/2026).** Hecha la comparativa con `tvis` y `deepkit-ml` que pidió el tutor
+([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md), PR #377) y cerrada
+la #324 (PR #376). El autor eligió como siguiente la vista visual por capas al estilo de tvis, ligada
+al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)), captura
+y web en paralelo contra ese contrato. También en marcha: #348 (PR #379, en corrección tras la
+revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
+coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa).
 
 **Siguiente.**
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de

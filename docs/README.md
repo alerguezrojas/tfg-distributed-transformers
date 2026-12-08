@@ -13,6 +13,7 @@
 | [flujo_ia.md](flujo_ia.md) | Cómo se trabaja con IA: agentes, skills, hooks, permisos y controles |
 | [SECURITY.md](../SECURITY.md) | Política de seguridad: cómo informar de una vulnerabilidad y reglas del proyecto (secretos, `torch.load`, datos médicos) |
 | [inspeccion.md](inspeccion.md) | Qué captura la inspección del entrenamiento (sistema, rendimiento, predicciones por muestra, Grad-CAM, capas) y en qué formato |
+| [diseno_radiografia.md](diseno_radiografia.md) | Radiografía de un run (diseño, 08/12/2026): una muestra y un paso de entrenamiento capa a capa, con mapas de atención por cabeza, *rollout* y tiempo medido por módulo y bloque; formato de `xray_*.npz` y `step_*.npz` y vista de la web |
 | [estudio_capas.md](estudio_capas.md) | Estudio por capas de los runs con monitor (01/12/2026): el LLRD se cumple, qué cambia dentro de la red al ajustar, sin colapso, y si las medidas por capa avisan antes que las curvas (no) |
 | [eventos.md](eventos.md) | Esquema del flujo de eventos de cada run (`events_*.jsonl`): contrato entre el entrenamiento y la web |
 | [research/comparativa_tvis_deepkit.md](research/comparativa_tvis_deepkit.md) | Comparativa (08/12/2026) con tvis (depurador de entrenamiento de PyTorch) y Deepkit (seguimiento de experimentos): qué son, licencias, tabla por capacidades, en qué se diferencia ParaViT-Lab e ideas priorizadas como inspiración, sin copiar |
