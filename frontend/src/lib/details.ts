@@ -44,6 +44,18 @@ export function devicesLabel(devices: string[]): string {
   return [...counts].map(([name, n]) => (n > 1 ? `${n} × ${name}` : name)).join(", ");
 }
 
+/** The hardware row. `devices` are the GPUs the rank 0 process could see, not the ones used:
+ * `gpus_used` (from the world size or the strategy) says which, and when it does not match the
+ * visible ones the row says so instead of presenting them as the hardware of the run. */
+export function hardwareLabel(devices: string[], used: number | null | undefined): string {
+  const visible = devicesLabel(devices);
+  if (!visible) return "";
+  if (used == null) return t("details.hardwareVisible", { devices: visible });
+  if (used === devices.length) return visible;
+  if (used < devices.length) return t("details.hardwareSubset", { used, devices: visible });
+  return t("details.hardwareMore", { used, devices: visible });
+}
+
 /** '7,433 and 1,593' (or '7 433 y 1 593', as the server writes it in Spanish) -> '7,433 train,
  * 1,593 validation'. */
 function samples(text: string): string {
@@ -84,7 +96,7 @@ export function detailRows(detail: RunDetail): DetailRow[] {
 
   const batch = setting(detail, "training.batch_size") ?? setting(detail, "batch");
   const precision = setting(detail, "training.precision", "precision") ?? run.precision;
-  const gpus = detail.devices.length;
+  const gpus = detail.gpus_used ?? detail.devices.length;
   const perGpu = batch && gpus > 1 && run.mode !== "single" && Number.isFinite(Number(batch));
   const batchText = perGpu ? t("details.perGpu", { batch: batch ?? "", total: Number(batch) * gpus }) : batch;
   add(t("details.batchPrecision"), [batchText, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
@@ -96,7 +108,7 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   ].flatMap(([name, v]) => (v ? [`${name} ${fmtPlain(v)}`] : []));
   add(t("details.regularisation"), regular.join(", "));
 
-  add(t("details.hardware"), devicesLabel(detail.devices));
+  add(t("details.hardware"), hardwareLabel(detail.devices, detail.gpus_used));
   // Wall-clock time per epoch: `epoch_time_s` covers only train + validation and leaves out the
   // monitor, the inspection and the checkpoint, so it does not add up to the duration.
   const perEpoch = run.duration_s != null && run.epochs_done > 0 ? run.duration_s / run.epochs_done : null;
