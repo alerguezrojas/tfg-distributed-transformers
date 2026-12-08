@@ -53,6 +53,15 @@ def run_state(run, now: float | None = None,
     return STALLED if events is not None else COMPLETED
 
 
+def finished_log_state(status: str, *, log_only: bool, finished_marker: bool) -> str:
+    """A log-only run whose log already says ``Entrenamiento completado`` has ended, however
+    recent its file is: a fresh clone or copy gives every log a new modification time, which
+    alone would make all those runs look running for ``DEFAULT_STALLED_AFTER_S``."""
+    if status == RUNNING and log_only and finished_marker:
+        return COMPLETED
+    return status
+
+
 def settle_state(status: str, epochs_done: int, planned: int | None,
                  early_marker: bool = False, *, log_only: bool = False,
                  finished_marker: bool = False) -> str:

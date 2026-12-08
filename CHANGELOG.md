@@ -13,6 +13,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
   escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
   siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
+- **Runs "en curso" en un clon recién hecho:** un run que solo tiene log contaba como en curso si
+  su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
+  los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
+  (`finished_log_state` en `src/web/run_status.py`).
 - **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
   completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
   sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
