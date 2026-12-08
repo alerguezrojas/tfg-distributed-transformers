@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.api import compare  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.api.service import RunStore  # noqa: E402
+from src.machine import DEFAULT_DATASET  # noqa: E402
 
 DAY = "01122026"
 MODEL = "vit_tiny_patch16_224"
@@ -297,7 +298,7 @@ def test_diff_shows_only_what_changed(root):
 
 
 def test_a_manifest_rebuilt_from_the_log_invents_no_differences(root):
-    """Its config is a part of the run's: what it lacks was not recorded, it is not "not set"."""
+    """Its config is a part of the run's: what it lacks was not recorded, it is not "default"."""
     _write_manifest(root, A, {"data": {"image_size": 512}, "training": {"lr": 0.0001, "seed": 42}},
                     {"python": "3.12"})
     _write_manifest(root, B, {"data": {"image_size": 512}, "training": {}}, {}, source="log")
@@ -312,3 +313,17 @@ def test_a_manifest_rebuilt_from_the_log_invents_no_differences(root):
 def test_diff_of_runs_without_manifest_is_empty_not_invented(client):
     d = client.get("/api/compare", params={"runs": f"{A},{B}"}).json()["diff"]
     assert d["environment"] == [] and d["environment_same"] == [] and d["paths"] == []
+
+
+def test_data_name_missing_from_a_complete_config_is_the_code_default(root):
+    """A complete config without ``data.name`` used the default dataset: no false difference with a
+    run (rebuilt from the log) that spells it out."""
+    from src.data.registry import dataset_name_from_config
+    default = dataset_name_from_config({})
+    assert default == DEFAULT_DATASET                 # the light constant the API uses is the registry's
+    _write_manifest(root, A, {"training": {"lr": 0.0001}}, {})
+    _write_manifest(root, B, {"data": {"name": default}, "training": {}}, {}, source="log")
+    assert "data.name" not in [s.key for s in _diff(root, A, B).config]
+    _write_manifest(root, B, {"data": {"name": "medmnist_derma"}, "training": {}}, {}, source="log")
+    d = _diff(root, A, B)
+    assert {s.key: s.values for s in d.config}["data.name"] == [default, "medmnist_derma"]

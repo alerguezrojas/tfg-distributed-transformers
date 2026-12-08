@@ -162,7 +162,7 @@ describe("Compare page", () => {
     expect(diff.getByText("data.image_size")).toBeInTheDocument();
     expect(diff.getByText("Commit")).toBeInTheDocument();
     expect(diff.queryByText("training.lr")).not.toBeInTheDocument();
-    expect(diff.getAllByText("not set").length).toBe(1);
+    expect(diff.getAllByText("default").length).toBe(1);
     expect(diff.queryByText("training.lr")).not.toBeInTheDocument();
     await userEvent.click(diff.getByRole("checkbox", { name: "2 settings are the same, show them" }));
     expect(diff.getByText("training.lr")).toBeInTheDocument();

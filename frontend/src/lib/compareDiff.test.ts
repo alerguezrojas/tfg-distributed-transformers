@@ -28,7 +28,7 @@ describe("compareDiff", () => {
 
   it("writes an absent value as not recorded, never as a value", () => {
     expect(settingValue("config", "training.lr", null)).toBe("not recorded");
-    expect(settingValue("config", "training.lr", null, true)).toBe("not set");
+    expect(settingValue("config", "training.lr", null, true)).toBe("default");
     expect(settingValue("environment", "git_dirty", "true")).toBe("uncommitted changes");
     expect(settingValue("environment", "git_dirty", "false")).toBe("clean");
     expect(settingValue("config", "training.lr", "0.1")).toBe("0.1");

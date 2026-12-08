@@ -516,7 +516,7 @@ class CompareSetting(BaseModel):
                      "python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').")
     values: list[str | None] = Field(description="One per run of `runs`; null: no value (see `unset`).")
     unset: list[bool] = Field(description="Where `values` is null: true if the run's configuration is "
-                              "complete and does not have the key (not set: it did not use it); false if "
+                              "complete and does not have the key (default: it used the code's default); false if "
                               "the run did not record the datum (not recorded).")
 
 

@@ -16,8 +16,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Compare: qué cambió** (idea 4.2, web v2): sección con solo lo que difiere entre los runs
   comparados, en configuración (manifiesto aplanado a claves `a.b.c`, o la línea `Configuración:` en
   los runs antiguos) y entorno (GPU, número de GPU, Python, torch, timm, commit y `git_dirty`). Los
-  valores iguales se ocultan con un contador y se pueden ver. Distingue "not set" (clave ausente en
-  una configuración completa, de un manifiesto `training` o `events`: el run no la usó) de "not
+  valores iguales se ocultan con un contador y se pueden ver. Distingue "default" (clave ausente en
+  una configuración completa, de un manifiesto `training` o `events`: el run usó el valor por
+  defecto del código; `data.name` se rellena con el dataset por defecto del código, `src.machine.DEFAULT_DATASET`, igual al del registro) de "not
   recorded" (el run no guardó el dato, p. ej. un manifiesto reconstruido del log); los ajustes que
   registró un solo run no cuentan como iguales y las rutas (dependen del equipo) van en un grupo
   plegado. Lógica pura en `src/analysis/config_diff.py`, `CompareView.diff` en la API.

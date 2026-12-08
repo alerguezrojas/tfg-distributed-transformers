@@ -5,8 +5,8 @@ with text values. Two kinds of "no value" are told apart:
 
 - *not recorded*: the run did not save that datum (an old run, a manifest rebuilt from the log).
   It is never a difference;
-- *not set*: the run's configuration is complete and does not have the key, so the run did not use
-  it (``--set training.grad_accum_steps=2`` against nothing). That is a difference.
+- *default*: the run's configuration is complete and does not have the key, so the run used the
+  code's default (``--set training.grad_accum_steps=2`` against nothing). That is a difference.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ _PATH_STARTS = ("/", "~")
 @dataclass(frozen=True)
 class SettingRow:
     """One setting: its value in each run. ``None`` is no value; ``unset[i]`` tells that run ``i``
-    has none because its configuration is complete (not set), not because it did not record it."""
+    has none because its configuration is complete (default), not because it did not record it."""
 
     key: str
     values: tuple[str | None, ...]
@@ -44,7 +44,7 @@ def diff_settings(runs: Sequence[Mapping[str, str]], complete: Sequence[bool] | 
                   ) -> tuple[list[SettingRow], list[SettingRow], list[SettingRow]]:
     """``(changed, same, single)`` over the settings of ``runs``, keys in order of first appearance.
 
-    ``complete[i]``: run ``i`` has all its keys, so one it lacks is *not set* and counts as a value
+    ``complete[i]``: run ``i`` has all its keys, so one it lacks is *default* and counts as a value
     of its own. Without it (the environment) a missing key is only *not recorded*.
 
     - ``changed``: two or more different values;

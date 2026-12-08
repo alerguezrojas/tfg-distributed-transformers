@@ -1953,7 +1953,7 @@ export interface components {
             key: string;
             /**
              * Unset
-             * @description Where `values` is null: true if the run's configuration is complete and does not have the key (not set: it did not use it); false if the run did not record the datum (not recorded).
+             * @description Where `values` is null: true if the run's configuration is complete and does not have the key (default: it used the code's default); false if the run did not record the datum (not recorded).
              */
             unset: boolean[];
             /**

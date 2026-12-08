@@ -1,5 +1,5 @@
 // "What changed" of the Compare page: how the server's settings are put in words. A run without a
-// value shows why: it did not use the setting (not set) or did not record it (not recorded).
+// value shows why: it did not use the setting (default) or did not record it (not recorded).
 import type { CompareView } from "./api";
 import { t } from "../i18n";
 
