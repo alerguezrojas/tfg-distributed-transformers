@@ -2501,7 +2501,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "model" | "family" | "closest";
+            scope: "model" | "family" | "other";
         };
         /** DynamicsSample */
         DynamicsSample: {
@@ -3483,7 +3483,7 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "model" | "family" | "closest";
+            scope: "model" | "family" | "other";
         };
         /** OperatingResult */
         OperatingResult: {
@@ -3588,6 +3588,11 @@ export interface components {
             deep: components["schemas"]["DeepCostView"] | null;
             /** Deep On */
             deep_on: boolean;
+            /**
+             * Model Runs
+             * @description Hay runs anteriores de este modelo (comparables o no).
+             */
+            model_runs: boolean;
             monitor: components["schemas"]["MonitorCostView"] | null;
             /** Monitor On */
             monitor_on: boolean;

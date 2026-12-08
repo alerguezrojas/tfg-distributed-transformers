@@ -3,8 +3,8 @@ import { useT } from "../../i18n";
 import type { OverheadView } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
 
-type Scope = "model" | "family" | "closest";
-const SCOPE_KEY = { model: "launch.cost.scopeModel", family: "launch.cost.scopeFamily", closest: "launch.cost.scopeClosest" } as const satisfies Record<Scope, string>;
+type Scope = "model" | "family" | "other";
+const SCOPE_KEY = { model: "launch.cost.scopeModel", family: "launch.cost.scopeFamily", other: "launch.cost.scopeOther" } as const satisfies Record<Scope, string>;
 
 /** Runs the figure comes from: how close they are to the form's model, and links to them. */
 function Evidence({ scope, n, models, runIds }: { scope: Scope; n: number; models: string[]; runIds: string[] }) {
@@ -39,7 +39,7 @@ export function CostOfRecording({ o }: { o: OverheadView }) {
               <p className="m-0 text-xs text-ink-2">{t("launch.cost.monitorNote")}</p>
             </>
           ) : (
-            <p className="m-0 text-ui text-ink-2">{t("launch.cost.monitorNone")}</p>
+            <p className="m-0 text-ui text-ink-2">{t(o.model_runs ? "launch.cost.monitorNoneModel" : "launch.cost.monitorNone")}</p>
           )}
         </div>
       )}
@@ -51,7 +51,7 @@ export function CostOfRecording({ o }: { o: OverheadView }) {
               <Evidence scope={deep.scope} n={deep.n_runs} models={deep.models} runIds={deep.run_ids} />
             </>
           ) : (
-            <p className="m-0 text-ui text-ink-2">{t("launch.cost.deepNone")}</p>
+            <p className="m-0 text-ui text-ink-2">{t(o.model_runs ? "launch.cost.deepNoneModel" : "launch.cost.deepNone")}</p>
           )}
         </div>
       )}

@@ -258,9 +258,11 @@ def overhead(a: Assessment, store: RunStore) -> ls.OverheadView | None:
     if not (monitor or deep):
         return None
     model = a.form.model or (a.config.model if a.config else None) or ""
-    m, d = ic.overhead(store.measures(), model, monitor=monitor, deep=deep)
+    measures = store.measures()
+    m, d = ic.overhead(measures, model, monitor=monitor, deep=deep)
     return ls.OverheadView(
         monitor_on=monitor, deep_on=deep,
+        model_runs=any(r.model and ic.same_model(r.model, model) for r in measures),
         monitor=m and ls.MonitorCostView(
             scope=m.scope, n_runs=m.n_runs, models=list(m.models), run_ids=list(m.run_ids),
             capture_s=m.capture_s, epoch_s=m.epoch_s, capture_pct=m.capture_pct),

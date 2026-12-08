@@ -11,14 +11,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   código. Da el estado (terminado, en curso, sin actividad o fallido), el veredicto, la mejor época y
   la métrica principal del dataset y las alertas agrupadas por código (recuento y primera época), cada
   una con el dato que la prueba (valor frente a umbral) y dónde verla (página de la web y comando
-  `jq` sobre el evento). Código de salida 2 si el run lanzó una alerta `critical`, 1 si no encuentra
-  el run. No reimplementa reglas (usa `RunStore`, el veredicto y los eventos `alert`) y no importa
+  `jq` sobre el evento). Código de salida 0 correcto, 1 si no encuentra el run, 3 si lanzó una alerta
+  `critical` y 4 si falló (el 2 queda para los errores de uso de Typer). No reimplementa reglas (usa `RunStore`, el veredicto y los eventos `alert`) y no importa
   torch. Sin eventos no hay alertas y lo dice. Idea 4.1 de la comparativa con tvis y Deepkit.
 - **Coste medido del monitor y del modo deep en Launch** ([`docs/web_v2.md`](docs/web_v2.md)): con el
   monitor o `--trace deep` activos, "Antes de lanzar" muestra lo **medido** en runs anteriores del
-  mismo modelo (si no, de su familia; si no, los más cercanos, y lo dice): los segundos de una captura
+  mismo modelo (si no, de su familia; si no, de otros modelos, y lo dice): los segundos de una captura
   del monitor frente a la duración de la época y cuántas veces más dura una época con el modo deep que
-  en runs iguales sin él, con enlaces a los runs de donde sale. Junto a ello, la medida controlada de
+  en runs iguales sin él (mismo batch, imágenes, resolución y monitor; sin pareja así, no hay cifra), con enlaces a los runs de donde sale. Junto a ello, la medida controlada de
   `docs/inspeccion.md` (+9 % el monitor, ×3,0 el modo deep). Sin runs comparables, lo dice: nunca una
   predicción. Lógica pura en `src/analysis/inspection_cost.py`; `POST /api/launch/check` devuelve el
   campo nuevo `overhead`. Idea 4.6 de la comparativa.

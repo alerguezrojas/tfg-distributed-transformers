@@ -16,8 +16,9 @@ VIT = "vit_tiny_patch16_224"
 
 
 def _run(run_id, model=VIT, *, epoch_s=10.0, capture_s=None, deep=False, dataset="d", env="local",
-         strategy="single", precision="fp32"):
-    return RunMeasure(run_id, model, dataset, env, strategy, precision, deep, epoch_s, capture_s)
+         strategy="single", precision="fp32", batch_size=64, n_train=1000, img_size=224, sort_key=None):
+    return RunMeasure(run_id, model, dataset, env, strategy, precision, deep, epoch_s, capture_s,
+                      batch_size, n_train, img_size, sort_key or run_id)
 
 
 def test_monitor_cost_is_the_capture_over_the_epoch_of_the_same_model():
@@ -29,11 +30,11 @@ def test_monitor_cost_is_the_capture_over_the_epoch_of_the_same_model():
     assert c.capture_pct == pytest.approx(statistics.median([10.0, 15.0]))
 
 
-def test_monitor_cost_falls_back_to_the_family_and_then_to_the_closest_and_says_so():
+def test_monitor_cost_falls_back_to_the_family_and_then_to_other_models_and_says_so():
     family = ic.monitor_cost([_run("01", model="vit_base_patch16_224", capture_s=1.0)], VIT)
     assert family.scope == "family" and family.models == ("vit_base_patch16_224",)
-    closest = ic.monitor_cost([_run("01", model="resnet50", capture_s=1.0)], VIT)
-    assert closest.scope == "closest"
+    other = ic.monitor_cost([_run("01", model="resnet50", capture_s=1.0)], VIT)
+    assert other.scope == "other"
 
 
 def test_a_pretrained_tag_does_not_make_it_another_model():
@@ -59,9 +60,29 @@ def test_deep_cost_is_the_ratio_against_the_same_configuration():
     assert "05" not in c.run_ids
 
 
-def test_deep_baseline_leaves_out_runs_with_the_monitor():
+def test_deep_pairs_must_agree_on_the_monitor():
     runs = [_run("01", deep=True, epoch_s=30.0), _run("02", epoch_s=11.0, capture_s=1.0)]
-    assert ic.deep_cost(runs, VIT) is None
+    assert ic.deep_cost(runs, VIT) is None                 # the monitor's own cost would be in the ratio
+    both = runs + [_run("03", deep=True, epoch_s=33.0, capture_s=1.0)]
+    assert ic.deep_cost(both, VIT).factor == pytest.approx(3.0)       # 33 / 11, monitor on both sides
+
+
+@pytest.mark.parametrize("other", [dict(batch_size=128), dict(n_train=500), dict(img_size=384)])
+def test_deep_pairs_must_agree_on_batch_images_and_resolution(other):
+    runs = [_run("01", deep=True, epoch_s=30.0), _run("02", epoch_s=10.0, **other)]
+    assert ic.deep_cost(runs, VIT) is None                 # the key is not relaxed: no figure
+
+
+def test_runs_without_a_model_are_ignored():
+    assert ic.monitor_cost([_run("01", model="", capture_s=1.0)], "") is None
+    assert ic.deep_cost([_run("01", model="", deep=True), _run("02", model="")], "") is None
+
+
+def test_evidence_lists_the_newest_runs_by_date_not_by_text():
+    # DDMMYYYY stamps: "25102026" sorts after "03122026" as text, but October is older than December
+    runs = [_run("25102026_100000", capture_s=1.0, sort_key="20261025_100000"),
+            _run("03122026_100000", capture_s=1.0, sort_key="20261203_100000")]
+    assert ic.monitor_cost(runs, VIT).run_ids == ("03122026_100000", "25102026_100000")
 
 
 def test_overhead_only_looks_up_what_is_on():
@@ -82,8 +103,8 @@ def test_reference_matches_its_source_csv():
     def mean(option):
         return statistics.fmean(float(r["train_s_epoch2"]) for r in rows if r["option"] == option)
 
-    assert round(100 * (mean("monitor") / mean("simple") - 1)) == ic.REFERENCE_MONITOR_PCT
-    assert round(mean("deep_grad") / mean("simple"), 1) == ic.REFERENCE_DEEP_FACTOR
+    assert 100 * (mean("monitor") / mean("simple") - 1) == pytest.approx(ic.REFERENCE_MONITOR_PCT, abs=0.5)
+    assert mean("deep_grad") / mean("simple") == pytest.approx(ic.REFERENCE_DEEP_FACTOR, abs=0.05)
 
 
 # ── API: /api/launch/check ──────────────────────────────────────────────────────────────────
@@ -157,7 +178,7 @@ def test_check_reports_the_measured_capture_cost_with_its_reference(client):
     assert o is not None and o["monitor_on"] and not o["deep_on"] and o["deep"] is None
     assert o["monitor"]["capture_s"] == pytest.approx(2.0)          # the only run: scope depends on the config's model
     assert o["monitor"]["capture_pct"] == pytest.approx(20.0)
-    assert o["monitor"]["scope"] in ("model", "family", "closest")
+    assert o["monitor"]["scope"] in ("model", "family", "other")
     assert o["reference_monitor_pct"] == pytest.approx(ic.REFERENCE_MONITOR_PCT)
     assert o["reference_source"] == ic.REFERENCE_SOURCE
 

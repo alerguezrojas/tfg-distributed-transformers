@@ -393,8 +393,11 @@ ni GPU. Un run sin `events_*.jsonl` (sin traza) muestra el veredicto de su CSV y
 alertas disponibles.
 
 **Código de salida:** `0` correcto (aunque haya avisos `warning`), `1` si el argumento no identifica
-un run (o el sello es ambiguo), `2` si el run lanzó alguna alerta `critical` (hoy solo `nan_loss`).
-Así sirve en un `if` de un script o de un agente.
+un run (o el sello es ambiguo), `3` si el run lanzó alguna alerta `critical` (hoy solo `nan_loss`) y
+`4` si el run falló (`status` `failed`, por cualquier causa, incluida la falta de memoria de la GPU).
+Si pasa lo uno y lo otro sale `3`, que dice por qué. El `2` queda para los errores de uso de
+Click/Typer (argumento que falta u opción desconocida). Así sirve en un `if` de un script o de un
+agente.
 
 **Esquema de `--json`** (`schema: 1`; solo se añaden claves, no se renombran ni se quitan):
 
@@ -408,8 +411,9 @@ Así sirve en un `if` de un script o de un agente.
 | `epochs` | `done`, `planned` (o `null`) y `duration_s` (o `null`) |
 | `best` | `metric` (nombre), `key`, `val` (mejor valor de validación o `null`), `epoch` (o `null`: si el run eligió su mejor época con otra métrica no se da) y `test` (o `null`) |
 | `alerts_available` | `false` si el run no tiene `events_*.jsonl` |
-| `critical` | `true` si algún hallazgo es `critical` (el código de salida es 2) |
-| `findings` | Lista, críticos primero y luego por primera época: `code`, `level`, `serious` (si hace que el veredicto sea un problema), `count`, `first_epoch`, `evidence` (`epoch`, `batch`, `group`, `value`, `threshold`, `message` de la primera vez) y `where` (`page`, `command`) |
+| `critical` | `true` si algún hallazgo es `critical` (el código de salida es 3) |
+| `exit_code` | El código de salida del comando (0, 3 o 4; el 1 no genera informe) |
+| `findings` | Lista ordenada: críticos primero, luego los `serious` y por último el resto, y dentro de cada grupo por primera época: `code`, `level`, `serious` (si hace que el veredicto sea un problema), `count`, `first_epoch`, `evidence` (`epoch`, `batch`, `group`, `value`, `threshold`, `message` de la primera vez) y `where` (`page`, `command`) |
 | `notes` | Avisos en texto (sin eventos, métrica principal distinta de la del run) |
 
 ## 4. Los ficheros de configuración

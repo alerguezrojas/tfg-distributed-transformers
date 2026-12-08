@@ -13,7 +13,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Level = Literal["ok", "warn", "error"]
-CostScope = Literal["model", "family", "closest"]
+CostScope = Literal["model", "family", "other"]
 Preset = Literal["basic", "full", "custom"]
 KEY_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
 JOB_ID_PATTERN = r"^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$"
@@ -202,6 +202,7 @@ class OverheadView(_Out):
     La referencia es la tabla medida de ``docs/inspeccion.md``."""
     monitor_on: bool
     deep_on: bool
+    model_runs: bool = Field(description="Hay runs anteriores de este modelo (comparables o no).")
     monitor: MonitorCostView | None
     deep: DeepCostView | None
     reference_monitor_pct: float

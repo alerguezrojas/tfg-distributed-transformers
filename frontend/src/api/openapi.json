@@ -3863,7 +3863,7 @@
             "enum": [
               "model",
               "family",
-              "closest"
+              "other"
             ],
             "title": "Scope",
             "type": "string"
@@ -6496,7 +6496,7 @@
             "enum": [
               "model",
               "family",
-              "closest"
+              "other"
             ],
             "title": "Scope",
             "type": "string"
@@ -6783,6 +6783,11 @@
             "title": "Deep On",
             "type": "boolean"
           },
+          "model_runs": {
+            "description": "Hay runs anteriores de este modelo (comparables o no).",
+            "title": "Model Runs",
+            "type": "boolean"
+          },
           "monitor": {
             "anyOf": [
               {
@@ -6813,6 +6818,7 @@
         "required": [
           "monitor_on",
           "deep_on",
+          "model_runs",
           "monitor",
           "deep",
           "reference_monitor_pct",

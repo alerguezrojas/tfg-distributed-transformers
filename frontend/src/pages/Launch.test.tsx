@@ -215,10 +215,10 @@ describe("Launch page", () => {
     mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ monitor }) }) });
     renderAt("/launch");
     expect(await screen.findByText("Cost of recording")).toBeInTheDocument();
-    expect(screen.getByText("Monitor: a capture took 2.5 s in earlier runs, 10% of an epoch (25 s).")).toBeInTheDocument();
+    expect(screen.getByText("Monitor: a capture took 2.5 s in earlier runs, a median of 10% of an epoch (25 s, training and validation).")).toBeInTheDocument();
     expect(screen.getByText(/No earlier run of this model\. Same family \(vit_base_patch16_224\), runs: 2\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "05122026_090000" })).toHaveAttribute("href", "/runs/05122026_090000");
-    expect(screen.getByText(/the monitor adds about 9% and deep mode multiplies the epoch by 3\./)).toBeInTheDocument();
+    expect(screen.getByText(/on training time only.*the monitor adds about 9% and deep mode multiplies it by 3\./)).toBeInTheDocument();
   });
 
   it("says so when no earlier run measured the options that are on", async () => {
@@ -228,13 +228,27 @@ describe("Launch page", () => {
     expect(screen.getByText(/No earlier run has deep mode together with an equal run without it/)).toBeInTheDocument();
   });
 
+  it("says no run of this model is comparable when the model has earlier runs", async () => {
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ deep_on: true, model_runs: true }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/No comparable run of this model: none used the monitor/)).toBeInTheDocument();
+    expect(screen.getByText(/No comparable run of this model: none has deep mode next to an equal run/)).toBeInTheDocument();
+  });
+
+  it("names the other models when there is no run of the model or its family", async () => {
+    const monitor = { scope: "other" as const, n_runs: 1, models: ["resnet50"], run_ids: ["05122026_090000"], capture_s: 1, epoch_s: 10, capture_pct: 10 };
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ monitor }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/No earlier run of this model or its family\. Other models \(resnet50\), runs: 1\./)).toBeInTheDocument();
+  });
+
   it("shows the deep ratio in Spanish", async () => {
     setCurrentLang("es");
     const deep = { scope: "model" as const, n_runs: 4, models: ["vit_tiny_patch16_224"], run_ids: ["05122026_090000"], factor: 3.07 };
     mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ monitor_on: false, deep_on: true, deep }) }) });
     renderAt("/launch");
     expect(await screen.findByText("Coste de registrar")).toBeInTheDocument();
-    expect(screen.getByText(/la época duró 3\.1 veces más/)).toBeInTheDocument();
+    expect(screen.getByText(/la época \(entrenamiento y validación\) duró 3\.1 veces más/)).toBeInTheDocument();
     setCurrentLang("en");
   });
 

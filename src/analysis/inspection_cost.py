@@ -8,10 +8,13 @@ predict what cannot be contrasted). Two figures, both from runs already in ``log
   same run. It is the cost of the capture only: the per-batch part of the monitor is in the
   reference below.
 * **deep**: the epoch time of runs with ``--trace deep`` over the epoch time of runs of the same
-  configuration (model, dataset, environment, strategy, precision) without it.
+  configuration without it: model, dataset, environment, strategy, precision, batch size, training
+  images, resolution and whether the monitor was on (so its cost is not mixed in). If no pair is
+  that alike, there is no figure: the key is never relaxed.
 
 The runs compared are those of the same model; else of the same family (``vit``, ``swinv``...);
-else the closest there is (any model), and the result says which. ``REFERENCE`` is the controlled
+else those of other models, and the result says which. Both are epoch times (training and
+validation); the reference is the training time of the epoch only. ``REFERENCE`` is the controlled
 measure of ``docs/inspeccion.md`` ("Inventario"), also shown. ``tests/unit/test_inspection_cost.py``
 checks it against its source CSV.
 """
@@ -23,7 +26,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-Scope = Literal["model", "family", "closest"]
+Scope = Literal["model", "family", "other"]
 
 #: Controlled measure (DermaMNIST, ViT-Ti at 224, batch 128, RTX 3060 Ti; two repetitions per option):
 #: ``--monitor`` costs +9 % of the training time of an epoch and ``--trace deep --inspect grad-monitor``
@@ -48,17 +51,26 @@ class RunMeasure:
     strategy: str
     precision: str
     deep: bool
-    epoch_s: float | None                # median epoch time of the run
+    epoch_s: float | None                # median ``epoch_time_s`` of the run (training and validation)
     capture_s: float | None = None       # mean ``seconds`` of its ``inspection`` events
+    batch_size: int | None = None
+    n_train: int | None = None
+    img_size: int | None = None
+    sort_key: str = ""                   # chronological (``timestamp_sort_key``): newest sorts last
 
     @property
     def family(self) -> str:
         return family_of(self.model)
 
     @property
-    def config(self) -> tuple[str, str, str, str]:
+    def monitor(self) -> bool:
+        return self.capture_s is not None
+
+    @property
+    def config(self) -> tuple:
         """What must be equal for two runs to be timed against each other (the model apart)."""
-        return (self.dataset, self.env, self.strategy, self.precision)
+        return (self.dataset, self.env, self.strategy, self.precision, self.batch_size, self.n_train,
+                self.img_size, self.monitor)
 
 
 @dataclass(frozen=True)
@@ -91,26 +103,26 @@ def family_of(model: str) -> str:
     return m.group(0) if m else model.lower()
 
 
-def _same_model(a: str, b: str) -> bool:
+def same_model(a: str, b: str) -> bool:
     """``vit_base_patch16_224.augreg_in21k`` is the same network as ``vit_base_patch16_224``."""
     return a.split(".", 1)[0] == b.split(".", 1)[0]
 
 
 def _tiers(runs: Sequence[RunMeasure], model: str) -> list[tuple[Scope, list[RunMeasure]]]:
-    return [("model", [r for r in runs if _same_model(r.model, model)]),
+    return [("model", [r for r in runs if same_model(r.model, model)]),
             ("family", [r for r in runs if r.family == family_of(model)]),
-            ("closest", list(runs))]
+            ("other", list(runs))]
 
 
 def _evidence(runs: Sequence[RunMeasure]) -> tuple[tuple[str, ...], tuple[str, ...]]:
     models = tuple(sorted({r.model for r in runs}))
-    ids = tuple(sorted((r.run_id for r in runs), reverse=True)[:MAX_RUN_IDS])
+    ids = tuple(r.run_id for r in sorted(runs, key=lambda r: r.sort_key, reverse=True)[:MAX_RUN_IDS])
     return models, ids
 
 
 def monitor_cost(runs: Sequence[RunMeasure], model: str) -> MonitorCost | None:
     """Capture time of the monitor in the closest runs that recorded it, None if no run did."""
-    for scope, subset in _tiers(runs, model):
+    for scope, subset in _tiers([r for r in runs if r.model], model):
         usable = [r for r in subset if r.capture_s is not None and r.epoch_s and r.epoch_s > 0]
         if usable:
             models, ids = _evidence(usable)
@@ -124,14 +136,15 @@ def monitor_cost(runs: Sequence[RunMeasure], model: str) -> MonitorCost | None:
 def deep_cost(runs: Sequence[RunMeasure], model: str) -> DeepCost | None:
     """Epoch-time ratio deep / not deep over configurations that have both, None if none does.
 
-    The baseline is a run without the monitor, so that its own cost is not counted in the ratio."""
-    usable = [r for r in runs if r.epoch_s and r.epoch_s > 0]
+    A pair shares model, dataset, environment, strategy, precision, batch size, training images,
+    resolution and monitor (``RunMeasure.config``): nothing else differs but the deep trace."""
+    usable = [r for r in runs if r.model and r.epoch_s and r.epoch_s > 0]
     for scope, subset in _tiers(usable, model):
         ratios, used = [], []
         for key in {(r.model.split(".", 1)[0], *r.config) for r in subset}:
             same = [r for r in subset if (r.model.split(".", 1)[0], *r.config) == key]
             deep = [r for r in same if r.deep]
-            plain = [r for r in same if not r.deep and r.capture_s is None]
+            plain = [r for r in same if not r.deep]
             if deep and plain:
                 ratios.append(statistics.median(r.epoch_s for r in deep)
                               / statistics.median(r.epoch_s for r in plain))

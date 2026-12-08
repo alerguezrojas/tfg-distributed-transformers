@@ -83,7 +83,7 @@ export function jobDetail(over: Partial<JobDetail> = {}): JobDetail {
 
 export function overheadView(over: Partial<OverheadView> = {}): OverheadView {
   return {
-    monitor_on: true, deep_on: false, monitor: null, deep: null,
+    monitor_on: true, deep_on: false, model_runs: false, monitor: null, deep: null,
     reference_monitor_pct: 9, reference_deep_factor: 3, reference_source: "docs/research/datos/sobrecoste_inspeccion.csv", ...over,
   };
 }

@@ -119,13 +119,18 @@ predicción (`src/analysis/inspection_cost.py`, puro; `RunStore.measures()` lee 
 
 - `monitor`: segundos medios de una captura (los `seconds` del evento `inspection`, que se escribe
   tras el `epoch_end`, así que no cuenta en `epoch_time_s`) y su porcentaje de la época mediana del
-  mismo run; es la mediana entre runs. No incluye lo que el monitor registra durante el paso.
+  mismo run (entrenamiento y validación). El porcentaje es la mediana entre runs, por eso no es
+  exactamente segundos entre época. No incluye lo que el monitor registra durante el paso.
 - `deep`: cociente de la época mediana de runs con `--trace deep` entre la de runs de la misma
-  configuración (dataset, entorno, estrategia, precisión y modelo) sin él y sin monitor; mediana de
-  los cocientes.
-- `scope`: de qué runs sale (`model`, `family` si no hay del mismo modelo, `closest` si tampoco hay de
+  configuración sin él (dataset, entorno, estrategia, precisión, modelo, tamaño de batch, imágenes de
+  entrenamiento, resolución y si llevaban monitor, para no mezclar su coste); mediana de los
+  cocientes. Si ninguna pareja coincide en todo eso no hay cifra (`deep` es `null`): la clave no
+  se relaja. Es época completa (entrenamiento y validación, `epoch_time_s`), mientras que la
+  referencia es solo el tiempo de entrenamiento de la época.
+- `scope`: de qué runs sale (`model`, `family` si no hay del mismo modelo, `other`, otros modelos, si tampoco hay de
   su familia), con `models` y hasta cinco `run_ids` como prueba. Sin runs comparables, `monitor` o
-  `deep` son `null` y la web lo dice.
+  `deep` son `null` y la web lo dice (`model_runs` distingue "hay runs de este modelo pero ninguno
+  comparable" de "no hay ninguno").
 - `reference_*`: la medida controlada de `docs/inspeccion.md` (Inventario: +9 % el monitor, ×3,0 el
   modo deep; fuente `docs/research/datos/sobrecoste_inspeccion.csv`), que un test comprueba contra su
   CSV.

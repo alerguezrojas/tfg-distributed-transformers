@@ -32,7 +32,7 @@ from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
 from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
-from src.web.run_registry import RunInfo, discover_runs
+from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
 from src.web.run_select import gpu_count
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import get_lang, tr
@@ -408,6 +408,7 @@ class RunStore:
             return None
         state = self.state(run)
         snap = snapshot(run, self.frame(run), state, s.state, time.time())
+        meta = run.meta
         times = [e.epoch_time_s for e in snap.epochs if e.epoch_time_s]
         seconds = [float(ev["seconds"]) for ev in (state.inspections if state else ())
                    if _num(ev.get("seconds")) is not None]
@@ -415,7 +416,9 @@ class RunStore:
             run_id=run.run_id, model=run.model, dataset=run.dataset, env=run.env, strategy=run.mode,
             precision=run.precision or "fp32", deep=run.trace_mode == "deep",
             epoch_s=statistics.median(times) if times else None,
-            capture_s=statistics.fmean(seconds) if seconds else None)
+            capture_s=statistics.fmean(seconds) if seconds else None,
+            batch_size=meta.batch_size if meta else None, n_train=meta.n_train if meta else None,
+            img_size=meta.img_size if meta else None, sort_key=timestamp_sort_key(run.timestamp))
 
     def epochs(self, run: RunInfo) -> list[int]:
         """Epoch numbers of the run's curves (the ones ``detail`` returns)."""
