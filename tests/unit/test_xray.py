@@ -160,7 +160,7 @@ def test_rollout_is_a_distribution_and_cls_plus_prefix_is_one():
 def test_key_aggregation_keeps_the_mass_and_bounds_the_grid():
     rows = torch.rand(2, 3, 7, 9)
     agg = aggregate_keys(rows, 4)
-    assert agg.shape == (2, 3, 4, 4)
+    assert agg.shape == (2, 3, 1, 3)                       # divisors of 7 and 9 up to 4
     torch.testing.assert_close(agg.sum((-1, -2)), rows.sum((-1, -2)))
     assert aggregate_keys(rows, 16).shape == rows.shape          # nothing to aggregate
     probs = torch.softmax(torch.randn(2, 1 + 64, 1 + 64), -1)
