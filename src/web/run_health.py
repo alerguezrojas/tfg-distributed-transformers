@@ -207,7 +207,7 @@ def render_text(r: HealthReport) -> str:
     run, e, b = r.run, r.epochs, r.best
     precision = f", {run['precision']}" if run["precision"] else ""
     lines = [f"Run {run['id']}: {run['dataset']} / {run['model'] or '-'} ({run['env']}, {run['strategy']}{precision})",
-             f"Status:   {r.status} ({r.state})",
+             f"Status:   {r.status}" + (f" ({r.state})" if r.state != r.status else ""),
              f"Verdict:  {r.verdict['headline']}",
              f"Epochs:   {e['done']}" + (f" of {e['planned']}" if e["planned"] else "") + f", {_duration(e['duration_s'])}"]
     if b["val"] is not None:
