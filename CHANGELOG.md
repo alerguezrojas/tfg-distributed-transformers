@@ -6,6 +6,22 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **`git_dirty` en el run** (idea 4.4 de la [comparativa](docs/research/comparativa_tvis_deepkit.md)):
+  `env.git_dirty` del `run_start` y del manifiesto dice si había cambios sin commitear en el código
+  (`src`, `scripts`, `configs`, `paravit.py`, `pyproject.toml`, `uv.lock`, `frontend/src`) al empezar:
+  `git --no-optional-locks status --porcelain --untracked-files=no`, *timeout* de 5 s, solo rank 0;
+  `null` sin git; no aparece en los runs antiguos, sin cambiar la versión del esquema. La API lo
+  expone en `RunDetail` (`git_commit`, `git_dirty`) y la ficha del run muestra "Code" con el commit y
+  "with uncommitted changes" solo si el run lo dice.
+- **Compare: qué cambió** (idea 4.2, web v2): sección con solo lo que difiere entre los runs
+  comparados, en configuración (manifiesto aplanado a claves `a.b.c`, o la línea `Configuración:` en
+  los runs antiguos) y entorno (GPU, número de GPU, Python, torch, timm, commit y `git_dirty`). Los
+  valores iguales se ocultan con un contador y se pueden ver. Distingue "default" (clave ausente en
+  una configuración completa, de un manifiesto `training` o `events`: el run usó el valor por
+  defecto del código; `data.name` se rellena con el dataset por defecto del código, `src.machine.DEFAULT_DATASET`, igual al del registro) de "not
+  recorded" (el run no guardó el dato, p. ej. un manifiesto reconstruido del log); los ajustes que
+  registró un solo run no cuentan como iguales y las rutas (dependen del equipo) van en un grupo
+  plegado. Lógica pura en `src/analysis/config_diff.py`, `CompareView.diff` en la API.
 - **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
   qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
   diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.

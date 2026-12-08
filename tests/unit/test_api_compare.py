@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.api import compare  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.api.service import RunStore  # noqa: E402
+from src.machine import DEFAULT_DATASET  # noqa: E402
 
 DAY = "01122026"
 MODEL = "vit_tiny_patch16_224"
@@ -259,3 +260,70 @@ def test_paired_bootstrap_headline_when_both_have_test_predictions(root):
     assert h is not None and h.basis == "test" and h.paired is not None
     assert h.paired.metric == "test QWK" and h.paired.lo > 0          # 0.9 against 0.5 accuracy
     assert " beats " in h.text and "95% CI" in h.text
+
+
+def _write_manifest(root: Path, stamp: str, config: dict, env: dict, mode="single",
+                    source="training") -> None:
+    folder = root / "logs" / "local" / "panda" / mode / MODEL
+    manifest = {"v": 1, "type": "run_manifest", "source": source, "run_id": stamp,
+                "dataset": "panda", "model": MODEL, "mode": mode, "config": config, "env": env}
+    (folder / f"run_{stamp}.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _diff(root: Path, *ids: str):
+    store = RunStore(root)
+    return compare.compare_view(store, compare.resolve_runs(store, ",".join(ids)), False).diff
+
+
+def test_diff_shows_only_what_changed(root):
+    env = {"python": "3.12", "torch": "2.9", "git_commit": "aaa", "devices": ["Tesla T4"]}
+    _write_manifest(root, A, {"data": {"image_size": 512, "root": "~/a"},
+                              "training": {"lr": 0.0001, "batch_size": 16}},
+                    {**env, "git_dirty": False})
+    _write_manifest(root, B, {"data": {"image_size": 768, "root": "~/b"},
+                              "training": {"lr": 0.0001, "batch_size": 8, "grad_accum_steps": 2}},
+                    {**env, "git_commit": "bbb"})
+    d = _diff(root, A, B)
+    assert {s.key: s.values for s in d.config} == {
+        "data.image_size": ["512", "768"], "training.batch_size": ["16", "8"],
+        "training.grad_accum_steps": [None, "2"]}
+    unset = next(s for s in d.config if s.key == "training.grad_accum_steps")
+    assert unset.unset == [True, False]                                # run A did not use it
+    assert [(s.key, s.values) for s in d.environment] == [("git_commit", ["aaa", "bbb"])]
+    assert {s.key for s in d.config_same} >= {"training.lr", "strategy"}
+    assert [s.key for s in d.paths] == ["data.root"]                   # apart from the main diff
+    # git_dirty was recorded by one run only: neither a difference nor "the same"
+    assert [(s.key, s.values) for s in d.environment_single] == [("git_dirty", ["false", None])]
+    assert "git_dirty" not in [s.key for s in d.environment_same]
+
+
+def test_a_manifest_rebuilt_from_the_log_invents_no_differences(root):
+    """Its config is a part of the run's: what it lacks was not recorded, it is not "default"."""
+    _write_manifest(root, A, {"data": {"image_size": 512}, "training": {"lr": 0.0001, "seed": 42}},
+                    {"python": "3.12"})
+    _write_manifest(root, B, {"data": {"image_size": 512}, "training": {}}, {}, source="log")
+    d = _diff(root, A, B)
+    assert d.config == [] and d.environment == []
+    assert {s.key for s in d.config_single} >= {"training.lr", "training.seed"}
+    assert all(not any(s.unset) for s in d.config_single)
+    _write_manifest(root, B, {"data": {"image_size": 768}, "training": {}}, {}, source="log")
+    assert [s.key for s in _diff(root, A, B).config] == ["data.image_size"]
+
+
+def test_diff_of_runs_without_manifest_is_empty_not_invented(client):
+    d = client.get("/api/compare", params={"runs": f"{A},{B}"}).json()["diff"]
+    assert d["environment"] == [] and d["environment_same"] == [] and d["paths"] == []
+
+
+def test_data_name_missing_from_a_complete_config_is_the_code_default(root):
+    """A complete config without ``data.name`` used the default dataset: no false difference with a
+    run (rebuilt from the log) that spells it out."""
+    from src.data.registry import dataset_name_from_config
+    default = dataset_name_from_config({})
+    assert default == DEFAULT_DATASET                 # the light constant the API uses is the registry's
+    _write_manifest(root, A, {"training": {"lr": 0.0001}}, {})
+    _write_manifest(root, B, {"data": {"name": default}, "training": {}}, {}, source="log")
+    assert "data.name" not in [s.key for s in _diff(root, A, B).config]
+    _write_manifest(root, B, {"data": {"name": "medmnist_derma"}, "training": {}}, {}, source="log")
+    d = _diff(root, A, B)
+    assert {s.key: s.values for s in d.config}["data.name"] == [default, "medmnist_derma"]

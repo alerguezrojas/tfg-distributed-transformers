@@ -91,6 +91,13 @@ describe("detailRows", () => {
     expect(rows(ddp)["Batch and precision"]).toBe("8 per GPU (16 in all), mixed precision (AMP)");
   });
 
+  it("shows the commit, and uncommitted changes only when the run says so", () => {
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: false }).Code).toBe("abc1234");
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: true }).Code).toBe("abc1234, with uncommitted changes");
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: null }).Code).toBe("abc1234"); // older run
+    expect(rows(full()).Code).toBeUndefined();
+  });
+
   it("tells the GPUs the run used from the ones rank 0 could see", () => {
     const hw = (devices: string[], used: number | null) => rows({ ...full(), devices, gpus_used: used }).Hardware;
     const two = ["Tesla T4", "Tesla T4"];
