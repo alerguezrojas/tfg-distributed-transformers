@@ -161,7 +161,7 @@ Dos paneles, con la estética de la web (la figura en el panel oscuro, colores d
    del módulo al pulsar. El tipo de reloj se dice siempre.
 
 Textos en inglés y español según [`web_idiomas.md`](web_idiomas.md); términos como *rollout*,
-*token*, *head* o *RMS* se quedan en inglés.
+*token* o *RMS* se quedan en inglés, y *head* es "cabeza" (el glosario traduce "attention head").
 
 ## 6. Relación con lo que ya existe
 

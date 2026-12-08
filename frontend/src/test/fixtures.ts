@@ -113,6 +113,7 @@ export function runDetail(): RunDetail {
     git_dirty: null,
     gpus_used: null,
     has_layers: true,
+    has_xray: false,
   };
 }
 

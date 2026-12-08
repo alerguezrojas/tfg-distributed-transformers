@@ -23,7 +23,7 @@ from starlette.types import Scope
 
 from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
                      monitor_views,
-                     predictor, predictor_routes, schemas, training)
+                     predictor, predictor_routes, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api import write_security
 from src.api.service import RunStore
@@ -270,6 +270,53 @@ def get_dynamics(run_id: str, store: RunStore = Depends(get_store)) -> schemas.D
         return monitor_views.dynamics_view(_run_or_404(store, run_id))
     except cases.BadEpoch as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _xray_call(fn, *args):
+    """Run a radiograph reader and give its errors the HTTP status they deserve."""
+    try:
+        return fn(*args)
+    except cases.BadEpoch as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except cases.NotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/xray", response_model=schemas.XrayIndex,
+            summary="Radiograph of a run: what it holds")
+def get_xray(run_id: str, store: RunStore = Depends(get_store)) -> schemas.XrayIndex:
+    """Epochs with a sample radiograph and with a step radiograph, the followed samples (thumbnail
+    and true class), the blocks, the common grid, whether there is attention and how the time was
+    measured. Without radiograph: 200 with ``available: false`` and the reason."""
+    return _xray_call(xray.index, _run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/xray/sample", response_model=schemas.XraySample,
+            summary="Maps of one sample, block by block")
+def get_xray_sample(run_id: str, epoch: int = Query(ge=0), sample: int = Query(default=0, ge=0),
+                    store: RunStore = Depends(get_store)) -> schemas.XraySample:
+    """Token energy, how much each block rewrites each token, attention per head and rollout of
+    sample ``sample`` at ``epoch`` (404 if that epoch or sample has no radiograph)."""
+    return _xray_call(xray.sample, _run_or_404(store, run_id), epoch, sample)
+
+
+@router.get("/runs/{run_id}/xray/attention", response_model=schemas.XrayAttention,
+            summary="Where each stored query patch looks")
+def get_xray_attention(run_id: str, epoch: int = Query(ge=0), sample: int = Query(default=0, ge=0),
+                       block: int = Query(ge=0), head: int = Query(ge=0),
+                       store: RunStore = Depends(get_store)) -> schemas.XrayAttention:
+    """The attention rows of one block and head (on demand: it is what weighs most); 404 when the
+    sample, block or head is out of range or the radiograph has no rows."""
+    return _xray_call(xray.attention, _run_or_404(store, run_id), epoch, sample, block, head)
+
+
+@router.get("/runs/{run_id}/xray/step", response_model=schemas.XrayStep,
+            summary="Modules and times of one training step")
+def get_xray_step(run_id: str, epoch: int = Query(ge=0),
+                  store: RunStore = Depends(get_store)) -> schemas.XrayStep:
+    """Every leaf module with its activation statistics, histogram, gradient and forward time,
+    plus the forward and backward time of each block and how the clock was read."""
+    return _xray_call(xray.step, _run_or_404(store, run_id), epoch)
 
 
 def _selection(store: RunStore, runs: str) -> list:
