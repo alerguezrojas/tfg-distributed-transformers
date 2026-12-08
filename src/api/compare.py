@@ -17,7 +17,12 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.analysis.config_diff import (
+    diff_settings, is_complete, run_config, run_environment, split_paths,
+)
 from src.api import schemas
+from src.machine import DEFAULT_DATASET
+from src.run_manifest import read_config_line, read_manifest
 from src.api.service import RunStore, _num, state_label, valid_run_id
 from src.web.compare_headline import (
     Entry, Paired, basis_of, compare_sentence, held_out_values, load_paired, paired_paths,
@@ -33,12 +38,15 @@ from src.i18n import cat, get_lang, tr
 from src.web.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
 from src.web.eval_parser import parse_eval_csv
 from src.web.log_parser import load_epoch_frame
+from src.web.run_details import flatten_config
 from src.web.run_meta import F1, MetricInfo, resolve_metric
 from src.web.run_registry import RunInfo, discover_benchmark_csvs
 from src.web.run_status import run_state
 from src.web.seed_agg import Series, build_series, curve_band, group_runs
 
 MAX_RUNS = 12
+_CONFIG = "config"
+_DATA_NAME = "data.name"
 _WORKERS = (1, 2, 4, 8)
 _MAX_CACHED = 32
 _CURVE_ORDER = ("val_loss", "val_f1", "train_f1", "train_loss", "val_prec", "val_rec", "val_auc",
@@ -95,7 +103,7 @@ def _stamp(runs: Sequence[RunInfo]) -> tuple:
     """Versions of every file the comparison reads (a change in any of them invalidates it)."""
     out = []
     for r in runs:
-        paths = [r.log_path, r.epoch_csv_path, r.perclass_csv_path, *r.test_csv_paths]
+        paths = [r.log_path, r.manifest_path, r.epoch_csv_path, r.perclass_csv_path, *r.test_csv_paths]
         paths += list(pred_paths(Series("", [r], [])) or ())
         out.append(tuple(_mtime(Path(p)) for p in paths if p is not None))
     return tuple(out)
@@ -293,6 +301,39 @@ def _perclass(runs: Sequence[RunInfo]) -> schemas.ComparePerClass | None:
         never_detected=never_detected(mat))
 
 
+def _setting(row) -> schemas.CompareSetting:
+    return schemas.CompareSetting(key=row.key, values=list(row.values),
+                                  unset=list(row.unset) or [False] * len(row.values))
+
+
+def _settings(rows) -> list[schemas.CompareSetting]:
+    return [_setting(r) for r in rows]
+
+
+def _diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
+    """What differs between the runs' configuration and environment (manifest, else the log line
+    for the configuration; the environment only exists in the manifest). Only a manifest written
+    by the run (``training`` or ``events``) has its whole configuration: a key it lacks was left at
+    its *default*; one rebuilt from the log, or the log line itself, only says what it recorded."""
+    manifests = [read_manifest(r.manifest_path) or {} for r in runs]
+    configs = [run_config(m, flatten_config(m.get(_CONFIG) or {}), read_config_line(r.log_path))
+               for m, r in zip(manifests, runs)]
+    envs = [run_environment(m.get("env")) for m in manifests]
+    complete = [is_complete(m) for m in manifests]
+    for cfg, m, full in zip(configs, manifests, complete):
+        if full:           # the dataset the code picks without ``data.name`` (the registry needs torch)
+            cfg.setdefault(_DATA_NAME, DEFAULT_DATASET)
+    others, paths = split_paths(configs)
+    config, config_same, config_single = diff_settings(others, complete)
+    path_rows = [r for group in diff_settings(paths, complete) for r in group]
+    env, env_same, env_single = diff_settings(envs)
+    return schemas.CompareDiff(
+        config=_settings(config), environment=_settings(env),
+        config_same=_settings(config_same), environment_same=_settings(env_same),
+        config_single=_settings(config_single), environment_single=_settings(env_single),
+        paths=_settings(path_rows))
+
+
 def _run_ref(r: RunInfo, state: str) -> schemas.CompareRun:
     return schemas.CompareRun(
         id=r.run_id, started=r.started, model=r.model, parts=r.name_parts(), dataset=r.dataset,
@@ -347,7 +388,8 @@ def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
         headline=_headline(series, entries, metric, test_metric),
         table=_table(series, entries, metric, test_metric),
         metrics=_metrics(series, metric), curve_sets=_curve_sets(series, metric),
-        energy=_energy(runs, frames), perclass=_perclass(runs))
+        energy=_energy(runs, frames), perclass=_perclass(runs),
+        diff=_diff(runs))
 
 
 def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
