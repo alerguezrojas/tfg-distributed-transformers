@@ -77,7 +77,7 @@ pasos**, no un seguimiento de todo el entrenamiento.
 | Autor | Marc J. Schmidt; 37 de 38 commits suyos |
 | Actividad | Repositorio original de 2019-2020; **último commit el 05/04/2023** (un cambio de README); el último cambio de código es de julio de 2020. 379 estrellas, 27 forks, 10 incidencias abiertas |
 | Licencia | **MIT** (fichero `LICENSE`, "Copyright (c) 2021 Marc J. Schmidt"; añadido en el commit del 24/12/2022). Ojo: el `package.json` raíz todavía dice `"license": "closed"`; manda el fichero `LICENSE`, pero conviene saberlo |
-| Origen del repositorio pedido | `voided-org/deepkit-ml` no está marcado como *fork*, pero su último commit (`6e801ab`) es idéntico al de `deepkit/deepkit`, el repositorio original. Es una copia: la actividad relevante es la del original |
+| Origen del repositorio pedido | `voided-org/deepkit-ml` es el mismo repositorio que `deepkit/deepkit`: GitHub redirige el nombre antiguo al nuevo (comprobado con la API el 08/12/2026: mismo id, creado el 20/09/2019, último commit `6e801ab` del 05/04/2023). Se trasladó de organización; no es una copia |
 | Web | `ml.deepkit.io` sigue en línea, con "© 2026" y botón de descarga; la página no dice si el proyecto se mantiene. La sección de documentación enlazada no ofreció contenido legible (solo la navegación), así que lo que sigue sale del README y del código |
 | Pila | TypeScript en todo (Angular 9, Electron, servidor propio con MongoDB, CLI con `oclif`), según el README |
 
@@ -296,6 +296,6 @@ se refiere a los de `AGENTS.md`.
   `src/tvis/ui/js/attention.js`).
 - deepkit-ml: https://github.com/voided-org/deepkit-ml (ficheros `README.md`, `LICENSE`,
   `package.json`, `examples/distributed/`, `packages/core/src/model/job.ts`,
-  `packages/deepkit/src/app/pages/project/job/job-show-debugger.component.ts`); original:
+  `packages/deepkit/src/app/pages/project/job/job-show-debugger.component.ts`); nombre anterior del mismo repositorio:
   https://github.com/deepkit/deepkit; web: https://ml.deepkit.io; SDK:
   https://github.com/deepkit/deepkit-python-sdk.
