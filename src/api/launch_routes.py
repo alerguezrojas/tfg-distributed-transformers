@@ -156,9 +156,11 @@ def get_job(job_id: str = JobId,
 @router.post("/launch/check", response_model=ls.CheckResponse, summary="Check a form without launching",
              dependencies=[Depends(write_guard("check", writes=False))])
 def check(form: ls.LaunchForm, state: LaunchState = Depends(get_state),
-          predictor: Predictor = Depends(get_predictor)) -> ls.CheckResponse:
-    """Problems, preflight, the predictor's estimate and the exact command. No effects (the
-    estimate may profile a model in a child process the first time)."""
+          predictor: Predictor = Depends(get_predictor),
+          store: RunStore = Depends(get_store)) -> ls.CheckResponse:
+    """Problems, preflight, the predictor's estimate, the measured cost of the recording options
+    and the exact command. No effects (the estimate may profile a model in a child process the
+    first time)."""
     a = launch.assess(form, state.jobs_dir)
     try:
         argv, env, text = launch.command_of(a.spec) if not a.problems else ([], {}, "")
@@ -169,7 +171,7 @@ def check(form: ls.LaunchForm, state: LaunchState = Depends(get_state),
         problems=a.problems, checks=a.checks, estimate=launch.estimate(a, predictor), command=argv,
         env=env, command_text=text, logging=launch._preset_view(a.logging),
         can_launch=not errors and bool(argv) and not state.read_only,
-        needs_confirmation=bool(a.warnings))
+        needs_confirmation=bool(a.warnings), overhead=launch.overhead(a, store))
 
 
 def _fingerprint(body: ls.LaunchRequest) -> str:

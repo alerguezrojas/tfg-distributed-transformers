@@ -217,4 +217,8 @@ def main(strategy_name: str, argv: list[str] | None = None) -> None:
 
     if strategy.distributed:
         import torch.distributed as dist
+        # Every rank finished before the group goes: tearing gloo down while another rank still
+        # has work in flight can abort the process ("terminate called without an active
+        # exception", seen in the CI).
+        dist.barrier()
         dist.destroy_process_group()

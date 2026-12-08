@@ -11,6 +11,7 @@ import {
   SpeedSection,
   type Ctx,
 } from "../components/compare/CompareSections";
+import { DiffSection } from "../components/compare/DiffSection";
 import { FinalTable } from "../components/compare/FinalTable";
 import { RunPicker } from "../components/compare/RunPicker";
 import { Check, EmptyState, PageTitle, Section, Segmented, Select } from "../components/ui/primitives";
@@ -245,6 +246,8 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
           </div>
         </div>
       </Section>
+
+      <DiffSection view={view} names={runLabels} />
 
       <MetricsSection c={ctx} />
       <CurvesSection c={ctx} />

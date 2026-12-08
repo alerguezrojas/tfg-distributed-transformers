@@ -203,8 +203,9 @@ export interface paths {
         put?: never;
         /**
          * Check a form without launching
-         * @description Problems, preflight, the predictor's estimate and the exact command. No effects (the
-         *     estimate may profile a model in a child process the first time).
+         * @description Problems, preflight, the predictor's estimate, the measured cost of the recording options
+         *     and the exact command. No effects (the estimate may profile a model in a child process the
+         *     first time).
          */
         post: operations["check_api_launch_check_post"];
         delete?: never;
@@ -1547,6 +1548,7 @@ export interface components {
             logging: components["schemas"]["LoggingPreset"];
             /** Needs Confirmation */
             needs_confirmation: boolean;
+            overhead?: components["schemas"]["OverheadView"] | null;
             /** Problems */
             problems: string[];
         };
@@ -1764,6 +1766,38 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * CompareDiff
+         * @description What changed between the runs, from their manifests (or the log's `Configuración:` line).
+         */
+        CompareDiff: {
+            /**
+             * Config
+             * @description Settings with two or more different values.
+             */
+            config: components["schemas"]["CompareSetting"][];
+            /**
+             * Config Same
+             * @description Settings that two or more runs recorded, all equal.
+             */
+            config_same: components["schemas"]["CompareSetting"][];
+            /**
+             * Config Single
+             * @description Settings only one run recorded.
+             */
+            config_single: components["schemas"]["CompareSetting"][];
+            /** Environment */
+            environment: components["schemas"]["CompareSetting"][];
+            /** Environment Same */
+            environment_same: components["schemas"]["CompareSetting"][];
+            /** Environment Single */
+            environment_single: components["schemas"]["CompareSetting"][];
+            /**
+             * Paths
+             * @description Path settings (`*.dir`, `data.root`, values starting with `/` or `~`): machine-dependent, apart from the rest, all of them.
+             */
+            paths: components["schemas"]["CompareSetting"][];
+        };
         /** CompareEnergy */
         CompareEnergy: {
             /** Eval Wh */
@@ -1912,6 +1946,24 @@ export interface components {
              */
             started: string;
         };
+        /** CompareSetting */
+        CompareSetting: {
+            /**
+             * Key
+             * @description `a.b.c` key of the configuration, or the environment key (gpu, n_gpus, python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').
+             */
+            key: string;
+            /**
+             * Unset
+             * @description Where `values` is null: true if the run's configuration is complete and does not have the key (default: it used the code's default); false if the run did not record the datum (not recorded).
+             */
+            unset: boolean[];
+            /**
+             * Values
+             * @description One per run of `runs`; null: no value (see `unset`).
+             */
+            values: (string | null)[];
+        };
         /** CompareTable */
         CompareTable: {
             /** Columns */
@@ -1938,6 +1990,7 @@ export interface components {
             curve_sets: components["schemas"]["CompareCurveSet"][];
             /** Dataset */
             dataset: string;
+            diff: components["schemas"]["CompareDiff"];
             /** Energy */
             energy: components["schemas"]["CompareEnergy"][];
             headline?: components["schemas"]["CompareHeadline"] | null;
@@ -2481,6 +2534,25 @@ export interface components {
             task: string;
             /** Unit */
             unit: string;
+        };
+        /**
+         * DeepCostView
+         * @description Lo medido de ``--trace deep``: veces que dura más la época que en runs iguales sin él.
+         */
+        DeepCostView: {
+            /** Factor */
+            factor: number;
+            /** Models */
+            models: string[];
+            /** N Runs */
+            n_runs: number;
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "model" | "family" | "other";
         };
         /** DynamicsSample */
         DynamicsSample: {
@@ -3441,6 +3513,29 @@ export interface components {
              */
             values: (number | null)[];
         };
+        /**
+         * MonitorCostView
+         * @description Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la época.
+         */
+        MonitorCostView: {
+            /** Capture Pct */
+            capture_pct: number;
+            /** Capture S */
+            capture_s: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Models */
+            models: string[];
+            /** N Runs */
+            n_runs: number;
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "model" | "family" | "other";
+        };
         /** OperatingResult */
         OperatingResult: {
             /** Auc */
@@ -3533,6 +3628,31 @@ export interface components {
             threshold_note: string | null;
             /** Threshold Warning */
             threshold_warning: string | null;
+        };
+        /**
+         * OverheadView
+         * @description Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opción
+         *     está activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qué opciones lo están.
+         *     La referencia es la tabla medida de ``docs/inspeccion.md``.
+         */
+        OverheadView: {
+            deep: components["schemas"]["DeepCostView"] | null;
+            /** Deep On */
+            deep_on: boolean;
+            /**
+             * Model Runs
+             * @description Hay runs anteriores de este modelo (comparables o no).
+             */
+            model_runs: boolean;
+            monitor: components["schemas"]["MonitorCostView"] | null;
+            /** Monitor On */
+            monitor_on: boolean;
+            /** Reference Deep Factor */
+            reference_deep_factor: number;
+            /** Reference Monitor Pct */
+            reference_monitor_pct: number;
+            /** Reference Source */
+            reference_source: string;
         };
         /**
          * PaceBatches
@@ -4050,6 +4170,16 @@ export interface components {
              * @default []
              */
             devices: string[];
+            /**
+             * Git Commit
+             * @description Short commit of the code (`env.git_commit`); null if not recorded.
+             */
+            git_commit?: string | null;
+            /**
+             * Git Dirty
+             * @description Tracked files had uncommitted changes when the run started (`env.git_dirty`); null for runs that did not record it.
+             */
+            git_dirty?: boolean | null;
             /**
              * Gpus Used
              * @description GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.

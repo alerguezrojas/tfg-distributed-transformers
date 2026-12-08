@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+import statistics
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -19,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from src.analysis.inspection_cost import RunMeasure
 from src.api import schemas
 from src.data.cards import card_of
 from src.run_manifest import read_manifest
@@ -30,7 +32,7 @@ from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
 from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
-from src.web.run_registry import RunInfo, discover_runs
+from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
 from src.web.run_select import gpu_count
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import get_lang, tr
@@ -194,6 +196,19 @@ def _devices(run: RunInfo, run_start: Mapping | None) -> list[str]:
     return []
 
 
+def _code_version(run: RunInfo, run_start: Mapping | None) -> tuple[str | None, bool | None]:
+    """``(git_commit, git_dirty)`` of the run: the first of the manifest and the ``run_start`` event
+    that recorded a commit. Runs from before ``git_dirty`` give ``None`` for it."""
+    manifest = read_manifest(getattr(run, "manifest_path", None)) or {}
+    for source in (manifest, run_start or {}):
+        env = source.get("env")
+        commit = env.get("git_commit") if isinstance(env, Mapping) else None
+        if commit:
+            dirty = env.get("git_dirty")
+            return str(commit), dirty if isinstance(dirty, bool) else None
+    return None, None
+
+
 # Names of the ``val`` dict of an ``epoch_end`` event that the epoch CSV spells differently, and
 # the ones that are not a validation metric of their own.
 _EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
@@ -255,6 +270,7 @@ class RunStore:
         self._loaded_at = -math.inf
         self._summaries = _Lru()
         self._states = _Lru()
+        self._measures = _Lru()
 
     # ── registry ───────────────────────────────────────────────────────────────
 
@@ -346,6 +362,20 @@ class RunStore:
             out.append(row)
         return out
 
+    def primary_score(self, run: RunInfo) -> tuple[MetricInfo, float | None, float | None]:
+        """``(metric, best validation, test)`` of the dataset's main metric (its card), as the ranking
+        takes them; the run's own metric and figures when the card fixes none or the run did not
+        record it."""
+        s = self.summary(run)
+        key = card_of(run.dataset).primary_metric
+        if key:
+            metric = metric_info(key)
+            best, test = self._primary_score(run, metric, s)
+            if best is not None:
+                return metric, best, test
+        own = run.main_metric if run.main_metric.name == s.metric_name else F1
+        return own, s.best, s.test
+
     def _primary_score(self, run: RunInfo, metric: MetricInfo, s: RunSummary) -> tuple[float | None, float | None]:
         """Best validation value of ``metric`` over the run's epochs, and the held-out test of the
         same epoch. The run's own figures when it selected with ``metric``; otherwise the best of the
@@ -372,6 +402,37 @@ class RunStore:
         test = held_out_metric(run, parse_eval_csv, metric.key) if top == s.best_epoch else None
         return epochs[top], test
 
+    def measures(self) -> list[RunMeasure]:
+        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``),
+        cached per file version. Runs still in progress are left out: their epochs are not all there."""
+        out = []
+        for run in self.runs():
+            paths = [run.events_path, run.log_path, run.epoch_csv_path]
+            key = (run.run_id, *(_version(p) for p in paths))
+            if key not in self._measures:
+                self._measures.put(key, self._measure(run))
+            if self._measures[key] is not None:
+                out.append(self._measures[key])
+        return out
+
+    def _measure(self, run: RunInfo) -> RunMeasure | None:
+        s = self.summary(run)
+        if s.state not in ("completed", "early_stopped", "failed"):
+            return None
+        state = self.state(run)
+        snap = snapshot(run, self.frame(run), state, s.state, time.time())
+        meta = run.meta
+        times = [e.epoch_time_s for e in snap.epochs if e.epoch_time_s]
+        seconds = [float(ev["seconds"]) for ev in (state.inspections if state else ())
+                   if _num(ev.get("seconds")) is not None]
+        return RunMeasure(
+            run_id=run.run_id, model=run.model, dataset=run.dataset, env=run.env, strategy=run.mode,
+            precision=run.precision or "fp32", deep=run.trace_mode == "deep",
+            epoch_s=statistics.median(times) if times else None,
+            capture_s=statistics.fmean(seconds) if seconds else None,
+            batch_size=meta.batch_size if meta else None, n_train=meta.n_train if meta else None,
+            img_size=meta.img_size if meta else None, sort_key=timestamp_sort_key(run.timestamp))
+
     def epochs(self, run: RunInfo) -> list[int]:
         """Epoch numbers of the run's curves (the ones ``detail`` returns)."""
         s = self.summary(run)
@@ -383,6 +444,7 @@ class RunStore:
         state = self.state(run)
         snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
+        commit, dirty = _code_version(run, state.run_start if state else None)
         return schemas.RunDetail(
             run=self.row(run, s),
             verdict=schemas.VerdictOut(
@@ -400,6 +462,7 @@ class RunStore:
                 for e in snap.epochs],
             val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
             devices=_devices(run, state.run_start if state else None),
+            git_commit=commit, git_dirty=dirty,
             gpus_used=gpu_count(run),
             has_layers=bool(state and (state.layers or state.activations)),
             live=live_progress(state, s.state == "running"))

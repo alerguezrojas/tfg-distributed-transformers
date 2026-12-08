@@ -20,7 +20,7 @@ from src.web.events_reader import RUNNING, EventsFollower, RunState
 from src.i18n import tr
 from src.web.eval_parser import parse_eval_csv
 from src.web.run_select import metric_from_aggregate
-from src.web.run_status import run_state, settle_state
+from src.web.run_status import finished_log_state, run_state, settle_state
 from src.web.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 _TRAIN_ENERGY_J, _EVAL_ENERGY_WH = "energy_train_j", "energy_eval_wh"
@@ -135,14 +135,15 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
         "" if readable or df is None else df.attrs.get("too_large", ""))
     if big:
         return _too_large_summary(run, big)
-    status = run_state(run, now)
+    meta = getattr(run, "meta", None)
+    log_only = getattr(run, "events_path", None) is None
+    finished = bool(meta and meta.log_finished)
+    status = finished_log_state(run_state(run, now), log_only=log_only, finished_marker=finished)
     snap = snapshot(run, df, state, status, now)
     if snap.ended:
-        meta = getattr(run, "meta", None)
         status = settle_state(
             status, len(snap.epochs), snap.planned_epochs, snap.early_stopped,
-            log_only=getattr(run, "events_path", None) is None,
-            finished_marker=bool(meta and meta.log_finished))
+            log_only=log_only, finished_marker=finished)
     if snap.metric_name != run.main_metric.name:
         test = None                     # the table fell back to F1: do not mix it with the test's
     snap.test_metric = test

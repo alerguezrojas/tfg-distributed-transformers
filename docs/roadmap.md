@@ -16,7 +16,8 @@ al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radio
 y web en paralelo contra ese contrato. La **captura está hecha** (`src/training/xray.py`, `--xray`;
 pendiente de merge); faltan la web y medir el sobrecoste en un run real corto en la RTX 3060 Ti. También en marcha: #348 (PR #379, en corrección tras la
 revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
-coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa).
+coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa; 4.1 y 4.6, hechas
+en el PR #382).
 
 **Siguiente.**
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
