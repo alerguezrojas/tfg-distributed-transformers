@@ -175,7 +175,7 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 
 | Ruta | Respuesta |
 |---|---|
-| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run y F1 por clase |
+| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte; un dato que un run no registró es `null`, no una diferencia; lógica en `src/analysis/config_diff.py`) |
 | `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
 
 `runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
@@ -353,7 +353,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   lista usan `errors/samples/{pos}/image`, y la tira del Grad-CAM, `/cases/{k}/image?layer=cam`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
-  existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
+  existan (no inventa filas) y `RunDetail.devices` aporta el hardware y `git_commit`/`git_dirty` la versión del código (fila "Code" de la ficha; "with uncommitted changes" solo si el run lo registró).
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
@@ -391,7 +391,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
   veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
-  buscable con chips (`RunPicker`), y secciones como las del Overview. Los runs se nombran con
+  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales, y secciones como las del Overview. Los runs se nombran con
   `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el

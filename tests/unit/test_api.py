@@ -530,3 +530,20 @@ def test_corrupt_nodes_do_not_break_the_caption_or_the_findings():
                           "nodes": [{"id": "a", "kind": "block", "params": "many"}]}
     view = inside.architecture_view(state, None, None, None)
     assert view.available and view.caption == "" and "malformed" in view.note
+
+
+def test_run_detail_git_state_from_manifest(tmp_path, client):
+    d = client.get(f"/api/runs/{STAMP}").json()
+    assert d["git_commit"] is None and d["git_dirty"] is None            # nothing recorded: nothing shown
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    manifest = {"v": 1, "type": "run_manifest", "run_id": STAMP, "dataset": "medmnist_breast",
+                "env": {"git_commit": "abc1234", "git_dirty": True}}
+    (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    d = c.get(f"/api/runs/{STAMP}").json()
+    assert (d["git_commit"], d["git_dirty"]) == ("abc1234", True)
+    manifest["env"].pop("git_dirty")                                      # a run from before the field
+    (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x2"), base_url="http://127.0.0.1")
+    d = c.get(f"/api/runs/{STAMP}").json()
+    assert (d["git_commit"], d["git_dirty"]) == ("abc1234", None)

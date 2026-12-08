@@ -166,6 +166,8 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.2 Comparar dos runs también por configuración y entorno (S-M)
 
+> **Hecho** (rama `feat/compare-diferencias`): sección "What changed" de Compare, `src/analysis/config_diff.py`.
+
 - **Inspiración.** La comparación de Deepkit con diferencias de parámetros y de código, y el
   `compare` "antes y después" de tvis (qué hallazgos se corrigieron y cuáles son nuevos).
 - **Problema.** La página Compare explica qué run es mejor y con qué incertidumbre, pero no qué
@@ -194,6 +196,8 @@ se refiere a los de `AGENTS.md`.
   pesos no cambian. Es la idea con más valor para el artículo.
 
 ### 4.4 Marcar si el árbol de git estaba sucio al entrenar (S)
+
+> **Hecho** (rama `feat/compare-diferencias`): `env.git_dirty` en `run_start` y manifiesto.
 
 - **Inspiración.** El versionado automático de código de Deepkit y la instantánea de código de tvis.
 - **Problema.** `environment_fingerprint` guarda `git_commit` (`src/training/events.py`) pero no dice

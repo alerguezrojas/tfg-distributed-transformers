@@ -89,6 +89,13 @@ describe("detailRows", () => {
     expect(rows(ddp)["Batch and precision"]).toBe("8 per GPU (16 in all), mixed precision (AMP)");
   });
 
+  it("shows the commit, and uncommitted changes only when the run says so", () => {
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: false }).Code).toBe("abc1234");
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: true }).Code).toBe("abc1234, with uncommitted changes");
+    expect(rows({ ...full(), git_commit: "abc1234", git_dirty: null }).Code).toBe("abc1234"); // older run
+    expect(rows(full()).Code).toBeUndefined();
+  });
+
   it("does not claim a warm-up of zero epochs", () => {
     const d = { ...full(), settings: [...SETTINGS.filter((s) => s.name !== "training.warmup_epochs"), { name: "training.warmup_epochs", value: "0" }] };
     expect(rows(d)["Learning rate"]).toBe("0.0001 to 0.000001, layer decay 0.75");

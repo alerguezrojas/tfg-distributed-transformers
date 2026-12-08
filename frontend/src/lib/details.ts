@@ -97,6 +97,8 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   add(t("details.regularisation"), regular.join(", "));
 
   add(t("details.hardware"), devicesLabel(detail.devices));
+  // Nothing when the run did not record the commit; "uncommitted changes" only when it says so.
+  if (detail.git_commit) add(t("details.code"), detail.git_dirty ? t("details.codeDirty", { commit: detail.git_commit }) : detail.git_commit);
   // Wall-clock time per epoch: `epoch_time_s` covers only train + validation and leaves out the
   // monitor, the inspection and the checkpoint, so it does not add up to the duration.
   const perEpoch = run.duration_s != null && run.epochs_done > 0 ? run.duration_s / run.epochs_done : null;

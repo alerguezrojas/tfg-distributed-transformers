@@ -2079,6 +2079,49 @@
         "title": "CompareCurveSet",
         "type": "object"
       },
+      "CompareDiff": {
+        "description": "What changed between the runs, from their manifests (or the log's `Configuraci\u00f3n:` line).",
+        "properties": {
+          "config": {
+            "description": "Settings with two or more different recorded values.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config",
+            "type": "array"
+          },
+          "config_same": {
+            "description": "Settings every run that recorded them shares.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config Same",
+            "type": "array"
+          },
+          "environment": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment",
+            "type": "array"
+          },
+          "environment_same": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment Same",
+            "type": "array"
+          }
+        },
+        "required": [
+          "config",
+          "environment",
+          "config_same",
+          "environment_same"
+        ],
+        "title": "CompareDiff",
+        "type": "object"
+      },
       "CompareEnergy": {
         "properties": {
           "eval_wh": {
@@ -2385,6 +2428,36 @@
         "title": "CompareSeries",
         "type": "object"
       },
+      "CompareSetting": {
+        "properties": {
+          "key": {
+            "description": "`a.b.c` key of the configuration, or the environment key (gpu, n_gpus, python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').",
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "description": "One per run of `runs`; null: the run did not record it.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values"
+        ],
+        "title": "CompareSetting",
+        "type": "object"
+      },
       "CompareTable": {
         "properties": {
           "columns": {
@@ -2435,6 +2508,9 @@
           "dataset": {
             "title": "Dataset",
             "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/CompareDiff"
           },
           "energy": {
             "items": {
@@ -2508,7 +2584,8 @@
           "table",
           "metrics",
           "curve_sets",
-          "energy"
+          "energy",
+          "diff"
         ],
         "title": "CompareView",
         "type": "object"
@@ -7949,6 +8026,30 @@
             },
             "title": "Devices",
             "type": "array"
+          },
+          "git_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short commit of the code (`env.git_commit`); null if not recorded.",
+            "title": "Git Commit"
+          },
+          "git_dirty": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tracked files had uncommitted changes when the run started (`env.git_dirty`); null for runs that did not record it.",
+            "title": "Git Dirty"
           },
           "has_layers": {
             "description": "The run has layer or activation events (see /layers).",

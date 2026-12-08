@@ -87,6 +87,18 @@ export function compareView(over: Partial<CompareView> = {}): CompareView {
       ],
       never_detected: ["ISUP 2"],
     },
+    diff: {
+      config: [
+        { key: "data.image_size", values: ["512", "768", "512"] },
+        { key: "training.grad_accum_steps", values: ["2", null, null] },
+      ],
+      environment: [{ key: "git_commit", values: ["3ce77b0", "4f8f5eb", "4f8f5eb"] }],
+      config_same: [{ key: "training.lr", values: ["0.0001", "0.0001", "0.0001"] }],
+      environment_same: [
+        { key: "python", values: ["3.12.13", "3.12.13", "3.12.13"] },
+        { key: "git_dirty", values: ["true", null, null] },
+      ],
+    },
     ...over,
   };
 }

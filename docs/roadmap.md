@@ -10,7 +10,7 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **En curso (08/12/2026).** Comparativa con `tvis` y `deepkit-ml` que pidió el tutor (ideas para
-inspirarse, sin copiar; irá en `docs/research/`), y las incidencias #348 (hallazgos menores de la
+inspirarse, sin copiar; irá en `docs/research/`), y, de ella, las ideas 4.4 (`git_dirty` en el run) y 4.2 (Compare por configuración y entorno), ya hechas; y las incidencias #348 (hallazgos menores de la
 web v2) y #324 (cabezas auxiliares en el estudio de convergencia del benchmark).
 
 **Siguiente.**

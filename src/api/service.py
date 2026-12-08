@@ -193,6 +193,19 @@ def _devices(run: RunInfo, run_start: Mapping | None) -> list[str]:
     return []
 
 
+def _code_version(run: RunInfo, run_start: Mapping | None) -> tuple[str | None, bool | None]:
+    """``(git_commit, git_dirty)`` of the run: the first of the manifest and the ``run_start`` event
+    that recorded a commit. Runs from before ``git_dirty`` give ``None`` for it."""
+    manifest = read_manifest(getattr(run, "manifest_path", None)) or {}
+    for source in (manifest, run_start or {}):
+        env = source.get("env")
+        commit = env.get("git_commit") if isinstance(env, Mapping) else None
+        if commit:
+            dirty = env.get("git_dirty")
+            return str(commit), dirty if isinstance(dirty, bool) else None
+    return None, None
+
+
 # Names of the ``val`` dict of an ``epoch_end`` event that the epoch CSV spells differently, and
 # the ones that are not a validation metric of their own.
 _EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
@@ -382,6 +395,7 @@ class RunStore:
         state = self.state(run)
         snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
+        commit, dirty = _code_version(run, state.run_start if state else None)
         return schemas.RunDetail(
             run=self.row(run, s),
             verdict=schemas.VerdictOut(
@@ -399,6 +413,7 @@ class RunStore:
                 for e in snap.epochs],
             val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
             devices=_devices(run, state.run_start if state else None),
+            git_commit=commit, git_dirty=dirty,
             has_layers=bool(state and (state.layers or state.activations)),
             live=live_progress(state, s.state == "running"))
 

@@ -1764,6 +1764,26 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * CompareDiff
+         * @description What changed between the runs, from their manifests (or the log's `Configuración:` line).
+         */
+        CompareDiff: {
+            /**
+             * Config
+             * @description Settings with two or more different recorded values.
+             */
+            config: components["schemas"]["CompareSetting"][];
+            /**
+             * Config Same
+             * @description Settings every run that recorded them shares.
+             */
+            config_same: components["schemas"]["CompareSetting"][];
+            /** Environment */
+            environment: components["schemas"]["CompareSetting"][];
+            /** Environment Same */
+            environment_same: components["schemas"]["CompareSetting"][];
+        };
         /** CompareEnergy */
         CompareEnergy: {
             /** Eval Wh */
@@ -1912,6 +1932,19 @@ export interface components {
              */
             started: string;
         };
+        /** CompareSetting */
+        CompareSetting: {
+            /**
+             * Key
+             * @description `a.b.c` key of the configuration, or the environment key (gpu, n_gpus, python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').
+             */
+            key: string;
+            /**
+             * Values
+             * @description One per run of `runs`; null: the run did not record it.
+             */
+            values: (string | null)[];
+        };
         /** CompareTable */
         CompareTable: {
             /** Columns */
@@ -1938,6 +1971,7 @@ export interface components {
             curve_sets: components["schemas"]["CompareCurveSet"][];
             /** Dataset */
             dataset: string;
+            diff: components["schemas"]["CompareDiff"];
             /** Energy */
             energy: components["schemas"]["CompareEnergy"][];
             headline?: components["schemas"]["CompareHeadline"] | null;
@@ -4050,6 +4084,16 @@ export interface components {
              * @default []
              */
             devices: string[];
+            /**
+             * Git Commit
+             * @description Short commit of the code (`env.git_commit`); null if not recorded.
+             */
+            git_commit?: string | null;
+            /**
+             * Git Dirty
+             * @description Tracked files had uncommitted changes when the run started (`env.git_dirty`); null for runs that did not record it.
+             */
+            git_dirty?: boolean | null;
             /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).

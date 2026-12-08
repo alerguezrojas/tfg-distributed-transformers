@@ -259,3 +259,33 @@ def test_paired_bootstrap_headline_when_both_have_test_predictions(root):
     assert h is not None and h.basis == "test" and h.paired is not None
     assert h.paired.metric == "test QWK" and h.paired.lo > 0          # 0.9 against 0.5 accuracy
     assert " beats " in h.text and "95% CI" in h.text
+
+
+def _write_manifest(root: Path, stamp: str, config: dict, env: dict, mode="single") -> None:
+    folder = root / "logs" / "local" / "panda" / mode / MODEL
+    manifest = {"v": 1, "type": "run_manifest", "run_id": stamp, "dataset": "panda", "model": MODEL,
+                "mode": mode, "config": config, "env": env}
+    (folder / f"run_{stamp}.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_diff_shows_only_what_changed(root):
+    env = {"python": "3.12", "torch": "2.9", "git_commit": "aaa", "devices": ["Tesla T4"]}
+    _write_manifest(root, A, {"data": {"image_size": 512}, "training": {"lr": 0.0001, "batch_size": 16}},
+                    {**env, "git_dirty": False})
+    _write_manifest(root, B, {"data": {"image_size": 768}, "training": {"lr": 0.0001, "batch_size": 8,
+                                                                        "grad_accum_steps": 2}},
+                    {**env, "git_commit": "bbb"})
+    store = RunStore(root)
+    d = compare.compare_view(store, compare.resolve_runs(store, f"{A},{B}"), False).diff
+    assert {s.key: s.values for s in d.config} == {
+        "data.image_size": ["512", "768"], "training.batch_size": ["16", "8"],
+        "training.grad_accum_steps": [None, "2"]}
+    assert [(s.key, s.values) for s in d.environment] == [("git_commit", ["aaa", "bbb"])]
+    assert {s.key for s in d.config_same} >= {"training.lr", "strategy"}
+    # git_dirty is only in one run: absent in the other, not a difference
+    assert ("git_dirty", ["false", None]) in [(s.key, s.values) for s in d.environment_same]
+
+
+def test_diff_of_runs_without_manifest_is_empty_not_invented(client):
+    d = client.get("/api/compare", params={"runs": f"{A},{B}"}).json()["diff"]
+    assert d["environment"] == [] and d["environment_same"] == []

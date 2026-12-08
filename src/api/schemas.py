@@ -108,6 +108,11 @@ class RunDetail(BaseModel):
                                 "`curves`), the main metric first; empty without an epoch table.")
     devices: list[str] = Field(
         default=[], description="GPU names recorded in the run's manifest (`env.devices`); empty if none.")
+    git_commit: str | None = Field(
+        default=None, description="Short commit of the code (`env.git_commit`); null if not recorded.")
+    git_dirty: bool | None = Field(
+        default=None, description="Tracked files had uncommitted changes when the run started "
+                                  "(`env.git_dirty`); null for runs that did not record it.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")
@@ -506,6 +511,21 @@ class ComparePerClass(BaseModel):
     never_detected: list[str]
 
 
+class CompareSetting(BaseModel):
+    key: str = Field(description="`a.b.c` key of the configuration, or the environment key (gpu, n_gpus, "
+                     "python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').")
+    values: list[str | None] = Field(description="One per run of `runs`; null: the run did not record it.")
+
+
+class CompareDiff(BaseModel):
+    """What changed between the runs, from their manifests (or the log's `Configuración:` line)."""
+
+    config: list[CompareSetting] = Field(description="Settings with two or more different recorded values.")
+    environment: list[CompareSetting]
+    config_same: list[CompareSetting] = Field(description="Settings every run that recorded them shares.")
+    environment_same: list[CompareSetting]
+
+
 class CompareView(BaseModel):
     """Everything the Compare page shows for one selection of runs of one dataset."""
 
@@ -522,6 +542,7 @@ class CompareView(BaseModel):
     curve_sets: list[CompareCurveSet]
     energy: list[CompareEnergy]
     perclass: ComparePerClass | None = None
+    diff: CompareDiff
 
 
 class SpeedupRow(BaseModel):

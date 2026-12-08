@@ -17,7 +17,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.analysis.config_diff import diff_settings, run_config, run_environment
 from src.api import schemas
+from src.run_manifest import read_config_line, read_manifest
 from src.api.service import RunStore, _num, state_label, valid_run_id
 from src.web.compare_headline import (
     Entry, Paired, basis_of, compare_sentence, held_out_values, load_paired, paired_paths,
@@ -33,6 +35,7 @@ from src.i18n import cat, get_lang, tr
 from src.web.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
 from src.web.eval_parser import parse_eval_csv
 from src.web.log_parser import load_epoch_frame
+from src.web.run_details import flatten_config
 from src.web.run_meta import F1, MetricInfo, resolve_metric
 from src.web.run_registry import RunInfo, discover_benchmark_csvs
 from src.web.run_status import run_state
@@ -95,7 +98,7 @@ def _stamp(runs: Sequence[RunInfo]) -> tuple:
     """Versions of every file the comparison reads (a change in any of them invalidates it)."""
     out = []
     for r in runs:
-        paths = [r.log_path, r.epoch_csv_path, r.perclass_csv_path, *r.test_csv_paths]
+        paths = [r.log_path, r.manifest_path, r.epoch_csv_path, r.perclass_csv_path, *r.test_csv_paths]
         paths += list(pred_paths(Series("", [r], [])) or ())
         out.append(tuple(_mtime(Path(p)) for p in paths if p is not None))
     return tuple(out)
@@ -293,6 +296,28 @@ def _perclass(runs: Sequence[RunInfo]) -> schemas.ComparePerClass | None:
         never_detected=never_detected(mat))
 
 
+def _setting(row) -> schemas.CompareSetting:
+    return schemas.CompareSetting(key=row.key, values=list(row.values))
+
+
+def _diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
+    """What differs between the runs' configuration and environment (manifest, else the log line
+    for the configuration; the environment only exists in the manifest)."""
+    manifests = [read_manifest(r.manifest_path) or {} for r in runs]
+    configs = [run_config(m, flatten_config(m.get("config") or {}), read_config_line(r.log_path))
+               for m, r in zip(manifests, runs)]
+    envs = [run_environment(m.get("env")) for m in manifests]
+    # Every run with a manifest config has all its keys: a missing one was left at its default. The
+    # log line of older runs uses other names, so it only compares with itself.
+    complete = all(m.get("config") for m in manifests) or not any(m.get("config") for m in manifests)
+    config, config_same = diff_settings(configs, missing_differs=complete)
+    env, env_same = diff_settings(envs)
+    return schemas.CompareDiff(
+        config=[_setting(x) for x in config], environment=[_setting(x) for x in env],
+        config_same=[_setting(x) for x in config_same],
+        environment_same=[_setting(x) for x in env_same])
+
+
 def _run_ref(r: RunInfo, state: str) -> schemas.CompareRun:
     return schemas.CompareRun(
         id=r.run_id, started=r.started, model=r.model, parts=r.name_parts(), dataset=r.dataset,
@@ -347,7 +372,8 @@ def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
         headline=_headline(series, entries, metric, test_metric),
         table=_table(series, entries, metric, test_metric),
         metrics=_metrics(series, metric), curve_sets=_curve_sets(series, metric),
-        energy=_energy(runs, frames), perclass=_perclass(runs))
+        energy=_energy(runs, frames), perclass=_perclass(runs),
+        diff=_diff(runs))
 
 
 def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
