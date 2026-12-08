@@ -345,6 +345,20 @@ class RunStore:
             out.append(row)
         return out
 
+    def primary_score(self, run: RunInfo) -> tuple[MetricInfo, float | None, float | None]:
+        """``(metric, best validation, test)`` of the dataset's main metric (its card), as the ranking
+        takes them; the run's own metric and figures when the card fixes none or the run did not
+        record it."""
+        s = self.summary(run)
+        key = card_of(run.dataset).primary_metric
+        if key:
+            metric = metric_info(key)
+            best, test = self._primary_score(run, metric, s)
+            if best is not None:
+                return metric, best, test
+        own = run.main_metric if run.main_metric.name == s.metric_name else F1
+        return own, s.best, s.test
+
     def _primary_score(self, run: RunInfo, metric: MetricInfo, s: RunSummary) -> tuple[float | None, float | None]:
         """Best validation value of ``metric`` over the run's epochs, and the held-out test of the
         same epoch. The run's own figures when it selected with ``metric``; otherwise the best of the
