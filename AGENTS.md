@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | dashboard | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | dashboard | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run streamlit run src/web/app.py      # panel web (solo lectura de logs/)
@@ -41,12 +41,12 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/training/checkpoints.py` | Política de checkpoints: carpeta por run, `best.pt`/`last.pt` (`checkpoint.keep`), escritura atómica y `resolve_checkpoint` |
 | `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom` |
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS`, §8) |
-| `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`; lo usa la web |
+| `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`, `inspection_cost.py` (coste medido del monitor y del modo deep que muestra Launch); lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
 | `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`; `paravit train --detach` y `paravit jobs` |
 | `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
 | `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Launch, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py`, lógica de la página Launch en `launch_form.py` |
-| `src/api/` | API de la web v2 (FastAPI, sin torch; lee `logs/` y solo las rutas de Launch escriben, con guardia común y `--read-only`, [diseño](docs/web_v2.md)): `schemas.py` (modelos Pydantic), `service.py` (reutiliza la lógica de `src/web/`), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
+| `src/api/` | API de la web v2 (FastAPI, sin torch; lee `logs/` y solo las rutas de Launch escriben, con guardia común y `--read-only`, [diseño](docs/web_v2.md)): `schemas.py` (modelos Pydantic), `service.py` (reutiliza la lógica de `src/web/`), `run_health.py` (informe de `paravit health`; los módulos de `src/web` no importan `src.api`), `app.py` (rutas `/api`, SPA en `/`, solo 127.0.0.1); `paravit web` ([diseño](docs/web_v2.md)) |
 | `frontend/` | Web v2 (Vite + React 19 + TypeScript, pnpm, Tailwind 4, ECharts): páginas Runs y Run con mapas de calor por capa; tipos generados del OpenAPI (`pnpm gen:api`) |
 | `scripts/` | Puntos de entrada por estrategia (`train_single_gpu.py`, `train_ddp.py`, …) + `benchmark.py`, `eval.py`, `predict.py`, `select_ensemble.py`, `compare_predictions.py`, `predictor_architecture_study.py` |
 | `src/slurm.py`, `cluster/` | `paravit train --launcher slurm` (rendezvous `c10d`, mismo comando en todos los nodos), plantillas `cluster/slurm/*.sbatch` y receta Apptainer; [guía](cluster/README.md) |

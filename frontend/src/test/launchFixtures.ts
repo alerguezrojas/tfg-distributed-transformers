@@ -1,4 +1,4 @@
-import type { CheckResponse, EstimateView, GpuView, JobDetail, JobRow, LaunchOptions } from "../lib/api";
+import type { CheckResponse, EstimateView, OverheadView, GpuView, JobDetail, JobRow, LaunchOptions } from "../lib/api";
 
 export function gpu(over: Partial<GpuView> = {}): GpuView {
   return { index: 0, name: "Tesla T4", memory_total_gb: 15, memory_used_gb: 0.1, free_gb: 14.9, utilization_pct: 0, processes: 0, free: true, ...over };
@@ -78,5 +78,12 @@ export function jobDetail(over: Partial<JobDetail> = {}): JobDetail {
   return {
     ...jobRow(), command: ["python", "-m", "src.cli", "train"], command_text: "python -m src.cli train --strategy single",
     tail: "Epoch 1/15\nloss 0.52", tail_truncated: false, user: "u", git: "abc1234", ...over,
+  };
+}
+
+export function overheadView(over: Partial<OverheadView> = {}): OverheadView {
+  return {
+    monitor_on: true, deep_on: false, model_runs: false, monitor: null, deep: null,
+    reference_monitor_pct: 9, reference_deep_factor: 3, reference_source: "docs/research/datos/sobrecoste_inspeccion.csv", ...over,
   };
 }

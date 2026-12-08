@@ -203,8 +203,9 @@ export interface paths {
         put?: never;
         /**
          * Check a form without launching
-         * @description Problems, preflight, the predictor's estimate and the exact command. No effects (the
-         *     estimate may profile a model in a child process the first time).
+         * @description Problems, preflight, the predictor's estimate, the measured cost of the recording options
+         *     and the exact command. No effects (the estimate may profile a model in a child process the
+         *     first time).
          */
         post: operations["check_api_launch_check_post"];
         delete?: never;
@@ -1547,6 +1548,7 @@ export interface components {
             logging: components["schemas"]["LoggingPreset"];
             /** Needs Confirmation */
             needs_confirmation: boolean;
+            overhead?: components["schemas"]["OverheadView"] | null;
             /** Problems */
             problems: string[];
         };
@@ -2533,6 +2535,25 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /**
+         * DeepCostView
+         * @description Lo medido de ``--trace deep``: veces que dura más la época que en runs iguales sin él.
+         */
+        DeepCostView: {
+            /** Factor */
+            factor: number;
+            /** Models */
+            models: string[];
+            /** N Runs */
+            n_runs: number;
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "model" | "family" | "other";
+        };
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -3492,6 +3513,29 @@ export interface components {
              */
             values: (number | null)[];
         };
+        /**
+         * MonitorCostView
+         * @description Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la época.
+         */
+        MonitorCostView: {
+            /** Capture Pct */
+            capture_pct: number;
+            /** Capture S */
+            capture_s: number;
+            /** Epoch S */
+            epoch_s: number;
+            /** Models */
+            models: string[];
+            /** N Runs */
+            n_runs: number;
+            /** Run Ids */
+            run_ids: string[];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "model" | "family" | "other";
+        };
         /** OperatingResult */
         OperatingResult: {
             /** Auc */
@@ -3584,6 +3628,31 @@ export interface components {
             threshold_note: string | null;
             /** Threshold Warning */
             threshold_warning: string | null;
+        };
+        /**
+         * OverheadView
+         * @description Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opción
+         *     está activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qué opciones lo están.
+         *     La referencia es la tabla medida de ``docs/inspeccion.md``.
+         */
+        OverheadView: {
+            deep: components["schemas"]["DeepCostView"] | null;
+            /** Deep On */
+            deep_on: boolean;
+            /**
+             * Model Runs
+             * @description Hay runs anteriores de este modelo (comparables o no).
+             */
+            model_runs: boolean;
+            monitor: components["schemas"]["MonitorCostView"] | null;
+            /** Monitor On */
+            monitor_on: boolean;
+            /** Reference Deep Factor */
+            reference_deep_factor: number;
+            /** Reference Monitor Pct */
+            reference_monitor_pct: number;
+            /** Reference Source */
+            reference_source: string;
         };
         /**
          * PaceBatches

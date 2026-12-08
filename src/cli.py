@@ -1053,6 +1053,33 @@ def report(
 
 
 @app.command()
+def health(
+    run: str = typer.Argument(..., help="A run id or DDMMYYYY_HHMMSS stamp (searched under logs/), "
+                                        "or a path to a file or folder of the run."),
+    json_out: bool = typer.Option(False, "--json", help="Print the report as JSON (schema in "
+                                  "docs/guia_de_uso.md) instead of text."),
+) -> None:
+    """Health report of a run in plain text or JSON: status, verdict, best epoch and main metric,
+    and its alerts by code (count, first epoch), each with the datum that proves it and where to
+    see it. Reads logs only (no torch, no GPU). Exit code 0, 1 if the run is not found, 3 if it
+    raised a critical alert, 4 if it failed (2 is Typer's usage error)."""
+    import json
+
+    from src.api.service import RunStore
+    from src.api import run_health as rh
+
+    store = RunStore(ROOT)
+    try:
+        report = rh.build(store, rh.resolve(store, run))
+    except rh.RunNotFound as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(rh.EXIT_ERROR)
+    typer.echo(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) if json_out
+               else rh.render_text(report))
+    raise typer.Exit(report.exit_code)
+
+
+@app.command()
 def menu() -> None:
     """Interactive guided menu — pick an action and fill in the parameters.
 

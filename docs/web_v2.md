@@ -108,10 +108,34 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/launch/options` | Configs lanzables, estrategias y si esta máquina puede usarlas, GPU (`nvidia-smi`), modelos, presets, límites, `read_only` |
-| `POST /api/launch/check` | Sin efectos: problemas, preflight, estimación del predictor y comando exacto (argv) |
+| `POST /api/launch/check` | Sin efectos: problemas, preflight, estimación del predictor, coste medido del registro (`overhead`) y comando exacto (argv) |
 | `POST /api/launch` | Revalida todo y lanza; devuelve el job (idempotente por clave) |
 | `GET /api/jobs`, `GET /api/jobs/{id}` | Lista y detalle (estado, cola de la salida, `run_id` cuando existe su manifiesto) |
 | `POST /api/jobs/{id}/stop` | SIGTERM y luego SIGKILL, solo a lo que `runner` verifica como suyo |
+
+**Coste medido del registro (`overhead`).** Si el formulario activa el monitor o `--trace deep`,
+`check` devuelve `overhead` con lo que esas opciones costaron en runs anteriores, nunca una
+predicción (`src/analysis/inspection_cost.py`, puro; `RunStore.measures()` lee los runs terminados):
+
+- `monitor`: segundos medios de una captura (los `seconds` del evento `inspection`, que se escribe
+  tras el `epoch_end`, así que no cuenta en `epoch_time_s`) y su porcentaje de la época mediana del
+  mismo run (entrenamiento y validación). El porcentaje es la mediana entre runs, por eso no es
+  exactamente segundos entre época. No incluye lo que el monitor registra durante el paso.
+- `deep`: cociente de la época mediana de runs con `--trace deep` entre la de runs de la misma
+  configuración sin él (dataset, entorno, estrategia, precisión, modelo, tamaño de batch, imágenes de
+  entrenamiento, resolución y si llevaban monitor, para no mezclar su coste); mediana de los
+  cocientes. Si ninguna pareja coincide en todo eso no hay cifra (`deep` es `null`): la clave no
+  se relaja. Es época completa (entrenamiento y validación, `epoch_time_s`), mientras que la
+  referencia es solo el tiempo de entrenamiento de la época.
+- `scope`: de qué runs sale (`model`, `family` si no hay del mismo modelo, `other`, otros modelos, si tampoco hay de
+  su familia), con `models` y hasta cinco `run_ids` como prueba. Sin runs comparables, `monitor` o
+  `deep` son `null` y la web lo dice (`model_runs` distingue "hay runs de este modelo pero ninguno
+  comparable" de "no hay ninguno").
+- `reference_*`: la medida controlada de `docs/inspeccion.md` (Inventario: +9 % el monitor, ×3,0 el
+  modo deep; fuente `docs/research/datos/sobrecoste_inspeccion.csv`), que un test comprueba contra su
+  CSV.
+
+El texto lo pone la web (claves `launch.cost.*`): la API solo da cifras.
 
 Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
