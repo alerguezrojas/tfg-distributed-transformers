@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import re
+import zipfile
 import threading
 from collections import OrderedDict
 from pathlib import Path
@@ -82,7 +83,7 @@ def _epochs_with(files: dict[int, Path], key: str) -> list[int]:
             with np.load(path, allow_pickle=False) as z:
                 if key in z.files:
                     out.append(e)
-        except (OSError, ValueError):
+        except (OSError, ValueError, zipfile.BadZipFile):
             continue
     return out
 
@@ -93,7 +94,7 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
     try:
         return load_monitor_set(directory)
-    except (OSError, ValueError):
+    except (OSError, ValueError, zipfile.BadZipFile):
         return None
 
 
@@ -106,7 +107,7 @@ def _epoch(directory: Path, files: dict[int, Path], epoch: int):
         raise BadEpoch(note)
     try:
         return load_epoch(directory, next(e for e in files if e == epoch))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
         raise BadEpoch(tr("Epoch {e} has no readable inspection data",
                           "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc
 

@@ -725,9 +725,21 @@
             "type": "string"
           },
           "metric_name": {
-            "description": "The dataset's main metric (QWK, AUC, F1...): the one most of its runs report.",
+            "description": "The dataset's main metric (QWK, AUC, F1...): the fixed one of its card, else the one most of its runs report.",
             "title": "Metric Name",
             "type": "string"
+          },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it: the ranking then uses the most used one (primary is false).",
+            "title": "Missing Metric"
           },
           "model": {
             "title": "Model",
@@ -737,6 +749,18 @@
             "description": "Runs of the dataset scored with that metric (the ones that competed).",
             "title": "N Runs",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs of the dataset left out because they did not record that metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the one fixed for the dataset (its card), not the most used one.",
+            "title": "Primary",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -1139,6 +1163,81 @@
           "evolution"
         ],
         "title": "CalibrationResult",
+        "type": "object"
+      },
+      "CamEpoch": {
+        "properties": {
+          "cam_class": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Class the map explains (index in `classes`), if stored.",
+            "title": "Cam Class"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch"
+        ],
+        "title": "CamEpoch",
+        "type": "object"
+      },
+      "CamEvolution": {
+        "description": "The Grad-CAM maps of one panel case across epochs (at most `max_epochs`, evenly spaced).",
+        "properties": {
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Epochs with a map, ascending; image at `/cases/{index}/image?layer=cam&epoch=`.",
+            "items": {
+              "$ref": "#/components/schemas/CamEpoch"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "index": {
+            "description": "Position k in the Grad-CAM panel.",
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "description": "True class (index in `classes`).",
+            "title": "Label",
+            "type": "integer"
+          },
+          "pos": {
+            "description": "Position of the sample in the monitor set.",
+            "title": "Pos",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Epochs that stored Grad-CAM maps (the rows are a selection).",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "pos",
+          "label",
+          "total"
+        ],
+        "title": "CamEvolution",
         "type": "object"
       },
       "Case": {
@@ -3046,6 +3145,18 @@
             "title": "Metric Name",
             "type": "string"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -3054,6 +3165,18 @@
             "description": "Runs scored with that metric (the ones that competed).",
             "title": "N Runs",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs left out because they did not record the metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the fixed one of the dataset's card.",
+            "title": "Primary",
+            "type": "boolean"
           },
           "run_id": {
             "title": "Run Id",
@@ -3376,7 +3499,7 @@
             "type": "integer"
           },
           "metric_name": {
-            "description": "Main metric: the one of its best result (the one most of its runs report), else the usual one of the dataset.",
+            "description": "Main metric: the fixed one of the dataset's card, else the one most of its runs report, else the usual one.",
             "title": "Metric Name",
             "type": "string"
           },
@@ -3526,6 +3649,18 @@
             ],
             "title": "Metric Name"
           },
+          "missing_metric": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The card's main metric when no run recorded it (the most used one is used instead).",
+            "title": "Missing Metric"
+          },
           "n_runs": {
             "description": "Runs of this dataset (all of them).",
             "title": "N Runs",
@@ -3535,6 +3670,18 @@
             "description": "The ones that competed for the ranking.",
             "title": "N Scored",
             "type": "integer"
+          },
+          "n_without_metric": {
+            "default": 0,
+            "description": "Finished runs left out because they did not record the metric.",
+            "title": "N Without Metric",
+            "type": "integer"
+          },
+          "primary": {
+            "default": false,
+            "description": "The metric is the fixed one of the dataset's card.",
+            "title": "Primary",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3675,6 +3822,334 @@
           "runs"
         ],
         "title": "DatasetView",
+        "type": "object"
+      },
+      "DynamicsSample": {
+        "properties": {
+          "confidence": {
+            "description": "Mean probability of the true label across epochs.",
+            "title": "Confidence",
+            "type": "number"
+          },
+          "correct": {
+            "description": "Right at the last epoch.",
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "correctness": {
+            "description": "Fraction of epochs in which the sample was right.",
+            "title": "Correctness",
+            "type": "number"
+          },
+          "pos": {
+            "description": "Position of the sample in the monitor set.",
+            "title": "Pos",
+            "type": "integer"
+          },
+          "pred": {
+            "description": "Prediction at the last epoch.",
+            "title": "Pred",
+            "type": "string"
+          },
+          "region": {
+            "description": "easy | ambiguous | hard",
+            "title": "Region",
+            "type": "string"
+          },
+          "true": {
+            "title": "True",
+            "type": "string"
+          },
+          "variability": {
+            "description": "Standard deviation of that probability.",
+            "title": "Variability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pos",
+          "true",
+          "pred",
+          "correct",
+          "confidence",
+          "variability",
+          "correctness",
+          "region"
+        ],
+        "title": "DynamicsSample",
+        "type": "object"
+      },
+      "DynamicsView": {
+        "description": "Data cartography (Swayamdipta et al., 2020) and right/wrong flips between epochs.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "confidence_cut": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Confidence separating easy from hard.",
+            "title": "Confidence Cut"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Counts",
+            "type": "object"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Inspected epochs the numbers use.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "flips": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlipCount"
+            },
+            "title": "Flips",
+            "type": "array"
+          },
+          "has_thumbs": {
+            "default": false,
+            "description": "The monitor stored thumbnails (sample image route).",
+            "title": "Has Thumbs",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DynamicsSample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Decision threshold of the last epoch.",
+            "title": "Threshold"
+          },
+          "variability_cut": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Variability above which a sample is ambiguous.",
+            "title": "Variability Cut"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "DynamicsView",
+        "type": "object"
+      },
+      "EmbeddingPoint": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "pos": {
+            "description": "Position of the sample in the monitor set.",
+            "title": "Pos",
+            "type": "integer"
+          },
+          "pred": {
+            "description": "Predicted class(es) as text.",
+            "title": "Pred",
+            "type": "string"
+          },
+          "pred_group": {
+            "description": "Colour key by predicted class: the top-1 class.",
+            "title": "Pred Group",
+            "type": "string"
+          },
+          "true": {
+            "description": "True class(es) as text.",
+            "title": "True",
+            "type": "string"
+          },
+          "true_group": {
+            "description": "Colour key by true class: the class, 'multiple' or 'none'.",
+            "title": "True Group",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pos",
+          "x",
+          "y",
+          "true",
+          "pred",
+          "true_group",
+          "pred_group",
+          "correct"
+        ],
+        "title": "EmbeddingPoint",
+        "type": "object"
+      },
+      "EmbeddingView": {
+        "description": "2-D projection of the penultimate-layer vectors of the monitored samples at one epoch.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Epochs with stored embeddings.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Projection used: pca | umap (pca when umap was asked for but is not installed).",
+            "title": "Method"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the method differs from the one asked for.",
+            "title": "Note"
+          },
+          "points": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EmbeddingPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "umap_available": {
+            "default": false,
+            "title": "Umap Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "EmbeddingView",
         "type": "object"
       },
       "EpochCurvePoint": {
@@ -4349,6 +4824,30 @@
           "exact"
         ],
         "title": "FirstEpochScores",
+        "type": "object"
+      },
+      "FlipCount": {
+        "properties": {
+          "epoch": {
+            "description": "The epoch the change is measured at (against the previous inspected one).",
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "to_right": {
+            "title": "To Right",
+            "type": "integer"
+          },
+          "to_wrong": {
+            "title": "To Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "to_wrong",
+          "to_right"
+        ],
+        "title": "FlipCount",
         "type": "object"
       },
       "FormulaRow": {
@@ -10937,7 +11436,7 @@
     },
     "/api/runs/best": {
       "get": {
-        "description": "For each dataset, the finished run with the highest validation value of its main metric\n(the same figure as the table's 'Best val'). Declared before ``/runs/{run_id}``.",
+        "description": "For each dataset, the finished run with the highest validation value of the dataset's main\nmetric (fixed in its card: QWK, F1 or AUC), whichever metric the run chose its best epoch with;\nruns that did not record it are left out and counted. Declared before ``/runs/{run_id}``.",
         "operationId": "best_runs_api_runs_best_get",
         "responses": {
           "200": {
@@ -11274,6 +11773,70 @@
         ]
       }
     },
+    "/api/runs/{run_id}/cases/{k}/evolution": {
+      "get": {
+        "description": "The epochs that stored a Grad-CAM map of panel case ``k`` (at most ``max_epochs``, evenly\nspaced, first and last included), with the class each map explains and the prediction. The\nimages are ``/cases/{k}/image?layer=cam&epoch=``.",
+        "operationId": "get_cam_evolution_api_runs__run_id__cases__k__evolution_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "k",
+            "required": true,
+            "schema": {
+              "title": "K",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_epochs",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 64,
+              "minimum": 2,
+              "title": "Max Epochs",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CamEvolution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grad-CAM maps of one case across epochs",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/cases/{k}/image": {
       "get": {
         "description": "JPEG (512 px at most) of case ``k``: ``layer=tissue`` is the original image when the dataset\nis on this machine, else the monitor's thumbnail enlarged; ``layer=cam`` overlays the Grad-CAM\nmap of ``epoch`` (default: the best one) on it.",
@@ -11404,6 +11967,123 @@
           }
         },
         "summary": "Confusion matrix and per-class recall",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/dynamics": {
+      "get": {
+        "description": "Per monitored sample: mean confidence, variability, fraction of epochs right and region\n(easy / ambiguous / hard), plus the samples that flip between consecutive epochs. It needs two\ninspected epochs; without them the answer is 200 with ``available: false`` and the reason.",
+        "operationId": "get_dynamics_api_runs__run_id__dynamics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DynamicsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Data cartography and flips between epochs",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/embeddings": {
+      "get": {
+        "description": "The monitored samples projected to 2-D at ``epoch`` (default: the best epoch if it has\nembeddings, else the last one). ``umap`` falls back to ``pca`` (and says so in ``note``) when\numap-learn is not installed. Each epoch is projected on its own axes.",
+        "operationId": "get_embeddings_api_runs__run_id__embeddings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Epoch"
+            }
+          },
+          {
+            "in": "query",
+            "name": "method",
+            "required": false,
+            "schema": {
+              "default": "pca",
+              "enum": [
+                "pca",
+                "umap"
+              ],
+              "title": "Method",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "2-D projection of the embeddings",
         "tags": [
           "runs"
         ]

@@ -33,6 +33,13 @@ reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con un
   cáncer). Añade el kappa cuadrático ponderado (`qwk`) a las métricas y permite `select_by: qwk`
   y la pérdida ordinal `ce_emd`.
 
+**La ficha ligera** (`src/data/cards.py`, sin torch, solo para la presentación y la web) añade la
+**métrica principal** (`primary_metric`: `qwk`, `auc` o `f1`), con la que la web compara los runs de
+un dataset ("Mejor por dataset" y página Dataset). Es una por dataset, la del benchmark o el reto
+(QWK en PANDA y los externos de próstata, F1 macro en BigEarthNet, AUC en MedMNIST) y no afecta
+al entrenamiento: cada run sigue eligiendo su mejor época con `select_by`. Un dataset nuevo debe
+fijarla en su ficha; sin ella la web usa la métrica más frecuente de sus runs.
+
 **La tarea** (`src/training/tasks.py`) dice cómo se aprende y se mide ese tipo de problema:
 
 | Tarea | Ejemplo | Salida | Pérdida (`training.loss`) | Accuracy | Umbral óptimo |

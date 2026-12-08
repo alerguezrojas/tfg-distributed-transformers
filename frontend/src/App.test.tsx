@@ -354,7 +354,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000/layer-study": layerStudy(),
       "/api/runs/01122026_100000/alerts": runAlerts(),
     });
-    renderAt("/runs/01122026_100000/inside");
+    renderAt("/runs/01122026_100000/inside?mode=bench");
     expect(await screen.findByText("Lowest effective rank at the end: 0.03.")).toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: "Warning" }).length).toBeGreaterThan(0);
 

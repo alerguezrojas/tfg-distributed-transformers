@@ -6,6 +6,9 @@ import { api } from "../lib/api";
 import { AlertsPanel } from "./inside/AlertsView";
 import { ArchitecturePanel } from "./inside/ArchitectureViewPanel";
 import { AttentionPanel } from "./inside/AttentionView";
+import { CamEvolutionView } from "./inside/CamEvolutionView";
+import { DynamicsView } from "./inside/DynamicsView";
+import { EmbeddingsView } from "./inside/EmbeddingsView";
 import { EpochMapView } from "./inside/EpochMapView";
 import { HistogramsPanel } from "./inside/HistogramsView";
 import { LayerTimeView } from "./inside/LayerTimeView";
@@ -22,6 +25,9 @@ const MONITOR_TABS = [
   ["architecture", "inside.tab.architecture"],
   ["attention", "inside.tab.attention"],
   ["histograms", "inside.tab.histograms"],
+  ["embeddings", "inside.tab.embeddings"],
+  ["dynamics", "inside.tab.dynamics"],
+  ["gradcam", "inside.tab.gradcam"],
   ["alerts", "inside.tab.alerts"],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 type TabId = (typeof MONITOR_TABS)[number][0];
@@ -81,6 +87,12 @@ function TabPanel(p: { tab: TabId; runId: string; sample: number | null; onSampl
       return <AttentionPanel runId={p.runId} sample={p.sample} onSample={p.onSample} />;
     case "histograms":
       return <HistogramsPanel runId={p.runId} />;
+    case "embeddings":
+      return <EmbeddingsView runId={p.runId} />;
+    case "dynamics":
+      return <DynamicsView runId={p.runId} />;
+    case "gradcam":
+      return <CamEvolutionView runId={p.runId} />;
     case "alerts":
       return <AlertsPanel runId={p.runId} />;
   }

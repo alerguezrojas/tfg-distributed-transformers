@@ -4,6 +4,49 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-08
+
+### Añadido
+
+- **Dentro del modelo, recorrido y banco de trabajo** (web v2, [`docs/web_v2.md`](docs/web_v2.md)):
+  la pestaña abre en un recorrido guiado. La red real del run (leída de la tabla de arquitectura,
+  por posición de columna para que valga en los dos idiomas) queda fija en un panel oscuro y seis
+  pasos con scroll iluminan la parte que explican con lo que midió el monitor: rejilla real de
+  patches sobre una imagen, escala de activaciones con el bloque que más se alejó y su pico, tamaño
+  del paso frente al LLRD, entropía de atención por cabeza, Grad-CAM de la primera época frente a la
+  elegida y avisos por época. Los pasos sin datos no aparecen. El banco de trabajo enlaza métrica,
+  época y bloque (en la URL, enlazable): columna de la red con una línea por bloque a su escala,
+  ficha del bloque con todas sus medidas frente a la época 1 y sus cabezas, rejilla bloque x época
+  que se puede pulsar y avisos de la época; debajo siguen todas las vistas. `?tab=` abre el banco.
+  Lógica pura en `lib/insideTour.ts`; animación solo con `motion-safe` (respeta *reduced motion*).
+- **Paridad de *Inside the model* con Streamlit en la web v2** ([`docs/web_v2.md`](docs/web_v2.md)):
+  tres pestañas nuevas. *Embeddings* (`GET /api/runs/{id}/embeddings?epoch=&method=pca|umap`):
+  dispersión 2D con la misma proyección que Streamlit, color por clase real, predicha o acierto,
+  selector de época y aviso de que cada época usa sus propios ejes; UMAP cae a PCA (y lo dice) si
+  `umap-learn` no está. *Dynamics* (`GET /api/runs/{id}/dynamics`): cartografía de datos de
+  Swayamdipta et al. (2020) con confianza, variabilidad, fracción de épocas acertadas y región por
+  muestra, recuentos, lista de muestras de una región con miniatura (las "hard" explicadas como
+  candidatas a etiqueta errónea) y barras de cambios entre épocas; con menos de dos épocas dice qué
+  hace falta. *Grad-CAM over time* (`GET /api/runs/{id}/cases/{k}/evolution`): tira de hasta ocho
+  épocas del caso elegido, cada mapa con la clase que explica. Lógica en `src/api/monitor_views.py`
+  (reutiliza `src/analysis` y `src/web/inspector_data.py`, sin torch) y `lib/monitorCharts.ts`.
+
+### Cambiado
+
+- **Dependencias del frontend:** `minimatch` 11.0.10 (PR #371, actualización de seguridad de
+  Dependabot, que entró en `main` y se trae a `develop`). `AGENTS.md` anota que estos PR se abren
+  contra `main` y hay que cambiarles la base.
+- **Métrica principal fija por dataset en la web v2:** `DatasetCard.primary_metric` en
+  `src/data/cards.py` (QWK en PANDA, SICAPv2 y Arvaniti; F1 macro en BigEarthNet; AUC en MedMNIST),
+  sin tocar `DatasetSpec` ni la selección de la mejor época. "Mejor por dataset"
+  (`GET /api/runs/best`) y los mejores runs de la página Dataset comparan todos los runs terminados
+  que registraron esa métrica con su mejor valor de validación, aunque el run eligiera su mejor época
+  con otra; el test solo se muestra si es el de esa misma época. Los runs que no la registraron
+  quedan fuera y se cuentan (`n_without_metric`). Las respuestas dicen cuál es la métrica y que es la
+  principal (`primary`); las tarjetas y la página Dataset la nombran. Sin métrica en la ficha se
+  mantiene la regla de la más usada, que también se aplica si ningún run del dataset registró la
+  métrica de su ficha (`primary=false`, `missing_metric`, y la web lo indica).
+
 ## [1.8.0] - 2026-12-06
 
 ### Añadido
@@ -1316,7 +1359,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.5.0...v1.6.0

@@ -15,7 +15,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
   const r = view.runs;
   const dataset = datasetName(view.name);
   return (
-    <Block title={t("ds.runs.title")} note={r.metric_name ? t("ds.runs.lead", { metric: r.metric_name, scored: r.n_scored, n: r.n_runs }) : undefined}>
+    <Block title={t("ds.runs.title")} note={r.metric_name ? t(r.primary ? "ds.runs.leadMain" : "ds.runs.lead", { metric: r.metric_name, scored: r.n_scored, n: r.n_runs }) : undefined}>
       {r.n_runs === 0 ? (
         <EmptyState>
           {t("ds.runs.none")} <Link to="/launch">{t("ds.runs.launch")}</Link>
@@ -57,6 +57,12 @@ export function BestRuns({ view }: { view: DatasetView }) {
             </tbody>
           </table>
         </Panel>
+      )}
+      {r.missing_metric && r.metric_name && (
+        <p className="m-0 text-ui text-ink-2">{t("ds.runs.fallback", { missing: r.missing_metric, metric: r.metric_name })}</p>
+      )}
+      {r.n_without_metric > 0 && r.metric_name && r.primary && (
+        <p className="m-0 text-ui text-ink-2">{t("ds.runs.skipped", { k: r.n_without_metric, metric: r.metric_name })}</p>
       )}
       {r.n_runs > 0 && (
         <p className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-ui">
