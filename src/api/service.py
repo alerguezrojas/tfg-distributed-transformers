@@ -242,6 +242,11 @@ def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> l
         for k in keys]
 
 
+def _has_xray(run: RunInfo) -> bool:
+    from src.api.xray import has_xray      # lazy: xray imports cases, which imports this module
+    return has_xray(run)
+
+
 def _num(value: Any) -> float | None:
     """A finite float, else None (JSON has no NaN)."""
     try:
@@ -465,6 +470,7 @@ class RunStore:
             git_commit=commit, git_dirty=dirty,
             gpus_used=gpu_count(run),
             has_layers=bool(state and (state.layers or state.activations)),
+            has_xray=_has_xray(run),
             live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],

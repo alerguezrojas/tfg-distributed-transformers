@@ -21,7 +21,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   micro-lotes se mide el primero, el paso evita los batches del monitor de arquitectura, `units_off`
   decide el eje de canales por módulo (ConvNeXt), la atención se calcula en float32 sin autocast y
   los eventos se leen tras una sincronización explícita.
-
+- **Modo *X-ray* (Radiografía) en *Inside the model*** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`docs/diseno_radiografia.md`](docs/diseno_radiografia.md)): API y web de la radiografía de un run.
+  Cuatro rutas sin torch (`/xray`, `/xray/sample`, `/xray/attention`, `/xray/step`) que leen los
+  `xray_*.npz` y `step_*.npz` con NumPy (validación de época, muestra, bloque y cabeza con 404 claros,
+  floats a tres cifras significativas, caché por versión del fichero) y `has_xray` en el detalle del
+  run. La página añade el tercer modo (`?mode=xray`, con `epoch`, `sample`, `block`, `head`, `layer`):
+  una imagen bloque a bloque con mapa de energía de tokens, reescritura por bloque, atención por
+  cabeza o rollout (escala fija a lo largo de los bloques), reproducción solo al pulsar y respetando
+  *reduced motion*, rejilla de cabezas y adónde mira un patch; y un paso módulo a módulo con tiempo de
+  forward y backward por bloque, el tiempo fuera de los módulos, la pila plegable con histogramas y la
+  ficha de cada módulo, diciendo siempre qué reloj se usó. Fixture sintético del contrato en
+  `tests/fixtures/make_xray_run.py`.
 - **`paravit health RUN [--json]`** ([`docs/guia_de_uso.md`](docs/guia_de_uso.md)): informe de salud de
   un run en texto llano o JSON estable, pensado para la terminal, el clúster por SSH y agentes de
   código. Da el estado (terminado, en curso, sin actividad o fallido), el veredicto, la mejor época y

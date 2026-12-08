@@ -71,6 +71,13 @@ export type DatasetSizes = components["schemas"]["DatasetSizes"];
 export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];
 export type DatasetExample = components["schemas"]["DatasetExample"];
+export type XrayIndex = components["schemas"]["XrayIndex"];
+export type XraySampleInfo = components["schemas"]["XraySampleInfo"];
+export type XraySample = components["schemas"]["XraySample"];
+export type XrayAttention = components["schemas"]["XrayAttention"];
+export type XrayStep = components["schemas"]["XrayStep"];
+export type XrayModule = components["schemas"]["XrayModule"];
+export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -149,6 +156,12 @@ export const api = {
   camEvolution: (id: string, k: number) => getJson<CamEvolution>(runPath(id, `cases/${k}/evolution`)),
   embeddings: (id: string, epoch: number | null, method: "pca" | "umap") =>
     getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
+  xray: (id: string) => getJson<XrayIndex>(runPath(id, "xray")),
+  xraySample: (id: string, epoch: number, sample: number) =>
+    getJson<XraySample>(runPath(id, "xray/sample") + query({ epoch, sample })),
+  xrayAttention: (id: string, epoch: number, sample: number, block: number, head: number) =>
+    getJson<XrayAttention>(runPath(id, "xray/attention") + query({ epoch, sample, block, head })),
+  xrayStep: (id: string, epoch: number) => getJson<XrayStep>(runPath(id, "xray/step") + query({ epoch })),
   dynamics: (id: string) => getJson<DynamicsView>(runPath(id, "dynamics")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),

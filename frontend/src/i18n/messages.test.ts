@@ -107,6 +107,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "pred.c.hTrace",
   "pred.c.no",
   "pred.c.errorTip",
+  "xray.fwd",
+  "xray.bwd",
 ]);
 
 const keys = Object.keys(en) as MessageKey[];
