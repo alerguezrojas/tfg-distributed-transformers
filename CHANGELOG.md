@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-08
+
 ### Añadido
 
 - **Radiografía de un run: captura** ([`docs/diseno_radiografia.md`](docs/diseno_radiografia.md),
@@ -1473,7 +1475,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.6.0...v1.7.0
