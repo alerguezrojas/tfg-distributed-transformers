@@ -12,6 +12,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
+  distribuido, `launch.py` destruía el grupo de procesos sin esperar a los demás ranks; con gloo,
+  destruirlo mientras otro rank aún tiene trabajo en curso puede abortar el proceso ("terminate
+  called without an active exception", visto en `test_grad_accum_ddp`). Ahora hay un `barrier`
+  antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
+  escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
+  siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
+- **Runs "en curso" en un clon recién hecho:** un run que solo tiene log contaba como en curso si
+  su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
+  los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
+  (`finished_log_state` en `src/web/run_status.py`).
 - **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
   las GPU visibles del rank 0, no las usadas; el detalle añade `gpus_used` (world size, `single` = 1,
   mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the
