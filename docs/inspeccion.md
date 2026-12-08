@@ -225,6 +225,10 @@ cambia el resultado: AUC de validación 0,9099 en las 12 ejecuciones. Datos:
   en consola, y conviene que muestree (cada N batches) en vez de medir todos. `--layers hooks` es
   candidata a retirarse. La medida de activaciones muertas o saturadas, si se añade, va al monitor.
 
+Launch muestra estas cifras (+9 %, ×3,0) junto a lo medido en los runs anteriores del mismo modelo:
+los segundos de una captura frente a la época y la razón entre épocas con y sin el modo deep
+(`src/analysis/inspection_cost.py`; [`web_v2.md`](web_v2.md)). Un test comprueba las constantes contra el CSV.
+
 El análisis conjunto de estos datos en varios runs (LLRD, cambios por profundidad, colapso y
 si anticipan problemas) está en [estudio_capas.md](estudio_capas.md).
 

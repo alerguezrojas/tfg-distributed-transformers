@@ -10,7 +10,10 @@
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **En curso (08/12/2026).** Comparativa con `tvis` y `deepkit-ml` que pidió el tutor (ideas para
-inspirarse, sin copiar; irá en `docs/research/`), y las incidencias #348 (hallazgos menores de la
+inspirarse, sin copiar; [`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md)):
+hechas la 4.1 (`paravit health [--json]`, informe de salud de un run para la terminal y los agentes)
+y la 4.6 (coste medido del monitor y del modo deep en Launch), en el PR de `feat/health-y-coste-monitor`;
+quedan 4.2 a 4.5, 4.7 y 4.8. Además, las incidencias #348 (hallazgos menores de la
 web v2) y #324 (cabezas auxiliares en el estudio de convergencia del benchmark).
 
 **Siguiente.**

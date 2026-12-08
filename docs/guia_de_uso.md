@@ -82,6 +82,7 @@ alias). `--help` funciona en cada subcomando.
 | `select-ensemble` | Elige un conjunto de runs solo con validación y lo evalúa una vez en test | No |
 | `runs` | Tabla de todos los entrenamientos registrados con su mejor F1 | No |
 | `report` | Informe HTML autocontenido de un run (métricas con IC, calibración, TRIPOD+AI) | No |
+| `health` | Informe de salud de un run en texto o JSON (estado, veredicto, alertas con su prueba); código de salida 2 si hay alertas críticas | No |
 | `dashboard` | Abre el panel web en `http://localhost:8501` | No |
 
 ### `estimate` — predecir sin entrenar
@@ -372,6 +373,44 @@ con cada ítem como *documentado*, *parcial* o *pendiente* (lo que exige a los a
 Sin `inspect_<sello>/` o sin eventos `system`, la sección lo dice e indica qué activar
 (`--monitor`, `monitor.system_interval_s`). La evaluación usa la validación: no sustituye a `eval`
 sobre test.
+
+### `health` — salud de un run, para la terminal y para agentes
+
+```bash
+uv run paravit.py health 29112026_223539                  # por sello o id (se busca bajo logs/)
+uv run paravit.py health logs/local/medmnist_derma/single/vit_tiny_patch16_224   # carpeta o fichero del run
+uv run paravit.py health 25102026_120000 --json           # lo mismo, estructurado
+```
+
+Resume un run en pocas líneas: estado, veredicto (el de la web), épocas y duración, mejor época y
+valor de la métrica principal del dataset (la de su ficha: QWK en PANDA, AUC en MedMNIST, F1 macro en
+BigEarthNet) y las alertas agrupadas por código con su recuento y la primera época. Cada hallazgo
+lleva **el dato que lo prueba** (valor medido frente a umbral, época, batch y grupo de la primera
+vez) y **dónde verlo**: la página de la web (`/runs/<id>/training` o `/runs/<id>/inside`) y un
+comando `jq` que imprime los eventos `alert` de ese código. No hay reglas propias: usa el veredicto
+(`src/analysis/verdict.py`) y los eventos `alert` que el run ya registró. Solo lee `logs/`, sin torch
+ni GPU. Un run sin `events_*.jsonl` (sin traza) muestra el veredicto de su CSV y avisa de que no hay
+alertas disponibles.
+
+**Código de salida:** `0` correcto (aunque haya avisos `warning`), `1` si el argumento no identifica
+un run (o el sello es ambiguo), `2` si el run lanzó alguna alerta `critical` (hoy solo `nan_loss`).
+Así sirve en un `if` de un script o de un agente.
+
+**Esquema de `--json`** (`schema: 1`; solo se añaden claves, no se renombran ni se quitan):
+
+| Clave | Contenido |
+|---|---|
+| `schema` | Versión del esquema (1) |
+| `run` | `id`, `stamp`, `dataset`, `model`, `strategy`, `env`, `precision` (o `null`), `folder` y `events` (rutas relativas al repositorio; `events` es `null` sin traza) |
+| `status` | `finished`, `running`, `stalled`, `failed` o `unknown` |
+| `state` | Estado fino de la web: `completed`, `early_stopped`, `running`, `waiting`, `stalled`, `failed`, `interrupted` o `unknown` |
+| `verdict` | `headline`, `tone` (`ok`, `info`, `warn`, `error`), `problems` (frases) y `levels` (`serious` o `info`, uno por frase) |
+| `epochs` | `done`, `planned` (o `null`) y `duration_s` (o `null`) |
+| `best` | `metric` (nombre), `key`, `val` (mejor valor de validación o `null`), `epoch` (o `null`: si el run eligió su mejor época con otra métrica no se da) y `test` (o `null`) |
+| `alerts_available` | `false` si el run no tiene `events_*.jsonl` |
+| `critical` | `true` si algún hallazgo es `critical` (el código de salida es 2) |
+| `findings` | Lista, críticos primero y luego por primera época: `code`, `level`, `serious` (si hace que el veredicto sea un problema), `count`, `first_epoch`, `evidence` (`epoch`, `batch`, `group`, `value`, `threshold`, `message` de la primera vez) y `where` (`page`, `command`) |
+| `notes` | Avisos en texto (sin eventos, métrica principal distinta de la del run) |
 
 ## 4. Los ficheros de configuración
 
@@ -703,6 +742,10 @@ arriba abajo:
 3. **Estimate.** Tiempo por época y total, memoria pico por GPU frente a la libre, energía y el error
    típico del predictor en esa GPU (calibrada, extrapolada o con el modelo solo de FLOPs). Se
    recalcula al cambiar cualquier campo. Si no cabe, sugiere lote menor, AMP o *grad checkpointing*.
+   Con el monitor o el modo deep activos aparece **Cost of recording**: lo que costaron en runs
+   anteriores del mismo modelo (si no, de su familia o los más cercanos, y lo dice), con enlaces a
+   esos runs, y la medida controlada de [`inspeccion.md`](inspeccion.md). Es lo medido, no una
+   predicción: sin runs comparables lo indica.
 4. **Checks.** Los de `preflight()` (formulario, config, dataset, GPU existentes y libres, choque con
    otros jobs) más la memoria. Con uno en rojo el botón queda deshabilitado.
 5. **Command.** El comando exacto, con `CUDA_VISIBLE_DEVICES` delante. **Launch** pide confirmación
