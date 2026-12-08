@@ -103,6 +103,18 @@ def _git_commit() -> str | None:
         return None
 
 
+def _git_dirty() -> bool | None:
+    """True if tracked files had uncommitted changes (the run may not match ``git_commit``);
+    None without git or if it fails. Never raises: it must not stop a run."""
+    try:
+        out = subprocess.run(  # noqa: S603, S607 — fixed command, no user input
+            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=_REPO_ROOT,
+            capture_output=True, text=True, timeout=5, check=True)
+        return bool(out.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def environment_fingerprint(host: str | None = None) -> dict:
     """Environment label, library versions, code version and devices of this process.
 
@@ -125,6 +137,7 @@ def environment_fingerprint(host: str | None = None) -> dict:
         "torch": torch.__version__,
         "timm": timm_version,
         "git_commit": _git_commit(),
+        "git_dirty": _git_dirty(),
         "devices": devices,
     }
 

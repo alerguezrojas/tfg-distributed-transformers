@@ -1,10 +1,13 @@
 """Training events: the Observer hooks of EpochController and the JSONL sink."""
 import json
 import math
+import subprocess
+from types import SimpleNamespace
 
 import pytest
 import torch
 
+from src.training import events
 from src.training.base_trainer import BaseTrainer
 from src.training.decorators.base import EpochController
 from src.training.events import (
@@ -183,8 +186,38 @@ def test_sink_starts_a_fresh_file(tmp_path):
 
 def test_environment_fingerprint_has_the_schema_keys():
     env = environment_fingerprint()
-    assert set(env) == {"host", "python", "torch", "timm", "git_commit", "devices"}
+    assert set(env) == {"host", "python", "torch", "timm", "git_commit", "git_dirty", "devices"}
     assert env["devices"] and all(isinstance(d, str) for d in env["devices"])
+
+
+def _fake_git(monkeypatch, *, stdout="", error=None):
+    def run(*_a, **_k):
+        if error:
+            raise error
+        return SimpleNamespace(stdout=stdout)
+    monkeypatch.setattr(events.subprocess, "run", run)
+
+
+def test_git_dirty_reflects_the_porcelain_output(monkeypatch):
+    _fake_git(monkeypatch, stdout=" M src/cli.py\n")
+    assert events._git_dirty() is True
+    _fake_git(monkeypatch, stdout="")
+    assert events._git_dirty() is False
+
+
+def test_git_dirty_is_none_without_git_or_on_timeout(monkeypatch):
+    _fake_git(monkeypatch, error=FileNotFoundError("git"))
+    assert events._git_dirty() is None
+    _fake_git(monkeypatch, error=subprocess.TimeoutExpired("git", 5))
+    assert events._git_dirty() is None
+
+
+def test_git_dirty_ignores_untracked_files(monkeypatch):
+    seen = []
+    monkeypatch.setattr(events.subprocess, "run",
+                        lambda cmd, **_k: seen.append(cmd) or SimpleNamespace(stdout=""))
+    events._git_dirty()
+    assert "--untracked-files=no" in seen[0]
 
 
 def test_nan_best_is_never_written_as_invalid_json(tmp_path):

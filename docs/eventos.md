@@ -34,7 +34,7 @@ cambiar el significado de un campo sí.
 
 | `type` | Campos | Cuándo |
 |---|---|---|
-| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `job_id` (solo si el run lo lanzó `paravit train --detach`: el id del job, de la variable `PARAVIT_JOB_ID`; ausente en cualquier otro caso), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `devices`) | Al empezar `fit()` |
+| `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `job_id` (solo si el run lo lanzó `paravit train --detach`: el id del job, de la variable `PARAVIT_JOB_ID`; ausente en cualquier otro caso), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `git_dirty`, `devices`) | Al empezar `fit()` |
 | `epoch_start` | `epoch`, `epochs` | Al empezar cada época |
 | `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
 | `epoch_end` | `epoch`, `epochs`, `train` (métricas), `val` (`loss`, `f1`, `accuracy`, `precision`, `recall`, `auc` y, si la tarea busca umbral, `optimal_threshold` y `f1_at_optimal_threshold`), `epoch_time_s`, `best`, `is_best` | Al terminar cada época |
@@ -52,11 +52,16 @@ se convierte en un aviso.
 ### Ejemplo
 
 ```json
-{"v": 1, "type": "run_start", "time": 1761400000.0, "run_id": "25102026_120000", "dataset": "medmnist_derma", "task": "multiclass", "classes": ["..."], "model": "vit_tiny_patch16_224", "mode": "single", "world_size": 1, "epochs": 15, "select_metric": "auc", "config": {"...": "..."}, "env": {"host": "local", "python": "3.12.3", "torch": "2.9.0", "timm": "1.0.20", "git_commit": "aee08bf", "devices": ["NVIDIA GeForce RTX 3060 Ti"]}}
+{"v": 1, "type": "run_start", "time": 1761400000.0, "run_id": "25102026_120000", "dataset": "medmnist_derma", "task": "multiclass", "classes": ["..."], "model": "vit_tiny_patch16_224", "mode": "single", "world_size": 1, "epochs": 15, "select_metric": "auc", "config": {"...": "..."}, "env": {"host": "local", "python": "3.12.3", "torch": "2.9.0", "timm": "1.0.20", "git_commit": "aee08bf", "git_dirty": false, "devices": ["NVIDIA GeForce RTX 3060 Ti"]}}
 {"v": 1, "type": "epoch_start", "time": 1761400001.2, "epoch": 1, "epochs": 15}
 {"v": 1, "type": "epoch_end", "time": 1761400061.9, "epoch": 1, "epochs": 15, "train": {"loss": 0.81, "f1": 0.42, "accuracy": 0.70}, "val": {"loss": 0.74, "f1": 0.47, "accuracy": 0.73, "precision": 0.55, "recall": 0.45, "auc": 0.90}, "epoch_time_s": 60.7, "best": 0.90, "is_best": true}
 {"v": 1, "type": "run_end", "time": 1761400950.0, "status": "completed", "epochs_run": 15, "best": 0.93, "total_time_s": 950.0}
 ```
+
+`env.git_dirty` es `true` si al empezar había cambios sin commitear en ficheros versionados
+(`git status --porcelain --untracked-files=no`, con *timeout* de 5 s, solo en el rank 0): ese run puede no
+corresponder a `git_commit`. Es `null` si no hay git o la orden falla, y no aparece en los runs
+anteriores (campo opcional: no cambia la versión del esquema). La web lo muestra junto al commit.
 
 ## Tipos ampliados
 
