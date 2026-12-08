@@ -86,3 +86,36 @@ def test_benchmark_uses_model_img_size():
                         img_size=checker._img_size)
     assert input_size(model) == 64
     assert checker._benchmarker(model, "fp32")._side == 64
+
+
+def test_random_targets_include_auxiliary_columns():
+    from src.training.tasks import get_task
+    plain = get_task("multiclass").random_targets(5, 6)
+    assert plain.shape == (5, 6)
+    aux = get_task("multiclass", aux_sizes=(4, 4), num_main=6).random_targets(5, 6)
+    assert aux.shape == (5, 14)
+    assert aux[:, :6].sum(dim=1).eq(1).all() and aux[:, 6:10].sum(dim=1).eq(1).all()
+
+
+def _gleason_cfg(aux):
+    return {"data": {"name": "panda", "aux_gleason": aux, "root": "/no/existe"},
+            "model": {"img_size": 32}, "training": {"lr": 0.0001}}
+
+
+def test_convergence_study_works_with_auxiliary_heads():
+    from src.models.vit import build_model
+    cfg = _gleason_cfg(True)
+    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50,
+                               config=cfg, convergence_study=True, study_steps=3)
+    assert checker._task.aux_columns == 8
+    model = build_model(model_name="vit_tiny_patch16_224", pretrained=False,
+                        num_classes=checker._spec.head_outputs(cfg["data"]),
+                        in_chans=checker._spec.in_channels, img_size=32)
+    assert checker._run_convergence_study(model) is not None
+
+
+def test_task_without_auxiliary_heads_is_unchanged():
+    cfg = _gleason_cfg(False)
+    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50, config=cfg)
+    assert checker._task.aux_columns == 0
+    assert checker._spec.head_outputs(cfg["data"]) == checker._spec.num_classes

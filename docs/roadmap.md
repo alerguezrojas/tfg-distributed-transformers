@@ -683,6 +683,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Aumentos de color y entrenamiento por hospital (generalización entre centros).
   - [x] Cabeza auxiliar de Gleason opt-in (`data.aux_gleason`, `training.aux_weight`; sin resultados).
   - [x] Cabeza de Gleason con tres semillas (ViT-B y SwinV2-T, 16 tiles a 512 px, 29/11/2026): no mejora.
+  - [x] El benchmark (estudio de convergencia) admite las cabezas auxiliares (#324).
   - [ ] (Baja prioridad) La cabeza de Gleason con 36 tiles.
   - [x] Tres semillas de base y ordinal; ordinal y color entrenando en un solo hospital.
   - [x] Herramienta de comparación estadística de grupos de runs (`paravit compare-preds`, `docs/guia_de_uso.md`): media ± std, conjunto y *bootstrap* emparejado desde `test_preds.npz`.
