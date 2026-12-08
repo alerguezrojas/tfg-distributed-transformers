@@ -107,7 +107,11 @@ class RunDetail(BaseModel):
         default=[], description="Every val_* column of the epoch table except val_loss (which is in "
                                 "`curves`), the main metric first; empty without an epoch table.")
     devices: list[str] = Field(
-        default=[], description="GPU names recorded in the run's manifest (`env.devices`); empty if none.")
+        default=[], description="GPU names VISIBLE to the run's rank 0 (`env.devices` of the manifest), "
+                                "not necessarily the ones it used; empty if none.")
+    gpus_used: int | None = Field(
+        default=None, description="GPUs the run really used (world size, `single` = 1...); null when "
+                                  "its logs do not say. Compare with `devices` to tell visible from used.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")

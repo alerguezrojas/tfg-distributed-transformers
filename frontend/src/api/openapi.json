@@ -7943,12 +7943,24 @@
           },
           "devices": {
             "default": [],
-            "description": "GPU names recorded in the run's manifest (`env.devices`); empty if none.",
+            "description": "GPU names VISIBLE to the run's rank 0 (`env.devices` of the manifest), not necessarily the ones it used; empty if none.",
             "items": {
               "type": "string"
             },
             "title": "Devices",
             "type": "array"
+          },
+          "gpus_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.",
+            "title": "Gpus Used"
           },
           "has_layers": {
             "description": "The run has layer or activation events (see /layers).",

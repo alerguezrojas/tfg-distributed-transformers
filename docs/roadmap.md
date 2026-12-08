@@ -9,9 +9,13 @@
 > Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (08/12/2026).** Comparativa con `tvis` y `deepkit-ml` que pidió el tutor (ideas para
-inspirarse, sin copiar; irá en `docs/research/`), y las incidencias #348 (hallazgos menores de la
-web v2) y #324 (cabezas auxiliares en el estudio de convergencia del benchmark).
+**En curso (08/12/2026).** Hecha la comparativa con `tvis` y `deepkit-ml` que pidió el tutor
+([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md), PR #377) y cerrada
+la #324 (PR #376). El autor eligió como siguiente la vista visual por capas al estilo de tvis, ligada
+al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)), captura
+y web en paralelo contra ese contrato. También en marcha: #348 (PR #379, en corrección tras la
+revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
+coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa).
 
 **Siguiente.**
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
@@ -246,8 +250,8 @@ con Grad-CAM, grado a grado, deltas desde la época 1, nombres legibles y detall
 datos del revisor (05/12/2026) recalculó desde `logs/` la banda, la confusión, los casos, las
 imágenes, el Grad-CAM, *Inside the model* y los detalles en PANDA, BigEarthNet y DermaMNIST, y
 recorrió los 186 runs sin errores; se corrigieron la entrada de MedMNIST, el tiempo por época, el
-batch por GPU en DDP, la Accuracy en multietiqueta y el texto del visor. Hallazgos menores en la
-incidencia #348. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 4 (Launch; Compare hecha el 05/12, PR de `feat/web-compare`); de la línea por capas,
+batch por GPU en DDP, la Accuracy en multietiqueta y el texto del visor. Los hallazgos menores de la
+incidencia #348 se corrigen en `fix/web-auditoria-348`. Pendiente: la opinión del autor sobre la web (`paravit web`, puerto 8600). Después: web v2 fase 4 (Launch; Compare hecha el 05/12, PR de `feat/web-compare`); de la línea por capas,
 el número de parámetros por grupo en los eventos `layers`, activaciones muertas por neurona en el
 monitor y un colapso provocado para calibrar los umbrales; primer paso de los modelos elásticos
 (coste de los submodelos de un ViT sin entrenar); validación externa de las semillas 43 y 44; modelo

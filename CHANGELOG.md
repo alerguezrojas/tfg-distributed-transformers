@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
+  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
+  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
+
 ### Corregido
 
 - **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
@@ -17,6 +23,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
   los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
   (`finished_log_state` en `src/web/run_status.py`).
+- **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
+  las GPU visibles del rank 0, no las usadas; el detalle añade `gpus_used` (world size, `single` = 1,
+  mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the
+  visible 2 × Tesla T4") o no se puede saber ("(visible GPUs)"); el batch por GPU usa también
+  `gpus_used`. (2) El test del run deep real (que se salta sin `events_*.jsonl`) tiene ahora un
+  equivalente sintético que corre en la CI. (3) *Veredicto*: la época que cita el texto y el sombreado de la pérdida
+  (`loss_rise_from`) ya no son "época de la alerta menos el umbral" a secas, sino la que sigue al
+  último valor dentro del 5 % del mínimo (el ruido de `val_loss` en PANDA es del 3-7 %), si es
+  anterior, buscando solo desde la alerta de overfitting anterior; así el sombreado empieza donde
+  la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). El nivel (serious o info)
+  sigue contando desde el umbral: ningún run cambia de nivel. Cambian 12 de los 186 runs. Además,
+  `gpu_count` reconoce la carpeta `ddp_hetero` (1 GPU) y el batch por GPU solo se reparte en `ddp`.
 - **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
   completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
   sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
@@ -26,9 +44,6 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
-- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
-  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
-  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
 - **Dentro del modelo, recorrido y banco de trabajo** (web v2, [`docs/web_v2.md`](docs/web_v2.md)):
   la pestaña abre en un recorrido guiado. La red real del run (leída de la tabla de arquitectura,
   por posición de columna para que valga en los dos idiomas) queda fija en un panel oscuro y seis
