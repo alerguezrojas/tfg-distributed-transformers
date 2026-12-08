@@ -6,6 +6,23 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Radiografía de un run: captura** ([`docs/diseno_radiografia.md`](docs/diseno_radiografia.md),
+  `src/training/xray.py`). Con `--xray` o `monitor.xray.enabled` (implica el monitor), cada época
+  inspeccionada deja `xray_<EEE>.npz` (una muestra del panel de Grad-CAM bloque a bloque: norma y
+  cambio de cada token, atención por cabeza recalculada desde `qkv` imagen a imagen, *rollout* de
+  Abnar y Zuidema y filas de atención por parche de consulta) y `step_<EEE>.npz` (un paso de
+  entrenamiento módulo a módulo: estadísticos, histograma, neuronas apagadas, RMS de gradiente,
+  pesos y tiempos medidos con `torch.cuda.Event`, por módulo y por bloque), más el evento `xray`.
+  No cambia el entrenamiento (test de pesos idénticos), no usa números aleatorios y un fallo la
+  desactiva con un aviso. `--xray` también en `paravit train`, `--detach` y `JobSpec.xray`. La web
+  llega en otro PR.
+  Tras la revisión: con `--resume` los ficheros usan la época notificada, `--xray` implica
+  `monitor.enabled` en la configuración efectiva (las alertas por batch siguen activas), con
+  micro-lotes se mide el primero, el paso evita los batches del monitor de arquitectura, `units_off`
+  decide el eje de canales por módulo (ConvNeXt), la atención se calcula en float32 sin autocast y
+  los eventos se leen tras una sincronización explícita. `step_<EEE>.npz` añade `overhead_ms`, el
+  coste de la propia medida dentro de `step_ms`; la API lo expone (y `outside_ms` ya lo descuenta) y
+  la web lo separa del tiempo fuera de los módulos.
 - **Modo *X-ray* (Radiografía) en *Inside the model*** ([`docs/web_v2.md`](docs/web_v2.md),
   [`docs/diseno_radiografia.md`](docs/diseno_radiografia.md)): API y web de la radiografía de un run.
   Cuatro rutas sin torch (`/xray`, `/xray/sample`, `/xray/attention`, `/xray/step`) que leen los

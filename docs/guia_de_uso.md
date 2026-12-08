@@ -155,6 +155,7 @@ Opciones principales:
 | `--layers` | `plot,confusion,batch-monitor,hooks` | Decoradores de aspecto, combinables por comas |
 | `--fn` | `timing,energy` | Cronometraje por fase y energía de todas las GPU del run |
 | `--monitor` | | Monitor de predicciones: en cada época guarda qué predice el modelo para un subconjunto fijo de validación (con miniaturas), su pérdida por imagen, *embeddings*, mapas Grad-CAM y estadísticas por capa ([detalle](inspeccion.md)). No cambia el entrenamiento |
+| `--xray` | | Radiografía: en cada época inspeccionada guarda una muestra seguida bloque a bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso de entrenamiento módulo a módulo (estadísticos, gradientes y tiempos medidos). Implica `--monitor`; se ajusta con `monitor.xray` ([detalle](inspeccion.md), [diseño](diseno_radiografia.md)) |
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
@@ -588,7 +589,7 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
 | `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
-| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)); no se versiona |
+| `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)), y con `--xray` la pareja `xray_`/`step_` de cada época; no se versiona |
 | `test_<fecha>.csv` | Resultado de la evaluación en test (si se ejecutó `eval`); el sello es el del run, y la web solo lo muestra en ese run (los `test_*.csv` sin el sello de ningún run quedan sin asignar) |
 | `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); la pestaña *Errors* de *Run* las lee |
 

@@ -37,6 +37,7 @@ from src.training.events import JsonlEventSink, environment_fingerprint
 from src.training.alerts import AlertMonitor, alerts_config
 from src.training.architecture_monitor import ArchitectureMonitor
 from src.training.monitor import LayerStatsMonitor, PredictionMonitor, monitor_config
+from src.training.xray import StepXRay
 from src.training.system_sampler import SystemSampler, visible_gpu_uuids
 from src.training.decorators import (
     TracingDecorator,
@@ -98,6 +99,7 @@ class TrainingSessionBuilder:
         self._model_parallel: tuple | None = None     # None → not model-parallel; else (devices, split_block, micro_batches)
         self._output_mode: str | None = None         # None → "ddp"/"single" por defecto
         self._monitor: bool = False                   # --monitor (or monitor.enabled)
+        self._xray: bool = False                      # --xray (or monitor.xray.enabled)
 
     # ── Fluent configuration API ─────────────────────────────────────────────
 
@@ -132,6 +134,12 @@ class TrainingSessionBuilder:
     def with_monitor(self, enabled: bool = True) -> "TrainingSessionBuilder":
         """Enable the prediction and layer monitors (same as ``monitor.enabled``)."""
         self._monitor = enabled
+        return self
+
+    def with_xray(self, enabled: bool = True) -> "TrainingSessionBuilder":
+        """Enable the x-ray (one sample and one step, layer by layer; same as
+        ``monitor.xray.enabled``). It implies the monitor, like ``--monitor`` does."""
+        self._xray = enabled
         return self
 
     def with_inspect(self, *features: str) -> "TrainingSessionBuilder":
@@ -175,6 +183,18 @@ class TrainingSessionBuilder:
         self._output_mode = mode
         return self
 
+    def _with_xray_implying_monitor(self, cfg: dict) -> dict:
+        """The effective config when the x-ray is on (``--xray`` or ``monitor.xray.enabled``): it
+        implies the monitor, so ``monitor.enabled`` is true for everything that reads it (the
+        alerts' per-batch checks, the run's recorded config)."""
+        mon = monitor_config(cfg)
+        if not (mon["xray"]["enabled"] or self._xray):
+            return cfg
+        section = cfg.get("monitor") or {}
+        section = {**section, "enabled": True, "xray": {**(section.get("xray") or {}),
+                                                          "enabled": True}}
+        return {**cfg, "monitor": section}
+
     # ── Build ────────────────────────────────────────────────────────────────
 
     def build(self) -> BaseTrainer:
@@ -182,7 +202,7 @@ class TrainingSessionBuilder:
         from src.training.config_validator import validate_config
         validate_config(self._cfg, model_parallel=self._model_parallel is not None)
 
-        cfg = self._cfg
+        cfg = self._cfg = self._with_xray_implying_monitor(self._cfg)
 
         # ── Dataset & task ───────────────────────────────────────────────────
         # The dataset spec fixes the classes, input channels and problem type;
@@ -534,10 +554,23 @@ class TrainingSessionBuilder:
         # Note: with layer statistics the Trainer has a batch hook, so it computes the
         # per-batch metrics dict every batch (small CPU work; no number changes).
         data_cfg = cfg["data"]
-        trainer.add_listener(PredictionMonitor(
+        predictions = PredictionMonitor(
             base, spec.dataset(data_cfg, "val"), task, spec.classes, sink, log_dir,
             self._timestamp, mon, batch_size=cfg["training"]["batch_size"],
-            num_workers=min(int(data_cfg.get("num_workers", 0)), 4)))
+            num_workers=min(int(data_cfg.get("num_workers", 0)), 4))
+        trainer.add_listener(predictions)
+        if mon["xray"]["enabled"] and mon["xray"]["step"]:
+            # One training step per inspected epoch, module by module; the prediction monitor
+            # announces its file in the epoch's `xray` event.
+            # It avoids the batches the architecture monitor captures (its SVDs would inflate
+            # the times), so it needs that monitor's cadence.
+            arch_every = (self._batch_log_every or cfg["training"].get("log_batch_every", 50)
+                          if mon["architecture"] else None)
+            step = StepXRay(base, predictions.dir, mon["xray"], every=mon["every"],
+                            avoid_every=arch_every)
+            trainer.add_listener(step)
+            base.register_batch_hook(step.on_batch)
+            predictions.xray_step = step
         if mon["layers"]:
             layers = LayerStatsMonitor(
                 base, sink,

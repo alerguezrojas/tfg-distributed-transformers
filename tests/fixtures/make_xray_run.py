@@ -153,7 +153,10 @@ def make_step_arrays(kind: str = "vit", epoch: int = 2, seed: int = 0) -> dict[s
     bbwd = (bfwd * 2.1).astype(np.float32)
     if kind == "cnn":
         bbwd[0] = np.nan                 # the backward of the first block could not be measured
-    return {
+    # The cost of the statistics (contract 4.2): inside step_ms; a step file of an older capture
+    # (the "cnn" kind) does not carry it.
+    overhead = 3.0 if kind == "vit" else 0.0
+    arrays = {
         "modules": np.array([f"backbone.{m}" if m != "head" else m for m, _, _ in mods]),
         "blocks": np.array(block_names(kind)), "kinds": np.array(kinds), "block": block,
         "act": act, "act_hist": hist,
@@ -162,10 +165,13 @@ def make_step_arrays(kind: str = "vit", epoch: int = 2, seed: int = 0) -> dict[s
         "w_rms": np.where(has_w, rng.uniform(0.01, 0.1, n), np.nan).astype(np.float32),
         "wgrad_rms": np.where(has_w, rng.uniform(1e-5, 1e-3, n), np.nan).astype(np.float32),
         "fwd_ms": fwd, "block_fwd_ms": bfwd, "block_bwd_ms": bbwd,
-        "step_ms": np.float32(bfwd.sum() + fwd[block < 0].sum() + np.nansum(bbwd) + 7.5),
+        "step_ms": np.float32(bfwd.sum() + fwd[block < 0].sum() + np.nansum(bbwd) + 7.5 + overhead),
         "timer": np.array("cpu_wall" if kind == "cnn" else "cuda_event"),
         "epoch": np.array(epoch, np.int64), "batch": np.array(10, np.int64),
     }
+    if kind == "vit":
+        arrays["overhead_ms"] = np.float32(overhead)
+    return arrays
 
 
 def make_xray_run(root: Path, kind: str = "vit", *, grid: tuple[int, int] = (HW, HW), xray_epochs=XRAY_EPOCHS, step_epochs=STEP_EPOCHS,

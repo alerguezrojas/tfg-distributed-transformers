@@ -350,7 +350,9 @@ def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> sch
     # time, and only the leaf modules outside the blocks add their forward.
     measured = float(np.nansum(z["block_fwd_ms"]) + np.nansum(z["fwd_ms"][z["block"] < 0])
                      + np.nansum(z["block_bwd_ms"]))
+    overhead = float(z["overhead_ms"]) if "overhead_ms" in z and z["overhead_ms"].shape == () else None
     return schemas.XrayStep(
         epoch=epoch, batch=int(z["batch"]), timer=str(z["timer"]), step_ms=_stat(step_ms),
-        measured_ms=_stat(measured), outside_ms=_stat(step_ms - measured),
+        measured_ms=_stat(measured), overhead_ms=_stat(overhead),
+        outside_ms=_stat(step_ms - measured - (overhead or 0.0)),
         bins=int(z["act_hist"].shape[1]), blocks=blocks, modules=modules)

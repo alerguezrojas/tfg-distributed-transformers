@@ -148,9 +148,9 @@ function StepBody({
         <div className="flex max-w-3xl flex-col gap-1">
           <h3 className="m-0 text-base font-semibold">{t("xray.outside.title")}</h3>
           <p className="m-0 text-ui text-slab-ink-2">
-            {t("xray.outside", {
+            {t(step.overhead_ms == null ? "xray.outside" : "xray.outside.split", {
               step: fmtMs(step.step_ms), measured: fmtMs(step.measured_ms), outside: fmtMs(step.outside_ms),
-              share: share == null ? "-" : `${Math.round(share)}%`,
+              overhead: fmtMs(step.overhead_ms), share: share == null ? "-" : `${Math.round(share)}%`,
             })}
           </p>
         </div>

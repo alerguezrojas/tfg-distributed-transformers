@@ -5425,9 +5425,14 @@ export interface components {
             modules: components["schemas"]["XrayModule"][];
             /**
              * Outside Ms
-             * @description `step_ms - measured_ms`: optimizer, loss, the backward outside the blocks and the hooks' own cost.
+             * @description `step_ms - measured_ms - overhead_ms`: optimizer, loss, the backward outside the blocks and the scaler. Without `overhead_ms` (older files) it still includes the hooks' own cost.
              */
             outside_ms: number | null;
+            /**
+             * Overhead Ms
+             * @description Cost of the measurement itself (the statistics, histograms and gradient hooks computed inside the step); null in files of an older capture, which do not carry it.
+             */
+            overhead_ms: number | null;
             /** Step Ms */
             step_ms: number | null;
             /**

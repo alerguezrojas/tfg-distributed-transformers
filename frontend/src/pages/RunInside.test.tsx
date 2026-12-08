@@ -324,6 +324,12 @@ describe("Inside the model: X-ray", () => {
     expect(screen.getByText(/The step took 30 ms\. 20.6 ms is measured.* The other 9.4 ms \(31%\) is time outside the modules/)).toBeInTheDocument();
   });
 
+  it("separates the cost of the measurement from the time outside the modules", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray/step`]: xrayStep({ overhead_ms: 4.4, outside_ms: 5 }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/The cost of the measurement itself.* is 4.4 ms\. The other 5 ms \(17%\) is time outside the modules/)).toBeInTheDocument();
+  });
+
   it("says when the times are CPU wall time", async () => {
     mockApi({ ...XRAY, [`${RUN}/xray/step`]: xrayStep({ timer: "cpu_wall" }) });
     renderAt(`/runs/${ID}/inside?mode=xray`);

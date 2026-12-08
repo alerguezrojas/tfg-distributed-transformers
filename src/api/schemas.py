@@ -1134,8 +1134,12 @@ class XrayStep(BaseModel):
     step_ms: float | None
     measured_ms: float | None = Field(description="Forward of every block plus forward of the leaf modules "
                                       "outside the blocks plus backward of every block.")
-    outside_ms: float | None = Field(description="`step_ms - measured_ms`: optimizer, loss, the backward "
-                                     "outside the blocks and the hooks' own cost.")
+    overhead_ms: float | None = Field(description="Cost of the measurement itself (the statistics, "
+                                      "histograms and gradient hooks computed inside the step); "
+                                      "null in files of an older capture, which do not carry it.")
+    outside_ms: float | None = Field(description="`step_ms - measured_ms - overhead_ms`: optimizer, loss, "
+                                     "the backward outside the blocks and the scaler. Without "
+                                     "`overhead_ms` (older files) it still includes the hooks' own cost.")
     bins: int
     blocks: list[XrayBlockTime]
     modules: list[XrayModule]

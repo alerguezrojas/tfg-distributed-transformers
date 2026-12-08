@@ -39,6 +39,10 @@ def build_parser(strategy: StrategySpec) -> argparse.ArgumentParser:
     p.add_argument("--monitor", action="store_true",
                    help="Prediction/layer monitor: per-sample predictions, embeddings, Grad-CAM "
                         "and layer stats every epoch (docs/inspeccion.md)")
+    p.add_argument("--xray", action="store_true",
+                   help="X-ray: one sample block by block (token maps, attention, rollout) and one "
+                        "training step module by module (stats, gradients, times); same as "
+                        "monitor.xray.enabled, implies --monitor (docs/diseno_radiografia.md)")
     p.add_argument("--resume", type=str, default=None, metavar="CHECKPOINT",
                    help="Path to a checkpoint .pt file (or run folder) to resume training from")
     p.add_argument("--trace", choices=list(strategy.trace_choices), default="simple",
@@ -130,6 +134,8 @@ def _build_trainer(ctx: LaunchContext):
         builder = builder.with_batch_log_every(args.batch_log_every)
     if args.monitor:
         builder = builder.with_monitor()
+    if args.xray:
+        builder = builder.with_xray()
     return builder.build(), trace, layers, metrics, inspect
 
 

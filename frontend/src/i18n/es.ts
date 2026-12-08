@@ -1679,6 +1679,7 @@ export const es: Record<MessageKey, string> = {
   "xray.collapseAll": "Plegar todo",
   "xray.stack.title": "Módulos",
   "xray.group": "Bloque {n}",
+  "xray.outside.split": "El paso tardó {step}. Se miden {measured}: el forward de cada bloque y de los módulos fuera de los bloques, más el backward de cada bloque. El coste de la propia medida (estadísticos, histogramas y hooks de gradiente) es {overhead}. Los otros {outside} ({share}) son tiempo fuera de los módulos: el optimizador, la pérdida y el backward de lo que queda fuera de los bloques.",
   "xray.group.outside": "Fuera de los bloques",
   "xray.group.summary": "{count} módulos, forward {fwd}, de él {leaf} en sus módulos hoja",
   "xray.col.module": "Módulo",

@@ -7,7 +7,7 @@ from src.training.strategies import (
     LaunchContext, StrategySpec, available_strategies, get_strategy, register_strategy)
 
 CANONICAL = ["single", "ddp", "heterogeneous", "model_parallel", "pipeline"]
-COMMON_OPTIONS = ["--config", "--epochs", "--model", "--precision", "--batch-size", "--monitor",
+COMMON_OPTIONS = ["--config", "--epochs", "--model", "--precision", "--batch-size", "--monitor", "--xray",
                   "--trace", "--inspect", "--layers", "--fn", "--metrics", "--batch-log-every",
                   "--resume", "--data-root", "--seed", "--machine", "--set"]
 
