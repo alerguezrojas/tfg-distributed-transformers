@@ -110,7 +110,20 @@ def test_a_failing_sample_capture_does_not_stop_the_training(tmp_path, monkeypat
         raise RuntimeError("boom")
     monkeypatch.setattr("src.training.xray.capture_sample", boom)
     with pytest.warns(RuntimeWarning, match="x-ray of the sample failed"):
-        _, log_dir = _train(tmp_path, monkeypatch, toy, xray=True, monitor={"gradcam": 2})
+        _, log_dir = _train(tmp_path, monkeypatch, toy, xray=True,
+                            monitor={"gradcam": 2, "xray": {"step_batch": 2}})
     inspect = log_dir / "inspect_t"
     assert (inspect / "epoch_002.npz").exists() and not list(inspect.glob("xray_*"))
     assert (inspect / "step_002.npz").exists()                    # the step still works
+
+
+def test_xray_alone_keeps_the_per_batch_alert_checks(tmp_path, monkeypatch, toy):
+    from src.training.alerts import AlertMonitor
+    calls = []
+    real = AlertMonitor.on_batch
+    monkeypatch.setattr(AlertMonitor, "on_batch",
+                        lambda self, *a: (calls.append(a[1]), real(self, *a))[1])
+    _, log_dir = _train(tmp_path, monkeypatch, toy, xray=True, epochs=1)    # no monitor section
+    assert calls == [1, 2, 3]
+    events = [json.loads(x) for x in (log_dir / "events_t.jsonl").read_text().splitlines()]
+    assert events[0]["config"]["monitor"]["enabled"] is True      # the effective config

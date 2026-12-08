@@ -8,7 +8,7 @@ from src.models.vit import TimmClassifier
 from src.training import xray
 from src.training.monitor import XRAY_DEFAULTS, monitor_config
 from src.training.xray import (
-    StepXRay, activation_stats, aggregate_keys, attention_probs, attention_rows,
+    StepXRay, _Clock, activation_stats, aggregate_keys, attention_probs, attention_rows,
     block_modules, capture_sample, query_indices, rollout_row, rollout_step, units_off,
 )
 
@@ -43,7 +43,7 @@ class FakeScaler:
         return self.scale
 
 
-def _run(model, mon=None, n_batches=3, epochs=1, optimizer=None, size=32):
+def _run(model, mon=None, n_batches=3, epochs=1, optimizer=None, size=32, offset=0):
     """A minimal SGD loop that calls the listener like the Trainer does."""
     g = torch.Generator().manual_seed(0)
     torch.manual_seed(0)                          # dropout draws from the global generator
@@ -60,7 +60,7 @@ def _run(model, mon=None, n_batches=3, epochs=1, optimizer=None, size=32):
             model(x).pow(2).mean().backward()
             opt.step()
             if mon:
-                mon.on_batch(epoch, b, n_batches, {})
+                mon.on_batch(epoch + offset, b, n_batches, {})
     if mon:
         mon.on_fit_end(0.0, epochs, False)
 
@@ -314,3 +314,130 @@ def test_xray_config_is_a_nested_section_with_defaults():
     assert cfg["xray"]["samples"] == 2 and cfg["xray"]["key_grid"] == 16
     assert cfg["xray"]["enabled"] is False and cfg["enabled"] is True
     assert monitor_config({})["xray"] == XRAY_DEFAULTS
+
+
+# ── Review fixes ──────────────────────────────────────────────────────────────
+
+def test_resumed_run_names_the_files_with_the_notified_epoch(tmp_path):
+    model = _vit()
+    opt = torch.optim.SGD(model.parameters(), lr=0.01)
+    mon = StepXRay(Holder(model, opt), tmp_path, CFG)
+    _run(model, mon, optimizer=opt, offset=5)       # the loop says epoch 6, the listener epoch 1
+    assert (tmp_path / "step_001.npz").exists() and not list(tmp_path.glob("step_006.npz"))
+    assert list(mon.results) == [1] and int(np.load(tmp_path / "step_001.npz")["epoch"]) == 1
+
+
+@pytest.mark.parametrize("every, step_batch, expected", [
+    (1, 1, None), (1, 5, None),          # the architecture monitor captures every batch
+    (3, 1, 2), (3, 4, 5), (3, 7, 8),     # captured: 1, 4, 7, 10 (the one after each 3rd)
+    (9, 1, 2), (9, 10, 11), (9, 12, 12),
+])
+def test_step_avoids_the_batches_of_the_architecture_monitor(tmp_path, every, step_batch,
+                                                             expected):
+    mon = StepXRay(Holder(_vit()), tmp_path, {**CFG, "step_batch": step_batch},
+                   avoid_every=every)
+    assert mon._target(12) == expected
+    assert StepXRay(Holder(_vit()), tmp_path, {**CFG, "step_batch": step_batch},
+                    )._target(12) == min(step_batch, 12)
+
+
+def test_step_avoidance_respects_accumulation_and_the_real_batch_is_stored(tmp_path):
+    holder = Holder(_vit())
+    holder.grad_accum_steps = 2
+    mon = StepXRay(holder, tmp_path, {**CFG, "step_batch": 3}, avoid_every=3)
+    assert mon._target(12) == 6            # 4 is captured by the monitor, 6 closes a group
+    model = _vit()
+    opt = torch.optim.SGD(model.parameters(), lr=0.01)
+    mon = StepXRay(Holder(model, opt), tmp_path, {**CFG, "step_batch": 4}, avoid_every=3)
+    _run(model, mon, n_batches=8, optimizer=opt)
+    assert int(np.load(tmp_path / "step_001.npz")["batch"]) == 5
+
+
+def test_micro_batches_measure_the_first_one_coherently(tmp_path):
+    from src.models.model_parallel import ModelParallelViT
+    torch.manual_seed(0)
+    base = TimmClassifier("vit_tiny_patch16_224", num_classes=3, pretrained=False, img_size=32)
+    model = ModelParallelViT(base, devices=["cpu", "cpu"], micro_batches=2)
+    _step(model, tmp_path, n_batches=3)
+    f = np.load(tmp_path / "step_001.npz")
+    j = f["modules"].tolist().index("backbone.blocks.0.mlp.fc1")
+    assert f["act_hist"][j].sum() == 2 * 5 * 768            # 2 images of the first micro-batch
+    assert (f["block_fwd_ms"] > 0).all() and (f["block_bwd_ms"] > 0).all()
+    assert (f["fwd_ms"] > 0).all()
+
+
+def test_statistics_are_always_cut_to_the_first_images(tmp_path):
+    model = _vit()
+    _step(model, tmp_path)                                    # batch of 4, statistics on 2
+    f = np.load(tmp_path / "step_001.npz")
+    j = f["modules"].tolist().index("backbone.blocks.0.mlp.fc1")
+    assert f["act_hist"][j].sum() == 2 * 5 * 768
+
+
+def test_units_off_of_a_convnext_mlp_uses_the_channels_last_axis(tmp_path, monkeypatch):
+    import timm
+    real = timm.create_model
+    monkeypatch.setattr("src.models.vit.timm.create_model",
+                        lambda name, **kw: real(name, **{**kw, "conv_mlp": False}))   # Linear MLP
+    model = TimmClassifier("convnext_atto", num_classes=3, pretrained=False)
+    mlp = model.backbone.stages[0].blocks[0].mlp
+    with torch.no_grad():                 # a quarter of the hidden units can never fire
+        quarter = mlp.fc1.out_features // 4
+        mlp.fc1.weight[:quarter] = 0.0
+        mlp.fc1.bias[:quarter] = -10.0
+    shapes = []
+    mlp.act.register_forward_hook(lambda m, i, o: shapes.append(tuple(o.shape)))
+    _step(model, tmp_path, n_batches=2, size=64)
+    f = np.load(tmp_path / "step_001.npz")
+    k = f["modules"].tolist().index("backbone.stages.0.blocks.0.mlp.act")
+    assert shapes[0][-1] == mlp.fc1.out_features               # (B, H, W, C): channels last
+    assert f["units_off"][k] == pytest.approx(0.25)
+
+
+def test_attention_math_ignores_autocast():
+    model = _vit().eval()
+    attn = dict(block_modules(model))["backbone.blocks.0"].attn
+    qkv = torch.randn(5, 3 * 192, generator=torch.Generator().manual_seed(3)) * 3
+    ref = attention_probs(qkv, attn)
+    with torch.autocast("cpu", dtype=torch.bfloat16):
+        got = attention_probs(qkv, attn)
+        roll = rollout_step(rollout_step(None, got), got)
+    assert got.dtype == torch.float32 and roll.dtype == torch.float32
+    torch.testing.assert_close(got, ref, atol=1e-6, rtol=0)
+    torch.testing.assert_close(roll, rollout_step(rollout_step(None, ref), ref), atol=1e-6, rtol=0)
+
+
+def test_events_are_read_after_an_explicit_synchronisation(tmp_path, monkeypatch):
+    calls = []
+    mon = StepXRay(Holder(_vit()), tmp_path, CFG)
+    mon._clock.cuda = True                                    # as if the model were on a GPU
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: 2)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda d=None: calls.append(d))
+    mon._sync()
+    assert calls == [0, 1]
+    mon._clock.cuda = False
+    mon._sync()
+    assert calls == [0, 1]
+
+
+def test_write_synchronises_before_reading(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(StepXRay, "_sync", lambda self: seen.append(len(self._rec)))
+    _step(_vit(), tmp_path)
+    assert seen == [len(np.load(tmp_path / "step_001.npz")["modules"])]
+
+
+def test_an_unreadable_time_warns_once_and_is_nan():
+    class Broken:
+        def elapsed_time(self, _other):
+            raise RuntimeError("different devices")
+    messages = []
+    clock = _Clock(False, messages.append)
+    clock.cuda = True
+    assert np.isnan(clock.ms(Broken(), Broken())) and np.isnan(clock.ms(Broken(), Broken()))
+    assert len(messages) == 2 and "different devices" in messages[0]   # the listener warns once
+    mon = StepXRay(Holder(_vit()), "x", CFG)
+    with pytest.warns(RuntimeWarning, match="could not be read") as record:
+        mon._warn_time("x-ray: a time could not be read")
+        mon._warn_time("x-ray: a time could not be read")
+    assert len(record) == 1

@@ -116,10 +116,12 @@ def attention_probs(qkv: torch.Tensor, attn: nn.Module) -> torch.Tensor:
     projection ``(N, 3C)`` with the module's own ``q_norm``/``k_norm`` and ``scale``."""
     n, c3 = qkv.shape
     h = int(attn.num_heads)
-    qkv = qkv.detach().float().reshape(n, 3, h, c3 // (3 * h)).permute(1, 2, 0, 3)
-    q = getattr(attn, "q_norm", nn.Identity())(qkv[0])
-    k = getattr(attn, "k_norm", nn.Identity())(qkv[1])
-    return torch.softmax((q @ k.transpose(-1, -2)) * float(attn.scale), dim=-1)
+    # float32 and no autocast: under AMP the matmul would drop to fp16/bf16 (~2 % error).
+    with torch.autocast(device_type=qkv.device.type, enabled=False):
+        qkv = qkv.detach().float().reshape(n, 3, h, c3 // (3 * h)).permute(1, 2, 0, 3)
+        q = getattr(attn, "q_norm", nn.Identity())(qkv[0])
+        k = getattr(attn, "k_norm", nn.Identity())(qkv[1])
+        return torch.softmax((q @ k.transpose(-1, -2)) * float(attn.scale), dim=-1)
 
 
 def query_maps(probs: torch.Tensor, n_prefix: int, has_cls: bool,
@@ -135,10 +137,11 @@ def rollout_step(prev: torch.Tensor | None, probs: torch.Tensor) -> torch.Tensor
     """One block of the attention rollout (Abnar and Zuidema, 2020): mean over heads, plus the
     identity of the residual connection, rows renormalised, multiplied onto the previous blocks'
     product. Prefix tokens stay in the product."""
-    a = probs.mean(dim=0)
-    a = a + torch.eye(a.shape[0], device=a.device, dtype=a.dtype)
-    a = a / a.sum(dim=-1, keepdim=True)
-    return a if prev is None else a @ prev
+    with torch.autocast(device_type=probs.device.type, enabled=False):
+        a = probs.float().mean(dim=0)
+        a = a + torch.eye(a.shape[0], device=a.device, dtype=a.dtype)
+        a = a / a.sum(dim=-1, keepdim=True)
+        return a if prev is None else a @ prev
 
 
 def rollout_row(rollout: torch.Tensor, n_prefix: int, has_cls: bool) -> torch.Tensor:
@@ -289,9 +292,10 @@ class _Clock:
     """Marks of time that never sync: CUDA events on the GPU (the device of the tensor, so each
     part of a model-parallel model is timed on its own device) and ``perf_counter`` on CPU."""
 
-    def __init__(self, cuda: bool):
+    def __init__(self, cuda: bool, warn=None):
         self.cuda = cuda
         self.name = "cuda_event" if cuda else "cpu_wall"
+        self._warn = warn                  # called (with a message) when a pair is unreadable
 
     def mark(self, device=None):
         if not self.cuda:
@@ -305,7 +309,9 @@ class _Clock:
             return (b - a) * 1e3
         try:
             return float(a.elapsed_time(b))
-        except Exception:  # noqa: BLE001 — events on different devices: no time, not an error
+        except Exception as exc:  # noqa: BLE001 — e.g. events of different devices
+            if self._warn is not None:
+                self._warn(f"x-ray: a time could not be read ({exc!r}); stored as NaN")
             return float("nan")
 
 
@@ -326,25 +332,27 @@ class StepXRay(TrainingListener):
     ``.grad`` is still there to read. The time of the statistics computed inside a block is
     subtracted from that block's time (it is the cost of observing, not of the block)."""
 
-    def __init__(self, trainer, directory: str | Path, cfg: dict, every: int = 1):
+    def __init__(self, trainer, directory: str | Path, cfg: dict, every: int = 1,
+                 avoid_every: int | None = None):
         self._trainer = trainer
         self._dir = Path(directory)
         self._cfg = cfg
         self._every = max(1, int(every))
+        self._avoid = int(avoid_every) if avoid_every else None   # ArchitectureMonitor log_every
         self._bins = max(2, int(cfg["histogram_bins"]))
         self._handles: list = []
         self._leaves: dict[str, nn.Module] = {}
         self._block_of: dict[str, int] = {}
         self._blocks: list[tuple[str, nn.Module]] = []
         self._clock = _Clock(False)
-        self._channels_last = False
+        self._channels_last = self._default_last = False
         self._active = False               # this epoch is inspected
         self._armed = False                # the next training batch is the captured one
         self._capturing = False            # inside the captured forward
         self._open = False                 # from the captured forward until it is written
         self._pending = False
         self._armed_scale = 1.0
-        self._batch_size = 0
+        self._warned_time = False
         self._disabled = False
         self._warned = False
         self._epoch = 0
@@ -355,6 +363,7 @@ class StepXRay(TrainingListener):
         self._rec: dict[str, dict] = {}
         self._starts: dict[str, object] = {}
         self._bstart: dict[int, object] = {}
+        self._bseen: set[int] = set()
         self._bfwd: dict[int, tuple] = {}
         self._bbwd: dict[int, list] = {}
         self._overhead: list[tuple[str, int, object, object]] = []   # (phase, block, a, b)
@@ -378,8 +387,8 @@ class StepXRay(TrainingListener):
     def _register(self) -> None:
         core = core_classifier(self._trainer.model)
         first = next(core.parameters(), None)
-        self._clock = _Clock(first is not None and first.device.type == "cuda")
-        self._channels_last = _family(core, {}) == "swin"
+        self._clock = _Clock(first is not None and first.device.type == "cuda", self._warn_time)
+        self._default_last = self._channels_last = _family(core, {}) == "swin"
         self._blocks = block_modules(core)
         outer = self._trainer.model
         self._handles.append(outer.register_forward_pre_hook(self._guarded(self._start)))
@@ -410,9 +419,8 @@ class StepXRay(TrainingListener):
     def _start(self, module, args):
         if not (self._armed and module.training):
             return
-        x = _first_tensor(args)
-        self._batch_size = int(x.shape[0]) if x is not None and x.dim() else 0
         self._reset()
+        self._channels_last = self._default_last
         self._capturing = self._open = True
         self._t0 = self._clock.mark(self._device(args))
 
@@ -426,26 +434,28 @@ class StepXRay(TrainingListener):
         if self._open and self._t_end is None and not self._capturing:
             self._t_end = self._clock.mark()
 
-    def _slice(self, t: torch.Tensor) -> torch.Tensor:
-        return t[:_STEP_SAMPLES] if self._batch_size and t.shape[0] == self._batch_size else t
+    @staticmethod
+    def _slice(t: torch.Tensor) -> torch.Tensor:
+        return t[:_STEP_SAMPLES]
 
     def _leaf_pre(self, name, args):
-        if self._capturing:
+        # Only the first call of a module in the forward is measured (a pipelined model calls
+        # every module once per micro-batch: the first micro-batch stands for the step).
+        if self._capturing and name not in self._rec:
             self._starts[name] = self._clock.mark(self._device(args))
 
     def _leaf_post(self, name, module, args, output):
         if not self._capturing:
             return
+        if name in self._rec:                          # not the first call: already measured
+            return
         out = _first_tensor(output)
         dev = out.device if out is not None else None
         end = self._clock.mark(dev)                    # before the statistics (not timed)
-        rec = self._rec.get(name)
-        if rec is not None:                            # shared module: add its time only
-            rec["fwd"].append((self._starts.pop(name, end), end))
-            return
         rec = self._rec[name] = {"fwd": [(self._starts.pop(name, end), end)], "act": None,
                                  "hist": None, "off": None, "grad2": None}
         block = self._block_of[name]
+        self._track_layout(module)
         if out is not None and out.dim() > 0 and out.numel():
             s = self._slice(out.detach())
             rec["act"], rec["hist"] = activation_stats(s, self._bins)
@@ -459,9 +469,22 @@ class StepXRay(TrainingListener):
                 out.register_hook(self._guarded(grad_hook))
         self._overhead.append(("f", block, end, self._clock.mark(dev)))
 
+    def _track_layout(self, module) -> None:
+        """Where the channels of 4-D activations are, as the last leaf that knows says: a Linear
+        or LayerNorm works on the last axis (Swin, ConvNeXt's MLP), a convolution or batch/group
+        norm on axis 1. An activation takes the layout of the module before it."""
+        if isinstance(module, nn.LayerNorm):
+            self._channels_last = not type(module).__name__.endswith("2d")   # LayerNorm2d: NCHW
+        elif hasattr(module, "out_features"):
+            self._channels_last = True
+        elif hasattr(module, "out_channels") or hasattr(module, "num_features") \
+                or isinstance(module, nn.GroupNorm):
+            self._channels_last = False
+
     def _block_pre(self, i, args):
-        if not self._capturing:
+        if not self._capturing or i in self._bseen:     # first call only (see _leaf_pre)
             return
+        self._bseen.add(i)
         x = _first_tensor(args)
         self._bstart[i] = self._clock.mark(self._device(args))
         if x is not None and x.requires_grad:
@@ -472,9 +495,12 @@ class StepXRay(TrainingListener):
     def _block_post(self, i, output):
         if not self._capturing:
             return
+        start = self._bstart.pop(i, None)
+        if start is None:                               # a later call of the block
+            return
         out = _first_tensor(output)
         dev = out.device if out is not None else None
-        self._bfwd[i] = (self._bstart.pop(i, None), self._clock.mark(dev))
+        self._bfwd[i] = (start, self._clock.mark(dev))
         if out is not None and out.requires_grad:
             def grad_out(_g):
                 self._bbwd.setdefault(i, [None, None])[0] = self._clock.mark(dev)
@@ -495,11 +521,25 @@ class StepXRay(TrainingListener):
             self._disabled = True
             self._warn_once(f"x-ray of the step disabled ({exc!r})")
 
-    def _target(self, n_batches: int) -> int:
+    def _architecture_batch(self, batch: int, n_batches: int) -> bool:
+        """Is ``batch`` one the ArchitectureMonitor captures (the first of the epoch and the one
+        after every ``log_every``-th)? Its SVDs and syncs would inflate this step's times."""
+        if self._avoid is None:
+            return False
+        return batch == 1 or ((batch - 1) % self._avoid == 0 and batch - 1 < n_batches)
+
+    def _target(self, n_batches: int) -> int | None:
         """The captured batch: ``step_batch``, moved to the next one that closes an
-        accumulation group (the only one that runs the optimizer) and kept inside the epoch."""
+        accumulation group (the only one that runs the optimizer), kept inside the epoch and
+        not captured by the architecture monitor. ``None`` if the epoch has no such batch."""
         k = max(1, int(getattr(self._trainer, "grad_accum_steps", 1) or 1))
-        return min(-(-max(1, int(self._cfg["step_batch"])) // k) * k, n_batches)
+        first = -(-max(1, int(self._cfg["step_batch"])) // k) * k
+        b = min(first, n_batches)
+        while self._architecture_batch(b, n_batches):
+            if b >= n_batches:                           # the last group closes at the end
+                return None
+            b = min(b + k, n_batches)
+        return b
 
     def _arm(self) -> None:
         # The loss scale is read here, outside the measured step (GradScaler only changes it in
@@ -524,6 +564,7 @@ class StepXRay(TrainingListener):
             self._remove()
             self._pending = self._open = False
             return
+        epoch = self._epoch or epoch      # the loop's epoch is absolute (--resume), ours the notified
         if self._pending:
             self._pending = False
             t0 = time.time()
@@ -535,9 +576,10 @@ class StepXRay(TrainingListener):
                 self._warn_once(f"x-ray of the step failed ({exc!r})")
             self._open = False
             self._reset()
-        elif (self._active and not self._armed and batch_idx < n_batches
-              and batch_idx + 1 == self._target(n_batches) and self._target(n_batches) > 1):
-            self._arm()
+        elif self._active and not self._armed and batch_idx < n_batches:
+            target = self._target(n_batches)
+            if target is not None and target > 1 and batch_idx + 1 == target:
+                self._arm()
 
     def on_fit_end(self, best, epochs_run, early_stopped):
         self._remove()
@@ -549,6 +591,7 @@ class StepXRay(TrainingListener):
 
     @torch.no_grad()
     def _write(self, epoch: int, batch: int) -> Path:
+        self._sync()
         t_end = self._t_end if self._t_end is not None else self._clock.mark()
         # Unscale only when that backward really went through the Trainer's GradScaler.
         scaled = getattr(self._trainer, "last_backward_scaled", False)
@@ -595,6 +638,17 @@ class StepXRay(TrainingListener):
         path = self._dir / f"step_{epoch:03d}.npz"
         np.savez_compressed(path, **arrays)
         return path
+
+    def _warn_time(self, message: str) -> None:
+        if not self._warned_time:
+            self._warned_time = True
+            warnings.warn(message, RuntimeWarning, stacklevel=3)
+
+    def _sync(self) -> None:
+        """Wait for the GPUs once, outside the measured step, before reading the events."""
+        if self._clock.cuda:
+            for device in range(torch.cuda.device_count()):
+                torch.cuda.synchronize(device)
 
     def _warn_once(self, message: str) -> None:
         if not self._warned:

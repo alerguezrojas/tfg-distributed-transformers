@@ -183,6 +183,18 @@ class TrainingSessionBuilder:
         self._output_mode = mode
         return self
 
+    def _with_xray_implying_monitor(self, cfg: dict) -> dict:
+        """The effective config when the x-ray is on (``--xray`` or ``monitor.xray.enabled``): it
+        implies the monitor, so ``monitor.enabled`` is true for everything that reads it (the
+        alerts' per-batch checks, the run's recorded config)."""
+        mon = monitor_config(cfg)
+        if not (mon["xray"]["enabled"] or self._xray):
+            return cfg
+        section = cfg.get("monitor") or {}
+        section = {**section, "enabled": True, "xray": {**(section.get("xray") or {}),
+                                                          "enabled": True}}
+        return {**cfg, "monitor": section}
+
     # ── Build ────────────────────────────────────────────────────────────────
 
     def build(self) -> BaseTrainer:
@@ -190,7 +202,7 @@ class TrainingSessionBuilder:
         from src.training.config_validator import validate_config
         validate_config(self._cfg, model_parallel=self._model_parallel is not None)
 
-        cfg = self._cfg
+        cfg = self._cfg = self._with_xray_implying_monitor(self._cfg)
 
         # ── Dataset & task ───────────────────────────────────────────────────
         # The dataset spec fixes the classes, input channels and problem type;
@@ -525,9 +537,7 @@ class TrainingSessionBuilder:
             # batch's loss is known when its `layers` event is evaluated.
             self._attach_alerts(trainer, base, sink, cfg)
             self._attach_monitors(trainer, base, sink, cfg, spec, task, log_dir)
-        elif self._trace == "off" and (self._monitor or self._xray
-                                       or monitor_config(cfg)["enabled"]
-                                       or monitor_config(cfg)["xray"]["enabled"]):
+        elif self._trace == "off" and (self._monitor or monitor_config(cfg)["enabled"]):
             warnings.warn("the prediction monitor writes to the event stream, which "
                           "--trace off disables: the monitor is not active",
                           RuntimeWarning, stacklevel=2)
@@ -539,11 +549,8 @@ class TrainingSessionBuilder:
     def _attach_monitors(self, trainer, base, sink, cfg, spec, task, log_dir) -> None:
         """Prediction and layer monitors (``monitor.enabled`` or ``--monitor``)."""
         mon = monitor_config(cfg)
-        xray_on = bool(mon["xray"]["enabled"] or self._xray)
-        if not (mon["enabled"] or self._monitor or xray_on):
+        if not (mon["enabled"] or self._monitor):
             return
-        if self._xray:                       # --xray: the same as monitor.xray.enabled
-            mon["xray"]["enabled"] = True
         # Note: with layer statistics the Trainer has a batch hook, so it computes the
         # per-batch metrics dict every batch (small CPU work; no number changes).
         data_cfg = cfg["data"]
@@ -552,10 +559,15 @@ class TrainingSessionBuilder:
             self._timestamp, mon, batch_size=cfg["training"]["batch_size"],
             num_workers=min(int(data_cfg.get("num_workers", 0)), 4))
         trainer.add_listener(predictions)
-        if xray_on and mon["xray"]["step"]:
+        if mon["xray"]["enabled"] and mon["xray"]["step"]:
             # One training step per inspected epoch, module by module; the prediction monitor
             # announces its file in the epoch's `xray` event.
-            step = StepXRay(base, predictions.dir, mon["xray"], every=mon["every"])
+            # It avoids the batches the architecture monitor captures (its SVDs would inflate
+            # the times), so it needs that monitor's cadence.
+            arch_every = (self._batch_log_every or cfg["training"].get("log_batch_every", 50)
+                          if mon["architecture"] else None)
+            step = StepXRay(base, predictions.dir, mon["xray"], every=mon["every"],
+                            avoid_every=arch_every)
             trainer.add_listener(step)
             base.register_batch_hook(step.on_batch)
             predictions.xray_step = step
