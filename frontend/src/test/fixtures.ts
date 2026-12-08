@@ -109,6 +109,7 @@ export function runDetail(): RunDetail {
       { key: "val_acc", label: "Accuracy", higher_is_better: true, values: [0.55, 0.7, 0.8] },
     ],
     devices: [],
+    gpus_used: null,
     has_layers: true,
   };
 }

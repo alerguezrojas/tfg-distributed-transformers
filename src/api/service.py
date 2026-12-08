@@ -31,6 +31,7 @@ from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
 from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
 from src.web.run_registry import RunInfo, discover_runs
+from src.web.run_select import gpu_count
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import get_lang, tr
 
@@ -399,6 +400,7 @@ class RunStore:
                 for e in snap.epochs],
             val_metrics=self._val_metrics(run, [e.epoch for e in snap.epochs], state),
             devices=_devices(run, state.run_start if state else None),
+            gpus_used=gpu_count(run),
             has_layers=bool(state and (state.layers or state.activations)),
             live=live_progress(state, s.state == "running"))
 
