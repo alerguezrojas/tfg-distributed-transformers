@@ -1,0 +1,330 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Pause, Play } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useT } from "../../i18n";
+import { api, type XrayIndex, type XraySample } from "../../lib/api";
+import { fmtValue } from "../../lib/charts";
+import { cn } from "../../lib/utils";
+import {
+  cellAt, cellBox, cellOf, clampInt, fmtShare, isNotComparable, layerMax, layersAvailable, maxOf, nearestQuery, nextBlock, peakOf, pickEpoch,
+  type Grid, type XrayLayer,
+} from "../../lib/xray";
+import { Notice, queryStatus } from "./common";
+import { Segmented, Select } from "../ui/primitives";
+import { SLAB_HEX } from "./InsideTour";
+import { HeatCanvas, ScaleLegend } from "./XrayParts";
+
+/** Milliseconds between two blocks while playing. */
+const PLAY_MS = 800;
+
+export interface XrayState {
+  epoch: number | null;
+  sample: number;
+  /** Block and head as the page counts them: from one. */
+  block: number;
+  head: number;
+  layer: XrayLayer;
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && !!window.matchMedia("(prefers-reduced-motion: reduce)")?.matches;
+}
+
+/** The picture the monitor follows with a map on top and the depth to move through, the heads of
+ * the block as small maps, and where one patch looks. Everything of the map comes from one request
+ * per (epoch, image); only the patch's attention rows are asked for when a patch is clicked. */
+export function XraySamplePanel({
+  runId, index, bestEpoch, state, set,
+}: { runId: string; index: XrayIndex; bestEpoch: number | null; state: XrayState; set: (u: Partial<Record<keyof XrayState, string | number | null>>) => void }) {
+  const t = useT();
+  const epochs = index.sample_epochs;
+  const epoch = pickEpoch(epochs, state.epoch, bestEpoch);
+  const nBlocks = index.blocks.length;
+  const nSamples = index.samples.length;
+  const sample = clampInt(state.sample, 0, Math.max(0, nSamples - 1), 0);
+  const [query, setQuery] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const reduced = prefersReducedMotion();
+
+  const data = useQuery({
+    queryKey: ["xray-sample", runId, epoch, sample],
+    queryFn: () => api.xraySample(runId, epoch ?? 0, sample),
+    enabled: epoch != null && nSamples > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const hasAttention = !!data.data?.attn_cls;
+  const layers = layersAvailable(hasAttention);
+  const layer = layers.includes(state.layer) ? state.layer : "token_norm";
+  const block = clampInt(state.block, 1, Math.max(1, nBlocks), nBlocks);
+  const head = clampInt(state.head, 1, Math.max(1, index.heads ?? 1), 1);
+  const canQuery = hasAttention && sample < index.attention_rows && index.query_index.length > 0;
+  const activeQuery = canQuery ? query : null;
+
+  const att = useQuery({
+    queryKey: ["xray-attention", runId, epoch, sample, block - 1, head - 1],
+    queryFn: () => api.xrayAttention(runId, epoch ?? 0, sample, block - 1, head - 1),
+    enabled: activeQuery != null && epoch != null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+  // Play moves one block at a time, only after pressing the button, and stops at the last one.
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setTimeout(() => {
+      const n = nextBlock(block - 1, nBlocks);
+      if (n == null) setPlaying(false);
+      else set({ block: n + 1 });
+    }, PLAY_MS);
+    return () => clearTimeout(timer);
+  }, [playing, block, nBlocks, set]);
+
+  const maxima = useMemo(() => {
+    const d = data.data;
+    return d
+      ? { token_norm: layerMax(d.token_norm), token_change: layerMax(d.token_change), attn: layerMax(d.attn_cls), rollout: maxOf(d.rollout) }
+      : { token_norm: 0, token_change: 0, attn: 0, rollout: 0 };
+  }, [data.data]);
+
+  if (!nSamples || epoch == null) return <Notice>{t("xray.sample.none")}</Notice>;
+  const status = queryStatus(data.data ? { isPending: false, error: null } : data, t("xray.what"));
+  if (status) return status;
+  const d = data.data!;
+  const info = index.samples[sample];
+  const [gh, gw] = [index.grid[0] ?? 0, index.grid[1] ?? 0];
+
+  // What is drawn: the stored query's attention if one is chosen, else the chosen layer.
+  const attMap = activeQuery != null && att.data && att.data.block === block - 1 && att.data.head === head - 1 ? (att.data.maps[activeQuery] as Grid | undefined) : undefined;
+  const shown = attMap
+    ? { map: attMap, max: maxOf(attMap), layer: "query" as const, fixed: false }
+    : layerMap(d, layer, block - 1, head - 1, maxima);
+  const layerName = t(`xray.layer.${shown.layer}`);
+  const peak = peakOf(shown.map);
+  const alt = peak
+    ? t("xray.mapAlt", { layer: layerName, block, row: peak.row + 1, col: peak.col + 1, value: fmtValue(peak.value) })
+    : layerName;
+  const queryText = t(d.attn_query === "mean" ? "xray.query.mean" : "xray.query.cls");
+  const qCell = activeQuery != null ? cellOf(index.query_index[activeQuery] ?? 0, gw) : null;
+  const how =
+    shown.layer === "query" && qCell
+      ? t("xray.how.query", { row: qCell.row + 1, col: qCell.col + 1, head, block })
+      : t(`xray.how.${shown.layer}`, { block, head, query: queryText });
+
+  const labelOf = (cs: number[]) => (cs.length ? cs.map((c) => d.classes[c] ?? String(c)).join(", ") : "-");
+  const pred = d.pred[0];
+  const header =
+    pred != null && d.probs.length
+      ? t("xray.header.pred", { label: labelOf(d.label), pred: labelOf(d.pred), prob: fmtShare(d.probs[pred]) })
+      : t("xray.header.noPred", { label: labelOf(d.label) });
+
+  const onPick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canQuery) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const c = cellAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, gh, gw);
+    setQuery(nearestQuery(index.query_index, gw, c.row, c.col));
+  };
+  const choose = (l: XrayLayer) => {
+    setQuery(null);
+    set({ layer: l });
+  };
+  const pickHead = (h: number) => {
+    set({ head: h + 1, layer: "attn" });
+    if (layer !== "attn") setQuery(null);
+  };
+
+  return (
+    <section aria-labelledby="xray-sample" className="flex flex-col gap-5">
+      <div className="max-w-2xl">
+        <h2 id="xray-sample" className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("xray.sample.title")}</h2>
+        <p className="m-0 mt-2 text-base text-ink-2">{t("xray.sample.lead")}</p>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
+        <label className="flex flex-col gap-1 text-ui text-ink-2">
+          {t("xray.epochSample")}
+          <Select value={epoch} onChange={(e) => { setQuery(null); set({ epoch: Number(e.target.value) }); }}>
+            {epochs.map((e) => <option key={e} value={e}>{e}</option>)}
+          </Select>
+        </label>
+        <div role="group" aria-label={t("xray.images")} className="flex flex-wrap gap-2">
+          {index.samples.map((s) => (
+            <button
+              key={s.index}
+              type="button"
+              aria-label={t("xray.imageN", { n: s.index + 1 })}
+              aria-pressed={s.index === sample}
+              onClick={() => { setQuery(null); set({ sample: s.index }); }}
+              className={cn(
+                "size-12 cursor-pointer overflow-hidden rounded-lg border-2 bg-surface-2 p-0",
+                s.index === sample ? "border-accent" : "border-transparent opacity-70 hover:opacity-100",
+              )}
+            >
+              {s.thumbnail ? <img src={s.thumbnail} alt="" className="block size-full object-cover [image-rendering:pixelated]" /> : <span className="text-xs">{s.index + 1}</span>}
+            </button>
+          ))}
+        </div>
+        <Segmented
+          label={t("xray.layer")}
+          options={layers.map((l) => ({ value: l, label: t(`xray.layer.${l}`) }))}
+          value={layer}
+          onChange={choose}
+        />
+      </div>
+
+      <div className="rounded-slab bg-slab p-5 text-slab-ink sm:p-6">
+        <p className="m-0 mb-4 text-ui text-slab-ink">{t("xray.imageN", { n: sample + 1 })}. {header}</p>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-10">
+          <div className="flex flex-col gap-4">
+            <div
+              onClick={onPick}
+              className={cn("relative aspect-square w-full max-w-[26rem] overflow-hidden rounded-image bg-white/[0.06]", canQuery && "cursor-crosshair")}
+            >
+              {info?.thumbnail && (
+                <img src={info.thumbnail} alt={t("xray.thumbAlt", { n: sample + 1 })} className="absolute inset-0 size-full object-cover [image-rendering:pixelated]" />
+              )}
+              <HeatCanvas map={shown.map} max={shown.max} stops={SLAB_HEX} label={alt} className="absolute inset-0 size-full" />
+              {qCell && (
+                <span
+                  aria-hidden
+                  className="absolute rounded-sm border-2 border-white shadow-[0_0_0_1.5px_#17151f]"
+                  style={boxStyle(cellBox(qCell.row, qCell.col, gh, gw))}
+                />
+              )}
+            </div>
+            {shown.layer === "token_change" && isNotComparable(shown.map) && (
+              <p className="m-0 text-xs text-slab-ink-2">{t("xray.notComparable")}</p>
+            )}
+            <ScaleLegend
+              stops={SLAB_HEX}
+              max={shown.max}
+              text={(lo, hi) => t(shown.fixed ? "xray.legend.fixed" : "xray.legend.own", { min: lo, max: hi })}
+            />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  disabled={reduced || layer === "rollout"}
+                  onClick={() => {
+                    if (playing) setPlaying(false);
+                    else {
+                      if (block >= nBlocks) set({ block: 1 });
+                      setPlaying(true);
+                    }
+                  }}
+                  aria-label={t(playing ? "xray.pause" : "xray.play")}
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-transparent text-slab-ink hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+                </button>
+                <label className="flex min-w-0 flex-1 flex-col gap-1 text-ui text-slab-ink-2">
+                  <span>{t("xray.depth")}: <span className="text-slab-ink">{t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}</span></span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={nBlocks}
+                    step={1}
+                    value={block}
+                    disabled={layer === "rollout" && activeQuery == null}
+                    aria-label={t("xray.depth")}
+                    aria-valuetext={t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}
+                    onChange={(e) => { setPlaying(false); set({ block: Number(e.target.value) }); }}
+                    className="accent-[#b9b0f2]"
+                  />
+                </label>
+              </div>
+              {reduced && <p className="m-0 text-xs text-slab-ink-2">{t("xray.playOff")}</p>}
+              {layer === "rollout" && activeQuery == null && <p className="m-0 text-xs text-slab-ink-2">{t("xray.rolloutDepth")}</p>}
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <p className="m-0 max-w-prose text-ui text-slab-ink">{how}</p>
+            {hasAttention && d.attn_cls ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="m-0 text-ui font-medium text-slab-ink">{t("xray.heads", { n: block })}</h3>
+                <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2 p-0">
+                  {(d.attn_cls[block - 1] ?? []).map((m, h) => (
+                    <li key={h}>
+                      <button
+                        type="button"
+                        aria-label={t("xray.headAria", { head: h + 1, block })}
+                        aria-pressed={h + 1 === head}
+                        onClick={() => pickHead(h)}
+                        className={cn(
+                          "block w-full cursor-pointer overflow-hidden rounded-lg border-2 bg-transparent p-0",
+                          h + 1 === head ? "border-[#b9b0f2]" : "border-transparent hover:border-white/30",
+                        )}
+                      >
+                        <HeatCanvas map={m} max={maxima.attn} stops={SLAB_HEX} label="" alpha={1} floor={1} className="aspect-square w-full" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="m-0 text-xs text-slab-ink-2">{t("xray.headsNote")}</p>
+              </div>
+            ) : (
+              <p className="m-0 text-ui text-slab-ink-2">{t("xray.noAttention")}</p>
+            )}
+
+            {hasAttention && (
+              <div className="flex flex-col gap-2">
+                {canQuery ? (
+                  <>
+                    <label className="flex flex-col gap-1 text-ui text-slab-ink-2">
+                      {t("xray.query")}
+                      <select
+                        value={activeQuery ?? ""}
+                        onChange={(e) => setQuery(e.target.value === "" ? null : Number(e.target.value))}
+                        className="h-9 w-full max-w-64 rounded-control border border-white/25 bg-slab px-3 text-ui text-slab-ink"
+                      >
+                        <option value="">{t("xray.query.none")}</option>
+                        {index.query_index.map((idx, q) => {
+                          const c = cellOf(idx, gw);
+                          return <option key={idx} value={q}>{t("xray.query.option", { row: c.row + 1, col: c.col + 1 })}</option>;
+                        })}
+                      </select>
+                    </label>
+                    <p className="m-0 text-xs text-slab-ink-2">
+                      {qCell ? t("xray.query.nearest", { row: qCell.row + 1, col: qCell.col + 1 }) : t("xray.query.hint")}
+                    </p>
+                    {activeQuery != null && (
+                      <button
+                        type="button"
+                        onClick={() => setQuery(null)}
+                        className="h-9 w-fit cursor-pointer rounded-control border border-white/25 bg-transparent px-3.5 text-ui text-slab-ink hover:bg-white/10"
+                      >
+                        {t("xray.query.clear")}
+                      </button>
+                    )}
+                    {activeQuery != null && att.error && <p className="m-0 text-xs text-slab-ink-2">{att.error.message}</p>}
+                  </>
+                ) : (
+                  <p className="m-0 text-xs text-slab-ink-2">{t("xray.query.few", { n: index.attention_rows })}</p>
+                )}
+              </div>
+            )}
+            <p className="m-0 text-xs text-slab-ink-2">{t("xray.gridNote", { h: gh, w: gw })}</p>
+            {!info?.thumbnail && <p className="m-0 text-xs text-slab-ink-2">{t("xray.noThumb")}</p>}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function boxStyle(b: ReturnType<typeof cellBox>) {
+  return { left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` };
+}
+
+/** The map of ``layer`` at a block and head, with its scale (the maximum over every block). */
+function layerMap(
+  d: XraySample, layer: XrayLayer, block: number, head: number,
+  max: { token_norm: number; token_change: number; attn: number; rollout: number },
+): { map: Grid; max: number; layer: XrayLayer; fixed: boolean } {
+  if (layer === "attn" && d.attn_cls) return { map: d.attn_cls[block]?.[head] ?? [], max: max.attn, layer, fixed: true };
+  if (layer === "rollout" && d.rollout) return { map: d.rollout, max: max.rollout, layer, fixed: true };
+  const grids = layer === "token_change" ? d.token_change : d.token_norm;
+  return { map: grids[block] ?? [], max: layer === "token_change" ? max.token_change : max.token_norm, layer: layer === "token_change" ? layer : "token_norm", fixed: true };
+}

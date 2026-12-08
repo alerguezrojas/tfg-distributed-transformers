@@ -5198,8 +5198,11 @@ export interface components {
             rollout?: number[][] | null;
             /** Sample */
             sample: number;
-            /** Token Change */
-            token_change: number[][][];
+            /**
+             * Token Change
+             * @description null where the block changes the shape of its input (not comparable).
+             */
+            token_change: (number | null)[][][];
             /** Token Norm */
             token_norm: number[][][];
         };

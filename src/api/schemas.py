@@ -1040,7 +1040,7 @@ class XraySample(BaseModel):
     blocks: list[str]
     grid: list[int]
     token_norm: list[list[list[float]]]
-    token_change: list[list[list[float]]]
+    token_change: list[list[list[float | None]]] = Field(description="null where the block changes the shape of its input (not comparable).")
     attn_cls: list[list[list[list[float]]]] | None = None
     attn_prefix: list[list[float]] | None = None
     rollout: list[list[float]] | None = None

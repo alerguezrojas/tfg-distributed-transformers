@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import { AppRoutes, Providers, createQueryClient } from "../App";
 import type { ArchitectureView, EpochMap, LayerStudy, RunAlerts } from "../lib/api";
 import { ThemeProvider } from "../lib/theme";
 import { EPOCH_MAP, layerStudy, runAlerts, runDetail } from "../test/fixtures";
+import { xrayAttention, xrayIndex, xraySample, xrayStep } from "../test/xrayFixtures";
 
 vi.mock("../components/EChart", () => ({
   EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
@@ -164,5 +165,214 @@ describe("Inside the model without the monitor", () => {
     renderAt(`/runs/${ID}/inside`);
     expect(await screen.findByRole("heading", { name: "Inside the model" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tour" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Inside the model: X-ray", () => {
+  const XRAY = {
+    ...ROUTES,
+    [RUN]: { ...runDetail(), has_xray: true },
+    [`${RUN}/xray`]: xrayIndex(),
+    [`${RUN}/xray/sample`]: xraySample(),
+    [`${RUN}/xray/attention`]: xrayAttention(),
+    [`${RUN}/xray/step`]: xrayStep(),
+  };
+  const urls = (f: ReturnType<typeof mockApi>) => f.mock.calls.map((c) => String(c[0]));
+
+  beforeEach(() => {
+    // jsdom has no canvas: the maps are drawn on it, so there is nothing to check there.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("offers the mode only when the run has a radiograph", async () => {
+    mockApi(ROUTES);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByRole("heading", { name: "Inside the model, step by step" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "X-ray" })).not.toBeInTheDocument();
+  });
+
+  it("opens from the segmented control and keeps the mode in the URL", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside`);
+    await userEvent.click(await screen.findByRole("button", { name: "X-ray" }));
+    expect(await screen.findByRole("heading", { name: "One image, block by block" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "One training step, module by module" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "X-ray" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows the true and predicted class, the map in words and a scale that does not move with the depth", async () => {
+    const f = mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/True class: benign\. Predicted: high \(70%\)\./)).toBeInTheDocument();
+    expect(urls(f)).toContain(`${RUN}/xray/sample?epoch=3&sample=0`);
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "Block 3 of 3 (backbone.blocks.2)");
+    expect(screen.getByRole("img", { name: "Token energy at block 3: strongest at row 3, column 3 (4)." })).toBeInTheDocument();
+    expect(screen.getByText("Colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "1" } });
+    expect(await screen.findByRole("img", { name: "Token energy at block 1: strongest at row 1, column 1 (1)." })).toBeInTheDocument();
+    expect(screen.getByText("Colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
+  });
+
+  it("changes the map layer and says what it shows", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2`);
+    await screen.findByText(/Length \(L2 norm\) of each patch token at the output of block 2/);
+    await userEvent.click(screen.getByRole("button", { name: "How much the block rewrites" }));
+    expect(await screen.findByText(/Size of what block 2 adds to each token/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rollout" }));
+    expect(await screen.findByText(/Attention rollout \(Abnar and Zuidema, 2020\)/)).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Depth" })).toBeDisabled();
+  });
+
+  it("says a block that changes the shape of its input is not comparable, not zero", async () => {
+    const nan = xraySample().token_change.map((m, b) => (b === 1 ? m.map((r) => r.map((): number | null => null)) : m));
+    mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ token_change: nan }) });
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&layer=token_change`);
+    expect(await screen.findByText(/changes the shape of its input .* not comparable/)).toBeInTheDocument();
+  });
+
+  it("lays out the heads of the block and chooses one with a click", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2`);
+    expect(await screen.findByRole("heading", { name: "Heads of block 2" })).toBeInTheDocument();
+    const h2 = screen.getByRole("button", { name: "Head 2 of block 2" });
+    expect(screen.getByRole("button", { name: "Head 1 of block 2" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(h2);
+    expect(h2).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Attention of one head" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText(/How much attention the class token pays to each patch in head 2 of block 2/)).toBeInTheDocument();
+  });
+
+  it("asks where a patch looks when it is clicked and marks the nearest stored query", async () => {
+    const f = mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=3&head=1`);
+    const img = await screen.findByRole("img", { name: /^Token energy at block 3/ });
+    const box = img.parentElement!;
+    box.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(box, { clientX: 210, clientY: 250 });
+    expect(await screen.findByText("Nearest stored query: row 3, column 3.")).toBeInTheDocument();
+    expect(urls(f)).toContain(`${RUN}/xray/attention?epoch=3&sample=0&block=2&head=0`);
+    expect(await screen.findByText("Colour scale of this map only: 0 to 0.7")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the map" }));
+    expect(screen.queryByText("Nearest stored query: row 3, column 3.")).not.toBeInTheDocument();
+  });
+
+  it("can choose the query patch without the mouse", async () => {
+    const f = mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=1`);
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Query patch" }), "0");
+    expect(await screen.findByText("Nearest stored query: row 2, column 2.")).toBeInTheDocument();
+    expect(urls(f)).toContain(`${RUN}/xray/attention?epoch=3&sample=0&block=0&head=0`);
+  });
+
+  it("says that only the first images store where each patch looks", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&sample=1`);
+    expect(await screen.findByText("Where each patch looks is stored only for images up to number 1.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Query patch" })).not.toBeInTheDocument();
+  });
+
+  it("shows only the token maps for a network without attention", async () => {
+    mockApi({
+      ...XRAY,
+      [`${RUN}/xray`]: xrayIndex({ has_attention: false, heads: null, attention_rows: 0, query_index: [], attn_query: null }),
+      [`${RUN}/xray/sample`]: xraySample({ attn_cls: null, attn_prefix: null, rollout: null, attn_query: null }),
+    });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/no standard attention/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Head 1/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rollout" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Token energy" })).toBeInTheDocument();
+  });
+
+  it("plays block by block only after pressing play, and stops at the last block", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=1`);
+    const slider = await screen.findByRole("slider", { name: "Depth" });
+    vi.useFakeTimers();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(slider).toHaveAttribute("aria-valuetext", "Block 1 of 3 (backbone.blocks.0)");
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    act(() => vi.advanceTimersByTime(800));
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "Block 2 of 3 (backbone.blocks.1)");
+    act(() => vi.advanceTimersByTime(800));
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "Block 3 of 3 (backbone.blocks.2)");
+    act(() => vi.advanceTimersByTime(800));
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
+
+  it("does not play when the system asks for less motion", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByRole("button", { name: "Play" })).toBeDisabled();
+    expect(screen.getByText(/Playback is off because the system asks for less motion/)).toBeInTheDocument();
+  });
+
+  it("tells the clock, the time per block and the time outside the modules", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("Clock: GPU time, measured with CUDA events.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Block 2: forward 3 ms, backward 6 ms")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Time outside the modules" })).toBeInTheDocument();
+    expect(screen.getByText(/The step took 30 ms\. The modules account for 24 ms .* The other 6 ms \(20%\) is time outside the modules/)).toBeInTheDocument();
+  });
+
+  it("says when the times are CPU wall time", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray/step`]: xrayStep({ timer: "cpu_wall" }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("Clock: CPU wall time (perf_counter), not GPU time.")).toBeInTheDocument();
+  });
+
+  it("folds the modules by block, opens a block and the card of a module", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    const group = (await screen.findAllByRole("button", { expanded: false })).find((b) => b.textContent?.startsWith("Block 1"))!;
+    expect(screen.queryByText(/attn\.qkv/)).not.toBeInTheDocument();
+    await userEvent.click(group);
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { name: /attn\.qkv Linear/ }));
+    expect(screen.getByRole("heading", { name: "Module backbone.blocks.0.attn.qkv" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Histogram of the output of backbone\.blocks\.0\.attn\.qkv, from -2 to 3/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close the module card" }));
+    expect(screen.queryByRole("heading", { name: "Module backbone.blocks.0.attn.qkv" })).not.toBeInTheDocument();
+  });
+
+  it("shows the units off of an activation module and orders by time", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    await userEvent.click(await screen.findByRole("button", { name: "By time" }));
+    const rows = screen.getAllByRole("button", { pressed: false }).filter((b) => /Linear|GELU|Conv2d/.test(b.textContent ?? ""));
+    expect(rows[0]?.textContent).toMatch(/^Block 2: attn\.qkv Linear/);
+    await userEvent.click(rows.find((b) => /GELU/.test(b.textContent ?? ""))!);
+    expect(screen.getByText("Units off: the share of channels that never fire on these images.")).toBeInTheDocument();
+  });
+
+  it("puts the epoch of the step in the URL and asks for it", async () => {
+    const f = mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&stepEpoch=2`);
+    await screen.findByText("Clock: GPU time, measured with CUDA events.");
+    expect(urls(f)).toContain(`${RUN}/xray/step?epoch=2`);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Epoch of the step" }), "3");
+    await waitFor(() => expect(urls(f)).toContain(`${RUN}/xray/step?epoch=3`));
+  });
+
+  it("says why there is nothing when the server has no radiograph", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray`]: { ...xrayIndex(), available: false, reason: "This run has no radiograph." } });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("This run has no radiograph.")).toBeInTheDocument();
+  });
+
+  it("leaves the mode for the workbench", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&head=2&layer=attn`);
+    await screen.findByRole("heading", { name: "One image, block by block" });
+    await userEvent.click(screen.getByRole("button", { name: "Workbench" }));
+    expect(await screen.findByRole("heading", { name: "Every view of the study" })).toBeInTheDocument();
   });
 });

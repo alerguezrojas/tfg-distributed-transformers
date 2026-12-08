@@ -73,6 +73,13 @@ def _sig(values, digits: int) -> list:
     return np.array(flat, dtype=np.float64).reshape(a.shape).tolist()
 
 
+def _sig_null(values, digits: int) -> list:
+    """Like ``_sig`` but NaN stays ``None`` (JSON null): a map that is not comparable is not zero."""
+    a = np.asarray(values, dtype=np.float64)
+    flat = [None if not np.isfinite(v) else float(f"{v:.{digits - 1}e}") for v in a.ravel()]
+    return np.array(flat, dtype=object).reshape(a.shape).tolist()
+
+
 def _stat(v) -> float | None:
     x = _num(v)
     return None if x is None else float(f"{x:.{SIG_STATS - 1}e}")
@@ -219,7 +226,7 @@ def sample(run: RunInfo, epoch: int, s: int) -> schemas.XraySample:
 def _sample_body(z: dict[str, np.ndarray], s: int) -> dict:
     body = {"blocks": [str(b) for b in z["blocks"]], "grid": [int(v) for v in z["grid"]],
             "token_norm": _sig(z["token_norm"][s], SIG_MAPS),
-            "token_change": _sig(z["token_change"][s], SIG_MAPS)}
+            "token_change": _sig_null(z["token_change"][s], SIG_MAPS)}
     if "attn_cls" in z:
         body["attn_cls"] = _sig(z["attn_cls"][s], SIG_MAPS)
         body["attn_query"] = str(z["attn_query"]) if "attn_query" in z else None
@@ -265,8 +272,11 @@ def step(run: RunInfo, epoch: int) -> schemas.XrayStep:
         raise cases.NotFound(reason or "")
     path = _pick(ss, epoch, tr("step", "paso"))
     z = _load(path, _STEP_KEYS)
-    # The block names are the ones of the sample radiographs (the step file only has indices).
-    names = [str(b) for b in _load(xs[max(xs)], _SAMPLE_KEYS)["blocks"]] if xs else []
+    # The step file carries the block names (contract 4.2); older ones borrow them from the sample.
+    if "blocks" in z:
+        names = [str(b) for b in z["blocks"]]
+    else:
+        names = [str(b) for b in _load(xs[max(xs)], _SAMPLE_KEYS)["blocks"]] if xs else []
     key = ("step", str(path), tuple(names), _version(path))
     return _MEMO.get(key, lambda: _step_body(z, epoch, names))
 

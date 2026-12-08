@@ -111,6 +111,7 @@ export function runDetail(): RunDetail {
     devices: [],
     gpus_used: null,
     has_layers: true,
+    has_xray: false,
   };
 }
 

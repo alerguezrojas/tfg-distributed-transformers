@@ -59,19 +59,28 @@ def _blob(rng, k: int, strength: float) -> np.ndarray:
     return strength * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / 4.0) + 0.05 * rng.random((HW, HW))
 
 
+def block_names(kind: str) -> list[str]:
+    """Block names as the ``architecture`` event gives them, with the classifier's prefix."""
+    if kind == "cnn":
+        return ["backbone.layer1.0", "backbone.layer1.1", "backbone.layer2.0", "backbone.layer2.1"]
+    if kind == "swin":
+        return ["backbone.layers.0.blocks.0", "backbone.layers.0.blocks.1",
+                "backbone.layers.1.blocks.0", "backbone.layers.1.blocks.1"]
+    return [f"backbone.blocks.{i}" for i in range(B)]
+
+
 def make_xray_arrays(kind: str = "vit", epoch: int = 1, seed: int = 0) -> dict[str, np.ndarray]:
     """The contents of one ``xray_<EEE>.npz`` (section 4.1)."""
     rng = np.random.default_rng(seed + epoch)
-    names = [f"blocks.{i}" for i in range(B)] if kind != "cnn" else \
-        ["layer1.0", "layer1.1", "layer2.0", "layer2.1"]
-    if kind == "swin":
-        names = ["layers.0.blocks.0", "layers.0.blocks.1", "layers.1.blocks.0", "layers.1.blocks.1"]
+    names = block_names(kind)
     norm = np.zeros((S, B, HW, HW), np.float32)
     change = np.zeros((S, B, HW, HW), np.float32)
     for k in range(S):
         for b in range(B):
             norm[k, b] = _blob(rng, k, 1.0 + b)
             change[k, b] = _blob(rng, k, 0.3 + 0.1 * b)
+    if kind == "cnn":
+        change[:, 2] = np.nan            # the first block of a stage changes the shape of its input
     out: dict[str, np.ndarray] = {
         "positions": np.array(POSITIONS, np.int64), "blocks": np.array(names),
         "grid": np.array([HW, HW], np.int64),
@@ -129,8 +138,11 @@ def make_step_arrays(kind: str = "vit", epoch: int = 2, seed: int = 0) -> dict[s
     block = np.array([b for _, _, b in mods], np.int64)
     bfwd = np.array([fwd[block == b].sum() for b in range(B)], np.float32)
     bbwd = (bfwd * 2.1).astype(np.float32)
+    if kind == "cnn":
+        bbwd[0] = np.nan                 # the backward of the first block could not be measured
     return {
-        "modules": np.array([m for m, _, _ in mods]), "kinds": np.array(kinds), "block": block,
+        "modules": np.array([f"backbone.{m}" if m != "head" else m for m, _, _ in mods]),
+        "blocks": np.array(block_names(kind)), "kinds": np.array(kinds), "block": block,
         "act": act, "act_hist": hist,
         "units_off": np.array([0.15 if k in ("GELU", "ReLU") else np.nan for k in kinds], np.float32),
         "grad_rms": rng.uniform(1e-4, 1e-2, n).astype(np.float32),

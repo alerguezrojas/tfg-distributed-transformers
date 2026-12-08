@@ -33,7 +33,7 @@ def make_client(tmp_path):
 def test_index_describes_the_vit_radiograph(make_client):
     j = make_client().get(f"{URL}/xray").json()
     assert j["available"] and j["sample_epochs"] == [1, 3] and j["step_epochs"] == [2, 3]
-    assert j["blocks"] == [f"blocks.{i}" for i in range(fx.B)] and j["grid"] == [fx.HW, fx.HW]
+    assert j["blocks"] == fx.block_names("vit") and j["grid"] == [fx.HW, fx.HW]
     assert j["has_attention"] and j["heads"] == fx.H and j["attn_query"] == "cls"
     assert j["attention_rows"] == fx.R and len(j["query_index"]) == fx.G_SIDE ** 2
     assert j["timer"] == "cuda_event" and j["classes"] == fx.CLASSES
@@ -92,7 +92,7 @@ def test_sample_matches_the_arrays(make_client):
     assert np.array(j["attn_cls"]).shape == (fx.B, fx.H, fx.HW, fx.HW)
     assert np.allclose(j["attn_prefix"], 0.1, atol=1e-3) and np.array(j["rollout"]).sum() == pytest.approx(1, abs=2e-2)
     assert j["pos"] == fx.POSITIONS[1] and j["label"] == [fx.POSITIONS[1] % 3]
-    assert j["attn_query"] == "cls" and j["blocks"][0] == "blocks.0"
+    assert j["attn_query"] == "cls" and j["blocks"][0] == "backbone.blocks.0"
 
 
 def test_sample_prediction_comes_from_the_epoch_file(make_client):
@@ -173,7 +173,7 @@ def test_step_matches_the_arrays_and_computes_the_time_outside_the_modules(make_
     measured = float(z["fwd_ms"].sum() + z["block_bwd_ms"].sum())
     assert j["measured_ms"] == pytest.approx(measured, rel=1e-3)
     assert j["outside_ms"] == pytest.approx(7.5, rel=1e-2) and j["step_ms"] == pytest.approx(float(z["step_ms"]), rel=1e-3)
-    assert [b["name"] for b in j["blocks"]] == [f"blocks.{i}" for i in range(fx.B)]
+    assert [b["name"] for b in j["blocks"]] == fx.block_names("vit")
     assert j["blocks"][1]["bwd_ms"] == pytest.approx(float(z["block_bwd_ms"][1]), rel=1e-3)
     assert j["timer"] == "cuda_event" and j["batch"] == 10 and j["epoch"] == 2
 
@@ -209,3 +209,16 @@ def test_the_fixture_follows_the_contract():
     n = len(s["modules"])
     assert s["act"].shape == (n, 6) and s["act_hist"].dtype == np.int32 and s["act_hist"].shape == (n, fx.BINS)
     assert s["block_fwd_ms"].shape == (fx.B,) and s["step_ms"].shape == ()
+
+
+def test_token_change_not_comparable_is_null_not_zero(make_client):
+    j = make_client("cnn").get(f"{URL}/xray/sample?epoch=1&sample=0").json()
+    assert all(v is None for row in j["token_change"][2] for v in row)
+    assert all(v is not None for row in j["token_change"][1] for v in row)
+
+
+def test_step_blocks_come_from_the_step_file_and_a_missing_time_is_null(make_client):
+    j = make_client("cnn").get(f"{URL}/xray/step?epoch=2").json()
+    assert [b["name"] for b in j["blocks"]] == fx.block_names("cnn")
+    assert j["blocks"][0]["bwd_ms"] is None and j["blocks"][1]["bwd_ms"] is not None
+    assert j["measured_ms"] is not None and j["timer"] == "cpu_wall"

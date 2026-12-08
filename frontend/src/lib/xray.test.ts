@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { xrayStep } from "../test/xrayFixtures";
+import {
+  isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtStat, groupByBlock, heatPixels, histBars,
+  histPath, isLayer, layerMax, layersAvailable, maxBlockTime, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
+  pickEpoch, rampGradient, scaleEnds, shortName, unit,
+} from "./xray";
+
+const STOPS = ["#000000", "#ffffff"];
+
+describe("scales", () => {
+  it("finds the largest value in any nesting and ignores what is not finite", () => {
+    expect(maxOf([[[1, 5], [2]], [[3, Number.NaN, Infinity]]])).toBe(5);
+    expect(maxOf([])).toBe(0);
+    expect(layerMax([[[0.1, 0.4]], [[0.9, 0.2]]])).toBeCloseTo(0.9);
+  });
+
+  it("puts a value on 0..max and clips outside it", () => {
+    expect(unit(5, 10)).toBeCloseTo(0.5);
+    expect(unit(20, 10)).toBe(1);
+    expect(unit(-1, 10)).toBe(0);
+    expect(unit(3, 0)).toBe(0);
+  });
+
+  it("gives the same colour to the same value whatever the block, because the scale is fixed", () => {
+    const blocks = [[[0.2, 0.2]], [[0.2, 1.0]]];
+    const max = layerMax(blocks);
+    expect(Array.from(heatPixels(blocks[0]!, max, STOPS)).slice(0, 4)).toEqual(Array.from(heatPixels(blocks[1]!, max, STOPS)).slice(0, 4));
+  });
+
+  it("draws a map as RGBA with more opacity where the value is higher", () => {
+    const px = heatPixels([[0, 1]], 1, STOPS, 1, 0.2);
+    expect(px).toHaveLength(8);
+    expect(Array.from(px.slice(0, 3))).toEqual([0, 0, 0]);
+    expect(Array.from(px.slice(4, 7))).toEqual([255, 255, 255]);
+    expect(px[3]).toBeLessThan(px[7]!);
+    expect(px[7]).toBe(255);
+  });
+
+  it("leaves a not comparable cell transparent and out of the peak", () => {
+    const px = heatPixels([[null, 1]], 1, STOPS, 1, 1);
+    expect([px[3], px[7]]).toEqual([0, 255]);
+    expect(peakOf([[null, 2], [null, null]])).toEqual({ row: 0, col: 1, value: 2 });
+    expect(peakOf([[null]])).toBeNull();
+    expect(isNotComparable([[null, null]])).toBe(true);
+    expect(isNotComparable([[null, 0]])).toBe(false);
+    expect(isNotComparable([])).toBe(false);
+  });
+
+  it("makes an opaque map when floor is 1", () => {
+    const px = heatPixels([[0, 0.5]], 1, STOPS, 1, 1);
+    expect([px[3], px[7]]).toEqual([255, 255]);
+  });
+
+  it("names the ends of the legend and the ramp as a gradient", () => {
+    expect(scaleEnds(0.45)).toEqual(["0", "0.45"]);
+    expect(rampGradient(STOPS)).toBe("linear-gradient(to right, #000000, #ffffff)");
+  });
+});
+
+describe("the grid", () => {
+  it("finds the peak cell", () => {
+    expect(peakOf([[1, 2], [9, 3]])).toEqual({ row: 1, col: 0, value: 9 });
+    expect(peakOf([])).toBeNull();
+  });
+
+  it("turns a click into a cell, inside the grid even at the edge", () => {
+    expect(cellAt(0.5, 0.26, 4, 4)).toEqual({ row: 1, col: 2 });
+    expect(cellAt(1, 1, 4, 4)).toEqual({ row: 3, col: 3 });
+    expect(cellAt(0, 0, 4, 4)).toEqual({ row: 0, col: 0 });
+  });
+
+  it("converts a flat index to row and column and a cell to a box in percent", () => {
+    expect(cellOf(10, 4)).toEqual({ row: 2, col: 2 });
+    expect(cellBox(1, 3, 4, 4)).toEqual({ left: 75, top: 25, width: 25, height: 25 });
+  });
+
+  it("picks the stored query nearest to a click", () => {
+    const queries = [5, 10, 15];       // (1,1), (2,2), (3,3) on a 4 x 4 grid
+    expect(nearestQuery(queries, 4, 0, 0)).toBe(0);
+    expect(nearestQuery(queries, 4, 2, 3)).toBe(1);
+    expect(nearestQuery(queries, 4, 3, 3)).toBe(2);
+    expect(nearestQuery(queries, 4, 1, 2)).toBe(0);       // tie between 5 and 10: the first
+    expect(nearestQuery([], 4, 1, 1)).toBeNull();
+  });
+});
+
+describe("parameters", () => {
+  it("clamps integers and falls back when it is not a number", () => {
+    expect(clampInt("5", 1, 3, 2)).toBe(3);
+    expect(clampInt("0", 1, 3, 2)).toBe(1);
+    expect(clampInt("2.9", 1, 3, 1)).toBe(2);
+    expect(clampInt("x", 1, 3, 2)).toBe(2);
+    expect(clampInt(null, 1, 3, 2)).toBe(2);
+    expect(clampInt("", 1, 3, 2)).toBe(2);
+  });
+
+  it("validates the layer and offers attention only when there is some", () => {
+    expect(isLayer("rollout")).toBe(true);
+    expect(isLayer("other")).toBe(false);
+    expect(isLayer(null)).toBe(false);
+    expect(layersAvailable(false)).toEqual(["token_norm", "token_change"]);
+    expect(layersAvailable(true)).toEqual(["token_norm", "token_change", "attn", "rollout"]);
+  });
+
+  it("picks the epoch asked, else the best, else the last", () => {
+    expect(pickEpoch([1, 3], 3, 1)).toBe(3);
+    expect(pickEpoch([1, 3], 2, 1)).toBe(1);
+    expect(pickEpoch([2, 4], 3, 1)).toBe(4);
+    expect(pickEpoch([], 1, 1)).toBeNull();
+  });
+
+  it("plays block by block and stops at the last one", () => {
+    expect(nextBlock(0, 3)).toBe(1);
+    expect(nextBlock(2, 3)).toBeNull();
+  });
+});
+
+describe("modules", () => {
+  const step = xrayStep();
+
+  it("groups by block in order of execution, the stem first and the head last", () => {
+    const groups = groupByBlock(step.modules);
+    expect(groups.map((g) => g.block)).toEqual([-1, 0, 1, 2]);
+    expect(groups[1]!.modules.map((m) => m.index)).toEqual([1, 2]);
+    expect(groups[1]!.fwdMs).toBeCloseTo(1.75);
+    expect(groups[0]!.modules.map((m) => m.module.name)).toEqual(["backbone.patch_embed.proj", "head"]);
+  });
+
+  it("orders by time, slowest first, keeping depth order on ties and putting missing times last", () => {
+    expect(byTime(step.modules)).toEqual([3, 1, 4, 0, 2, 5]);
+    const flat = [{ ...step.modules[0]!, fwd_ms: 1 }, { ...step.modules[1]!, fwd_ms: null }, { ...step.modules[2]!, fwd_ms: 1 }];
+    expect(byTime(flat)).toEqual([0, 2, 1]);
+  });
+
+  it("finds the longest times and sizes the bars", () => {
+    expect(maxForward(step.modules)).toBe(3);
+    expect(maxBlockTime(step)).toBe(6);
+    expect(barWidth(3, 6)).toBe(50);
+    expect(barWidth(0.001, 6)).toBe(2);
+    expect(barWidth(null, 6)).toBe(0);
+    expect(barWidth(7, 6)).toBe(100);
+  });
+
+  it("gives the share of the step that no module explains", () => {
+    expect(outsideShare(step)).toBeCloseTo(20);
+    expect(outsideShare({ step_ms: null, outside_ms: 1 })).toBeNull();
+  });
+
+  it("shortens the name inside a block only", () => {
+    expect(shortName("blocks.3.attn.qkv", 3)).toBe("attn.qkv");
+    expect(shortName("layers.1.blocks.0.mlp.fc1", 2)).toBe("mlp.fc1");
+    expect(shortName("layer2.1.conv1", 3)).toBe("conv1");
+    expect(shortName("head", -1)).toBe("head");
+  });
+});
+
+describe("histograms", () => {
+  it("scales the bars to the tallest bin", () => {
+    expect(histBars([1, 4, 2])).toEqual([0.25, 1, 0.5]);
+    expect(histBars([0, 0])).toEqual([0, 0]);
+  });
+
+  it("draws a closed path with one step per bin", () => {
+    const d = histPath([1, 2], 10, 20);
+    expect(d.startsWith("M0 20 L")).toBe(true);
+    expect(d.endsWith("L10 20 Z")).toBe(true);
+    expect(d).toContain("5 0");
+    expect(histPath([], 10, 20)).toBe("");
+  });
+
+  it("gives the bin edges between the minimum and the maximum", () => {
+    expect(binEdges(-1, 1, 4)).toEqual([-1, -0.5, 0, 0.5, 1]);
+  });
+});
+
+describe("text", () => {
+  it("writes times with three significant digits", () => {
+    expect(fmtMs(0.12345)).toBe("0.123 ms");
+    expect(fmtMs(12.34)).toBe("12.3 ms");
+    expect(fmtMs(250.4)).toBe("250 ms");
+    expect(fmtMs(null)).toBe("-");
+  });
+
+  it("writes statistics and shares", () => {
+    expect(fmtStat(0.001234)).toBe("1.23e-3");
+    expect(fmtStat(null)).toBe("-");
+    expect(fmtShare(0.154)).toBe("15%");
+    expect(fmtShare(undefined)).toBe("-");
+  });
+});

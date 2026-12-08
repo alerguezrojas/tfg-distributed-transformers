@@ -2,32 +2,38 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
 import { InsideBench } from "../components/inside/InsideBench";
 import { InsideTour } from "../components/inside/InsideTour";
+import { XRAY_PARAMS, XrayView } from "../components/inside/XrayView";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
 import { PageTitle, Segmented } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
 
-type Mode = "tour" | "bench";
+type Mode = "tour" | "bench" | "xray";
 
-/** "Inside the model": a guided tour of the run's network (the entry) and a workbench with
- * metric, epoch and block linked, followed by every view of the per-layer study. Old links with
- * ``?tab=`` open the workbench on that view. */
+/** "Inside the model": a guided tour of the run's network (the entry), a workbench with
+ * metric, epoch and block linked, followed by every view of the per-layer study, and, when the run
+ * has a radiograph, the X-ray mode (``?mode=xray``). Old links with ``?tab=`` open the workbench on
+ * that view. */
 export function RunInside() {
   const detail = useOutletContext<RunDetail>();
   const t = useT();
   const [params, setParams] = useSearchParams();
   const id = detail.run.id;
   const best = detail.verdict.best_epoch ?? null;
-  const mode: Mode = params.get("mode") === "bench" || params.has("tab") ? "bench" : "tour";
+  const xray = detail.has_xray;
+  const asked = params.get("mode");
+  const mode: Mode = asked === "xray" && xray ? "xray" : asked === "bench" || params.has("tab") ? "bench" : "tour";
   const setMode = (m: Mode) => {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (m === "bench") next.set("mode", "bench");
+        if (m !== "xray") for (const k of XRAY_PARAMS) next.delete(k);
+        if (m === "bench" || m === "xray") next.set("mode", m);
         else {
           next.delete("mode");
           next.delete("tab");
         }
+        if (m === "xray") next.delete("tab");
         return next;
       },
       { replace: true },
@@ -40,21 +46,26 @@ export function RunInside() {
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="flex max-w-2xl flex-col gap-3">
           <PageTitle>{t(mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}</PageTitle>
-          <p className="m-0 text-base text-ink-2">{t(mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}</p>
+          <p className="m-0 text-base text-ink-2">
+            {t(mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}
+          </p>
         </div>
-        {detail.has_layers && (
+        {(detail.has_layers || xray) && (
           <Segmented
             label={t("inside.mode")}
             options={[
               { value: "tour", label: t("inside.mode.tour") },
               { value: "bench", label: t("inside.mode.bench") },
+              ...(xray ? [{ value: "xray" as const, label: t("inside.mode.xray") }] : []),
             ]}
             value={mode}
             onChange={setMode}
           />
         )}
       </header>
-      {!detail.has_layers ? (
+      {mode === "xray" ? (
+        <XrayView runId={id} bestEpoch={best} />
+      ) : !detail.has_layers ? (
         <InsideSection runId={id} hasLayers={false} />
       ) : mode === "tour" ? (
         <InsideTour runId={id} bestEpoch={best} onBench={() => setMode("bench")} />

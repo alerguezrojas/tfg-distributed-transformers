@@ -10617,10 +10617,18 @@
             "type": "integer"
           },
           "token_change": {
+            "description": "null where the block changes the shape of its input (not comparable).",
             "items": {
               "items": {
                 "items": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "type": "array"
               },
