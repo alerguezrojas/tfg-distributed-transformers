@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+import statistics
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -19,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from src.analysis.inspection_cost import RunMeasure
 from src.api import schemas
 from src.data.cards import card_of
 from src.run_manifest import read_manifest
@@ -254,6 +256,7 @@ class RunStore:
         self._loaded_at = -math.inf
         self._summaries = _Lru()
         self._states = _Lru()
+        self._measures = _Lru()
 
     # ── registry ───────────────────────────────────────────────────────────────
 
@@ -384,6 +387,34 @@ class RunStore:
         top = max(epochs, key=lambda e: (epochs[e], -e))      # the first epoch of a tie
         test = held_out_metric(run, parse_eval_csv, metric.key) if top == s.best_epoch else None
         return epochs[top], test
+
+    def measures(self) -> list[RunMeasure]:
+        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``),
+        cached per file version. Runs still in progress are left out: their epochs are not all there."""
+        out = []
+        for run in self.runs():
+            paths = [run.events_path, run.log_path, run.epoch_csv_path]
+            key = (run.run_id, *(_version(p) for p in paths))
+            if key not in self._measures:
+                self._measures.put(key, self._measure(run))
+            if self._measures[key] is not None:
+                out.append(self._measures[key])
+        return out
+
+    def _measure(self, run: RunInfo) -> RunMeasure | None:
+        s = self.summary(run)
+        if s.state not in ("completed", "early_stopped", "failed"):
+            return None
+        state = self.state(run)
+        snap = snapshot(run, self.frame(run), state, s.state, time.time())
+        times = [e.epoch_time_s for e in snap.epochs if e.epoch_time_s]
+        seconds = [float(ev["seconds"]) for ev in (state.inspections if state else ())
+                   if _num(ev.get("seconds")) is not None]
+        return RunMeasure(
+            run_id=run.run_id, model=run.model, dataset=run.dataset, env=run.env, strategy=run.mode,
+            precision=run.precision or "fp32", deep=run.trace_mode == "deep",
+            epoch_s=statistics.median(times) if times else None,
+            capture_s=statistics.fmean(seconds) if seconds else None)
 
     def epochs(self, run: RunInfo) -> list[int]:
         """Epoch numbers of the run's curves (the ones ``detail`` returns)."""

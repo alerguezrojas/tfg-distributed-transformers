@@ -14,6 +14,7 @@ import time
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from src.analysis import inspection_cost as ic
 from src.api import launch_schemas as ls
 from src.api.predictor import IMG_SIZES, Predictor
 from src.api.service import RunStore
@@ -246,6 +247,28 @@ def assess(form: ls.LaunchForm, jobs_dir: Path, gpus: list[hardware.GpuInfo] | N
         checks += [_check_item(c) for c in preflight.preflight(spec, gpus, jobs_dir)
                    if c.name != "spec"]
     return Assessment(form, config, values, spec, logging, problems, checks, gpus)
+
+
+# ── Measured cost of recording ──────────────────────────────────────────────────────────────
+
+def overhead(a: Assessment, store: RunStore) -> ls.OverheadView | None:
+    """What ``--monitor`` and ``--trace deep`` cost in earlier runs of this model (else its family,
+    else the closest), when the form turns one on; None otherwise. Only measured figures."""
+    monitor, deep = a.logging.monitor, a.logging.trace == "deep"
+    if not (monitor or deep):
+        return None
+    model = a.form.model or (a.config.model if a.config else None) or ""
+    m, d = ic.overhead(store.measures(), model, monitor=monitor, deep=deep)
+    return ls.OverheadView(
+        monitor_on=monitor, deep_on=deep,
+        monitor=m and ls.MonitorCostView(
+            scope=m.scope, n_runs=m.n_runs, models=list(m.models), run_ids=list(m.run_ids),
+            capture_s=m.capture_s, epoch_s=m.epoch_s, capture_pct=m.capture_pct),
+        deep=d and ls.DeepCostView(
+            scope=d.scope, n_runs=d.n_runs, models=list(d.models), run_ids=list(d.run_ids),
+            factor=d.factor),
+        reference_monitor_pct=ic.REFERENCE_MONITOR_PCT, reference_deep_factor=ic.REFERENCE_DEEP_FACTOR,
+        reference_source=ic.REFERENCE_SOURCE)
 
 
 # ── Command ─────────────────────────────────────────────────────────────────────────────────

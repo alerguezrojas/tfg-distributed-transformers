@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
-import { checkResponse, estimateView, jobDetail, jobRow, launchOptions } from "../test/launchFixtures";
+import { checkResponse, estimateView, jobDetail, jobRow, launchOptions, overheadView } from "../test/launchFixtures";
 
 interface Call {
   method: string;
@@ -208,6 +208,41 @@ describe("Launch page", () => {
     expect(await screen.findByText(/has no write permission/)).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Launch" })).toBeDisabled();
     expect(screen.getByText("Open the web with the link that paravit web prints to launch or stop jobs.")).toBeInTheDocument();
+  });
+
+  it("shows the measured cost of the monitor with the runs it comes from", async () => {
+    const monitor = { scope: "family" as const, n_runs: 2, models: ["vit_base_patch16_224"], run_ids: ["05122026_090000", "04122026_090000"], capture_s: 2.5, epoch_s: 25, capture_pct: 10 };
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ monitor }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText("Cost of recording")).toBeInTheDocument();
+    expect(screen.getByText("Monitor: a capture took 2.5 s in earlier runs, 10% of an epoch (25 s).")).toBeInTheDocument();
+    expect(screen.getByText(/No earlier run of this model\. Same family \(vit_base_patch16_224\), runs: 2\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "05122026_090000" })).toHaveAttribute("href", "/runs/05122026_090000");
+    expect(screen.getByText(/the monitor adds about 9% and deep mode multiplies the epoch by 3\./)).toBeInTheDocument();
+  });
+
+  it("says so when no earlier run measured the options that are on", async () => {
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ deep_on: true }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/No earlier run used the monitor/)).toBeInTheDocument();
+    expect(screen.getByText(/No earlier run has deep mode together with an equal run without it/)).toBeInTheDocument();
+  });
+
+  it("shows the deep ratio in Spanish", async () => {
+    setCurrentLang("es");
+    const deep = { scope: "model" as const, n_runs: 4, models: ["vit_tiny_patch16_224"], run_ids: ["05122026_090000"], factor: 3.07 };
+    mockApi({ ...BASE, "POST /api/launch/check": checkResponse({ overhead: overheadView({ monitor_on: false, deep_on: true, deep }) }) });
+    renderAt("/launch");
+    expect(await screen.findByText("Coste de registrar")).toBeInTheDocument();
+    expect(screen.getByText(/la época duró 3\.1 veces más/)).toBeInTheDocument();
+    setCurrentLang("en");
+  });
+
+  it("shows no cost section when nothing is recorded", async () => {
+    mockApi(BASE);
+    renderAt("/launch");
+    await screen.findByText("Estimate");
+    expect(screen.queryByText("Cost of recording")).not.toBeInTheDocument();
   });
 
   it("writes thousands with the language's separator in every figure", async () => {

@@ -1463,6 +1463,16 @@
             "title": "Needs Confirmation",
             "type": "boolean"
           },
+          "overhead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverheadView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "problems": {
             "items": {
               "type": "string"
@@ -3822,6 +3832,51 @@
           "runs"
         ],
         "title": "DatasetView",
+        "type": "object"
+      },
+      "DeepCostView": {
+        "description": "Lo medido de ``--trace deep``: veces que dura m\u00e1s la \u00e9poca que en runs iguales sin \u00e9l.",
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_runs": {
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "model",
+              "family",
+              "closest"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "n_runs",
+          "models",
+          "run_ids",
+          "factor"
+        ],
+        "title": "DeepCostView",
         "type": "object"
       },
       "DynamicsSample": {
@@ -6404,6 +6459,61 @@
         "title": "MetricSeries",
         "type": "object"
       },
+      "MonitorCostView": {
+        "description": "Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la \u00e9poca.",
+        "properties": {
+          "capture_pct": {
+            "title": "Capture Pct",
+            "type": "number"
+          },
+          "capture_s": {
+            "title": "Capture S",
+            "type": "number"
+          },
+          "epoch_s": {
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_runs": {
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "model",
+              "family",
+              "closest"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "n_runs",
+          "models",
+          "run_ids",
+          "capture_s",
+          "epoch_s",
+          "capture_pct"
+        ],
+        "title": "MonitorCostView",
+        "type": "object"
+      },
       "OperatingResult": {
         "properties": {
           "auc": {
@@ -6654,6 +6764,62 @@
           "cutoffs"
         ],
         "title": "OperatingResult",
+        "type": "object"
+      },
+      "OverheadView": {
+        "description": "Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opci\u00f3n\nest\u00e1 activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qu\u00e9 opciones lo est\u00e1n.\nLa referencia es la tabla medida de ``docs/inspeccion.md``.",
+        "properties": {
+          "deep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeepCostView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deep_on": {
+            "title": "Deep On",
+            "type": "boolean"
+          },
+          "monitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorCostView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitor_on": {
+            "title": "Monitor On",
+            "type": "boolean"
+          },
+          "reference_deep_factor": {
+            "title": "Reference Deep Factor",
+            "type": "number"
+          },
+          "reference_monitor_pct": {
+            "title": "Reference Monitor Pct",
+            "type": "number"
+          },
+          "reference_source": {
+            "title": "Reference Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monitor_on",
+          "deep_on",
+          "monitor",
+          "deep",
+          "reference_monitor_pct",
+          "reference_deep_factor",
+          "reference_source"
+        ],
+        "title": "OverheadView",
         "type": "object"
       },
       "PaceBatches": {
@@ -10552,7 +10718,7 @@
     },
     "/api/launch/check": {
       "post": {
-        "description": "Problems, preflight, the predictor's estimate and the exact command. No effects (the\nestimate may profile a model in a child process the first time).",
+        "description": "Problems, preflight, the predictor's estimate, the measured cost of the recording options\nand the exact command. No effects (the estimate may profile a model in a child process the\nfirst time).",
         "operationId": "check_api_launch_check_post",
         "requestBody": {
           "content": {
