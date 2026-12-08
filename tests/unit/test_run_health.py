@@ -1,4 +1,4 @@
-"""``paravit health``: informe de salud de un run (src/web/run_health.py) con runs sintéticos."""
+"""``paravit health``: informe de salud de un run (src/api/run_health.py) con runs sintéticos."""
 from __future__ import annotations
 
 import json
@@ -12,7 +12,7 @@ pytest.importorskip("fastapi")
 
 from src import cli  # noqa: E402
 from src.api.service import RunStore  # noqa: E402
-from src.web import run_health as rh  # noqa: E402
+from src.api import run_health as rh  # noqa: E402
 
 STAMP = "01122026_100000"
 OLD = 1_700_000_000.0
@@ -97,6 +97,7 @@ def test_run_without_events_says_alerts_are_not_available(tmp_path):
     r = _report(tmp_path)
     assert not r.alerts_available and r.findings == [] and r.notes
     assert "not available" in rh.render_text(r)
+    assert rh.render_text(r).count("no events file") == 1
 
 
 def test_status_of_a_failed_run(tmp_path):
@@ -129,7 +130,7 @@ def test_json_schema_is_stable(tmp_path):
     make_run(tmp_path, _events([_alert("nan_loss", "critical", 1)]))
     d = _report(tmp_path).to_dict()
     assert list(d) == ["schema", "run", "status", "state", "verdict", "epochs", "best",
-                       "alerts_available", "critical", "findings", "notes"]
+                       "alerts_available", "critical", "exit_code", "findings", "notes"]
     assert d["schema"] == rh.SCHEMA
     assert list(d["findings"][0]) == ["code", "level", "serious", "count", "first_epoch", "evidence", "where"]
     assert list(d["findings"][0]["where"]) == ["page", "command"]
@@ -149,6 +150,19 @@ def test_cli_exit_codes_and_json(tmp_path, monkeypatch):
 
 
 def test_health_path_does_not_import_torch():
-    code = "import sys, src.cli, src.web.run_health; print('torch' in sys.modules)"
+    code = "import sys, src.cli, src.api.run_health; print('torch' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
+
+
+def test_failed_run_without_critical_alerts_exits_4(tmp_path):
+    make_run(tmp_path, _events(end="failed"))
+    r = _report(tmp_path)
+    assert (r.status, r.critical, r.exit_code) == ("failed", False, rh.EXIT_FAILED)
+    assert "Exit code: 4 (the run failed)" in rh.render_text(r)
+
+
+def test_durations_are_rounded_as_the_web_does():
+    # frontend/src/lib/utils.ts fmtDuration: 49 min for 2918 s, "1 h 02 min" for 3720 s
+    assert [rh._duration(s) for s in (None, 0.4, 59.5, 90, 2918.01, 3720)] == [
+        "duration unknown", "0 s", "60 s", "2 min", "49 min", "1 h 02 min"]

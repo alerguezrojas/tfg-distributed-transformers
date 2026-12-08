@@ -6,10 +6,13 @@ through :class:`~src.api.service.RunStore`), the best value of the dataset's mai
 with the datum that proves it and where to see it (a page of the web and a command).
 
 JSON contract (``SCHEMA``; documented in ``docs/guia_de_uso.md``): keys are only added, never
-renamed. The exit code of the command is ``EXIT_CRITICAL`` when the run raised a critical alert.
+renamed. Exit codes: ``EXIT_OK``; ``EXIT_ERROR`` (run not found or ambiguous); ``EXIT_CRITICAL`` (the run
+raised a critical alert); ``EXIT_FAILED`` (it failed, whatever the cause). 2 is left to the usage errors
+of Click/Typer.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,7 +23,7 @@ from src.api.service import RunStore
 from src.web.run_registry import RunInfo
 
 SCHEMA = 1
-EXIT_OK, EXIT_ERROR, EXIT_CRITICAL = 0, 1, 2
+EXIT_OK, EXIT_ERROR, EXIT_CRITICAL, EXIT_FAILED = 0, 1, 3, 4
 CRITICAL = "critical"
 
 _STAMP = re.compile(r"(\d{8}_\d{6})")
@@ -31,7 +34,10 @@ _STATUS = {
 # Alerts whose proof is a curve of the Training page; the rest are in the alerts panel of Inside.
 _TRAINING_CODES = frozenset({"nan_loss", "loss_divergence", "overfitting", "dataloader_bound",
                              "throughput_drop", "gpu_memory_high", "gpu_temp_high"})
-_NO_EVENTS = "no events file (the run was not traced), so alerts are not available"
+_NO_EVENTS = "no events file (not traced, or not copied: events are not versioned)"
+
+
+_EXIT_WHY = {EXIT_CRITICAL: " (critical alert)", EXIT_FAILED: " (the run failed)"}
 
 
 class RunNotFound(ValueError):
@@ -74,12 +80,15 @@ class HealthReport:
 
     @property
     def exit_code(self) -> int:
-        return EXIT_CRITICAL if self.critical else EXIT_OK
+        """Critical alerts first (they say why), then a failed run, else 0."""
+        if self.critical:
+            return EXIT_CRITICAL
+        return EXIT_FAILED if self.status == "failed" else EXIT_OK
 
     def to_dict(self) -> dict[str, Any]:
         return {"schema": SCHEMA, "run": self.run, "status": self.status, "state": self.state,
                 "verdict": self.verdict, "epochs": self.epochs, "best": self.best,
-                "alerts_available": self.alerts_available, "critical": self.critical,
+                "alerts_available": self.alerts_available, "critical": self.critical, "exit_code": self.exit_code,
                 "findings": [f.to_dict() for f in self.findings], "notes": self.notes}
 
 
@@ -179,12 +188,14 @@ def build(store: RunStore, run: RunInfo) -> HealthReport:
 # ── Text ────────────────────────────────────────────────────────────────────────────────────
 
 def _duration(seconds: float | None) -> str:
+    """As ``fmtDuration`` of the web (``frontend/src/lib/utils.ts``): seconds under a minute, else whole
+    minutes, else hours and minutes; halves round up."""
     if seconds is None:
         return "duration unknown"
-    s = int(round(seconds))
-    h, rest = divmod(s, 3600)
-    m, sec = divmod(rest, 60)
-    return f"{h} h {m:02d} min" if h else (f"{m} min {sec:02d} s" if m else f"{sec} s")
+    if seconds < 60:
+        return f"{math.floor(seconds + 0.5)} s"
+    minutes = math.floor(seconds / 60 + 0.5)
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"
 
 
 def _fmt(value: float | None) -> str:
@@ -221,13 +232,13 @@ def render_text(r: HealthReport) -> str:
         lines.append("Verdict notes:")
         lines += [f"  - [{lvl}] {p}" for p, lvl in zip(r.verdict["problems"], levels)]
     if not r.alerts_available:
-        lines.append("Alerts:   not available (no events file)")
+        lines.append(f"Alerts:   not available: {_NO_EVENTS}")
     elif not r.findings:
         lines.append("Alerts:   none")
     else:
         lines.append(f"Alerts:   {len(r.findings)} kind(s)" + ("  (critical)" if r.critical else ""))
         for f in r.findings:
             lines += _finding_lines(f)
-    lines += [f"Note:     {n}" for n in r.notes]
-    lines.append("Exit code: " + (f"{EXIT_CRITICAL} (critical alert)" if r.critical else "0"))
+    lines += [f"Note:     {n}" for n in r.notes if n != _NO_EVENTS]
+    lines.append(f"Exit code: {r.exit_code}" + _EXIT_WHY.get(r.exit_code, ""))
     return "\n".join(lines)

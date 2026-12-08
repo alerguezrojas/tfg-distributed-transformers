@@ -153,7 +153,7 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.1 Informe de salud de un run en texto y JSON, para la terminal y para agentes (M)
 
-- **Estado.** Hecha (08/12/2026): `paravit health RUN [--json]`, en `src/web/run_health.py`
+- **Estado.** Hecha (08/12/2026): `paravit health RUN [--json]`, en `src/api/run_health.py`
   ([guía de uso](../guia_de_uso.md)).
 - **Inspiración.** El lector `tvis_debug.py`, que resume la grabación como texto y deja cada hallazgo
   con el comando que enseña la evidencia, y la skill que lo envuelve.
