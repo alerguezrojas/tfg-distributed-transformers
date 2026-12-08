@@ -162,14 +162,21 @@ describe("Compare page", () => {
     expect(diff.getByText("data.image_size")).toBeInTheDocument();
     expect(diff.getByText("Commit")).toBeInTheDocument();
     expect(diff.queryByText("training.lr")).not.toBeInTheDocument();
-    expect(diff.getAllByText("not recorded").length).toBeGreaterThan(0);
-    await userEvent.click(diff.getByRole("checkbox", { name: "3 settings are the same, show them" }));
+    expect(diff.getAllByText("not set").length).toBe(1);
+    expect(diff.queryByText("training.lr")).not.toBeInTheDocument();
+    await userEvent.click(diff.getByRole("checkbox", { name: "2 settings are the same, show them" }));
     expect(diff.getByText("training.lr")).toBeInTheDocument();
-    expect(diff.getByText("uncommitted changes")).toBeInTheDocument();
+    // paths and what only one run recorded are folded apart, not counted as the same
+    const paths = diff.getByText("Paths (machine-dependent)", { selector: "summary" }).closest("details")!;
+    expect(paths).not.toHaveAttribute("open");
+    expect(within(paths).getByText("checkpoint.dir")).toBeInTheDocument();
+    const single = diff.getByText("Recorded by only one run (1)", { selector: "summary" }).closest("details")!;
+    expect(within(single).getByText("uncommitted changes")).toBeInTheDocument();
+    expect(within(single).getAllByText("not recorded").length).toBe(2);
   });
 
   it("leaves out the changes section when the runs recorded nothing", async () => {
-    const empty = { config: [], environment: [], config_same: [], environment_same: [] };
+    const empty = { config: [], environment: [], config_same: [], environment_same: [], config_single: [], environment_single: [], paths: [] };
     mockApi({ "/api/runs": ROWS, [COMPARE]: compareView({ diff: empty }), [SPEEDUP]: speedupView() });
     renderAt("/compare?runs=r1,r2,r3");
     await screen.findByRole("heading", { level: 2, name: "Final values" });

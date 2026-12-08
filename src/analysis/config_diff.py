@@ -1,49 +1,94 @@
 """What differs between the runs of a comparison: their configuration and their environment.
 
 Pure (no torch, no I/O): the caller gives each run's settings already flattened to ``a.b.c`` keys
-with text values. A run that did not record a setting has no entry for it: it is *absent*
-(``None`` in the table), never a difference. Only the values that were recorded are compared.
+with text values. Two kinds of "no value" are told apart:
+
+- *not recorded*: the run did not save that datum (an old run, a manifest rebuilt from the log).
+  It is never a difference;
+- *not set*: the run's configuration is complete and does not have the key, so the run did not use
+  it (``--set training.grad_accum_steps=2`` against nothing). That is a difference.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+GIT_DIRTY = "git_dirty"
 # Keys of the environment table, in reading order (``env`` of the manifest plus the GPU count).
-ENV_KEYS = ("gpu", "n_gpus", "python", "torch", "timm", "git_commit", "git_dirty")
+ENV_KEYS = ("gpu", "n_gpus", "python", "torch", "timm", "git_commit", GIT_DIRTY)
+# Where a manifest's ``config`` is the run's whole configuration; a ``log`` manifest is rebuilt from
+# the ``Configuración:`` line and only has a part of it.
+COMPLETE_SOURCES = ("training", "events")
 _TRUE, _FALSE = "true", "false"
+_PATH_NAMES = {"root", "dir", "path", "metadata", "file"}
+_PATH_SUFFIXES = ("_root", "_dir", "_path", "_file")
+_PATH_STARTS = ("/", "~")
 
 
 @dataclass(frozen=True)
 class SettingRow:
-    """One setting: its value in each run (``None``: the run did not record it)."""
+    """One setting: its value in each run. ``None`` is no value; ``unset[i]`` tells that run ``i``
+    has none because its configuration is complete (not set), not because it did not record it."""
 
     key: str
     values: tuple[str | None, ...]
+    unset: tuple[bool, ...] = ()
 
 
-def diff_settings(runs: Sequence[Mapping[str, str]], missing_differs: bool = False
-                  ) -> tuple[list[SettingRow], list[SettingRow]]:
-    """``(changed, same)`` over the settings of ``runs``, keys in order of first appearance.
+def is_complete(manifest: Mapping | None) -> bool:
+    """The manifest's ``config`` is the run's whole configuration."""
+    return bool(manifest and manifest.get("config") and manifest.get("source") in COMPLETE_SOURCES)
 
-    ``changed``: two or more recorded values are different. ``same``: every recorded value is
-    equal (some runs may have none: those cells stay ``None``).
 
-    With ``missing_differs``, a key a run lacks counts as a value of its own for the runs that
-    recorded *some* settings: a configuration is complete, so a key that is not in it was left at
-    its default (``--set training.grad_accum_steps=2`` against nothing). A run with no settings
-    at all recorded nothing and is never the cause of a difference.
+def diff_settings(runs: Sequence[Mapping[str, str]], complete: Sequence[bool] | None = None
+                  ) -> tuple[list[SettingRow], list[SettingRow], list[SettingRow]]:
+    """``(changed, same, single)`` over the settings of ``runs``, keys in order of first appearance.
+
+    ``complete[i]``: run ``i`` has all its keys, so one it lacks is *not set* and counts as a value
+    of its own. Without it (the environment) a missing key is only *not recorded*.
+
+    - ``changed``: two or more different values;
+    - ``same``: at least two runs recorded it and every recorded value is equal;
+    - ``single``: only one run recorded it and nothing contradicts it.
     """
+    full = list(complete) if complete is not None else [False] * len(runs)
     keys: dict[str, None] = {}
     for settings in runs:
         keys.update(dict.fromkeys(settings))
     changed: list[SettingRow] = []
     same: list[SettingRow] = []
+    single: list[SettingRow] = []
     for key in keys:
         values = tuple(s.get(key) for s in runs)
-        seen = {v for v, s in zip(values, runs) if v is not None or (missing_differs and s)}
-        (changed if len(seen) > 1 else same).append(SettingRow(key, values))
-    return changed, same
+        unset = tuple(v is None and c for v, c in zip(values, full))
+        row = SettingRow(key, values, unset)
+        recorded = [v for v in values if v is not None]
+        distinct = set(recorded) | ({None} if any(unset) else set())
+        if len(distinct) > 1:
+            changed.append(row)
+        elif len(recorded) > 1:
+            same.append(row)
+        else:
+            single.append(row)
+    return changed, same, single
+
+
+def is_path_setting(key: str, value: str | None) -> bool:
+    """A path (machine-dependent, different in every run): by its key (``checkpoint.dir``,
+    ``data.root``, ``*_path``) or because its value starts with ``/`` or ``~``."""
+    last = key.rsplit(".", 1)[-1]
+    if last in _PATH_NAMES or last.endswith(_PATH_SUFFIXES):
+        return True
+    return bool(value and value.startswith(_PATH_STARTS))
+
+
+def split_paths(runs: Sequence[Mapping[str, str]]
+                ) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """``(others, paths)``: each run's settings split by key, so a key is a path in every run if it
+    is in any of them."""
+    path_keys = {k for s in runs for k, v in s.items() if is_path_setting(k, v)}
+    return ([{k: v for k, v in s.items() if k not in path_keys} for s in runs],
+            [{k: v for k, v in s.items() if k in path_keys} for s in runs])
 
 
 def run_config(manifest: Mapping | None, flat_config: Sequence[tuple[str, str]],
@@ -79,6 +124,6 @@ def run_environment(env: Mapping | None) -> dict[str, str]:
     for key in ("python", "torch", "timm", "git_commit"):
         if env.get(key) is not None:
             out[key] = str(env[key])
-    if isinstance(env.get("git_dirty"), bool):
-        out["git_dirty"] = _TRUE if env["git_dirty"] else _FALSE
+    if isinstance(env.get(GIT_DIRTY), bool):
+        out[GIT_DIRTY] = _TRUE if env[GIT_DIRTY] else _FALSE
     return {k: out[k] for k in ENV_KEYS if k in out}

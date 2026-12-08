@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareView } from "../test/compareFixtures";
-import { diffRows, hasDiff, sameCount, settingLabel, settingValue } from "./compareDiff";
+import { diffRows, hasDiff, sameCount, settingLabel, settingValue, singleRows } from "./compareDiff";
 
 const { diff } = compareView();
 
@@ -12,11 +12,12 @@ describe("compareDiff", () => {
   });
 
   it("counts the settings every run shares", () => {
-    expect(sameCount(diff)).toBe(3);
+    expect(sameCount(diff)).toBe(2);        // not the setting only one run recorded
+    expect(singleRows(diff).map((r) => r.setting.key)).toEqual(["git_dirty"]);
   });
 
   it("has nothing to show when no run recorded anything", () => {
-    expect(hasDiff({ config: [], environment: [], config_same: [], environment_same: [] })).toBe(false);
+    expect(hasDiff({ ...diff, config: [], environment: [], config_same: [], environment_same: [], environment_single: [], paths: [] })).toBe(false);
     expect(hasDiff(diff)).toBe(true);
   });
 
@@ -27,6 +28,7 @@ describe("compareDiff", () => {
 
   it("writes an absent value as not recorded, never as a value", () => {
     expect(settingValue("config", "training.lr", null)).toBe("not recorded");
+    expect(settingValue("config", "training.lr", null, true)).toBe("not set");
     expect(settingValue("environment", "git_dirty", "true")).toBe("uncommitted changes");
     expect(settingValue("environment", "git_dirty", "false")).toBe("clean");
     expect(settingValue("config", "training.lr", "0.1")).toBe("0.1");

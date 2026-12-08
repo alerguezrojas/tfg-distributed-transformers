@@ -514,16 +514,23 @@ class ComparePerClass(BaseModel):
 class CompareSetting(BaseModel):
     key: str = Field(description="`a.b.c` key of the configuration, or the environment key (gpu, n_gpus, "
                      "python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').")
-    values: list[str | None] = Field(description="One per run of `runs`; null: the run did not record it.")
+    values: list[str | None] = Field(description="One per run of `runs`; null: no value (see `unset`).")
+    unset: list[bool] = Field(description="Where `values` is null: true if the run's configuration is "
+                              "complete and does not have the key (not set: it did not use it); false if "
+                              "the run did not record the datum (not recorded).")
 
 
 class CompareDiff(BaseModel):
     """What changed between the runs, from their manifests (or the log's `Configuración:` line)."""
 
-    config: list[CompareSetting] = Field(description="Settings with two or more different recorded values.")
+    config: list[CompareSetting] = Field(description="Settings with two or more different values.")
     environment: list[CompareSetting]
-    config_same: list[CompareSetting] = Field(description="Settings every run that recorded them shares.")
+    config_same: list[CompareSetting] = Field(description="Settings that two or more runs recorded, all equal.")
     environment_same: list[CompareSetting]
+    config_single: list[CompareSetting] = Field(description="Settings only one run recorded.")
+    environment_single: list[CompareSetting]
+    paths: list[CompareSetting] = Field(description="Path settings (`*.dir`, `data.root`, values starting with "
+                                        "`/` or `~`): machine-dependent, apart from the rest, all of them.")
 
 
 class CompareView(BaseModel):

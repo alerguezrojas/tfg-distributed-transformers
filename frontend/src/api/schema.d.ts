@@ -1771,18 +1771,30 @@ export interface components {
         CompareDiff: {
             /**
              * Config
-             * @description Settings with two or more different recorded values.
+             * @description Settings with two or more different values.
              */
             config: components["schemas"]["CompareSetting"][];
             /**
              * Config Same
-             * @description Settings every run that recorded them shares.
+             * @description Settings that two or more runs recorded, all equal.
              */
             config_same: components["schemas"]["CompareSetting"][];
+            /**
+             * Config Single
+             * @description Settings only one run recorded.
+             */
+            config_single: components["schemas"]["CompareSetting"][];
             /** Environment */
             environment: components["schemas"]["CompareSetting"][];
             /** Environment Same */
             environment_same: components["schemas"]["CompareSetting"][];
+            /** Environment Single */
+            environment_single: components["schemas"]["CompareSetting"][];
+            /**
+             * Paths
+             * @description Path settings (`*.dir`, `data.root`, values starting with `/` or `~`): machine-dependent, apart from the rest, all of them.
+             */
+            paths: components["schemas"]["CompareSetting"][];
         };
         /** CompareEnergy */
         CompareEnergy: {
@@ -1940,8 +1952,13 @@ export interface components {
              */
             key: string;
             /**
+             * Unset
+             * @description Where `values` is null: true if the run's configuration is complete and does not have the key (not set: it did not use it); false if the run did not record the datum (not recorded).
+             */
+            unset: boolean[];
+            /**
              * Values
-             * @description One per run of `runs`; null: the run did not record it.
+             * @description One per run of `runs`; null: no value (see `unset`).
              */
             values: (string | null)[];
         };

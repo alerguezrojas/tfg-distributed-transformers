@@ -175,7 +175,7 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 
 | Ruta | Respuesta |
 |---|---|
-| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte; un dato que un run no registró es `null`, no una diferencia; lógica en `src/analysis/config_diff.py`) |
+| `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte (`*_same`: al menos dos runs lo registraron y coinciden), lo que registró un solo run (`*_single`) y las rutas (`paths`, que dependen del equipo). Sin valor hay dos casos: `unset` es verdadero si la configuración del run es completa, un manifiesto `training` o `events`, y no tiene la clave, así que no la usó y cuenta como diferencia; si no, el run no registró el dato (p. ej. un manifiesto `log`, reconstruido) y nunca es una diferencia. Lógica en `src/analysis/config_diff.py`) |
 | `GET /api/compare/speedup?runs=...&baseline=` | `SpeedupView`: cada run frente a la línea base (por omisión un run `single` fp32), notas, predicción del benchmark frente a lo medido y escalado frente al ideal |
 
 `runs` son de 1 a 12 ids separados por comas, de un solo dataset (422 si no; 404 si un id no está
@@ -391,7 +391,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
   veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
-  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales, y secciones como las del Overview. Los runs se nombran con
+  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "not set" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
   `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el

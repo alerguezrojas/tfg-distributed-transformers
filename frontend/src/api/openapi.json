@@ -2083,7 +2083,7 @@
         "description": "What changed between the runs, from their manifests (or the log's `Configuraci\u00f3n:` line).",
         "properties": {
           "config": {
-            "description": "Settings with two or more different recorded values.",
+            "description": "Settings with two or more different values.",
             "items": {
               "$ref": "#/components/schemas/CompareSetting"
             },
@@ -2091,11 +2091,19 @@
             "type": "array"
           },
           "config_same": {
-            "description": "Settings every run that recorded them shares.",
+            "description": "Settings that two or more runs recorded, all equal.",
             "items": {
               "$ref": "#/components/schemas/CompareSetting"
             },
             "title": "Config Same",
+            "type": "array"
+          },
+          "config_single": {
+            "description": "Settings only one run recorded.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config Single",
             "type": "array"
           },
           "environment": {
@@ -2111,13 +2119,31 @@
             },
             "title": "Environment Same",
             "type": "array"
+          },
+          "environment_single": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment Single",
+            "type": "array"
+          },
+          "paths": {
+            "description": "Path settings (`*.dir`, `data.root`, values starting with `/` or `~`): machine-dependent, apart from the rest, all of them.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Paths",
+            "type": "array"
           }
         },
         "required": [
           "config",
           "environment",
           "config_same",
-          "environment_same"
+          "environment_same",
+          "config_single",
+          "environment_single",
+          "paths"
         ],
         "title": "CompareDiff",
         "type": "object"
@@ -2435,8 +2461,16 @@
             "title": "Key",
             "type": "string"
           },
+          "unset": {
+            "description": "Where `values` is null: true if the run's configuration is complete and does not have the key (not set: it did not use it); false if the run did not record the datum (not recorded).",
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Unset",
+            "type": "array"
+          },
           "values": {
-            "description": "One per run of `runs`; null: the run did not record it.",
+            "description": "One per run of `runs`; null: no value (see `unset`).",
             "items": {
               "anyOf": [
                 {
@@ -2453,7 +2487,8 @@
         },
         "required": [
           "key",
-          "values"
+          "values",
+          "unset"
         ],
         "title": "CompareSetting",
         "type": "object"

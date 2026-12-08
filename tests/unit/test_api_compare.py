@@ -261,31 +261,54 @@ def test_paired_bootstrap_headline_when_both_have_test_predictions(root):
     assert " beats " in h.text and "95% CI" in h.text
 
 
-def _write_manifest(root: Path, stamp: str, config: dict, env: dict, mode="single") -> None:
+def _write_manifest(root: Path, stamp: str, config: dict, env: dict, mode="single",
+                    source="training") -> None:
     folder = root / "logs" / "local" / "panda" / mode / MODEL
-    manifest = {"v": 1, "type": "run_manifest", "run_id": stamp, "dataset": "panda", "model": MODEL,
-                "mode": mode, "config": config, "env": env}
+    manifest = {"v": 1, "type": "run_manifest", "source": source, "run_id": stamp,
+                "dataset": "panda", "model": MODEL, "mode": mode, "config": config, "env": env}
     (folder / f"run_{stamp}.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _diff(root: Path, *ids: str):
+    store = RunStore(root)
+    return compare.compare_view(store, compare.resolve_runs(store, ",".join(ids)), False).diff
 
 
 def test_diff_shows_only_what_changed(root):
     env = {"python": "3.12", "torch": "2.9", "git_commit": "aaa", "devices": ["Tesla T4"]}
-    _write_manifest(root, A, {"data": {"image_size": 512}, "training": {"lr": 0.0001, "batch_size": 16}},
+    _write_manifest(root, A, {"data": {"image_size": 512, "root": "~/a"},
+                              "training": {"lr": 0.0001, "batch_size": 16}},
                     {**env, "git_dirty": False})
-    _write_manifest(root, B, {"data": {"image_size": 768}, "training": {"lr": 0.0001, "batch_size": 8,
-                                                                        "grad_accum_steps": 2}},
+    _write_manifest(root, B, {"data": {"image_size": 768, "root": "~/b"},
+                              "training": {"lr": 0.0001, "batch_size": 8, "grad_accum_steps": 2}},
                     {**env, "git_commit": "bbb"})
-    store = RunStore(root)
-    d = compare.compare_view(store, compare.resolve_runs(store, f"{A},{B}"), False).diff
+    d = _diff(root, A, B)
     assert {s.key: s.values for s in d.config} == {
         "data.image_size": ["512", "768"], "training.batch_size": ["16", "8"],
         "training.grad_accum_steps": [None, "2"]}
+    unset = next(s for s in d.config if s.key == "training.grad_accum_steps")
+    assert unset.unset == [True, False]                                # run A did not use it
     assert [(s.key, s.values) for s in d.environment] == [("git_commit", ["aaa", "bbb"])]
     assert {s.key for s in d.config_same} >= {"training.lr", "strategy"}
-    # git_dirty is only in one run: absent in the other, not a difference
-    assert ("git_dirty", ["false", None]) in [(s.key, s.values) for s in d.environment_same]
+    assert [s.key for s in d.paths] == ["data.root"]                   # apart from the main diff
+    # git_dirty was recorded by one run only: neither a difference nor "the same"
+    assert [(s.key, s.values) for s in d.environment_single] == [("git_dirty", ["false", None])]
+    assert "git_dirty" not in [s.key for s in d.environment_same]
+
+
+def test_a_manifest_rebuilt_from_the_log_invents_no_differences(root):
+    """Its config is a part of the run's: what it lacks was not recorded, it is not "not set"."""
+    _write_manifest(root, A, {"data": {"image_size": 512}, "training": {"lr": 0.0001, "seed": 42}},
+                    {"python": "3.12"})
+    _write_manifest(root, B, {"data": {"image_size": 512}, "training": {}}, {}, source="log")
+    d = _diff(root, A, B)
+    assert d.config == [] and d.environment == []
+    assert {s.key for s in d.config_single} >= {"training.lr", "training.seed"}
+    assert all(not any(s.unset) for s in d.config_single)
+    _write_manifest(root, B, {"data": {"image_size": 768}, "training": {}}, {}, source="log")
+    assert [s.key for s in _diff(root, A, B).config] == ["data.image_size"]
 
 
 def test_diff_of_runs_without_manifest_is_empty_not_invented(client):
     d = client.get("/api/compare", params={"runs": f"{A},{B}"}).json()["diff"]
-    assert d["environment"] == [] and d["environment_same"] == []
+    assert d["environment"] == [] and d["environment_same"] == [] and d["paths"] == []

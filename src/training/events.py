@@ -103,12 +103,18 @@ def _git_commit() -> str | None:
         return None
 
 
+# What decides whether a run matches its commit: code and dependencies, not docs or logs.
+_CODE_PATHS = ("src", "scripts", "configs", "paravit.py", "pyproject.toml", "uv.lock", "frontend/src")
+
+
 def _git_dirty() -> bool | None:
-    """True if tracked files had uncommitted changes (the run may not match ``git_commit``);
-    None without git or if it fails. Never raises: it must not stop a run."""
+    """True if the code had uncommitted changes (the run may not match ``git_commit``); None
+    without git or if it fails. Never raises: it must not stop a run. ``--no-optional-locks`` so it
+    never takes ``.git/index.lock`` while the author commits."""
     try:
         out = subprocess.run(  # noqa: S603, S607 — fixed command, no user input
-            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=_REPO_ROOT,
+            ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=no",
+             "--", *_CODE_PATHS], cwd=_REPO_ROOT,
             capture_output=True, text=True, timeout=5, check=True)
         return bool(out.stdout.strip())
     except (OSError, subprocess.SubprocessError):

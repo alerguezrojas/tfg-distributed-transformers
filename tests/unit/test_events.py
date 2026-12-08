@@ -218,6 +218,8 @@ def test_git_dirty_ignores_untracked_files(monkeypatch):
                         lambda cmd, **_k: seen.append(cmd) or SimpleNamespace(stdout=""))
     events._git_dirty()
     assert "--untracked-files=no" in seen[0]
+    assert "--no-optional-locks" in seen[0]                         # never takes .git/index.lock
+    assert seen[0][seen[0].index("--") + 1:] == list(events._CODE_PATHS)   # only code decides
 
 
 def test_nan_best_is_never_written_as_invalid_json(tmp_path):

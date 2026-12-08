@@ -17,7 +17,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.analysis.config_diff import diff_settings, run_config, run_environment
+from src.analysis.config_diff import (
+    diff_settings, is_complete, run_config, run_environment, split_paths,
+)
 from src.api import schemas
 from src.run_manifest import read_config_line, read_manifest
 from src.api.service import RunStore, _num, state_label, valid_run_id
@@ -42,6 +44,7 @@ from src.web.run_status import run_state
 from src.web.seed_agg import Series, build_series, curve_band, group_runs
 
 MAX_RUNS = 12
+_CONFIG = "config"
 _WORKERS = (1, 2, 4, 8)
 _MAX_CACHED = 32
 _CURVE_ORDER = ("val_loss", "val_f1", "train_f1", "train_loss", "val_prec", "val_rec", "val_auc",
@@ -297,25 +300,33 @@ def _perclass(runs: Sequence[RunInfo]) -> schemas.ComparePerClass | None:
 
 
 def _setting(row) -> schemas.CompareSetting:
-    return schemas.CompareSetting(key=row.key, values=list(row.values))
+    return schemas.CompareSetting(key=row.key, values=list(row.values),
+                                  unset=list(row.unset) or [False] * len(row.values))
+
+
+def _settings(rows) -> list[schemas.CompareSetting]:
+    return [_setting(r) for r in rows]
 
 
 def _diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
     """What differs between the runs' configuration and environment (manifest, else the log line
-    for the configuration; the environment only exists in the manifest)."""
+    for the configuration; the environment only exists in the manifest). Only a manifest written
+    by the run (``training`` or ``events``) has its whole configuration: a key it lacks is *not
+    set*; one rebuilt from the log, or the log line itself, only says what it recorded."""
     manifests = [read_manifest(r.manifest_path) or {} for r in runs]
-    configs = [run_config(m, flatten_config(m.get("config") or {}), read_config_line(r.log_path))
+    configs = [run_config(m, flatten_config(m.get(_CONFIG) or {}), read_config_line(r.log_path))
                for m, r in zip(manifests, runs)]
     envs = [run_environment(m.get("env")) for m in manifests]
-    # Every run with a manifest config has all its keys: a missing one was left at its default. The
-    # log line of older runs uses other names, so it only compares with itself.
-    complete = all(m.get("config") for m in manifests) or not any(m.get("config") for m in manifests)
-    config, config_same = diff_settings(configs, missing_differs=complete)
-    env, env_same = diff_settings(envs)
+    others, paths = split_paths(configs)
+    complete = [is_complete(m) for m in manifests]
+    config, config_same, config_single = diff_settings(others, complete)
+    path_rows = [r for group in diff_settings(paths, complete) for r in group]
+    env, env_same, env_single = diff_settings(envs)
     return schemas.CompareDiff(
-        config=[_setting(x) for x in config], environment=[_setting(x) for x in env],
-        config_same=[_setting(x) for x in config_same],
-        environment_same=[_setting(x) for x in env_same])
+        config=_settings(config), environment=_settings(env),
+        config_same=_settings(config_same), environment_same=_settings(env_same),
+        config_single=_settings(config_single), environment_single=_settings(env_single),
+        paths=_settings(path_rows))
 
 
 def _run_ref(r: RunInfo, state: str) -> schemas.CompareRun:

@@ -58,10 +58,12 @@ se convierte en un aviso.
 {"v": 1, "type": "run_end", "time": 1761400950.0, "status": "completed", "epochs_run": 15, "best": 0.93, "total_time_s": 950.0}
 ```
 
-`env.git_dirty` es `true` si al empezar había cambios sin commitear en ficheros versionados
-(`git status --porcelain --untracked-files=no`, con *timeout* de 5 s, solo en el rank 0): ese run puede no
-corresponder a `git_commit`. Es `null` si no hay git o la orden falla, y no aparece en los runs
-anteriores (campo opcional: no cambia la versión del esquema). La web lo muestra junto al commit.
+`env.git_dirty` es `true` si al empezar había cambios sin commitear en el código versionado (`src`,
+`scripts`, `configs`, `paravit.py`, `pyproject.toml`, `uv.lock`, `frontend/src`; no cuentan docs ni
+logs): `git --no-optional-locks status --porcelain --untracked-files=no -- <rutas>`, con *timeout* de
+5 s y solo en el rank 0. Ese run puede no corresponder a `git_commit`. Es `null` si no hay git o la
+orden falla, y no aparece en los runs anteriores (campo opcional: no cambia la versión del esquema).
+La web lo muestra junto al commit.
 
 ## Tipos ampliados
 

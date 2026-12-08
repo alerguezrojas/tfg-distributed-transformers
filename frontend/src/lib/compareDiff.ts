@@ -1,12 +1,19 @@
-// "What changed" of the Compare page: how the server's settings are put in words. A run that did not
-// record a setting is shown as absent, never as a value.
+// "What changed" of the Compare page: how the server's settings are put in words. A run without a
+// value shows why: it did not use the setting (not set) or did not record it (not recorded).
 import type { CompareView } from "./api";
 import { t } from "../i18n";
 
 type Diff = CompareView["diff"];
 export type Setting = Diff["config"][number];
 
+/** The tables of the section; `single` lists what only one run recorded. */
 export type Group = "config" | "environment";
+
+/** A setting with the group its name is written for (environment keys are put in words). */
+export interface Row {
+  group: Group;
+  setting: Setting;
+}
 
 const ENV_LABELS = {
   gpu: "cmp.diff.env.gpu",
@@ -23,26 +30,33 @@ export function settingLabel(group: Group, key: string): string {
   return group === "environment" && key in ENV_LABELS ? t(ENV_LABELS[key as keyof typeof ENV_LABELS]) : key;
 }
 
-/** The text of one cell: 'not recorded' for a run without the value, words for the git state. */
-export function settingValue(group: Group, key: string, value: string | null): string {
-  if (value === null) return t("cmp.diff.absent");
+/** The text of one cell. `unset`: the run's configuration is complete and lacks the key. */
+export function settingValue(group: Group, key: string, value: string | null, unset = false): string {
+  if (value === null) return t(unset ? "cmp.diff.unset" : "cmp.diff.absent");
   if (group === "environment" && key === "git_dirty") return t(value === "true" ? "cmp.diff.dirty.yes" : "cmp.diff.dirty.no");
   return value;
 }
 
-/** What the section shows: the settings that differ and, on request, the ones that do not. */
+const tag = (group: Group, settings: Setting[]): Row[] => settings.map((setting) => ({ group, setting }));
+
+/** The settings that differ and, on request, the ones every run that recorded them shares. */
 export function diffRows(diff: Diff, group: Group, showSame: boolean): Setting[] {
   const changed = group === "config" ? diff.config : diff.environment;
   const same = group === "config" ? diff.config_same : diff.environment_same;
   return showSame ? [...changed, ...same] : changed;
 }
 
-/** How many settings every run shares, in both groups. */
+/** The settings only one run recorded: neither a difference nor shared. */
+export function singleRows(diff: Diff): Row[] {
+  return [...tag("config", diff.config_single), ...tag("environment", diff.environment_single)];
+}
+
+/** How many settings are the same in two or more runs, in both groups. */
 export function sameCount(diff: Diff): number {
   return diff.config_same.length + diff.environment_same.length;
 }
 
 /** Whether there is anything to say at all (runs without manifest or log line record nothing). */
 export function hasDiff(diff: Diff): boolean {
-  return diff.config.length + diff.environment.length + sameCount(diff) > 0;
+  return diff.config.length + diff.environment.length + sameCount(diff) + singleRows(diff).length + diff.paths.length > 0;
 }
