@@ -9,7 +9,7 @@
 > Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Hecho en develop, sin publicar aún (08/12/2026).** A raíz de la comparativa con `tvis` y
+**Publicado en la 1.10.0 (08/12/2026).** A raíz de la comparativa con `tvis` y
 `deepkit-ml` que pidió el tutor ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md),
 PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo deep):
 - **Radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)): captura con
@@ -24,7 +24,6 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   intermitentes de la CI con causa real arreglados (PR #383).
 
 **Siguiente.**
-- Publicar la 1.10.0 con lo anterior.
 - Idea 4.3 de la comparativa, la de más valor para el artículo: con los tiempos por bloque que ya
   guarda la radiografía (`block_fwd_ms`, `block_bwd_ms`, eventos CUDA), contrastar el término de
   cómputo del predictor bloque a bloque en varios modelos (separando calibración y validación).
