@@ -4,6 +4,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Corregido
+
+- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
+  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
+  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
+  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
+
 ## [1.9.0] - 2026-12-08
 
 ### Añadido
@@ -46,13 +53,6 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   principal (`primary`); las tarjetas y la página Dataset la nombran. Sin métrica en la ficha se
   mantiene la regla de la más usada, que también se aplica si ningún run del dataset registró la
   métrica de su ficha (`primary=false`, `missing_metric`, y la web lo indica).
-
-### Corregido
-
-- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
-  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
-  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
-  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
 
 ## [1.8.0] - 2026-12-06
 

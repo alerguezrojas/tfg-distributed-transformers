@@ -12,6 +12,9 @@ from src.benchmark.dataset_sizes import (BIGEARTHNET_TRAIN, BIGEARTHNET_VAL,
                                          resolve_split_sizes)
 
 
+_MODEL = "vit_tiny_patch16_224"
+
+
 @pytest.fixture(autouse=True)
 def cpu_only(monkeypatch):
     """Tests run on CPU (AGENTS.md): even if a GPU is there (and busy training), do not use it."""
@@ -53,7 +56,7 @@ def test_bigearthnet_keeps_its_defaults():
 
 
 def _run(cfg):
-    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50,
+    checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50,
                                profile_disk=False, analyze_ddp=False, config=cfg)
     report = checker.run()
     fmt = ReportFormatter()
@@ -80,8 +83,8 @@ def test_bigearthnet_still_predicts_f1():
 def test_benchmark_uses_model_img_size():
     from src.models.vit import build_model, input_size
     cfg = {"data": {"name": "medmnist_breast"}, "model": {"img_size": 64}}
-    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50, config=cfg)
-    model = build_model(model_name="vit_tiny_patch16_224", pretrained=False,
+    checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50, config=cfg)
+    model = build_model(model_name=_MODEL, pretrained=False,
                         num_classes=checker._spec.num_classes, in_chans=checker._spec.in_channels,
                         img_size=checker._img_size)
     assert input_size(model) == 64
@@ -94,7 +97,8 @@ def test_random_targets_include_auxiliary_columns():
     assert plain.shape == (5, 6)
     aux = get_task("multiclass", aux_sizes=(4, 4), num_main=6).random_targets(5, 6)
     assert aux.shape == (5, 14)
-    assert aux[:, :6].sum(dim=1).eq(1).all() and aux[:, 6:10].sum(dim=1).eq(1).all()
+    for lo, hi in ((0, 6), (6, 10), (10, 14)):
+        assert aux[:, lo:hi].sum(dim=1).eq(1).all()
 
 
 def _gleason_cfg(aux):
@@ -105,10 +109,10 @@ def _gleason_cfg(aux):
 def test_convergence_study_works_with_auxiliary_heads():
     from src.models.vit import build_model
     cfg = _gleason_cfg(True)
-    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50,
+    checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50,
                                config=cfg, convergence_study=True, study_steps=3)
     assert checker._task.aux_columns == 8
-    model = build_model(model_name="vit_tiny_patch16_224", pretrained=False,
+    model = build_model(model_name=_MODEL, pretrained=False,
                         num_classes=checker._spec.head_outputs(cfg["data"]),
                         in_chans=checker._spec.in_channels, img_size=32)
     assert checker._run_convergence_study(model) is not None
@@ -116,6 +120,15 @@ def test_convergence_study_works_with_auxiliary_heads():
 
 def test_task_without_auxiliary_heads_is_unchanged():
     cfg = _gleason_cfg(False)
-    checker = BenchmarkChecker("vit_tiny_patch16_224", [2], [1], ["off"], 100, 50, config=cfg)
+    checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50, config=cfg)
     assert checker._task.aux_columns == 0
     assert checker._spec.head_outputs(cfg["data"]) == checker._spec.num_classes
+
+
+def test_run_with_auxiliary_heads_completes_the_study():
+    checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50, profile_disk=False,
+                               analyze_ddp=False, config=_gleason_cfg(True),
+                               convergence_study=True, study_steps=3)
+    report = checker.run()
+    assert report.study_report is not None
+    assert not report.results[0].oom
