@@ -258,7 +258,11 @@ class MultiClassTask(Task):
         return (preds.argmax(dim=1) == hard.argmax(dim=1)).float().mean().item()
 
     def random_targets(self, n, num_classes):
-        return F.one_hot(torch.randint(0, num_classes, (n,)), num_classes).float()
+        # ``num_classes`` son las de la cabeza principal; las auxiliares se apilan detrás,
+        # como en los objetivos reales (columnas principales + una por clase auxiliar).
+        blocks = [F.one_hot(torch.randint(0, k, (n,)), k).float()
+                  for k in (num_classes, *self.aux_sizes)]
+        return torch.cat(blocks, dim=1)
 
 
 TASKS: dict[str, type[Task]] = {

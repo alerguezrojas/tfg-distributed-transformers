@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
+  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
+  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
+
 ### Corregido
 
 - **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
@@ -18,6 +24,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). El nivel (serious o info)
   sigue contando desde el umbral: ningún run cambia de nivel. Cambian 12 de los 186 runs. Además,
   `gpu_count` reconoce la carpeta `ddp_hetero` (1 GPU) y el batch por GPU solo se reparte en `ddp`.
+- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
+  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
+  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
+  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
 
 ## [1.9.0] - 2026-12-08
 
