@@ -5168,8 +5168,16 @@ export interface components {
         XrayBlockTime: {
             /** Bwd Ms */
             bwd_ms: number | null;
-            /** Fwd Ms */
+            /**
+             * Fwd Ms
+             * @description Forward of the whole block.
+             */
             fwd_ms: number | null;
+            /**
+             * Leaf Fwd Ms
+             * @description Sum of the forward of the leaf modules inside the block; the rest of `fwd_ms` is what runs between them.
+             */
+            leaf_fwd_ms?: number | null;
             /** Name */
             name: string;
         };
@@ -5218,6 +5226,18 @@ export interface components {
              * @description Heads per block; null without attention.
              */
             heads?: number | null;
+            /**
+             * Key Grid
+             * @description The (kh, kw) grid the keys of `attn_rows` are added up on: each cell groups h/kh by w/kw patches.
+             * @default []
+             */
+            key_grid: number[];
+            /**
+             * Notes
+             * @description Epochs left out because their file could not be read.
+             * @default []
+             */
+            notes: string[];
             /**
              * Query Index
              * @description Query patches (flat index in the grid).
@@ -5398,14 +5418,14 @@ export interface components {
             epoch: number;
             /**
              * Measured Ms
-             * @description Sum of the forward time of every module plus the backward time of every block.
+             * @description Forward of every block plus forward of the leaf modules outside the blocks plus backward of every block.
              */
             measured_ms: number | null;
             /** Modules */
             modules: components["schemas"]["XrayModule"][];
             /**
              * Outside Ms
-             * @description `step_ms - measured_ms`: optimizer, the backward outside the blocks and the hooks' own cost.
+             * @description `step_ms - measured_ms`: optimizer, loss, the backward outside the blocks and the hooks' own cost.
              */
             outside_ms: number | null;
             /** Step Ms */

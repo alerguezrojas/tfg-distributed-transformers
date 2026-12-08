@@ -375,13 +375,23 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   muestras con miniatura PNG en data URI y clase real, bloques, rejilla, cabezas, filas de atención,
   reloj), `/xray/sample?epoch=&sample=` (mapas `[bloque][fila][col]`, clase predicha y probabilidades
   de `epoch_<EEE>.npz`), `/xray/attention?epoch=&sample=&block=&head=` (bajo demanda) y
-  `/xray/step?epoch=` (módulos, histogramas, tiempos; `measured_ms` = forward de todos los módulos
-  más backward de todos los bloques y `outside_ms` = `step_ms - measured_ms`). Épocas, muestra,
+  `/xray/step?epoch=` (módulos, histogramas, tiempos; `measured_ms` = forward de cada bloque
+  (`block_fwd_ms`, medido alrededor del bloque entero) + forward de los módulos hoja fuera de los
+  bloques + backward de cada bloque, y `outside_ms` = `step_ms - measured_ms`: optimizador, pérdida,
+  backward fuera de los bloques y coste de los hooks; `leaf_fwd_ms` es lo que suman los módulos hoja
+  de cada bloque, menos que su forward porque la atención q·k, el softmax y las sumas residuales corren
+  entre ellos). Un `.npz` ilegible o incoherente no tumba el índice: esa época se omite con una nota
+  (`notes`). Épocas, muestra,
   bloque o cabeza inexistentes dan 404; un `.npz` sin las claves del contrato, 400. Los valores se
   redondean a tres cifras significativas y `token_change` es `null` donde el bloque cambia la forma
-  de su entrada (se dice "no comparable"). Estado en la URL: `epoch`, `sample`, `block` y `head`
-  (desde 1), `layer` (`token_norm|token_change|attn|rollout`), `stepEpoch` y `order`
-  (`depth|time`). El mapa se dibuja en un `<canvas>` de una celda por píxel ampliado con
+  de su entrada (se dice "no comparable"). Estado en la URL: `epoch`, `block` y `head` (desde 1), `sample` (desde 0, como
+  en la API), `query` (posición de la consulta guardada, desde 0), `layer`
+  (`token_norm|token_change|attn|rollout`), `stepEpoch` y `order` (`depth|time`). Al volver al banco
+  se conservan `epoch` y `block`, que comparten, y se quitan los demás. Las claves de la atención de
+  una consulta se suman en `key_grid` (kh × kw celdas de h/kh × w/kw patches): el mapa y su texto lo
+  dicen. La cabecera dice la clase real y la predicha con la probabilidad de cada clase predicha
+  (multietiqueta), y distingue "sin probabilidades guardadas" de "ninguna clase supera el umbral"; la
+  lectura de la atención da el % que va a los tokens de prefijo (`attn_prefix`). El mapa se dibuja en un `<canvas>` de una celda por píxel ampliado con
   `image-rendering: pixelated`; la escala de cada capa es la misma en todos los bloques (máximo sobre
   todos), salvo la del mapa de un patch, que es propia. Clic en la imagen (o el selector "Query
   patch", accesible con teclado) pide la fila de atención de la consulta guardada más cercana.

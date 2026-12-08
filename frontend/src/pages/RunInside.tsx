@@ -2,7 +2,7 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
 import { InsideBench } from "../components/inside/InsideBench";
 import { InsideTour } from "../components/inside/InsideTour";
-import { XRAY_PARAMS, XrayView } from "../components/inside/XrayView";
+import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
 import { PageTitle, Segmented } from "../components/ui/primitives";
@@ -27,7 +27,7 @@ export function RunInside() {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (m !== "xray") for (const k of XRAY_PARAMS) next.delete(k);
+        if (m !== "xray") for (const k of XRAY_ONLY_PARAMS) next.delete(k);
         if (m === "bench" || m === "xray") next.set("mode", m);
         else {
           next.delete("mode");

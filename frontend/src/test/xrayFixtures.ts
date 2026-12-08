@@ -9,8 +9,28 @@ export const KEYS = 2;
 const PIXEL = 1 as const;
 const BLOCKS = ["backbone.blocks.0", "backbone.blocks.1", "backbone.blocks.2"];
 
-const map = (peak: number, at: [number, number]): number[][] =>
-  Array.from({ length: GRID }, (_, r) => Array.from({ length: GRID }, (_, c) => (r === at[0] && c === at[1] ? peak : peak / 10)));
+const map = (peak: number, at: [number, number], gh = GRID, gw = GRID): number[][] =>
+  Array.from({ length: gh }, (_, r) => Array.from({ length: gw }, (_, c) => (r === at[0] && c === at[1] ? peak : peak / 10)));
+
+/** A radiograph on a 4 x 6 grid (not square, so a transposed reading shows): the index, the sample
+ * and the attention rows, with the keys added up on 4 x 3 cells of 1 x 2 patches. */
+export const RECT = { gh: 4, gw: 6 };
+export function xrayIndexRect(): XrayIndex {
+  return xrayIndex({ grid: [RECT.gh, RECT.gw], query_index: [7, 10, 13, 16], key_grid: [4, 3] });
+}
+export function xraySampleRect(): XraySample {
+  const m = (peak: number, at: [number, number]) => map(peak, at, RECT.gh, RECT.gw);
+  return xraySample({
+    grid: [RECT.gh, RECT.gw],
+    token_norm: [m(1, [0, 0]), m(2, [1, 1]), m(4, [2, 5])],
+    token_change: [m(0.5, [0, 1]), m(0.25, [1, 2]), m(0.125, [2, 3])],
+    attn_cls: [0, 1, 2].map(() => [m(0.2, [1, 4]), m(0.1, [3, 3])]),
+    rollout: m(0.3, [3, 0]),
+  });
+}
+export function xrayAttentionRect(): XrayAttention {
+  return xrayAttention({ grid: [RECT.gh, RECT.gw], keys: [4, 3], query_index: [7, 10, 13, 16], maps: [0, 1, 2, 3].map(() => map(0.5, [0, 2], 4, 3)) });
+}
 
 export function xrayIndex(over: Partial<XrayIndex> = {}): XrayIndex {
   return {
@@ -31,6 +51,8 @@ export function xrayIndex(over: Partial<XrayIndex> = {}): XrayIndex {
     attn_query: "cls",
     attention_rows: PIXEL,
     query_index: [5, 10],
+    key_grid: [KEYS, KEYS],
+    notes: [],
     timer: "cuda_event",
     ...over,
   };
@@ -86,13 +108,13 @@ export function xrayStep(over: Partial<XrayStep> = {}): XrayStep {
     batch: 10,
     timer: "cuda_event",
     step_ms: 30,
-    measured_ms: 24,
-    outside_ms: 6,
+    measured_ms: 20.6,
+    outside_ms: 9.4,
     bins: 5,
     blocks: [
-      { name: BLOCKS[0]!, fwd_ms: 2, bwd_ms: 4 },
-      { name: BLOCKS[1]!, fwd_ms: 3, bwd_ms: 6 },
-      { name: BLOCKS[2]!, fwd_ms: 1, bwd_ms: 2 },
+      { name: BLOCKS[0]!, fwd_ms: 2.5, bwd_ms: 4, leaf_fwd_ms: 1.75 },
+      { name: BLOCKS[1]!, fwd_ms: 4, bwd_ms: 6, leaf_fwd_ms: 3 },
+      { name: BLOCKS[2]!, fwd_ms: 1.5, bwd_ms: 2, leaf_fwd_ms: 1 },
     ],
     modules: [
       mod("backbone.patch_embed.proj", "Conv2d", -1, 0.5),

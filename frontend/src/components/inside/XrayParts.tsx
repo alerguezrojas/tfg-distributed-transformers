@@ -43,9 +43,10 @@ export function ScaleLegend({ stops, max, text }: { stops: string[]; max: number
 }
 
 /** Histogram of a module's output as a filled outline, with no axes (a row of the stack). */
-export function MiniHistogram({ counts, label, color }: { counts: number[]; label: string; color: string }) {
+export function MiniHistogram({ counts, color }: { counts: number[]; color: string }) {
+  // Decoration: the module card gives the same histogram with its axes and a text alternative.
   return (
-    <svg viewBox="0 0 72 20" preserveAspectRatio="none" role="img" aria-label={label} className="block h-5 w-[72px] shrink-0">
+    <svg viewBox="0 0 72 20" preserveAspectRatio="none" aria-hidden className="block h-5 w-[72px] shrink-0">
       <path d={histPath(counts, 72, 20)} fill={color} fillOpacity={0.85} />
     </svg>
   );

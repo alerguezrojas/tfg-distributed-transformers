@@ -85,6 +85,37 @@ describe("the grid", () => {
   });
 });
 
+describe("a grid that is not square", () => {
+  // 4 rows by 6 columns: a mix-up of height and width gives other cells here, not the same ones.
+  it("reads a click as row from the height and column from the width", () => {
+    expect(cellAt(0.9, 0.3, 4, 6)).toEqual({ row: 1, col: 5 });
+    expect(cellAt(0.3, 0.9, 4, 6)).toEqual({ row: 3, col: 1 });
+  });
+
+  it("splits a flat index by the width, not the height", () => {
+    expect(cellOf(16, 6)).toEqual({ row: 2, col: 4 });
+    expect(cellBox(2, 4, 4, 6).left).toBeCloseTo((100 * 4) / 6);
+    expect(cellBox(2, 4, 4, 6).top).toBeCloseTo(50);
+    expect(cellBox(2, 4, 4, 6).width).toBeCloseTo(100 / 6);
+    expect(cellBox(2, 4, 4, 6).height).toBeCloseTo(25);
+  });
+
+  it("finds the nearest stored query on a 4 x 6 grid", () => {
+    const queries = [7, 10, 13, 16];       // (1,1), (1,4), (2,1), (2,4)
+    expect(nearestQuery(queries, 6, 1, 5)).toBe(1);
+    expect(nearestQuery(queries, 6, 3, 0)).toBe(2);
+    expect(nearestQuery(queries, 6, 3, 5)).toBe(3);
+  });
+
+  it("draws the map row by row at the width of the grid", () => {
+    const map = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]];
+    const px = heatPixels(map, 1, STOPS, 1, 1);
+    expect(px).toHaveLength(4 * 6 * 4);
+    expect(Array.from(px.slice((1 * 6 + 5) * 4, (1 * 6 + 5) * 4 + 3))).toEqual([255, 255, 255]);
+    expect(peakOf(map)).toEqual({ row: 1, col: 5, value: 1 });
+  });
+});
+
 describe("parameters", () => {
   it("clamps integers and falls back when it is not a number", () => {
     expect(clampInt("5", 1, 3, 2)).toBe(3);
@@ -143,7 +174,7 @@ describe("modules", () => {
   });
 
   it("gives the share of the step that no module explains", () => {
-    expect(outsideShare(step)).toBeCloseTo(20);
+    expect(outsideShare(step)).toBeCloseTo(31.33, 1);
     expect(outsideShare({ step_ms: null, outside_ms: 1 })).toBeNull();
   });
 

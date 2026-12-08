@@ -52,11 +52,20 @@ def _thumb(k: int) -> np.ndarray:
     return img
 
 
-def _blob(rng, k: int, strength: float) -> np.ndarray:
-    """An (h, w) map with a bump on the disc of the sample's picture, plus noise."""
-    y, x = np.mgrid[0:HW, 0:HW]
-    cy, cx = (16 + 12 * k) / 8, (40 - 10 * k) / 8
-    return strength * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / 4.0) + 0.05 * rng.random((HW, HW))
+def _blob(rng, k: int, strength: float, grid=(HW, HW)) -> np.ndarray:
+    """A map of ``grid`` = (h, w) with a bump on the disc of the sample's picture, plus noise. The
+    bump sits at the same fraction of the height and width whatever the grid, so a transposed
+    reading of a non-square grid puts it in the wrong place."""
+    gh, gw = grid
+    y, x = np.mgrid[0:gh, 0:gw]
+    cy, cx = (16 + 12 * k) / 64 * gh, (40 - 10 * k) / 64 * gw
+    return strength * np.exp(-((y - cy) ** 2 + (x - cx) ** 2) / 4.0) + 0.05 * rng.random((gh, gw))
+
+
+def key_cells(n: int, key_grid: int = KEY_SIDE) -> int:
+    """Cells the keys are added up on along a side of ``n`` patches: the largest divisor of ``n``
+    that does not exceed ``key_grid`` (contract 4.1), so each cell groups ``n / cells`` patches."""
+    return max(d for d in range(1, min(n, key_grid) + 1) if n % d == 0)
 
 
 def block_names(kind: str) -> list[str]:
@@ -69,35 +78,38 @@ def block_names(kind: str) -> list[str]:
     return [f"backbone.blocks.{i}" for i in range(B)]
 
 
-def make_xray_arrays(kind: str = "vit", epoch: int = 1, seed: int = 0) -> dict[str, np.ndarray]:
+def make_xray_arrays(kind: str = "vit", epoch: int = 1, seed: int = 0,
+                     grid: tuple[int, int] = (HW, HW)) -> dict[str, np.ndarray]:
     """The contents of one ``xray_<EEE>.npz`` (section 4.1)."""
     rng = np.random.default_rng(seed + epoch)
     names = block_names(kind)
-    norm = np.zeros((S, B, HW, HW), np.float32)
-    change = np.zeros((S, B, HW, HW), np.float32)
+    gh, gw = grid
+    norm = np.zeros((S, B, gh, gw), np.float32)
+    change = np.zeros((S, B, gh, gw), np.float32)
     for k in range(S):
         for b in range(B):
-            norm[k, b] = _blob(rng, k, 1.0 + b)
-            change[k, b] = _blob(rng, k, 0.3 + 0.1 * b)
+            norm[k, b] = _blob(rng, k, 1.0 + b, grid)
+            change[k, b] = _blob(rng, k, 0.3 + 0.1 * b, grid)
     if kind == "cnn":
         change[:, 2] = np.nan            # the first block of a stage changes the shape of its input
     out: dict[str, np.ndarray] = {
         "positions": np.array(POSITIONS, np.int64), "blocks": np.array(names),
-        "grid": np.array([HW, HW], np.int64),
+        "grid": np.array([gh, gw], np.int64),
         "token_norm": norm.astype(np.float16), "token_change": change.astype(np.float16),
     }
     if kind != "vit":
         return out
-    attn = np.zeros((S, B, H, HW, HW), np.float32)
+    attn = np.zeros((S, B, H, gh, gw), np.float32)
     for k in range(S):
         for b in range(B):
             for h in range(H):
-                m = _blob(rng, k, 1.0 + h) if h else rng.random((HW, HW))
+                m = _blob(rng, k, 1.0 + h, grid) if h else rng.random((gh, gw))
                 attn[k, b, h] = m / m.sum() * 0.9          # the other 10 % goes to the prefix
-    roll = np.stack([_blob(rng, k, 2.0) for k in range(S)])
-    cells = np.linspace(HW // 4, HW - HW // 4 - 1, G_SIDE).round().astype(np.int64)
-    qi = np.array([r * HW + c for r in cells for c in cells], np.int64)
-    rows = rng.random((R, B, H, len(qi), KEY_SIDE, KEY_SIDE)).astype(np.float32)
+    roll = np.stack([_blob(rng, k, 2.0, grid) for k in range(S)])
+    rs = np.linspace(gh // 4, gh - gh // 4 - 1, G_SIDE).round().astype(np.int64)
+    cs = np.linspace(gw // 4, gw - gw // 4 - 1, G_SIDE).round().astype(np.int64)
+    qi = np.array([r * gw + c for r in rs for c in cs], np.int64)
+    rows = rng.random((R, B, H, len(qi), key_cells(gh), key_cells(gw))).astype(np.float32)
     rows /= rows.sum(axis=(-1, -2), keepdims=True)
     out.update({
         "attn_cls": attn.astype(np.float16), "attn_query": np.array("cls"),
@@ -136,7 +148,8 @@ def make_step_arrays(kind: str = "vit", epoch: int = 2, seed: int = 0) -> dict[s
     has_w = np.array([k in ("Linear", "Conv2d", "LayerNorm", "BatchNorm2d") for k in kinds])
     fwd = rng.uniform(0.05, 1.5, n).astype(np.float32)
     block = np.array([b for _, _, b in mods], np.int64)
-    bfwd = np.array([fwd[block == b].sum() for b in range(B)], np.float32)
+    # a block's forward is measured around the whole block: more than its leaf modules add up to
+    bfwd = np.array([fwd[block == b].sum() * 1.3 for b in range(B)], np.float32)
     bbwd = (bfwd * 2.1).astype(np.float32)
     if kind == "cnn":
         bbwd[0] = np.nan                 # the backward of the first block could not be measured
@@ -149,13 +162,13 @@ def make_step_arrays(kind: str = "vit", epoch: int = 2, seed: int = 0) -> dict[s
         "w_rms": np.where(has_w, rng.uniform(0.01, 0.1, n), np.nan).astype(np.float32),
         "wgrad_rms": np.where(has_w, rng.uniform(1e-5, 1e-3, n), np.nan).astype(np.float32),
         "fwd_ms": fwd, "block_fwd_ms": bfwd, "block_bwd_ms": bbwd,
-        "step_ms": np.float32(fwd.sum() + bbwd.sum() + 7.5),
+        "step_ms": np.float32(bfwd.sum() + fwd[block < 0].sum() + np.nansum(bbwd) + 7.5),
         "timer": np.array("cpu_wall" if kind == "cnn" else "cuda_event"),
         "epoch": np.array(epoch, np.int64), "batch": np.array(10, np.int64),
     }
 
 
-def make_xray_run(root: Path, kind: str = "vit", *, xray_epochs=XRAY_EPOCHS, step_epochs=STEP_EPOCHS,
+def make_xray_run(root: Path, kind: str = "vit", *, grid: tuple[int, int] = (HW, HW), xray_epochs=XRAY_EPOCHS, step_epochs=STEP_EPOCHS,
                   monitor_epochs=MONITOR_EPOCHS) -> Path:
     """Write the run under ``root/logs/...`` and return its ``inspect_<STAMP>`` folder."""
     if kind not in KINDS:
@@ -180,7 +193,7 @@ def make_xray_run(root: Path, kind: str = "vit", *, xray_epochs=XRAY_EPOCHS, ste
                             probs=(p / p.sum(axis=1, keepdims=True)).astype(np.float16),
                             loss=np.zeros(M, np.float32), threshold=np.float32(0.5))
     for ep in xray_epochs:
-        np.savez_compressed(d / f"xray_{ep:03d}.npz", **make_xray_arrays(kind, ep))
+        np.savez_compressed(d / f"xray_{ep:03d}.npz", **make_xray_arrays(kind, ep, grid=grid))
     for ep in step_epochs:
         np.savez_compressed(d / f"step_{ep:03d}.npz", **make_step_arrays(kind, ep))
     return d

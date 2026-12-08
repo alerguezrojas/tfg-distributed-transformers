@@ -52,7 +52,10 @@ function StepBody({
   const sorted = useMemo(() => byTime(step.modules), [step.modules]);
   const maxFwd = maxForward(step.modules);
   const maxBlock = maxBlockTime(step);
-  const maxGroup = Math.max(0, ...groups.map((g) => g.fwdMs));
+  // A block's bar and figure are its own forward, measured around the whole block; the leaf modules
+  // inside add up to less. The modules outside the blocks have no such time: their sum is used.
+  const groupFwd = (block: number, leaf: number) => (block >= 0 ? (step.blocks[block]?.fwd_ms ?? leaf) : leaf);
+  const maxGroup = Math.max(0, ...groups.map((g) => groupFwd(g.block, g.fwdMs)));
   const share = outsideShare(step);
   const toggle = (block: number) =>
     setOpen((prev) => {
@@ -79,7 +82,7 @@ function StepBody({
           {withBlock && m.block >= 0 ? `${blockName(m.block)}: ` : ""}
           {shortName(m.name, m.block)} <span className="text-slab-ink-2">{m.kind}</span>
         </span>
-        <span className="max-sm:hidden"><MiniHistogram counts={m.hist} color={FWD} label="" /></span>
+        <span className="max-sm:hidden"><MiniHistogram counts={m.hist} color={FWD} /></span>
         <span className="tnum max-sm:hidden">{fmtStat(m.act.rms)}</span>
         <span className="tnum max-sm:hidden">{fmtStat(m.grad_rms)}</span>
         <span className="tnum max-sm:hidden">{m.units_off == null ? "-" : fmtShare(m.units_off)}</span>
@@ -166,6 +169,7 @@ function StepBody({
                 </button>
               )}
             </div>
+            <p className="m-0 max-w-3xl text-xs text-slab-ink-2">{t("xray.groupNote")}</p>
             <div aria-hidden className="grid grid-cols-[minmax(0,1fr)_7rem] gap-x-3 px-2 text-xs text-slab-ink-2 max-sm:hidden sm:grid-cols-[minmax(0,1.5fr)_72px_4.5rem_4.5rem_4rem_8rem]">
               <span>{t("xray.col.module")}</span>
               <span>{t("xray.col.dist")}</span>
@@ -191,9 +195,13 @@ function StepBody({
                         {expanded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
                         <span className="min-w-0">
                           <span className="font-medium">{blockName(g.block)}</span>{" "}
-                          <span className="text-xs text-slab-ink-2">{t("xray.group.summary", { count: g.modules.length, fwd: fmtMs(g.fwdMs) })}</span>
+                          <span className="text-xs text-slab-ink-2">
+                            {g.block >= 0
+                              ? t("xray.group.summary", { count: g.modules.length, fwd: fmtMs(groupFwd(g.block, g.fwdMs)), leaf: fmtMs(g.fwdMs) })
+                              : t("xray.group.summaryOut", { count: g.modules.length, fwd: fmtMs(g.fwdMs) })}
+                          </span>
                         </span>
-                        <TimeBar ms={g.fwdMs} max={maxGroup} />
+                        <TimeBar ms={groupFwd(g.block, g.fwdMs)} max={maxGroup} />
                       </button>
                       {expanded && <ul className="m-0 mt-1 flex list-none flex-col p-0 pl-3">{g.modules.map((x) => row(x.index, x.module, false))}</ul>}
                     </li>

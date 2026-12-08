@@ -170,7 +170,8 @@ def test_step_matches_the_arrays_and_computes_the_time_outside_the_modules(make_
     assert m["hist"] == z["act_hist"][6].tolist() and j["bins"] == fx.BINS
     assert m["kind"] == "GELU" and m["units_off"] == pytest.approx(0.15) and m["w_rms"] is None
     assert j["modules"][1]["units_off"] is None and j["modules"][1]["w_rms"] is not None   # NaN -> null
-    measured = float(z["fwd_ms"].sum() + z["block_bwd_ms"].sum())
+    # a block counts once, by its own forward; only the leaf modules outside the blocks add theirs
+    measured = float(z["block_fwd_ms"].sum() + z["fwd_ms"][z["block"] < 0].sum() + z["block_bwd_ms"].sum())
     assert j["measured_ms"] == pytest.approx(measured, rel=1e-3)
     assert j["outside_ms"] == pytest.approx(7.5, rel=1e-2) and j["step_ms"] == pytest.approx(float(z["step_ms"]), rel=1e-3)
     assert [b["name"] for b in j["blocks"]] == fx.block_names("vit")
@@ -222,3 +223,74 @@ def test_step_blocks_come_from_the_step_file_and_a_missing_time_is_null(make_cli
     assert [b["name"] for b in j["blocks"]] == fx.block_names("cnn")
     assert j["blocks"][0]["bwd_ms"] is None and j["blocks"][1]["bwd_ms"] is not None
     assert j["measured_ms"] is not None and j["timer"] == "cpu_wall"
+
+
+def test_block_forward_is_the_whole_block_and_leaf_time_is_reported_apart(make_client):
+    c = make_client()
+    j = c.get(f"{URL}/xray/step?epoch=2").json()
+    z = np.load(c.inspect_dir / "step_002.npz")
+    for i, b in enumerate(j["blocks"]):
+        assert b["fwd_ms"] == pytest.approx(float(z["block_fwd_ms"][i]), rel=1e-3)
+        assert b["leaf_fwd_ms"] == pytest.approx(float(z["fwd_ms"][z["block"] == i].sum()), rel=1e-3)
+        assert b["fwd_ms"] > b["leaf_fwd_ms"]          # what runs between the leaf modules
+
+
+def test_non_square_grid_keeps_rows_and_columns_apart(make_client):
+    """A 4 x 6 grid: a transposed reading would swap the shapes and the place of the bump."""
+    c = make_client(grid=(4, 6))
+    idx = c.get(f"{URL}/xray").json()
+    assert idx["grid"] == [4, 6] and idx["key_grid"] == [4, 3]       # 6 patches by 3 cells: 2 each
+    assert idx["query_index"] == [1 * 6 + 1, 1 * 6 + 4, 2 * 6 + 1, 2 * 6 + 4]
+    j = c.get(f"{URL}/xray/sample?epoch=3&sample=0").json()
+    z = np.load(c.inspect_dir / "xray_003.npz")
+    assert np.array(j["token_norm"]).shape == (fx.B, 4, 6) and np.array(j["attn_cls"]).shape == (fx.B, fx.H, 4, 6)
+    assert np.array(j["rollout"]).shape == (4, 6)
+    m = np.array(j["token_norm"][0])
+    row, col = np.unravel_index(m.argmax(), m.shape)
+    assert (row, col) == tuple(np.unravel_index(z["token_norm"][0, 0].astype(float).argmax(), (4, 6)))
+    assert col > row                                   # the disc of sample 0 is to the right and above
+    a = c.get(f"{URL}/xray/attention?epoch=3&sample=0&block=1&head=1").json()
+    assert a["grid"] == [4, 6] and a["keys"] == [4, 3]
+    assert np.array(a["maps"]).shape == (4, 4, 3)
+    assert np.allclose(a["maps"], z["attn_rows"][0, 1, 1].astype(float), rtol=1e-2, atol=1e-4)
+
+
+def test_key_cells_group_exactly_the_patches():
+    assert [fx.key_cells(n) for n in (8, 6, 7, 3, 16)] == [4, 3, 1, 3, 4]
+
+
+def test_index_skips_an_unreadable_epoch_with_a_note(make_client):
+    c = make_client()
+    (c.inspect_dir / "xray_005.npz").write_bytes(b"not a zip")
+    (c.inspect_dir / "step_006.npz").write_bytes(b"")
+    j = c.get(f"{URL}/xray").json()
+    assert j["available"] and j["sample_epochs"] == [1, 3] and j["step_epochs"] == [2, 3]
+    assert len(j["notes"]) == 2 and "epoch 5" in j["notes"][0] and j["blocks"] == fx.block_names("vit")
+    assert j["timer"] == "cuda_event"
+
+
+def test_index_skips_an_epoch_whose_arrays_disagree(make_client):
+    c = make_client()
+    z = dict(np.load(c.inspect_dir / "xray_003.npz"))
+    z["blocks"] = z["blocks"][:2]                      # B in token_norm is 4
+    np.savez_compressed(c.inspect_dir / "xray_004.npz", **z)
+    j = c.get(f"{URL}/xray").json()
+    assert j["sample_epochs"] == [1, 3] and "contract" in j["notes"][0]
+    assert c.get(f"{URL}/xray/sample?epoch=4&sample=0").status_code == 400
+
+
+def test_step_with_wrong_lengths_is_a_400(make_client):
+    c = make_client()
+    z = dict(np.load(c.inspect_dir / "step_002.npz"))
+    z["grad_rms"] = z["grad_rms"][:-1]
+    np.savez_compressed(c.inspect_dir / "step_002.npz", **z)
+    assert c.get(f"{URL}/xray/step?epoch=2").status_code == 400
+    z = dict(np.load(c.inspect_dir / "step_003.npz"))
+    z["step_ms"] = np.array([1.0, 2.0], np.float32)
+    np.savez_compressed(c.inspect_dir / "step_003.npz", **z)
+    assert c.get(f"{URL}/xray/step?epoch=3").status_code == 400
+
+
+def test_out_of_range_names_are_translated(make_client):
+    r = make_client().get(f"{URL}/xray/attention?epoch=1&sample=0&block=9&head=0", headers={"X-Paravit-Lang": "es"})
+    assert r.status_code == 404 and "bloque" in r.json()["detail"]

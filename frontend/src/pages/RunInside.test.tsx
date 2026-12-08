@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { AppRoutes, Providers, createQueryClient } from "../App";
 import type { ArchitectureView, EpochMap, LayerStudy, RunAlerts } from "../lib/api";
 import { ThemeProvider } from "../lib/theme";
 import { EPOCH_MAP, layerStudy, runAlerts, runDetail } from "../test/fixtures";
-import { xrayAttention, xrayIndex, xraySample, xrayStep } from "../test/xrayFixtures";
+import { xrayAttention, xrayAttentionRect, xrayIndex, xrayIndexRect, xraySample, xraySampleRect, xrayStep } from "../test/xrayFixtures";
 
 vi.mock("../components/EChart", () => ({
   EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
@@ -318,9 +318,9 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray`);
     expect(await screen.findByText("Clock: GPU time, measured with CUDA events.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Block 2: forward 3 ms, backward 6 ms")).toBeInTheDocument();
+    expect(screen.getByLabelText("Block 2: forward 4 ms, backward 6 ms")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Time outside the modules" })).toBeInTheDocument();
-    expect(screen.getByText(/The step took 30 ms\. The modules account for 24 ms .* The other 6 ms \(20%\) is time outside the modules/)).toBeInTheDocument();
+    expect(screen.getByText(/The step took 30 ms\. 20.6 ms is measured.* The other 9.4 ms \(31%\) is time outside the modules/)).toBeInTheDocument();
   });
 
   it("says when the times are CPU wall time", async () => {
@@ -366,6 +366,95 @@ describe("Inside the model: X-ray", () => {
     mockApi({ ...XRAY, [`${RUN}/xray`]: { ...xrayIndex(), available: false, reason: "This run has no radiograph." } });
     renderAt(`/runs/${ID}/inside?mode=xray`);
     expect(await screen.findByText("This run has no radiograph.")).toBeInTheDocument();
+  });
+
+  it("reads a grid that is not square without swapping rows and columns", async () => {
+    const f = mockApi({
+      ...XRAY,
+      [`${RUN}/xray`]: xrayIndexRect(),
+      [`${RUN}/xray/sample`]: xraySampleRect(),
+      [`${RUN}/xray/attention`]: xrayAttentionRect(),
+    });
+    renderAt(`/runs/${ID}/inside?mode=xray&block=3`);
+    // The bump of block 3 is at row 2, column 5 of a 4 x 6 grid (0-based): row 3, column 6 as read.
+    const img = await screen.findByRole("img", { name: "Token energy at block 3: strongest at row 3, column 6 (4)." });
+    expect(screen.getByText(/a 4 by 6 grid of patches/)).toBeInTheDocument();
+    expect(screen.getByText(/coarser grid of 4 by 3 cells, each grouping 1 by 2 patches/)).toBeInTheDocument();
+    const box = img.parentElement!;
+    box.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.click(box, { clientX: 560, clientY: 130 });       // row 1, column 5: nearest stored is (1, 4)
+    expect(await screen.findByText("Nearest stored query: row 2, column 5.")).toBeInTheDocument();
+    expect(urls(f)).toContain(`${RUN}/xray/attention?epoch=3&sample=0&block=2&head=0`);
+    expect(await screen.findByText(/Each cell of the map adds up the attention to 1 by 2 patches/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /a cell is 1 by 2 patches/ })).toBeInTheDocument();
+  });
+
+  it("puts the chosen query in the URL and asks for it again on a new load", async () => {
+    const f = mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=3&query=1`);
+    expect(await screen.findByText("Nearest stored query: row 3, column 3.")).toBeInTheDocument();
+    expect(urls(f)).toContain(`${RUN}/xray/attention?epoch=3&sample=0&block=2&head=0`);
+  });
+
+  it("gives the probability of every predicted class and tells none from no probabilities", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ pred: [1, 2], probs: [0.1, 0.6, 0.55] }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("Image 1. True class: benign. Predicted: low (60%), high (55%).")).toBeInTheDocument();
+  });
+
+  it("says no class passes the threshold, and no probabilities, as different things", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ pred: [], probs: [0.1, 0.3, 0.2] }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/No class passes the threshold; the most likely is low \(30%\)/)).toBeInTheDocument();
+    cleanup();
+    mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ pred: [], probs: [] }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/No probabilities were stored for this epoch/)).toBeInTheDocument();
+  });
+
+  it("says how much of the attention goes to the prefix tokens", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&layer=attn&head=2`);
+    expect(await screen.findByText(/10% of its attention goes to the prefix tokens and is not in the map/)).toBeInTheDocument();
+  });
+
+  it("says when no attention rows are stored at all", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray`]: xrayIndex({ attention_rows: 0, query_index: [], key_grid: [] }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("This radiograph stores no rows of where each patch looks.")).toBeInTheDocument();
+  });
+
+  it("can always pause while playing, even if the map changes to the rollout", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=1`);
+    await userEvent.click(await screen.findByRole("button", { name: "Play" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Rollout" }));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
+  });
+
+  it("gives the forward of the whole block in its header and the leaf modules apart", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("7 modules, forward 2.5 ms, of it 1.75 ms in its leaf modules".replace("7", "2"))).toBeInTheDocument();
+    expect(screen.getByText(/what runs between them/)).toBeInTheDocument();
+  });
+
+  it("keeps the epoch and the block when going back to the workbench, and drops the rest", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&epoch=1&block=1&head=2&layer=attn`);
+    await screen.findByRole("heading", { name: "One image, block by block" });
+    await userEvent.click(screen.getByRole("button", { name: "Workbench" }));
+    expect(await screen.findByRole("heading", { name: "Block 1" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Alerts of epoch 1" })).toBeInTheDocument();
+  });
+
+  it("lists the epochs the server left out", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray`]: xrayIndex({ notes: ["Sample radiograph of epoch 5 skipped: broken."] }) });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText("Sample radiograph of epoch 5 skipped: broken.")).toBeInTheDocument();
   });
 
   it("leaves the mode for the workbench", async () => {

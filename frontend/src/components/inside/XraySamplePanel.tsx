@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useT } from "../../i18n";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useT, type TFunction } from "../../i18n";
 import { api, type XrayIndex, type XraySample } from "../../lib/api";
 import { fmtValue } from "../../lib/charts";
 import { cn } from "../../lib/utils";
@@ -24,6 +24,8 @@ export interface XrayState {
   block: number;
   head: number;
   layer: XrayLayer;
+  /** Chosen stored query (position in ``query_index``), or null. */
+  query: number | null;
 }
 
 function prefersReducedMotion(): boolean {
@@ -42,7 +44,7 @@ export function XraySamplePanel({
   const nBlocks = index.blocks.length;
   const nSamples = index.samples.length;
   const sample = clampInt(state.sample, 0, Math.max(0, nSamples - 1), 0);
-  const [query, setQuery] = useState<number | null>(null);
+  const setQuery = useCallback((q: number | null) => set({ query: q }), [set]);
   const [playing, setPlaying] = useState(false);
   const reduced = prefersReducedMotion();
 
@@ -59,7 +61,7 @@ export function XraySamplePanel({
   const block = clampInt(state.block, 1, Math.max(1, nBlocks), nBlocks);
   const head = clampInt(state.head, 1, Math.max(1, index.heads ?? 1), 1);
   const canQuery = hasAttention && sample < index.attention_rows && index.query_index.length > 0;
-  const activeQuery = canQuery ? query : null;
+  const activeQuery = canQuery && state.query != null && state.query < index.query_index.length ? state.query : null;
 
   const att = useQuery({
     queryKey: ["xray-attention", runId, epoch, sample, block - 1, head - 1],
@@ -101,22 +103,26 @@ export function XraySamplePanel({
     : layerMap(d, layer, block - 1, head - 1, maxima);
   const layerName = t(`xray.layer.${shown.layer}`);
   const peak = peakOf(shown.map);
+  // The keys of a query are added up on kh x kw cells, each grouping n x m patches.
+  const [kh, kw] = att.data && attMap ? [att.data.keys[0] ?? gh, att.data.keys[1] ?? gw] : [gh, gw];
+  const cellN = kh > 0 ? gh / kh : 1;
+  const cellM = kw > 0 ? gw / kw : 1;
   const alt = peak
-    ? t("xray.mapAlt", { layer: layerName, block, row: peak.row + 1, col: peak.col + 1, value: fmtValue(peak.value) })
+    ? t(shown.layer === "query" ? "xray.mapAltQuery" : "xray.mapAlt", {
+        layer: layerName, block, row: peak.row + 1, col: peak.col + 1, value: fmtValue(peak.value), n: cellN, m: cellM,
+      })
     : layerName;
+  const prefix = d.attn_prefix?.[block - 1]?.[head - 1] ?? null;
   const queryText = t(d.attn_query === "mean" ? "xray.query.mean" : "xray.query.cls");
   const qCell = activeQuery != null ? cellOf(index.query_index[activeQuery] ?? 0, gw) : null;
   const how =
     shown.layer === "query" && qCell
-      ? t("xray.how.query", { row: qCell.row + 1, col: qCell.col + 1, head, block })
-      : t(`xray.how.${shown.layer}`, { block, head, query: queryText });
+      ? t("xray.how.query", { row: qCell.row + 1, col: qCell.col + 1, head, block, n: cellN, m: cellM })
+      : shown.layer === "attn" && prefix == null
+        ? t("xray.how.attnNoPrefix", { head, block, query: queryText })
+        : t(`xray.how.${shown.layer}`, { block, head, query: queryText, prefix: fmtShare(prefix) });
 
-  const labelOf = (cs: number[]) => (cs.length ? cs.map((c) => d.classes[c] ?? String(c)).join(", ") : "-");
-  const pred = d.pred[0];
-  const header =
-    pred != null && d.probs.length
-      ? t("xray.header.pred", { label: labelOf(d.label), pred: labelOf(d.pred), prob: fmtShare(d.probs[pred]) })
-      : t("xray.header.noPred", { label: labelOf(d.label) });
+  const header = predictionHeader(t, d.classes, d.label, d.pred, d.probs);
 
   const onPick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!canQuery) return;
@@ -125,14 +131,9 @@ export function XraySamplePanel({
     const c = cellAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, gh, gw);
     setQuery(nearestQuery(index.query_index, gw, c.row, c.col));
   };
-  const choose = (l: XrayLayer) => {
-    setQuery(null);
-    set({ layer: l });
-  };
-  const pickHead = (h: number) => {
-    set({ head: h + 1, layer: "attn" });
-    if (layer !== "attn") setQuery(null);
-  };
+  const choose = (l: XrayLayer) => set({ layer: l, query: null });
+  // With a query chosen the map stays on it (for the new head); else the map turns to attention.
+  const pickHead = (h: number) => set(activeQuery != null ? { head: h + 1 } : { head: h + 1, layer: "attn" });
 
   return (
     <section aria-labelledby="xray-sample" className="flex flex-col gap-5">
@@ -144,7 +145,7 @@ export function XraySamplePanel({
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
         <label className="flex flex-col gap-1 text-ui text-ink-2">
           {t("xray.epochSample")}
-          <Select value={epoch} onChange={(e) => { setQuery(null); set({ epoch: Number(e.target.value) }); }}>
+          <Select value={epoch} onChange={(e) => set({ epoch: Number(e.target.value), query: null })}>
             {epochs.map((e) => <option key={e} value={e}>{e}</option>)}
           </Select>
         </label>
@@ -155,7 +156,7 @@ export function XraySamplePanel({
               type="button"
               aria-label={t("xray.imageN", { n: s.index + 1 })}
               aria-pressed={s.index === sample}
-              onClick={() => { setQuery(null); set({ sample: s.index }); }}
+              onClick={() => set({ sample: s.index, query: null })}
               className={cn(
                 "size-12 cursor-pointer overflow-hidden rounded-lg border-2 bg-surface-2 p-0",
                 s.index === sample ? "border-accent" : "border-transparent opacity-70 hover:opacity-100",
@@ -205,7 +206,7 @@ export function XraySamplePanel({
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  disabled={reduced || layer === "rollout"}
+                  disabled={!playing && (reduced || layer === "rollout")}
                   onClick={() => {
                     if (playing) setPlaying(false);
                     else {
@@ -301,17 +302,38 @@ export function XraySamplePanel({
                     {activeQuery != null && att.error && <p className="m-0 text-xs text-slab-ink-2">{att.error.message}</p>}
                   </>
                 ) : (
-                  <p className="m-0 text-xs text-slab-ink-2">{t("xray.query.few", { n: index.attention_rows })}</p>
+                  <p className="m-0 text-xs text-slab-ink-2">
+                    {index.attention_rows > 0 ? t("xray.query.few", { n: index.attention_rows }) : t("xray.query.noRows")}
+                  </p>
                 )}
               </div>
             )}
             <p className="m-0 text-xs text-slab-ink-2">{t("xray.gridNote", { h: gh, w: gw })}</p>
+            {index.key_grid.length === 2 && index.key_grid[0]! > 0 && index.key_grid[1]! > 0 && (
+              <p className="m-0 text-xs text-slab-ink-2">
+                {t("xray.gridKeys", { kh: index.key_grid[0]!, kw: index.key_grid[1]!, n: gh / index.key_grid[0]!, m: gw / index.key_grid[1]! })}
+              </p>
+            )}
             {!info?.thumbnail && <p className="m-0 text-xs text-slab-ink-2">{t("xray.noThumb")}</p>}
           </div>
         </div>
       </div>
     </section>
   );
+}
+
+/** The header of the picture: the true classes and what the model predicted, with the probability of
+ * each predicted class. It tells apart "no probabilities stored" from "no class passes the
+ * threshold" (multilabel and binary tasks can predict none). */
+function predictionHeader(t: TFunction, classes: string[], label: number[], pred: number[], probs: number[]): string {
+  const name = (c: number) => classes[c] ?? String(c);
+  const trueText = label.length ? label.map(name).join(", ") : "-";
+  if (!probs.length) return t("xray.header.noPred", { label: trueText });
+  if (!pred.length) {
+    const top = probs.indexOf(Math.max(...probs));
+    return t("xray.header.none", { label: trueText, top: name(top), prob: fmtShare(probs[top]) });
+  }
+  return t("xray.header.pred", { label: trueText, pred: pred.map((c) => `${name(c)} (${fmtShare(probs[c])})`).join(", ") });
 }
 
 function boxStyle(b: ReturnType<typeof cellBox>) {

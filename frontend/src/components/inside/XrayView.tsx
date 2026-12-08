@@ -10,7 +10,9 @@ import { XraySamplePanel, type XrayState } from "./XraySamplePanel";
 import { XrayStepPanel } from "./XrayStepPanel";
 
 /** The URL keys of this mode, so that leaving it can clean them up. */
-export const XRAY_PARAMS = ["epoch", "sample", "block", "head", "layer", "stepEpoch", "order"] as const;
+export const XRAY_PARAMS = ["epoch", "sample", "block", "head", "layer", "query", "stepEpoch", "order"] as const;
+/** The ones the workbench does not use: leaving X-ray keeps ``epoch`` and ``block`` (it uses them too). */
+export const XRAY_ONLY_PARAMS = XRAY_PARAMS.filter((k) => k !== "epoch" && k !== "block");
 
 const num = (v: string | null): number | null => (v == null || v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -29,7 +31,8 @@ export function XrayView({ runId, bestEpoch }: { runId: string; bestEpoch: numbe
         (prev) => {
           const next = new URLSearchParams(prev);
           for (const [k, v] of Object.entries(updates)) {
-            if (v == null) next.delete(k);
+            if (v === undefined) continue;
+            if (v === null) next.delete(k);
             else next.set(k, String(v));
           }
           return next;
@@ -51,11 +54,17 @@ export function XrayView({ runId, bestEpoch }: { runId: string; bestEpoch: numbe
     block: clampInt(params.get("block"), 1, 1_000_000, x.blocks.length),
     head: clampInt(params.get("head"), 1, 1_000_000, 1),
     layer: isLayer(layer) ? layer : "token_norm",
+    query: num(params.get("query")) != null && num(params.get("query"))! >= 0 ? Math.trunc(num(params.get("query"))!) : null,
   };
   const order: ModuleOrder = params.get("order") === "time" ? "time" : "depth";
 
   return (
     <div className="flex flex-col gap-14">
+      {x.notes.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-ui text-ink-2">
+          {x.notes.map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      )}
       {x.sample_epochs.length > 0 && <XraySamplePanel runId={runId} index={x} bestEpoch={bestEpoch} state={sampleState} set={set} />}
       {x.step_epochs.length > 0 && (
         <XrayStepPanel runId={runId} index={x} bestEpoch={bestEpoch} state={{ epoch: num(params.get("stepEpoch")), order }} set={set} />

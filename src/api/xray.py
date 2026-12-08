@@ -96,7 +96,7 @@ def _load(path: Path, required: tuple[str, ...]) -> dict[str, np.ndarray]:
         try:
             with np.load(path, allow_pickle=False) as z:
                 data = {k: z[k] for k in z.files}
-        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        except (OSError, EOFError, ValueError, zipfile.BadZipFile) as exc:
             raise cases.BadEpoch(tr("{f} is not readable", "{f} no se puede leer", f=path.name)) from exc
         missing = [k for k in required if k not in data]
         if missing:
@@ -151,15 +151,44 @@ def index(run: RunInfo) -> schemas.XrayIndex:
         return schemas.XrayIndex(available=False, reason=reason)
     out = schemas.XrayIndex(available=True, classes=list(monitor.classes), task=monitor.task,
                             sample_epochs=sorted(xs), step_epochs=sorted(ss))
-    if xs:
-        latest = xs[max(xs)]
-        key = ("index", str(directory), _version(latest, directory / "monitor_set.npz"))
-        head = _MEMO.get(key, lambda: _sample_header(_load(latest, _SAMPLE_KEYS), monitor))
-        out = out.model_copy(update=head)
-    if ss:
-        step = _load(ss[max(ss)], _STEP_KEYS)
-        out.timer = str(step["timer"])
+    # A half-written or oversized file must not take the index down: that epoch is left out, with a note.
+    for e in sorted(xs, reverse=True):
+        try:
+            key = ("index", str(directory), _version(xs[e], directory / "monitor_set.npz"))
+            out = out.model_copy(update=_MEMO.get(
+                key, lambda: _sample_header(_checked_sample(_load(xs[e], _SAMPLE_KEYS), xs[e].name), monitor)))
+            break
+        except cases.BadEpoch as exc:
+            out.sample_epochs = [x for x in out.sample_epochs if x != e]
+            out.notes.append(tr("Sample radiograph of epoch {e} skipped: {m}",
+                                "Radiografía de la imagen de la época {e} omitida: {m}", e=e, m=str(exc)))
+    for e in sorted(ss, reverse=True):
+        try:
+            out.timer = str(_load(ss[e], _STEP_KEYS)["timer"])
+            break
+        except cases.BadEpoch as exc:
+            out.step_epochs = [x for x in out.step_epochs if x != e]
+            out.notes.append(tr("Step radiograph of epoch {e} skipped: {m}",
+                                "Radiografía del paso de la época {e} omitida: {m}", e=e, m=str(exc)))
     return out
+
+
+def _checked_sample(z: dict[str, np.ndarray], name: str) -> dict[str, np.ndarray]:
+    """``z`` if its arrays agree with each other (samples, blocks, grid), else ``BadEpoch``."""
+    try:
+        s, b, h, w = z["token_norm"].shape
+        ok = (len(z["positions"]) == s and len(z["blocks"]) == b and list(z["grid"]) == [h, w]
+              and z["token_change"].shape == (s, b, h, w))
+        if ok and "attn_cls" in z:
+            ok = z["attn_cls"].shape[:2] == (s, b) and z["attn_cls"].shape[3:] == (h, w)
+        if ok and "attn_rows" in z:
+            ok = z["attn_rows"].ndim == 6 and z["attn_rows"].shape[1] == b and "query_index" in z \
+                and z["attn_rows"].shape[3] == len(z["query_index"])
+    except (ValueError, TypeError, KeyError):
+        ok = False
+    if not ok:
+        raise cases.BadEpoch(tr("{f} does not follow the contract", "{f} no cumple el contrato", f=name))
+    return z
 
 
 def _sample_header(z: dict[str, np.ndarray], monitor) -> dict:
@@ -181,6 +210,7 @@ def _sample_header(z: dict[str, np.ndarray], monitor) -> dict:
         "attn_query": str(z["attn_query"]) if "attn_query" in z else None,
         "attention_rows": int(z["attn_rows"].shape[0]) if attn else 0,
         "query_index": [int(v) for v in z["query_index"]] if "query_index" in z else [],
+        "key_grid": [int(z["attn_rows"].shape[-2]), int(z["attn_rows"].shape[-1])] if attn else [],
     }
 
 
@@ -209,7 +239,7 @@ def sample(run: RunInfo, epoch: int, s: int) -> schemas.XraySample:
     if reason or monitor is None or directory is None:
         raise cases.NotFound(reason or "")
     path = _pick(xs, epoch, tr("sample", "muestra"))
-    z = _load(path, _SAMPLE_KEYS)
+    z = _checked_sample(_load(path, _SAMPLE_KEYS), path.name)
     n = len(z["positions"])
     if not 0 <= s < n:
         raise cases.NotFound(tr("Sample {s} is not in the radiograph (0-{n})",
@@ -244,7 +274,7 @@ def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> schema
     if reason or directory is None:
         raise cases.NotFound(reason or "")
     path = _pick(xs, epoch, tr("sample", "muestra"))
-    z = _load(path, _SAMPLE_KEYS)
+    z = _checked_sample(_load(path, _SAMPLE_KEYS), path.name)
     if "attn_rows" not in z or "query_index" not in z:
         raise cases.NotFound(tr("This radiograph stores no attention rows (the model has no standard "
                                 "attention or `attention_rows` is 0)",
@@ -252,7 +282,8 @@ def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> schema
                                 "atención estándar o `attention_rows` es 0)"))
     rows = z["attn_rows"]
     r, b, h = rows.shape[:3]
-    for name, value, size in (("sample", s, r), ("block", block, b), ("head", head, h)):
+    for name, value, size in ((tr("sample", "muestra"), s, r), (tr("block", "bloque"), block, b),
+                              (tr("head", "cabeza"), head, h)):
         if not 0 <= value < size:
             raise cases.NotFound(tr("The {w} {v} is out of range (0-{n})",
                                     "El valor {v} de {w} está fuera de rango (0-{n})",
@@ -282,13 +313,22 @@ def step(run: RunInfo, epoch: int) -> schemas.XrayStep:
 
 
 def _step_body(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schemas.XrayStep:
-    n = len(z["modules"])
-    shapes = {"kinds": len(z["kinds"]), "block": len(z["block"]), "act": len(z["act"]),
-              "act_hist": len(z["act_hist"]), "fwd_ms": len(z["fwd_ms"])}
-    if any(v != n for v in shapes.values()) or z["act"].shape[1:] != (6,) \
-            or len(z["block_fwd_ms"]) != len(z["block_bwd_ms"]):
+    try:
+        return _step_checked(z, epoch, names)
+    except (ValueError, TypeError, IndexError, KeyError) as exc:
         raise cases.BadEpoch(tr("The step radiograph does not follow the contract",
-                                "La radiografía del paso no cumple el contrato"))
+                                "La radiografía del paso no cumple el contrato")) from exc
+
+
+def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schemas.XrayStep:
+    n = len(z["modules"])
+    nb = len(z["block_fwd_ms"])
+    per_module = ("kinds", "block", "act", "act_hist", "units_off", "grad_rms", "w_rms", "wgrad_rms", "fwd_ms")
+    if any(z[k].shape[:1] != (n,) for k in per_module) or z["act"].shape != (n, 6) \
+            or z["act_hist"].ndim != 2 or len(z["block_bwd_ms"]) != nb \
+            or z["step_ms"].shape != () or z["batch"].shape != () \
+            or (n and int(z["block"].max()) >= nb) or (n and int(z["block"].min()) < -1):
+        raise ValueError("shapes")
     modules = []
     for i in range(n):
         a = z["act"][i]
@@ -299,11 +339,17 @@ def _step_body(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schema
             hist=[int(v) for v in z["act_hist"][i]], units_off=_stat(z["units_off"][i]),
             grad_rms=_stat(z["grad_rms"][i]), w_rms=_stat(z["w_rms"][i]),
             wgrad_rms=_stat(z["wgrad_rms"][i]), fwd_ms=_stat(z["fwd_ms"][i])))
-    blocks = [schemas.XrayBlockTime(name=names[i] if i < len(names) else f"{i + 1}",
-                                    fwd_ms=_stat(z["block_fwd_ms"][i]), bwd_ms=_stat(z["block_bwd_ms"][i]))
-              for i in range(len(z["block_fwd_ms"]))]
+    blocks = [schemas.XrayBlockTime(
+        name=names[i] if i < len(names) else f"{i + 1}",
+        fwd_ms=_stat(z["block_fwd_ms"][i]), bwd_ms=_stat(z["block_bwd_ms"][i]),
+        leaf_fwd_ms=_stat(np.nansum(z["fwd_ms"][z["block"] == i])))
+        for i in range(nb)]
     step_ms = float(z["step_ms"])
-    measured = float(np.nansum(z["fwd_ms"]) + np.nansum(z["block_bwd_ms"]))
+    # The forward of a block is measured around the whole block (its leaf modules add up to less: the
+    # attention matmuls and the residual sums run between them), so a block counts once, by its own
+    # time, and only the leaf modules outside the blocks add their forward.
+    measured = float(np.nansum(z["block_fwd_ms"]) + np.nansum(z["fwd_ms"][z["block"] < 0])
+                     + np.nansum(z["block_bwd_ms"]))
     return schemas.XrayStep(
         epoch=epoch, batch=int(z["batch"]), timer=str(z["timer"]), step_ms=_stat(step_ms),
         measured_ms=_stat(measured), outside_ms=_stat(step_ms - measured),

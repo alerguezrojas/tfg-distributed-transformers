@@ -1049,6 +1049,9 @@ class XrayIndex(BaseModel):
                                    "(mean of the patch rows).")
     attention_rows: int = Field(default=0, description="Samples that also store where each query looks.")
     query_index: list[int] = Field(default=[], description="Query patches (flat index in the grid).")
+    key_grid: list[int] = Field(default=[], description="The (kh, kw) grid the keys of `attn_rows` are "
+                                "added up on: each cell groups h/kh by w/kw patches.")
+    notes: list[str] = Field(default=[], description="Epochs left out because their file could not be read.")
     timer: str | None = Field(default=None, description="cuda_event (GPU time) | cpu_wall, of the "
                               "latest step radiograph.")
 
@@ -1116,8 +1119,10 @@ class XrayModule(BaseModel):
 
 class XrayBlockTime(BaseModel):
     name: str
-    fwd_ms: float | None
+    fwd_ms: float | None = Field(description="Forward of the whole block.")
     bwd_ms: float | None
+    leaf_fwd_ms: float | None = Field(default=None, description="Sum of the forward of the leaf modules "
+                                      "inside the block; the rest of `fwd_ms` is what runs between them.")
 
 
 class XrayStep(BaseModel):
@@ -1127,9 +1132,9 @@ class XrayStep(BaseModel):
     batch: int
     timer: str = Field(description="cuda_event (GPU time) | cpu_wall.")
     step_ms: float | None
-    measured_ms: float | None = Field(description="Sum of the forward time of every module plus the "
-                                      "backward time of every block.")
-    outside_ms: float | None = Field(description="`step_ms - measured_ms`: optimizer, the backward "
+    measured_ms: float | None = Field(description="Forward of every block plus forward of the leaf modules "
+                                      "outside the blocks plus backward of every block.")
+    outside_ms: float | None = Field(description="`step_ms - measured_ms`: optimizer, loss, the backward "
                                      "outside the blocks and the hooks' own cost.")
     bins: int
     blocks: list[XrayBlockTime]
