@@ -952,6 +952,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/xray": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Radiograph of a run: what it holds
+         * @description Epochs with a sample radiograph and with a step radiograph, the followed samples (thumbnail
+         *     and true class), the blocks, the common grid, whether there is attention and how the time was
+         *     measured. Without radiograph: 200 with ``available: false`` and the reason.
+         */
+        get: operations["get_xray_api_runs__run_id__xray_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/xray/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where each stored query patch looks
+         * @description The attention rows of one block and head (on demand: it is what weighs most); 404 when the
+         *     sample, block or head is out of range or the radiograph has no rows.
+         */
+        get: operations["get_xray_attention_api_runs__run_id__xray_attention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/xray/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maps of one sample, block by block
+         * @description Token energy, how much each block rewrites each token, attention per head and rollout of
+         *     sample ``sample`` at ``epoch`` (404 if that epoch or sample has no radiograph).
+         */
+        get: operations["get_xray_sample_api_runs__run_id__xray_sample_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/xray/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Modules and times of one training step
+         * @description Every leaf module with its activation statistics, histogram, gradient and forward time,
+         *     plus the forward and backward time of each block and how the clock was read.
+         */
+        get: operations["get_xray_step_api_runs__run_id__xray_step_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4060,6 +4145,12 @@ export interface components {
              * @description The run has layer or activation events (see /layers).
              */
             has_layers: boolean;
+            /**
+             * Has Xray
+             * @description The run has radiograph files (`xray_*` or `step_*`, see /xray): the X-ray mode of Inside the model.
+             * @default false
+             */
+            has_xray: boolean;
             /** @description Current epoch and batch while the run is `running`; else null. */
             live?: components["schemas"]["LiveProgress"] | null;
             /** Metric Long Name */
@@ -4916,6 +5007,281 @@ export interface components {
             problems: string[];
             /** Tone */
             tone: string;
+        };
+        /**
+         * XrayAttention
+         * @description Where each stored query patch of one block and head looks: ``maps[q][row][col]`` on the
+         *     ``keys`` grid (sums of attention mass).
+         */
+        XrayAttention: {
+            /** Block */
+            block: number;
+            /** Epoch */
+            epoch: number;
+            /** Grid */
+            grid: number[];
+            /** Head */
+            head: number;
+            /**
+             * Keys
+             * @description The (kh, kw) grid of the keys.
+             */
+            keys: number[];
+            /** Maps */
+            maps: number[][][];
+            /** Query Index */
+            query_index: number[];
+            /** Sample */
+            sample: number;
+        };
+        /** XrayBlockTime */
+        XrayBlockTime: {
+            /** Bwd Ms */
+            bwd_ms: number | null;
+            /** Fwd Ms */
+            fwd_ms: number | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * XrayIndex
+         * @description What the radiograph of a run holds and how it was measured.
+         */
+        XrayIndex: {
+            /**
+             * Attention Rows
+             * @description Samples that also store where each query looks.
+             * @default 0
+             */
+            attention_rows: number;
+            /**
+             * Attn Query
+             * @description cls (the class token's row) | mean (mean of the patch rows).
+             */
+            attn_query?: string | null;
+            /** Available */
+            available: boolean;
+            /**
+             * Blocks
+             * @description Block names in depth order.
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Grid
+             * @description Common (h, w) grid of the maps.
+             * @default []
+             */
+            grid: number[];
+            /**
+             * Has Attention
+             * @default false
+             */
+            has_attention: boolean;
+            /**
+             * Heads
+             * @description Heads per block; null without attention.
+             */
+            heads?: number | null;
+            /**
+             * Query Index
+             * @description Query patches (flat index in the grid).
+             * @default []
+             */
+            query_index: number[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Sample Epochs
+             * @description Epochs with a sample radiograph.
+             * @default []
+             */
+            sample_epochs: number[];
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["XraySampleInfo"][];
+            /**
+             * Step Epochs
+             * @description Epochs with a step radiograph.
+             * @default []
+             */
+            step_epochs: number[];
+            /** Task */
+            task?: string | null;
+            /**
+             * Timer
+             * @description cuda_event (GPU time) | cpu_wall, of the latest step radiograph.
+             */
+            timer?: string | null;
+        };
+        /** XrayModule */
+        XrayModule: {
+            act: components["schemas"]["XrayStat"];
+            /**
+             * Block
+             * @description Index in `blocks`, or -1 outside the blocks.
+             */
+            block: number;
+            /** Fwd Ms */
+            fwd_ms?: number | null;
+            /** Grad Rms */
+            grad_rms?: number | null;
+            /**
+             * Hist
+             * @description Histogram of the output between `act.min` and `act.max`.
+             */
+            hist: number[];
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Units Off
+             * @description Share of channels that never fire (activation modules only).
+             */
+            units_off?: number | null;
+            /** W Rms */
+            w_rms?: number | null;
+            /** Wgrad Rms */
+            wgrad_rms?: number | null;
+        };
+        /**
+         * XraySample
+         * @description The maps of one sample at one epoch: ``[block][row][col]`` (``attn_cls``: ``[block][head]...``).
+         *     Floats are rounded to three significant digits.
+         */
+        XraySample: {
+            /** Attn Cls */
+            attn_cls?: number[][][][] | null;
+            /** Attn Prefix */
+            attn_prefix?: number[][] | null;
+            /** Attn Query */
+            attn_query?: string | null;
+            /** Blocks */
+            blocks: string[];
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /** Epoch */
+            epoch: number;
+            /** Grid */
+            grid: number[];
+            /**
+             * Label
+             * @default []
+             */
+            label: number[];
+            /** Pos */
+            pos: number;
+            /**
+             * Pred
+             * @description Predicted classes at this epoch (empty if the epoch has no predictions).
+             * @default []
+             */
+            pred: number[];
+            /**
+             * Probs
+             * @description Class probabilities at this epoch.
+             * @default []
+             */
+            probs: number[];
+            /** Rollout */
+            rollout?: number[][] | null;
+            /** Sample */
+            sample: number;
+            /** Token Change */
+            token_change: number[][][];
+            /** Token Norm */
+            token_norm: number[][][];
+        };
+        /**
+         * XraySampleInfo
+         * @description One image the radiograph follows.
+         */
+        XraySampleInfo: {
+            /**
+             * Index
+             * @description Position s in the radiograph (the `sample` of the other routes).
+             */
+            index: number;
+            /**
+             * Label
+             * @description True classes (indices in `classes`).
+             */
+            label: number[];
+            /**
+             * Pos
+             * @description Position in `monitor_set.npz`.
+             */
+            pos: number;
+            /**
+             * Thumbnail
+             * @description The monitor's thumbnail as a PNG data URI.
+             */
+            thumbnail?: string | null;
+        };
+        /**
+         * XrayStat
+         * @description Activation statistics of one module on the first images of the step.
+         */
+        XrayStat: {
+            /** Max */
+            max: number | null;
+            /** Mean */
+            mean: number | null;
+            /** Min */
+            min: number | null;
+            /** Rms */
+            rms: number | null;
+            /** Std */
+            std: number | null;
+            /**
+             * Zero Frac
+             * @description Share of outputs with |x| < 1e-6.
+             */
+            zero_frac: number | null;
+        };
+        /**
+         * XrayStep
+         * @description The modules and times of one training step.
+         */
+        XrayStep: {
+            /** Batch */
+            batch: number;
+            /** Bins */
+            bins: number;
+            /** Blocks */
+            blocks: components["schemas"]["XrayBlockTime"][];
+            /** Epoch */
+            epoch: number;
+            /**
+             * Measured Ms
+             * @description Sum of the forward time of every module plus the backward time of every block.
+             */
+            measured_ms: number | null;
+            /** Modules */
+            modules: components["schemas"]["XrayModule"][];
+            /**
+             * Outside Ms
+             * @description `step_ms - measured_ms`: optimizer, the backward outside the blocks and the hooks' own cost.
+             */
+            outside_ms: number | null;
+            /** Step Ms */
+            step_ms: number | null;
+            /**
+             * Timer
+             * @description cuda_event (GPU time) | cpu_wall.
+             */
+            timer: string;
         };
     };
     responses: never;
@@ -6413,6 +6779,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrainingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_xray_api_runs__run_id__xray_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XrayIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_xray_attention_api_runs__run_id__xray_attention_get: {
+        parameters: {
+            query: {
+                epoch: number;
+                sample?: number;
+                block: number;
+                head: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XrayAttention"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_xray_sample_api_runs__run_id__xray_sample_get: {
+        parameters: {
+            query: {
+                epoch: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XraySample"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_xray_step_api_runs__run_id__xray_step_get: {
+        parameters: {
+            query: {
+                epoch: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["XrayStep"];
                 };
             };
             /** @description Validation Error */

@@ -113,6 +113,8 @@ class RunDetail(BaseModel):
         default=None, description="GPUs the run really used (world size, `single` = 1...); null when "
                                   "its logs do not say. Compare with `devices` to tell visible from used.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
+    has_xray: bool = Field(default=False, description="The run has radiograph files (`xray_*` or "
+                           "`step_*`, see /xray): the X-ray mode of Inside the model.")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")
 
@@ -988,3 +990,119 @@ class PredictionSetup(BaseModel):
     reason: str = ""
     params: PredictorParams | None = None
     notes: list[str] = []
+
+
+# ── Radiograph of a run (docs/diseno_radiografia.md) ───────────────────────────────────────
+
+class XraySampleInfo(BaseModel):
+    """One image the radiograph follows."""
+
+    index: int = Field(description="Position s in the radiograph (the `sample` of the other routes).")
+    pos: int = Field(description="Position in `monitor_set.npz`.")
+    label: list[int] = Field(description="True classes (indices in `classes`).")
+    thumbnail: str | None = Field(default=None, description="The monitor's thumbnail as a PNG data URI.")
+
+
+class XrayIndex(BaseModel):
+    """What the radiograph of a run holds and how it was measured."""
+
+    available: bool
+    reason: str | None = None
+    classes: list[str] = []
+    task: str | None = None
+    sample_epochs: list[int] = Field(default=[], description="Epochs with a sample radiograph.")
+    step_epochs: list[int] = Field(default=[], description="Epochs with a step radiograph.")
+    samples: list[XraySampleInfo] = []
+    blocks: list[str] = Field(default=[], description="Block names in depth order.")
+    grid: list[int] = Field(default=[], description="Common (h, w) grid of the maps.")
+    heads: int | None = Field(default=None, description="Heads per block; null without attention.")
+    has_attention: bool = False
+    attn_query: str | None = Field(default=None, description="cls (the class token's row) | mean "
+                                   "(mean of the patch rows).")
+    attention_rows: int = Field(default=0, description="Samples that also store where each query looks.")
+    query_index: list[int] = Field(default=[], description="Query patches (flat index in the grid).")
+    timer: str | None = Field(default=None, description="cuda_event (GPU time) | cpu_wall, of the "
+                              "latest step radiograph.")
+
+
+class XraySample(BaseModel):
+    """The maps of one sample at one epoch: ``[block][row][col]`` (``attn_cls``: ``[block][head]...``).
+    Floats are rounded to three significant digits."""
+
+    epoch: int
+    sample: int
+    pos: int
+    classes: list[str] = []
+    label: list[int] = []
+    pred: list[int] = Field(default=[], description="Predicted classes at this epoch (empty if the "
+                            "epoch has no predictions).")
+    probs: list[float] = Field(default=[], description="Class probabilities at this epoch.")
+    blocks: list[str]
+    grid: list[int]
+    token_norm: list[list[list[float]]]
+    token_change: list[list[list[float]]]
+    attn_cls: list[list[list[list[float]]]] | None = None
+    attn_prefix: list[list[float]] | None = None
+    rollout: list[list[float]] | None = None
+    attn_query: str | None = None
+
+
+class XrayAttention(BaseModel):
+    """Where each stored query patch of one block and head looks: ``maps[q][row][col]`` on the
+    ``keys`` grid (sums of attention mass)."""
+
+    epoch: int
+    sample: int
+    block: int
+    head: int
+    grid: list[int]
+    keys: list[int] = Field(description="The (kh, kw) grid of the keys.")
+    query_index: list[int]
+    maps: list[list[list[float]]]
+
+
+class XrayStat(BaseModel):
+    """Activation statistics of one module on the first images of the step."""
+
+    mean: float | None
+    std: float | None
+    rms: float | None
+    min: float | None
+    max: float | None
+    zero_frac: float | None = Field(description="Share of outputs with |x| < 1e-6.")
+
+
+class XrayModule(BaseModel):
+    name: str
+    kind: str
+    block: int = Field(description="Index in `blocks`, or -1 outside the blocks.")
+    act: XrayStat
+    hist: list[int] = Field(description="Histogram of the output between `act.min` and `act.max`.")
+    units_off: float | None = Field(default=None, description="Share of channels that never fire "
+                                    "(activation modules only).")
+    grad_rms: float | None = None
+    w_rms: float | None = None
+    wgrad_rms: float | None = None
+    fwd_ms: float | None = None
+
+
+class XrayBlockTime(BaseModel):
+    name: str
+    fwd_ms: float | None
+    bwd_ms: float | None
+
+
+class XrayStep(BaseModel):
+    """The modules and times of one training step."""
+
+    epoch: int
+    batch: int
+    timer: str = Field(description="cuda_event (GPU time) | cpu_wall.")
+    step_ms: float | None
+    measured_ms: float | None = Field(description="Sum of the forward time of every module plus the "
+                                      "backward time of every block.")
+    outside_ms: float | None = Field(description="`step_ms - measured_ms`: optimizer, the backward "
+                                     "outside the blocks and the hooks' own cost.")
+    bins: int
+    blocks: list[XrayBlockTime]
+    modules: list[XrayModule]

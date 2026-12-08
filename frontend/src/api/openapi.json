@@ -7967,6 +7967,12 @@
             "title": "Has Layers",
             "type": "boolean"
           },
+          "has_xray": {
+            "default": false,
+            "description": "The run has radiograph files (`xray_*` or `step_*`, see /xray): the X-ray mode of Inside the model.",
+            "title": "Has Xray",
+            "type": "boolean"
+          },
           "live": {
             "anyOf": [
               {
@@ -10135,6 +10141,726 @@
           "tone"
         ],
         "title": "VerdictOut",
+        "type": "object"
+      },
+      "XrayAttention": {
+        "description": "Where each stored query patch of one block and head looks: ``maps[q][row][col]`` on the\n``keys`` grid (sums of attention mass).",
+        "properties": {
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "grid": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "head": {
+            "title": "Head",
+            "type": "integer"
+          },
+          "keys": {
+            "description": "The (kh, kw) grid of the keys.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Keys",
+            "type": "array"
+          },
+          "maps": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Maps",
+            "type": "array"
+          },
+          "query_index": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Query Index",
+            "type": "array"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epoch",
+          "sample",
+          "block",
+          "head",
+          "grid",
+          "keys",
+          "query_index",
+          "maps"
+        ],
+        "title": "XrayAttention",
+        "type": "object"
+      },
+      "XrayBlockTime": {
+        "properties": {
+          "bwd_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bwd Ms"
+          },
+          "fwd_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fwd Ms"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fwd_ms",
+          "bwd_ms"
+        ],
+        "title": "XrayBlockTime",
+        "type": "object"
+      },
+      "XrayIndex": {
+        "description": "What the radiograph of a run holds and how it was measured.",
+        "properties": {
+          "attention_rows": {
+            "default": 0,
+            "description": "Samples that also store where each query looks.",
+            "title": "Attention Rows",
+            "type": "integer"
+          },
+          "attn_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "cls (the class token's row) | mean (mean of the patch rows).",
+            "title": "Attn Query"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "blocks": {
+            "default": [],
+            "description": "Block names in depth order.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "grid": {
+            "default": [],
+            "description": "Common (h, w) grid of the maps.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "has_attention": {
+            "default": false,
+            "title": "Has Attention",
+            "type": "boolean"
+          },
+          "heads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Heads per block; null without attention.",
+            "title": "Heads"
+          },
+          "query_index": {
+            "default": [],
+            "description": "Query patches (flat index in the grid).",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Query Index",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sample_epochs": {
+            "default": [],
+            "description": "Epochs with a sample radiograph.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sample Epochs",
+            "type": "array"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/XraySampleInfo"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "step_epochs": {
+            "default": [],
+            "description": "Epochs with a step radiograph.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Step Epochs",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "timer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "cuda_event (GPU time) | cpu_wall, of the latest step radiograph.",
+            "title": "Timer"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "XrayIndex",
+        "type": "object"
+      },
+      "XrayModule": {
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/XrayStat"
+          },
+          "block": {
+            "description": "Index in `blocks`, or -1 outside the blocks.",
+            "title": "Block",
+            "type": "integer"
+          },
+          "fwd_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fwd Ms"
+          },
+          "grad_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grad Rms"
+          },
+          "hist": {
+            "description": "Histogram of the output between `act.min` and `act.max`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Hist",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "units_off": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of channels that never fire (activation modules only).",
+            "title": "Units Off"
+          },
+          "w_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W Rms"
+          },
+          "wgrad_rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wgrad Rms"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "block",
+          "act",
+          "hist"
+        ],
+        "title": "XrayModule",
+        "type": "object"
+      },
+      "XraySample": {
+        "description": "The maps of one sample at one epoch: ``[block][row][col]`` (``attn_cls``: ``[block][head]...``).\nFloats are rounded to three significant digits.",
+        "properties": {
+          "attn_cls": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attn Cls"
+          },
+          "attn_prefix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attn Prefix"
+          },
+          "attn_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attn Query"
+          },
+          "blocks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "grid": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "label": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Label",
+            "type": "array"
+          },
+          "pos": {
+            "title": "Pos",
+            "type": "integer"
+          },
+          "pred": {
+            "default": [],
+            "description": "Predicted classes at this epoch (empty if the epoch has no predictions).",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pred",
+            "type": "array"
+          },
+          "probs": {
+            "default": [],
+            "description": "Class probabilities at this epoch.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Probs",
+            "type": "array"
+          },
+          "rollout": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollout"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "token_change": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Token Change",
+            "type": "array"
+          },
+          "token_norm": {
+            "items": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Token Norm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "epoch",
+          "sample",
+          "pos",
+          "blocks",
+          "grid",
+          "token_norm",
+          "token_change"
+        ],
+        "title": "XraySample",
+        "type": "object"
+      },
+      "XraySampleInfo": {
+        "description": "One image the radiograph follows.",
+        "properties": {
+          "index": {
+            "description": "Position s in the radiograph (the `sample` of the other routes).",
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "description": "True classes (indices in `classes`).",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Label",
+            "type": "array"
+          },
+          "pos": {
+            "description": "Position in `monitor_set.npz`.",
+            "title": "Pos",
+            "type": "integer"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The monitor's thumbnail as a PNG data URI.",
+            "title": "Thumbnail"
+          }
+        },
+        "required": [
+          "index",
+          "pos",
+          "label"
+        ],
+        "title": "XraySampleInfo",
+        "type": "object"
+      },
+      "XrayStat": {
+        "description": "Activation statistics of one module on the first images of the step.",
+        "properties": {
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "rms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rms"
+          },
+          "std": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Std"
+          },
+          "zero_frac": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of outputs with |x| < 1e-6.",
+            "title": "Zero Frac"
+          }
+        },
+        "required": [
+          "mean",
+          "std",
+          "rms",
+          "min",
+          "max",
+          "zero_frac"
+        ],
+        "title": "XrayStat",
+        "type": "object"
+      },
+      "XrayStep": {
+        "description": "The modules and times of one training step.",
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "integer"
+          },
+          "bins": {
+            "title": "Bins",
+            "type": "integer"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/XrayBlockTime"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "measured_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sum of the forward time of every module plus the backward time of every block.",
+            "title": "Measured Ms"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/XrayModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "outside_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`step_ms - measured_ms`: optimizer, the backward outside the blocks and the hooks' own cost.",
+            "title": "Outside Ms"
+          },
+          "step_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Ms"
+          },
+          "timer": {
+            "description": "cuda_event (GPU time) | cpu_wall.",
+            "title": "Timer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "batch",
+          "timer",
+          "step_ms",
+          "measured_ms",
+          "outside_ms",
+          "bins",
+          "blocks",
+          "modules"
+        ],
+        "title": "XrayStep",
         "type": "object"
       }
     }
@@ -13676,6 +14402,250 @@
           }
         },
         "summary": "Training tab: learning rate, pace and system load",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/xray": {
+      "get": {
+        "description": "Epochs with a sample radiograph and with a step radiograph, the followed samples (thumbnail\nand true class), the blocks, the common grid, whether there is attention and how the time was\nmeasured. Without radiograph: 200 with ``available: false`` and the reason.",
+        "operationId": "get_xray_api_runs__run_id__xray_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XrayIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Radiograph of a run: what it holds",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/xray/attention": {
+      "get": {
+        "description": "The attention rows of one block and head (on demand: it is what weighs most); 404 when the\nsample, block or head is out of range or the radiograph has no rows.",
+        "operationId": "get_xray_attention_api_runs__run_id__xray_attention_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Epoch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "head",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Head",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XrayAttention"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Where each stored query patch looks",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/xray/sample": {
+      "get": {
+        "description": "Token energy, how much each block rewrites each token, attention per head and rollout of\nsample ``sample`` at ``epoch`` (404 if that epoch or sample has no radiograph).",
+        "operationId": "get_xray_sample_api_runs__run_id__xray_sample_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Epoch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XraySample"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Maps of one sample, block by block",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/xray/step": {
+      "get": {
+        "description": "Every leaf module with its activation statistics, histogram, gradient and forward time,\nplus the forward and backward time of each block and how the clock was read.",
+        "operationId": "get_xray_step_api_runs__run_id__xray_step_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epoch",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Epoch",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XrayStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Modules and times of one training step",
         "tags": [
           "runs"
         ]
