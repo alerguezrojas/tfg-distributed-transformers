@@ -231,7 +231,7 @@ export const en = {
   "details.gradClip": "gradient clip",
   "details.hardware": "Hardware",
   "details.hardwareVisible": "{devices} (visible GPUs)",
-  "details.hardwareSubset": "{used} used of the visible {devices}",
+  "details.hardwareSubset": "{used} of the visible GPUs ({devices})",
   "details.hardwareMore": "{used} GPUs used, rank 0 sees {devices}",
   "details.duration": "Duration",
   "details.perEpoch": "{duration}, about {s} s per epoch, everything included",

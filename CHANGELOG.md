@@ -11,13 +11,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the
   visible 2 × Tesla T4") o no se puede saber ("(visible GPUs)"); el batch por GPU usa también
   `gpus_used`. (2) El test del run deep real (que se salta sin `events_*.jsonl`) tiene ahora un
-  equivalente sintético que corre en la CI. (3) *Veredicto*: el inicio de la subida de la pérdida
-  de validación ya no es "época de la alerta menos el umbral" a secas, sino la época tras el
-  último valor dentro del 1 % del mínimo, si es anterior; así el sombreado de la web empieza donde
-  la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). Cambian 33 de los 186 runs
-  (solo el texto con la época y el sombreado; en 4 runs de PANDA el aviso pasa de "Overfitting" a
-  "Val loss rising ... the kept checkpoint is not affected", porque el mejor QWK queda tras el
-  inicio real de la subida).
+  equivalente sintético que corre en la CI. (3) *Veredicto*: la época que cita el texto y el sombreado de la pérdida
+  (`loss_rise_from`) ya no son "época de la alerta menos el umbral" a secas, sino la que sigue al
+  último valor dentro del 5 % del mínimo (el ruido de `val_loss` en PANDA es del 3-7 %), si es
+  anterior, buscando solo desde la alerta de overfitting anterior; así el sombreado empieza donde
+  la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). El nivel (serious o info)
+  sigue contando desde el umbral: ningún run cambia de nivel. Cambian 12 de los 186 runs. Además,
+  `gpu_count` reconoce la carpeta `ddp_hetero` (1 GPU) y el batch por GPU solo se reparte en `ddp`.
 
 ## [1.9.0] - 2026-12-08
 

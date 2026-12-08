@@ -104,6 +104,14 @@ def test_gpu_count_heterogeneous_is_one_gpu_whatever_its_world_size(tmp_path):
     assert gpu_count(run) == 1          # GPU + CPU worker: one GPU draws the time
 
 
+def test_gpu_count_ddp_hetero_folder_is_one_gpu_too(tmp_path):
+    # The strategy writes its runs to `ddp_hetero` (src/training/strategies.py), not `heterogeneous`.
+    run = RunInfo(timestamp="d", log_path=_log(tmp_path, "d", "8/GPU (global=16, 2 GPUs)"),
+                  trace_mode="simple", mode="ddp_hetero")
+    run.manifest_path = write_manifest(tmp_path / "run_d.json", build_manifest({"world_size": 2}))
+    assert gpu_count(run) == 1
+
+
 def test_gpu_count_model_parallel_counts_only_cuda_devices(tmp_path):
     p = tmp_path / "train_e.log"
     p.write_text("Configuración: modelo=x | devices=cuda:0+cpu | batch=8 (global)\n")

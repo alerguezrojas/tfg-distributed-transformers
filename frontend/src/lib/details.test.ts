@@ -95,9 +95,22 @@ describe("detailRows", () => {
     const hw = (devices: string[], used: number | null) => rows({ ...full(), devices, gpus_used: used }).Hardware;
     const two = ["Tesla T4", "Tesla T4"];
     expect(hw(two, 2)).toBe("2 × Tesla T4");
-    expect(hw(two, 1)).toBe("1 used of the visible 2 × Tesla T4");
+    expect(hw(two, 1)).toBe("1 of the visible GPUs (2 × Tesla T4)");
     expect(hw(["Tesla T4"], 4)).toBe("4 GPUs used, rank 0 sees Tesla T4");
     expect(hw(two, null)).toBe("2 × Tesla T4 (visible GPUs)");
+  });
+
+  it("does not split the batch per GPU when the strategy splits the model", () => {
+    for (const mode of ["model_parallel", "pipeline"]) {
+      const d: RunDetail = {
+        ...runDetail(),
+        run: runRow({ mode, precision: "amp" }),
+        devices: ["Tesla T4", "Tesla T4"],
+        gpus_used: 2,
+        settings: [{ name: "training.batch_size", value: "16" }],
+      };
+      expect(rows(d)["Batch and precision"]).toBe("16, mixed precision (AMP)");
+    }
   });
 
   it("does not claim a warm-up of zero epochs", () => {

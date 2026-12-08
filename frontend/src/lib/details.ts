@@ -97,7 +97,7 @@ export function detailRows(detail: RunDetail): DetailRow[] {
   const batch = setting(detail, "training.batch_size") ?? setting(detail, "batch");
   const precision = setting(detail, "training.precision", "precision") ?? run.precision;
   const gpus = detail.gpus_used ?? detail.devices.length;
-  const perGpu = batch && gpus > 1 && run.mode !== "single" && Number.isFinite(Number(batch));
+  const perGpu = batch && gpus > 1 && run.mode === "ddp" && Number.isFinite(Number(batch));
   const batchText = perGpu ? t("details.perGpu", { batch: batch ?? "", total: Number(batch) * gpus }) : batch;
   add(t("details.batchPrecision"), [batchText, precision ? precisionLabel(precision) : undefined].filter(Boolean).join(", "));
 

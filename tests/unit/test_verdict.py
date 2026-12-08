@@ -10,6 +10,7 @@ from src.analysis.verdict import (
     EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, loss_rise_from, problem_levels,
     verdict,
 )
+from src.analysis.verdict import _rise_start, _with_rise_from
 from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
 from src.web.run_meta import resolve_meta
@@ -325,12 +326,31 @@ def test_loss_rise_keeps_the_threshold_start_when_the_loss_only_just_turned():
     assert loss_rise_from(snap) == 10
 
 
-def test_loss_rise_ignores_dips_within_the_tolerance_of_the_minimum():
-    # 0.9 at epoch 4 is 0.5 % above the minimum (0.8955 at epoch 2): noise, so the rise starts
-    # after epoch 4 (not at epoch 3, which the dip at epoch 3 would give), and before the threshold (6).
-    snap = _loss_snap([1.0, 0.8955, 0.95, 0.9, 1.0, 1.1, 1.2, 1.3], 8,
-                      [_alert("overfitting", 8, threshold=3.0)])
-    assert loss_rise_from(snap) == 5
+def test_loss_rise_ignores_an_isolated_spike_within_the_noise():
+    # ViT-B of 27/11 10:45: 1.016 at epoch 5 is 4 % above the minimum (0.979 at epoch 3), noise
+    # in PANDA (3-7 %), so the rise starts after epoch 7 (1.010), not at epoch 4.
+    snap = _loss_snap([1.239, 1.175, 0.979, 1.117, 1.016, 1.026, 1.010, 1.118, 1.667, 1.760, 2.019],
+                      11, [_alert("overfitting", 10, threshold=3.0)])
+    assert loss_rise_from(snap) == 8
+
+
+def test_a_rearmed_overfitting_alert_does_not_inherit_the_first_rise():
+    # Minimum at epoch 3, alerts at 6 and 11, best QWK at 7: the second rise starts at 9 (its own
+    # threshold start; its own minimum is epoch 9), not at 4, and after the best it is overfitting.
+    loss = [1.0, 0.9, 0.8, 0.9, 1.0, 1.1, 1.0, 0.95, 0.9, 1.0, 1.2, 1.4]
+    alerts = [_alert("overfitting", 6, threshold=3.0), _alert("overfitting", 11, threshold=3.0)]
+    snap = _loss_snap(loss, 7, alerts)
+    out = _with_rise_from(snap)
+    assert [_rise_start(a) for a in out] == [4, 9]
+    assert verdict(snap, NOW).problems[0].startswith("Overfitting since epoch 9")
+
+
+def test_the_level_keeps_the_threshold_start_whatever_the_curve_says():
+    # Best at 7, threshold start 9 (alert at 11): serious, even if the curve puts the rise at 6.
+    snap = _loss_snap(_VIT_B_LOSS, 7, [_alert("overfitting", 11, threshold=3.0)])
+    assert loss_rise_from(snap) == 6
+    assert problem_levels(snap) == ["serious"]
+    assert verdict(snap, NOW).problems[0].startswith("Overfitting since epoch 6")
 
 
 def test_problem_levels_tell_serious_from_informative():

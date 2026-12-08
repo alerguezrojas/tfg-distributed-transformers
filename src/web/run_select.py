@@ -131,7 +131,7 @@ def gpu_count(run) -> int | None:
     ``devices=a+b`` of model parallel); ``single`` runs use one. A heterogeneous run uses
     ONE GPU (its other rank is a CPU worker), whatever its ``world_size``; the strategies that
     split the model run ONE process (``world_size`` 1) over the cuda devices they list."""
-    if run.mode == "heterogeneous":
+    if run.mode in ("heterogeneous", "ddp_hetero"):
         return 1
     split = run.mode in ("model_parallel", "pipeline")
     manifest = read_manifest(getattr(run, "manifest_path", None)) or {}

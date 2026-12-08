@@ -232,7 +232,7 @@ export const es: Record<MessageKey, string> = {
   "details.gradClip": "recorte del gradiente",
   "details.hardware": "Hardware",
   "details.hardwareVisible": "{devices} (GPU visibles)",
-  "details.hardwareSubset": "{used} usadas de las visibles: {devices}",
+  "details.hardwareSubset": "{used} de las GPU visibles ({devices})",
   "details.hardwareMore": "{used} GPU usadas, el rank 0 ve {devices}",
   "details.duration": "Duración",
   "details.perEpoch": "{duration}, unos {s} s por época, todo incluido",

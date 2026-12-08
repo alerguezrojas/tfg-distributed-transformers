@@ -39,7 +39,10 @@ _LOSS_KINDS = ("overfitting", "loss_divergence")
 #: the loss curve, in a copy of an overfitting alert.
 _RISE_KEY = "rise_from"
 #: A validation loss within this fraction of its minimum counts as being at the minimum (noise).
-_RISE_TOLERANCE = 0.01
+#: The epoch-to-epoch noise of ``val_loss`` in the PANDA runs is 3-7 %: with 1 % the ViT-B of
+#: 27/11 10:45 put the start at epoch 4 because of an isolated spike (1.016 against 0.979 at
+#: epoch 3), when the real rise begins at 8; with 5 % it is 8, and the ViT-B of 29/11 stays at 6.
+_RISE_TOLERANCE = 0.05
 #: An alert that is this many epochs old (or less) counts as recent.
 _RECENT_EPOCHS = 2
 _ETA_WINDOW = 3
@@ -231,11 +234,17 @@ def _first(alerts: list[dict]) -> dict:
 
 
 def _rise_start(alert: dict) -> int | None:
-    """Epoch at which the validation loss began to rise: the one read off the loss curve
-    (``_with_rise_from``) or, without it, where the overfitting alert puts it: it fires after
-    ``threshold`` rising epochs, which can be well after the loss left its minimum."""
+    """Epoch at which the validation loss began to rise, as told and shaded: the one read off the
+    loss curve (``_with_rise_from``) or, without it, ``_threshold_start``."""
     if _num(alert.get(_RISE_KEY)):
         return int(alert[_RISE_KEY])
+    return _threshold_start(alert)
+
+
+def _threshold_start(alert: dict) -> int | None:
+    """Where the overfitting alert puts the start of the rise: it fires after ``threshold``
+    rising epochs, which can be well after the loss left its minimum. The serious/informative
+    level (``_harmless``) keeps counting from here; the curve only moves the text and the shading."""
     epoch, n = _alert_epoch(alert), alert.get("threshold")
     if epoch is None:
         return None
@@ -248,17 +257,22 @@ def _with_rise_from(snap: RunSnapshot) -> list[dict]:
     minimum as its rise start when that is earlier than what its threshold says. The alert only
     fires after ``threshold`` consecutive rises, so a loss that went up and down after its minimum
     (a noisy ViT) would start the rise too late: the rise begins after the last epoch whose loss
-    is still within ``_RISE_TOLERANCE`` of the minimum (it never comes back down to it)."""
+    is still within ``_RISE_TOLERANCE`` of the minimum (it never comes back down to it). Each alert
+    looks only at the epochs after the previous overfitting alert, so a re-armed one does not
+    inherit the start of the first rise."""
     loss = [(e.epoch, float(e.val_loss)) for e in snap.epochs if _num(e.val_loss)]
+    fired = sorted(e for a in snap.alerts if str(a.get("code")) == "overfitting"
+                   if (e := _alert_epoch(a)) is not None)
     out = []
     for a in snap.alerts:
         epoch = _alert_epoch(a)
         if str(a.get("code")) == "overfitting" and epoch is not None:
-            before = [(ep, v) for ep, v in loss if ep <= epoch]
+            prev = max((e for e in fired if e < epoch), default=0)
+            before = [(ep, v) for ep, v in loss if prev < ep <= epoch]
             if before:
                 floor = min(v for _, v in before)
                 last_low = max(ep for ep, v in before if v <= floor * (1 + _RISE_TOLERANCE))
-                if last_low + 1 < (_rise_start(a) or 0):
+                if last_low + 1 < (_threshold_start(a) or 0):
                     a = {**a, _RISE_KEY: last_low + 1}
         out.append(a)
     return out
@@ -267,7 +281,7 @@ def _with_rise_from(snap: RunSnapshot) -> list[dict]:
 def _rise_floor(alert: dict, alerts: list[dict]) -> int | None:
     """Epoch from which the validation loss was already rising when ``alert`` fired: the start
     of the earliest overfitting rise, or the alert's own epoch for a divergence with none."""
-    starts = [_rise_start(a) for a in alerts if str(a.get("code")) == "overfitting"]
+    starts = [_threshold_start(a) for a in alerts if str(a.get("code")) == "overfitting"]
     starts = [x for x in starts if x is not None]
     own = _alert_epoch(alert)
     return min([*starts, *([own] if own is not None else [])], default=None)
@@ -281,7 +295,7 @@ def _harmless(alert: dict, alerts: list[dict], best_epoch: int | None) -> bool:
     A best at the very epoch the rise began improved nothing after it."""
     if str(alert.get("code")) not in _LOSS_KINDS or best_epoch is None:
         return False
-    start = _rise_start(alert) if str(alert.get("code")) == "overfitting" \
+    start = _threshold_start(alert) if str(alert.get("code")) == "overfitting" \
         else _rise_floor(alert, alerts)
     return start is not None and best_epoch > start
 
@@ -444,7 +458,7 @@ def problem_levels(snapshot: RunSnapshot) -> list[str]:
     the same order, so that the web can tell a real problem from a note."""
     pts, name, higher = _series(snapshot)
     best = _loss_free(name, _best(pts, higher))
-    return [level for _, level in _grouped(_with_rise_from(snapshot), snapshot.grad_clip, best)]
+    return [level for _, level in _grouped(snapshot.alerts, snapshot.grad_clip, best)]
 
 
 def _recent_serious(alerts: list[dict], last_epoch: int, grad_clip: float | None = None,
@@ -524,7 +538,7 @@ def _running(snap: RunSnapshot, now: datetime, problems: tuple[str, ...], platea
     planned = tr(" of {n}", " de {n}", n=snap.planned_epochs) if snap.planned_epochs else ""
     head = tr("Epoch {e}{planned}.", "Época {e}{planned}.", e=last_epoch, planned=planned)
     best_kw = best or (None, None)
-    if _recent_serious(_with_rise_from(snap), last_epoch, snap.grad_clip, _loss_free(name, best)):
+    if _recent_serious(snap.alerts, last_epoch, snap.grad_clip, _loss_free(name, best)):
         top = next((p for p in problems), tr("Training problem", "Problema en el entrenamiento"))
         return Verdict(State.RUNNING_PROBLEM, "warn", f"{head} {top}.", problems, *best_kw)
     if not pts:
