@@ -57,6 +57,7 @@ export type LaunchResult = components["schemas"]["LaunchResult"];
 export type CheckResponse = components["schemas"]["CheckResponse"];
 export type CheckItem = components["schemas"]["CheckItem"];
 export type EstimateView = components["schemas"]["EstimateView"];
+export type OverheadView = components["schemas"]["OverheadView"];
 export type GpuView = components["schemas"]["GpuView"];
 export type StrategyChoice = components["schemas"]["StrategyChoice"];
 export type ConfigChoice = components["schemas"]["ConfigChoice"];

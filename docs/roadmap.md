@@ -15,7 +15,8 @@ la #324 (PR #376). El autor eligió como siguiente la vista visual por capas al 
 al modo deep: **radiografía de un run** ([`diseno_radiografia.md`](diseno_radiografia.md)), captura
 y web en paralelo contra ese contrato. También en marcha: #348 (PR #379, en corrección tras la
 revisión), diferencias de configuración y entorno en Compare con `git_dirty`, `paravit health` y el
-coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa).
+coste medido del monitor en Launch (ideas 4.1, 4.2, 4.4 y 4.6 de la comparativa; 4.1 y 4.6, hechas
+en el PR #382).
 
 **Siguiente.**
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de

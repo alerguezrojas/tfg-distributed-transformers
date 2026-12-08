@@ -112,6 +112,11 @@ class RunDetail(BaseModel):
     gpus_used: int | None = Field(
         default=None, description="GPUs the run really used (world size, `single` = 1...); null when "
                                   "its logs do not say. Compare with `devices` to tell visible from used.")
+    git_commit: str | None = Field(
+        default=None, description="Short commit of the code (`env.git_commit`); null if not recorded.")
+    git_dirty: bool | None = Field(
+        default=None, description="Tracked files had uncommitted changes when the run started "
+                                  "(`env.git_dirty`); null for runs that did not record it.")
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
     has_xray: bool = Field(default=False, description="The run has radiograph files (`xray_*` or "
                            "`step_*`, see /xray): the X-ray mode of Inside the model.")
@@ -512,6 +517,28 @@ class ComparePerClass(BaseModel):
     never_detected: list[str]
 
 
+class CompareSetting(BaseModel):
+    key: str = Field(description="`a.b.c` key of the configuration, or the environment key (gpu, n_gpus, "
+                     "python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').")
+    values: list[str | None] = Field(description="One per run of `runs`; null: no value (see `unset`).")
+    unset: list[bool] = Field(description="Where `values` is null: true if the run's configuration is "
+                              "complete and does not have the key (default: it used the code's default); false if "
+                              "the run did not record the datum (not recorded).")
+
+
+class CompareDiff(BaseModel):
+    """What changed between the runs, from their manifests (or the log's `Configuración:` line)."""
+
+    config: list[CompareSetting] = Field(description="Settings with two or more different values.")
+    environment: list[CompareSetting]
+    config_same: list[CompareSetting] = Field(description="Settings that two or more runs recorded, all equal.")
+    environment_same: list[CompareSetting]
+    config_single: list[CompareSetting] = Field(description="Settings only one run recorded.")
+    environment_single: list[CompareSetting]
+    paths: list[CompareSetting] = Field(description="Path settings (`*.dir`, `data.root`, values starting with "
+                                        "`/` or `~`): machine-dependent, apart from the rest, all of them.")
+
+
 class CompareView(BaseModel):
     """Everything the Compare page shows for one selection of runs of one dataset."""
 
@@ -528,6 +555,7 @@ class CompareView(BaseModel):
     curve_sets: list[CompareCurveSet]
     energy: list[CompareEnergy]
     perclass: ComparePerClass | None = None
+    diff: CompareDiff
 
 
 class SpeedupRow(BaseModel):

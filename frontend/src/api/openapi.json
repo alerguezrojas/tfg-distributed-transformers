@@ -1463,6 +1463,16 @@
             "title": "Needs Confirmation",
             "type": "boolean"
           },
+          "overhead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverheadView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "problems": {
             "items": {
               "type": "string"
@@ -2079,6 +2089,75 @@
         "title": "CompareCurveSet",
         "type": "object"
       },
+      "CompareDiff": {
+        "description": "What changed between the runs, from their manifests (or the log's `Configuraci\u00f3n:` line).",
+        "properties": {
+          "config": {
+            "description": "Settings with two or more different values.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config",
+            "type": "array"
+          },
+          "config_same": {
+            "description": "Settings that two or more runs recorded, all equal.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config Same",
+            "type": "array"
+          },
+          "config_single": {
+            "description": "Settings only one run recorded.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Config Single",
+            "type": "array"
+          },
+          "environment": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment",
+            "type": "array"
+          },
+          "environment_same": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment Same",
+            "type": "array"
+          },
+          "environment_single": {
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment Single",
+            "type": "array"
+          },
+          "paths": {
+            "description": "Path settings (`*.dir`, `data.root`, values starting with `/` or `~`): machine-dependent, apart from the rest, all of them.",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "config",
+          "environment",
+          "config_same",
+          "environment_same",
+          "config_single",
+          "environment_single",
+          "paths"
+        ],
+        "title": "CompareDiff",
+        "type": "object"
+      },
       "CompareEnergy": {
         "properties": {
           "eval_wh": {
@@ -2385,6 +2464,45 @@
         "title": "CompareSeries",
         "type": "object"
       },
+      "CompareSetting": {
+        "properties": {
+          "key": {
+            "description": "`a.b.c` key of the configuration, or the environment key (gpu, n_gpus, python, torch, timm, git_commit, git_dirty; booleans as 'true'/'false').",
+            "title": "Key",
+            "type": "string"
+          },
+          "unset": {
+            "description": "Where `values` is null: true if the run's configuration is complete and does not have the key (default: it used the code's default); false if the run did not record the datum (not recorded).",
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Unset",
+            "type": "array"
+          },
+          "values": {
+            "description": "One per run of `runs`; null: no value (see `unset`).",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values",
+          "unset"
+        ],
+        "title": "CompareSetting",
+        "type": "object"
+      },
       "CompareTable": {
         "properties": {
           "columns": {
@@ -2435,6 +2553,9 @@
           "dataset": {
             "title": "Dataset",
             "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/CompareDiff"
           },
           "energy": {
             "items": {
@@ -2508,7 +2629,8 @@
           "table",
           "metrics",
           "curve_sets",
-          "energy"
+          "energy",
+          "diff"
         ],
         "title": "CompareView",
         "type": "object"
@@ -3822,6 +3944,51 @@
           "runs"
         ],
         "title": "DatasetView",
+        "type": "object"
+      },
+      "DeepCostView": {
+        "description": "Lo medido de ``--trace deep``: veces que dura m\u00e1s la \u00e9poca que en runs iguales sin \u00e9l.",
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_runs": {
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "model",
+              "family",
+              "other"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "n_runs",
+          "models",
+          "run_ids",
+          "factor"
+        ],
+        "title": "DeepCostView",
         "type": "object"
       },
       "DynamicsSample": {
@@ -6404,6 +6571,61 @@
         "title": "MetricSeries",
         "type": "object"
       },
+      "MonitorCostView": {
+        "description": "Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la \u00e9poca.",
+        "properties": {
+          "capture_pct": {
+            "title": "Capture Pct",
+            "type": "number"
+          },
+          "capture_s": {
+            "title": "Capture S",
+            "type": "number"
+          },
+          "epoch_s": {
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "n_runs": {
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "model",
+              "family",
+              "other"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "n_runs",
+          "models",
+          "run_ids",
+          "capture_s",
+          "epoch_s",
+          "capture_pct"
+        ],
+        "title": "MonitorCostView",
+        "type": "object"
+      },
       "OperatingResult": {
         "properties": {
           "auc": {
@@ -6654,6 +6876,68 @@
           "cutoffs"
         ],
         "title": "OperatingResult",
+        "type": "object"
+      },
+      "OverheadView": {
+        "description": "Coste de registrar, medido (nunca predicho). ``monitor``/``deep`` son ``null`` si la opci\u00f3n\nest\u00e1 activa pero no hay runs comparables; ``monitor_on``/``deep_on`` dicen qu\u00e9 opciones lo est\u00e1n.\nLa referencia es la tabla medida de ``docs/inspeccion.md``.",
+        "properties": {
+          "deep": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeepCostView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deep_on": {
+            "title": "Deep On",
+            "type": "boolean"
+          },
+          "model_runs": {
+            "description": "Hay runs anteriores de este modelo (comparables o no).",
+            "title": "Model Runs",
+            "type": "boolean"
+          },
+          "monitor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MonitorCostView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monitor_on": {
+            "title": "Monitor On",
+            "type": "boolean"
+          },
+          "reference_deep_factor": {
+            "title": "Reference Deep Factor",
+            "type": "number"
+          },
+          "reference_monitor_pct": {
+            "title": "Reference Monitor Pct",
+            "type": "number"
+          },
+          "reference_source": {
+            "title": "Reference Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monitor_on",
+          "deep_on",
+          "model_runs",
+          "monitor",
+          "deep",
+          "reference_monitor_pct",
+          "reference_deep_factor",
+          "reference_source"
+        ],
+        "title": "OverheadView",
         "type": "object"
       },
       "PaceBatches": {
@@ -7949,6 +8233,30 @@
             },
             "title": "Devices",
             "type": "array"
+          },
+          "git_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short commit of the code (`env.git_commit`); null if not recorded.",
+            "title": "Git Commit"
+          },
+          "git_dirty": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tracked files had uncommitted changes when the run started (`env.git_dirty`); null for runs that did not record it.",
+            "title": "Git Dirty"
           },
           "gpus_used": {
             "anyOf": [
@@ -11298,7 +11606,7 @@
     },
     "/api/launch/check": {
       "post": {
-        "description": "Problems, preflight, the predictor's estimate and the exact command. No effects (the\nestimate may profile a model in a child process the first time).",
+        "description": "Problems, preflight, the predictor's estimate, the measured cost of the recording options\nand the exact command. No effects (the estimate may profile a model in a child process the\nfirst time).",
         "operationId": "check_api_launch_check_post",
         "requestBody": {
           "content": {

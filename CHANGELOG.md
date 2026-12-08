@@ -6,12 +6,56 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **`paravit health RUN [--json]`** ([`docs/guia_de_uso.md`](docs/guia_de_uso.md)): informe de salud de
+  un run en texto llano o JSON estable, pensado para la terminal, el clúster por SSH y agentes de
+  código. Da el estado (terminado, en curso, sin actividad o fallido), el veredicto, la mejor época y
+  la métrica principal del dataset y las alertas agrupadas por código (recuento y primera época), cada
+  una con el dato que la prueba (valor frente a umbral) y dónde verla (página de la web y comando
+  `jq` sobre el evento). Código de salida 0 correcto, 1 si no encuentra el run, 3 si lanzó una alerta
+  `critical` y 4 si falló (el 2 queda para los errores de uso de Typer). No reimplementa reglas (usa `RunStore`, el veredicto y los eventos `alert`) y no importa
+  torch. Sin eventos no hay alertas y lo dice. Idea 4.1 de la comparativa con tvis y Deepkit.
+- **Coste medido del monitor y del modo deep en Launch** ([`docs/web_v2.md`](docs/web_v2.md)): con el
+  monitor o `--trace deep` activos, "Antes de lanzar" muestra lo **medido** en runs anteriores del
+  mismo modelo (si no, de su familia; si no, de otros modelos, y lo dice): los segundos de una captura
+  del monitor frente a la duración de la época y cuántas veces más dura una época con el modo deep que
+  en runs iguales sin él (mismo batch, imágenes, resolución y monitor; sin pareja así, no hay cifra), con enlaces a los runs de donde sale. Junto a ello, la medida controlada de
+  `docs/inspeccion.md` (+9 % el monitor, ×3,0 el modo deep). Sin runs comparables, lo dice: nunca una
+  predicción. Lógica pura en `src/analysis/inspection_cost.py`; `POST /api/launch/check` devuelve el
+  campo nuevo `overhead`. Idea 4.6 de la comparativa.
+
+- **`git_dirty` en el run** (idea 4.4 de la [comparativa](docs/research/comparativa_tvis_deepkit.md)):
+  `env.git_dirty` del `run_start` y del manifiesto dice si había cambios sin commitear en el código
+  (`src`, `scripts`, `configs`, `paravit.py`, `pyproject.toml`, `uv.lock`, `frontend/src`) al empezar:
+  `git --no-optional-locks status --porcelain --untracked-files=no`, *timeout* de 5 s, solo rank 0;
+  `null` sin git; no aparece en los runs antiguos, sin cambiar la versión del esquema. La API lo
+  expone en `RunDetail` (`git_commit`, `git_dirty`) y la ficha del run muestra "Code" con el commit y
+  "with uncommitted changes" solo si el run lo dice.
+- **Compare: qué cambió** (idea 4.2, web v2): sección con solo lo que difiere entre los runs
+  comparados, en configuración (manifiesto aplanado a claves `a.b.c`, o la línea `Configuración:` en
+  los runs antiguos) y entorno (GPU, número de GPU, Python, torch, timm, commit y `git_dirty`). Los
+  valores iguales se ocultan con un contador y se pueden ver. Distingue "default" (clave ausente en
+  una configuración completa, de un manifiesto `training` o `events`: el run usó el valor por
+  defecto del código; `data.name` se rellena con el dataset por defecto del código, `src.machine.DEFAULT_DATASET`, igual al del registro) de "not
+  recorded" (el run no guardó el dato, p. ej. un manifiesto reconstruido del log); los ajustes que
+  registró un solo run no cuentan como iguales y las rutas (dependen del equipo) van en un grupo
+  plegado. Lógica pura en `src/analysis/config_diff.py`, `CompareView.diff` en la API.
 - **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
   qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
   diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
 
 ### Corregido
 
+- **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
+  distribuido, `launch.py` destruía el grupo de procesos sin esperar a los demás ranks; con gloo,
+  destruirlo mientras otro rank aún tiene trabajo en curso puede abortar el proceso ("terminate
+  called without an active exception", visto en `test_grad_accum_ddp`). Ahora hay un `barrier`
+  antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
+  escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
+  siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
+- **Runs "en curso" en un clon recién hecho:** un run que solo tiene log contaba como en curso si
+  su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
+  los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
+  (`finished_log_state` en `src/web/run_status.py`).
 - **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
   las GPU visibles del rank 0, no las usadas; el detalle añade `gpus_used` (world size, `single` = 1,
   mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the

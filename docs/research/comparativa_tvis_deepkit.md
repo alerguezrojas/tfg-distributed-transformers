@@ -153,6 +153,8 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.1 Informe de salud de un run en texto y JSON, para la terminal y para agentes (M)
 
+- **Estado.** Hecha (08/12/2026): `paravit health RUN [--json]`, en `src/api/run_health.py`
+  ([guía de uso](../guia_de_uso.md)).
 - **Inspiración.** El lector `tvis_debug.py`, que resume la grabación como texto y deja cada hallazgo
   con el comando que enseña la evidencia, y la skill que lo envuelve.
 - **Problema.** Hoy el veredicto y las alertas solo se ven en la web o en el `report`; un agente de
@@ -165,6 +167,8 @@ se refiere a los de `AGENTS.md`.
   (`softmax` doble, falta de `zero_grad`) no.
 
 ### 4.2 Comparar dos runs también por configuración y entorno (S-M)
+
+> **Hecho** (rama `feat/compare-diferencias`): sección "What changed" de Compare, `src/analysis/config_diff.py`.
 
 - **Inspiración.** La comparación de Deepkit con diferencias de parámetros y de código, y el
   `compare` "antes y después" de tvis (qué hallazgos se corrigieron y cuáles son nuevos).
@@ -195,6 +199,8 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.4 Marcar si el árbol de git estaba sucio al entrenar (S)
 
+> **Hecho** (rama `feat/compare-diferencias`): `env.git_dirty` en `run_start` y manifiesto.
+
 - **Inspiración.** El versionado automático de código de Deepkit y la instantánea de código de tvis.
 - **Problema.** `environment_fingerprint` guarda `git_commit` (`src/training/events.py`) pero no dice
   si había cambios sin commitear: un run puede no corresponder a ese hash y no hay manera de saberlo.
@@ -216,6 +222,8 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.6 Aviso del coste de la inspección en Launch, con datos medidos (S)
 
+- **Estado.** Hecha (08/12/2026) en la web v2: "Cost of recording" en Launch, con lo medido en runs
+  anteriores y la medida controlada ([`web_v2.md`](../web_v2.md)).
 - **Inspiración.** El diálogo de Deepkit que avisa de que grabar todas las capas alarga mucho el
   entrenamiento.
 - **Problema.** Quien activa el monitor en Launch no ve cuánto tiempo añade. El evento `inspection`
