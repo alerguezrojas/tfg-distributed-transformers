@@ -23,13 +23,44 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   predicción. Lógica pura en `src/analysis/inspection_cost.py`; `POST /api/launch/check` devuelve el
   campo nuevo `overhead`. Idea 4.6 de la comparativa.
 
+- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
+  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
+  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
+
+### Corregido
+
+- **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
+  distribuido, `launch.py` destruía el grupo de procesos sin esperar a los demás ranks; con gloo,
+  destruirlo mientras otro rank aún tiene trabajo en curso puede abortar el proceso ("terminate
+  called without an active exception", visto en `test_grad_accum_ddp`). Ahora hay un `barrier`
+  antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
+  escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
+  siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
+- **Runs "en curso" en un clon recién hecho:** un run que solo tiene log contaba como en curso si
+  su log se había modificado en los últimos 3 minutos, y clonar o copiar el repositorio da a todos
+  los logs una fecha nueva. Si el log ya dice `Entrenamiento completado`, el run está terminado
+  (`finished_log_state` en `src/web/run_status.py`).
+- **Hallazgos menores de la auditoría de la web v2** (#348). (1) *Hardware*: `RunDetail.devices` son
+  las GPU visibles del rank 0, no las usadas; el detalle añade `gpus_used` (world size, `single` = 1,
+  mismo criterio que `gpu_count`) y la fila *Hardware* lo dice cuando no cuadra ("1 used of the
+  visible 2 × Tesla T4") o no se puede saber ("(visible GPUs)"); el batch por GPU usa también
+  `gpus_used`. (2) El test del run deep real (que se salta sin `events_*.jsonl`) tiene ahora un
+  equivalente sintético que corre en la CI. (3) *Veredicto*: la época que cita el texto y el sombreado de la pérdida
+  (`loss_rise_from`) ya no son "época de la alerta menos el umbral" a secas, sino la que sigue al
+  último valor dentro del 5 % del mínimo (el ruido de `val_loss` en PANDA es del 3-7 %), si es
+  anterior, buscando solo desde la alerta de overfitting anterior; así el sombreado empieza donde
+  la pérdida deja el mínimo (ViT-B del 29/11: de la época 9 a la 6). El nivel (serious o info)
+  sigue contando desde el umbral: ningún run cambia de nivel. Cambian 12 de los 186 runs. Además,
+  `gpu_count` reconoce la carpeta `ddp_hetero` (1 GPU) y el batch por GPU solo se reparte en `ddp`.
+- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
+  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
+  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
+  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
+
 ## [1.9.0] - 2026-12-08
 
 ### Añadido
 
-- **Comparativa con tvis y Deepkit** ([`docs/research/comparativa_tvis_deepkit.md`](docs/research/comparativa_tvis_deepkit.md)):
-  qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
-  diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
 - **Dentro del modelo, recorrido y banco de trabajo** (web v2, [`docs/web_v2.md`](docs/web_v2.md)):
   la pestaña abre en un recorrido guiado. La red real del run (leída de la tabla de arquitectura,
   por posición de columna para que valga en los dos idiomas) queda fija en un panel oscuro y seis

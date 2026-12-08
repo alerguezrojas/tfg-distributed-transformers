@@ -372,7 +372,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   lista usan `errors/samples/{pos}/image`, y la tira del Grad-CAM, `/cases/{k}/image?layer=cam`.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
-  existan (no inventa filas) y `RunDetail.devices` aporta el hardware.
+  existan (no inventa filas) y `RunDetail.devices` (GPU visibles del rank 0) y `gpus_used` (las usadas) aportan el hardware.
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica

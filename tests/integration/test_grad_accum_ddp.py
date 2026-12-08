@@ -47,6 +47,10 @@ def _worker(rank, port, tmp):
         tr.train_epoch(DataLoader(TensorDataset(xs, ys), batch_size=2))
         weights = torch.cat([p.detach().flatten() for p in tr.model.parameters()])
         torch.save({"w": weights, "no_sync": calls["no_sync"]}, f"{tmp}/r{rank}.pt")
+        # Both ranks done before tearing gloo down: destroying it while the other rank still
+        # has work in flight aborted rank 0 now and then in the CI ("terminate called without
+        # an active exception").
+        dist.barrier()
     finally:
         dist.destroy_process_group()
 

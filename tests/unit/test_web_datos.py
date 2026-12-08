@@ -16,7 +16,7 @@ from src.web.architecture_view import complete_spec, diagnose, spec_of, stage_ro
 from src.web.inspector_data import layer_matrix
 from src.web.run_meta import resolve_meta
 from src.web.run_registry import RunInfo
-from src.web.run_status import settle_state
+from src.web.run_status import finished_log_state, settle_state
 from src.web.run_summary import summarize
 
 NOW = 1_800_000_000.0
@@ -244,3 +244,28 @@ def test_figure_tooltip_names_the_geometric_mean_on_a_log_scale():
     assert "geometric mean of 2 modules" in log.fill(["a", "b"], "blocks")[2]
     lin = _Painter({"a": 1.0, "b": 3.0}, False, 0.0, 4.0)
     assert "(mean of 2 modules)" in lin.fill(["a", "b"], "blocks")[2]
+
+
+@pytest.mark.parametrize("status, log_only, finished, expected", [
+    ("running", True, True, "completed"),     # fresh clone: new mtime, but the log says it ended
+    ("running", True, False, "running"),      # still being written
+    ("running", False, True, "running"),      # events decide for runs that have them
+    ("stalled", True, True, "stalled"),
+])
+def test_a_finished_log_only_run_is_not_running_after_a_fresh_clone(status, log_only, finished, expected):
+    assert finished_log_state(status, log_only=log_only, finished_marker=finished) == expected
+
+
+def test_a_just_copied_finished_log_reads_completed_and_an_unfinished_one_running(tmp_path):
+    import time
+    now = time.time()                                   # the log was written a moment ago
+    done = summarize(_run(_cut_log(_dir(tmp_path, "a"), finished=True)), _frame(4), None, None, now)
+    assert done.state == "completed"
+    live = summarize(_run(_cut_log(_dir(tmp_path, "b"))), _frame(4), None, None, now)
+    assert live.state == "running"
+
+
+def _dir(base, name):
+    path = base / name
+    path.mkdir()
+    return path
