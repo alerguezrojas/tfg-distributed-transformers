@@ -303,8 +303,10 @@ def activation_stats(x: torch.Tensor, bins: int) -> tuple[torch.Tensor, torch.Te
     in ``[min, max]``. Same binning as ``torch.histc`` (which needs min and max as Python
     floats, i.e. a sync inside the measured step)."""
     x = x.detach().float().flatten(start_dim=0)
-    mn, mx = x.amin(), x.amax()
-    stats = torch.stack([x.mean(), x.std(correction=0), x.pow(2).mean().sqrt(), mn, mx,
+    mn, mx, mean = x.amin(), x.amax(), x.mean()
+    # Population std written out (``std(unbiased=False)``/``std(correction=0)`` trip Sonar's stubs).
+    std = (x - mean).pow(2).mean().sqrt()
+    stats = torch.stack([mean, std, x.pow(2).mean().sqrt(), mn, mx,
                          (x.abs() < 1e-6).float().mean()])
     idx = torch.nan_to_num((x - mn) / (mx - mn).clamp_min(1e-30) * bins)
     return stats, torch.bincount(idx.clamp(0, bins - 1).long(), minlength=bins).int()
