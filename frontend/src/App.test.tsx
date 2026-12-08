@@ -263,6 +263,7 @@ describe("Run page", () => {
         has_layers: false,
         command: "train_single_gpu.py --config x.yaml",
         devices: ["Tesla V100-PCIE-32GB"],
+        gpus_used: 1,
         settings: [
           { name: "model.name", value: "vit_tiny_patch16_224" },
           { name: "model.img_size", value: "224" },

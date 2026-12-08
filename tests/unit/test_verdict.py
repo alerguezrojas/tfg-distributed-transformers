@@ -7,8 +7,10 @@ from pathlib import Path
 import pytest
 
 from src.analysis.verdict import (
-    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, problem_levels, verdict,
+    EpochPoint, RunSnapshot, State, compare_verdict, group_alerts, loss_rise_from, problem_levels,
+    verdict,
 )
+from src.analysis.verdict import _rise_start, _with_rise_from
 from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
 from src.web.run_meta import resolve_meta
@@ -294,6 +296,61 @@ def test_rise_start_with_a_fractional_or_missing_threshold_is_the_alert_epoch():
     assert group_alerts(alerts)[0].startswith("Overfitting since epoch 4")
     assert group_alerts(alerts, best_epoch=5)[0].startswith("Val loss rising since epoch 4")
     assert not group_alerts(alerts, best_epoch=4)[0].startswith("Val loss rising")
+
+
+def _loss_snap(val_losses, metric_best_epoch, alerts) -> RunSnapshot:
+    """Run whose selection metric rises until ``metric_best_epoch``; the val loss is given."""
+    eps = [EpochPoint(i + 1, 1.0 / (i + 1), v, 0.5 + 0.01 * min(i + 1, metric_best_epoch), 60.0)
+           for i, v in enumerate(val_losses)]
+    return RunSnapshot(epochs=eps, metric_name="QWK", planned_epochs=len(eps), alerts=alerts,
+                       ended=True, end_status="completed", last_event_time=NOW - timedelta(seconds=10))
+
+
+# ViT-B of 29/11 (logs/.../29112026_223539): minimum at epoch 5, epochs 6-8 above it but noisy, so
+# the alert (3 rises in a row) only fires at epoch 11, which puts the naive start at epoch 9.
+_VIT_B_LOSS = [1.209, 1.185, 0.987, 1.103, 0.985, 1.107, 1.188, 1.155, 1.546, 2.028, 2.369, 2.594]
+
+
+def test_loss_rise_starts_after_the_minimum_not_at_the_threshold():
+    snap = _loss_snap(_VIT_B_LOSS, 12, [_alert("overfitting", 11, threshold=3.0)])
+    assert loss_rise_from(snap) == 6
+    v = verdict(snap, NOW)
+    assert v.loss_rise_from == 6
+    assert v.problems[0].startswith("Val loss rising since epoch 6 while")
+
+
+def test_loss_rise_keeps_the_threshold_start_when_the_loss_only_just_turned():
+    # Minimum right before the rise: both ways of counting give epoch 9.
+    snap = _loss_snap([1.0, 0.9, 0.8, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4, 0.5, 0.6, 0.7],
+                      12, [_alert("overfitting", 12, threshold=3.0)])
+    assert loss_rise_from(snap) == 10
+
+
+def test_loss_rise_ignores_an_isolated_spike_within_the_noise():
+    # ViT-B of 27/11 10:45: 1.016 at epoch 5 is 4 % above the minimum (0.979 at epoch 3), noise
+    # in PANDA (3-7 %), so the rise starts after epoch 7 (1.010), not at epoch 4.
+    snap = _loss_snap([1.239, 1.175, 0.979, 1.117, 1.016, 1.026, 1.010, 1.118, 1.667, 1.760, 2.019],
+                      11, [_alert("overfitting", 10, threshold=3.0)])
+    assert loss_rise_from(snap) == 8
+
+
+def test_a_rearmed_overfitting_alert_does_not_inherit_the_first_rise():
+    # Minimum at epoch 3, alerts at 6 and 11, best QWK at 7: the second rise starts at 9 (its own
+    # threshold start; its own minimum is epoch 9), not at 4, and after the best it is overfitting.
+    loss = [1.0, 0.9, 0.8, 0.9, 1.0, 1.1, 1.0, 0.95, 0.9, 1.0, 1.2, 1.4]
+    alerts = [_alert("overfitting", 6, threshold=3.0), _alert("overfitting", 11, threshold=3.0)]
+    snap = _loss_snap(loss, 7, alerts)
+    out = _with_rise_from(snap)
+    assert [_rise_start(a) for a in out] == [4, 9]
+    assert verdict(snap, NOW).problems[0].startswith("Overfitting since epoch 9")
+
+
+def test_the_level_keeps_the_threshold_start_whatever_the_curve_says():
+    # Best at 7, threshold start 9 (alert at 11): serious, even if the curve puts the rise at 6.
+    snap = _loss_snap(_VIT_B_LOSS, 7, [_alert("overfitting", 11, threshold=3.0)])
+    assert loss_rise_from(snap) == 6
+    assert problem_levels(snap) == ["serious"]
+    assert verdict(snap, NOW).problems[0].startswith("Overfitting since epoch 6")
 
 
 def test_problem_levels_tell_serious_from_informative():

@@ -27,6 +27,7 @@ function full(): RunDetail {
     run: runRow({ model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", duration_s: 4980, energy_kwh: 0.1479, epochs_done: 15 }),
     settings: SETTINGS,
     devices: ["Tesla V100-PCIE-32GB"],
+    gpus_used: 1,
     curves: d.curves.map((c) => ({ ...c, epoch_time_s: 193 })),
   };
 }
@@ -84,6 +85,7 @@ describe("detailRows", () => {
       ...runDetail(),
       run: runRow({ mode: "ddp", precision: "amp" }),
       devices: ["Tesla T4", "Tesla T4"],
+      gpus_used: 2,
       settings: [{ name: "training.batch_size", value: "8" }],
     };
     expect(rows(ddp)["Batch and precision"]).toBe("8 per GPU (16 in all), mixed precision (AMP)");
@@ -94,6 +96,28 @@ describe("detailRows", () => {
     expect(rows({ ...full(), git_commit: "abc1234", git_dirty: true }).Code).toBe("abc1234, with uncommitted changes");
     expect(rows({ ...full(), git_commit: "abc1234", git_dirty: null }).Code).toBe("abc1234"); // older run
     expect(rows(full()).Code).toBeUndefined();
+  });
+
+  it("tells the GPUs the run used from the ones rank 0 could see", () => {
+    const hw = (devices: string[], used: number | null) => rows({ ...full(), devices, gpus_used: used }).Hardware;
+    const two = ["Tesla T4", "Tesla T4"];
+    expect(hw(two, 2)).toBe("2 × Tesla T4");
+    expect(hw(two, 1)).toBe("1 of the visible GPUs (2 × Tesla T4)");
+    expect(hw(["Tesla T4"], 4)).toBe("4 GPUs used, rank 0 sees Tesla T4");
+    expect(hw(two, null)).toBe("2 × Tesla T4 (visible GPUs)");
+  });
+
+  it("does not split the batch per GPU when the strategy splits the model", () => {
+    for (const mode of ["model_parallel", "pipeline"]) {
+      const d: RunDetail = {
+        ...runDetail(),
+        run: runRow({ mode, precision: "amp" }),
+        devices: ["Tesla T4", "Tesla T4"],
+        gpus_used: 2,
+        settings: [{ name: "training.batch_size", value: "16" }],
+      };
+      expect(rows(d)["Batch and precision"]).toBe("16, mixed precision (AMP)");
+    }
   });
 
   it("does not claim a warm-up of zero epochs", () => {

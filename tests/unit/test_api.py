@@ -124,10 +124,30 @@ def test_val_metrics_of_events_use_the_csv_names_and_put_the_main_one_first(tmp_
     assert keys == ["val_auc", "val_f1", "val_acc", "val_prec", "val_rec"]
 
 
-def test_val_metrics_of_the_real_deep_trace_run():
+def test_val_metrics_of_a_synthetic_deep_trace_run(tmp_path):
+    """Same checks as the real run below, on a small trace that is always in the checkout: events
+    only (no CSV), F1 as the selection metric, so F1 goes first and every series has one value per epoch."""
+    folder = tmp_path / "logs" / "verode" / "single" / "vit_small_patch16_224"
+    folder.mkdir(parents=True)
+    (folder / f"train_{STAMP}.log").write_text("Iniciando entrenamiento\n", encoding="utf-8")
+    evs = _events(with_layers=False)
+    for ev in evs:
+        if ev["type"] == "run_start":
+            ev["select_metric"] = "f1"
+        if ev["type"] == "epoch_end":
+            ev["val"] = {"loss": 0.5, "auc": 0.7, "f1": 0.3, "accuracy": 0.9}
+    (folder / f"events_{STAMP}.jsonl").write_text(
+        "\n".join(json.dumps(e) for e in evs) + "\n", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    d = c.get(f"/api/runs/{STAMP}").json()
+    assert [m["key"] for m in d["val_metrics"]] == ["val_f1", "val_auc", "val_acc"]
+    assert all(len(m["values"]) == len(d["curves"]) == 3 for m in d["val_metrics"])
+
+
+def test_val_metrics_of_the_real_deep_trace_run():   # local only: events_*.jsonl is not committed
     folder = ROOT / "logs" / "verode" / "single" / "vit_small_patch16_224"
     if not (folder / "events_30112026_182719.jsonl").exists():
-        pytest.skip("run 30112026_182719 is not in this checkout")
+        pytest.skip("local check: the events of run 30112026_182719 are not committed")
     c = TestClient(create_app(ROOT, dist=ROOT / "no-dist"), base_url="http://127.0.0.1")
     d = c.get("/api/runs/30112026_182719").json()
     assert d["val_metrics"] and d["val_metrics"][0]["key"] == "val_f1"
@@ -142,6 +162,17 @@ def test_run_detail_devices_from_manifest(tmp_path, client):
     (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
     c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
     assert c.get(f"/api/runs/{STAMP}").json()["devices"] == ["Tesla V100-PCIE-32GB"]
+
+
+def test_run_detail_gpus_used_apart_from_the_visible_ones(tmp_path):
+    _make_run(tmp_path)
+    folder = tmp_path / "logs" / "local" / "medmnist_breast" / "single" / "vit_tiny_patch16_224"
+    manifest = {"v": 1, "type": "run_manifest", "run_id": STAMP, "dataset": "medmnist_breast",
+                "env": {"host": "pc", "devices": ["Tesla T4", "Tesla T4"]}}
+    (folder / f"run_{STAMP}.json").write_text(json.dumps(manifest), encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=tmp_path / "x"), base_url="http://127.0.0.1")
+    d = c.get(f"/api/runs/{STAMP}").json()
+    assert d["devices"] == ["Tesla T4", "Tesla T4"] and d["gpus_used"] == 1     # single: one GPU
 
 
 def test_layers_heatmaps_in_depth_order(client):

@@ -4097,7 +4097,7 @@ export interface components {
             curves: components["schemas"]["EpochCurvePoint"][];
             /**
              * Devices
-             * @description GPU names recorded in the run's manifest (`env.devices`); empty if none.
+             * @description GPU names VISIBLE to the run's rank 0 (`env.devices` of the manifest), not necessarily the ones it used; empty if none.
              * @default []
              */
             devices: string[];
@@ -4111,6 +4111,11 @@ export interface components {
              * @description Tracked files had uncommitted changes when the run started (`env.git_dirty`); null for runs that did not record it.
              */
             git_dirty?: boolean | null;
+            /**
+             * Gpus Used
+             * @description GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.
+             */
+            gpus_used?: number | null;
             /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).

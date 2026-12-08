@@ -35,6 +35,14 @@ _PRIORITY = ("nan_loss", "overfitting", "loss_divergence", "grad_explosion")
 _GRAD = "grad_explosion"
 #: Alerts that come from the validation loss rising: harmless when the selection metric still improved.
 _LOSS_KINDS = ("overfitting", "loss_divergence")
+#: Key under which ``_with_rise_from`` stores the epoch the validation loss began to rise, read off
+#: the loss curve, in a copy of an overfitting alert.
+_RISE_KEY = "rise_from"
+#: A validation loss within this fraction of its minimum counts as being at the minimum (noise).
+#: The epoch-to-epoch noise of ``val_loss`` in the PANDA runs is 3-7 %: with 1 % the ViT-B of
+#: 27/11 10:45 put the start at epoch 4 because of an isolated spike (1.016 against 0.979 at
+#: epoch 3), when the real rise begins at 8; with 5 % it is 8, and the ViT-B of 29/11 stays at 6.
+_RISE_TOLERANCE = 0.05
 #: An alert that is this many epochs old (or less) counts as recent.
 _RECENT_EPOCHS = 2
 _ETA_WINDOW = 3
@@ -226,8 +234,17 @@ def _first(alerts: list[dict]) -> dict:
 
 
 def _rise_start(alert: dict) -> int | None:
-    """Epoch at which the validation loss began to rise: the overfitting alert fires after
-    ``threshold`` rising epochs."""
+    """Epoch at which the validation loss began to rise, as told and shaded: the one read off the
+    loss curve (``_with_rise_from``) or, without it, ``_threshold_start``."""
+    if _num(alert.get(_RISE_KEY)):
+        return int(alert[_RISE_KEY])
+    return _threshold_start(alert)
+
+
+def _threshold_start(alert: dict) -> int | None:
+    """Where the overfitting alert puts the start of the rise: it fires after ``threshold``
+    rising epochs, which can be well after the loss left its minimum. The serious/informative
+    level (``_harmless``) keeps counting from here; the curve only moves the text and the shading."""
     epoch, n = _alert_epoch(alert), alert.get("threshold")
     if epoch is None:
         return None
@@ -235,10 +252,36 @@ def _rise_start(alert: dict) -> int | None:
     return max(epoch - n + 1, 1) if n >= 1 else epoch
 
 
+def _with_rise_from(snap: RunSnapshot) -> list[dict]:
+    """The alerts of ``snap``, each overfitting one with the epoch after the validation-loss
+    minimum as its rise start when that is earlier than what its threshold says. The alert only
+    fires after ``threshold`` consecutive rises, so a loss that went up and down after its minimum
+    (a noisy ViT) would start the rise too late: the rise begins after the last epoch whose loss
+    is still within ``_RISE_TOLERANCE`` of the minimum (it never comes back down to it). Each alert
+    looks only at the epochs after the previous overfitting alert, so a re-armed one does not
+    inherit the start of the first rise."""
+    loss = [(e.epoch, float(e.val_loss)) for e in snap.epochs if _num(e.val_loss)]
+    fired = sorted(e for a in snap.alerts if str(a.get("code")) == "overfitting"
+                   if (e := _alert_epoch(a)) is not None)
+    out = []
+    for a in snap.alerts:
+        epoch = _alert_epoch(a)
+        if str(a.get("code")) == "overfitting" and epoch is not None:
+            prev = max((e for e in fired if e < epoch), default=0)
+            before = [(ep, v) for ep, v in loss if prev < ep <= epoch]
+            if before:
+                floor = min(v for _, v in before)
+                last_low = max(ep for ep, v in before if v <= floor * (1 + _RISE_TOLERANCE))
+                if last_low + 1 < (_threshold_start(a) or 0):
+                    a = {**a, _RISE_KEY: last_low + 1}
+        out.append(a)
+    return out
+
+
 def _rise_floor(alert: dict, alerts: list[dict]) -> int | None:
     """Epoch from which the validation loss was already rising when ``alert`` fired: the start
     of the earliest overfitting rise, or the alert's own epoch for a divergence with none."""
-    starts = [_rise_start(a) for a in alerts if str(a.get("code")) == "overfitting"]
+    starts = [_threshold_start(a) for a in alerts if str(a.get("code")) == "overfitting"]
     starts = [x for x in starts if x is not None]
     own = _alert_epoch(alert)
     return min([*starts, *([own] if own is not None else [])], default=None)
@@ -252,7 +295,7 @@ def _harmless(alert: dict, alerts: list[dict], best_epoch: int | None) -> bool:
     A best at the very epoch the rise began improved nothing after it."""
     if str(alert.get("code")) not in _LOSS_KINDS or best_epoch is None:
         return False
-    start = _rise_start(alert) if str(alert.get("code")) == "overfitting" \
+    start = _threshold_start(alert) if str(alert.get("code")) == "overfitting" \
         else _rise_floor(alert, alerts)
     return start is not None and best_epoch > start
 
@@ -388,17 +431,18 @@ def loss_rise_from(snapshot: RunSnapshot) -> int | None:
     pts, name, higher = _series(snapshot)
     best = _loss_free(name, _best(pts, higher))
     by_code: dict[str, list[dict]] = {}
-    for a in snapshot.alerts:
+    all_alerts = _with_rise_from(snapshot)
+    for a in all_alerts:
         by_code.setdefault(str(a.get("code", "alert")), []).append(a)
     order = sorted(by_code, key=lambda c: _rank(c, by_code[c], snapshot.grad_clip, best,
-                                                snapshot.alerts))
+                                                all_alerts))
     for code in order:
         if code not in _LOSS_KINDS:
             continue
         group = by_code[code]
         epochs = [e for e in map(_alert_epoch, group) if e is not None]
         if code == "overfitting":
-            alerts = snapshot.alerts
+            alerts = all_alerts
             pool = group if _all_harmless(group, alerts, best) else [
                 a for a in group if not _harmless(a, alerts, best)]
             start = _rise_start(_first(pool))
@@ -546,7 +590,7 @@ def _verdict(snapshot: RunSnapshot, now: datetime | float, stalled_after_s: floa
     now_dt = _dt(now)
     pts, name, higher = _series(snapshot)
     best = _best(pts, higher)
-    problems = tuple(group_alerts(snapshot.alerts, snapshot.grad_clip, _loss_free(name, best)))
+    problems = tuple(group_alerts(_with_rise_from(snapshot), snapshot.grad_clip, _loss_free(name, best)))
     if snapshot.ended:
         if snapshot.error or snapshot.end_status in ("failed", "interrupted"):
             return _failed(snapshot, problems, best)

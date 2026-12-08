@@ -111,6 +111,7 @@ export function runDetail(): RunDetail {
     devices: [],
     git_commit: null,
     git_dirty: null,
+    gpus_used: null,
     has_layers: true,
   };
 }
