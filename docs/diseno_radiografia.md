@@ -83,7 +83,7 @@ materializa la matriz).
 | `attn_prefix` | `(S, B, H)` float16 | Masa de atención que va a los tokens de prefijo (no está en los mapas) |
 | `rollout` | `(S, h, w)` float16 | *Attention rollout* (Abnar y Zuidema, 2020) de la consulta: media de cabezas, más identidad, renormalizado y multiplicado bloque a bloque |
 | `query_index` | `(G,)` int64 | Parches de consulta (rejilla `queries × queries` repartida de forma uniforme, índices en `h × w`) |
-| `attn_rows` | `(R, B, H, G, kh, kw)` float16 | Adónde mira cada parche de consulta, para las `R = attention_rows` primeras muestras; claves agregadas a `kh × kw ≤ key_grid` por suma. Solo claves de parche: la masa hacia los prefijos está en `attn_prefix` |
+| `attn_rows` | `(R, B, H, G, kh, kw)` float16 | Adónde mira cada parche de consulta, para las `R = attention_rows` primeras muestras; claves agregadas por suma a `kh × kw ≤ key_grid`, con `kh` el mayor divisor de `h` que no supera `key_grid` (igual `kw` con `w`; si `h ≤ key_grid`, `kh = h`): cada celda reúne exactamente `h/kh × w/kw` claves. Solo claves de parche: la masa hacia los prefijos está en `attn_prefix` |
 | `heads` | `()` int64 | Cabezas por bloque (`H`) |
 
 Reglas:
@@ -173,7 +173,7 @@ Dos paneles, con la estética de la web (la figura en el panel oscuro, colores d
    del módulo al pulsar. El tipo de reloj se dice siempre.
 
 Textos en inglés y español según [`web_idiomas.md`](web_idiomas.md); términos como *rollout*,
-*token*, *head* o *RMS* se quedan en inglés.
+*token* o *RMS* se quedan en inglés; *head* se dice «cabeza» en español, según el glosario.
 
 ## 6. Relación con lo que ya existe
 
