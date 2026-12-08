@@ -54,7 +54,10 @@ monitor:
     histogram_bins: 32
 ```
 
-Se captura en las mismas épocas que el monitor de predicciones (`monitor.every`).
+Se captura en las mismas épocas que el monitor de predicciones (`monitor.every`). `--xray` (o
+`monitor.xray.enabled`) implica el monitor. `step_batch` cuenta desde 1; se acota al tamaño de la
+época y, con acumulación de gradiente, se mueve al siguiente batch que cierra el grupo (el único que
+ejecuta el optimizador). La muestra sale del panel de Grad-CAM: con `gradcam: 0` no hay muestra.
 
 ## 4. Qué se captura
 
@@ -71,16 +74,16 @@ materializa la matriz).
 | Clave | Forma y tipo | Significado |
 |---|---|---|
 | `positions` | `(S,)` int64 | Posiciones de las muestras en `monitor_set.npz` (miniatura, etiqueta y probabilidades salen de ahí y de `epoch_<EEE>.npz`) |
-| `blocks` | `(B,)` str | Nombres de los bloques, en orden de profundidad |
+| `blocks` | `(B,)` str | Nombres de los bloques, en orden de profundidad, tal como los da el evento `architecture` (con el prefijo del clasificador: `backbone.blocks.N`, `backbone.layers.I.blocks.J`, `backbone.layerI.J`) |
 | `grid` | `(2,)` int64 | Rejilla común `(h, w)` de los mapas: la de parches de la primera etapa |
 | `token_norm` | `(S, B, h, w)` float16 | Norma L2 de cada token de parche a la salida del bloque (sin los de prefijo) |
-| `token_change` | `(S, B, h, w)` float16 | `‖salida − entrada‖ / ‖entrada‖` por token: cuánto reescribe el bloque cada parche |
+| `token_change` | `(S, B, h, w)` float16 | `‖salida − entrada‖ / ‖entrada‖` por token: cuánto reescribe el bloque cada parche. NaN si el bloque cambia la forma de su entrada (primer bloque de cada etapa de ResNet) |
 | `attn_cls` | `(S, B, H, h, w)` float16 | Atención de la consulta a cada parche, por cabeza (solo ViT estándar) |
 | `attn_query` | `()` str | `cls` si hay token de clase (su fila); `mean` si no (media de las filas de parche) |
 | `attn_prefix` | `(S, B, H)` float16 | Masa de atención que va a los tokens de prefijo (no está en los mapas) |
 | `rollout` | `(S, h, w)` float16 | *Attention rollout* (Abnar y Zuidema, 2020) de la consulta: media de cabezas, más identidad, renormalizado y multiplicado bloque a bloque |
 | `query_index` | `(G,)` int64 | Parches de consulta (rejilla `queries × queries` repartida de forma uniforme, índices en `h × w`) |
-| `attn_rows` | `(R, B, H, G, kh, kw)` float16 | Adónde mira cada parche de consulta, para las `R = attention_rows` primeras muestras; claves agregadas a `kh × kw ≤ key_grid` por suma |
+| `attn_rows` | `(R, B, H, G, kh, kw)` float16 | Adónde mira cada parche de consulta, para las `R = attention_rows` primeras muestras; claves agregadas a `kh × kw ≤ key_grid` por suma. Solo claves de parche: la masa hacia los prefijos está en `attn_prefix` |
 | `heads` | `()` int64 | Cabezas por bloque (`H`) |
 
 Reglas:
@@ -102,16 +105,17 @@ durante el paso; la copia a CPU y la escritura, en el *batch hook*, fuera del ti
 
 | Clave | Forma y tipo | Significado |
 |---|---|---|
-| `modules` | `(L,)` str | Nombre de cada módulo hoja, en orden de ejecución del *forward* |
+| `modules` | `(L,)` str | Nombre de cada módulo hoja (sin `Identity`), en orden de ejecución del *forward*; un módulo compartido sale una vez, con los tiempos sumados |
 | `kinds` | `(L,)` str | Clase del módulo (`Linear`, `LayerNorm`, `GELU`, `Conv2d`...) |
-| `block` | `(L,)` int64 | Índice del bloque en `blocks` de 4.1 (−1 fuera de los bloques) |
+| `blocks` | `(B,)` str | Nombres de los bloques (los mismos y en el mismo orden que `blocks` de 4.1); el fichero del paso se entiende sin el de la muestra |
+| `block` | `(L,)` int64 | Índice del bloque en `blocks` (−1 fuera de los bloques) |
 | `act` | `(L, 6)` float32 | Salida, sobre las 2 primeras imágenes: media, desviación, RMS, mínimo, máximo y fracción con \|x\| < 1e-6 |
 | `act_hist` | `(L, bins)` int32 | Histograma de la salida en `[mínimo, máximo]` de cada módulo |
 | `units_off` | `(L,)` float32 | En módulos de activación (ReLU, GELU, SiLU...): fracción de canales cuya salida no supera 0 en ningún token de esas imágenes (neurona apagada, la medida por neurona que pedía el inventario); NaN en el resto |
 | `grad_rms` | `(L,)` float32 | RMS del gradiente que llega a la salida (dividido por la escala de AMP si ese *backward* la usó) |
 | `w_rms`, `wgrad_rms` | `(L,)` float32 | RMS de los pesos y de su gradiente tras el *backward* (NaN sin parámetros) |
 | `fwd_ms` | `(L,)` float32 | Tiempo del *forward* de cada módulo |
-| `block_fwd_ms`, `block_bwd_ms` | `(B,)` float32 | Tiempo de *forward* y *backward* de cada bloque |
+| `block_fwd_ms`, `block_bwd_ms` | `(B,)` float32 | Tiempo de *forward* y *backward* de cada bloque, sin el coste de las estadísticas que se calculan dentro de él (NaN si no se pudo medir, p. ej. el *backward* del primer bloque con el backbone congelado) |
 | `step_ms` | `()` float32 | Tiempo del paso completo (*forward*, *backward* y optimizador) |
 | `timer` | `()` str | `cuda_event` o `cpu_wall` |
 | `epoch`, `batch` | `()` int64 | Dónde se tomó |
