@@ -55,6 +55,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   qué es cada proyecto (licencia y estado comprobados en su código), tabla por capacidades, en qué se
   diferencia ParaViT-Lab, ideas priorizadas como inspiración (sin reutilizar código) y las descartadas.
 
+### Cambiado
+
+- **Radiografía más legible** (`frontend/`, vista `?mode=xray`). Selector de escala de color
+  ("Escala común a todos los bloques" / "Escala de este mapa", ambas lineales; parámetro `scale` de
+  la URL): la atención empieza con la escala de su propio mapa (de su mínimo a su máximo) y los
+  mapas de tokens con la común; el *rollout* siempre con la suya y sin selector. La leyenda dice
+  siempre el rango pintado. Las miniaturas de cabezas comparten la escala del máximo del bloque
+  (se muestran solo en "Atención de una cabeza" o con un patch elegido). Las notas de la rejilla
+  salen solo cuando aplican, y el porcentaje de atención al prefijo ya no se redondea a "0 %"
+  (`<0.1%`, o un decimal por debajo del 1 %).
+
 ### Corregido
 
 - **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento

@@ -211,11 +211,11 @@ describe("Inside the model: X-ray", () => {
     expect(urls(f)).toContain(`${RUN}/xray/sample?epoch=3&sample=0`);
     expect(screen.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "Block 3 of 3 (backbone.blocks.2)");
     expect(screen.getByRole("img", { name: "Token energy at block 3: strongest at row 3, column 3 (4)." })).toBeInTheDocument();
-    expect(screen.getByText("Colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
+    expect(screen.getByText("Linear colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("slider", { name: "Depth" }), { target: { value: "1" } });
     expect(await screen.findByRole("img", { name: "Token energy at block 1: strongest at row 1, column 1 (1)." })).toBeInTheDocument();
-    expect(screen.getByText("Colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
+    expect(screen.getByText("Linear colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
   });
 
   it("changes the map layer and says what it shows", async () => {
@@ -238,13 +238,14 @@ describe("Inside the model: X-ray", () => {
 
   it("lays out the heads of the block and chooses one with a click", async () => {
     mockApi(XRAY);
-    renderAt(`/runs/${ID}/inside?mode=xray&block=2`);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&layer=attn`);
     expect(await screen.findByRole("heading", { name: "Heads of block 2" })).toBeInTheDocument();
     const h2 = screen.getByRole("button", { name: "Head 2 of block 2" });
     expect(screen.getByRole("button", { name: "Head 1 of block 2" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(h2);
     expect(h2).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Attention of one head" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/all on the scale of the block \(0 to 0\.4\)/)).toBeInTheDocument();
     expect(await screen.findByText(/How much attention the class token pays to each patch in head 2 of block 2/)).toBeInTheDocument();
   });
 
@@ -257,7 +258,7 @@ describe("Inside the model: X-ray", () => {
     fireEvent.click(box, { clientX: 210, clientY: 250 });
     expect(await screen.findByText("Nearest stored query: row 3, column 3.")).toBeInTheDocument();
     expect(urls(f)).toContain(`${RUN}/xray/attention?epoch=3&sample=0&block=2&head=0`);
-    expect(await screen.findByText("Colour scale of this map only: 0 to 0.7")).toBeInTheDocument();
+    expect(await screen.findByText(/Linear colour scale of this map only, from its minimum to its maximum: 0 to 0\.7/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Back to the map" }));
     expect(screen.queryByText("Nearest stored query: row 3, column 3.")).not.toBeInTheDocument();
   });
@@ -378,7 +379,7 @@ describe("Inside the model: X-ray", () => {
     renderAt(`/runs/${ID}/inside?mode=xray&block=3`);
     // The bump of block 3 is at row 2, column 5 of a 4 x 6 grid (0-based): row 3, column 6 as read.
     const img = await screen.findByRole("img", { name: "Token energy at block 3: strongest at row 3, column 6 (4)." });
-    expect(screen.getByText(/a 4 by 6 grid of patches/)).toBeInTheDocument();
+    expect(screen.queryByText(/grid of patches/)).not.toBeInTheDocument();
     expect(screen.getByText(/coarser grid of 4 by 3 cells, each grouping 1 by 2 patches/)).toBeInTheDocument();
     const box = img.parentElement!;
     box.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) });
@@ -410,6 +411,61 @@ describe("Inside the model: X-ray", () => {
     mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ pred: [], probs: [] }) });
     renderAt(`/runs/${ID}/inside?mode=xray`);
     expect(await screen.findByText(/No probabilities were stored for this epoch/)).toBeInTheDocument();
+  });
+
+  it("gives the attention and the rollout the scale of their own map and the token maps a common one", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=1&layer=attn`);
+    // Block 1, head 1: values 0.02 to 0.2; the common scale of the layer would be 0 to 0.6.
+    expect(await screen.findByText("Linear colour scale of this map only, from its minimum to its maximum: 0.02 to 0.2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scale of this map" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Common scale for all blocks" }));
+    expect(await screen.findByText("Linear colour scale, the same in every block: 0 to 0.6")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Common scale for all blocks" })).toHaveAttribute("aria-pressed", "true");
+    // The heads of the block share the block's maximum, whatever the scale of the big map.
+    expect(screen.getByText(/all on the scale of the block \(0 to 0\.2\)/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Rollout" }));
+    expect(await screen.findByText(/Linear colour scale of this map only.*: 0\.03 to 0\.3/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Common scale for all blocks" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Heads of block/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Token energy" }));
+    expect(await screen.findByText("Linear colour scale, the same in every block: 0 to 4")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Common scale for all blocks" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("heading", { name: /^Heads of block/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the heads to choose from when a patch is chosen, where they pick the head it reads", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&query=0`);
+    expect(await screen.findByRole("heading", { name: "Heads of block 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Common scale for all blocks" })).not.toBeInTheDocument();
+  });
+
+  it("writes the notes of the grid only where they apply", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    await screen.findByText(/Length \(L2 norm\)/);
+    expect(screen.queryByText(/grid of patches/)).not.toBeInTheDocument();
+    expect(screen.getByText(/coarser grid of 2 by 2 cells, each grouping 2 by 2 patches/)).toBeInTheDocument();
+    cleanup();
+    mockApi({
+      ...XRAY,
+      [`${RUN}/xray`]: xrayIndex({ has_attention: false, heads: null, attention_rows: 0, query_index: [], attn_query: null, key_grid: [] }),
+      [`${RUN}/xray/sample`]: xraySample({ attn_cls: null, attn_prefix: null, rollout: null, attn_query: null }),
+    });
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByText(/The maps use a 4 by 4 grid of patches/)).toBeInTheDocument();
+    expect(screen.queryByText(/coarser grid/)).not.toBeInTheDocument();
+  });
+
+  it("does not round a small attention to the prefix down to zero", async () => {
+    mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ attn_prefix: [0, 1, 2].map(() => [0.0009, 0.0042]) }) });
+    renderAt(`/runs/${ID}/inside?mode=xray&block=2&layer=attn&head=1`);
+    expect(await screen.findByText(/<0\.1% of its attention goes to the prefix tokens/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Head 2 of block 2" }));
+    expect(await screen.findByText(/0\.4% of its attention goes to the prefix tokens/)).toBeInTheDocument();
   });
 
   it("says how much of the attention goes to the prefix tokens", async () => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { xrayStep } from "../test/xrayFixtures";
 import {
-  isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtStat, groupByBlock, heatPixels, histBars,
-  histPath, isLayer, layerMax, layersAvailable, maxBlockTime, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
+  isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtSmallShare, fmtStat, groupByBlock, heatPixels, histBars,
+  histPath, defaultScale, hasScaleChoice, isLayer, isScaleMode, layerMax, mapRange, layersAvailable, maxBlockTime, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
   pickEpoch, rampGradient, scaleEnds, shortName, unit,
 } from "./xray";
 
@@ -55,6 +55,46 @@ describe("scales", () => {
   it("names the ends of the legend and the ramp as a gradient", () => {
     expect(scaleEnds(0.45)).toEqual(["0", "0.45"]);
     expect(rampGradient(STOPS)).toBe("linear-gradient(to right, #000000, #ffffff)");
+  });
+});
+
+describe("the scale of a map", () => {
+  it("puts a value on min..max and keeps 0..max when no minimum is given", () => {
+    expect(unit(0.015, 0.02, 0.01)).toBeCloseTo(0.5);
+    expect(unit(0.005, 0.02, 0.01)).toBe(0);
+    expect(unit(5, 5, 5)).toBe(0);
+  });
+
+  it("takes the range of a map without its missing values", () => {
+    expect(mapRange([[0.5, null], [0.1, 0.9]])).toEqual({ min: 0.1, max: 0.9 });
+    expect(mapRange([[null]])).toEqual({ min: 0, max: 0 });
+  });
+
+  it("paints the minimum of an own scale as the low end and the maximum as the high end", () => {
+    const px = heatPixels([[0.005, 0.017]], 0.017, STOPS, 1, 1, 0.005);
+    expect(px[0]).toBe(0);
+    expect(px[4]).toBe(255);
+  });
+
+  it("writes the real ends in the legend", () => {
+    expect(scaleEnds(0.017, 0.0049)).toEqual(["4.9e-3", "0.017"]);
+  });
+
+  it("starts attention and rollout on their own scale, the token maps on a common one", () => {
+    expect(defaultScale("attn")).toBe("own");
+    expect(defaultScale("rollout")).toBe("own");
+    expect(defaultScale("token_norm")).toBe("common");
+    expect(defaultScale("token_change")).toBe("common");
+  });
+
+  it("offers the choice except for the rollout and the map of one patch", () => {
+    expect(hasScaleChoice("attn", false)).toBe(true);
+    expect(hasScaleChoice("token_norm", false)).toBe(true);
+    expect(hasScaleChoice("rollout", false)).toBe(false);
+    expect(hasScaleChoice("attn", true)).toBe(false);
+    expect(isScaleMode("own")).toBe(true);
+    expect(isScaleMode("log")).toBe(false);
+    expect(isScaleMode(null)).toBe(false);
   });
 });
 
@@ -206,6 +246,14 @@ describe("histograms", () => {
 });
 
 describe("text", () => {
+  it("writes a small share of the attention with a decimal instead of rounding it to zero", () => {
+    expect(fmtSmallShare(0.0009)).toBe("<0.1%");
+    expect(fmtSmallShare(0.0042)).toBe("0.4%");
+    expect(fmtSmallShare(0.1)).toBe("10%");
+    expect(fmtSmallShare(0)).toBe("0%");
+    expect(fmtSmallShare(null)).toBe("-");
+  });
+
   it("writes times with three significant digits", () => {
     expect(fmtMs(0.12345)).toBe("0.123 ms");
     expect(fmtMs(12.34)).toBe("12.3 ms");
