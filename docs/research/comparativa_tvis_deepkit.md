@@ -183,6 +183,11 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.3 Tiempo por bloque medido con eventos CUDA para validar el predictor (M-L)
 
+- **Estado.** A medias (08/12/2026): la medida existe. El paso de la radiografía guarda el forward
+  y el backward de cada bloque y el forward de cada módulo hoja con eventos CUDA, sin el coste de
+  sus estadísticas ([`diseno_radiografia.md`](../diseno_radiografia.md), `step_*.npz`). Falta el
+  análisis contra el predictor.
+
 - **Inspiración.** tvis mide el avance y el retroceso por llamada con `torch.cuda.Event` y
   descuenta su propio coste.
 - **Problema.** El predictor modela el tiempo por paso en tres términos (cómputo, tráfico de memoria
@@ -210,6 +215,11 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.5 Mapas de atención por cabeza y *rollout* (M-L)
 
+- **Estado.** Hecha (08/12/2026) con la radiografía (`--xray`, modo *X-ray* de "Dentro del
+  modelo"): atención del token de clase por bloque y cabeza, adónde mira un patch elegido con un
+  clic y *rollout* de Abnar y Zuidema, recalculados en fp32 sobre cuatro imágenes al final de la
+  época ([`diseno_radiografia.md`](../diseno_radiografia.md)).
+
 - **Inspiración.** La página *Insights, Attention* de tvis: mapas token a token por capa y cabeza,
   clic en un parche para ver a qué atiende y *rollout* entre capas.
 - **Problema.** Hoy solo se guarda la entropía por cabeza; el mapa mismo no se puede ver. Ya está
@@ -234,6 +244,9 @@ se refiere a los de `AGENTS.md`.
   lo medido.
 
 ### 4.7 Seguir una muestra por las capas (L)
+
+- **Estado.** Hecha (08/12/2026) con la radiografía: cada una de las cuatro imágenes se ve bloque
+  a bloque (energía y cambio de cada token), sin guardar todos los tensores como tvis.
 
 - **Inspiración.** El modo "follow a sample" de tvis: cada tensor se recorta a una muestra, desde
   el dato en bruto hasta el resultado.
