@@ -399,6 +399,14 @@ y §4.2); la captura es `src/training/xray.py`. Cómo se mide, en corto:
   y `step_ms` es el paso entero con ese coste incluido. El fichero añade `blocks` (los nombres a los
   que apunta `block`).
 
+Detalles del paso: con micro-lotes (`micro_batches > 1`) los tiempos y estadísticos son los del
+**primer micro-lote**; el batch capturado se desplaza al siguiente que no capture el monitor de
+arquitectura (sus SVD inflarían los tiempos; sin ninguno en la época, no hay paso); la atención y el
+*rollout* se calculan en float32 sin *autocast*; `units_off` toma el eje de canales del módulo
+anterior (`Linear`/`LayerNorm`: último; convolución o normalización por canal: el 1); y los eventos
+se leen tras una sincronización explícita, fuera del paso medido. `--xray` activa de verdad el
+monitor (`monitor.enabled` efectivo, también para las alertas por batch).
+
 Observar no cambia el entrenamiento (sin números aleatorios, los *hooks* de tensor no devuelven
 nada) y cualquier error desactiva la radiografía con un aviso, sin parar el run.
 

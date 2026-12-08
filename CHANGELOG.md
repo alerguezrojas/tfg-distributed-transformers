@@ -16,6 +16,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   No cambia el entrenamiento (test de pesos idénticos), no usa números aleatorios y un fallo la
   desactiva con un aviso. `--xray` también en `paravit train`, `--detach` y `JobSpec.xray`. La web
   llega en otro PR.
+  Tras la revisión: con `--resume` los ficheros usan la época notificada, `--xray` implica
+  `monitor.enabled` en la configuración efectiva (las alertas por batch siguen activas), con
+  micro-lotes se mide el primero, el paso evita los batches del monitor de arquitectura, `units_off`
+  decide el eje de canales por módulo (ConvNeXt), la atención se calcula en float32 sin autocast y
+  los eventos se leen tras una sincronización explícita.
 
 - **`paravit health RUN [--json]`** ([`docs/guia_de_uso.md`](docs/guia_de_uso.md)): informe de salud de
   un run en texto llano o JSON estable, pensado para la terminal, el clúster por SSH y agentes de
