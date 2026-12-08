@@ -6,6 +6,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- **Dos fallos intermitentes de la CI con causa real.** (1) Al terminar un entrenamiento
+  distribuido, `launch.py` destruía el grupo de procesos sin esperar a los demás ranks; con gloo,
+  destruirlo mientras otro rank aún tiene trabajo en curso puede abortar el proceso ("terminate
+  called without an active exception", visto en `test_grad_accum_ddp`). Ahora hay un `barrier`
+  antes, también en ese test. (2) `jobs.runner.status` podía ver un job terminado (`exit.json` se
+  escribe justo antes de salir) sin recoger su proceso, que quedaba en el registro hasta la
+  siguiente consulta; ahora espera hasta 0,5 s a que termine. Test determinista de la carrera.
 - **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
   completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
   sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.

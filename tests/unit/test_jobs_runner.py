@@ -447,3 +447,31 @@ def test_wrap_refuses_a_job_without_command(tmp_path):
     folder.mkdir()
     (folder / wrap.JOB_FILE).write_text(json.dumps({"command": "rm -rf /"}))
     assert wrap.main([], cwd=folder) == 2
+
+
+class _ClosingChild:
+    """A child that already wrote exit.json but is still closing: ``poll`` says running, a short
+    ``wait`` sees it end (the race the CI hit once)."""
+
+    def __init__(self):
+        self.waited = []
+
+    def poll(self):
+        return None
+
+    def wait(self, timeout=None):
+        self.waited.append(timeout)
+        return 0
+
+
+def test_status_reaps_a_job_that_wrote_exit_but_is_still_closing(tmp_path, monkeypatch):
+    folder = tmp_path / "01012026_000000_abcd"
+    folder.mkdir()
+    rec = _record(id=folder.name, pid=424242)
+    (folder / "job.json").write_text(json.dumps(asdict(rec)))
+    assert write_exit(folder, 0)
+    child = _ClosingChild()
+    monkeypatch.setitem(runner._CHILDREN, rec.pid, child)
+    assert runner.status(rec.id, tmp_path) == runner.FINISHED
+    assert rec.pid not in runner._CHILDREN
+    assert child.waited and child.waited[-1] > 0
