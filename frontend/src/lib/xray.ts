@@ -43,15 +43,43 @@ export function layerMax(blocks: unknown): number {
   return maxOf(blocks);
 }
 
-/** Position in ``[0, 1]`` of ``v`` on a scale ``0..max``. */
-export function unit(v: number, max: number): number {
-  return max > 0 ? Math.min(Math.max(v / max, 0), 1) : 0;
+/** Position in ``[0, 1]`` of ``v`` on a linear scale ``min..max`` (``min`` is 0 unless said). */
+export function unit(v: number, max: number, min = 0): number {
+  return max > min ? Math.min(Math.max((v - min) / (max - min), 0), 1) : 0;
+}
+
+/** How a map is coloured: one scale for every block ("common") or the range of the map shown
+ * ("own", its minimum to its maximum). Both are linear; the legend always says the range. */
+export type ScaleMode = "common" | "own";
+export const isScaleMode = (v: string | null): v is ScaleMode => v === "common" || v === "own";
+
+/** The scale a layer starts with: attention and rollout look at where the weight concentrates, so
+ * each map gets its own; the token maps show how a quantity grows with the depth, so they share one. */
+export const defaultScale = (layer: XrayLayer): ScaleMode => (layer === "attn" || layer === "rollout" ? "own" : "common");
+
+/** Whether the reader can choose the scale of a layer: not the rollout (it does not change with the
+ * depth, so it always has its own) nor the map of one patch (always its own). */
+export const hasScaleChoice = (layer: XrayLayer, query: boolean): boolean => !query && layer !== "rollout";
+
+/** Smallest and largest finite value of a map (``0..0`` when it has none). */
+export function mapRange(map: Grid): { min: number; max: number } {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const row of map) {
+    for (const v of row) {
+      if (v == null || !Number.isFinite(v)) continue;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+  return min > max ? { min: 0, max: 0 } : { min, max };
 }
 
 /** RGBA bytes (``h * w * 4``) of a map on the ramp ``stops``: mostly transparent where the value is
- * low (``floor`` of ``alpha``), so the picture shows through, and ``alpha`` at the scale's maximum.
+ * low (``floor`` of ``alpha``), so the picture shows through, and ``alpha`` at the scale's maximum
+ * (the scale runs from ``min`` to ``max``).
  * ``alpha = 1, floor = 1`` gives an opaque map (the small multiples). */
-export function heatPixels(map: Grid, max: number, stops: string[], alpha = 0.78, floor = 0.2): Uint8ClampedArray<ArrayBuffer> {
+export function heatPixels(map: Grid, max: number, stops: string[], alpha = 0.78, floor = 0.2, min = 0): Uint8ClampedArray<ArrayBuffer> {
   const h = map.length;
   const w = map[0]?.length ?? 0;
   const out = new Uint8ClampedArray(new ArrayBuffer(h * w * 4));
@@ -59,7 +87,7 @@ export function heatPixels(map: Grid, max: number, stops: string[], alpha = 0.78
     for (let c = 0; c < w; c++) {
       const v = map[r]![c];
       if (v == null) continue;                // not comparable: left transparent
-      const u = unit(v, max);
+      const u = unit(v, max, min);
       const hex = rampAt(stops, u);
       const o = (r * w + c) * 4;
       out[o] = parseInt(hex.slice(1, 3), 16);
@@ -125,8 +153,22 @@ export function rampGradient(stops: string[]): string {
   return `linear-gradient(to right, ${stops.join(", ")})`;
 }
 
-/** Legend end of a scale: ``0`` and the maximum in two significant digits. */
-export const scaleEnds = (max: number): [string, string] => ["0", fmtValue(max)];
+/** A value in two significant digits as a plain decimal, never in scientific notation
+ * (``0.000010``, ``0.0021``, ``0.079``, ``0.4``, ``160``). */
+export function fmtPlain(v: number): string {
+  if (v === 0 || !Number.isFinite(v)) return "0";
+  const exp = Math.floor(Math.log10(Math.abs(v)));
+  const two = Number(v.toPrecision(2));
+  return exp >= -1 ? String(two) : two.toFixed(1 - exp);
+}
+
+/** Legend ends of a scale: its minimum (0 unless said) and its maximum in two significant digits, as
+ * plain decimals. A minimum under 1e-4 that is at least 1000 times smaller than the maximum is
+ * written as 0: at that scale it cannot be told apart. */
+export function scaleEnds(max: number, min = 0): [string, string] {
+  const lo = min < 1e-4 && max >= 1000 * min ? 0 : min;
+  return [fmtPlain(lo), fmtPlain(max)];
+}
 
 // -- Step: modules ---------------------------------------------------------------------------
 
@@ -222,6 +264,19 @@ export const fmtStat = (v: number | null | undefined): string => (v == null ? "-
 
 /** A fraction as a percentage (``12%``), ``-`` when missing. */
 export const fmtShare = (v: number | null | undefined): string => (v == null ? "-" : `${Math.round(v * 100)}%`);
+
+/** A share of the attention as a percentage: whole numbers from 1 %, one decimal below, and
+ * ``<0.1%`` for what is not zero but would round to it (the decimal point is the same in both languages). */
+export function fmtSmallShare(v: number | null | undefined): string {
+  if (v == null) return "-";
+  const pct = v * 100;
+  if (pct >= 1) return `${Math.round(pct)}%`;
+  if (pct <= 0) return "0%";
+  return pct < 0.1 ? "<0.1%" : `${pct.toFixed(1)}%`;
+}
+
+/** Whether a share is above zero but under 0.1 %, which has its own sentence instead of a number. */
+export const isTinyShare = (v: number | null | undefined): boolean => v != null && v > 0 && v < 0.001;
 
 /** Last segment of a module's dotted name (``blocks.3.attn.qkv`` -> ``attn.qkv`` inside a block). */
 export function shortName(name: string, block: number): string {

@@ -6,8 +6,8 @@ import { fmtStat, heatPixels, histPath, rampGradient, scaleEnds, type Grid } fro
  * smoothing, so each cell stays a visible square. It gives the cell colours of ``lib/xray.ts``;
  * ``label`` is its text alternative (what the map shows, in words). */
 export function HeatCanvas({
-  map, max, stops, label, alpha, floor, className,
-}: { map: Grid; max: number; stops: string[]; label: string; alpha?: number; floor?: number; className?: string }) {
+  map, max, stops, label, alpha, floor, min, className,
+}: { map: Grid; max: number; min?: number; stops: string[]; label: string; alpha?: number; floor?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const h = map.length;
   const w = map[0]?.length ?? 0;
@@ -17,8 +17,8 @@ export function HeatCanvas({
     if (!canvas || !ctx || !h || !w) return;
     canvas.width = w;
     canvas.height = h;
-    ctx.putImageData(new ImageData(heatPixels(map, max, stops, alpha, floor), w, h), 0, 0);
-  }, [map, max, stops, alpha, floor, h, w]);
+    ctx.putImageData(new ImageData(heatPixels(map, max, stops, alpha, floor, min), w, h), 0, 0);
+  }, [map, max, min, stops, alpha, floor, h, w]);
   // An empty label marks a map that is only decoration (its button already has a name).
   return (
     <canvas
@@ -32,8 +32,8 @@ export function HeatCanvas({
 }
 
 /** The ramp as a bar with the two ends of its scale written under it. */
-export function ScaleLegend({ stops, max, text }: { stops: string[]; max: number; text: (min: string, max: string) => string }) {
-  const [lo, hi] = scaleEnds(max);
+export function ScaleLegend({ stops, max, min = 0, text }: { stops: string[]; max: number; min?: number; text: (min: string, max: string) => string }) {
+  const [lo, hi] = scaleEnds(max, min);
   return (
     <div className="flex flex-col gap-1">
       <div aria-hidden className="h-2 w-full max-w-72 rounded-full" style={{ background: rampGradient(stops) }} />
