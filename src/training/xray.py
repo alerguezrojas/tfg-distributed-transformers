@@ -157,6 +157,12 @@ def query_indices(h: int, w: int, queries: int) -> torch.Tensor:
     return (rows[:, None] * w + cols[None, :]).flatten()
 
 
+def _pool_size(n: int, limit: int) -> int:
+    """The largest divisor of ``n`` that does not exceed ``limit`` (``n`` itself if it fits), so
+    every cell groups exactly ``n / size`` keys."""
+    return next(d for d in range(min(n, limit), 0, -1) if n % d == 0)
+
+
 def _pool_matrix(n: int, bins: int) -> torch.Tensor:
     m = torch.zeros(bins, n)
     m[torch.arange(n) * bins // n, torch.arange(n)] = 1.0
@@ -164,11 +170,12 @@ def _pool_matrix(n: int, bins: int) -> torch.Tensor:
 
 
 def aggregate_keys(rows: torch.Tensor, key_grid: int) -> torch.Tensor:
-    """``(..., h, w)`` → ``(..., kh, kw)`` with ``kh, kw ≤ key_grid``, **summing** the mass of
-    the keys that fall in each cell (so the total mass is kept)."""
+    """``(..., h, w)`` → ``(..., kh, kw)``, **summing** the mass of the keys in each cell (so the
+    total mass is kept). ``kh`` is the largest divisor of ``h`` not above ``key_grid`` (likewise
+    ``kw``): every cell groups exactly ``h/kh × w/kw`` keys, with no uneven stripes."""
     h, w = rows.shape[-2:]
-    mh = _pool_matrix(h, min(h, key_grid)).to(rows)
-    mw = _pool_matrix(w, min(w, key_grid)).to(rows)
+    mh = _pool_matrix(h, _pool_size(h, key_grid)).to(rows)
+    mw = _pool_matrix(w, _pool_size(w, key_grid)).to(rows)
     return torch.einsum("ah,...hw,bw->...ab", mh, rows, mw)
 
 

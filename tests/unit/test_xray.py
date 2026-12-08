@@ -441,3 +441,13 @@ def test_an_unreadable_time_warns_once_and_is_nan():
         mon._warn_time("x-ray: a time could not be read")
         mon._warn_time("x-ray: a time could not be read")
     assert len(record) == 1
+
+
+def test_key_cells_are_uniform_on_a_non_square_grid():
+    rows = torch.rand(2, 3, 24, 28)
+    agg = aggregate_keys(rows, 16)
+    assert agg.shape == (2, 3, 12, 14)                    # largest divisors <= 16: 12 and 14
+    torch.testing.assert_close(agg.sum((-1, -2)), rows.sum((-1, -2)))
+    ones = aggregate_keys(torch.ones(1, 24, 28), 16)
+    assert torch.equal(ones, torch.full((1, 12, 14), 4.0))   # every cell holds 2 x 2 keys
+    assert aggregate_keys(torch.ones(1, 7, 9), 16).shape == (1, 7, 9)
