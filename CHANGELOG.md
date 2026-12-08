@@ -7,17 +7,27 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 ### Añadido
 
 - **`git_dirty` en el run** (idea 4.4 de la [comparativa](docs/research/comparativa_tvis_deepkit.md)):
-  `env.git_dirty` del `run_start` y del manifiesto dice si había cambios sin commitear en ficheros
-  versionados al empezar (`git status --porcelain --untracked-files=no`, *timeout* de 5 s, solo rank 0;
-  `null` sin git; no aparece en los runs antiguos, sin cambiar la versión del esquema). La API lo
+  `env.git_dirty` del `run_start` y del manifiesto dice si había cambios sin commitear en el código
+  (`src`, `scripts`, `configs`, `paravit.py`, `pyproject.toml`, `uv.lock`, `frontend/src`) al empezar:
+  `git --no-optional-locks status --porcelain --untracked-files=no`, *timeout* de 5 s, solo rank 0;
+  `null` sin git; no aparece en los runs antiguos, sin cambiar la versión del esquema. La API lo
   expone en `RunDetail` (`git_commit`, `git_dirty`) y la ficha del run muestra "Code" con el commit y
   "with uncommitted changes" solo si el run lo dice.
 - **Compare: qué cambió** (idea 4.2, web v2): sección con solo lo que difiere entre los runs
   comparados, en configuración (manifiesto aplanado a claves `a.b.c`, o la línea `Configuración:` en
   los runs antiguos) y entorno (GPU, número de GPU, Python, torch, timm, commit y `git_dirty`). Los
-  valores iguales se ocultan con un contador y se pueden ver; un dato que un run no registró sale
-  como "not recorded", no como diferencia. Lógica pura en `src/analysis/config_diff.py`,
-  `CompareView.diff` en la API.
+  valores iguales se ocultan con un contador y se pueden ver. Distingue "not set" (clave ausente en
+  una configuración completa, de un manifiesto `training` o `events`: el run no la usó) de "not
+  recorded" (el run no guardó el dato, p. ej. un manifiesto reconstruido del log); los ajustes que
+  registró un solo run no cuentan como iguales y las rutas (dependen del equipo) van en un grupo
+  plegado. Lógica pura en `src/analysis/config_diff.py`, `CompareView.diff` en la API.
+
+### Corregido
+
+- **Benchmark con cabezas auxiliares (#324):** `BenchmarkChecker` construye la tarea con la config
+  completa (`make_task(config)`) y el modelo con `head_outputs`, como `eval.py`, y los objetivos
+  sintéticos de `MultiClassTask.random_targets` añaden una columna one-hot por cada cabeza auxiliar.
+  Antes, con `data.aux_gleason` el estudio de convergencia fallaba por forma de la pérdida.
 
 ## [1.9.0] - 2026-12-08
 
