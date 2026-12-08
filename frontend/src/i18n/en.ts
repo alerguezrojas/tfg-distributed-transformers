@@ -1629,6 +1629,7 @@ export const en = {
   "xray.query.mean": "the average patch",
   "xray.how.token_norm": "Length (L2 norm) of each patch token at the output of block {block}: where the energy of the representation sits.",
   "xray.how.token_change": "Size of what block {block} adds to each token, relative to the token it received. High means that patch was rewritten a lot.",
+  "xray.how.attnTiny": "How much attention {query} pays to each patch in head {head} of block {block}. Less than 0.1% of its attention goes to the prefix tokens and is not in the map.",
   "xray.how.attn": "How much attention {query} pays to each patch in head {head} of block {block}. {prefix} of its attention goes to the prefix tokens and is not in the map.",
   "xray.how.rollout": "Attention rollout (Abnar and Zuidema, 2020): the attention of all the blocks multiplied together, with the heads averaged, so it shows what reaches the output. It does not change with the depth.",
   "xray.how.query": "Where the patch at row {row}, column {col} looks in head {head} of block {block}. Each cell of the map adds up the attention to {n} by {m} patches. The map has its own colour scale.",

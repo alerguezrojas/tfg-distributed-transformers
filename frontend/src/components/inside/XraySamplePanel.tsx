@@ -6,7 +6,7 @@ import { api, type XrayIndex, type XraySample } from "../../lib/api";
 import { fmtValue } from "../../lib/charts";
 import { cn } from "../../lib/utils";
 import {
-  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtShare, fmtSmallShare, hasScaleChoice, isNotComparable, layerMax, layersAvailable, mapRange,
+  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtShare, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange,
   maxOf, nearestQuery, nextBlock, peakOf, pickEpoch, scaleEnds,
   type Grid, type ScaleMode, type XrayLayer,
 } from "../../lib/xray";
@@ -124,7 +124,9 @@ export function XraySamplePanel({
       ? t("xray.how.query", { row: qCell.row + 1, col: qCell.col + 1, head, block, n: cellN, m: cellM })
       : shown.layer === "attn" && prefix == null
         ? t("xray.how.attnNoPrefix", { head, block, query: queryText })
-        : t(`xray.how.${shown.layer}`, { block, head, query: queryText, prefix: fmtSmallShare(prefix) });
+        : shown.layer === "attn" && isTinyShare(prefix)
+          ? t("xray.how.attnTiny", { head, block, query: queryText })
+          : t(`xray.how.${shown.layer}`, { block, head, query: queryText, prefix: fmtSmallShare(prefix) });
 
   // The keys of a query are added up on coarser cells only when the key grid is smaller than the maps.
   const keyFactor = index.key_grid.length === 2 && index.key_grid[0]! > 0 && index.key_grid[1]! > 0 ? Math.max(gh / index.key_grid[0]!, gw / index.key_grid[1]!) : 1;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { xrayStep } from "../test/xrayFixtures";
 import {
-  isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtSmallShare, fmtStat, groupByBlock, heatPixels, histBars,
+  isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtPlain, fmtSmallShare, isTinyShare, fmtStat, groupByBlock, heatPixels, histBars,
   histPath, defaultScale, hasScaleChoice, isLayer, isScaleMode, layerMax, mapRange, layersAvailable, maxBlockTime, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
   pickEpoch, rampGradient, scaleEnds, shortName, unit,
 } from "./xray";
@@ -77,7 +77,11 @@ describe("the scale of a map", () => {
   });
 
   it("writes the real ends in the legend", () => {
-    expect(scaleEnds(0.017, 0.0049)).toEqual(["4.9e-3", "0.017"]);
+    expect(scaleEnds(0.017, 0.0049)).toEqual(["0.0049", "0.017"]);
+    expect(scaleEnds(0.079, 1e-5)).toEqual(["0", "0.079"]);        // 1000 times smaller: indistinguishable from 0
+    expect(scaleEnds(0.0001, 0.00001)).toEqual(["0.000010", "0.00010"]);
+    expect(scaleEnds(0.017, 0.0021)).toEqual(["0.0021", "0.017"]);
+    expect(scaleEnds(160)).toEqual(["0", "160"]);
   });
 
   it("starts attention and rollout on their own scale, the token maps on a common one", () => {
@@ -246,6 +250,23 @@ describe("histograms", () => {
 });
 
 describe("text", () => {
+  it("writes numbers as plain decimals with two significant digits", () => {
+    expect(fmtPlain(0.00001)).toBe("0.000010");
+    expect(fmtPlain(0.0021)).toBe("0.0021");
+    expect(fmtPlain(0.0789)).toBe("0.079");
+    expect(fmtPlain(4)).toBe("4");
+    expect(fmtPlain(0.4)).toBe("0.4");
+    expect(fmtPlain(1234)).toBe("1200");
+    expect(fmtPlain(0)).toBe("0");
+  });
+
+  it("tells a tiny share from zero", () => {
+    expect(isTinyShare(0.0009)).toBe(true);
+    expect(isTinyShare(0.001)).toBe(false);
+    expect(isTinyShare(0)).toBe(false);
+    expect(isTinyShare(null)).toBe(false);
+  });
+
   it("writes a small share of the attention with a decimal instead of rounding it to zero", () => {
     expect(fmtSmallShare(0.0009)).toBe("<0.1%");
     expect(fmtSmallShare(0.0042)).toBe("0.4%");

@@ -1630,6 +1630,7 @@ export const es: Record<MessageKey, string> = {
   "xray.query.mean": "la media de los patches",
   "xray.how.token_norm": "Longitud (norma L2) del token de cada patch a la salida del bloque {block}: dónde se concentra la energía de la representación.",
   "xray.how.token_change": "Tamaño de lo que el bloque {block} suma a cada token, relativo al token que recibió. Alto significa que ese patch se reescribió mucho.",
+  "xray.how.attnTiny": "Cuánta atención presta {query} a cada patch en la cabeza {head} del bloque {block}. Menos del 0.1% de su atención va a los tokens de prefijo y no aparece en el mapa.",
   "xray.how.attn": "Cuánta atención presta {query} a cada patch en la cabeza {head} del bloque {block}. El {prefix} de su atención va a los tokens de prefijo y no aparece en el mapa.",
   "xray.how.rollout": "Attention rollout (Abnar y Zuidema, 2020): la atención de todos los bloques multiplicada, con las cabezas promediadas, de modo que muestra lo que llega a la salida. No cambia con la profundidad.",
   "xray.how.query": "Adónde mira el patch de la fila {row}, columna {col} en la cabeza {head} del bloque {block}. Cada celda del mapa suma la atención a {n} por {m} patches. El mapa tiene su propia escala de color.",

@@ -417,7 +417,7 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray&block=1&layer=attn`);
     // Block 1, head 1: values 0.02 to 0.2; the common scale of the layer would be 0 to 0.6.
-    expect(await screen.findByText("Linear colour scale of this map only, from its minimum to its maximum: 0.02 to 0.2")).toBeInTheDocument();
+    expect(await screen.findByText("Linear colour scale of this map only, from its minimum to its maximum: 0.020 to 0.2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scale of this map" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Common scale for all blocks" }));
     expect(await screen.findByText("Linear colour scale, the same in every block: 0 to 0.6")).toBeInTheDocument();
@@ -426,7 +426,7 @@ describe("Inside the model: X-ray", () => {
     expect(screen.getByText(/all on the scale of the block \(0 to 0\.2\)/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Rollout" }));
-    expect(await screen.findByText(/Linear colour scale of this map only.*: 0\.03 to 0\.3/)).toBeInTheDocument();
+    expect(await screen.findByText(/Linear colour scale of this map only.*: 0\.030 to 0\.3/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Common scale for all blocks" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Heads of block/ })).not.toBeInTheDocument();
 
@@ -463,7 +463,7 @@ describe("Inside the model: X-ray", () => {
   it("does not round a small attention to the prefix down to zero", async () => {
     mockApi({ ...XRAY, [`${RUN}/xray/sample`]: xraySample({ attn_prefix: [0, 1, 2].map(() => [0.0009, 0.0042]) }) });
     renderAt(`/runs/${ID}/inside?mode=xray&block=2&layer=attn&head=1`);
-    expect(await screen.findByText(/<0\.1% of its attention goes to the prefix tokens/)).toBeInTheDocument();
+    expect(await screen.findByText(/Less than 0\.1% of its attention goes to the prefix tokens/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Head 2 of block 2" }));
     expect(await screen.findByText(/0\.4% of its attention goes to the prefix tokens/)).toBeInTheDocument();
   });

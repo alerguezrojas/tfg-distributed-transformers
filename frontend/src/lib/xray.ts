@@ -153,8 +153,22 @@ export function rampGradient(stops: string[]): string {
   return `linear-gradient(to right, ${stops.join(", ")})`;
 }
 
-/** Legend ends of a scale: its minimum (0 unless said) and its maximum in two significant digits. */
-export const scaleEnds = (max: number, min = 0): [string, string] => [fmtValue(min), fmtValue(max)];
+/** A value in two significant digits as a plain decimal, never in scientific notation
+ * (``0.000010``, ``0.0021``, ``0.079``, ``0.4``, ``160``). */
+export function fmtPlain(v: number): string {
+  if (v === 0 || !Number.isFinite(v)) return "0";
+  const exp = Math.floor(Math.log10(Math.abs(v)));
+  const two = Number(v.toPrecision(2));
+  return exp >= -1 ? String(two) : two.toFixed(1 - exp);
+}
+
+/** Legend ends of a scale: its minimum (0 unless said) and its maximum in two significant digits, as
+ * plain decimals. A minimum under 1e-4 that is at least 1000 times smaller than the maximum is
+ * written as 0: at that scale it cannot be told apart. */
+export function scaleEnds(max: number, min = 0): [string, string] {
+  const lo = min < 1e-4 && max >= 1000 * min ? 0 : min;
+  return [fmtPlain(lo), fmtPlain(max)];
+}
 
 // -- Step: modules ---------------------------------------------------------------------------
 
@@ -260,6 +274,9 @@ export function fmtSmallShare(v: number | null | undefined): string {
   if (pct <= 0) return "0%";
   return pct < 0.1 ? "<0.1%" : `${pct.toFixed(1)}%`;
 }
+
+/** Whether a share is above zero but under 0.1 %, which has its own sentence instead of a number. */
+export const isTinyShare = (v: number | null | undefined): boolean => v != null && v > 0 && v < 0.001;
 
 /** Last segment of a module's dotted name (``blocks.3.attn.qkv`` -> ``attn.qkv`` inside a block). */
 export function shortName(name: string, block: number): string {
