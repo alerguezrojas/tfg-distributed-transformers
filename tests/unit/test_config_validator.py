@@ -212,8 +212,9 @@ class TestMonitorSection:
         ([1], "monitor.xray must be a mapping"),
     ])
     def test_invalid_xray(self, xray, message):
+        cfg = self._with({"xray": xray})
         with pytest.raises(ConfigError, match=message):
-            validate_config(self._with({"xray": xray}))
+            validate_config(cfg)
 
 
 class TestCheckpointKeep:

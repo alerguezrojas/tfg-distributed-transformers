@@ -1,5 +1,7 @@
 """X-ray (docs/diseno_radiografia.md): contract of the sample and step files, attention
 recomputed like the materialised one, rollout, and that observing changes nothing."""
+import warnings
+
 import numpy as np
 import pytest
 import torch
@@ -78,17 +80,23 @@ def test_vit_sample_follows_the_contract():
     model = _vit().eval()
     out = capture_sample(model, model, _images(), np.array([3, 5]), CFG)
     s, b, h = 2, 12, 3
-    assert out["positions"].dtype == np.int64 and out["positions"].tolist() == [3, 5]
+    assert out["positions"].dtype == np.int64
+    assert out["positions"].tolist() == [3, 5]
     assert out["blocks"].tolist()[:2] == ["backbone.blocks.0", "backbone.blocks.1"]
-    assert out["grid"].tolist() == [2, 2] and out["grid"].dtype == np.int64
+    assert out["grid"].tolist() == [2, 2]
+    assert out["grid"].dtype == np.int64
     for key in ("token_norm", "token_change"):
-        assert out[key].shape == (s, b, 2, 2) and out[key].dtype == np.float16
-    assert out["attn_cls"].shape == (s, b, h, 2, 2) and out["attn_cls"].dtype == np.float16
+        assert out[key].shape == (s, b, 2, 2)
+        assert out[key].dtype == np.float16
+    assert out["attn_cls"].shape == (s, b, h, 2, 2)
+    assert out["attn_cls"].dtype == np.float16
     assert out["attn_prefix"].shape == (s, b, h)
     assert out["rollout"].shape == (s, 2, 2)
-    assert str(out["attn_query"]) == "cls" and int(out["heads"]) == h
+    assert str(out["attn_query"]) == "cls"
+    assert int(out["heads"]) == h
     g = len(out["query_index"])
-    assert out["query_index"].dtype == np.int64 and g == 4         # 6x6 queries on a 2x2 grid
+    assert out["query_index"].dtype == np.int64
+    assert g == 4
     assert out["attn_rows"].shape == (1, b, h, g, 2, 2)
     assert np.isfinite(out["token_norm"].astype(np.float32)).all()
 
@@ -98,7 +106,9 @@ def test_swin_and_resnet_write_no_attention_keys():
         model = TimmClassifier(name, num_classes=3, pretrained=False, **kw).eval()
         out = capture_sample(model, model, _images(1, size), np.array([0]), CFG)
         assert not [k for k in out if k.startswith("attn_")]
-        assert "rollout" not in out and "query_index" not in out and "heads" not in out
+        assert "rollout" not in out
+        assert "query_index" not in out
+        assert "heads" not in out
         h, w = out["grid"]
         assert out["token_norm"].shape == (1, len(out["blocks"]), h, w)
         assert out["token_change"].dtype == np.float16
@@ -106,7 +116,8 @@ def test_swin_and_resnet_write_no_attention_keys():
     assert out["blocks"][0] == "backbone.layers.0.blocks.0"
     resnet = TimmClassifier("resnet18", num_classes=3, pretrained=False)
     names = [n for n, _ in block_modules(resnet)]
-    assert names[0] == "backbone.layer1.0" and len(names) == 8
+    assert names[0] == "backbone.layer1.0"
+    assert len(names) == 8
 
 
 def test_coarser_stages_are_repeated_on_the_first_grid():
@@ -114,7 +125,8 @@ def test_coarser_stages_are_repeated_on_the_first_grid():
     out = capture_sample(model, model, _images(1, 64), np.array([0]), CFG)
     assert out["grid"].tolist() == [16, 16]                         # layer1 of a 64 px input
     last = out["token_norm"][0, -1].astype(np.float32)             # layer4: 2x2 cells
-    assert len(np.unique(last)) <= 4 and last[0, 0] == last[7, 7]  # each cell repeated 8x8
+    assert len(np.unique(last)) <= 4
+    assert last[0, 0] == last[7, 7]
 
 
 # ── Attention: recomputed == materialised, rollout, masses ────────────────────
@@ -165,7 +177,9 @@ def test_key_aggregation_keeps_the_mass_and_bounds_the_grid():
     assert aggregate_keys(rows, 16).shape == rows.shape          # nothing to aggregate
     probs = torch.softmax(torch.randn(2, 1 + 64, 1 + 64), -1)
     qidx = query_indices(8, 8, 3)
-    assert len(qidx) == 9 and qidx.min() >= 0 and qidx.max() < 64
+    assert len(qidx) == 9
+    assert qidx.min() >= 0
+    assert qidx.max() < 64
     rows = attention_rows(probs, 1, (8, 8), qidx, 4)
     assert rows.shape == (2, 9, 4, 4)
     torch.testing.assert_close(rows.sum((-1, -2)), probs[:, 1 + qidx, 1:].sum(-1))
@@ -178,7 +192,8 @@ def test_no_class_token_uses_the_mean_of_the_patch_rows(monkeypatch):
         name, **{**kw, "class_token": False, "global_pool": "avg"}))
     model = _vit().eval()
     out = capture_sample(model, model, _images(), np.array([0, 1]), CFG)
-    assert str(out["attn_query"]) == "mean" and out["attn_prefix"].shape == (2, 12, 3)
+    assert str(out["attn_query"]) == "mean"
+    assert out["attn_prefix"].shape == (2, 12, 3)
     np.testing.assert_allclose(out["attn_prefix"].astype(np.float32), 0.0)
     np.testing.assert_allclose(out["attn_cls"].astype(np.float32).sum((-1, -2)), 1.0, atol=2e-3)
 
@@ -190,26 +205,39 @@ def test_step_file_follows_the_contract(tmp_path):
     f = np.load(tmp_path / "step_001.npz")
     modules = f["modules"].tolist()
     n = len(modules)
-    assert n > 40 and f["kinds"].shape == (n,) and f["block"].dtype == np.int64
-    assert f["act"].shape == (n, 6) and f["act"].dtype == np.float32
-    assert f["act_hist"].shape == (n, 32) and f["act_hist"].dtype == np.int32
+    assert n > 40
+    assert f["kinds"].shape == (n,)
+    assert f["block"].dtype == np.int64
+    assert f["act"].shape == (n, 6)
+    assert f["act"].dtype == np.float32
+    assert f["act_hist"].shape == (n, 32)
+    assert f["act_hist"].dtype == np.int32
     for key in ("units_off", "grad_rms", "w_rms", "wgrad_rms", "fwd_ms"):
-        assert f[key].shape == (n,) and f[key].dtype == np.float32
-    assert f["block_fwd_ms"].shape == (12,) and f["block_bwd_ms"].shape == (12,)
+        assert f[key].shape == (n,)
+        assert f[key].dtype == np.float32
+    assert f["block_fwd_ms"].shape == (12,)
+    assert f["block_bwd_ms"].shape == (12,)
     assert f["blocks"].shape == (12,)
     assert str(f["timer"]) == "cpu_wall"
-    assert int(f["epoch"]) == 1 and int(f["batch"]) == 2
-    assert f["step_ms"].shape == () and f["step_ms"] > 0
-    assert (f["block_bwd_ms"] > 0).all() and (f["block_fwd_ms"] > 0).all()
+    assert int(f["epoch"]) == 1
+    assert int(f["batch"]) == 2
+    assert f["step_ms"].shape == ()
+    assert f["step_ms"] > 0
+    assert (f["block_bwd_ms"] > 0).all()
+    assert (f["block_fwd_ms"] > 0).all()
     assert "backbone.blocks.0.attn.qkv" in modules
     assert not [m for m in modules if m.endswith("q_norm")]            # Identity is left out
     assert mon.results[1][0] == tmp_path / "step_001.npz"
-    assert f["block"].max() == 11 and f["block"].min() == -1
+    assert f["block"].max() == 11
+    assert f["block"].min() == -1
     j = modules.index("backbone.blocks.0.mlp.fc1")
     assert f["act_hist"][j].sum() == 2 * 5 * 768                        # 2 images of 5 tokens
-    assert f["wgrad_rms"][j] > 0 and f["w_rms"][j] > 0 and f["grad_rms"][j] > 0
+    assert f["wgrad_rms"][j] > 0
+    assert f["w_rms"][j] > 0
+    assert f["grad_rms"][j] > 0
     k = modules.index("backbone.blocks.0.mlp.act")                      # activation: no weights
-    assert np.isnan(f["w_rms"][k]) and 0.0 <= f["units_off"][k] <= 1.0
+    assert np.isnan(f["w_rms"][k])
+    assert 0.0 <= f["units_off"][k] <= 1.0
     assert np.isnan(f["units_off"][j])
 
 
@@ -238,9 +266,11 @@ def test_activation_stats_and_histogram_match_torch():
     torch.testing.assert_close(stats[:5], torch.stack([
         flat.mean(), flat.std(unbiased=False), flat.pow(2).mean().sqrt(), flat.min(), flat.max()]))
     ref = torch.histc(flat, 16, float(flat.min()), float(flat.max())).int()
-    assert hist.sum() == flat.numel() and (hist - ref).abs().max() <= 1
+    assert hist.sum() == flat.numel()
+    assert (hist - ref).abs().max() <= 1
     const_stats, const_hist = activation_stats(torch.zeros(4, 3), 8)
-    assert const_hist.sum() == 12 and float(const_stats[5]) == pytest.approx(1.0)
+    assert const_hist.sum() == 12
+    assert float(const_stats[5]) == pytest.approx(1.0)
 
 
 def test_units_off_counts_channels_that_never_fire():
@@ -258,7 +288,8 @@ def test_resnet_step_works_with_inplace_relu(tmp_path):
     model = TimmClassifier("resnet18", num_classes=3, pretrained=False)
     _run(model, StepXRay(Holder(model), tmp_path, CFG), size=64)
     f = np.load(tmp_path / "step_001.npz")
-    assert len(f["blocks"]) == 8 and (f["block_bwd_ms"] > 0).all()
+    assert len(f["blocks"]) == 8
+    assert (f["block_bwd_ms"] > 0).all()
     assert "backbone.layer1.0.act1" in f["modules"].tolist()
 
 
@@ -266,7 +297,8 @@ def test_swin_step_has_one_row_per_block(tmp_path):
     model = TimmClassifier(SWIN, num_classes=3, pretrained=False, img_size=224)
     _run(model, StepXRay(Holder(model), tmp_path, CFG), n_batches=2, size=224)
     f = np.load(tmp_path / "step_001.npz")
-    assert len(f["blocks"]) == 12 and np.isfinite(f["block_fwd_ms"]).all()
+    assert len(f["blocks"]) == 12
+    assert np.isfinite(f["block_fwd_ms"]).all()
 
 
 # ── Invariants ────────────────────────────────────────────────────────────────
@@ -284,7 +316,8 @@ def test_sample_capture_draws_no_random_numbers_and_keeps_the_mode():
     model = _vit().eval()
     before = torch.get_rng_state()
     capture_sample(model, model, _images(), np.array([0, 1]), CFG)
-    assert torch.equal(before, torch.get_rng_state()) and not model.training
+    assert torch.equal(before, torch.get_rng_state())
+    assert not model.training
 
 
 def test_a_failing_hook_disables_the_step_with_one_warning(tmp_path, monkeypatch):
@@ -297,22 +330,26 @@ def test_a_failing_hook_disables_the_step_with_one_warning(tmp_path, monkeypatch
     with pytest.warns(RuntimeWarning, match="x-ray of the step disabled") as record:
         _run(model, mon, n_batches=4, optimizer=opt)             # the loop completes
     assert len([w for w in record if "x-ray" in str(w.message)]) == 1
-    assert not list(tmp_path.glob("step_*.npz")) and not mon._handles
+    assert not list(tmp_path.glob("step_*.npz"))
+    assert not mon._handles
 
 
 def test_accumulation_moves_the_step_to_a_batch_that_closes_the_group(tmp_path):
     holder = Holder(_vit(), None)
     holder.grad_accum_steps = 4
     mon = StepXRay(holder, tmp_path, {**CFG, "step_batch": 2})
-    assert mon._target(10) == 4 and mon._target(3) == 3
+    assert mon._target(10) == 4
+    assert mon._target(3) == 3
 
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
 def test_xray_config_is_a_nested_section_with_defaults():
     cfg = monitor_config({"monitor": {"enabled": True, "xray": {"samples": 2}}})
-    assert cfg["xray"]["samples"] == 2 and cfg["xray"]["key_grid"] == 16
-    assert cfg["xray"]["enabled"] is False and cfg["enabled"] is True
+    assert cfg["xray"]["samples"] == 2
+    assert cfg["xray"]["key_grid"] == 16
+    assert cfg["xray"]["enabled"] is False
+    assert cfg["enabled"] is True
     assert monitor_config({})["xray"] == XRAY_DEFAULTS
 
 
@@ -323,8 +360,10 @@ def test_resumed_run_names_the_files_with_the_notified_epoch(tmp_path):
     opt = torch.optim.SGD(model.parameters(), lr=0.01)
     mon = StepXRay(Holder(model, opt), tmp_path, CFG)
     _run(model, mon, optimizer=opt, offset=5)       # the loop says epoch 6, the listener epoch 1
-    assert (tmp_path / "step_001.npz").exists() and not list(tmp_path.glob("step_006.npz"))
-    assert list(mon.results) == [1] and int(np.load(tmp_path / "step_001.npz")["epoch"]) == 1
+    assert (tmp_path / "step_001.npz").exists()
+    assert not list(tmp_path.glob("step_006.npz"))
+    assert list(mon.results) == [1]
+    assert int(np.load(tmp_path / "step_001.npz")["epoch"]) == 1
 
 
 @pytest.mark.parametrize("every, step_batch, expected", [
@@ -362,7 +401,8 @@ def test_micro_batches_measure_the_first_one_coherently(tmp_path):
     f = np.load(tmp_path / "step_001.npz")
     j = f["modules"].tolist().index("backbone.blocks.0.mlp.fc1")
     assert f["act_hist"][j].sum() == 2 * 5 * 768            # 2 images of the first micro-batch
-    assert (f["block_fwd_ms"] > 0).all() and (f["block_bwd_ms"] > 0).all()
+    assert (f["block_fwd_ms"] > 0).all()
+    assert (f["block_bwd_ms"] > 0).all()
     assert (f["fwd_ms"] > 0).all()
 
 
@@ -402,7 +442,8 @@ def test_attention_math_ignores_autocast():
     with torch.autocast("cpu", dtype=torch.bfloat16):
         got = attention_probs(qkv, attn)
         roll = rollout_step(rollout_step(None, got), got)
-    assert got.dtype == torch.float32 and roll.dtype == torch.float32
+    assert got.dtype == torch.float32
+    assert roll.dtype == torch.float32
     torch.testing.assert_close(got, ref, atol=1e-6, rtol=0)
     torch.testing.assert_close(roll, rollout_step(rollout_step(None, ref), ref), atol=1e-6, rtol=0)
 
@@ -434,13 +475,16 @@ def test_an_unreadable_time_warns_once_and_is_nan():
     messages = []
     clock = _Clock(False, messages.append)
     clock.cuda = True
-    assert np.isnan(clock.ms(Broken(), Broken())) and np.isnan(clock.ms(Broken(), Broken()))
-    assert len(messages) == 2 and "different devices" in messages[0]   # the listener warns once
+    assert np.isnan(clock.ms(Broken(), Broken()))
+    assert np.isnan(clock.ms(Broken(), Broken()))
+    assert len(messages) == 2
+    assert "different devices" in messages[0]
     mon = StepXRay(Holder(_vit()), "x", CFG)
-    with pytest.warns(RuntimeWarning, match="could not be read") as record:
+    with pytest.warns(RuntimeWarning, match="could not be read"):
         mon._warn_time("x-ray: a time could not be read")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                       # the second one stays silent
         mon._warn_time("x-ray: a time could not be read")
-    assert len(record) == 1
 
 
 def test_key_cells_are_uniform_on_a_non_square_grid():

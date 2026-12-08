@@ -70,14 +70,17 @@ def test_xray_flag_leaves_both_files_and_the_event(tmp_path, monkeypatch, toy):
     xrays = [e for e in events if e["type"] == "xray"]
     assert [e["epoch"] for e in xrays] == [1, 2]
     for e in xrays:
-        assert e["files"] == [f"inspect_t/xray_{e['epoch']:03d}.npz",
-                              f"inspect_t/step_{e['epoch']:03d}.npz"] and e["seconds"] > 0
+        assert e["files"] == [f"inspect_t/xray_{e['epoch']:03d}.npz", f"inspect_t/step_{e['epoch']:03d}.npz"]
+        assert e["seconds"] > 0
     sample, step = np.load(inspect / "xray_001.npz"), np.load(inspect / "step_001.npz")
     assert sample["token_norm"].shape == (4, 12, 2, 2)            # 4 samples, 12 blocks
-    assert sample["attn_cls"].shape == (4, 12, 3, 2, 2) and sample["rollout"].shape == (4, 2, 2)
+    assert sample["attn_cls"].shape == (4, 12, 3, 2, 2)
+    assert sample["rollout"].shape == (4, 2, 2)
     assert sample["positions"].tolist() == np.load(inspect / "monitor_set.npz")["panel"][:4].tolist()
-    assert str(step["timer"]) == "cpu_wall" and int(step["batch"]) == 2
-    assert (step["block_bwd_ms"] > 0).all() and step["step_ms"] > 0
+    assert str(step["timer"]) == "cpu_wall"
+    assert int(step["batch"]) == 2
+    assert (step["block_bwd_ms"] > 0).all()
+    assert step["step_ms"] > 0
     sizes = {p.name: p.stat().st_size for p in inspect.glob("*_00[12].npz")}
     print("x-ray file sizes (bytes):", sizes)                    # reported in the PR
     assert {"xray_001.npz", "step_001.npz", "epoch_001.npz"} <= set(sizes)
@@ -86,8 +89,8 @@ def test_xray_flag_leaves_both_files_and_the_event(tmp_path, monkeypatch, toy):
 def test_xray_off_by_default_and_with_the_step_disabled(tmp_path, monkeypatch, toy):
     _, log_dir = _train(tmp_path / "off", monkeypatch, toy, monitor={"enabled": True, "gradcam": 2},
                         epochs=1)
-    assert not list((log_dir / "inspect_t").glob("xray_*")) \
-        and not list((log_dir / "inspect_t").glob("step_*"))
+    assert not list((log_dir / "inspect_t").glob("xray_*"))
+    assert not list((log_dir / "inspect_t").glob("step_*"))
     _, log_dir = _train(tmp_path / "nostep", monkeypatch, toy, epochs=1, xray=True,
                         monitor={"gradcam": 2, "xray": {"step": False}})
     assert (log_dir / "inspect_t" / "xray_001.npz").exists()
@@ -102,7 +105,8 @@ def test_xray_does_not_change_the_training(tmp_path, monkeypatch, toy):
                         monitor={**monitor, "xray": {"enabled": True, "step_batch": 2}})
     for (n1, p1), (_, p2) in zip(plain.model.named_parameters(), watched.model.named_parameters()):
         assert torch.equal(p1, p2), f"{n1} differs with the x-ray on"
-    assert torch.equal(rng_plain, torch.get_rng_state()) and py_plain == random.getstate()
+    assert torch.equal(rng_plain, torch.get_rng_state())
+    assert py_plain == random.getstate()
 
 
 def test_a_failing_sample_capture_does_not_stop_the_training(tmp_path, monkeypatch, toy):
@@ -113,7 +117,8 @@ def test_a_failing_sample_capture_does_not_stop_the_training(tmp_path, monkeypat
         _, log_dir = _train(tmp_path, monkeypatch, toy, xray=True,
                             monitor={"gradcam": 2, "xray": {"step_batch": 2}})
     inspect = log_dir / "inspect_t"
-    assert (inspect / "epoch_002.npz").exists() and not list(inspect.glob("xray_*"))
+    assert (inspect / "epoch_002.npz").exists()
+    assert not list(inspect.glob("xray_*"))
     assert (inspect / "step_002.npz").exists()                    # the step still works
 
 

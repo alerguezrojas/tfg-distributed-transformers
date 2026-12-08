@@ -376,6 +376,19 @@ def _check_typed(section: str, values: dict, table: dict, errors: list,
             errors.append(f"{section}.{key} must be >= {minimum}, got {value!r}")
 
 
+def _check_xray(xray, errors: list) -> None:
+    """``monitor.xray`` (docs/diseno_radiografia.md): a mapping of typed keys."""
+    if xray is None:
+        return
+    if not isinstance(xray, dict):
+        errors.append(f"monitor.xray must be a mapping, got {type(xray).__name__}")
+        return
+    _check_typed("monitor.xray", xray, _XRAY_KEYS, errors)
+    rows, samples = xray.get("attention_rows"), xray.get("samples")
+    if isinstance(rows, int) and isinstance(samples, int) and rows > samples:
+        errors.append(f"monitor.xray.attention_rows must be <= samples, got {rows!r} > {samples!r}")
+
+
 def _check_monitor(monitor: dict, errors: list) -> None:
     if not isinstance(monitor, dict):
         errors.append(f"monitor must be a mapping, got {type(monitor).__name__}")
@@ -391,15 +404,5 @@ def _check_monitor(monitor: dict, errors: list) -> None:
                               f"got {lo!r} >= {hi!r}")
         else:
             errors.append(f"monitor.alerts must be a mapping, got {type(alerts).__name__}")
-    xray = monitor.get("xray")
-    if xray is not None:
-        if isinstance(xray, dict):
-            _check_typed("monitor.xray", xray, _XRAY_KEYS, errors)
-            if "attention_rows" in xray and "samples" in xray \
-                    and isinstance(xray["attention_rows"], int) and isinstance(xray["samples"], int) \
-                    and xray["attention_rows"] > xray["samples"]:
-                errors.append("monitor.xray.attention_rows must be <= samples, "
-                              f"got {xray['attention_rows']!r} > {xray['samples']!r}")
-        else:
-            errors.append(f"monitor.xray must be a mapping, got {type(xray).__name__}")
+    _check_xray(monitor.get("xray"), errors)
     _check_typed("monitor", monitor, _MONITOR_KEYS, errors, extra_keys=("alerts", "xray"))

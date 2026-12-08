@@ -192,6 +192,89 @@ def _f16(t: torch.Tensor) -> np.ndarray:
     return t.detach().cpu().numpy().astype(np.float16)
 
 
+class _SampleCapture:
+    """Hooks of one x-ray forward: what every block writes and, in a standard ViT, what its
+    attention does. ``result()`` assembles the arrays once the forward has run."""
+
+    def __init__(self, core: nn.Module, blocks: list, n_imgs: int, cfg: dict):
+        backbone = getattr(core, "backbone", core)
+        self.blocks, self.n_imgs, self.cfg = blocks, n_imgs, cfg
+        self.n_prefix = int(getattr(backbone, "num_prefix_tokens", 0) or 0)
+        self.has_cls = getattr(backbone, "cls_token", None) is not None
+        self.layout, self.patch_grid = _layout(core), _patch_grid(core)
+        self.attns = [next((a for a in b.modules() if _is_vit_attention(a)), None)
+                      for _, b in blocks]
+        self.heads = {int(a.num_heads) for a in self.attns if a is not None}
+        self.with_attn = all(a is not None for a in self.attns) and len(self.heads) == 1
+        n = len(blocks)
+        self.norm, self.change = [None] * n, [None] * n
+        self.cls, self.prefix, self.rows = [None] * n, [None] * n, [None] * n
+        self.roll: list = [None] * n_imgs
+        self.qidx = self.grid = None
+
+    def block_hook(self, _m, args, out, i):
+        out = _first_tensor(out)
+        self.norm[i], self.change[i] = token_maps(out, args[0] if args else None,
+                                                  self.n_prefix, self.layout, self.patch_grid)
+        if self.grid is None:                          # the first block's grid is the common one
+            self.grid = tuple(self.norm[i].shape[-2:])
+
+    def qkv_hook(self, _m, _inp, out, i):
+        grid = self.grid or self.patch_grid
+        if grid is None or out.shape[1] - self.n_prefix != grid[0] * grid[1]:
+            raise ValueError("attention does not cover the patch grid")
+        if self.qidx is None:
+            self.qidx = query_indices(*grid, int(self.cfg["queries"]))
+        cls_maps, prefix, rows = [], [], []
+        for s in range(self.n_imgs):                   # one image at a time: H·N·N each
+            probs = attention_probs(out[s], self.attns[i])
+            maps, mass = query_maps(probs, self.n_prefix, self.has_cls, grid)
+            cls_maps.append(maps)
+            prefix.append(mass)
+            self.roll[s] = rollout_step(self.roll[s], probs)
+            if s < int(self.cfg["attention_rows"]):
+                rows.append(attention_rows(probs, self.n_prefix, grid, self.qidx,
+                                           int(self.cfg["key_grid"])))
+        self.cls[i], self.prefix[i] = torch.stack(cls_maps), torch.stack(prefix)
+        self.rows[i] = torch.stack(rows) if rows else None
+
+    def register(self) -> list:
+        handles = []
+        for i, (_, block) in enumerate(self.blocks):
+            handles.append(block.register_forward_hook(
+                lambda m, a, o, i=i: self.block_hook(m, a, o, i)))
+            if self.with_attn:
+                handles.append(self.attns[i].qkv.register_forward_hook(
+                    lambda m, a, o, i=i: self.qkv_hook(m, a, o, i)))
+        return handles
+
+    def result(self, positions) -> dict:
+        if any(m is None for m in self.norm):
+            raise RuntimeError("some blocks did not run in the x-ray forward")
+        grid = self.grid
+        out = {"positions": np.asarray(positions, dtype=np.int64),
+               "blocks": np.array([n for n, _ in self.blocks], dtype=str),
+               "grid": np.array(grid, dtype=np.int64),
+               "token_norm": _f16(torch.stack([to_grid(m, grid) for m in self.norm], dim=1)),
+               "token_change": _f16(torch.stack([to_grid(m, grid) for m in self.change], dim=1))}
+        if self.with_attn:
+            out.update(self._attention_arrays(grid))
+        return out
+
+    def _attention_arrays(self, grid) -> dict:
+        out = {"attn_cls": _f16(torch.stack(self.cls, dim=1)),
+               "attn_query": np.array("cls" if self.has_cls else "mean"),
+               "attn_prefix": _f16(torch.stack(self.prefix, dim=1)),
+               "rollout": _f16(torch.stack([
+                   rollout_row(r, self.n_prefix, self.has_cls)[self.n_prefix:].reshape(*grid)
+                   for r in self.roll])),
+               "query_index": self.qidx.numpy().astype(np.int64),
+               "heads": np.array(next(iter(self.heads)), dtype=np.int64)}
+        if int(self.cfg["attention_rows"]) > 0:
+            out["attn_rows"] = _f16(torch.stack(self.rows, dim=1))
+        return out
+
+
 def capture_sample(model: nn.Module, core: nn.Module, images: torch.Tensor,
                    positions: np.ndarray, cfg: dict, autocast=None) -> dict | None:
     """The arrays of ``xray_<EEE>.npz`` for ``images`` (the panel's first ``S``), or ``None`` if
@@ -201,76 +284,15 @@ def capture_sample(model: nn.Module, core: nn.Module, images: torch.Tensor,
     blocks = block_modules(core)
     if not blocks:
         return None
-    n_blocks, n_imgs = len(blocks), int(images.shape[0])
-    backbone = getattr(core, "backbone", core)
-    n_prefix = int(getattr(backbone, "num_prefix_tokens", 0) or 0)
-    has_cls = getattr(backbone, "cls_token", None) is not None
-    layout, patch_grid = _layout(core), _patch_grid(core)
-    attns = [next((a for a in b.modules() if _is_vit_attention(a)), None) for _, b in blocks]
-    heads = {int(a.num_heads) for a in attns if a is not None}
-    with_attn = all(a is not None for a in attns) and len(heads) == 1
-    cap: dict = {"norm": [None] * n_blocks, "change": [None] * n_blocks,
-                 "cls": [None] * n_blocks, "prefix": [None] * n_blocks,
-                 "rows": [None] * n_blocks, "roll": [None] * n_imgs, "qidx": None, "grid": None}
-
-    def block_hook(_m, args, out, i):
-        out = _first_tensor(out)
-        norm, change = token_maps(out, args[0] if args else None, n_prefix, layout, patch_grid)
-        cap["norm"][i], cap["change"][i] = norm, change
-        if cap["grid"] is None:                       # the first block's grid is the common one
-            cap["grid"] = tuple(norm.shape[-2:])
-
-    def qkv_hook(_m, _inp, out, i):
-        grid = cap["grid"] or patch_grid
-        if grid is None or out.shape[1] - n_prefix != grid[0] * grid[1]:
-            raise ValueError("attention does not cover the patch grid")
-        if cap["qidx"] is None:
-            cap["qidx"] = query_indices(*grid, int(cfg["queries"]))
-        cls_maps, prefix, rows = [], [], []
-        for s in range(n_imgs):                        # one image at a time: H·N·N each
-            probs = attention_probs(out[s], attns[i])
-            maps, mass = query_maps(probs, n_prefix, has_cls, grid)
-            cls_maps.append(maps)
-            prefix.append(mass)
-            cap["roll"][s] = rollout_step(cap["roll"][s], probs)
-            if s < int(cfg["attention_rows"]):
-                rows.append(attention_rows(probs, n_prefix, grid, cap["qidx"],
-                                           int(cfg["key_grid"])))
-        cap["cls"][i], cap["prefix"][i] = torch.stack(cls_maps), torch.stack(prefix)
-        cap["rows"][i] = torch.stack(rows) if rows else None
-
-    handles = []
-    for i, (_, block) in enumerate(blocks):
-        handles.append(block.register_forward_hook(
-            lambda m, a, o, i=i: block_hook(m, a, o, i)))
-        if with_attn:
-            handles.append(attns[i].qkv.register_forward_hook(
-                lambda m, a, o, i=i: qkv_hook(m, a, o, i)))
+    capture = _SampleCapture(core, blocks, int(images.shape[0]), cfg)
+    handles = capture.register()
     try:
         with torch.no_grad(), (autocast() if autocast is not None else contextlib.nullcontext()):
             model(images)
     finally:
         for h in handles:
             h.remove()
-    if any(m is None for m in cap["norm"]):
-        raise RuntimeError("some blocks did not run in the x-ray forward")
-    grid = cap["grid"]
-    out = {"positions": np.asarray(positions, dtype=np.int64),
-           "blocks": np.array([n for n, _ in blocks], dtype=str),
-           "grid": np.array(grid, dtype=np.int64),
-           "token_norm": _f16(torch.stack([to_grid(m, grid) for m in cap["norm"]], dim=1)),
-           "token_change": _f16(torch.stack([to_grid(m, grid) for m in cap["change"]], dim=1))}
-    if with_attn:
-        out["attn_cls"] = _f16(torch.stack(cap["cls"], dim=1))
-        out["attn_query"] = np.array("cls" if has_cls else "mean")
-        out["attn_prefix"] = _f16(torch.stack(cap["prefix"], dim=1))
-        out["rollout"] = _f16(torch.stack([
-            rollout_row(r, n_prefix, has_cls)[n_prefix:].reshape(*grid) for r in cap["roll"]]))
-        out["query_index"] = cap["qidx"].numpy().astype(np.int64)
-        if int(cfg["attention_rows"]) > 0:
-            out["attn_rows"] = _f16(torch.stack(cap["rows"], dim=1))
-        out["heads"] = np.array(next(iter(heads)), dtype=np.int64)
-    return out
+    return capture.result(positions)
 
 
 # ── Step capture (step_<EEE>.npz) ─────────────────────────────────────────────
@@ -280,9 +302,9 @@ def activation_stats(x: torch.Tensor, bins: int) -> tuple[torch.Tensor, torch.Te
     mean, std, RMS, min, max and the fraction with ``|x| < 1e-6``; ``hist`` the ``bins`` counts
     in ``[min, max]``. Same binning as ``torch.histc`` (which needs min and max as Python
     floats, i.e. a sync inside the measured step)."""
-    x = x.detach().float().flatten()
+    x = x.detach().float().flatten(start_dim=0)
     mn, mx = x.amin(), x.amax()
-    stats = torch.stack([x.mean(), x.std(unbiased=False), x.pow(2).mean().sqrt(), mn, mx,
+    stats = torch.stack([x.mean(), x.std(correction=0), x.pow(2).mean().sqrt(), mn, mx,
                          (x.abs() < 1e-6).float().mean()])
     idx = torch.nan_to_num((x - mn) / (mx - mn).clamp_min(1e-30) * bins)
     return stats, torch.bincount(idx.clamp(0, bins - 1).long(), minlength=bins).int()
@@ -528,6 +550,44 @@ class StepXRay(TrainingListener):
             self._disabled = True
             self._warn_once(f"x-ray of the step disabled ({exc!r})")
 
+    def _leaf_columns(self, names: list, scale: float):
+        """Per leaf module: ``act``, ``act_hist`` and the scalar columns, read back to the CPU."""
+        nan = float("nan")
+        act = np.full((len(names), 6), nan, dtype=np.float32)
+        hist = np.zeros((len(names), self._bins), dtype=np.int32)
+        cols = {k: np.full(len(names), nan, dtype=np.float32)
+                for k in ("units_off", "grad_rms", "w_rms", "wgrad_rms", "fwd_ms")}
+        for j, name in enumerate(names):
+            rec, params = self._rec[name], list(self._leaves[name].parameters(recurse=False))
+            if rec["act"] is not None:
+                act[j], hist[j] = rec["act"].float().cpu().numpy(), rec["hist"].cpu().numpy()
+            if rec["off"] is not None:
+                cols["units_off"][j] = float(rec["off"])
+            if rec["grad2"] is not None:
+                cols["grad_rms"][j] = math.sqrt(float(rec["grad2"])) / scale
+            cols["w_rms"][j] = _rms(params)
+            cols["wgrad_rms"][j] = _rms([p.grad for p in params if p.grad is not None])
+            cols["fwd_ms"][j] = sum(self._clock.ms(a, b) for a, b in rec["fwd"])
+        return act, hist, cols
+
+    def _block_times(self):
+        """``(block_fwd_ms, block_bwd_ms)``: each block's time without the cost of the
+        statistics computed inside it (NaN where it could not be measured)."""
+        n_blocks = len(self._blocks)
+        fwd = np.full(n_blocks, float("nan"), np.float32)
+        bwd = fwd.copy()
+        spent = {"f": np.zeros(n_blocks), "b": np.zeros(n_blocks)}
+        for phase, block, a, b in self._overhead:
+            if block >= 0:
+                spent[phase][block] += self._clock.ms(a, b)
+        for i in range(n_blocks):
+            if i in self._bfwd and self._bfwd[i][0] is not None:
+                fwd[i] = max(0.0, self._clock.ms(*self._bfwd[i]) - spent["f"][i])
+            span = self._bbwd.get(i)
+            if span is not None and None not in span:
+                bwd[i] = max(0.0, self._clock.ms(*span) - spent["b"][i])
+        return fwd, bwd
+
     def _architecture_batch(self, batch: int, n_batches: int) -> bool:
         """Is ``batch`` one the ArchitectureMonitor captures (the first of the epoch and the one
         after every ``log_every``-th)? Its SVDs and syncs would inflate this step's times."""
@@ -603,35 +663,9 @@ class StepXRay(TrainingListener):
         # Unscale only when that backward really went through the Trainer's GradScaler.
         scaled = getattr(self._trainer, "last_backward_scaled", False)
         scale = self._armed_scale if scaled else 1.0
-        nan = float("nan")
         names = list(self._rec)
-        act = np.full((len(names), 6), nan, dtype=np.float32)
-        hist = np.zeros((len(names), self._bins), dtype=np.int32)
-        cols = {k: np.full(len(names), nan, dtype=np.float32)
-                for k in ("units_off", "grad_rms", "w_rms", "wgrad_rms", "fwd_ms")}
-        for j, name in enumerate(names):
-            rec, params = self._rec[name], list(self._leaves[name].parameters(recurse=False))
-            if rec["act"] is not None:
-                act[j], hist[j] = rec["act"].float().cpu().numpy(), rec["hist"].cpu().numpy()
-            if rec["off"] is not None:
-                cols["units_off"][j] = float(rec["off"])
-            if rec["grad2"] is not None:
-                cols["grad_rms"][j] = math.sqrt(float(rec["grad2"])) / scale
-            cols["w_rms"][j] = _rms(params)
-            cols["wgrad_rms"][j] = _rms([p.grad for p in params if p.grad is not None])
-            cols["fwd_ms"][j] = sum(self._clock.ms(a, b) for a, b in rec["fwd"])
-        n_blocks = len(self._blocks)
-        fwd, bwd = np.full(n_blocks, nan, np.float32), np.full(n_blocks, nan, np.float32)
-        spent = {"f": np.zeros(n_blocks), "b": np.zeros(n_blocks)}
-        for phase, block, a, b in self._overhead:
-            if block >= 0:
-                spent[phase][block] += self._clock.ms(a, b)
-        for i in range(n_blocks):
-            if i in self._bfwd and self._bfwd[i][0] is not None:
-                fwd[i] = max(0.0, self._clock.ms(*self._bfwd[i]) - spent["f"][i])
-            span = self._bbwd.get(i)
-            if span is not None and None not in span:
-                bwd[i] = max(0.0, self._clock.ms(*span) - spent["b"][i])
+        act, hist, cols = self._leaf_columns(names, scale)
+        fwd, bwd = self._block_times()
         arrays = {"modules": np.array(names, dtype=str),
                   "kinds": np.array([type(self._leaves[n]).__name__ for n in names], dtype=str),
                   "block": np.array([self._block_of[n] for n in names], dtype=np.int64),
