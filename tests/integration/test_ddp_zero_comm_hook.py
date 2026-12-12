@@ -11,6 +11,7 @@ import torch
 import torch.distributed as dist
 import torch.multiprocessing as mp
 import torch.nn as nn
+import pytest
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.training.ddp_options import DDPOptions, wrap_zero_optimizer
@@ -53,8 +54,9 @@ def _worker(rank, port, tmp, scenario, opts):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     os.environ["MASTER_PORT"] = str(port)
     dist.init_process_group("gloo", rank=rank, world_size=2)
-    # PowerSGD's decompress calls torch.cuda.synchronize unconditionally: it is a CUDA hook.
-    # These workers run on CPU, where the call can be a no-op (only in this spawned process).
+    # PowerSGD's decompress calls torch.cuda.synchronize (guarded by torch.cuda.is_available() in
+    # torch 2.15, but on a machine with CUDA the guard passes and a CPU device index fails). These
+    # workers run on CPU, so the call becomes a no-op (only in this spawned process).
     torch.cuda.synchronize = lambda *a, **k: None
     try:
         out = SCENARIOS[scenario](tmp, rank, opts)
@@ -123,3 +125,124 @@ def test_powersgd_hook_trains_with_finite_loss(tmp_path):
     r = _run(tmp_path, "train", opts)
     assert all(torch.isfinite(torch.tensor(x["losses"])).all() for x in r)
     assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+
+
+# ── Revisión del PR: dispositivo de ZeRO, PowerSGD con AMP, monitor de capas, variantes ───────────
+
+def _inf_worker(rank, port, tmp):
+    os.environ["MASTER_ADDR"] = "127.0.0.1"
+    os.environ["MASTER_PORT"] = str(port)
+    dist.init_process_group("gloo", rank=rank, world_size=2)
+    torch.cuda.synchronize = lambda *a, **k: None
+    try:
+        from torch.nn.parallel import DistributedDataParallel as DDP
+        from src.training.ddp_options import register_comm_hook
+        model = DDP(_model())
+        state_holder = {}
+        register_comm_hook(model, DDPOptions(comm_hook="powersgd", powersgd_rank=1,
+                                             powersgd_warmup_steps=2))
+        opt = torch.optim.SGD(model.parameters(), lr=0.05)
+        loader = list(_data(rank))
+        losses = []
+        for step, (x, y) in enumerate(loader):
+            opt.zero_grad()
+            loss = nn.functional.binary_cross_entropy_with_logits(model(x), y)
+            # step 4 (already compressing): an AMP-style overflow on rank 1 only
+            poisoned = step == 4 and rank == 1
+            (loss * float("inf") if poisoned else loss).backward()
+            if step == 4:
+                opt.zero_grad()           # the scaler would skip this step
+                continue
+            opt.step()
+            losses.append(loss.item())
+        state_holder["w"] = torch.cat([p.detach().flatten() for p in model.parameters()])
+        state_holder["losses"] = losses
+        torch.save(state_holder, f"{tmp}/inf_r{rank}.pt")
+        dist.barrier()
+    finally:
+        dist.destroy_process_group()
+
+
+def test_powersgd_survives_an_overflow_on_one_rank(tmp_path):
+    """Sin el guardián, el inf entra en el error feedback y todos los pasos siguientes son NaN."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    mp.spawn(_inf_worker, args=(port, str(tmp_path)), nprocs=2, join=True)
+    r = [torch.load(tmp_path / f"inf_r{k}.pt", weights_only=True) for k in range(2)]
+    for out in r:
+        assert torch.isfinite(out["w"]).all()
+        assert torch.isfinite(torch.tensor(out["losses"])).all()
+    assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+
+
+def test_zero_optimizer_is_built_on_the_training_device(monkeypatch):
+    """ZeroRedundancyOptimizer fija su dispositivo con los parámetros: el modelo ya debe estar en
+    el dispositivo de entrenamiento al envolver (en GPU, en CPU consolidaría tensores CPU por NCCL)."""
+    from src.training import ddp_options
+    from src.training.builder import TrainingSessionBuilder
+
+    placed = []
+    original_to = nn.Module.to
+
+    def spy_to(self, *args, **kwargs):
+        placed.append(args[0] if args else kwargs.get("device"))
+        return self        # no real move: the point is that it happens BEFORE the wrapping
+
+    class Stop(Exception):
+        pass
+
+    def fake_wrap(optimizer):
+        raise Stop
+
+    monkeypatch.setattr(ddp_options, "wrap_zero_optimizer", fake_wrap)
+    monkeypatch.setattr(nn.Module, "to", spy_to)
+    cfg = {"data": {"root": "/x", "metadata": "/y"},
+           "model": {"name": "vit_tiny_patch16_224", "pretrained": False, "img_size": 32},
+           "training": {"epochs": 1, "batch_size": 2, "lr": 0.001},
+           "distributed": {"zero_optimizer": True}}
+    device = torch.device("cuda", 0)             # solo se compara: spy_to no mueve nada
+    builder = TrainingSessionBuilder(cfg, device, distributed=True)
+    with pytest.raises(Stop):
+        builder.build()
+    monkeypatch.setattr(nn.Module, "to", original_to)
+    assert device in placed          # el modelo se coloca antes de envolver el optimizador
+
+
+def test_layer_monitor_reads_the_adam_state_inside_zero():
+    from types import SimpleNamespace
+    from src.training.monitor import LayerStatsMonitor
+
+    p_own, p_other = nn.Parameter(torch.ones(3)), nn.Parameter(torch.ones(3))
+    for p in (p_own, p_other):
+        p.grad = torch.full((3,), 0.5)
+    inner = torch.optim.AdamW([{"params": [p_own, p_other], "lr": 0.1}], lr=0.1)
+    inner.state[p_own] = {"step": torch.tensor(2.0), "exp_avg": torch.full((3,), 0.2),
+                          "exp_avg_sq": torch.full((3,), 0.04)}
+    inner.state[p_other] = None                      # after a load: this rank does not own it
+    zero_like = SimpleNamespace(optim=inner, state={}, param_groups=inner.param_groups)
+    mon = LayerStatsMonitor(SimpleNamespace(optimizer=zero_like, model=nn.Module()), sink=None)
+    hp = inner.param_groups[0]
+    own = mon._update(p_own, hp)
+    assert own is not None and not torch.allclose(own, 0.1 * p_own.grad)   # rebuilt from Adam
+    assert mon._update(p_other, hp) is None                                # no data, no estimate
+
+
+def test_ddp_variant_is_read_from_the_config_line():
+    from src.training.ddp_options import config_line_variant
+    assert config_line_variant({}) == ""
+    assert config_line_variant({"zero": "1", "comm_hook": "powersgd"}) == "zero=1, comm_hook=powersgd"
+
+
+def test_the_estimate_does_not_predict_zero_or_compressed_ddp_runs():
+    from src.web.run_estimate import estimate_run, inputs_from_run
+    base = dict(model="vit_tiny_patch16_224", dataset="x", mode="ddp", precision="amp",
+                manifest=None, fallback_sizes=(1000, 300), fallback_gpu=("Tesla T4", "test"),
+                dataset_info=lambda _n: (3, 5))
+    line = {"batch": "16/GPU (global=32)", "train": "1000", "val": "300"}
+    plain = inputs_from_run(config_line=line, **base)
+    zero = inputs_from_run(config_line={**line, "zero": "1"}, **base)
+    assert plain.variant == "" and zero.variant == "zero=1"
+    assert estimate_run(plain, [10.0, 10.0]).predicted_s is not None
+    skipped = estimate_run(zero, [10.0, 10.0])
+    assert skipped.predicted_s is None and skipped.skipped
