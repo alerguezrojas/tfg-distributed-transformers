@@ -81,22 +81,22 @@ def finite_guarded_powersgd_hook(state, bucket):
     """``powerSGD_hook`` that survives AMP's loss scaling. The gradients arrive scaled by the
     ``GradScaler``; on an overflow they hold inf/NaN, and PowerSGD would store it in its error
     feedback and warm-start memories for good (every later step would overflow and be skipped).
-    So, once compressing, the ranks agree (one flag all-reduce) whether any bucket is non-finite
-    and, if so, drop that state and do a plain all-reduce: the scaler skips the step as usual and
-    PowerSGD restarts clean. Every rank takes the same branch, so the collectives stay matched."""
+    No extra collective: the all-reduce of P and Q already spreads an inf to every rank, so all of
+    them see the same non-finite result; each then empties the PowerSGD state and returns the
+    tensor as is (the scaler skips the step) and PowerSGD restarts clean on the next one."""
     import torch
-    import torch.distributed as dist
-    from torch.distributed.algorithms.ddp_comm_hooks import default_hooks, powerSGD_hook
-    if state.iter >= state.start_powerSGD_iter:
-        bad = (~torch.isfinite(bucket.buffer()).all()).to(torch.float32).reshape(1)
-        dist.all_reduce(bad, group=state.process_group)
-        if bad.item() > 0:
+    from torch.distributed.algorithms.ddp_comm_hooks import powerSGD_hook
+
+    def check(fut):
+        out = fut.value()
+        tensor = out[0] if isinstance(out, (list, tuple)) else out
+        if not torch.isfinite(tensor).all():
             state.error_dict.clear()
             state.p_memory_dict.clear()
             state.q_memory_dict.clear()
-            state.maybe_increase_iter(bucket)
-            return default_hooks.allreduce_hook(state.process_group, bucket)
-    return powerSGD_hook.powerSGD_hook(state, bucket)
+        return out
+
+    return powerSGD_hook.powerSGD_hook(state, bucket).then(check)
 
 
 def register_comm_hook(ddp_model, opts: DDPOptions) -> None:
