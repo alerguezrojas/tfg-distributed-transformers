@@ -497,6 +497,7 @@ register_strategy(StrategySpec(
     script="scripts/train_fsdp.py", default_config="configs/train_fsdp_kaggle.yaml",
     aliases=("fsdp2",),
     launcher=_TORCHRUN, distributed=True,
+    trace_choices=("off", "simple"),     # deep runs model-summary/grad-monitor on rank 0 only
     init_env=_init_fsdp, make_loaders=_make_ddp_loaders, make_builder=_build_fsdp,
     config_line=_line_fsdp, describe=_describe_fsdp,
     unsupported={"monitor": _FSDP_MONITOR_REASON, "xray": _FSDP_MONITOR_REASON,

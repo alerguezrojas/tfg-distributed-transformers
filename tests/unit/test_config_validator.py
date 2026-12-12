@@ -308,3 +308,13 @@ class TestFSDPOptions:
         cfg = {**_base_cfg(), "monitor": {"enabled": True}}
         with pytest.raises(ConfigError, match="monitors"):
             TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp().build()
+
+    @pytest.mark.parametrize("kwargs", [{"trace": "deep"}, {"inspect": ["anomalies"]}])
+    def test_builder_rejects_deep_trace_and_inspect_with_fsdp(self, kwargs):
+        import torch
+        from src.training.builder import TrainingSessionBuilder
+        builder = TrainingSessionBuilder(_base_cfg(), torch.device("cpu"), distributed=True).with_fsdp()
+        builder = builder.with_trace(kwargs["trace"]) if "trace" in kwargs else builder.with_inspect(
+            *kwargs["inspect"])
+        with pytest.raises(ConfigError, match="trace simple"):
+            builder.build()
