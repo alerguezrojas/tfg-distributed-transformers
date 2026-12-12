@@ -1,6 +1,6 @@
 # Paso de entrenamiento limpio (sin --monitor ni --xray) en la RTX 3060 Ti, AMP, 224 px.
 # Fuente: paravit benchmark --trace-modes off, 12/12/2026, columna s_per_batch_train de
-# logs/local/benchmark/benchmark_12122026_1035*.csv (una fila por fichero salvo vit_small 32/128).
+# logs/local/benchmark/benchmark_12122026_103{5,6}*.csv (una fila por fichero salvo vit_small 32/128).
 model,batch,step_ms,benchmark_csv
 vit_tiny_patch16_224,128,101.2,benchmark_12122026_103533.csv
 vit_small_patch16_224,32,65.6,benchmark_12122026_103542.csv
