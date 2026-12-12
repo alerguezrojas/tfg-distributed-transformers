@@ -482,6 +482,39 @@ opción del entrenamiento las produce (como `View.needs` en Streamlit). El estad
 (pestaña, vista, época, fuente val/test, runs comparados) vive en la URL, para que todo se pueda
 enlazar.
 
+### Reglas de navegación
+
+Las páginas nuevas las siguen para que la web sea cómoda, no solo bonita (auditoría con Playwright
+en 1366x768 y 1440x900, 12/12/2026; lógica pura en `frontend/src/lib/scroll.ts` y `sticky.ts`).
+
+- **Lo fijo (*sticky*) cuelga de `--sticky-top`.** La barra principal (`Layout.tsx`) y la cabecera
+  del run (`Run.tsx`) se miden con `useStickyHeight` y publican `--nav-h` y `--run-bar-h`; la barra
+  "En esta página" suma `--section-bar-h`. Todo lo demás que sea fijo (cabeceras de tabla, paneles
+  laterales) usa `top-[var(--sticky-top)]` o `top-[calc(var(--sticky-top)+var(--sticky-gap))]`,
+  nunca un `top` en píxeles. `[id]` ya lleva `scroll-margin-top`. Bajo `sm` las barras no son
+  fijas y no ocupan nada.
+- **Un elemento fijo nunca es más alto que el hueco visible** (`100vh - --sticky-top`). Si su
+  contenido es largo, se pliega lo secundario con `Fold`, y `useFitsSticky` lo suelta de lo fijo si
+  aun así no cabe (Launch).
+- **Un solo scroll.** Nada de `max-h-* overflow-auto` para contenido corto o mediano: se muestra
+  entero, o con `ShowAllButton` (tablas) o `Fold`. Solo se permite una caja con scroll propio en las
+  listas de verdad largas (el visor del log y la lista de runs de Compare). Una tabla larga va en la
+  página (su `Panel` con `overflow-clip`, que redondea sin crear caja de scroll) y con la cabecera
+  fija; no la metan en un `overflow-auto`, que anularía el `sticky`.
+- **Posición del scroll** (`useScrollRestoration`, en el layout): ruta nueva (cambia `pathname`) va
+  arriba o a su `#ancla`; atrás y adelante restauran la posición guardada de ese `location.key`,
+  reintentando mientras la página no sea lo bastante alta y hasta unos 2 s o hasta que el lector
+  haga scroll; el cambio de solo la query (`?epoch=`, `?sample=`, filtros) no mueve nada, salvo el
+  cambio de modo (`MODE_PARAMS`, hoy `mode`). El navegador no compite (`history.scrollRestoration =
+  "manual"`). Las páginas no llaman a `window.scrollTo`; el scroll nunca es suave a la fuerza.
+- **Páginas largas (más de unas 2,5 pantallas):** `SectionNav` ("En esta página") con anclas reales
+  (`#seccion`, compartibles) y la sección activa resaltada. Hoy en Overview y Dataset. No se pone en
+  el recorrido de Inside (la figura fija y "Paso n de N" ya orientan, y la barra le quitaría sitio
+  a la figura) ni en Predictor (una vista cada vez tras el formulario, ya con su control).
+- **Densidad:** el título de página mide 26-32 px y el de sección 21-26 px; el contenido útil tiene
+  que verse en la primera pantalla de 1366x768, y la cabecera de un run no repite lo que ya dice
+  su barra.
+
 ### Inventario
 
 Estado: hecho, pendiente o nuevo (no existía en Streamlit).

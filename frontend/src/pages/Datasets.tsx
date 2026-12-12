@@ -15,7 +15,7 @@ export function DatasetsPage() {
   const q = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
   return (
     <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("ds.index.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">{t("ds.index.lead")}</p>
       </header>
