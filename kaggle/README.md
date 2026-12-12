@@ -8,6 +8,7 @@ imágenes. Cada carpeta de aquí es un *kernel* (script) de Kaggle:
 |---|---|---|---|
 | `panda_mosaicos/` | CPU | Mosaicos de las 10.616 biopsias (nivel 1, 16 trozos de 256 px) y `splits.csv`, con la misma receta que `scripts/prepare_panda.py` en local | `mosaics_l1_16x256/`, `splits.csv`, `train.csv` |
 | `panda_train/` | 2 × T4 | Mide el ancho de banda de all-reduce entre las dos T4 (`scripts/measure_allreduce.py`), entrena el lote `BATCH` de `BATCHES` en `run.py` (DDP en las dos T4 o, si el experimento lo indica, una sola T4) y evalúa cada uno en test con `--save-predictions` | `results/<nombre>/`, `logs/kaggle/` (solo lo que escribe el kernel), `timings.csv`, `allreduce.log` |
+| `estrategias_t4/` | 2 × T4 | Las estrategias de distribución en el mismo hardware, con DermaMNIST (se descarga de Zenodo; no hay que adjuntar datos) y AMP. Lote `timing`: ViT-B/16, lote global 64 y 3 épocas con una T4, DDP, DDP + ZeRO-1, DDP con el all-reduce comprimido (fp16 y PowerSGD), FSDP2 como ZeRO-3 y como ZeRO-2 y pipeline con 4 micro-lotes. Lote `memory`: ViT-L/16 con 16, 24 y 32 imágenes por GPU con DDP, DDP + ZeRO-1 y FSDP2, para ver cuáles se quedan sin memoria | `summary.csv` (tiempo por época, imágenes/s, memoria máxima de GPU, AUC, OOM), `results/<nombre>/`, `logs/kaggle/`, `allreduce.log` |
 | `benchmark_t4/` | 1 × T4 | `paravit benchmark` (lotes sintéticos, sin datos ni I/O) por campañas (`CAMPAIGNS`): resolución, precisión, lotes y modelos. El 23/11 fueron las 13 arquitecturas de la criba de PANDA a 512 px con AMP; el 24/11, barridos de lotes a 224 px (AMP y fp32) y fp32 a 512 px. Son datos para el predictor en una GPU distinta de la local | `throughput.csv`, `bench/<campaña>/<modelo>.log`, `gpu.txt` |
 
 `panda_train` usa como entrada la salida de `panda_mosaicos`, que solo hay que ejecutar una vez.
@@ -23,6 +24,7 @@ reglas de la competición PANDA en la web de Kaggle.
 scripts/kaggle_push.sh kaggle/panda_mosaicos     # una vez
 scripts/kaggle_push.sh kaggle/panda_train        # cada tanda de experimentos
 scripts/kaggle_push.sh kaggle/benchmark_t4       # throughput en T4 (~20-60 min según las campañas, sin datos)
+scripts/kaggle_push.sh kaggle/estrategias_t4     # estrategias en 2 × T4 (~1 h, sin datos que adjuntar)
 uvx --with six kaggle kernels status <usuario>/paravit-panda-train
 uvx --with six kaggle kernels output <usuario>/paravit-panda-train -p <carpeta>
 ```
