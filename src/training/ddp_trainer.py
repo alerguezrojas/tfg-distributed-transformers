@@ -19,6 +19,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader
 
 from src.training.checkpoints import DEFAULT_KEEP
+from src.training.ddp_options import DDPOptions, register_comm_hook
 from src.training.trainer import Trainer
 
 
@@ -65,6 +66,7 @@ class DDPTrainer(Trainer):
         checkpoint_keep: str = DEFAULT_KEEP,
         model_name: str | None = None,
         grad_accum_steps: int = 1,
+        ddp_options: DDPOptions | None = None,
     ):
         super().__init__(model, optimizer, scheduler, device, checkpoint_dir,
                          criterion, grad_clip, label_smoothing, mixup_alpha,
@@ -77,6 +79,8 @@ class DDPTrainer(Trainer):
         # omitted for CPU (gloo backend)
         device_ids = ddp_device_ids(device)
         self.model = DDP(self.model, device_ids=device_ids) if device_ids else DDP(self.model)
+        self.ddp_options = ddp_options or DDPOptions()
+        register_comm_hook(self.model, self.ddp_options)
 
     # ── Overrides ────────────────────────────────────────────────────────────
 
@@ -124,11 +128,21 @@ class DDPTrainer(Trainer):
         # Metrics and optimal-threshold search on the GLOBAL probabilities.
         return {"loss": loss_t.item(), **self._evaluate(all_probs, all_labels)}
 
+    def _consolidate_optimizer(self) -> None:
+        """ZeRO-1: each rank holds a shard of the optimizer state; rank 0 needs all of it before
+        reading ``state_dict()``. It is a collective, so every rank calls it (before the
+        rank-0 guard of the save methods)."""
+        if self.ddp_options.zero_optimizer:
+            self.optimizer.consolidate_state_dict(to=0)
+
     def save_checkpoint(self, epoch: int, metrics: dict):
         # Only rank 0 writes to disk (Trainer saves the unwrapped module: no "module." prefix)
+        self._consolidate_optimizer()
         if self.rank == 0:
             super().save_checkpoint(epoch, metrics)
 
     def save_last_checkpoint(self, epoch: int, metrics: dict, extra: dict | None = None):
+        if self.checkpoint_keep != "all":     # keep=all writes no last.pt: nothing to gather
+            self._consolidate_optimizer()
         if self.rank == 0:
             super().save_last_checkpoint(epoch, metrics, extra)

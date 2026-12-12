@@ -23,6 +23,11 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   `git_dirty`) y 4.6 (coste medido en Launch) de la comparativa; #348 y #324 cerradas; dos fallos
   intermitentes de la CI con causa real arreglados (PR #383).
 
+**En curso (12/12/2026).** Técnicas distribuidas para el artículo: ZeRO-1 y compresión del
+gradiente en DDP (PR `feat/ddp-zero-compresion`, con la memoria máxima de GPU por época en
+`epoch_end`); después FSDP2 como estrategia nueva. Falta medirlas en Kaggle (2 × T4) y modelarlas
+en el predictor solo cuando haya medidas.
+
 **Siguiente.**
 - Idea 4.3 de la comparativa, la de más valor para el artículo: con los tiempos por bloque que ya
   guarda la radiografía (`block_fwd_ms`, `block_bwd_ms`, eventos CUDA), contrastar el término de
@@ -506,7 +511,7 @@ rank global, resultados de test atribuidos por carpeta, QWK y semilla en los res
 de GPU); fase 1, entorno y perfiles de máquina (`paravit doctor`, torch por CUDA); fase 2, un solo
 lanzador con un registro de estrategias; fase 3, web; fase 4, clúster (Slurm, Apptainer); fase 5,
 estrategias nuevas (pipeline con micro-lotes, acumulación de gradientes y *activation
-checkpointing*, FSDP2, ZeRO-1), cada una con su término en el predictor y validada en Kaggle.
+checkpointing*, FSDP2, ZeRO-1; ZeRO-1 y la compresión del gradiente de DDP ya están implementados, falta medirlos en Kaggle), cada una con su término en el predictor y validada en Kaggle.
 Antes de modelarlas hay que medir el ancho de banda real entre las dos T4.
 
 **Avance del plan (23/11/2026):**

@@ -4,6 +4,21 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
+  `--strategy ddp`). `distributed.zero_optimizer: true` envuelve el optimizador (grupos del LLRD
+  incluidos) en `ZeroRedundancyOptimizer`: cada rank guarda solo su parte del estado de AdamW;
+  `last.pt` y `best.pt` consolidan el estado completo en el rank 0 y `--resume` funciona.
+  `distributed.comm_hook: none | fp16 | powersgd` (con `powersgd_rank`, por omisión 2, y
+  `powersgd_warmup_steps`, por omisión 100) registra el hook de compresión en el all-reduce;
+  `bf16` se rechaza (la T4 no lo soporta bien en NCCL). El validador rechaza estas claves con
+  otra estrategia; la línea `Configuración:` añade `zero=1`, `comm_hook=...` solo si no son los
+  valores por omisión, y la configuración completa ya queda en el manifiesto y en `run_start`.
+- **Memoria máxima de GPU por época:** `epoch_end.train` lleva `gpu_peak_alloc_mb` y
+  `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
+  aparecen en CPU ([`docs/eventos.md`](docs/eventos.md)). Campos opcionales: el esquema no cambia.
+
 ### Documentación
 
 - La radiografía en `docs/arquitectura.md` (dónde se engancha la muestra y el paso) y en el mapa

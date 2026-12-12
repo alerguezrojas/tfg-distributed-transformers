@@ -195,12 +195,26 @@ class TrainingSessionBuilder:
                                                           "enabled": True}}
         return {**cfg, "monitor": section}
 
+    def _is_plain_ddp(self) -> bool:
+        """Strategy ``ddp``: distributed and neither heterogeneous nor model parallel."""
+        return (self._distributed and self._hetero_local_batch_size is None
+                and self._model_parallel is None)
+
+    def _strategy_label(self) -> str:
+        """Strategy being built, for the validator's strategy-only options."""
+        if self._model_parallel is not None:
+            return "model_parallel"
+        if self._distributed:
+            return "ddp" if self._hetero_local_batch_size is None else "heterogeneous"
+        return "single"
+
     # ── Build ────────────────────────────────────────────────────────────────
 
     def build(self) -> BaseTrainer:
         """Assemble and return the fully configured trainer stack."""
         from src.training.config_validator import validate_config
-        validate_config(self._cfg, model_parallel=self._model_parallel is not None)
+        validate_config(self._cfg, model_parallel=self._model_parallel is not None,
+                        strategy=self._strategy_label())
 
         cfg = self._cfg = self._with_xray_implying_monitor(self._cfg)
 
@@ -268,6 +282,13 @@ class TrainingSessionBuilder:
             optimizer = torch.optim.AdamW(
                 model.parameters(), lr=lr_base, weight_decay=weight_decay
             )
+
+        if self._is_plain_ddp():
+            # ZeRO-1 (distributed.zero_optimizer): shards the state of the optimizer just built,
+            # keeping its parameter groups; before the scheduler, which drives its param_groups.
+            from src.training.ddp_options import DDPOptions, wrap_zero_optimizer
+            if DDPOptions.from_config(cfg).zero_optimizer:
+                optimizer = wrap_zero_optimizer(optimizer)
 
         # ── Scheduler ────────────────────────────────────────────────────────
         epochs = cfg["training"]["epochs"]
@@ -353,6 +374,7 @@ class TrainingSessionBuilder:
                 local_batch_size=self._hetero_local_batch_size,
             )
         elif self._distributed:
+            from src.training.ddp_options import DDPOptions
             from src.training.ddp_trainer import DDPTrainer
             base = DDPTrainer(
                 model=model,
@@ -371,6 +393,7 @@ class TrainingSessionBuilder:
                 task=task,
                 rank=self._rank,
                 world_size=self._world_size,
+                ddp_options=DDPOptions.from_config(cfg),
             )
         else:
             base = Trainer(

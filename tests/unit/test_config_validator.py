@@ -233,3 +233,45 @@ class TestCheckpointKeep:
         cfg["checkpoint"] = {"keep": keep}
         with pytest.raises(ConfigError, match="checkpoint.keep"):
             validate_config(cfg)
+
+
+class TestDDPOptions:
+    """distributed.zero_optimizer / comm_hook / powersgd_*: valores y solo con ddp."""
+
+    @staticmethod
+    def _cfg(**dist):
+        return {**_base_cfg(), "distributed": dist}
+
+    @pytest.mark.parametrize("dist", [
+        {}, {"zero_optimizer": True}, {"comm_hook": "fp16"},
+        {"comm_hook": "powersgd", "powersgd_rank": 4, "powersgd_warmup_steps": 50}])
+    def test_valid_with_ddp(self, dist):
+        validate_config(self._cfg(**dist), strategy="ddp")
+
+    @pytest.mark.parametrize("dist,message", [
+        ({"comm_hook": "bf16"}, "bf16 is not supported"),
+        ({"comm_hook": "gzip"}, "distributed.comm_hook"),
+        ({"zero_optimizer": "yes"}, "distributed.zero_optimizer"),
+        ({"powersgd_rank": 0}, "distributed.powersgd_rank"),
+        ({"powersgd_warmup_steps": 1}, "distributed.powersgd_warmup_steps"),
+        ({"powersgd_warmup_steps": 2.5}, "distributed.powersgd_warmup_steps")])
+    def test_invalid_values(self, dist, message):
+        with pytest.raises(ConfigError, match=message):
+            validate_config(self._cfg(**dist), strategy="ddp")
+
+    @pytest.mark.parametrize("strategy", ["single", "heterogeneous", "model_parallel"])
+    def test_rejected_outside_ddp(self, strategy):
+        with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
+            validate_config(self._cfg(zero_optimizer=True, comm_hook="fp16"), strategy=strategy)
+
+    def test_defaults_are_fine_outside_ddp(self):
+        validate_config(self._cfg(zero_optimizer=False, comm_hook="none"), strategy="single")
+
+    def test_log_fields_only_when_not_default(self):
+        from src.training.ddp_options import log_fields
+        assert log_fields({}) == ""
+        assert log_fields(self._cfg(zero_optimizer=True, comm_hook="fp16")) == \
+            " | zero=1 | comm_hook=fp16"
+        assert log_fields(self._cfg(comm_hook="powersgd", powersgd_rank=3,
+                                    powersgd_warmup_steps=20)) == \
+            " | comm_hook=powersgd | powersgd_rank=3 | powersgd_warmup=20"
