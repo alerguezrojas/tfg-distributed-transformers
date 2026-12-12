@@ -180,6 +180,27 @@ html {
   color-scheme: light;
 }
 
+/* Navigation (docs/web_v2.md, "Navegación"): the height the sticky bars take, published here so
+ * that everything else that is sticky sits under them. The bars measure themselves
+ * (useStickyHeight) into --nav-h-measured and --run-bar-h-measured; below ``sm`` they are not
+ * sticky and take nothing. Use --sticky-top for a ``top`` and for the room left on the screen. */
+:root {
+  --nav-h: 0px;
+  --run-bar-h: 0px;
+  --sticky-top: calc(var(--nav-h) + var(--run-bar-h));
+  --sticky-gap: 16px;
+}
+@media (min-width: 40rem) {
+  :root {
+    --nav-h: var(--nav-h-measured, 48px);
+    --run-bar-h: var(--run-bar-h-measured, 0px);
+  }
+}
+/* The target of an anchor stops under the bars, not behind them. */
+[id] {
+  scroll-margin-top: calc(var(--sticky-top) + var(--sticky-gap));
+}
+
 body {
   background: var(--page);
   color: var(--ink);

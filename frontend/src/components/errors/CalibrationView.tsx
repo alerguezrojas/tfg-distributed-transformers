@@ -94,7 +94,7 @@ function Body({ r }: { r: CalibrationResult }) {
             <thead>
               <tr>
                 {[t("err.col.class"), t("err.col.positives"), "ECE", "MCE", "Brier", t("err.col.adaptiveEce"), t("err.col.slope"), t("err.col.intercept")].map((h, k) => (
-                  <th key={h} scope="col" className={`sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${k === 0 ? "text-left" : "text-right"}`}>
+                  <th key={h} scope="col" className={`sticky top-[var(--sticky-top)] h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${k === 0 ? "text-left" : "text-right"}`}>
                     {h}
                   </th>
                 ))}

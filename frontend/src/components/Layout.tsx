@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
 import { isMac, isPaletteKey } from "../lib/palette";
+import { useStickyHeight } from "../lib/stickyHooks";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { CommandPalette } from "./CommandPalette";
@@ -51,6 +52,7 @@ export function Layout() {
   const { lang, setLang } = useLang();
   const t = useT();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const bar = useStickyHeight<HTMLElement>("nav-h");
 
   // Ctrl+K (Cmd+K on a Mac) opens the palette from any page, and closes it when it is open.
   useEffect(() => {
@@ -66,10 +68,11 @@ export function Layout() {
   const keys = isMac() ? "Cmd K" : "Ctrl K";
   return (
     <div className="min-h-screen">
-      <header className="border-b border-rule bg-surface/90">
+      {/* Sticky from ``sm`` up; its height reaches the CSS as --nav-h (index.css). */}
+      <header ref={bar} className="z-30 border-b border-rule bg-surface/95 backdrop-blur-md sm:sticky sm:top-0">
         <nav
           aria-label={t("nav.main")}
-          className="mx-auto flex min-h-[56px] max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-2 md:px-6"
+          className="mx-auto flex min-h-12 max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-1.5 md:px-6"
         >
           <Link to="/runs" className="flex items-center gap-2.5 text-[15px] font-semibold text-ink hover:no-underline">
             <Mark />
@@ -126,5 +129,5 @@ export function Layout() {
 
 /** The width and gutters of a page's content. */
 export function Page({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <main className={cn("mx-auto min-w-0 max-w-[1200px] px-4 py-8 md:px-6 md:py-12", className)}>{children}</main>;
+  return <main className={cn("mx-auto min-w-0 max-w-[1200px] px-4 py-6 md:px-6 md:py-8", className)}>{children}</main>;
 }

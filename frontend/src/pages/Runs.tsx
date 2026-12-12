@@ -170,7 +170,7 @@ export function RunsPage() {
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
-              <th scope="col" className="sticky top-0 z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
+              <th scope="col" className="sticky top-[var(--sticky-top)] z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
                 <span className="sr-only">{t("runs.selectToCompare")}</span>
               </th>
               {COLUMNS.map((c) => (
@@ -178,7 +178,7 @@ export function RunsPage() {
                   key={c.id}
                   scope="col"
                   className={cn(
-                    "sticky top-0 z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
+                    "sticky top-[var(--sticky-top)] z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
                     c.align === "right" && "text-right",
                     c.hide,
                   )}

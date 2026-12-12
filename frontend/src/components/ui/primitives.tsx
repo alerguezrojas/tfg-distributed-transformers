@@ -21,7 +21,7 @@ export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
 
 /** Dense table: sticky header on surface-2, 40 px rows, thin rules (Runs and Inside use it). */
 export const TH =
-  "sticky top-0 z-10 h-9 border-b border-rule-soft bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
+  "sticky top-[var(--sticky-top)] z-10 h-9 border-b border-rule-soft bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
 export const TD = "border-b border-rule-soft px-3 py-2 align-top group-last:border-b-0";
 
 /** The page title: 32-40 px, semibold, tight. */

@@ -24,7 +24,7 @@ export function ValueTable({
               <th
                 key={h}
                 scope="col"
-                className={`sticky top-0 h-8 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${i === 0 ? "text-left" : "text-right"}`}
+                className={`sticky top-[var(--sticky-top)] h-8 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${i === 0 ? "text-left" : "text-right"}`}
               >
                 {h}
               </th>
