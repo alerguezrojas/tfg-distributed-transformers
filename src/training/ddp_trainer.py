@@ -48,6 +48,8 @@ class DDPTrainer(Trainer):
     by the builder (LLRD requires access to model.backbone.blocks before wrapping).
     """
 
+    ddp_options = DDPOptions()      # class default: instances replace it in __init__
+
     def __init__(
         self,
         model,
@@ -132,17 +134,17 @@ class DDPTrainer(Trainer):
         """ZeRO-1: each rank holds a shard of the optimizer state; rank 0 needs all of it before
         reading ``state_dict()``. It is a collective, so every rank calls it (before the
         rank-0 guard of the save methods)."""
-        if self.ddp_options.zero_optimizer:
-            self.optimizer.consolidate_state_dict(to=0)
+        self.optimizer.consolidate_state_dict(to=0)
 
     def save_checkpoint(self, epoch: int, metrics: dict):
         # Only rank 0 writes to disk (Trainer saves the unwrapped module: no "module." prefix)
-        self._consolidate_optimizer()
+        if self.ddp_options.zero_optimizer:
+            self._consolidate_optimizer()
         if self.rank == 0:
             super().save_checkpoint(epoch, metrics)
 
     def save_last_checkpoint(self, epoch: int, metrics: dict, extra: dict | None = None):
-        if self.checkpoint_keep != "all":     # keep=all writes no last.pt: nothing to gather
+        if self.ddp_options.zero_optimizer and self.checkpoint_keep != "all":   # keep=all: no last.pt
             self._consolidate_optimizer()
         if self.rank == 0:
             super().save_last_checkpoint(epoch, metrics, extra)
