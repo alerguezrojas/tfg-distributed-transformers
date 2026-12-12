@@ -85,6 +85,20 @@ describe("Launch page", () => {
     expect(screen.getByRole("button", { name: "Launch" })).toBeEnabled();
   });
 
+  it("keeps the launch button above the folded detail, so the panel fits on the screen", async () => {
+    mockApi(BASE);
+    renderAt("/launch");
+    const button = await screen.findByRole("button", { name: "Launch" });
+    const passed = await screen.findByText(/checks? passed/);
+    const fold = passed.closest("details")!;
+    expect(fold).not.toHaveAttribute("open");
+    expect(button.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The command is folded too, but it is there when asked for.
+    expect(screen.getByLabelText("Command").closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(passed);
+    expect(fold).toHaveAttribute("open");
+  });
+
   it("asks the server to check with the guard header and the form's values", async () => {
     mockApi(BASE);
     renderAt("/launch");

@@ -48,7 +48,7 @@ export function LaunchJobPage() {
       {job.error && !missing && <Notice>{t("launch.job.error", { message: job.error.message })}</Notice>}
       {j && (
         <>
-          <header className="flex flex-col gap-3">
+          <header className="flex flex-col gap-1.5">
             <PageTitle>{t("launch.job.title")}</PageTitle>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <JobStatus status={j.status} />

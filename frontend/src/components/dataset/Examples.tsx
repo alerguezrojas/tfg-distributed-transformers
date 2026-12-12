@@ -14,7 +14,7 @@ export function Examples({ view }: { view: DatasetView }) {
   const train = pickSplit(view.distribution, "train");
   const counted = view.distribution.source === "metadata" ? train : undefined;
   return (
-    <Block title={t("ds.ex.title")} note={ex.available ? ex.hint : undefined}>
+    <Block id="examples" title={t("ds.ex.title")} note={ex.available ? ex.hint : undefined}>
       {!ex.available ? (
         <EmptyState>{ex.hint}</EmptyState>
       ) : (

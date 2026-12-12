@@ -139,7 +139,7 @@ function Body({ r }: { r: CurvesResult }) {
             <thead>
               <tr>
                 {(["err.col.class", "err.col.samples", "err.col.auc", "err.col.ap", "err.col.f1", "err.col.sensitivity", "err.col.specificity", "err.col.precision"] as const).map((h, k) => (
-                  <th key={h} scope="col" className={`sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${k === 0 ? "text-left" : "text-right"}`}>
+                  <th key={h} scope="col" className={`sticky top-[var(--sticky-top)] h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2 ${k === 0 ? "text-left" : "text-right"}`}>
                     {t(h)}
                   </th>
                 ))}

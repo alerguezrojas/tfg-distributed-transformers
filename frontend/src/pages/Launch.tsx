@@ -9,6 +9,8 @@ import { LaunchFormView } from "../components/launch/LaunchFormView";
 import { PageTitle } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type LaunchOptions } from "../lib/api";
+import { useFitsSticky } from "../lib/stickyHooks";
+import { cn } from "../lib/utils";
 import { badNumbers, initialForm, newKey, toBody, type FormState } from "../lib/launch";
 
 /** The value after it has stayed the same for ``ms`` (each change of the form is a request). */
@@ -27,8 +29,8 @@ export function LaunchPage() {
   const t = useT();
   const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
   return (
-    <Page className="flex flex-col gap-10">
-      <header className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-8">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("launch.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">{t("launch.lead")}</p>
       </header>
@@ -46,6 +48,7 @@ function Launcher({ options }: { options: LaunchOptions }) {
   const client = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialForm(options));
   const [confirming, setConfirming] = useState(false);
+  const [fitRef, fits] = useFitsSticky<HTMLDivElement>();
   const attempt = useRef<{ json: string; key: string } | null>(null);
   const inFlight = useRef(false); // a second click before the first one rendered must not send again
 
@@ -100,7 +103,8 @@ function Launcher({ options }: { options: LaunchOptions }) {
       {!options.read_only && options.write_locked && <Notice>{t("launch.locked")}</Notice>}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
         <LaunchFormView options={options} form={form} onChange={onChange} preset={check.data?.logging ?? options.presets["basic"] ?? { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] }} />
-        <div className="lg:sticky lg:top-6">
+        {/* Sticky only while it fits under the bars: a taller block would hide its end. */}
+        <div ref={fitRef} className={cn(fits && "lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))]")}>
           <BeforeLaunch
             check={check.data}
             error={check.error?.message ?? null}

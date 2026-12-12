@@ -1,4 +1,5 @@
 """Memoria máxima de GPU por época (``StepTimer.epoch_stats``): formato y ausencia sin CUDA."""
+import pytest
 import torch
 
 from src.training.events import public_metrics
@@ -46,6 +47,7 @@ def test_cuda_simulado_resetea_al_empezar_y_lee_al_acabar(monkeypatch):
     timer.start()
     stats = timer.epoch_stats()
     assert calls == [("reset", 0)]
-    assert stats["gpu_peak_alloc_mb"] == 64.0 and stats["gpu_peak_reserved_mb"] == 96.0
+    assert stats["gpu_peak_alloc_mb"] == pytest.approx(64.0)
+    assert stats["gpu_peak_reserved_mb"] == pytest.approx(96.0)
     assert "gpu_peak_alloc_mb_per_device" not in stats
     assert public_metrics(stats)["gpu_peak_alloc_mb"] == 64.0

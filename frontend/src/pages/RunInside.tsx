@@ -23,6 +23,7 @@ export function RunInside() {
   const xray = detail.has_xray;
   const asked = params.get("mode");
   const mode: Mode = asked === "xray" && xray ? "xray" : asked === "bench" || params.has("tab") ? "bench" : "tour";
+  // The scroll goes back to the top by itself when the mode changes (useScrollRestoration).
   const setMode = (m: Mode) => {
     setParams(
       (prev) => {
@@ -38,13 +39,12 @@ export function RunInside() {
       },
       { replace: true },
     );
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
   return (
-    <Page className="flex flex-col gap-8">
+    <Page className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex max-w-2xl flex-col gap-3">
+        <div className="flex max-w-2xl flex-col gap-1.5">
           <PageTitle>{t(mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}</PageTitle>
           <p className="m-0 text-base text-ink-2">
             {t(mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}

@@ -8,7 +8,7 @@ import { Panel } from "../ui/primitives";
 export function FactSheet({ view }: { view: DatasetView }) {
   const t = useT();
   return (
-    <Block title={t("ds.facts.title")}>
+    <Block id="facts" title={t("ds.facts.title")}>
       <Panel className="flex flex-col gap-5 p-5 sm:px-7 sm:py-6">
         <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-3 text-ui sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)]">
           {view.facts.map((f) => (

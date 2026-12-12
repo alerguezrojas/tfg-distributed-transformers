@@ -20,7 +20,7 @@ export function RunDetailsSection({ detail }: { detail: RunDetail }) {
   const t = useT();
   const rows = detailRows(detail);
   return (
-    <Section title={t("details.title")}>
+    <Section id="details" title={t("details.title")}>
       <div className="flex flex-col gap-4">
         {rows.length > 0 && (
           <dl className={LIST}>

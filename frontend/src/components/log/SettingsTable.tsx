@@ -2,14 +2,19 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import type { RunDetail } from "../../lib/api";
 import { filterSettings } from "../../lib/details";
-import { Input, Panel, TD, TH } from "../ui/primitives";
+import { isFolded, visibleRows } from "../../lib/rows";
+import { Input, Panel, ShowAllButton, TD, TH } from "../ui/primitives";
+
+const FOLD_AT = 14;
 
 /** Every setting the run recorded (identity and the whole training configuration), with a filter,
  * and the command that launched it. The Overview shows only a summary of these. */
 export function SettingsTable({ detail }: { detail: RunDetail }) {
   const t = useT();
   const [term, setTerm] = useState("");
-  const rows = filterSettings([{ name: t("details.run"), value: detail.run.id }, ...detail.settings], term);
+  const [all, setAll] = useState(false);
+  const found = filterSettings([{ name: t("details.run"), value: detail.run.id }, ...detail.settings], term);
+  const rows = visibleRows(found, all, FOLD_AT);
   return (
     <div className="flex flex-col gap-4">
       {detail.command && (
@@ -27,10 +32,10 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
           className="w-full sm:w-72"
         />
         <p className="m-0 text-ui text-ink-2" aria-live="polite">
-          {term.trim() ? t("settings.countOf", { n: rows.length, total: detail.settings.length + 1 }) : t("settings.count", { n: detail.settings.length + 1 })}
+          {term.trim() ? t("settings.countOf", { n: found.length, total: detail.settings.length + 1 }) : t("settings.count", { n: detail.settings.length + 1 })}
         </p>
       </div>
-      <Panel className="max-h-[480px] overflow-auto">
+      <Panel className="overflow-clip">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <caption className="sr-only">{t("settings.caption")}</caption>
           <thead>
@@ -46,13 +51,14 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
                 <td className={`${TD} [overflow-wrap:anywhere]`}>{r.value}</td>
               </tr>
             ))}
-            {rows.length === 0 && (
+            {found.length === 0 && (
               <tr>
                 <td colSpan={2} className={`${TD} text-ink-2`}>{t("settings.noMatch")}</td>
               </tr>
             )}
           </tbody>
         </table>
+        {isFolded(found.length, FOLD_AT) && <ShowAllButton expanded={all} total={found.length} onToggle={() => setAll(!all)} />}
       </Panel>
     </div>
   );
