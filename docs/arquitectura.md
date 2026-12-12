@@ -213,6 +213,21 @@ Ninguno consume números aleatorios globales ni acumula gradientes en los parám
 (Grad-CAM usa `torch.autograd.grad` respecto a la activación): un test comprueba que los pesos
 finales son idénticos con el monitor activado o no.
 
+Con `--xray` (o `monitor.xray.enabled`, que implica el monitor) se añade la **radiografía**
+(`src/training/xray.py`, contrato en [diseno_radiografia.md](diseno_radiografia.md)) en dos piezas:
+
+- La muestra: `PredictionMonitor` llama a `capture_sample` al final de la época, en `eval` y sin
+  gradiente, sobre unas pocas imágenes del subconjunto fijo. Con *hooks* temporales en los bloques
+  y en el `qkv` de la atención, recalcula la atención en fp32 y guarda `xray_<EEE>.npz`.
+- El paso: `StepXRay`, otro `TrainingListener`, arma sus *hooks* para un único batch de
+  entrenamiento por época (`step_batch`, lejos de los que captura el monitor de arquitectura) y
+  mide con eventos CUDA cada módulo hoja, cada bloque y el paso entero. El coste de sus propias
+  estadísticas se resta de los bloques y se guarda aparte (`overhead_ms`). Escribe `step_<EEE>.npz`
+  en el batch siguiente, fuera del paso medido.
+
+Sus fallos solo desactivan la radiografía con un aviso, y los tests comprueban que los pesos
+finales no cambian con ella.
+
 ### DeepTracingDecorator — detalle
 
 Registra en cada epoch:

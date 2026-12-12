@@ -4,6 +4,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Documentación
+
+- La radiografía en `docs/arquitectura.md` (dónde se engancha la muestra y el paso) y en el mapa
+  del código de `AGENTS.md`; el roadmap dice qué runs abrir para verla.
+
 ## [1.10.0] - 2026-12-08
 
 ### Añadido

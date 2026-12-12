@@ -33,7 +33,10 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   (mismo alcance que `/cases`).
 - Para ver la web al retomar: `uv sync`, `cd frontend && pnpm install --frozen-lockfile && pnpm build` y `uv run paravit.py web`
   (puerto 8600; imprime el enlace con el token para lanzar). En el PC del autor corría como unidad
-  transitoria de systemd, que no sobrevive al reinicio.
+  transitoria de systemd, que no sobrevive al reinicio. La radiografía se ve en "Dentro del modelo",
+  modo *X-ray*, de los runs de ViT-B en DermaMNIST `08122026_215626` (3 épocas) y `08122026_220712`
+  (con el coste de la medida aparte); sus `.npz` no se versionan, así que en otra máquina hay que
+  entrenar con `--xray`.
 
 **Publicado en la 1.9.0 (08/12/2026; cerrado el 06/12, después de la 1.8.0).**
 - **Dentro del modelo, rediseño** (decidido por delegación del autor: las dos maquetas). La pestaña
