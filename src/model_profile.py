@@ -265,45 +265,19 @@ class BlockCost:
     saved_gb: float
 
 
-def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
-                img_size: int = 224) -> tuple[list[BlockCost], BlockCost]:
-    """Per-block costs of ``name`` wrapped as the trainer wraps it (``TimmClassifier``), so the
-    block names are those of the x-ray (``backbone.blocks.N``), plus the rest of the model
-    (patch embedding, downsampling, final norm, head) as one ``BlockCost`` named ``"outside"``.
-
-    FLOPs from ``torch.utils.flop_counter`` (halved to multiply-add = 1) and saved bytes with
-    the same hooks and flash attention as :func:`saved_activation_gb`, each saved tensor charged
-    to the innermost block running when it was saved. CPU only; for the block-time study
-    (``scripts/block_time_study.py``, docs/performance_model.md §9)."""
+def _saved_bytes_per_block(model, x, blocks: list) -> tuple[dict[str, int], int]:
+    """Bytes autograd saves for the backward in one forward of ``model(x)``, charged to the
+    innermost of ``blocks`` (``(name, module)``) running when each tensor is saved, and the bytes
+    saved outside every block. Parameters do not count. Flash attention as in
+    :func:`saved_activation_gb`, with the default kernel when flash rejects the input."""
     import torch
     from torch.nn.attention import SDPBackend, sdpa_kernel
-    from torch.utils.flop_counter import FlopCounterMode
-
-    from src.models.vit import TimmClassifier
-    from src.training.xray import block_modules
-
-    model = TimmClassifier(name, num_classes=num_classes, pretrained=False, in_chans=in_chans,
-                           img_size=img_size).train()
-    blocks = block_modules(model)
-    names = [n for n, _ in blocks]
-    x = torch.zeros(1, in_chans, img_size, img_size)
-
-    with FlopCounterMode(display=False) as counter:
-        model(x)
-    counts = counter.get_flop_counts()
-    total_flops = sum(counts.get("Global", {}).values())
-
-    def flops_of(block: str) -> float:
-        # Keys are the module path prefixed by the root class ("TimmClassifier.backbone...").
-        for key, ops in counts.items():
-            if key.split(".", 1)[-1] == block:
-                return float(sum(ops.values()))
-        return 0.0
 
     params = {p.untyped_storage().data_ptr() for p in model.parameters()}
     seen: set[tuple[int, int]] = set()
     keep: list = []
     stack: list[str] = []
+    names = [n for n, _ in blocks]
     saved = dict.fromkeys(names, 0)
     saved_out = 0
     handles = []
@@ -354,6 +328,44 @@ def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
         for h in handles:
             h.remove()
         keep.clear()
+    return saved, saved_out
+
+
+def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
+                img_size: int = 224) -> tuple[list[BlockCost], BlockCost]:
+    """Per-block costs of ``name`` wrapped as the trainer wraps it (``TimmClassifier``), so the
+    block names are those of the x-ray (``backbone.blocks.N``), plus the rest of the model
+    (patch embedding, downsampling, final norm, head) as one ``BlockCost`` named ``"outside"``.
+
+    FLOPs from ``torch.utils.flop_counter`` (halved to multiply-add = 1) and saved bytes with
+    the same hooks and flash attention as :func:`saved_activation_gb`, each saved tensor charged
+    to the innermost block running when it was saved. CPU only; for the block-time study
+    (``scripts/block_time_study.py``, docs/performance_model.md §9)."""
+    import torch
+    from torch.utils.flop_counter import FlopCounterMode
+
+    from src.models.vit import TimmClassifier
+    from src.training.xray import block_modules
+
+    model = TimmClassifier(name, num_classes=num_classes, pretrained=False, in_chans=in_chans,
+                           img_size=img_size).train()
+    blocks = block_modules(model)
+    names = [n for n, _ in blocks]
+    x = torch.zeros(1, in_chans, img_size, img_size)
+
+    with FlopCounterMode(display=False) as counter:
+        model(x)
+    counts = counter.get_flop_counts()
+    total_flops = sum(counts.get("Global", {}).values())
+
+    def flops_of(block: str) -> float:
+        # Keys are the module path prefixed by the root class ("TimmClassifier.backbone...").
+        for key, ops in counts.items():
+            if key.split(".", 1)[-1] == block:
+                return float(sum(ops.values()))
+        return 0.0
+
+    saved, saved_out = _saved_bytes_per_block(model, x, blocks)
 
     per_block = [BlockCost(n, flops_of(n) / 2e9, saved[n] / 1e9) for n in names]
     inside = sum(c.gflops for c in per_block)

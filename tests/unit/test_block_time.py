@@ -36,8 +36,9 @@ def test_median_step_without_overhead_gives_nan_step():
 
 
 def test_median_step_rejects_steps_of_different_models():
+    steps = [_step([1, 2], [2, 4]), _step([1], [2])]
     with pytest.raises(ValueError):
-        median_step([_step([1, 2], [2, 4]), _step([1], [2])], batch=4)
+        median_step(steps, batch=4)
 
 
 def test_median_step_needs_steps():
@@ -118,3 +119,13 @@ def test_study_reads_reference_and_tells_fit_membership(tmp_path):
     assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16) == "out"
     assert study.fit_status(points, "Tesla T4", "convnext_tiny", 32) == "out"
     assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16, img_size=512) == "in"
+
+
+def test_study_paths_stay_inside_the_repository():
+    import argparse
+
+    import scripts.block_time_study as study
+
+    assert study.repo_path("logs") == study.REPO / "logs"
+    with pytest.raises(argparse.ArgumentTypeError):
+        study.repo_path("../outside.csv")

@@ -32,9 +32,19 @@ from src.performance_model import THROUGHPUT_FITS, gpu_spec  # noqa: E402
 
 SKIP_EPOCHS = 1      # the first epoch's step carries the warm-up (allocator, cuDNN autotune)
 DEFAULT_IMG_SIZE = 224
-DATA = Path(__file__).resolve().parent.parent / "docs" / "research" / "datos"
+REPO = Path(__file__).resolve().parent.parent
+DATA = REPO / "docs" / "research" / "datos"
 DEFAULT_REFERENCE = DATA / "paso_limpio_3060ti.csv"
 DEFAULT_FIT_DATA = DATA / "throughput_arquitecturas_amp.csv"
+
+
+def repo_path(value: str) -> Path:
+    """An argument path, resolved and kept inside the repository (logs/, docs/research/datos/):
+    the study reads and writes nowhere else."""
+    path = (REPO / value).resolve() if not Path(value).is_absolute() else Path(value).resolve()
+    if not path.is_relative_to(REPO):
+        raise argparse.ArgumentTypeError(f"{value}: must be inside the repository ({REPO})")
+    return path
 
 
 def base_name(model: str) -> str:
@@ -218,13 +228,13 @@ def write_csv(results: list[dict], path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("roots", nargs="+", type=Path, help="log folders to search for x-ray runs")
+    ap.add_argument("roots", nargs="+", type=repo_path, help="log folders to search for x-ray runs")
     ap.add_argument("--markdown", action="store_true", help="print the tables in Markdown")
-    ap.add_argument("--csv", type=Path, help="write the per-block rows to this CSV")
-    ap.add_argument("--summary-csv", type=Path, help="write one row per run to this CSV")
-    ap.add_argument("--reference", type=Path, default=DEFAULT_REFERENCE,
+    ap.add_argument("--csv", type=repo_path, help="write the per-block rows to this CSV")
+    ap.add_argument("--summary-csv", type=repo_path, help="write one row per run to this CSV")
+    ap.add_argument("--reference", type=repo_path, default=DEFAULT_REFERENCE,
                     help="clean benchmark steps (model,batch,step_ms)")
-    ap.add_argument("--fit-data", type=Path, default=DEFAULT_FIT_DATA,
+    ap.add_argument("--fit-data", type=repo_path, default=DEFAULT_FIT_DATA,
                     help="benchmark points the throughput fits were calibrated on")
     args = ap.parse_args(argv)
     reference, points = load_reference(args.reference), load_fit_points(args.fit_data)
