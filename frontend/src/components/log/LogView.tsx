@@ -47,7 +47,7 @@ function Anomalies({ log }: { log: RunLog }) {
       <NoteList
         items={[{ level: "warn", text: t(log.n_anomalies === 1 ? "log.anomaly1" : "log.anomalyN", { n: fmtInt(log.n_anomalies) }) }]}
       />
-      <pre className="m-0 max-h-40 overflow-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-5 break-words whitespace-pre-wrap">
+      <pre className="m-0 overflow-x-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-5 break-words whitespace-pre-wrap">
         {log.anomalies.join("\n")}
         {more > 0 && `\n${t("log.more", { n: fmtInt(more) })}`}
       </pre>

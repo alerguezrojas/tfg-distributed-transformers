@@ -133,6 +133,8 @@ export const en = {
 
   // Common
   "common.and": "and",
+  "common.showAll": "Show all ({n})",
+  "common.showFewer": "Show fewer",
   "common.showTable": "Show the values as a table",
   "common.noData": "no data",
 

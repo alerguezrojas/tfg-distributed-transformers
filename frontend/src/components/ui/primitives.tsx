@@ -38,6 +38,20 @@ export function Fold({ summary, children, className }: { summary: ReactNode; chi
   );
 }
 
+/** The button under a table that shows only its first rows: "Show all (n)" and "Show fewer". */
+export function ShowAllButton({ expanded, total, onToggle, className }: { expanded: boolean; total: number; onToggle: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      className={cn("w-full cursor-pointer border-t border-rule-soft px-3 py-2.5 text-ui font-medium text-accent hover:bg-surface-2", className)}
+    >
+      {expanded ? t("common.showFewer") : t("common.showAll", { n: total })}
+    </button>
+  );
+}
+
 /** The page title: 32-40 px, semibold, tight. */
 export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {
   return (

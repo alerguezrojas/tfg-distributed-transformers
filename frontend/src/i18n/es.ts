@@ -134,6 +134,8 @@ export const es: Record<MessageKey, string> = {
 
   // Common
   "common.and": "y",
+  "common.showAll": "Mostrar todo ({n})",
+  "common.showFewer": "Mostrar menos",
   "common.showTable": "Mostrar los valores como tabla",
   "common.noData": "sin datos",
 
