@@ -103,8 +103,8 @@ def test_study_reads_reference_and_tells_fit_membership(tmp_path):
     import scripts.block_time_study as study
 
     ref = tmp_path / "ref.csv"
-    ref.write_text("# comment\nmodel,batch,step_ms\nvit_small_patch16_224,64,124.2\n")
-    assert study.load_reference(ref) == {("vit_small_patch16_224", 64): 124.2}
+    ref.write_text("# comment\ngpu,model,batch,step_ms\nRTX 3060 Ti,vit_small_patch16_224,64,124.2\n")
+    assert study.load_reference(ref) == {("RTX 3060 Ti", "vit_small_patch16_224", 64): 124.2}
     assert study.load_reference(tmp_path / "missing.csv") == {}
 
     fit = tmp_path / "fit.csv"
@@ -117,3 +117,4 @@ def test_study_reads_reference_and_tells_fit_membership(tmp_path):
     # the same model only at another resolution does not count
     assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16) == "out"
     assert study.fit_status(points, "Tesla T4", "convnext_tiny", 32) == "out"
+    assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16, img_size=512) == "in"

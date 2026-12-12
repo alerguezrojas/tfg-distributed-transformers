@@ -31,7 +31,7 @@ from src.analysis.block_time import (compare_blocks, leaf_share, median_step,  #
 from src.performance_model import THROUGHPUT_FITS, gpu_spec  # noqa: E402
 
 SKIP_EPOCHS = 1      # the first epoch's step carries the warm-up (allocator, cuDNN autotune)
-IMG_SIZE = 224       # the x-ray runs of the study; block_costs profiles at this size
+DEFAULT_IMG_SIZE = 224
 DATA = Path(__file__).resolve().parent.parent / "docs" / "research" / "datos"
 DEFAULT_REFERENCE = DATA / "paso_limpio_3060ti.csv"
 DEFAULT_FIT_DATA = DATA / "throughput_arquitecturas_amp.csv"
@@ -42,13 +42,14 @@ def base_name(model: str) -> str:
     return model.split(".", 1)[0]
 
 
-def load_reference(path: Path) -> dict[tuple[str, int], float]:
-    """Clean step in ms per (model, batch) from a CSV with ``model,batch,step_ms`` (``#`` lines
-    are comments)."""
+def load_reference(path: Path) -> dict[tuple[str, str, int], float]:
+    """Clean step in ms per (gpu, model, batch) from a CSV with ``gpu,model,batch,step_ms``
+    (``#`` lines are comments). The GPU is part of the key so that runs of another GPU never
+    meet the steps of this one."""
     if not path.exists():
         return {}
     rows = csv.DictReader(line for line in path.read_text().splitlines() if not line.startswith("#"))
-    return {(base_name(r["model"]), int(r["batch"])): float(r["step_ms"]) for r in rows}
+    return {(r["gpu"], base_name(r["model"]), int(r["batch"])): float(r["step_ms"]) for r in rows}
 
 
 def load_fit_points(path: Path) -> set[tuple[str, str, int, int]]:
@@ -60,13 +61,14 @@ def load_fit_points(path: Path) -> set[tuple[str, str, int, int]]:
                 for r in csv.DictReader(f)}
 
 
-def fit_status(points: set, gpu: str, model: str, batch: int) -> str:
+def fit_status(points: set, gpu: str, model: str, batch: int,
+               img_size: int = DEFAULT_IMG_SIZE) -> str:
     """``in``: that exact point calibrated the fit; ``model``: the architecture did, at another
     batch; ``out``: neither."""
     m = base_name(model)
-    if (gpu, m, IMG_SIZE, batch) in points:
+    if (gpu, m, img_size, batch) in points:
         return "in"
-    if any(p[0] == gpu and p[1] == m and p[2] == IMG_SIZE for p in points):
+    if any(p[0] == gpu and p[1] == m and p[2] == img_size for p in points):
         return "model"
     return "out"
 
@@ -106,6 +108,7 @@ def study_run(manifest: Path, reference: dict, fit_points: set) -> dict | None:
     model = cfg.get("model", {}).get("name") or run.get("model")
     batch = int(cfg.get("training", {}).get("batch_size", 0))
     precision = cfg.get("training", {}).get("precision", "fp32")
+    img_size = int(cfg.get("model", {}).get("img_size") or DEFAULT_IMG_SIZE)
     devices = run.get("env", {}).get("devices") or []
     gpu = gpu_spec(devices[0]) if devices else None
     fit = THROUGHPUT_FITS.get(gpu.name) if gpu else None
@@ -126,7 +129,8 @@ def study_run(manifest: Path, reference: dict, fit_points: set) -> dict | None:
               f"{SKIP_EPOCHS} epoch(s) (warm-up)", file=sys.stderr)
         return None
     times = median_step(steps, batch)
-    costs, outside = block_costs(model, num_classes=len(run.get("classes") or []) or 1000)
+    costs, outside = block_costs(model, num_classes=len(run.get("classes") or []) or 1000,
+                                 img_size=img_size)
     if [c.name for c in costs] != times.blocks:
         print(f"skip {stamp} {model}: blocks differ from the profile", file=sys.stderr)
         return None
@@ -137,11 +141,11 @@ def study_run(manifest: Path, reference: dict, fit_points: set) -> dict | None:
     step_pred = predict_step_ms(fit.a_s_per_gflop, fit.b_s_per_gb, fit.d_s_per_step,
                                 total_f, total_a, batch)
     sps, wait = epoch_rates(manifest.parent / f"events_{stamp}.jsonl", epochs)
-    ref = reference.get((base_name(model), batch), float("nan"))
+    ref = reference.get((gpu.name, base_name(model), batch), float("nan"))
     errors = cmp.block_errors
     return {"run": stamp, "model": model, "batch": batch, "gpu": gpu.name, "steps": times.n_steps,
             "times": times, "cmp": cmp, "costs": costs,
-            "fit": fit_status(fit_points, gpu.name, model, batch),
+            "img_size": img_size, "fit": fit_status(fit_points, gpu.name, model, batch, img_size),
             "step_ms": times.step_ms, "step_pred_ms": step_pred, "reference_ms": ref,
             # the epoch's own rate, with --monitor on: an upper bound for the step, not a reference
             "monitored_step_ms": 1e3 * batch * (1 - wait) / sps if sps > 0 else float("nan"),
@@ -186,7 +190,7 @@ def print_markdown(results: list[dict]) -> None:
 
 
 def write_summary_csv(results: list[dict], path: Path) -> None:
-    keys = ["run", "model", "batch", "gpu", "fit", "steps", "reference_ms", "step_ms",
+    keys = ["run", "model", "batch", "img_size", "gpu", "fit", "steps", "reference_ms", "step_ms",
             "monitored_step_ms", "step_pred_ms", "step_vs_reference", "pred_vs_reference",
             "block_error_min", "block_error_max", "leaf_share"]
     with path.open("w", newline="") as f:
