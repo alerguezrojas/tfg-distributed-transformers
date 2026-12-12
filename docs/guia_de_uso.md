@@ -586,7 +586,7 @@ los gradientes y el estado de AdamW (se reúnen bloque a bloque al calcular). Se
 `ddp` (`torchrun`, lote **por GPU**) y necesita torch >= 2.6. `fsdp.reshard_after_forward: true`
 (por omisión) libera los pesos reunidos tras cada forward, como ZeRO-3; `false` los mantiene hasta
 el backward, como ZeRO-2 (más memoria, menos tráfico). Los checkpoints son `state_dict` completos y
-normales. No admite `--monitor`, `--xray` ni `--inspect`, y el predictor aún no lo modela. Con
+normales. No admite `--monitor`, `--xray`, `--inspect` ni `--trace deep` (leen pesos o hacen forwards solo en el rank 0), y el predictor aún no lo modela. Los pesos iniciales y los *buffers* (estadísticos de BatchNorm) se difunden desde el rank 0 (arranque y antes de cada evaluación), como hace DDP; `--resume` lee el checkpoint en CPU. Con
 `grad_accum_steps` cada micro-lote sincroniza (correcto, pero sin el ahorro de DDP). Para comparar
 la memoria por GPU con DDP, `epoch_end.train.gpu_peak_alloc_mb` (ver `docs/eventos.md`).
 

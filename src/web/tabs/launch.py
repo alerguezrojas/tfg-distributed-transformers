@@ -114,7 +114,12 @@ def _logging_widgets(strategy: str) -> lf.Logging:
     if level == "Custom":
         c1, c2 = st.columns(2)
         with c1:
-            monitor = st.checkbox("Monitor (system sampler)", key="launch_monitor")
+            can_monitor = lf.monitor_supported(strategy)
+            monitor = st.checkbox("Monitor (system sampler)", key="launch_monitor",
+                                  disabled=not can_monitor,
+                                  help=None if can_monitor else
+                                  f"Not available in {strategy}: it reads weights on rank 0 only.")
+            monitor = monitor and can_monitor
             trace = st.selectbox("Trace", lf.trace_choices(strategy), key=f"launch_trace_{strategy}")
             layers = st.multiselect("Layers", lf.LAYERS, key="launch_layers")
         with c2:

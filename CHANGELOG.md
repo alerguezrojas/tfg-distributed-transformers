@@ -15,7 +15,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   en todos los ranks. `best.pt`/`last.pt` son `state_dict` completos y normales (se abren con
   `eval`/`predict`), reunidos en el rank 0 con `torch.distributed.checkpoint.state_dict`;
   `--resume` restaura también el optimizador. Con torch < 2.6 falla al arrancar diciendo la versión
-  mínima y la encontrada. `--monitor`, `--xray` e `--inspect` no están disponibles (leen pesos o
+  mínima y la encontrada (el mínimo realmente soportado es el de `pyproject`, torch >= 2.11). Los pesos iniciales y los buffers se difunden desde el rank 0 y `--resume` carga en CPU. `--monitor`, `--xray`, `--inspect` y `--trace deep` no están disponibles (leen pesos o
   hacen forwards solo en el rank 0). `paravit estimate --strategy fsdp` dice que aún no está
   modelado, sin inventar cifras. Config de ejemplo: `configs/train_fsdp_kaggle.yaml`.
 - **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
