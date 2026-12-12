@@ -78,6 +78,7 @@ class DDPTrainer(Trainer):
         self.world_size = world_size
         self._epoch = 0
         self.ddp_options = ddp_options or DDPOptions()
+        self._consolidated_epoch: int | None = None   # ZeRO-1: epoch whose state rank 0 holds
         self.model = self._wrap_model(device)
 
     def _wrap_model(self, device: torch.device):
@@ -135,21 +136,26 @@ class DDPTrainer(Trainer):
         # Metrics and optimal-threshold search on the GLOBAL probabilities.
         return {"loss": loss_t.item(), **self._evaluate(all_probs, all_labels)}
 
-    def _consolidate_optimizer(self) -> None:
+    def _consolidate_optimizer(self, epoch: int) -> None:
         """ZeRO-1: each rank holds a shard of the optimizer state; rank 0 needs all of it before
         reading ``state_dict()``. It is a collective, so every rank calls it (before the
-        rank-0 guard of the save methods)."""
+        rank-0 guard of the save methods). It is slow (about 35 s for ViT-B and 2 min for ViT-L
+        on 2 x T4, docs/estrategias_t4.md), so ``best.pt`` and ``last.pt`` of the same epoch
+        share one consolidation: the optimizer does not step between the two saves."""
+        if self._consolidated_epoch == epoch:
+            return
         self.optimizer.consolidate_state_dict(to=0)
+        self._consolidated_epoch = epoch
 
     def save_checkpoint(self, epoch: int, metrics: dict):
         # Only rank 0 writes to disk (Trainer saves the unwrapped module: no "module." prefix)
         if self.ddp_options.zero_optimizer:
-            self._consolidate_optimizer()
+            self._consolidate_optimizer(epoch)
         if self.rank == 0:
             super().save_checkpoint(epoch, metrics)
 
     def save_last_checkpoint(self, epoch: int, metrics: dict, extra: dict | None = None):
         if self.ddp_options.zero_optimizer and self.checkpoint_keep != "all":   # keep=all: no last.pt
-            self._consolidate_optimizer()
+            self._consolidate_optimizer(epoch)
         if self.rank == 0:
             super().save_last_checkpoint(epoch, metrics, extra)

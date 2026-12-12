@@ -66,6 +66,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   secciones más pequeños, sin el título duplicado de Overview) y barra "En esta página" con anclas
   en Overview y Dataset. El buscador del log marca las coincidencias sin quitar líneas; el filtro
   de antes es la casilla "Solo las líneas que coinciden".
+- **ZeRO-1: una sola consolidación del optimizador por época.** `best.pt` y `last.pt` de la misma
+  época comparten la reunión del estado en el rank 0 (el optimizador no avanza entre los dos
+  guardados). En 2 × T4 esa reunión cuesta unos 35 s con ViT-B y 2 min con ViT-L y se hacía dos
+  veces en cada época que mejora ([`docs/estrategias_t4.md`](docs/estrategias_t4.md), §4).
 
 ### Documentación
 
