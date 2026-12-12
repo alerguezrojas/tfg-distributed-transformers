@@ -24,9 +24,14 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   intermitentes de la CI con causa real arreglados (PR #383).
 
 **Siguiente.**
-- Idea 4.3 de la comparativa, la de más valor para el artículo: con los tiempos por bloque que ya
-  guarda la radiografía (`block_fwd_ms`, `block_bwd_ms`, eventos CUDA), contrastar el término de
-  cómputo del predictor bloque a bloque en varios modelos (separando calibración y validación).
+- **Hecho el 12/12, en develop sin publicar:** idea 4.3, el modelo de tres términos bloque a bloque
+  en la RTX 3060 Ti ([`performance_model.md`](performance_model.md) §9). Fuera de muestra a 224 px:
+  ViT y DeiT dentro de ±10 % por bloque y el paso entero con un 6 % de error medio. Swin-T se queda
+  corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes guardados
+  ven. Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
+  un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
+- En marcha: navegación y scroll de la web v2 más cómodos (cabeceras fijas, restauración del
+  scroll al volver, sin scroll anidado para lo corto, visor del log), en la rama `feat/web-navegacion`.
 - Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni binarias

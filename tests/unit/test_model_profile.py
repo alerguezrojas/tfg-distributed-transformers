@@ -313,3 +313,15 @@ def test_saved_activations_above_512_px_are_measured_at_512_and_scaled(monkeypat
     assert model_profile._saved_gb_at("m", 3, 6, 384) == 1.0 and calls == [384]
     assert model_profile._saved_gb_at("m", 3, 6, 1024) == pytest.approx(4.0)
     assert calls[-1] == model_profile.SAVED_MEASURE_MAX_PX
+
+
+def test_block_costs_add_up_to_the_model_totals():
+    from src.model_profile import block_costs, profile_model, saved_activation_gb
+
+    blocks, outside = block_costs("vit_tiny_patch16_224", num_classes=7)
+    assert [b.name for b in blocks] == [f"backbone.blocks.{i}" for i in range(12)]
+    assert len({round(b.gflops, 9) for b in blocks}) == 1          # identical ViT blocks
+    total_f = sum(b.gflops for b in blocks) + outside.gflops
+    total_a = sum(b.saved_gb for b in blocks) + outside.saved_gb
+    assert total_f == pytest.approx(profile_model("vit_tiny_patch16_224", num_classes=7).gflops_fwd, rel=0.02)
+    assert total_a == pytest.approx(saved_activation_gb("vit_tiny_patch16_224", num_classes=7), rel=0.02)

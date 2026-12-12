@@ -977,3 +977,84 @@ Lectura:
   tercera es una estimación ruidosa (T4: 43 %, con un factor común de ×1,42 en este protocolo; el ×1,5 de la sección anterior era
   trasladando solo desde la 3060 Ti). Los
   parámetros salen de timm con 1000 clases.
+
+## 9. El modelo de tres términos bloque a bloque (12/12/2026)
+
+**Pregunta.** El modelo de §8 predice el tiempo de un paso entero. ¿Acierta también en cada
+bloque, y dónde falla cuando falla? Es la idea 4.3 de la
+[comparativa con tvis y Deepkit](research/comparativa_tvis_deepkit.md).
+
+**Medida.** La radiografía (`--xray`, [diseño](diseno_radiografia.md)) mide con eventos CUDA el
+forward y el backward de cada bloque en un paso real por época, sin el coste de sus propias
+estadísticas. Se usaron runs de 3 épocas en DermaMNIST a 224 px con AMP en la RTX 3060 Ti
+(12/12/2026; ViT-B, del 08/12). Se toma la mediana de los pasos de las épocas 2 y 3: la 1 lleva el
+calentamiento de la GPU. Cada bloque se predice con su parte de los GFLOPs y de los GB guardados,
+`a·F_bloque + b·A_bloque`, con los `a` y `b` de `THROUGHPUT_FITS` sin tocar. Esos coeficientes se
+calibraron a 512 px con lote 16, así que todo lo que sigue es **validación fuera de muestra**
+(otra resolución y otros lotes). F y A por bloque salen de `src.model_profile.block_costs`, que
+atribuye cada operación y cada tensor guardado al bloque que lo produce; bloques y resto suman los
+totales de `profile_model` y `saved_activation_gb`. Comando:
+
+```bash
+uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --markdown
+```
+
+Datos por bloque en [`research/datos/tiempo_bloques_3060ti.csv`](research/datos/tiempo_bloques_3060ti.csv).
+
+**¿Perturba la medida?** El paso medido, una vez restado el coste de las estadísticas
+(`overhead_ms`), queda entre un 9 % más rápido y un 4 % más lento que la parte de cómputo de un paso
+normal de la misma época. Esa parte se calcula como `lote · (1 − data_wait_frac) / samples_per_s`,
+con el reloj de pared, que además cuenta el trabajo de la CPU. Los *hooks* no dejan la GPU
+esperando de forma apreciable.
+
+| Modelo | Lote | Bloques: medido (ms/img) | Predicho | Error de la suma | Error de forma | Paso: predicho frente al normal |
+|---|---|---|---|---|---|---|
+| ViT-Ti/16 | 128 | 0,679 | 0,613 | −10 % | 1 % | −11 % |
+| ViT-S/16 | 32 | 1,731 | 1,654 | −4 % | 1 % | −1 % |
+| ViT-S/16 | 64 | 1,633 | 1,654 | +1 % | 4 % | +1 % |
+| ViT-S/16 | 128 | 1,546 | 1,654 | +7 % | 1 % | +1 % |
+| DeiT-III-S | 64 | 1,776 | 1,745 | −2 % | 2 % | −3 % |
+| ViT-B/16 | 32 | 4,745-4,870 | 5,019 | +3 a +6 % | 0-1 % | −5 a −10 % |
+| ConvNeXt-T | 32 | 2,283 | 2,158 | −6 % | 6 % | +0 % |
+| ResNet-50 | 64 | 2,039 | 1,781 | −13 % | 6 % | −14 % |
+| Swin-T | 32 | 3,046 | 2,139 | **−30 %** | 6 % | **−19 %** |
+
+"Error de forma" es la desviación media del cociente medido/predicho de cada bloque respecto a su
+mediana en el modelo: mide si el reparto entre bloques es correcto aunque falle la escala. "Paso"
+compara `lote·(a·F + b·A) + d` del modelo entero con la parte de cómputo del paso normal.
+
+**Lectura.**
+
+- **ViT y DeiT:** cada bloque se predice con un error de entre −10 % y +7 %. Sus bloques son
+  idénticos, así que la dispersión entre ellos estima el ruido de la medida: menos del 1 % en ViT-B
+  (0,393-0,400 ms por imagen en los 12 bloques).
+- **El paso entero a 224 px**, con coeficientes de 512 px, sale con un error de entre −19 % y +1 %
+  (6 % de media en valor absoluto en los 11 runs). Es una validación nueva del modelo en otra
+  resolución y con lotes de 32 a 128.
+- **Swin-T es el caso que falla, y la radiografía dice cómo.** Todos sus bloques van 1,3-1,6 veces
+  más lentos de lo predicho, con un error de forma de solo el 6 %, aunque la etapa 1 guarda 8 veces
+  más bytes por bloque que la 4. Lo que falta no es tráfico de memoria de activaciones (el término
+  `b`); es un coste por bloque que ni F ni A ven. Entre un 31 y un 46 % del forward de cada bloque
+  de Swin corre fuera de sus módulos hoja: partición en ventanas, desplazamiento, sesgo de posición
+  relativa, máscara y productos de atención. En ViT es el 26 %, en ConvNeXt el 20 % y en ResNet el
+  16 % (mediana). La LayerNorm de la etapa 1 cuesta 1,1 ms de 5,8 en el forward del bloque.
+  **Hipótesis, sin medir aún:** esas operaciones sin FLOPs apreciables mueven memoria que no se
+  guarda para el backward, así que `A` no las cuenta.
+- **ResNet-50:** el cociente crece con la profundidad, de 0,94 en `layer1` a 1,3 en `layer4`, donde
+  los mapas son de 7×7. Con mapas pequeños la GPU se aprovecha peor de lo que supone un ritmo
+  constante por FLOP. Los primeros bloques de cada etapa, con la reducción, van algo peor
+  (1,2-1,3).
+- **Coste fijo dentro de los bloques.** En ViT-S el tiempo de los bloques por imagen baja con el
+  lote: 1,731, 1,633 y 1,546 ms con 32, 64 y 128 imágenes. Se ajusta a `c + k/lote` con
+  `k ≈ 7,9 ms` por paso para los 12 bloques. Parte del coste fijo por paso `d` (17,8 ms en esta
+  GPU) está, por tanto, dentro de los bloques y no solo fuera (optimizador, pérdida). §8 no podía
+  separarlo con un solo lote.
+
+**Qué no cambia.** No se toca ninguna constante del predictor. Un término nuevo, por ejemplo un
+coste por bloque o por operación sin FLOPs para Swin, necesita medidas que lo validen fuera de
+muestra (otras resoluciones, la T4 y la V100) antes de entrar.
+
+**Límites.** Una sola GPU; uno o dos pasos por run (época 2 y 3), aunque la coherencia entre
+bloques idénticos indica poco ruido; los tiempos son del primer micro-lote (aquí no hay
+acumulación). Los bloques de Swin y ResNet no incluyen la reducción entre etapas (*patch merging*,
+`downsample`), que cae en el resto del modelo.

@@ -1,0 +1,75 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "12122026_101448",
+  "dataset": "medmnist_derma",
+  "task": "multiclass",
+  "classes": [
+    "actinic keratoses and intraepithelial carcinoma",
+    "basal cell carcinoma",
+    "benign keratosis-like lesions",
+    "dermatofibroma",
+    "melanoma",
+    "melanocytic nevi",
+    "vascular lesions"
+  ],
+  "model": "vit_small_patch16_224",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "auc",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "medmnist_derma",
+      "size": 28,
+      "num_workers": 4,
+      "root": "<data_root:medmnist>"
+    },
+    "model": {
+      "name": "vit_small_patch16_224",
+      "pretrained": true,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 3,
+      "batch_size": 64,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 5,
+      "log_batch_every": 10,
+      "seed": 42,
+      "select_by": "auc",
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "checkpoints/local"
+    },
+    "output": {
+      "env": "local"
+    },
+    "monitor": {
+      "enabled": true,
+      "xray": {
+        "enabled": true
+      }
+    }
+  },
+  "env": {
+    "host": "local",
+    "python": "3.12.3",
+    "torch": "2.15.0+cu132",
+    "timm": "1.0.32",
+    "git_commit": "d5b4904",
+    "git_dirty": false,
+    "devices": [
+      "NVIDIA GeForce RTX 3060 Ti"
+    ]
+  },
+  "epochs": 3,
+  "command": "train_single_gpu.py --config configs/medmnist_derma_local.yaml --set training.epochs=3 --set model.name=vit_small_patch16_224 --set training.batch_size=64 --set training.precision=amp --trace simple --monitor --xray"
+}
