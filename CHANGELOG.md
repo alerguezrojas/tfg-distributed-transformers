@@ -4,6 +4,25 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
+  `--strategy ddp`). `distributed.zero_optimizer: true` envuelve el optimizador (grupos del LLRD
+  incluidos) en `ZeroRedundancyOptimizer`: cada rank guarda solo su parte del estado de AdamW;
+  `last.pt` y `best.pt` consolidan el estado completo en el rank 0 y `--resume` funciona.
+  `distributed.comm_hook: none | fp16 | powersgd` (con `powersgd_rank`, por omisión 2, y
+  `powersgd_warmup_steps`, por omisión 100) registra el hook de compresión en el all-reduce;
+  `bf16` se rechaza (la T4 no lo soporta bien en NCCL). El validador rechaza estas claves con
+  otra estrategia; la línea `Configuración:` añade `zero=1`, `comm_hook=...` solo si no son los
+  valores por omisión, y la configuración completa ya queda en el manifiesto y en `run_start`.
+  Los runs `ddp` con ZeRO o compresión no se mezclan con el DDP simple en las validaciones del
+  predictor (se etiquetan por `zero=`/`comm_hook=` de la línea `Configuración:` y se dejan sin
+  predicción). PowerSGD con AMP descarta su memoria si el resultado de un bucket no es finito (sin colectivas extra); el `update_ratio` del monitor de capas con ZeRO se calcula solo con los parámetros del rank; ZeRO coloca
+  el modelo en el dispositivo antes de envolver el optimizador (en GPU consolidaba tensores CPU).
+- **Memoria máxima de GPU por época:** `epoch_end.train` lleva `gpu_peak_alloc_mb` y
+  `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
+  aparecen en CPU ([`docs/eventos.md`](docs/eventos.md)). Campos opcionales: el esquema no cambia.
+
 ### Cambiado
 
 - **Web v2: navegación cómoda** (`feat/web-navegacion`; reglas en

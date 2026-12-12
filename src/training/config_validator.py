@@ -16,6 +16,7 @@ from src.data.registry import available_datasets, dataset_name_from_config, get_
 from src.data.spec import DatasetSpec
 from src.models.backbones import POOLINGS, resolve_backbone
 from src.training.checkpoints import KEEP_MODES
+from src.training.ddp_options import COMM_HOOKS, DDP_ONLY_DEFAULTS, MIN_POWERSGD_WARMUP
 
 
 class ConfigError(ValueError):
@@ -38,10 +39,12 @@ _TRAIN_NON_NEGATIVE  = ["label_smoothing", "mixup_alpha", "warmup_epochs",
                          "llrd_decay", "weight_decay"]
 
 
-def validate_config(cfg: dict, model_parallel: bool = False) -> None:
+def validate_config(cfg: dict, model_parallel: bool = False, strategy: str | None = None) -> None:
     """Validate a training config dict.  Raises ConfigError with a human-readable message.
 
-    ``model_parallel``: the run splits the model across devices (timm ViTs only)."""
+    ``model_parallel``: the run splits the model across devices (timm ViTs only).
+    ``strategy``: the strategy being built (``ddp``, ``single``…), to reject the options only
+    one strategy honours; ``None`` checks just the values."""
     errors: list[str] = []
 
     # Top-level sections
@@ -55,7 +58,7 @@ def validate_config(cfg: dict, model_parallel: bool = False) -> None:
     spec = _check_data(cfg, errors)
     _check_model(cfg["model"], spec, errors, model_parallel)
     _check_training(cfg["training"], spec, errors, model_parallel)
-    _check_distributed(cfg.get("distributed", {}), errors)
+    _check_distributed(cfg.get("distributed", {}), errors, strategy)
     _check_monitor(cfg.get("monitor") or {}, errors)
     _check_checkpoint(cfg.get("checkpoint") or {}, errors)
 
@@ -301,9 +304,10 @@ def _check_checkpoint(ckpt: dict, errors: list) -> None:
         errors.append(f"checkpoint.keep must be one of {list(KEEP_MODES)}, got {ckpt['keep']!r}")
 
 
-def _check_distributed(dist: dict, errors: list) -> None:
+def _check_distributed(dist: dict, errors: list, strategy: str | None = None) -> None:
     if not dist:
         return
+    _check_ddp_options(dist, errors, strategy)
     backend = dist.get("backend", "nccl")
     if backend not in ("nccl", "gloo", "mpi"):
         errors.append(f"distributed.backend must be 'nccl', 'gloo', or 'mpi', got {backend!r}")
@@ -322,6 +326,28 @@ def _check_distributed(dist: dict, errors: list) -> None:
             w = rank["compute_weight"]
             if not isinstance(w, (int, float)) or float(w) <= 0:
                 errors.append(f"distributed.ranks[{i}].compute_weight must be positive, got {w!r}")
+
+
+def _check_ddp_options(dist: dict, errors: list, strategy: str | None) -> None:
+    """``distributed.zero_optimizer`` / ``comm_hook`` / ``powersgd_*``: values, and only ``ddp``."""
+    zero = dist.get("zero_optimizer", False)
+    if not isinstance(zero, bool):
+        errors.append(f"distributed.zero_optimizer must be true or false, got {zero!r}")
+    hook = dist.get("comm_hook", "none")
+    if hook not in COMM_HOOKS:
+        hint = " (bf16 is not supported: the T4 has no fast bf16 in NCCL)" if hook == "bf16" else ""
+        errors.append(f"distributed.comm_hook must be one of {list(COMM_HOOKS)}, "
+                      f"got {hook!r}{hint}")
+    for key, minimum in (("powersgd_rank", 1), ("powersgd_warmup_steps", MIN_POWERSGD_WARMUP)):
+        value = dist.get(key, minimum)
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            errors.append(f"distributed.{key} must be an integer >= {minimum}, got {value!r}")
+    if strategy not in (None, "ddp"):
+        used = [k for k, default in DDP_ONLY_DEFAULTS.items()
+                if k in dist and dist[k] != default]
+        if used:
+            errors.append(f"distributed.{', distributed.'.join(used)} only apply to the 'ddp' "
+                          f"strategy, not to '{strategy}'")
 
 
 def _raise(errors: list) -> None:

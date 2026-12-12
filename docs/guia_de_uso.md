@@ -566,6 +566,21 @@ uv run paravit.py train --strategy ddp --config configs/train_ddp_verode.yaml \
     --nnodes 2 --node-rank 0 --master-addr nodo0 --n-gpus 1
 ```
 
+Dos opciones de `ddp`, en la sección `distributed:` del config (o con `--set`), para ahorrar
+memoria o tráfico; con otra estrategia el validador las rechaza:
+
+| Clave | Valores (por omisión) | Qué hace |
+|---|---|---|
+| `distributed.zero_optimizer` | `true` · `false` (`false`) | ZeRO-1: reparte el estado de AdamW entre los ranks (`ZeroRedundancyOptimizer`). Misma trayectoria de entrenamiento, menos memoria por GPU; cuesta una difusión de los parámetros tras cada paso. |
+| `distributed.comm_hook` | `none` · `fp16` · `powersgd` (`none`) | Comprime el gradiente en el all-reduce. `fp16` lo envía en media precisión; con AMP, un gradiente escalado que desborde fp16 hace que el `GradScaler` salte el paso. `powersgd` lo aproxima por bajo rango (solo CUDA); con AMP, si un bucket llega con inf/NaN (desbordamiento del `GradScaler`) el all-reduce de P y Q propaga el inf a todos los ranks y cada uno descarta la memoria de PowerSGD (sin colectivas extra), para que un desbordamiento no la envenene y congele el run. `bf16` no se admite (la T4 no lo soporta bien en NCCL). |
+| `distributed.powersgd_rank` | entero ≥ 1 (`2`) | Rango de la aproximación; más bajo comprime más y converge peor. |
+| `distributed.powersgd_warmup_steps` | entero ≥ 2 (`100`) | Pasos con all-reduce normal antes de comprimir. PyTorch recomienda empezar en torno al 10 % de los pasos del entrenamiento (su valor propio, 1000, no comprimiría nunca un run corto) y exige más de 1 por la realimentación de error. |
+
+```bash
+uv run paravit.py train --strategy ddp --config configs/train_demo_ddp.yaml \
+    --set distributed.zero_optimizer=true --set distributed.comm_hook=fp16
+```
+
 **Paralelismo de modelo (`model-parallel`).** Parte el ViT en dos etapas, una por GPU
 (`--split-block` en el script elige el punto de corte). No acelera (etapas en serie), pero permite
 entrenar modelos que no entran en una sola GPU: vit_large (303 M parámetros) desborda una T4 y

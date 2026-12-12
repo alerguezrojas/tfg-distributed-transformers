@@ -540,9 +540,16 @@ class LayerStatsMonitor(TrainingListener):
     def _update(self, p: torch.Tensor, hp: dict | None) -> torch.Tensor | None:
         if hp is None or p.grad is None:
             return None
-        state = self._trainer.optimizer.state.get(p, {})
+        opt = self._trainer.optimizer
+        # ZeRO-1 wraps the real optimizer (``.optim``): the Adam state is there, and only for this
+        # rank's share of the parameters (None after a load for the others)
+        sharded = hasattr(opt, "optim")
+        real = getattr(opt, "optim", opt)
+        state = real.state.get(p) or {}
+        if sharded and not state:
+            return None            # another rank owns this parameter: no data, not an estimate
         lr = hp.get("lr", 0.0)
-        decoupled = (isinstance(self._trainer.optimizer, torch.optim.AdamW)
+        decoupled = (isinstance(real, torch.optim.AdamW)
                      or hp.get("decoupled_weight_decay", False))
         if decoupled and not hp.get("amsgrad", False) and \
                 "exp_avg" in state and "exp_avg_sq" in state:
@@ -582,6 +589,7 @@ class LayerStatsMonitor(TrainingListener):
         # Squared norms are accumulated on each parameter's device and copied to the
         # CPU once per (group, device): a handful of syncs instead of one per tensor.
         per_group = []
+        sharded = hasattr(self._trainer.optimizer, "optim")
         for name, params in self._param_groups().items():
             acc: dict[torch.device, torch.Tensor] = {}
             for p, hp in params:
@@ -589,17 +597,21 @@ class LayerStatsMonitor(TrainingListener):
                 zero = w.new_zeros(())
                 grad = p.grad.detach().float().pow(2).sum() if p.grad is not None else zero
                 upd = self._update(p, hp)
-                row = torch.stack([w.pow(2).sum(), grad,
-                                   upd.float().pow(2).sum() if upd is not None else zero])
+                w2 = w.pow(2).sum()
+                # With ZeRO-1 only this rank's parameters have an update: the ratio is taken
+                # over those (their update against their weights), not over the whole group
+                own_w2 = w2 if (upd is not None or not sharded) else zero
+                row = torch.stack([w2, grad, upd.float().pow(2).sum() if upd is not None else zero,
+                                   own_w2])
                 acc[w.device] = acc[w.device] + row if w.device in acc else row
             per_group.append((name, acc))
         rows = []
         for name, acc in per_group:
-            w2, g2, u2 = (sum(v.cpu() for v in acc.values()).tolist() if acc
-                          else (0.0, 0.0, 0.0))
-            wn = math.sqrt(w2)
+            w2, g2, u2, own_w2 = (sum(v.cpu() for v in acc.values()).tolist() if acc
+                                  else (0.0, 0.0, 0.0, 0.0))
+            wn, own_wn = math.sqrt(w2), math.sqrt(own_w2)
             rows.append({"name": name, "grad_norm": math.sqrt(g2), "weight_norm": wn,
-                         "update_ratio": math.sqrt(u2) / wn if wn > 0 else None})
+                         "update_ratio": math.sqrt(u2) / own_wn if own_wn > 0 else None})
         return rows
 
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):

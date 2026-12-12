@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.web.compare_speedup import (DISTRIBUTED_MODES, HETERO_NOTE, MODEL_PARALLEL_NOTE,
-                                     baseline_rank, predicted_2gpu_speedup, speedup_notes)
+                                     baseline_rank, is_plain_ddp, predicted_2gpu_speedup, speedup_notes)
 from src.web.run_registry import RunInfo
 from src.web.ui import theme
 from src.web.ui.charts import (COLORS, _base_layout, _show)
@@ -100,7 +100,7 @@ def _speedup_section(sel: list[tuple[str, RunInfo]], df_by_label: dict[str, pd.D
     # DDP run comparable with a single-GPU baseline (data-parallel prediction).
     if base_r.mode == "single":
         for lbl, r, sp in others:
-            if r.mode == "ddp" and r.model == base_r.model and r.env == base_r.env \
+            if is_plain_ddp(r) and r.model == base_r.model and r.env == base_r.env \
                     and _prec(r) == _prec(base_r):
                 pred_sp = predicted_2gpu_speedup(_get_benchmark_csvs(), r.env, r.model)
                 if pred_sp:
