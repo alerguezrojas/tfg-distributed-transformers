@@ -183,10 +183,10 @@ se refiere a los de `AGENTS.md`.
 
 ### 4.3 Tiempo por bloque medido con eventos CUDA para validar el predictor (M-L)
 
-- **Estado.** A medias (08/12/2026): la medida existe. El paso de la radiografía guarda el forward
-  y el backward de cada bloque y el forward de cada módulo hoja con eventos CUDA, sin el coste de
-  sus estadísticas ([`diseno_radiografia.md`](../diseno_radiografia.md), `step_*.npz`). Falta el
-  análisis contra el predictor.
+- **Estado.** Hecha (12/12/2026): la radiografía mide cada bloque con eventos CUDA y
+  [`performance_model.md`](../performance_model.md) §9 lo contrasta con el modelo de tres términos
+  (`scripts/block_time_study.py`): la suma de los bloques de ViT y DeiT entre −10 % y +7 %,
+  Swin-T −30 % por igual en todas sus etapas. Falta repetirlo en la T4 y la V100.
 
 - **Inspiración.** tvis mide el avance y el retroceso por llamada con `torch.cuda.Event` y
   descuenta su propio coste.
