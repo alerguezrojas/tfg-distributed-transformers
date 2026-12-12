@@ -10,7 +10,7 @@ calibrated on (``--fit-data``): those are in-sample for the whole step.
 
     uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --markdown
     uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --csv blocks.csv \
-        --summary-csv runs.csv
+        --summary-csv runs.csv      # both written to docs/research/datos/
 
 docs/performance_model.md §9 explains the method and the results.
 """
@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -38,13 +39,13 @@ DEFAULT_REFERENCE = DATA / "paso_limpio_3060ti.csv"
 DEFAULT_FIT_DATA = DATA / "throughput_arquitecturas_amp.csv"
 
 
-def repo_path(value: str) -> Path:
-    """An argument path, resolved and kept inside the repository (logs/, docs/research/datos/):
-    the study reads and writes nowhere else."""
-    path = (REPO / value).resolve() if not Path(value).is_absolute() else Path(value).resolve()
-    if not path.is_relative_to(REPO):
-        raise argparse.ArgumentTypeError(f"{value}: must be inside the repository ({REPO})")
-    return path
+def data_file(value: str) -> Path:
+    """A file of ``docs/research/datos/`` given by its name: the study reads its references and
+    writes its tables there and nowhere else (any folder in ``value`` is dropped)."""
+    name = os.path.basename(value)
+    if not name or name in (".", ".."):
+        raise argparse.ArgumentTypeError(f"{value!r} is not a file name")
+    return DATA / name
 
 
 def base_name(model: str) -> str:
@@ -228,14 +229,14 @@ def write_csv(results: list[dict], path: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("roots", nargs="+", type=repo_path, help="log folders to search for x-ray runs")
+    ap.add_argument("roots", nargs="+", type=Path, help="log folders to search for x-ray runs")
     ap.add_argument("--markdown", action="store_true", help="print the tables in Markdown")
-    ap.add_argument("--csv", type=repo_path, help="write the per-block rows to this CSV")
-    ap.add_argument("--summary-csv", type=repo_path, help="write one row per run to this CSV")
-    ap.add_argument("--reference", type=repo_path, default=DEFAULT_REFERENCE,
-                    help="clean benchmark steps (model,batch,step_ms)")
-    ap.add_argument("--fit-data", type=repo_path, default=DEFAULT_FIT_DATA,
-                    help="benchmark points the throughput fits were calibrated on")
+    ap.add_argument("--csv", type=data_file, help="write the per-block rows to this file of docs/research/datos/")
+    ap.add_argument("--summary-csv", type=data_file, help="write one row per run to this file of docs/research/datos/")
+    ap.add_argument("--reference", type=data_file, default=DEFAULT_REFERENCE,
+                    help="clean benchmark steps (gpu,model,batch,step_ms), a file of docs/research/datos/")
+    ap.add_argument("--fit-data", type=data_file, default=DEFAULT_FIT_DATA,
+                    help="benchmark points the throughput fits were calibrated on, a file of docs/research/datos/")
     args = ap.parse_args(argv)
     reference, points = load_reference(args.reference), load_fit_points(args.fit_data)
     results = [r for m in find_runs(args.roots) if (r := study_run(m, reference, points)) is not None]

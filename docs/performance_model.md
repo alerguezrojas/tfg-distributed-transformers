@@ -1010,8 +1010,7 @@ además la copia a la GPU, `zero_grad` y `scaler.update`.
 
 ```bash
 uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --markdown \
-    --csv docs/research/datos/tiempo_bloques_3060ti.csv \
-    --summary-csv docs/research/datos/tiempo_bloques_resumen_3060ti.csv
+    --csv tiempo_bloques_3060ti.csv --summary-csv tiempo_bloques_resumen_3060ti.csv
 ```
 
 Datos por bloque en [`research/datos/tiempo_bloques_3060ti.csv`](research/datos/tiempo_bloques_3060ti.csv)

@@ -121,11 +121,12 @@ def test_study_reads_reference_and_tells_fit_membership(tmp_path):
     assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16, img_size=512) == "in"
 
 
-def test_study_paths_stay_inside_the_repository():
+def test_study_files_stay_in_the_data_folder():
     import argparse
 
     import scripts.block_time_study as study
 
-    assert study.repo_path("logs") == study.REPO / "logs"
+    assert study.data_file("runs.csv") == study.DATA / "runs.csv"
+    assert study.data_file("../../outside.csv") == study.DATA / "outside.csv"
     with pytest.raises(argparse.ArgumentTypeError):
-        study.repo_path("../outside.csv")
+        study.data_file("..")
