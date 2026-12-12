@@ -52,17 +52,17 @@ export function ShowAllButton({ expanded, total, onToggle, className }: { expand
   );
 }
 
-/** The page title: 32-40 px, semibold, tight. */
+/** The page title: 26-32 px, semibold, tight. */
 export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h1
-      className={cn("text-[clamp(30px,4.4vw,40px)] leading-[1.1] font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]", className)}
+      className={cn("text-[clamp(26px,3.2vw,32px)] leading-[1.15] font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]", className)}
       {...p}
     />
   );
 }
 
-/** A page section of the Run overview: a 28-40 px title, a lead paragraph, then its content. */
+/** A page section of the Run overview: a 21-26 px title, a lead paragraph, then its content. */
 export function Section({
   title,
   description,
@@ -77,11 +77,11 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col gap-8", className)}>
+    <section className={cn("flex flex-col gap-5", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-[clamp(26px,3.4vw,36px)] leading-[1.1] font-semibold tracking-[-0.025em]">{title}</h2>
-          {description && <p className="mt-3 max-w-2xl text-base text-ink-2">{description}</p>}
+          <h2 className="text-[clamp(21px,2.4vw,26px)] leading-[1.15] font-semibold tracking-[-0.025em]">{title}</h2>
+          {description && <p className="mt-1.5 max-w-3xl text-base text-ink-2">{description}</p>}
         </div>
         {actions}
       </div>

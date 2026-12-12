@@ -32,7 +32,7 @@ export function DatasetPage() {
     setSearch(next, { replace: true });
   };
   return (
-    <Page className="flex flex-col gap-10">
+    <Page className="flex flex-col gap-8">
       <Link to="/datasets" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
         <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
         {t("ds.page.back")}
@@ -53,7 +53,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
   const t = useT();
   return (
     <>
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{datasetName(view.name)}</PageTitle>
         <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
         <div className="flex flex-wrap items-center gap-2">

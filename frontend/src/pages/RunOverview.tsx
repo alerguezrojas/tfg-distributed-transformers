@@ -10,7 +10,7 @@ import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
 import { LearningWindow } from "../components/overview/LearningWindow";
 import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
-import { NoteList, PageTitle, Section, type Tone } from "../components/ui/primitives";
+import { NoteList, Section, type Tone } from "../components/ui/primitives";
 import { api, type ClassReport, type RunDetail } from "../lib/api";
 import { fmtEnergy } from "../lib/details";
 import { runHeading } from "../lib/names";
@@ -65,13 +65,12 @@ export function RunOverview() {
   const notes = problemNotes(detail);
 
   return (
-    <Page className="flex flex-col gap-20 md:gap-28">
-      <header className="flex flex-col items-center gap-5 pt-4 text-center md:pt-10">
-        <PageTitle className="max-w-[880px] text-[clamp(32px,5.2vw,52px)] leading-[1.08]">
-          {runHeading(run.model, run.dataset)}
-        </PageTitle>
-        <p className="m-0 max-w-[640px] text-xl leading-[1.45] text-ink-2">{verdict.headline}</p>
-        <dl className="m-0 flex flex-wrap justify-center gap-x-7 gap-y-1 text-ui">
+    <Page className="flex flex-col gap-8 md:gap-12">
+      <header className="flex flex-col gap-2.5">
+        {/* The run bar above already shows the name in sight; the heading stays for screen readers. */}
+        <h1 className="sr-only">{runHeading(run.model, run.dataset)}</h1>
+        <p className="m-0 max-w-[760px] text-xl leading-[1.4] text-ink">{verdict.headline}</p>
+        <dl className="m-0 flex flex-wrap gap-x-7 gap-y-1 text-ui">
           {runFacts(detail).map(([k, v]) => (
             <div key={k} className="flex gap-1.5">
               <dt className="text-ink-2">{k}</dt>

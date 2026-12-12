@@ -29,8 +29,8 @@ export function LaunchPage() {
   const t = useT();
   const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
   return (
-    <Page className="flex flex-col gap-10">
-      <header className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-8">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("launch.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">{t("launch.lead")}</p>
       </header>

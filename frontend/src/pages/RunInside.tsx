@@ -42,9 +42,9 @@ export function RunInside() {
   };
 
   return (
-    <Page className="flex flex-col gap-8">
+    <Page className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex max-w-2xl flex-col gap-3">
+        <div className="flex max-w-2xl flex-col gap-1.5">
           <PageTitle>{t(mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}</PageTitle>
           <p className="m-0 text-base text-ink-2">
             {t(mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}
