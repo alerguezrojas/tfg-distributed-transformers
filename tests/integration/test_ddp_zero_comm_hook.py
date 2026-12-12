@@ -136,11 +136,13 @@ def _inf_worker(rank, port, tmp):
     torch.cuda.synchronize = lambda *a, **k: None
     try:
         from torch.nn.parallel import DistributedDataParallel as DDP
-        from src.training.ddp_options import register_comm_hook
+        from torch.distributed.algorithms.ddp_comm_hooks import powerSGD_hook
+        from src.training.ddp_options import finite_guarded_powersgd_hook
         model = DDP(_model())
-        state_holder = {}
-        register_comm_hook(model, DDPOptions(comm_hook="powersgd", powersgd_rank=1,
-                                             powersgd_warmup_steps=2))
+        state_holder = {"state_after_overflow": None, "state_after_next": None}
+        state = powerSGD_hook.PowerSGDState(process_group=None, matrix_approximation_rank=1,
+                                            start_powerSGD_iter=2)
+        model.register_comm_hook(state, finite_guarded_powersgd_hook)
         opt = torch.optim.SGD(model.parameters(), lr=0.05)
         loader = list(_data(rank))
         losses = []
@@ -151,8 +153,12 @@ def _inf_worker(rank, port, tmp):
             poisoned = step == 4 and rank == 1
             (loss * float("inf") if poisoned else loss).backward()
             if step == 4:
+                # the inf reached every rank (P/Q all-reduce) and the state was emptied
+                state_holder["state_after_overflow"] = len(state.error_dict) + len(state.q_memory_dict)
                 opt.zero_grad()           # the scaler would skip this step
                 continue
+            if step == 5:
+                state_holder["state_after_next"] = len(state.error_dict) + len(state.q_memory_dict)
             opt.step()
             losses.append(loss.item())
         state_holder["w"] = torch.cat([p.detach().flatten() for p in model.parameters()])
@@ -171,6 +177,8 @@ def test_powersgd_survives_an_overflow_on_one_rank(tmp_path):
     mp.spawn(_inf_worker, args=(port, str(tmp_path)), nprocs=2, join=True)
     r = [torch.load(tmp_path / f"inf_r{k}.pt", weights_only=True) for k in range(2)]
     for out in r:
+        assert out["state_after_overflow"] == 0          # empty on BOTH ranks
+        assert out["state_after_next"] > 0               # and it compresses again, without NaN
         assert torch.isfinite(out["w"]).all()
         assert torch.isfinite(torch.tensor(out["losses"])).all()
     assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
@@ -246,3 +254,27 @@ def test_the_estimate_does_not_predict_zero_or_compressed_ddp_runs():
     assert estimate_run(plain, [10.0, 10.0]).predicted_s is not None
     skipped = estimate_run(zero, [10.0, 10.0])
     assert skipped.predicted_s is None and skipped.skipped
+
+
+def test_layer_monitor_update_ratio_uses_only_this_ranks_parameters_with_zero():
+    """Un grupo entero de otro rank da ``None`` (no 0.0) y uno repartido, el cociente de los
+    parámetros propios: si no, las alertas de update_ratio saltarían en grupos que sí se actualizan."""
+    from types import SimpleNamespace
+    from src.training.monitor import LayerStatsMonitor
+
+    model = nn.Module()
+    model.blocks = nn.ModuleList([nn.Linear(2, 2), nn.Linear(2, 2)])
+    for p in model.parameters():
+        p.grad = torch.full_like(p, 0.5)
+    inner = torch.optim.AdamW(model.parameters(), lr=0.1)
+    own = model.blocks[1].weight                       # the only parameter this rank owns
+    inner.state[own] = {"step": torch.tensor(2.0), "exp_avg": torch.full((2, 2), 0.2),
+                        "exp_avg_sq": torch.full((2, 2), 0.04)}
+    zero_like = SimpleNamespace(optim=inner, state={}, param_groups=inner.param_groups)
+    mon = LayerStatsMonitor(SimpleNamespace(optimizer=zero_like, model=model), sink=None)
+    rows = {r["name"]: r for r in mon._stats()}
+    assert rows["blocks.0"]["update_ratio"] is None                # entirely another rank's
+    split = rows["blocks.1"]["update_ratio"]                       # half owned
+    hp = inner.param_groups[0]
+    expected = mon._update(own, hp).norm().item() / own.norm().item()
+    assert split == pytest.approx(expected)
