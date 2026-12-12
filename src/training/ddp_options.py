@@ -50,6 +50,19 @@ def log_fields(cfg: dict) -> str:
     return out
 
 
+def config_line_variant(fields) -> str:
+    """``zero=1, comm_hook=fp16`` from the parsed ``Configuración:`` line of a run ("" for plain
+    DDP). Such runs are saved under ``ddp`` but are not the DDP the predictor models, so the
+    predicted-vs-measured validations leave them out."""
+    parts = []
+    if str(fields.get("zero", "")).strip() == "1":
+        parts.append("zero=1")
+    hook = str(fields.get("comm_hook", "none")).strip()
+    if hook not in ("", "none"):
+        parts.append(f"comm_hook={hook}")
+    return ", ".join(parts)
+
+
 def wrap_zero_optimizer(optimizer):
     """ZeRO-1: the same optimizer class, hyper-parameters and parameter groups (LLRD included),
     but each rank keeps the state of only its share of the parameters. Build it BEFORE the
@@ -64,6 +77,28 @@ def wrap_zero_optimizer(optimizer):
                                    **kwargs)
 
 
+def finite_guarded_powersgd_hook(state, bucket):
+    """``powerSGD_hook`` that survives AMP's loss scaling. The gradients arrive scaled by the
+    ``GradScaler``; on an overflow they hold inf/NaN, and PowerSGD would store it in its error
+    feedback and warm-start memories for good (every later step would overflow and be skipped).
+    So, once compressing, the ranks agree (one flag all-reduce) whether any bucket is non-finite
+    and, if so, drop that state and do a plain all-reduce: the scaler skips the step as usual and
+    PowerSGD restarts clean. Every rank takes the same branch, so the collectives stay matched."""
+    import torch
+    import torch.distributed as dist
+    from torch.distributed.algorithms.ddp_comm_hooks import default_hooks, powerSGD_hook
+    if state.iter >= state.start_powerSGD_iter:
+        bad = (~torch.isfinite(bucket.buffer()).all()).to(torch.float32).reshape(1)
+        dist.all_reduce(bad, group=state.process_group)
+        if bad.item() > 0:
+            state.error_dict.clear()
+            state.p_memory_dict.clear()
+            state.q_memory_dict.clear()
+            state.maybe_increase_iter(bucket)
+            return default_hooks.allreduce_hook(state.process_group, bucket)
+    return powerSGD_hook.powerSGD_hook(state, bucket)
+
+
 def register_comm_hook(ddp_model, opts: DDPOptions) -> None:
     """Install the gradient-compression hook of ``opts`` on a DDP-wrapped model (no-op for none)."""
     if opts.comm_hook == "none":
@@ -75,6 +110,6 @@ def register_comm_hook(ddp_model, opts: DDPOptions) -> None:
         state = powerSGD_hook.PowerSGDState(
             process_group=None, matrix_approximation_rank=opts.powersgd_rank,
             start_powerSGD_iter=opts.powersgd_warmup_steps)
-        ddp_model.register_comm_hook(state, powerSGD_hook.powerSGD_hook)
+        ddp_model.register_comm_hook(state, finite_guarded_powersgd_hook)
     else:
         raise ValueError(f"distributed.comm_hook {opts.comm_hook!r} not in {COMM_HOOKS}")
