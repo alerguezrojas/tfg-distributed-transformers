@@ -149,7 +149,12 @@ def test_a_slow_loader_shows_up_as_data_wait(tmp_path, make):
 def test_a_fast_loader_barely_waits(tmp_path):
     trainer = _single(tmp_path)
     trainer.train_epoch(_loader())                      # calentamiento
-    assert trainer.train_epoch(_loader())["data_wait_frac"] < 0.5
+    fast = trainer.train_epoch(_loader())["data_wait_frac"]
+    slow = trainer.train_epoch(DataLoader(_SlowDataset(), batch_size=BS))["data_wait_frac"]
+    # Con un modelo tan pequeño el paso dura lo mismo que juntar el batch, así que el valor
+    # absoluto depende de la carga de la máquina (0,53 en un runner de la CI el 12/12); el
+    # contraste con 60 ms de lectura por batch no.
+    assert fast < slow - 0.2
 
 
 def test_hook_time_is_not_counted_as_data_wait(tmp_path):
