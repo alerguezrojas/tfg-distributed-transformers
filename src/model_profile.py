@@ -24,6 +24,7 @@ the result as a ModelSpec (``resolve_model_spec``).
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -253,3 +254,125 @@ def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
             return _count_saved_bytes(model, in_chans, img_size) / 1e9
         except Exception as exc:  # timm raises TypeError for models without img_size
             raise ValueError(f"could not measure {name} at {img_size} px: {first} | {exc}") from exc
+
+
+@dataclass(frozen=True)
+class BlockCost:
+    """Forward cost of one block of the body for ONE image: GFLOPs (multiply-add = 1, the unit of
+    ``MODEL_TABLE``) and GB that autograd saves for its backward (no parameters, fp32)."""
+    name: str
+    gflops: float
+    saved_gb: float
+
+
+def _saved_bytes_per_block(model, x, blocks: list) -> tuple[dict[str, int], int]:
+    """Bytes autograd saves for the backward in one forward of ``model(x)``, charged to the
+    innermost of ``blocks`` (``(name, module)``) running when each tensor is saved, and the bytes
+    saved outside every block. Parameters do not count. Flash attention as in
+    :func:`saved_activation_gb`, with the default kernel when flash rejects the input."""
+    import torch
+    from torch.nn.attention import SDPBackend, sdpa_kernel
+
+    params = {p.untyped_storage().data_ptr() for p in model.parameters()}
+    seen: set[tuple[int, int]] = set()
+    keep: list = []
+    stack: list[str] = []
+    names = [n for n, _ in blocks]
+    saved = dict.fromkeys(names, 0)
+    saved_out = 0
+    handles = []
+    def enter(block_name: str):
+        def hook(_module, _args) -> None:
+            stack.append(block_name)
+        return hook
+
+    def leave(_module, _args, _output) -> None:   # returning None keeps the block's output
+        stack.pop()
+
+    for block_name, module in blocks:
+        handles.append(module.register_forward_pre_hook(enter(block_name)))
+        handles.append(module.register_forward_hook(leave))
+
+    def pack(t):
+        nonlocal saved_out
+        storage = t.untyped_storage()
+        key = (storage.data_ptr(), storage.nbytes())
+        if key not in seen and key[0] not in params:
+            seen.add(key)
+            if stack:
+                saved[stack[-1]] += storage.nbytes()
+            else:
+                saved_out += storage.nbytes()
+        keep.append(t)
+
+    def unpack(_):
+        raise RuntimeError("block_costs graphs are not meant for backward")
+
+    def run_saved(kernel_ctx) -> None:
+        nonlocal saved_out
+        seen.clear()
+        keep.clear()
+        saved_out = 0
+        for n in names:
+            saved[n] = 0
+        with kernel_ctx, torch.autograd.graph.saved_tensors_hooks(pack, unpack):
+            model(x).sum()
+
+    try:
+        try:
+            run_saved(sdpa_kernel(SDPBackend.FLASH_ATTENTION))
+        except RuntimeError:         # e.g. an attention mask the flash kernel rejects
+            stack.clear()
+            run_saved(contextlib.nullcontext())
+    finally:
+        for h in handles:
+            h.remove()
+        keep.clear()
+    return saved, saved_out
+
+
+def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
+                img_size: int = 224) -> tuple[list[BlockCost], BlockCost]:
+    """Per-block costs of ``name`` wrapped as the trainer wraps it (``TimmClassifier``), so the
+    block names are those of the x-ray (``backbone.blocks.N``), plus the rest of the model
+    (patch embedding, downsampling, final norm, head) as one ``BlockCost`` named ``"outside"``.
+
+    FLOPs from ``torch.utils.flop_counter`` (halved to multiply-add = 1) and saved bytes with
+    the same hooks and flash attention as :func:`saved_activation_gb`, each saved tensor charged
+    to the innermost block running when it was saved. CPU only; for the block-time study
+    (``scripts/block_time_study.py``, docs/performance_model.md §9)."""
+    import torch
+    from torch.utils.flop_counter import FlopCounterMode
+
+    from src.models.vit import TimmClassifier
+    from src.training.xray import block_modules
+
+    model = TimmClassifier(name, num_classes=num_classes, pretrained=False, in_chans=in_chans,
+                           img_size=img_size).train()
+    blocks = block_modules(model)
+    names = [n for n, _ in blocks]
+    x = torch.zeros(1, in_chans, img_size, img_size)
+
+    with FlopCounterMode(display=False) as counter:
+        model(x)
+    counts = counter.get_flop_counts()
+    total_flops = sum(counts.get("Global", {}).values())
+
+    def flops_of(block: str) -> float:
+        # Keys are the module path prefixed by the root class ("TimmClassifier.backbone...").
+        for key, ops in counts.items():
+            if key.split(".", 1)[-1] == block:
+                return float(sum(ops.values()))
+        return 0.0
+
+    saved, saved_out = _saved_bytes_per_block(model, x, blocks)
+
+    per_block = [BlockCost(n, flops_of(n) / 2e9, saved[n] / 1e9) for n in names]
+    inside = sum(c.gflops for c in per_block)
+    missing = [c.name for c in per_block if c.gflops <= 0]
+    if missing or inside > total_flops / 2e9 * 1.001:
+        # A block name not found among the counter's modules would silently move its FLOPs
+        # to "outside": refuse instead.
+        raise ValueError(f"block FLOPs of {name} do not add up (no FLOPs found for {missing[:3]})")
+    outside = BlockCost("outside", total_flops / 2e9 - inside, saved_out / 1e9)
+    return per_block, outside
