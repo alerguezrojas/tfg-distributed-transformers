@@ -142,7 +142,7 @@ describe("Log tab", () => {
     expect(screen.getByText("1 of 3 settings")).toBeInTheDocument();
   });
 
-  it("shows the log with its anomalies, filters it and marks the match", async () => {
+  it("shows the log with its anomalies, marks the matches and can keep only those lines", async () => {
     mockApi({ [RUN]: detail, [`${RUN}/log?lines=5000`]: log });
     renderAt(`/runs/${ID}/log`);
     expect(await screen.findByText(/1 log line reports an anomaly/)).toBeInTheDocument();
@@ -150,12 +150,69 @@ describe("Log tab", () => {
     expect(box.getAllByText(/Epoch \d\/3/)).toHaveLength(2);
     expect(screen.getByText("4 lines")).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText("Filter log lines"), "epoch 2");
+    // Finding marks the match and keeps every line.
+    await userEvent.type(screen.getByLabelText("Find in the log"), "epoch 2");
+    expect(screen.getByText("1 of 1")).toBeInTheDocument();
+    expect(box.getByText("Epoch 2").tagName).toBe("MARK");
+    expect(box.getByText(/Iniciando/)).toBeInTheDocument();
+
+    // "Only matching lines" is the filter.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Only matching lines" }));
     expect(screen.getByText("1 of 4 lines match")).toBeInTheDocument();
-    const mark = box.getByText("Epoch 2");
-    expect(mark.tagName).toBe("MARK");
     expect(box.queryByText(/Iniciando/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download shown lines" })).toBeEnabled();
+  });
+
+  it("goes through the matches with next and previous, wrapping around, and counts them", async () => {
+    mockApi({ [RUN]: detail, [`${RUN}/log?lines=5000`]: log });
+    renderAt(`/runs/${ID}/log`);
+    await screen.findByRole("log", { name: "Training log" });
+    await userEvent.type(screen.getByLabelText("Find in the log"), "epoch");
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next match" }));
+    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Previous match" }));
+    expect(screen.getByText("2 of 2")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Find in the log"), " zzz");
+    expect(screen.getByText("No matches")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next match" })).toBeDisabled();
+  });
+
+  it("wraps long lines by default, with a switch, and jumps between warnings and errors", async () => {
+    const lines = ["start", "[WARNING] first", "middle", "[ERROR] second", "end"];
+    mockApi({ [RUN]: detail, [`${RUN}/log?lines=5000`]: runLog({ lines, total_lines: 5, anomalies: [], n_anomalies: 0 }) });
+    renderAt(`/runs/${ID}/log`);
+    const log = await screen.findByRole("log", { name: "Training log" });
+    const wrap = screen.getByRole("checkbox", { name: "Wrap lines" });
+    expect(wrap).toBeChecked();
+    expect(within(log).getByText("start")).toHaveClass("whitespace-pre-wrap");
+    await userEvent.click(wrap);
+    expect(within(log).getByText("start")).toHaveClass("whitespace-pre");
+    expect(within(log).getByText("start")).not.toHaveClass("whitespace-pre-wrap");
+
+    const row = (text: string) => within(log).getByText(text).closest("[data-pos]")!;
+    const next = screen.getByRole("button", { name: "Next warning or error" });
+    await userEvent.click(next);
+    expect(row("[WARNING] first")).toHaveClass("bg-accent-soft");
+    await userEvent.click(next);
+    expect(row("[ERROR] second")).toHaveClass("bg-accent-soft");
+    expect(row("[WARNING] first")).not.toHaveClass("bg-accent-soft");
+    await userEvent.click(next); // no more after the last one: it stays there
+    expect(row("[ERROR] second")).toHaveClass("bg-accent-soft");
+    await userEvent.click(screen.getByRole("button", { name: "Previous warning or error" }));
+    expect(row("[WARNING] first")).toHaveClass("bg-accent-soft");
+    expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "End" })).toBeEnabled();
+  });
+
+  it("has nothing to jump to when the log has no warnings or errors", async () => {
+    mockApi({ [RUN]: detail, [`${RUN}/log?lines=5000`]: runLog({ lines: ["a", "b"], total_lines: 2, anomalies: [], n_anomalies: 0 }) });
+    renderAt(`/runs/${ID}/log`);
+    await screen.findByRole("log", { name: "Training log" });
+    expect(screen.getByRole("button", { name: "Next warning or error" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous warning or error" })).toBeDisabled();
   });
 
   it("says it shows only the tail of a long log, and offers more", async () => {
