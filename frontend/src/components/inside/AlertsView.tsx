@@ -3,8 +3,11 @@ import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
-import { Panel, Segmented, Select, Status, TD, TH } from "../ui/primitives";
+import { isFolded, visibleRows } from "../../lib/rows";
+import { Panel, Segmented, Select, ShowAllButton, Status, TD, TH } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
+
+const FOLD_AT = 10;
 
 const fmtNum = (v: number | null | undefined) => (v == null ? "-" : Number(v.toPrecision(4)).toString());
 
@@ -12,6 +15,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
   const t = useT();
   const [level, setLevel] = useState<"all" | "critical" | "warning">("all");
   const [code, setCode] = useState("all");
+  const [all, setAll] = useState(false);
   const live = useLiveMs(runId);
   const q = useQuery({ queryKey: ["alerts", runId], queryFn: () => api.alerts(runId), refetchInterval: live });
   const status = queryStatus(q, t("alerts.what"));
@@ -61,7 +65,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
               ))}
             </Select>
           </div>
-          <Panel className="max-h-96 overflow-auto">
+          <Panel className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <thead>
                 <tr>
@@ -73,7 +77,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((a, i) => (
+                {visibleRows(rows, all, FOLD_AT).map((a, i) => (
                   <tr key={i} className="group hover:bg-surface-2">
                     <td className={`${TD} whitespace-nowrap`}>{a.time?.replace("T", " ").replace("+00:00", "") ?? "-"}</td>
                     <td className={TD}>
@@ -99,6 +103,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                 )}
               </tbody>
             </table>
+            {isFolded(rows.length, FOLD_AT) && <ShowAllButton expanded={all} total={rows.length} onToggle={() => setAll(!all)} />}
           </Panel>
           <p className="text-ui text-ink-2">
             {t("alerts.shown", { n: rows.length, total: d.alerts.length, kept: d.kept })}

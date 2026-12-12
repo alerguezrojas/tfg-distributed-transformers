@@ -23,6 +23,26 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
   aparecen en CPU ([`docs/eventos.md`](docs/eventos.md)). Campos opcionales: el esquema no cambia.
 
+### Cambiado
+
+- **Web v2: navegación cómoda** (`feat/web-navegacion`; reglas en
+  [`docs/web_v2.md`](docs/web_v2.md), "Reglas de navegación"). La barra principal y la cabecera del
+  run quedan fijas (*sticky*) y publican su altura como `--sticky-top`, que usan las cabeceras de
+  tabla, los paneles fijos y el `scroll-margin-top` de las anclas; bajo `sm` no se fijan. Política
+  de scroll en el layout (`useScrollRestoration`): ruta nueva arriba o en su `#ancla`, atrás y
+  adelante restauran la posición guardada (esperando a que la página crezca, hasta 2 s o hasta que
+  el lector haga scroll), y los cambios de la query que son estado de la vista no mueven nada (el
+  cambio de modo de Inside sigue subiendo). Runs sin doble scroll: la tabla va en la página con la
+  cabecera y los filtros fijos, y "Mejor por dataset" son fichas compactas plegables (se recuerda
+  en `localStorage`). El panel "Before launching" de Launch ya cabe en pantalla (lo que pasó, el
+  comando y el coste de registrar, plegados bajo el botón) y deja de ser fijo si no cabe. Sin cajas
+  con scroll propio para contenido corto: tablas largas con "Mostrar todo". Visor del log con
+  ajuste de línea (por omisión), buscador con anterior, siguiente y recuento, saltos al principio,
+  al final y entre avisos o errores, y altura según la pantalla. Menos aire vertical (títulos y
+  secciones más pequeños, sin el título duplicado de Overview) y barra "En esta página" con anclas
+  en Overview y Dataset. El buscador del log marca las coincidencias sin quitar líneas; el filtro
+  de antes es la casilla "Solo las líneas que coinciden".
+
 ### Documentación
 
 - La radiografía en `docs/arquitectura.md` (dónde se engancha la muestra y el paso) y en el mapa

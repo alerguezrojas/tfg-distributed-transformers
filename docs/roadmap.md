@@ -9,6 +9,12 @@
 > Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
+**Web v2, navegación cómoda (12/12/2026, `feat/web-navegacion`).** A petición del autor ("que la
+web sea cómoda de usar"): barras fijas con `--sticky-top`, restauración del scroll al volver,
+Runs sin doble scroll, panel de Launch que cabe, sin cajas con scroll para lo corto, visor del log
+con ajuste de línea, búsqueda y saltos, menos aire arriba y "En esta página" en Overview y Dataset.
+Reglas para las páginas futuras en [`web_v2.md`](web_v2.md), "Reglas de navegación".
+
 **Publicado en la 1.10.0 (08/12/2026).** A raíz de la comparativa con `tvis` y
 `deepkit-ml` que pidió el tutor ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md),
 PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo deep):
