@@ -285,7 +285,7 @@ class DeepTracingDecorator(TracingDecorator):
 
         label_smoothing = getattr(self._trainer, "label_smoothing", 0.0)
         mixup_alpha = getattr(self._trainer, "mixup_alpha", 0.0)
-        timer = StepTimer()
+        timer = StepTimer(getattr(self._trainer, "peak_devices", list)())
         timer.start()
 
         for batch_idx, (images, labels) in enumerate(loader, 1):
