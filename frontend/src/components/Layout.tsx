@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
 import { isMac, isPaletteKey } from "../lib/palette";
+import { useScrollRestoration } from "../lib/scrollHooks";
 import { useStickyHeight } from "../lib/stickyHooks";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn } from "../lib/utils";
@@ -52,6 +53,7 @@ export function Layout() {
   const { lang, setLang } = useLang();
   const t = useT();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  useScrollRestoration();
   const bar = useStickyHeight<HTMLElement>("nav-h");
 
   // Ctrl+K (Cmd+K on a Mac) opens the palette from any page, and closes it when it is open.

@@ -23,6 +23,7 @@ export function RunInside() {
   const xray = detail.has_xray;
   const asked = params.get("mode");
   const mode: Mode = asked === "xray" && xray ? "xray" : asked === "bench" || params.has("tab") ? "bench" : "tour";
+  // The scroll goes back to the top by itself when the mode changes (useScrollRestoration).
   const setMode = (m: Mode) => {
     setParams(
       (prev) => {
@@ -38,7 +39,6 @@ export function RunInside() {
       },
       { replace: true },
     );
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
   return (
