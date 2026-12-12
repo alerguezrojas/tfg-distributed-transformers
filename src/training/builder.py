@@ -97,6 +97,7 @@ class TrainingSessionBuilder:
         self._batch_log_every: int | None = None     # None → use cfg or default
         self._hetero_local_batch_size: int | None = None  # None → standard DDPTrainer
         self._model_parallel: tuple | None = None     # None → not model-parallel; else (devices, split_block, micro_batches)
+        self._fsdp: bool = False                      # strategy fsdp: shard the model (FSDP2)
         self._output_mode: str | None = None         # None → "ddp"/"single" por defecto
         self._monitor: bool = False                   # --monitor (or monitor.enabled)
         self._xray: bool = False                      # --xray (or monitor.xray.enabled)
@@ -175,6 +176,14 @@ class TrainingSessionBuilder:
         self._model_parallel = (list(devices), split_block, int(micro_batches))
         return self
 
+    def with_fsdp(self) -> "TrainingSessionBuilder":
+        """Strategy ``fsdp``: the model is sharded (FSDP2, ``fsdp.reshard_after_forward``) before
+        the optimizer is built, and the trainer is an :class:`FSDPTrainer`. Needs distributed=True."""
+        if not self._distributed:
+            raise ValueError("with_fsdp requires a distributed builder (distributed=True)")
+        self._fsdp = True
+        return self
+
     def with_output_mode(self, mode: str) -> "TrainingSessionBuilder":
         """Override del nombre de modo en las rutas de salida (logs/, plots/, checkpoints/).
 
@@ -198,12 +207,14 @@ class TrainingSessionBuilder:
     def _is_plain_ddp(self) -> bool:
         """Strategy ``ddp``: distributed and neither heterogeneous nor model parallel."""
         return (self._distributed and self._hetero_local_batch_size is None
-                and self._model_parallel is None)
+                and self._model_parallel is None and not self._fsdp)
 
     def _strategy_label(self) -> str:
         """Strategy being built, for the validator's strategy-only options."""
         if self._model_parallel is not None:
             return "model_parallel"
+        if self._fsdp:
+            return "fsdp"
         if self._distributed:
             return "ddp" if self._hetero_local_batch_size is None else "heterogeneous"
         return "single"
@@ -212,11 +223,15 @@ class TrainingSessionBuilder:
 
     def build(self) -> BaseTrainer:
         """Assemble and return the fully configured trainer stack."""
-        from src.training.config_validator import validate_config
+        from src.training.config_validator import ConfigError, validate_config
         validate_config(self._cfg, model_parallel=self._model_parallel is not None,
                         strategy=self._strategy_label())
 
         cfg = self._cfg = self._with_xray_implying_monitor(self._cfg)
+        if self._fsdp and (self._monitor or monitor_config(cfg)["enabled"]):
+            raise ConfigError("fsdp: the monitors (--monitor, --xray, monitor.enabled) read weights "
+                              "and run forwards on rank 0 only, which would block FSDP's "
+                              "collectives; they are not available with this strategy")
 
         # ── Dataset & task ───────────────────────────────────────────────────
         # The dataset spec fixes the classes, input channels and problem type;
@@ -256,6 +271,14 @@ class TrainingSessionBuilder:
             if cfg["training"].get("grad_checkpointing", False):
                 # Activation checkpointing (el validador lo rechaza con paralelismo de modelo)
                 model.set_grad_checkpointing(True)
+
+        if self._fsdp:
+            # Shard BEFORE the optimizer: fully_shard replaces the parameters by DTensor shards
+            # (same names, so the LLRD groups are the ones DDP gets)
+            from src.training.fsdp_trainer import require_fsdp2, shard_model
+            require_fsdp2()
+            model = shard_model(model.to(self._device),
+                                (cfg.get("fsdp") or {}).get("reshard_after_forward", True))
 
         # ── Optimizer ────────────────────────────────────────────────────────
         # For model parallelism the LLRD layer structure lives on the wrapped
@@ -376,6 +399,26 @@ class TrainingSessionBuilder:
                 rank=self._rank,
                 world_size=self._world_size,
                 local_batch_size=self._hetero_local_batch_size,
+            )
+        elif self._fsdp:
+            from src.training.fsdp_trainer import FSDPTrainer
+            base = FSDPTrainer(
+                model=model,
+                optimizer=optimizer,
+                scheduler=scheduler,
+                device=self._device,
+                checkpoint_dir=checkpoint_dir,
+                checkpoint_keep=checkpoint_keep,
+                model_name=model_name,
+                criterion=criterion,
+                grad_clip=grad_clip,
+                grad_accum_steps=grad_accum_steps,
+                label_smoothing=label_smoothing,
+                mixup_alpha=mixup_alpha,
+                precision=precision,
+                task=task,
+                rank=self._rank,
+                world_size=self._world_size,
             )
         elif self._distributed:
             from src.training.ddp_options import DDPOptions

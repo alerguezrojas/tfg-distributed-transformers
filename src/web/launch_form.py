@@ -30,8 +30,8 @@ _EXCLUDED_PREFIX = "eval_"
 _DEFAULT_DATASET = "bigearthnet"
 _MB_PER_GB = 1024.0
 #: Strategies that put one process on several GPUs or one process per GPU.
-_MULTI_GPU = ("ddp", "model_parallel", "pipeline")
-_DATA_PARALLEL = ("ddp", "heterogeneous")
+_MULTI_GPU = ("ddp", "fsdp", "model_parallel", "pipeline")
+_DATA_PARALLEL = ("ddp", "fsdp", "heterogeneous")
 LOGGING_LEVELS = ("Basic", "Full", "Custom")
 _FULL = "full"
 
@@ -184,7 +184,8 @@ def logging_for_preset(level: str, strategy: str, custom: Logging | None = None)
         return chosen
     trace = chosen.trace if chosen.trace in spec.trace_choices else spec.trace_choices[-1]
     inspect = () if "inspect" in spec.unsupported else chosen.inspect
-    return Logging(chosen.monitor, trace, chosen.layers, chosen.fn, inspect)
+    monitor = chosen.monitor and "monitor" not in spec.unsupported
+    return Logging(monitor, trace, chosen.layers, chosen.fn, inspect)
 
 
 def trace_choices(strategy: str) -> tuple[str, ...]:

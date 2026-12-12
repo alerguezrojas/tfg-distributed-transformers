@@ -29,6 +29,7 @@ RANGES = {"epochs": (1, 1000), "batch_size": (1, 4096), "seed": (0, 2 ** 31),
 _MODEL_RE = re.compile(r"^(hf:)?[A-Za-z0-9_.\-/]+$")
 _MACHINE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*$")
 _DDP = "ddp"
+_DATA_PARALLEL = (_DDP, "fsdp")        # one process per GPU: the GPU list must match n_gpus
 _PIPELINE = "pipeline"
 
 PRESETS = {
@@ -61,7 +62,7 @@ def check_gpus(strategy: str, n_gpus: int | None, ids) -> list[str]:
     if len(set(ids)) != len(ids):
         problems.append(f"gpus {list(ids)} has repeated indices (NCCL cannot put two ranks "
                         "on one GPU)")
-    if ids and name == _DDP and len(ids) != n_gpus:
+    if ids and name in _DATA_PARALLEL and len(ids) != n_gpus:
         problems.append(f"ddp needs as many gpus as n_gpus ({n_gpus}), got {len(ids)}")
     if ids and name == "single" and len(ids) != 1:
         problems.append(f"strategy single uses exactly one GPU, got {len(ids)}")

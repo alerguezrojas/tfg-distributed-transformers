@@ -71,7 +71,8 @@ def check_options(strategy: StrategySpec, args: argparse.Namespace,
                   parser: argparse.ArgumentParser) -> None:
     """Fail on an option this strategy cannot honour, saying why (never ignore it silently)."""
     for dest, reason in strategy.unsupported.items():
-        if getattr(args, dest, None) is not None:
+        value = getattr(args, dest, None)
+        if value is not None and value is not False:       # --monitor / --xray are store_true
             flag = "--" + dest.replace("_", "-")
             parser.error(f"{flag} no está disponible en la estrategia '{strategy.name}': {reason}")
 

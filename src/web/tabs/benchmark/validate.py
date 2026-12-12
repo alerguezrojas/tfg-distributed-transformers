@@ -145,7 +145,7 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
         n_val = est_in.n_val or round(n_train * 0.51)
     # All multi-GPU strategies draw power on n GPUs (model-parallel powers both even though
     # the stages serialize); only 'single' is one GPU.
-    ng = (est_in.n_gpus or _run_ngpus(r)) if strat in ("ddp", "heterogeneous", "model_parallel", "pipeline") else 1
+    ng = (est_in.n_gpus or _run_ngpus(r)) if strat in ("ddp", "fsdp", "heterogeneous", "model_parallel", "pipeline") else 1
     gpu = est_in.gpu
     spec = (_resolve_cached(r.model, est_in.in_chans, est_in.num_classes, est_in.img_size)
             if est_in.in_chans and est_in.num_classes else None)

@@ -6,6 +6,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Estrategia `fsdp` (alias `fsdp2`)**: FSDP2 (`torch.distributed.fsdp.fully_shard`, torch >= 2.6;
+  `src/training/fsdp_trainer.py`). Se lanza con `torchrun` como `ddp` (mismos loaders). El builder
+  envuelve cada bloque del cuerpo (`xray.block_modules`) y después la raíz, **antes** de construir
+  el optimizador LLRD (mismos grupos que con DDP). `fsdp.reshard_after_forward: true` (por omisión)
+  es ZeRO-3; `false`, ZeRO-2. AMP fp16 con el `GradScaler` de siempre (con gradientes DTensor su
+  `found_inf` es global: probado) y `clip_grad_norm_` da la norma global, que se lee como `float`
+  en todos los ranks. `best.pt`/`last.pt` son `state_dict` completos y normales (se abren con
+  `eval`/`predict`), reunidos en el rank 0 con `torch.distributed.checkpoint.state_dict`;
+  `--resume` restaura también el optimizador. Con torch < 2.6 falla al arrancar diciendo la versión
+  mínima y la encontrada. `--monitor`, `--xray` e `--inspect` no están disponibles (leen pesos o
+  hacen forwards solo en el rank 0). `paravit estimate --strategy fsdp` dice que aún no está
+  modelado, sin inventar cifras. Config de ejemplo: `configs/train_fsdp_kaggle.yaml`.
 - **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
   `--strategy ddp`). `distributed.zero_optimizer: true` envuelve el optimizador (grupos del LLRD
   incluidos) en `ZeroRedundancyOptimizer`: cada rank guarda solo su parte del estado de AdamW;

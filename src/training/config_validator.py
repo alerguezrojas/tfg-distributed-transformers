@@ -59,6 +59,7 @@ def validate_config(cfg: dict, model_parallel: bool = False, strategy: str | Non
     _check_model(cfg["model"], spec, errors, model_parallel)
     _check_training(cfg["training"], spec, errors, model_parallel)
     _check_distributed(cfg.get("distributed", {}), errors, strategy)
+    _check_fsdp(cfg.get("fsdp"), errors, strategy)
     _check_monitor(cfg.get("monitor") or {}, errors)
     _check_checkpoint(cfg.get("checkpoint") or {}, errors)
 
@@ -326,6 +327,22 @@ def _check_distributed(dist: dict, errors: list, strategy: str | None = None) ->
             w = rank["compute_weight"]
             if not isinstance(w, (int, float)) or float(w) <= 0:
                 errors.append(f"distributed.ranks[{i}].compute_weight must be positive, got {w!r}")
+
+
+def _check_fsdp(section, errors: list, strategy: str | None) -> None:
+    """``fsdp.reshard_after_forward`` (true = ZeRO-3, false = ZeRO-2); only with ``fsdp``."""
+    if section is None:
+        return
+    if not isinstance(section, dict):
+        errors.append(f"fsdp must be a mapping, got {type(section).__name__}")
+        return
+    for key, value in section.items():
+        if key != "reshard_after_forward":
+            errors.append(f"fsdp.{key} is not a known key; available: ['reshard_after_forward']")
+        elif not isinstance(value, bool):
+            errors.append(f"fsdp.reshard_after_forward must be true or false, got {value!r}")
+    if section and strategy not in (None, "fsdp"):
+        errors.append(f"the fsdp section only applies to the 'fsdp' strategy, not to '{strategy}'")
 
 
 def _check_ddp_options(dist: dict, errors: list, strategy: str | None) -> None:

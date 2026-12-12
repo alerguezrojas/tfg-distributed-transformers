@@ -275,3 +275,36 @@ class TestDDPOptions:
         assert log_fields(self._cfg(comm_hook="powersgd", powersgd_rank=3,
                                     powersgd_warmup_steps=20)) == \
             " | comm_hook=powersgd | powersgd_rank=3 | powersgd_warmup=20"
+
+
+class TestFSDPOptions:
+    @staticmethod
+    def _cfg(**section):
+        return {**_base_cfg(), "fsdp": section}
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_reshard_after_forward_valid(self, value):
+        validate_config(self._cfg(reshard_after_forward=value), strategy="fsdp")
+
+    @pytest.mark.parametrize("section,message", [
+        ({"reshard_after_forward": "yes"}, "fsdp.reshard_after_forward must be true or false"),
+        ({"offload": True}, "fsdp.offload is not a known key")])
+    def test_invalid(self, section, message):
+        with pytest.raises(ConfigError, match=message):
+            validate_config(self._cfg(**section), strategy="fsdp")
+
+    def test_only_with_fsdp(self):
+        with pytest.raises(ConfigError, match="only applies to the 'fsdp' strategy"):
+            validate_config(self._cfg(reshard_after_forward=False), strategy="ddp")
+
+    def test_ddp_only_options_are_rejected_with_fsdp(self):
+        cfg = {**_base_cfg(), "distributed": {"zero_optimizer": True}}
+        with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
+            validate_config(cfg, strategy="fsdp")
+
+    def test_builder_rejects_the_monitor_with_fsdp(self):
+        import torch
+        from src.training.builder import TrainingSessionBuilder
+        cfg = {**_base_cfg(), "monitor": {"enabled": True}}
+        with pytest.raises(ConfigError, match="monitors"):
+            TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp().build()

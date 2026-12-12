@@ -209,7 +209,7 @@ def _estimate_target(gpus, values, spec):
     name = st.selectbox("GPU to estimate for", names, index=names.index("Tesla T4"),
                         key="launch_est_gpu", help="No GPU detected: the estimate needs one.")
     n = 1
-    if values.strategy in ("ddp", "model_parallel", "pipeline"):
+    if values.strategy in ("ddp", "fsdp", "model_parallel", "pipeline"):
         n = int(st.number_input("Number of GPUs", min_value=2, max_value=16, value=2,
                                 key="launch_est_n"))
     return name, None, replace(spec, gpus=tuple(range(n)))

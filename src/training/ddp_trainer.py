@@ -77,12 +77,17 @@ class DDPTrainer(Trainer):
         self.rank = rank
         self.world_size = world_size
         self._epoch = 0
+        self.ddp_options = ddp_options or DDPOptions()
+        self.model = self._wrap_model(device)
+
+    def _wrap_model(self, device: torch.device):
+        """Replicate the model across the ranks (FSDPTrainer shards it instead)."""
         # device_ids only valid for CUDA (the model's own device, not the global rank);
         # omitted for CPU (gloo backend)
         device_ids = ddp_device_ids(device)
-        self.model = DDP(self.model, device_ids=device_ids) if device_ids else DDP(self.model)
-        self.ddp_options = ddp_options or DDPOptions()
-        register_comm_hook(self.model, self.ddp_options)
+        wrapped = DDP(self.model, device_ids=device_ids) if device_ids else DDP(self.model)
+        register_comm_hook(wrapped, self.ddp_options)
+        return wrapped
 
     # ── Overrides ────────────────────────────────────────────────────────────
 

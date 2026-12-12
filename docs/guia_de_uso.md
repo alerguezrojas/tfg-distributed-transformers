@@ -140,7 +140,7 @@ Opciones principales:
 
 | Opción | Valores | Efecto |
 |---|---|---|
-| `--strategy` | `single` · `ddp` · `model_parallel` · `pipeline` · `heterogeneous` | Estrategia de distribución (también vale `model-parallel`); las distribuidas se lanzan solas con `torchrun` |
+| `--strategy` | `single` · `ddp` · `fsdp` · `model_parallel` · `pipeline` · `heterogeneous` | Estrategia de distribución (también vale `model-parallel`); las distribuidas se lanzan solas con `torchrun` |
 | `--micro-batches` | entero (por defecto 4) | Solo `pipeline` (GPipe): en cuántos micro-lotes se parte cada lote para que las dos GPU trabajen a la vez |
 | `--config` | fichero YAML | Rutas, modelo, lote, épocas, regularización (sección 4) |
 | `--model` | id de timm | Sustituye el modelo del config (`vit_tiny_patch16_224`, `resnet50`…) |
@@ -579,6 +579,19 @@ memoria o tráfico; con otra estrategia el validador las rechaza:
 ```bash
 uv run paravit.py train --strategy ddp --config configs/train_demo_ddp.yaml \
     --set distributed.zero_optimizer=true --set distributed.comm_hook=fp16
+```
+
+**Datos con el modelo repartido (`fsdp`).** FSDP2: cada GPU guarda solo una parte de los pesos,
+los gradientes y el estado de AdamW (se reúnen bloque a bloque al calcular). Se lanza igual que
+`ddp` (`torchrun`, lote **por GPU**) y necesita torch >= 2.6. `fsdp.reshard_after_forward: true`
+(por omisión) libera los pesos reunidos tras cada forward, como ZeRO-3; `false` los mantiene hasta
+el backward, como ZeRO-2 (más memoria, menos tráfico). Los checkpoints son `state_dict` completos y
+normales. No admite `--monitor`, `--xray` ni `--inspect`, y el predictor aún no lo modela. Con
+`grad_accum_steps` cada micro-lote sincroniza (correcto, pero sin el ahorro de DDP). Para comparar
+la memoria por GPU con DDP, `epoch_end.train.gpu_peak_alloc_mb` (ver `docs/eventos.md`).
+
+```bash
+uv run paravit.py train --strategy fsdp --config configs/train_fsdp_kaggle.yaml --precision amp
 ```
 
 **Paralelismo de modelo (`model-parallel`).** Parte el ViT en dos etapas, una por GPU

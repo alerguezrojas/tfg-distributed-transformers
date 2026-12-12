@@ -16,7 +16,7 @@ from src.training.ddp_options import config_line_variant
 from src.web.run_registry import RunInfo
 
 #: Strategies that run on several workers (the ones drawn against the perfect-scaling line).
-DISTRIBUTED_MODES = ("ddp", "ddp_hetero", "model_parallel", "pipeline")
+DISTRIBUTED_MODES = ("ddp", "fsdp", "ddp_hetero", "model_parallel", "pipeline")
 #: Speedup within this distance of 1 counts as "the same" (grey, not green or red).
 SAME_SPEED = 0.05
 #: A DDP run within this percentage of the predicted speedup counts as predicted.
@@ -81,6 +81,9 @@ def speedup_notes(r: RunInfo, base: RunInfo, speedup: float) -> list[str]:
         # the Tensor-core effect or the other GPUs pollute the DDP efficiency.
         if precision_of(r) == precision_of(base) and not other_machine:
             notes.append(tr("{p}% of ideal 2x", "{p} % del 2x ideal", p=f"{speedup / 2 * 100:.0f}"))
+    elif r.mode == "fsdp":
+        notes.append(tr("FSDP shards the model: it trades speed for memory, not predicted",
+                        "FSDP reparte el modelo: cambia velocidad por memoria, sin predicción"))
     elif r.mode == "ddp_hetero":
         notes.append(tr("synchronous + imbalanced hardware", "síncrono con hardware desequilibrado"))
     elif r.mode == "model_parallel":

@@ -179,6 +179,16 @@ def _init_ddp(ctx: LaunchContext) -> None:
     ctx.rank, ctx.world_size = dist.get_rank(), dist.get_world_size()
 
 
+def _init_fsdp(ctx: LaunchContext) -> None:
+    """DDP's process group and device, after checking that this torch has FSDP2."""
+    from src.training.fsdp_trainer import require_fsdp2
+    try:
+        require_fsdp2()
+    except RuntimeError as err:
+        raise SystemExit(f"ERROR: {err}") from err
+    _init_ddp(ctx)
+
+
 def _hetero_rank_batch(ctx: LaunchContext, rank: int) -> int:
     """Batch of ``rank``: its own ``distributed.ranks[].batch_size``, else ``training.batch_size``."""
     ranks_cfg = ctx.extras["ranks_cfg"]
@@ -308,6 +318,13 @@ def _build_ddp(ctx: LaunchContext):
                             world_size=ctx.world_size, distributed=True)
 
 
+def _build_fsdp(ctx: LaunchContext):
+    return (_builder_class()(ctx.cfg, ctx.device, ctx.timestamp, rank=ctx.rank,
+                             world_size=ctx.world_size, distributed=True)
+            .with_fsdp()
+            .with_output_mode("fsdp"))
+
+
 def _build_heterogeneous(ctx: LaunchContext):
     # HeterogeneousDDPTrainer wraps the model with DDP once and normalises the gradients by the
     # real global batch; this rank's batch size goes into its config copy.
@@ -361,6 +378,18 @@ def _line_ddp(ctx: LaunchContext) -> str:
             f"{log_fields(ctx.cfg)}")
 
 
+def _line_fsdp(ctx: LaunchContext) -> str:
+    bs = ctx.cfg["training"]["batch_size"]
+    zero = "zero3" if _reshard_after_forward(ctx.cfg) else "zero2"
+    return (f"modelo={ctx.model_name} | batch={bs}/GPU "
+            f"(global={bs * ctx.world_size}, {ctx.world_size} GPUs) | shard={zero} | "
+            f"{_config_tail(ctx)}")
+
+
+def _reshard_after_forward(cfg: dict) -> bool:
+    return bool((cfg.get("fsdp") or {}).get("reshard_after_forward", True))
+
+
 def _line_model_parallel(ctx: LaunchContext) -> str:
     bs = ctx.cfg["training"]["batch_size"]
     return (f"modelo={ctx.model_name} | paralelismo=modelo(pipeline) | "
@@ -392,6 +421,14 @@ def _line_heterogeneous(ctx: LaunchContext) -> str:
 def _describe_ddp(ctx: LaunchContext) -> list[str]:
     bs = ctx.cfg["training"]["batch_size"]
     return [f"Batch/GPU   : {bs}  → global batch: {bs * ctx.world_size}"]
+
+
+def _describe_fsdp(ctx: LaunchContext) -> list[str]:
+    bs = ctx.cfg["training"]["batch_size"]
+    mode = ("ZeRO-3 (reshard_after_forward=true)" if _reshard_after_forward(ctx.cfg)
+            else "ZeRO-2 (reshard_after_forward=false)")
+    return [f"FSDP2       : {mode}",
+            f"Batch/GPU   : {bs}  → global batch: {bs * ctx.world_size}"]
 
 
 def _describe_heterogeneous(ctx: LaunchContext) -> list[str]:
@@ -451,6 +488,20 @@ register_strategy(StrategySpec(
     launcher=_TORCHRUN, distributed=True,
     init_env=_init_ddp, make_loaders=_make_ddp_loaders, make_builder=_build_ddp,
     config_line=_line_ddp, describe=_describe_ddp))
+
+_FSDP_MONITOR_REASON = ("los monitores hacen forwards o leen pesos solo en el rank 0, lo que "
+                        "bloquearía las colectivas de FSDP (los pesos están repartidos)")
+
+register_strategy(StrategySpec(
+    name="fsdp", description="Fully sharded data parallel training (FSDP2, multi-GPU)",
+    script="scripts/train_fsdp.py", default_config="configs/train_fsdp_kaggle.yaml",
+    aliases=("fsdp2",),
+    launcher=_TORCHRUN, distributed=True,
+    init_env=_init_fsdp, make_loaders=_make_ddp_loaders, make_builder=_build_fsdp,
+    config_line=_line_fsdp, describe=_describe_fsdp,
+    unsupported={"monitor": _FSDP_MONITOR_REASON, "xray": _FSDP_MONITOR_REASON,
+                 "inspect": "la inspección profunda lee pesos y gradientes en un solo rank, y con "
+                            "FSDP están repartidos entre los ranks"}))
 
 register_strategy(StrategySpec(
     name="heterogeneous", description="Heterogeneous DDP training (GPU + CPU nodes)",

@@ -1,0 +1,53 @@
+# FSDP2 (ZeRO-3 / ZeRO-2) multi-GPU — para 2 GPUs físicas (p.ej. Kaggle 2×T4).
+#
+# Misma receta que configs/train_demo_ddp.yaml (mismo modelo, subset y épocas), pero con los
+# pesos, los gradientes y el estado de AdamW repartidos entre las dos GPU en vez de replicados:
+# cada GPU guarda la mitad. Sirve para comparar memoria máxima por GPU (gpu_peak_alloc_mb en los
+# eventos) y tiempo con DDP; con vit_tiny cabe de sobra en una GPU, así que la diferencia en
+# tiempo es solo el coste de la comunicación.
+#
+# batch_size es POR GPU (global = 48×2 = 96). AMP fp16 con GradScaler (la T4 no tiene bf16 rápido).
+# No admite --monitor, --xray ni --inspect (los pesos están repartidos).
+#
+# Lanzar (nodo con 2 GPUs, torch >= 2.6):
+#   torchrun --nproc_per_node=2 scripts/train_fsdp.py \
+#     --config configs/train_fsdp_kaggle.yaml --precision amp \
+#     --trace simple --layers confusion batch-monitor --fn energy timing
+#
+# Las rutas data.root/metadata se sobreescriben en el notebook de Kaggle.
+
+data:
+  metadata: "metadata_demo.parquet"
+  num_workers: 4
+
+model:
+  name: "vit_tiny_patch16_224"
+  pretrained: true
+  num_classes: 19
+  dropout: 0.1
+
+training:
+  epochs: 3
+  batch_size: 48          # POR GPU → 48×2 = 96 global (= single y ddp del estudio)
+  lr: 0.0001
+  lr_min: 0.000001
+  weight_decay: 0.05
+  warmup_epochs: 1
+  llrd_decay: 0.75
+  grad_clip: 1.0
+  label_smoothing: 0.0
+  mixup_alpha: 0.0
+  early_stopping_patience: 10
+  log_batch_every: 5
+
+distributed:
+  backend: "nccl"
+
+fsdp:
+  reshard_after_forward: true   # true = ZeRO-3 (reparte los pesos); false = ZeRO-2 (más memoria, menos tráfico)
+
+checkpoint:
+  dir: "checkpoints/kaggle"
+
+output:
+  env: "kaggle"

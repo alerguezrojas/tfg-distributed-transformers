@@ -25,7 +25,7 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
 
 **En curso (12/12/2026).** Técnicas distribuidas para el artículo: ZeRO-1 y compresión del
 gradiente en DDP (PR `feat/ddp-zero-compresion`, con la memoria máxima de GPU por época en
-`epoch_end`); después FSDP2 como estrategia nueva. Falta medirlas en Kaggle (2 × T4) y modelarlas
+`epoch_end`); FSDP2 como estrategia nueva `fsdp` (PR `feat/fsdp`, sin monitores y sin predictor hasta tener medidas). Falta medirlas en Kaggle (2 × T4) y modelarlas
 en el predictor solo cuando haya medidas.
 
 **Siguiente.**
@@ -511,7 +511,7 @@ rank global, resultados de test atribuidos por carpeta, QWK y semilla en los res
 de GPU); fase 1, entorno y perfiles de máquina (`paravit doctor`, torch por CUDA); fase 2, un solo
 lanzador con un registro de estrategias; fase 3, web; fase 4, clúster (Slurm, Apptainer); fase 5,
 estrategias nuevas (pipeline con micro-lotes, acumulación de gradientes y *activation
-checkpointing*, FSDP2, ZeRO-1; ZeRO-1 y la compresión del gradiente de DDP ya están implementados, falta medirlos en Kaggle), cada una con su término en el predictor y validada en Kaggle.
+checkpointing*, FSDP2, ZeRO-1; ZeRO-1, la compresión del gradiente de DDP y FSDP2 ya están implementados, falta medirlos en Kaggle), cada una con su término en el predictor y validada en Kaggle.
 Antes de modelarlas hay que medir el ancho de banda real entre las dos T4.
 
 **Avance del plan (23/11/2026):**

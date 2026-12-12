@@ -310,11 +310,24 @@ class Trainer(BaseTrainer):
         state.update(extra or {})
         atomic_save(state, self.checkpoint_dir / LAST_NAME)
 
+    def _model_state_dict(self) -> dict:
+        """Pesos para el checkpoint. Punto de extensión: FSDP los reúne de todos los ranks."""
+        return unwrap_model(self.model).state_dict()
+
+    def _optimizer_state_dict(self) -> dict:
+        return self.optimizer.state_dict()
+
+    def _load_model_state(self, state_dict: dict) -> None:
+        unwrap_model(self.model).load_state_dict(state_dict)
+
+    def _load_optimizer_state(self, state_dict: dict) -> None:
+        self.optimizer.load_state_dict(state_dict)
+
     def _checkpoint_state(self, epoch: int, metrics: dict) -> dict:
         state = {
             "epoch": epoch,
-            "model_state_dict": unwrap_model(self.model).state_dict(),   # sin "module." de DDP
-            "optimizer_state_dict": self.optimizer.state_dict(),
+            "model_state_dict": self._model_state_dict(),    # sin "module." de DDP
+            "optimizer_state_dict": self._optimizer_state_dict(),
             "metrics": {k: v for k, v in metrics.items() if not k.startswith("_")},
         }
         if self.model_name is not None:
@@ -332,8 +345,8 @@ class Trainer(BaseTrainer):
         """
         ckpt = torch.load(resolve_checkpoint(path, prefer="last"), map_location=self.device,
                           weights_only=True)
-        unwrap_model(self.model).load_state_dict(strip_wrapper_prefix(ckpt["model_state_dict"]))
-        self.optimizer.load_state_dict(ckpt["optimizer_state_dict"])
+        self._load_model_state(strip_wrapper_prefix(ckpt["model_state_dict"]))
+        self._load_optimizer_state(ckpt["optimizer_state_dict"])
         if "scheduler_state_dict" in ckpt and self.scheduler is not None:
             self.scheduler.load_state_dict(ckpt["scheduler_state_dict"])
         if "scaler_state_dict" in ckpt and self._scaler.is_enabled():
