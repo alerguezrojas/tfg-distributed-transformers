@@ -288,6 +288,10 @@ class TrainingSessionBuilder:
             # keeping its parameter groups; before the scheduler, which drives its param_groups.
             from src.training.ddp_options import DDPOptions, wrap_zero_optimizer
             if DDPOptions.from_config(cfg).zero_optimizer:
+                # ZeroRedundancyOptimizer fixes its device from the parameters: with the model
+                # still on CPU, consolidate_state_dict would broadcast CPU tensors over NCCL.
+                # (Module.to keeps the Parameter objects, so the optimizer's groups stay valid.)
+                model.to(self._device)
                 optimizer = wrap_zero_optimizer(optimizer)
 
         # ── Scheduler ────────────────────────────────────────────────────────

@@ -540,9 +540,16 @@ class LayerStatsMonitor(TrainingListener):
     def _update(self, p: torch.Tensor, hp: dict | None) -> torch.Tensor | None:
         if hp is None or p.grad is None:
             return None
-        state = self._trainer.optimizer.state.get(p, {})
+        opt = self._trainer.optimizer
+        # ZeRO-1 wraps the real optimizer (``.optim``): the Adam state is there, and only for this
+        # rank's share of the parameters (None after a load for the others)
+        sharded = hasattr(opt, "optim")
+        real = getattr(opt, "optim", opt)
+        state = real.state.get(p) or {}
+        if sharded and not state:
+            return None            # another rank owns this parameter: no data, not an estimate
         lr = hp.get("lr", 0.0)
-        decoupled = (isinstance(self._trainer.optimizer, torch.optim.AdamW)
+        decoupled = (isinstance(real, torch.optim.AdamW)
                      or hp.get("decoupled_weight_decay", False))
         if decoupled and not hp.get("amsgrad", False) and \
                 "exp_avg" in state and "exp_avg_sq" in state:
