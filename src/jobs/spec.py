@@ -63,7 +63,7 @@ def check_gpus(strategy: str, n_gpus: int | None, ids) -> list[str]:
         problems.append(f"gpus {list(ids)} has repeated indices (NCCL cannot put two ranks "
                         "on one GPU)")
     if ids and name in _DATA_PARALLEL and len(ids) != n_gpus:
-        problems.append(f"ddp needs as many gpus as n_gpus ({n_gpus}), got {len(ids)}")
+        problems.append(f"{name} needs as many gpus as n_gpus ({n_gpus}), got {len(ids)}")
     if ids and name == "single" and len(ids) != 1:
         problems.append(f"strategy single uses exactly one GPU, got {len(ids)}")
     return problems

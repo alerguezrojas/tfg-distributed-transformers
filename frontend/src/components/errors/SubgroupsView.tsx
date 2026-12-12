@@ -80,7 +80,7 @@ function Body({ r }: { r: SubgroupResult }) {
             <thead>
               <tr>
                 {[t("err.col.group"), t("err.col.samples"), ...SUBGROUP_METRICS.map((m) => t(SUBGROUP_LABELS[m]))].map((h, k) => (
-                  <th key={h} scope="col" className={cn("sticky top-0 h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2", k === 0 ? "text-left" : "text-right")}>
+                  <th key={h} scope="col" className={cn("sticky top-[var(--sticky-top)] h-9 border-b border-rule-soft bg-surface-2 px-3 text-xs font-medium whitespace-nowrap text-ink-2", k === 0 ? "text-left" : "text-right")}>
                     {h}
                   </th>
                 ))}

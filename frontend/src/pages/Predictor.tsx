@@ -23,7 +23,7 @@ export function PredictorPage() {
   const options = useQuery({ queryKey: ["predictor-options"], queryFn: api.predictorOptions, staleTime: 300_000 });
   return (
     <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("pred.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">
           {t("pred.lead")}

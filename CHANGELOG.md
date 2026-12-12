@@ -15,7 +15,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   en todos los ranks. `best.pt`/`last.pt` son `state_dict` completos y normales (se abren con
   `eval`/`predict`), reunidos en el rank 0 con `torch.distributed.checkpoint.state_dict`;
   `--resume` restaura también el optimizador. Con torch < 2.6 falla al arrancar diciendo la versión
-  mínima y la encontrada. `--monitor`, `--xray` e `--inspect` no están disponibles (leen pesos o
+  mínima y la encontrada (el mínimo realmente soportado es el de `pyproject`, torch >= 2.11). Los pesos iniciales y los buffers se difunden desde el rank 0 y `--resume` carga en CPU. `--monitor`, `--xray`, `--inspect` y `--trace deep` no están disponibles (leen pesos o
   hacen forwards solo en el rank 0). `paravit estimate --strategy fsdp` dice que aún no está
   modelado, sin inventar cifras. Config de ejemplo: `configs/train_fsdp_kaggle.yaml`.
 - **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
@@ -29,11 +29,43 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   valores por omisión, y la configuración completa ya queda en el manifiesto y en `run_start`.
   Los runs `ddp` con ZeRO o compresión no se mezclan con el DDP simple en las validaciones del
   predictor (se etiquetan por `zero=`/`comm_hook=` de la línea `Configuración:` y se dejan sin
-  predicción). PowerSGD con AMP descarta su memoria si un bucket llega con inf/NaN; ZeRO coloca
+  predicción). PowerSGD con AMP descarta su memoria si el resultado de un bucket no es finito (sin colectivas extra); el `update_ratio` del monitor de capas con ZeRO se calcula solo con los parámetros del rank; ZeRO coloca
   el modelo en el dispositivo antes de envolver el optimizador (en GPU consolidaba tensores CPU).
 - **Memoria máxima de GPU por época:** `epoch_end.train` lleva `gpu_peak_alloc_mb` y
   `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
   aparecen en CPU ([`docs/eventos.md`](docs/eventos.md)). Campos opcionales: el esquema no cambia.
+- **El modelo de tres términos, bloque a bloque** ([`docs/performance_model.md`](docs/performance_model.md), §9;
+  idea 4.3 de la comparativa): `scripts/block_time_study.py` cruza los tiempos por bloque de la
+  radiografía con `a·F + b·A` de cada bloque (`src.model_profile.block_costs`, análisis puro en
+  `src/analysis/block_time.py`). En la RTX 3060 Ti a 224 px: la suma de los bloques de ViT y DeiT,
+  entre −10 % y +7 %; el paso entero, con un 6 % de error medio en nueve configuraciones (cinco
+  son puntos del propio ajuste, así que no es una validación fuera de muestra). Swin-T se queda
+  corto un 30 % por igual en todas sus etapas, lo que apunta a un coste por bloque que ni FLOPs ni
+  bytes guardados ven; ResNet-50 y ConvNeXt-T rinden menos en las etapas de mapas 7×7. Contra el paso
+  limpio del benchmark, la radiografía no alarga el paso (−6 a +4 %). No cambia ninguna constante.
+  Datos en `docs/research/datos/` (`tiempo_bloques_3060ti.csv`, `tiempo_bloques_resumen_3060ti.csv`,
+  `paso_limpio_3060ti.csv`) y los ocho runs nuevos en `logs/`. `block_costs` cae al núcleo de
+  atención por defecto si flash no está disponible y falla si un bloque no tiene FLOPs.
+
+### Cambiado
+
+- **Web v2: navegación cómoda** (`feat/web-navegacion`; reglas en
+  [`docs/web_v2.md`](docs/web_v2.md), "Reglas de navegación"). La barra principal y la cabecera del
+  run quedan fijas (*sticky*) y publican su altura como `--sticky-top`, que usan las cabeceras de
+  tabla, los paneles fijos y el `scroll-margin-top` de las anclas; bajo `sm` no se fijan. Política
+  de scroll en el layout (`useScrollRestoration`): ruta nueva arriba o en su `#ancla`, atrás y
+  adelante restauran la posición guardada (esperando a que la página crezca, hasta 2 s o hasta que
+  el lector haga scroll), y los cambios de la query que son estado de la vista no mueven nada (el
+  cambio de modo de Inside sigue subiendo). Runs sin doble scroll: la tabla va en la página con la
+  cabecera y los filtros fijos, y "Mejor por dataset" son fichas compactas plegables (se recuerda
+  en `localStorage`). El panel "Before launching" de Launch ya cabe en pantalla (lo que pasó, el
+  comando y el coste de registrar, plegados bajo el botón) y deja de ser fijo si no cabe. Sin cajas
+  con scroll propio para contenido corto: tablas largas con "Mostrar todo". Visor del log con
+  ajuste de línea (por omisión), buscador con anterior, siguiente y recuento, saltos al principio,
+  al final y entre avisos o errores, y altura según la pantalla. Menos aire vertical (títulos y
+  secciones más pequeños, sin el título duplicado de Overview) y barra "En esta página" con anclas
+  en Overview y Dataset. El buscador del log marca las coincidencias sin quitar líneas; el filtro
+  de antes es la casilla "Solo las líneas que coinciden".
 
 ### Documentación
 

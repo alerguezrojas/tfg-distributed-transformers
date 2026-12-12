@@ -196,6 +196,13 @@ def trace_choices(strategy: str) -> tuple[str, ...]:
         return ("simple",)
 
 
+def monitor_supported(strategy: str) -> bool:
+    try:
+        return "monitor" not in get_strategy(strategy).unsupported
+    except ValueError:
+        return True
+
+
 def inspect_supported(strategy: str) -> bool:
     try:
         return "inspect" not in get_strategy(strategy).unsupported
@@ -496,6 +503,7 @@ __all__ = [  # the names the page imports; the rest is internal
     "ConfigOption", "Estimate", "FormValues", "Logging", "LOGGING_LEVELS", "StrategyOption",
     "build_spec", "default_gpus", "estimate", "form_problems", "format_duration",
     "frequent_models", "free_gb_of", "hides_batch_and_precision", "inspect_supported",
+    "monitor_supported",
     "is_free", "image_size", "logging_for_preset", "memory_advice", "short_command", "strategy_options",
     "train_configs", "trace_choices", "default_precision", "sizes_from_config", "sizes_from_runs", "DatasetSize", "active_machine", "overrides_from",
     "FNS", "INSPECTS", "LAYERS", "PRECISIONS", "OVERRIDE_KEYS",

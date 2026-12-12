@@ -245,3 +245,27 @@ def test_estimate_says_fsdp_is_not_modelled():
     assert "FSDP todavía no está modelado" in result.output
     from src.performance_model import STRATEGIES, predict
     assert "fsdp" not in STRATEGIES and predict("fsdp", "vit_base_patch16_224", "Tesla T4", 2) is None
+
+
+def test_fsdp_has_no_deep_trace():
+    spec = get_strategy("fsdp")
+    assert spec.trace_choices == ("off", "simple")
+    parser = build_parser(spec)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--trace", "deep"])
+    with pytest.raises(ValueError, match="--trace deep"):
+        build_train_cmd("fsdp", "c.yaml", trace="deep")
+
+
+def test_jobspec_and_web_reject_deep_for_fsdp():
+    from src.jobs.spec import JobSpec
+    from src.web import launch_form as lf
+    assert lf.trace_choices("fsdp") == ("simple",)
+    assert not lf.monitor_supported("fsdp") and lf.monitor_supported("ddp")
+    assert not lf.logging_for_preset("Full", "fsdp", None).monitor
+    problems = JobSpec(strategy="fsdp", config="configs/train_fsdp_kaggle.yaml",
+                       trace="deep", n_gpus=2).validate()
+    assert any("deep" in p for p in problems)
+    gpu_problems = JobSpec(strategy="fsdp", config="configs/train_fsdp_kaggle.yaml",
+                           n_gpus=2, gpus=(0,)).validate()
+    assert any(p.startswith("fsdp needs as many gpus") for p in gpu_problems)

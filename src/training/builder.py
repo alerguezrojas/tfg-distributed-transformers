@@ -232,6 +232,10 @@ class TrainingSessionBuilder:
             raise ConfigError("fsdp: the monitors (--monitor, --xray, monitor.enabled) read weights "
                               "and run forwards on rank 0 only, which would block FSDP's "
                               "collectives; they are not available with this strategy")
+        if self._fsdp and (self._trace == "deep" or self._inspect is not None):
+            raise ConfigError("fsdp: --trace deep and --inspect (model-summary, grad-monitor, "
+                              "batch-table) run forwards and read DTensor gradients on rank 0 "
+                              "only, which would block FSDP's collectives; use --trace simple")
 
         # ── Dataset & task ───────────────────────────────────────────────────
         # The dataset spec fixes the classes, input channels and problem type;

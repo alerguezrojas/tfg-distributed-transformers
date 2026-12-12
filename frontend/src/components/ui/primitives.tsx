@@ -2,7 +2,7 @@
 // Big surfaces are white with a 24 px radius and no border, controls and segmented switches are
 // pills, and the accent colour is only for links, the selected item, the focus ring and the
 // primary action. No upper-case labels, no monospace for data.
-import { AlertOctagon, AlertTriangle, Info, type LucideIcon } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ChevronRight, Info, type LucideIcon } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -21,27 +21,58 @@ export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
 
 /** Dense table: sticky header on surface-2, 40 px rows, thin rules (Runs and Inside use it). */
 export const TH =
-  "sticky top-0 z-10 h-9 border-b border-rule-soft bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
+  "sticky top-[var(--sticky-top)] z-10 h-9 border-b border-rule-soft bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
 export const TD = "border-b border-rule-soft px-3 py-2 align-top group-last:border-b-0";
 
-/** The page title: 32-40 px, semibold, tight. */
+/** A block the reader opens when they want it (``<details>``): for what is secondary, so that the
+ * main thing is not pushed down. Nothing in it scrolls by itself. */
+export function Fold({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <details className={cn("group text-ui", className)}>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm font-medium text-ink-2 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden size={14} strokeWidth={1.8} className="shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        {summary}
+      </summary>
+      <div className="mt-2.5 flex flex-col gap-3">{children}</div>
+    </details>
+  );
+}
+
+/** The button under a table that shows only its first rows: "Show all (n)" and "Show fewer". */
+export function ShowAllButton({ expanded, total, onToggle, className }: { expanded: boolean; total: number; onToggle: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      className={cn("w-full cursor-pointer border-t border-rule-soft px-3 py-2.5 text-ui font-medium text-accent hover:bg-surface-2", className)}
+    >
+      {expanded ? t("common.showFewer") : t("common.showAll", { n: total })}
+    </button>
+  );
+}
+
+/** The page title: 26-32 px, semibold, tight. */
 export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h1
-      className={cn("text-[clamp(30px,4.4vw,40px)] leading-[1.1] font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]", className)}
+      className={cn("text-[clamp(26px,3.2vw,32px)] leading-[1.15] font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]", className)}
       {...p}
     />
   );
 }
 
-/** A page section of the Run overview: a 28-40 px title, a lead paragraph, then its content. */
+/** A page section of the Run overview: a 21-26 px title, a lead paragraph, then its content. */
 export function Section({
+  id,
   title,
   description,
   actions,
   className,
   children,
 }: {
+  /** Anchor of the section (``#id``), for the "On this page" bar. */
+  id?: string;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -49,11 +80,11 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col gap-8", className)}>
+    <section id={id} className={cn("flex flex-col gap-5", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-[clamp(26px,3.4vw,36px)] leading-[1.1] font-semibold tracking-[-0.025em]">{title}</h2>
-          {description && <p className="mt-3 max-w-2xl text-base text-ink-2">{description}</p>}
+          <h2 className="text-[clamp(21px,2.4vw,26px)] leading-[1.15] font-semibold tracking-[-0.025em]">{title}</h2>
+          {description && <p className="mt-1.5 max-w-3xl text-base text-ink-2">{description}</p>}
         </div>
         {actions}
       </div>

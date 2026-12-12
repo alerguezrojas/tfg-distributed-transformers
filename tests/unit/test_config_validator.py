@@ -256,13 +256,15 @@ class TestDDPOptions:
         ({"powersgd_warmup_steps": 1}, "distributed.powersgd_warmup_steps"),
         ({"powersgd_warmup_steps": 2.5}, "distributed.powersgd_warmup_steps")])
     def test_invalid_values(self, dist, message):
+        cfg = self._cfg(**dist)
         with pytest.raises(ConfigError, match=message):
-            validate_config(self._cfg(**dist), strategy="ddp")
+            validate_config(cfg, strategy="ddp")
 
     @pytest.mark.parametrize("strategy", ["single", "heterogeneous", "model_parallel"])
     def test_rejected_outside_ddp(self, strategy):
+        cfg = self._cfg(zero_optimizer=True, comm_hook="fp16")
         with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
-            validate_config(self._cfg(zero_optimizer=True, comm_hook="fp16"), strategy=strategy)
+            validate_config(cfg, strategy=strategy)
 
     def test_defaults_are_fine_outside_ddp(self):
         validate_config(self._cfg(zero_optimizer=False, comm_hook="none"), strategy="single")
@@ -308,3 +310,13 @@ class TestFSDPOptions:
         cfg = {**_base_cfg(), "monitor": {"enabled": True}}
         with pytest.raises(ConfigError, match="monitors"):
             TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp().build()
+
+    @pytest.mark.parametrize("kwargs", [{"trace": "deep"}, {"inspect": ["anomalies"]}])
+    def test_builder_rejects_deep_trace_and_inspect_with_fsdp(self, kwargs):
+        import torch
+        from src.training.builder import TrainingSessionBuilder
+        builder = TrainingSessionBuilder(_base_cfg(), torch.device("cpu"), distributed=True).with_fsdp()
+        builder = builder.with_trace(kwargs["trace"]) if "trace" in kwargs else builder.with_inspect(
+            *kwargs["inspect"])
+        with pytest.raises(ConfigError, match="trace simple"):
+            builder.build()

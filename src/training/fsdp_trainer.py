@@ -28,7 +28,9 @@ import torch.nn as nn
 from src.training.ddp_trainer import DDPTrainer
 from src.training.trainer import Trainer
 
-MIN_TORCH = (2, 6)            # first release with the public ``torch.distributed.fsdp.fully_shard``
+# First release with the public ``torch.distributed.fsdp.fully_shard``. Only torch 2.15 has run it
+# here; the project (pyproject) requires torch >= 2.11, which is the minimum really supported.
+MIN_TORCH = (2, 6)
 
 
 def _torch_version() -> tuple[int, int]:
@@ -51,6 +53,13 @@ def require_fsdp2() -> None:
                            f"({exc})") from exc
 
 
+def broadcast_from_rank0(tensors) -> None:
+    """Copy rank 0's values into every rank's ``tensors`` (parameters or buffers)."""
+    import torch.distributed as dist
+    for tensor in tensors:
+        dist.broadcast(tensor.data, src=0)
+
+
 def shard_model(model: nn.Module, reshard_after_forward: bool = True) -> nn.Module:
     """``fully_shard`` on every block of the body (innermost first) and then on the root, in place.
 
@@ -58,12 +67,17 @@ def shard_model(model: nn.Module, reshard_after_forward: bool = True) -> nn.Modu
     The blocks come from :func:`src.training.xray.block_modules` (ViT ``backbone.blocks.N``, Swin,
     ResNet); parameter names do not change, so the LLRD groups are the same as with DDP.
 
+    Ranks seed their RNG with ``seed + rank``, so each built its own initial weights; DDP equalises
+    them by broadcasting rank 0's at wrap time and ``fully_shard`` does not, so rank 0's parameters
+    and buffers are broadcast here first (every rank then shards the same model).
+
     The mesh is built on the device type the model already lives on (``fully_shard`` would pick
     CUDA whenever it exists, even for a gloo/CPU run)."""
     import torch.distributed as dist
     from torch.distributed.device_mesh import init_device_mesh
     from torch.distributed.fsdp import fully_shard
     from src.training.xray import block_modules
+    broadcast_from_rank0([*model.parameters(), *model.buffers()])
     mesh = init_device_mesh(next(model.parameters()).device.type, (dist.get_world_size(),))
     options = {"mesh": mesh, "reshard_after_forward": reshard_after_forward}
     for _, block in sorted(block_modules(model), key=lambda item: -item[0].count(".")):
@@ -86,6 +100,18 @@ class FSDPTrainer(DDPTrainer):
 
     def _wrap_model(self, device: torch.device):
         return self.model
+
+    # ── Buffers (BatchNorm running stats): DDP broadcasts them each forward, FSDP2 does not ──
+
+    @torch.no_grad()
+    def eval_epoch(self, loader):
+        # Training updates each rank's own running stats; evaluate (and checkpoint) with rank 0's,
+        # as DDP's broadcast_buffers does. A few small tensors: cheap, and none for a plain ViT.
+        broadcast_from_rank0(self.model.buffers())
+        return super().eval_epoch(loader)
+
+    def _checkpoint_map_location(self):
+        return "cpu"          # the full state dict must not land on every GPU (OOM for big models)
 
     # ── Optimizer step: the norm is a collective on every rank ───────────────
 

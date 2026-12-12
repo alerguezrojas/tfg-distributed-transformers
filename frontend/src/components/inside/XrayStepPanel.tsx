@@ -211,7 +211,7 @@ function StepBody({
             )}
           </div>
           {mod && (
-            <div className="min-w-0 lg:order-2 lg:sticky lg:top-20 lg:self-start">
+            <div className="min-w-0 lg:order-2 lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))] lg:self-start">
               <ModuleCard module={mod} onClose={() => setSelected(null)} />
             </div>
           )}
