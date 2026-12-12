@@ -6,6 +6,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Kernel de Kaggle `kaggle/estrategias_t4`** (2 × T4, DermaMNIST descargado de Zenodo, AMP): ViT-B
+  con el mismo lote global (64) y todas las estrategias (una T4, DDP, DDP + ZeRO-1, DDP con
+  compresión fp16 y PowerSGD, FSDP2 como ZeRO-3 y ZeRO-2, pipeline), y ViT-L con 16-32 imágenes
+  por GPU con DDP, ZeRO-1 y FSDP2 para ver cuáles se quedan sin memoria; `summary.csv` con tiempo
+  por época, imágenes/s, memoria máxima de GPU, AUC y OOM ([`kaggle/README.md`](kaggle/README.md)).
+- **Resultados de las estrategias en 2 × T4** ([`docs/estrategias_t4.md`](docs/estrategias_t4.md),
+  datos en `docs/research/datos/estrategias_t4_kaggle.csv` y logs en `logs/kaggle/medmnist_derma/`):
+  con ViT-B, DDP da 1,80× sobre una T4 y sigue siendo lo más rápido; ZeRO-1, ZeRO-2 y ZeRO-3 ahorran
+  un 9, 13 y 20 % de memoria a cambio de un 5-9 % de tiempo; comprimir el gradiente no gana nada a
+  4 GB/s (PowerSGD es un 8 % más lento); el pipeline con 4 micro-lotes da 1,63×, lo que predice la
+  burbuja de GPipe (1,60×). Con ViT-L, FSDP ahorra 2,8 GB por GPU y empata con DDP a partir de lote
+  48. El ahorro de ZeRO-1 coincide con `(1−1/N)·8 B·P` en los cuatro casos (±0,5 %); FSDP sigue sin
+  modelarse. Ningún run se quedó sin memoria.
+
 - **Estrategia `fsdp` (alias `fsdp2`)**: FSDP2 (`torch.distributed.fsdp.fully_shard`, torch >= 2.6;
   `src/training/fsdp_trainer.py`). Se lanza con `torchrun` como `ddp` (mismos loaders). El builder
   envuelve cada bloque del cuerpo (`xray.block_modules`) y después la raíz, **antes** de construir
