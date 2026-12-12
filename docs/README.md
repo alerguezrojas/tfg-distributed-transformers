@@ -6,6 +6,7 @@
 | [guia_de_uso.md](guia_de_uso.md) | Manual de usuario: instalación, CLI, configs, estrategias, web, solución de problemas |
 | [arquitectura.md](arquitectura.md) | Cómo está construido: modelo, decoradores, CLI, DDP, benchmark, artefactos, dashboard |
 | [performance_model.md](performance_model.md) | Derivación y validación del predictor analítico (tiempo, memoria, energía) |
+| [estrategias_t4.md](estrategias_t4.md) | Las siete estrategias de varias GPU medidas en 2 × T4 de Kaggle (12/12/2026): tiempo, memoria y calidad frente a DDP, y qué puede predecir de eso el modelo analítico |
 | [infraestructura.md](infraestructura.md) | Máquinas, clúster VERODE, lanzamiento por entorno, errores conocidos |
 | [datasets/](datasets/) | Una ficha por dataset soportado ([BigEarthNet-S2](datasets/bigearthnet.md), [MedMNIST](datasets/medmnist.md), [PANDA](datasets/panda.md); externos: [SICAPv2](datasets/sicapv2.md), [Arvaniti](datasets/arvaniti.md)) |
 | [modelos/](modelos/README.md) | Cómo se elige y se añade un modelo: timm, registro propio (`BackboneSpec`), `hf:` (I-JEPA), sonda lineal frente a ajuste fino, protocolo de comparación y licencias |

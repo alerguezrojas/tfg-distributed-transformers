@@ -1,0 +1,2 @@
+epoch,train_loss,val_loss,train_f1,val_f1,train_acc,val_acc,val_prec,val_rec,epoch_time_s,val_auc,val_qwk
+1,0.945541,0.653499,0.400992,0.480793,0.690265,0.768924,0.777047,0.428918,129.27,0.933343,nan
