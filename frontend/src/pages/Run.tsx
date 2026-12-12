@@ -7,6 +7,7 @@ import { EmptyState, StatePill, toneOf } from "../components/ui/primitives";
 import { ApiError, api, type RunDetail } from "../lib/api";
 import { liveInterval, liveText } from "../lib/live";
 import { runHeading } from "../lib/names";
+import { useStickyHeight } from "../lib/stickyHooks";
 import { splitTitle } from "../lib/runs";
 import { cn } from "../lib/utils";
 
@@ -57,7 +58,7 @@ function LiveBadge({ text }: { text: string }) {
   );
 }
 
-const TAB = "flex min-h-[44px] items-center border-b-2 text-ui";
+const TAB = "flex min-h-11 items-center border-b-2 text-ui";
 
 const TABS: { to: string; label: MessageKey; end: boolean }[] = [
   { to: "", label: "run.tab.overview", end: true },
@@ -71,11 +72,13 @@ function RunBar({ detail }: { detail: RunDetail }) {
   const t = useT();
   const { run } = detail;
   const { details } = splitTitle(run.title);
+  const bar = useStickyHeight<HTMLDivElement>("run-bar-h");
   return (
     <>
-      <div className="border-b border-rule bg-surface">
-        <div className="mx-auto flex min-h-14 max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 md:px-6">
-          <div className="min-w-0 text-[19px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
+      {/* Sticky under the main bar from ``sm`` up; its height reaches the CSS as --run-bar-h. */}
+      <div ref={bar} className="z-20 border-b border-rule bg-surface/95 backdrop-blur-md sm:sticky sm:top-[var(--nav-h)]">
+        <div className="mx-auto flex min-h-12 max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-0 px-4 py-0.5 md:px-6">
+          <div className="min-w-0 py-1 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
             {runHeading(run.model, run.dataset)}
             {details && <span className="ml-2.5 text-ui font-normal tracking-normal text-ink-2">{details}</span>}
           </div>

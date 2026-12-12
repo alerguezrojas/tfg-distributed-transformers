@@ -113,7 +113,7 @@ function Comparison({
   const datasets = [...new Set(rows.map((r) => r.dataset))].sort();
 
   return (
-    <Page className="flex flex-col gap-12 md:gap-16">
+    <Page className="flex flex-col gap-10 md:gap-12">
       <header className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline gap-x-4">
           <PageTitle>{t("cmp.title")}</PageTitle>

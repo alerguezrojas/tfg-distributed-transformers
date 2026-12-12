@@ -6,8 +6,16 @@
 
 ## Estado actual
 
-> Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 12/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**En develop sin publicar (12/12/2026).**
+
+- **Web v2, navegación cómoda** (PR #396). A petición del autor ("que la
+  web sea cómoda de usar"): barras fijas con `--sticky-top`, restauración del scroll al volver,
+  Runs sin doble scroll, panel de Launch que cabe, sin cajas con scroll para lo corto, visor del
+  log con ajuste de línea, búsqueda y saltos, menos aire arriba y "En esta página" en Overview y
+  Dataset. Reglas para las páginas futuras en [`web_v2.md`](web_v2.md), "Reglas de navegación".
 
 **Publicado en la 1.10.0 (08/12/2026).** A raíz de la comparativa con `tvis` y
 `deepkit-ml` que pidió el tutor ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md),
@@ -29,10 +37,11 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   de los bloques de ViT y DeiT entre −10 % y +7 % y el paso entero con un 6 % de error medio (en
   parte dentro de muestra: cinco de las nueve configuraciones son puntos del ajuste). Swin-T se
   queda corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes
-  guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %). Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
+  guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %).
+  Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
   un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
-- En marcha: navegación y scroll de la web v2 más cómodos (cabeceras fijas, restauración del
-  scroll al volver, sin scroll anidado para lo corto, visor del log), en la rama `feat/web-navegacion`.
+- En marcha: más estrategias de varias GPU (ZeRO-1, compresión del all-reduce con *comm hooks*
+  de DDP, FSDP2) y un kernel de Kaggle (2 × T4) que las compare con DDP y pipeline.
 - Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni binarias

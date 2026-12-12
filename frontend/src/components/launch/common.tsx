@@ -81,7 +81,7 @@ export function CommandBox({ text }: { text: string }) {
       <pre
         tabIndex={0}
         aria-label={t("launch.command")}
-        className="m-0 max-h-48 overflow-auto rounded-xl bg-surface-2 px-3 py-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap"
+        className="m-0 overflow-x-auto rounded-xl bg-surface-2 px-3 py-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap"
       >
         {text}
       </pre>

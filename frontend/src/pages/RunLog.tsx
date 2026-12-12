@@ -11,8 +11,8 @@ export function RunLog() {
   const detail = useOutletContext<RunDetail>();
   const t = useT();
   return (
-    <Page className="flex flex-col gap-16 md:gap-20">
-      <header className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-8 md:gap-10">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("logpage.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">
           {t("logpage.lead")}

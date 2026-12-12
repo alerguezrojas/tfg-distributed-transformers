@@ -89,8 +89,8 @@ export function RunErrors() {
   const view = chosenView(params.get("view"), order);
   const View = view ? VIEWS[view.key as ViewKey] : null;
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("err.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">{t("err.lead")}</p>
       </header>

@@ -102,6 +102,21 @@ describe("Runs: best by dataset", () => {
     expect(within(section).getByText("No run records AUC; compared by F1")).toBeInTheDocument();
   });
 
+  it("folds, and remembers it for the next visit", async () => {
+    localStorage.clear();
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    const first = renderRuns();
+    const toggle = await screen.findByRole("button", { name: "Best by dataset" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("runs-best-list")).not.toBeVisible();
+    first.unmount();
+    renderRuns();
+    expect(await screen.findByRole("button", { name: "Best by dataset" })).toHaveAttribute("aria-expanded", "false");
+    localStorage.clear();
+  });
+
   it("leaves the page working when the endpoint fails", async () => {
     mockApi({ "/api/runs": ROWS });
     renderRuns();

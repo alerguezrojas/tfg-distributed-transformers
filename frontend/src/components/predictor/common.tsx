@@ -5,9 +5,9 @@ import { cn } from "../../lib/utils";
 import { Input, Panel, TD, TH } from "../ui/primitives";
 
 /** A heading inside a view (the page itself has one title and one control). */
-export function Block({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+export function Block({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section id={id} className="flex flex-col gap-3">
       <div>
         <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{title}</h2>
         {note && <p className="m-0 mt-1 max-w-3xl text-ui text-ink-2">{note}</p>}

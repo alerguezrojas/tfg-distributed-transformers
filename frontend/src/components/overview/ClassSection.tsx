@@ -37,6 +37,7 @@ function Classes({ runId, r, epoch, panel }: { runId: string; r: ClassReport; ep
     const sentences = [nearbySentence(r), recallSentence(r)].filter(Boolean).join(" ");
   return (
     <Section
+      id="classes"
       title={t(r.ordinal ? "classes.titleGrade" : "classes.titleClass")}
       description={t("classes.desc", { unit: t(r.ordinal ? "classes.unitGrade" : "classes.unitClass"), total: fmtInt(total), epoch, sentences }).trim()}
     >

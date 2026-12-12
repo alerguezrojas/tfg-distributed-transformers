@@ -53,6 +53,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
 
   return (
     <Section
+      id="case"
       title={t("case.title")}
       description={description}
     >
