@@ -26,7 +26,7 @@ export function useStickyHeight<T extends HTMLElement>(name: string): (node: T |
 /** The space (px) the sticky bars take now, as the bars measured it. */
 function stickyTop(): number {
   const style = document.documentElement.style;
-  return ["--nav-h-measured", "--run-bar-h-measured"].reduce((sum, v) => sum + (parseFloat(style.getPropertyValue(v)) || 0), 0);
+  return ["--nav-h-measured", "--run-bar-h-measured", "--section-bar-h-measured"].reduce((sum, v) => sum + (parseFloat(style.getPropertyValue(v)) || 0), 0);
 }
 
 /** Whether a sticky block fits in the screen under the bars: a block taller than that cannot be

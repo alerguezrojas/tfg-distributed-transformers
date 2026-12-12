@@ -187,7 +187,10 @@ html {
 :root {
   --nav-h: 0px;
   --run-bar-h: 0px;
-  --sticky-top: calc(var(--nav-h) + var(--run-bar-h));
+  --bars-h: calc(var(--nav-h) + var(--run-bar-h));
+  /* "On this page" (SectionNav), under the run bar. */
+  --section-bar-h: 0px;
+  --sticky-top: calc(var(--bars-h) + var(--section-bar-h));
   --sticky-gap: 16px;
   /* A page with its own bar under those (the filters of Runs) and a table head under that. */
   --filter-bar-h: 0px;
@@ -197,6 +200,7 @@ html {
   :root {
     --nav-h: var(--nav-h-measured, 48px);
     --run-bar-h: var(--run-bar-h-measured, 0px);
+    --section-bar-h: var(--section-bar-h-measured, 0px);
     --filter-bar-h: var(--filter-bar-h-measured, 0px);
   }
 }

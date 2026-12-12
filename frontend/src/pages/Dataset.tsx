@@ -9,11 +9,21 @@ import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
 import { PageTitle, StatePill } from "../components/ui/primitives";
+import { SectionNav } from "../components/ui/SectionNav";
 import { useT, type TFunction } from "../i18n";
 import { ApiError, api, type DatasetView } from "../lib/api";
 import { sizeItems, splitLabel, taskKey } from "../lib/datasets";
 import { fmtInt } from "../lib/format";
 import { datasetName } from "../lib/names";
+
+/** The sections of the page, for the "On this page" bar. */
+const SECTIONS = [
+  ["summary", "secnav.summary"],
+  ["distribution", "secnav.distribution"],
+  ["examples", "secnav.examples"],
+  ["runs", "secnav.runs"],
+  ["facts", "secnav.facts"],
+] as const;
 
 /** One dataset: what it is, how its classes are distributed (and where those figures come from),
  * an example of each class and its best runs. Read-only; the split shown lives in the address. */
@@ -32,20 +42,23 @@ export function DatasetPage() {
     setSearch(next, { replace: true });
   };
   return (
-    <Page className="flex flex-col gap-8">
-      <Link to="/datasets" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
-        <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
-        {t("ds.page.back")}
-      </Link>
-      {q.isPending && <p className="text-ink-2">{t("ds.page.loading")}</p>}
-      {q.error &&
-        (q.error instanceof ApiError && q.error.status === 404 ? (
-          <Notice>{t("ds.page.notFound", { name })}</Notice>
-        ) : (
-          <Notice>{t("ds.page.loadError", { name, message: q.error.message })}</Notice>
-        ))}
-      {q.data && <Body view={q.data} split={search.get("split")} onSplit={onSplit} />}
-    </Page>
+    <>
+      <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
+      <Page className="flex flex-col gap-8">
+        <Link to="/datasets" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
+          <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
+          {t("ds.page.back")}
+        </Link>
+        {q.isPending && <p className="text-ink-2">{t("ds.page.loading")}</p>}
+        {q.error &&
+          (q.error instanceof ApiError && q.error.status === 404 ? (
+            <Notice>{t("ds.page.notFound", { name })}</Notice>
+          ) : (
+            <Notice>{t("ds.page.loadError", { name, message: q.error.message })}</Notice>
+          ))}
+        {q.data && <Body view={q.data} split={search.get("split")} onSplit={onSplit} />}
+      </Page>
+    </>
   );
 }
 
@@ -53,7 +66,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
   const t = useT();
   return (
     <>
-      <header className="flex flex-col gap-1.5">
+      <header id="summary" className="flex flex-col gap-1.5">
         <PageTitle>{datasetName(view.name)}</PageTitle>
         <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
         <div className="flex flex-wrap items-center gap-2">

@@ -64,12 +64,15 @@ export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement
 
 /** A page section of the Run overview: a 21-26 px title, a lead paragraph, then its content. */
 export function Section({
+  id,
   title,
   description,
   actions,
   className,
   children,
 }: {
+  /** Anchor of the section (``#id``), for the "On this page" bar. */
+  id?: string;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -77,7 +80,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex flex-col gap-5", className)}>
+    <section id={id} className={cn("flex flex-col gap-5", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 className="text-[clamp(21px,2.4vw,26px)] leading-[1.15] font-semibold tracking-[-0.025em]">{title}</h2>

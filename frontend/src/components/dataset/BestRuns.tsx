@@ -15,7 +15,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
   const r = view.runs;
   const dataset = datasetName(view.name);
   return (
-    <Block title={t("ds.runs.title")} note={r.metric_name ? t(r.primary ? "ds.runs.leadMain" : "ds.runs.lead", { metric: r.metric_name, scored: r.n_scored, n: r.n_runs }) : undefined}>
+    <Block id="runs" title={t("ds.runs.title")} note={r.metric_name ? t(r.primary ? "ds.runs.leadMain" : "ds.runs.lead", { metric: r.metric_name, scored: r.n_scored, n: r.n_runs }) : undefined}>
       {r.n_runs === 0 ? (
         <EmptyState>
           {t("ds.runs.none")} <Link to="/launch">{t("ds.runs.launch")}</Link>

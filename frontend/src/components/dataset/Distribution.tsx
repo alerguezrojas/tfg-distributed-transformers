@@ -27,7 +27,7 @@ export function Distribution({ view, split, onSplit }: { view: DatasetView; spli
   const table = useMemo(() => (s ? distributionRows(d, s, ordered) : null), [d, s, ordered]);
 
   return (
-    <Block title={t("ds.dist.title")} note={t("ds.dist.lead")}>
+    <Block id="distribution" title={t("ds.dist.title")} note={t("ds.dist.lead")}>
       <Panel className="flex flex-col gap-2 p-5 sm:px-6" role="note" aria-label={t("ds.dist.sourceTitle")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Info aria-hidden size={18} strokeWidth={1.6} className="shrink-0 text-accent" />
