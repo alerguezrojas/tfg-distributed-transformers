@@ -15,6 +15,7 @@ from src.web.run_prediction import (
     select_benchmark)
 from src.run_manifest import read_manifest
 from src.web.benchmark_parser import (parse_ddp_scenarios, parse_benchmark_csv)
+from src.web.compare_speedup import is_plain_ddp
 from src.web.run_estimate import (DEFAULT_IMG_SIZE, RunEstimate, describe_throughput, estimate_run,
                                   inputs_from_run, measured_epoch_time_s, resolve_spec)
 from src.web.ui import theme
@@ -173,7 +174,8 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
         # No dataset size recorded (old run, no config line, benchmark with no #sizes):
         # we cannot estimate a per-epoch time/energy without it, so show only the real run.
         note_bits.append("dataset size not recorded, no estimate")
-    if n_train is not None and m and fdf is not None and not fdf.empty and bs:
+    if n_train is not None and m and fdf is not None and not fdf.empty and bs \
+            and not est_in.variant:
         nfs = float(m.get("nfs_factor", 1.0) or 1.0)
         cmp = build_comparison(
             meta=m, feas_df=fdf, actual_df=run_df, batch_size=bs, trace_mode="simple",
@@ -198,6 +200,11 @@ def _run_record(r, m, fdf) -> tuple[dict, object]:
         a_t, a_e = est.predicted_s / 60.0, est.energy_wh
     elif n_train is not None:
         note_bits.append(f"no analytic estimate, {est.skipped}")
+
+    if est_in.variant:
+        note_bits.append(f"ddp with {est_in.variant}: not modelled by the predictor or the "
+                         "benchmark (real values only)")
+        a_t = b_t = a_e = b_e = None
 
     # The F1 prior is anchored to BigEarthNet runs: for another dataset there is no prior to
     # compare with (and its F1 is not the metric the run is judged by).
@@ -470,7 +477,7 @@ def render_validate(_ctx) -> object:
     groups: dict = defaultdict(dict)
     for lbl in sel:
         r = labelled[lbl]
-        if r.mode in ("single", "ddp"):
+        if r.mode == "single" or is_plain_ddp(r):
             groups[(r.env, r.model)][r.mode] = r
     sp_lines = []
     for (env, model), d in groups.items():

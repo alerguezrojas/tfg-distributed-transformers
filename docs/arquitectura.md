@@ -460,10 +460,18 @@ uv run python scripts/train_single_gpu.py --config configs/train_cluster.yaml --
 
 ### Arquitectura DDP
 
-- **`src/training/ddp_trainer.py`**: `DDPTrainer(Trainer)` — subclase mínima que sobreescribe tres métodos:
+- **`src/training/ddp_trainer.py`**: `DDPTrainer(Trainer)` — subclase mínima que sobreescribe tres métodos (más el registro del hook de compresión y la consolidación del optimizador con ZeRO):
   - `train_epoch`: llama `sampler.set_epoch(epoch)` para shuffle correcto
   - `eval_epoch`: reúne predicciones de todos los procesos con `dist.all_gather`; promedia loss con `dist.all_reduce`; recalcula métricas globales
   - `save_checkpoint`: solo el proceso con `rank=0` guarda el checkpoint
+- **`src/training/ddp_options.py`**: opciones solo de `ddp` (`DDPOptions`). ZeRO-1
+  (`distributed.zero_optimizer`): el builder envuelve el optimizador ya construido (LLRD incluido)
+  en `ZeroRedundancyOptimizer` **antes** del scheduler; `DDPTrainer` llama a
+  `consolidate_state_dict(to=0)` en todos los ranks antes de que el rank 0 guarde (es colectivo) y
+  `--resume` recarga el estado completo, que cada rank reparte. Compresión del gradiente
+  (`distributed.comm_hook`): `DDPTrainer` registra con `register_comm_hook` el hook `fp16` o
+  `powersgd`. `config_validator` las rechaza con otra estrategia y la línea `Configuración:` las
+  añade solo si no son las de por omisión.
 - **`src/training/builder.py`**: acepta `rank`, `world_size` y `distributed`; si `distributed=True` crea `DDPTrainer` (independientemente de `world_size`), si no crea `Trainer`
 - **`src/training/decorators/base.py`**: `EpochController` añade `dist.barrier()` entre epochs; early stopping se decide en rank 0 y se broadcast a todos los procesos
 - **`src/training/decorators/tracing.py`**: `_emit()` comprueba `rank == 0` antes de escribir logs (solo el proceso principal escribe)

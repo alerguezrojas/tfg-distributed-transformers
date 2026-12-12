@@ -65,6 +65,14 @@ logs): `git --no-optional-locks status --porcelain --untracked-files=no -- <ruta
 orden falla, y no aparece en los runs anteriores (campo opcional: no cambia la versión del esquema).
 La web lo muestra junto al commit.
 
+`train` incluye, solo con CUDA, la memoria máxima de GPU de la época (en MB, desde
+`torch.cuda.reset_peak_memory_stats` al empezar hasta `max_memory_allocated`/`max_memory_reserved`
+al acabar): `gpu_peak_alloc_mb` y `gpu_peak_reserved_mb`. En estrategias de un dispositivo por
+proceso (`single`, `ddp`) es el del rank que escribe los eventos (rank 0); en `model_parallel` y
+`pipeline` es el máximo de las dos GPU y se añaden las listas `gpu_peak_alloc_mb_per_device` y
+`gpu_peak_reserved_mb_per_device`. En CPU no aparecen. Son campos opcionales: no cambian la versión
+del esquema.
+
 ## Tipos ampliados
 
 Los eventos de sistema, rendimiento por batch, monitor de predicciones y capas (`system`,

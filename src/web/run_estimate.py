@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from src.i18n import cat, tr
+from src.training.ddp_options import config_line_variant
 from src.performance_model import (
     THROUGHPUT_MEASURED, THROUGHPUT_THREE_TERM, ModelSpec, gpu_spec, predict,
 )
@@ -86,6 +87,7 @@ class RunEstimateInputs:
     gpu_source: str = ""
     notes: tuple[str, ...] = ()
     micro_batches: int | None = None   # GPipe micro-batches (pipeline runs)
+    variant: str = ""                  # ddp with ZeRO / gradient compression: not modelled
 
     @property
     def missing(self) -> list[str]:
@@ -159,6 +161,9 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     mcfg, dcfg, tcfg = cfg.get("model") or {}, cfg.get("data") or {}, cfg.get("training") or {}
     notes: list[str] = []
     strategy = "heterogeneous" if mode == "ddp_hetero" else mode
+    variant = config_line_variant(config_line) if mode == "ddp" else ""
+    if variant:
+        strategy = f"ddp ({variant})"          # not a strategy of the predictor: no prediction
     dataset = str(manifest.get("dataset") or config_line.get("dataset") or dataset)
 
     img_size = _int(mcfg.get("img_size") or dcfg.get("image_size"))
@@ -195,7 +200,8 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
         model=model, dataset=dataset, strategy=strategy, precision=precision or "fp32",
         img_size=img_size, in_chans=in_chans, num_classes=num_classes, n_train=n_train,
         n_val=n_val, batch_per_gpu=batch, n_gpus=n_gpus, gpu=gpu, gpu_source=source,
-        notes=tuple(notes), micro_batches=_int(config_line.get("micro_batches")))
+        notes=tuple(notes), micro_batches=_int(config_line.get("micro_batches")),
+        variant=variant)
 
 
 def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],

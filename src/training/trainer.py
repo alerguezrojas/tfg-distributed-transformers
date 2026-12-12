@@ -113,6 +113,11 @@ class Trainer(BaseTrainer):
         this to leave it in place instead of collapsing it onto one device."""
         return model.to(device)
 
+    def peak_devices(self) -> list:
+        """Devices whose peak memory the epoch records (one per process; model parallelism
+        overrides it with both stages)."""
+        return [self.device]
+
     def _autocast(self):
         """Autocast context for the forward pass (no-op for fp32/tf32)."""
         if self._use_amp:
@@ -162,7 +167,7 @@ class Trainer(BaseTrainer):
         all_labels: list[torch.Tensor] = []
         start = time.time()
         n_batches = len(loader)
-        timer = StepTimer()
+        timer = StepTimer(self.peak_devices())
         timer.start()
 
         for batch_idx, (images, labels) in enumerate(loader, 1):

@@ -355,8 +355,10 @@ def _line_single(ctx: LaunchContext) -> str:
 
 def _line_ddp(ctx: LaunchContext) -> str:
     bs = ctx.cfg["training"]["batch_size"]
+    from src.training.ddp_options import log_fields
     return (f"modelo={ctx.model_name} | batch={bs}/GPU "
-            f"(global={bs * ctx.world_size}, {ctx.world_size} GPUs) | {_config_tail(ctx)}")
+            f"(global={bs * ctx.world_size}, {ctx.world_size} GPUs) | {_config_tail(ctx)}"
+            f"{log_fields(ctx.cfg)}")
 
 
 def _line_model_parallel(ctx: LaunchContext) -> str:
