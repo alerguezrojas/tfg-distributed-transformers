@@ -1,12 +1,17 @@
 import { act, render } from "@testing-library/react";
-import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, MemoryRouter, Route, Routes, useNavigate, type NavigateFunction, type NavigateOptions, type To } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useScrollRestoration } from "./scrollHooks";
 
-let go: ReturnType<typeof useNavigate>;
+const holder: { navigate: NavigateFunction | null } = { navigate: null };
+const go = ((to: To | number, options?: NavigateOptions) => (holder.navigate as (to: To | number, o?: NavigateOptions) => void)(to, options)) as NavigateFunction;
 function Shell() {
   useScrollRestoration();
-  go = useNavigate();
+  const navigate = useNavigate();
+  useEffect(() => {
+    holder.navigate = navigate;
+  }, [navigate]);
   return (
     <>
       <Link to="/b">b</Link>

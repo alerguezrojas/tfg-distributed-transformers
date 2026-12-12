@@ -1,23 +1,16 @@
 // Hooks of the sticky bars: publish the height they take as CSS (--sticky-top, index.css) and
 // know whether a sticky block still fits under them.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { fitsSticky } from "./sticky";
 
 /** Publishes the height of the element as ``--<name>-measured`` on the root, for the CSS that
  * places everything that is sticky under it (see ``--sticky-top`` in index.css). Returns the ref. */
-export function useStickyHeight<T extends HTMLElement>(name: string) {
-  const el = useRef<T | null>(null);
-  const root = typeof document === "object" ? document.documentElement : null;
-  const ref = useCallback(
-    (node: T | null) => {
-      el.current = node;
-      if (node === null) root?.style.removeProperty(`--${name}-measured`);
-    },
-    [root, name],
-  );
+export function useStickyHeight<T extends HTMLElement>(name: string): (node: T | null) => void {
+  // The element is state, not a ref: the page may draw it after its first render (data loading).
+  const [node, setNode] = useState<T | null>(null);
   useLayoutEffect(() => {
-    const node = el.current;
-    if (!node || !root || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    if (!node || typeof ResizeObserver === "undefined") return;
     const apply = () => root.style.setProperty(`--${name}-measured`, `${Math.round(node.getBoundingClientRect().height)}px`);
     apply();
     const ro = new ResizeObserver(apply);
@@ -26,8 +19,8 @@ export function useStickyHeight<T extends HTMLElement>(name: string) {
       ro.disconnect();
       root.style.removeProperty(`--${name}-measured`);
     };
-  }, [root, name]);
-  return ref;
+  }, [node, name]);
+  return setNode;
 }
 
 /** The space (px) the sticky bars take now, as the bars measured it. */
