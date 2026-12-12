@@ -37,10 +37,14 @@ AMP), con la memoria máxima de GPU por época en `epoch_end` (PR #395), y FSDP2
 nueva `fsdp` (ZeRO-3 o ZeRO-2; sin monitores ni traza deep, PR #397). Las revisó el agente revisor:
 encontró y se arreglaron fallos que los tests en CPU no veían (ZeRO consolidaba tensores CPU por
 NCCL, PowerSGD con AMP se quedaba en NaN, pesos iniciales distintos por rank en FSDP, `--trace
-deep` colgaba FSDP). Humo en la GPU local (1 proceso, AMP) de todas. **En curso:** el kernel
-`kaggle/estrategias_t4` (PR #399), lanzado el 12/12, que las compara en 2 × T4 con ViT-B (tiempo,
-memoria, AUC) y busca con ViT-L qué se queda sin memoria. El predictor no las modela hasta tener
-esas medidas.
+deep` colgaba FSDP). Humo en la GPU local (1 proceso, AMP) de todas. **Medidas en 2 × T4** con el
+kernel `kaggle/estrategias_t4` (PR #399, 12/12; [`estrategias_t4.md`](estrategias_t4.md)): DDP
+1,80× y lo más rápido; ZeRO-1/2/3 ahorran un 9/13/20 % de memoria por un 5-9 % de tiempo; la
+compresión no gana a 4 GB/s; el pipeline da 1,63× (predicho 1,60×); con ViT-L, FSDP ahorra 2,8 GB
+por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoint cuesta 35 s
+(ViT-B) a 2 min (ViT-L) y se hacía dos veces por época. **Siguiente en esta línea:** consolidar
+una sola vez por época, el término de memoria de ZeRO-1 en el predictor (validado: ±0,5 % en los
+cuatro casos) y medidas de FSDP con `N=4` u otra máquina antes de modelarlo.
 
 **Siguiente.**
 - **Hecho el 12/12, en develop sin publicar:** idea 4.3, el modelo de tres términos bloque a bloque

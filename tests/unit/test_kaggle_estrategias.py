@@ -50,13 +50,17 @@ def test_build_config_does_not_share_state_between_experiments(kernel):
 def test_train_command_per_strategy(kernel):
     cfg = Path("/tmp/c.yaml")
     cmd, env = kernel.train_command(cfg, "single", python="py")
-    assert cmd[1] == "scripts/train_single_gpu.py" and env == {"CUDA_VISIBLE_DEVICES": "0"}
+    assert cmd[1] == "scripts/train_single_gpu.py"
+    assert env == {"CUDA_VISIBLE_DEVICES": "0"}
     cmd, env = kernel.train_command(cfg, "fsdp", python="py")
-    assert "scripts/train_fsdp.py" in cmd and "--nproc_per_node=2" in cmd and env is None
+    assert "scripts/train_fsdp.py" in cmd
+    assert "--nproc_per_node=2" in cmd
+    assert env is None
     cmd, _ = kernel.train_command(cfg, "pipeline:4", python="py")
     assert cmd[cmd.index("--micro-batches") + 1] == "4"
     for c in (kernel.train_command(cfg, s, python="py")[0] for s in ("single", "ddp", "fsdp", "pipeline:4")):
-        assert "--monitor" not in c and c[c.index("--precision") + 1] == "amp"
+        assert "--monitor" not in c
+        assert c[c.index("--precision") + 1] == "amp"
     with pytest.raises(ValueError):
         kernel.train_command(cfg, "zero", python="py")
 
@@ -75,7 +79,8 @@ def test_summarize_events(kernel, tmp_path):
     assert s["epochs_run"] == 3
     assert s["epoch_time_s"] == pytest.approx(61.0)          # the first epoch is left out
     assert s["samples_per_s"] == pytest.approx(119.0)
-    assert s["gpu_peak_alloc_mb"] == 9500.0 and s["gpu_peak_reserved_mb"] == 10000.0
+    assert s["gpu_peak_alloc_mb"] == pytest.approx(9500.0)
+    assert s["gpu_peak_reserved_mb"] == pytest.approx(10000.0)
     assert s["val_auc"] == pytest.approx(0.83)
     assert kernel.summarize_events(None)["epochs_run"] == 0
 

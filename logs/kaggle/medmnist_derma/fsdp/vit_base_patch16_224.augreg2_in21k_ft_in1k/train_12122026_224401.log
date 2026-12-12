@@ -1,0 +1,45 @@
+2026-12-12 22:44:05 [INFO ] Configuración: modelo=vit_base_patch16_224.augreg2_in21k_ft_in1k | batch=32/GPU (global=64, 2 GPUs) | shard=zero2 | epochs=3 | lr=0.0001 | precision=amp | loss=ce | train=7007 | val=1003 | dataset=medmnist_derma | seed=42 | freeze_backbone=false | backbone=timm
+2026-12-12 22:44:05 [INFO ] Iniciando entrenamiento — 3 epochs
+2026-12-12 22:44:05 [INFO ] 
+── Epoch 001/003 ────────────────────────────
+2026-12-12 22:44:44 [INFO ] [energy] DDPTrainer.train_epoch: 2940.9 J  (0.81691 Wh)  potencia media 128.4 W
+2026-12-12 22:44:44 [INFO ] [timed] DDPTrainer.train_epoch: 38.75s
+2026-12-12 22:44:47 [INFO ] [energy] FSDPTrainer.eval_epoch: 230.4 J  (0.06400 Wh)  potencia media 115.2 W
+2026-12-12 22:44:47 [INFO ] [timed] FSDPTrainer.eval_epoch: 2.45s
+2026-12-12 22:44:47 [INFO ]   loss           train=1.0181  val=0.7914
+2026-12-12 22:44:47 [INFO ]   f1             train=0.2142  val=0.3274
+2026-12-12 22:44:47 [INFO ]   accuracy       train=0.6512  val=0.7241
+2026-12-12 22:44:47 [INFO ]   precision      val=0.3596
+2026-12-12 22:44:47 [INFO ]   recall         val=0.3259
+2026-12-12 22:44:47 [INFO ]   auc            val=0.8726
+2026-12-12 22:44:49 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-12 22:44:50 [INFO ]   ETA: 0h 01m  (39s/epoch, best_auc=0.8726)
+2026-12-12 22:44:50 [INFO ] 
+── Epoch 002/003 ────────────────────────────
+2026-12-12 22:45:27 [INFO ] [energy] DDPTrainer.train_epoch: 2839.7 J  (0.78881 Wh)  potencia media 130.9 W
+2026-12-12 22:45:27 [INFO ] [timed] DDPTrainer.train_epoch: 36.30s
+2026-12-12 22:45:29 [INFO ] [energy] FSDPTrainer.eval_epoch: 197.5 J  (0.05487 Wh)  potencia media 116.2 W
+2026-12-12 22:45:29 [INFO ] [timed] FSDPTrainer.eval_epoch: 2.37s
+2026-12-12 22:45:29 [INFO ]   loss           train=0.7188  val=0.6408
+2026-12-12 22:45:29 [INFO ]   f1             train=0.4340  val=0.4910
+2026-12-12 22:45:29 [INFO ]   accuracy       train=0.7362  val=0.7709
+2026-12-12 22:45:29 [INFO ]   precision      val=0.6785
+2026-12-12 22:45:29 [INFO ]   recall         val=0.4833
+2026-12-12 22:45:29 [INFO ]   auc            val=0.9325
+2026-12-12 22:45:32 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-12 22:45:37 [INFO ]   ETA: 0h 00m  (36s/epoch, best_auc=0.9325)
+2026-12-12 22:45:37 [INFO ] 
+── Epoch 003/003 ────────────────────────────
+2026-12-12 22:46:15 [INFO ] [energy] DDPTrainer.train_epoch: 2903.5 J  (0.80653 Wh)  potencia media 130.2 W
+2026-12-12 22:46:15 [INFO ] [timed] DDPTrainer.train_epoch: 37.71s
+2026-12-12 22:46:17 [INFO ] [energy] FSDPTrainer.eval_epoch: 214.9 J  (0.05969 Wh)  potencia media 119.4 W
+2026-12-12 22:46:17 [INFO ] [timed] FSDPTrainer.eval_epoch: 2.26s
+2026-12-12 22:46:17 [INFO ]   loss           train=0.4704  val=0.6196
+2026-12-12 22:46:17 [INFO ]   f1             train=0.6512  val=0.5209
+2026-12-12 22:46:17 [INFO ]   accuracy       train=0.8259  val=0.7729
+2026-12-12 22:46:17 [INFO ]   precision      val=0.6646
+2026-12-12 22:46:17 [INFO ]   recall         val=0.4777
+2026-12-12 22:46:17 [INFO ]   auc            val=0.9417
+2026-12-12 22:46:19 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-12 22:46:21 [INFO ]   ETA: 0h 00m  (38s/epoch, best_auc=0.9417)
+2026-12-12 22:46:21 [INFO ] Entrenamiento completado — mejor Val AUC: 0.9417
