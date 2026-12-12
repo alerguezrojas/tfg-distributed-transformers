@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Kernel de Kaggle `kaggle/estrategias_t4`** (2 × T4, DermaMNIST descargado de Zenodo, AMP): ViT-B
+  con el mismo lote global (64) y todas las estrategias (una T4, DDP, DDP + ZeRO-1, DDP con
+  compresión fp16 y PowerSGD, FSDP2 como ZeRO-3 y ZeRO-2, pipeline), y ViT-L con 16-32 imágenes
+  por GPU con DDP, ZeRO-1 y FSDP2 para ver cuáles se quedan sin memoria; `summary.csv` con tiempo
+  por época, imágenes/s, memoria máxima de GPU, AUC y OOM ([`kaggle/README.md`](kaggle/README.md)).
+
 - **Estrategia `fsdp` (alias `fsdp2`)**: FSDP2 (`torch.distributed.fsdp.fully_shard`, torch >= 2.6;
   `src/training/fsdp_trainer.py`). Se lanza con `torchrun` como `ddp` (mismos loaders). El builder
   envuelve cada bloque del cuerpo (`xray.block_modules`) y después la raíz, **antes** de construir

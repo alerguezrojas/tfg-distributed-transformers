@@ -31,10 +31,16 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   `git_dirty`) y 4.6 (coste medido en Launch) de la comparativa; #348 y #324 cerradas; dos fallos
   intermitentes de la CI con causa real arreglados (PR #383).
 
-**En curso (12/12/2026).** Técnicas distribuidas para el artículo: ZeRO-1 y compresión del
-gradiente en DDP (PR `feat/ddp-zero-compresion`, con la memoria máxima de GPU por época en
-`epoch_end`); FSDP2 como estrategia nueva `fsdp` (PR `feat/fsdp`, sin monitores y sin predictor hasta tener medidas). Falta medirlas en Kaggle (2 × T4) y modelarlas
-en el predictor solo cuando haya medidas.
+**Hecho el 12/12, en develop sin publicar: más técnicas de varias GPU** para el artículo, a
+petición del autor. ZeRO-1 y compresión del gradiente en DDP (fp16, PowerSGD con guardián para
+AMP), con la memoria máxima de GPU por época en `epoch_end` (PR #395), y FSDP2 como estrategia
+nueva `fsdp` (ZeRO-3 o ZeRO-2; sin monitores ni traza deep, PR #397). Las revisó el agente revisor:
+encontró y se arreglaron fallos que los tests en CPU no veían (ZeRO consolidaba tensores CPU por
+NCCL, PowerSGD con AMP se quedaba en NaN, pesos iniciales distintos por rank en FSDP, `--trace
+deep` colgaba FSDP). Humo en la GPU local (1 proceso, AMP) de todas. **En curso:** el kernel
+`kaggle/estrategias_t4` (PR #399), lanzado el 12/12, que las compara en 2 × T4 con ViT-B (tiempo,
+memoria, AUC) y busca con ViT-L qué se queda sin memoria. El predictor no las modela hasta tener
+esas medidas.
 
 **Siguiente.**
 - **Hecho el 12/12, en develop sin publicar:** idea 4.3, el modelo de tres términos bloque a bloque
@@ -45,8 +51,8 @@ en el predictor solo cuando haya medidas.
   guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %).
   Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
   un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
-- En marcha: más estrategias de varias GPU (ZeRO-1, compresión del all-reduce con *comm hooks*
-  de DDP, FSDP2) y un kernel de Kaggle (2 × T4) que las compare con DDP y pipeline.
+- Con los resultados de Kaggle: documentar la comparación de estrategias y decidir qué términos
+  necesita el predictor (memoria repartida de ZeRO/FSDP, tráfico de PowerSGD).
 - Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni binarias

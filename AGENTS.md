@@ -62,7 +62,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 ## Invariantes de diseño (no romper)
 
 - **El bucle de entrenamiento vive solo en `EpochController.fit()`** (Template Method). `Trainer.fit()`
-  lanza `NotImplementedError` a propósito. Las cuatro estrategias comparten el mismo bucle y los
+  lanza `NotImplementedError` a propósito. Todas las estrategias (`single`, `ddp`, `fsdp`, `heterogeneous`, `model_parallel`, `pipeline`) comparten el mismo bucle y los
   mismos decoradores; una estrategia nueva es una subclase de `Trainer` + un `with_*` en el builder + un `StrategySpec`
   registrado en `src/training/strategies.py` (la CLI, el menú y el lanzador salen del registro).
 - **Nuevo comportamiento transversal = nuevo decorador**, no `if`s dentro de `Trainer`.
