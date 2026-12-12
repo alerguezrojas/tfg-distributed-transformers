@@ -4,8 +4,8 @@ import math
 import numpy as np
 import pytest
 
-from src.analysis.block_time import (compare_blocks, hook_gap, measured_block_ms, median_step,
-                                     predict_block_ms, predict_step_ms)
+from src.analysis.block_time import (compare_blocks, leaf_share, measured_block_ms, median_step,
+                                     predict_block_ms, predict_step_ms, step_vs_reference)
 
 
 def _step(fwd, bwd, step_ms=100.0, overhead=None, outside_fwd=1.0, epoch=2):
@@ -78,8 +78,42 @@ def test_predict_step_adds_the_fixed_cost_once():
         == pytest.approx(40.0)     # 10 · 2 ms + 20 ms
 
 
-def test_hook_gap_compares_with_the_compute_part_of_an_ordinary_step():
-    # 100 img/s with 20 % of the time waiting for data: an ordinary step of 10 images computes 80 ms.
-    assert hook_gap(88.0, batch=10, samples_per_s=100.0, data_wait_frac=0.2) == pytest.approx(0.1)
-    assert math.isnan(hook_gap(float("nan"), 10, 100.0))
-    assert math.isnan(hook_gap(80.0, 10, 0.0))
+def test_step_vs_reference():
+    assert step_vs_reference(110.0, 100.0) == pytest.approx(0.1)
+    assert math.isnan(step_vs_reference(float("nan"), 100.0))
+    assert math.isnan(step_vs_reference(80.0, 0.0))
+
+
+def test_block_errors_have_the_sign_of_the_sum_error():
+    t = median_step([_step([8.0, 8.0], [16.0, 16.0])], batch=8)        # 3 ms each
+    cmp = compare_blocks(t, [1.5, 3.3], [0, 0], 1e-3, 0.0)              # 1.5 and 3.3 ms
+    np.testing.assert_allclose(cmp.block_errors, [-0.5, 0.1])
+
+
+def test_leaf_share_is_the_forward_outside_the_leaves():
+    # block 0: 4 ms forward, leaves 1 + 2 = 3 ms -> 25 %; block 1: 10 ms, leaf 5 ms -> 50 %.
+    z = {"block_fwd_ms": np.array([4.0, 10.0]), "fwd_ms": np.array([9.0, 1.0, 2.0, 5.0]),
+         "block": np.array([-1, 0, 0, 1])}
+    np.testing.assert_allclose(leaf_share([z, z]), [0.25, 0.5])
+
+
+# ── scripts/block_time_study.py: reference steps and fit membership ──────────────
+
+def test_study_reads_reference_and_tells_fit_membership(tmp_path):
+    import scripts.block_time_study as study
+
+    ref = tmp_path / "ref.csv"
+    ref.write_text("# comment\nmodel,batch,step_ms\nvit_small_patch16_224,64,124.2\n")
+    assert study.load_reference(ref) == {("vit_small_patch16_224", 64): 124.2}
+    assert study.load_reference(tmp_path / "missing.csv") == {}
+
+    fit = tmp_path / "fit.csv"
+    fit.write_text("gpu,model,img_size,batch\n"
+                   "RTX 3060 Ti,convnext_tiny.fb_in22k,224,32\n"
+                   "RTX 3060 Ti,vit_small_patch16_224,512,16\n")
+    points = study.load_fit_points(fit)
+    assert study.fit_status(points, "RTX 3060 Ti", "convnext_tiny", 32) == "in"
+    assert study.fit_status(points, "RTX 3060 Ti", "convnext_tiny", 64) == "model"
+    # the same model only at another resolution does not count
+    assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16) == "out"
+    assert study.fit_status(points, "Tesla T4", "convnext_tiny", 32) == "out"

@@ -25,10 +25,11 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
 
 **Siguiente.**
 - **Hecho el 12/12, en develop sin publicar:** idea 4.3, el modelo de tres términos bloque a bloque
-  en la RTX 3060 Ti ([`performance_model.md`](performance_model.md) §9). Fuera de muestra a 224 px:
-  ViT y DeiT dentro de ±10 % por bloque y el paso entero con un 6 % de error medio. Swin-T se queda
-  corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes guardados
-  ven. Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
+  en la RTX 3060 Ti ([`performance_model.md`](performance_model.md) §9). A 224 px, la suma
+  de los bloques de ViT y DeiT entre −10 % y +7 % y el paso entero con un 6 % de error medio (en
+  parte dentro de muestra: cinco de las nueve configuraciones son puntos del ajuste). Swin-T se
+  queda corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes
+  guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %). Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
   un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
 - En marcha: navegación y scroll de la web v2 más cómodos (cabeceras fijas, restauración del
   scroll al volver, sin scroll anidado para lo corto, visor del log), en la rama `feat/web-navegacion`.

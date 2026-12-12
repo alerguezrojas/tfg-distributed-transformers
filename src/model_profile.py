@@ -24,6 +24,7 @@ the result as a ModelSpec (``resolve_model_spec``).
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -333,10 +334,22 @@ def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
     def unpack(_):
         raise RuntimeError("block_costs graphs are not meant for backward")
 
-    try:
-        with sdpa_kernel(SDPBackend.FLASH_ATTENTION), \
-                torch.autograd.graph.saved_tensors_hooks(pack, unpack):
+    def run_saved(kernel_ctx) -> None:
+        nonlocal saved_out
+        seen.clear()
+        keep.clear()
+        saved_out = 0
+        for n in names:
+            saved[n] = 0
+        with kernel_ctx, torch.autograd.graph.saved_tensors_hooks(pack, unpack):
             model(x).sum()
+
+    try:
+        try:
+            run_saved(sdpa_kernel(SDPBackend.FLASH_ATTENTION))
+        except RuntimeError:         # e.g. an attention mask the flash kernel rejects
+            stack.clear()
+            run_saved(contextlib.nullcontext())
     finally:
         for h in handles:
             h.remove()
@@ -344,5 +357,10 @@ def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
 
     per_block = [BlockCost(n, flops_of(n) / 2e9, saved[n] / 1e9) for n in names]
     inside = sum(c.gflops for c in per_block)
-    outside = BlockCost("outside", max(0.0, total_flops / 2e9 - inside), saved_out / 1e9)
+    missing = [c.name for c in per_block if c.gflops <= 0]
+    if missing or inside > total_flops / 2e9 * 1.001:
+        # A block name not found among the counter's modules would silently move its FLOPs
+        # to "outside": refuse instead.
+        raise ValueError(f"block FLOPs of {name} do not add up (no FLOPs found for {missing[:3]})")
+    outside = BlockCost("outside", total_flops / 2e9 - inside, saved_out / 1e9)
     return per_block, outside

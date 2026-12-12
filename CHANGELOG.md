@@ -9,11 +9,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **El modelo de tres términos, bloque a bloque** ([`docs/performance_model.md`](docs/performance_model.md), §9;
   idea 4.3 de la comparativa): `scripts/block_time_study.py` cruza los tiempos por bloque de la
   radiografía con `a·F + b·A` de cada bloque (`src.model_profile.block_costs`, análisis puro en
-  `src/analysis/block_time.py`). En la RTX 3060 Ti a 224 px, fuera de muestra: los bloques de ViT y
-  DeiT dentro de ±10 %, el paso entero con un 6 % de error medio en 11 runs; Swin-T se queda corto un
-  30 % por igual en todas sus etapas, lo que apunta a un coste por bloque que ni FLOPs ni bytes
-  guardados ven, y ResNet-50 empeora con la profundidad. No cambia ninguna constante. Datos en
-  `docs/research/datos/tiempo_bloques_3060ti.csv` y los ocho runs nuevos en `logs/`.
+  `src/analysis/block_time.py`). En la RTX 3060 Ti a 224 px: la suma de los bloques de ViT y DeiT,
+  entre −10 % y +7 %; el paso entero, con un 6 % de error medio en nueve configuraciones (cinco
+  son puntos del propio ajuste, así que no es una validación fuera de muestra). Swin-T se queda
+  corto un 30 % por igual en todas sus etapas, lo que apunta a un coste por bloque que ni FLOPs ni
+  bytes guardados ven; ResNet-50 y ConvNeXt-T rinden menos en las etapas de mapas 7×7. Contra el paso
+  limpio del benchmark, la radiografía no alarga el paso (−6 a +4 %). No cambia ninguna constante.
+  Datos en `docs/research/datos/` (`tiempo_bloques_3060ti.csv`, `tiempo_bloques_resumen_3060ti.csv`,
+  `paso_limpio_3060ti.csv`) y los ocho runs nuevos en `logs/`. `block_costs` cae al núcleo de
+  atención por defecto si flash no está disponible y falla si un bloque no tiene FLOPs.
 
 ### Documentación
 

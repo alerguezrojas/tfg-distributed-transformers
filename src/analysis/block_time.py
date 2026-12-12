@@ -77,6 +77,12 @@ class BlockComparison:
     shape_error: float              # mean |ratio / median(ratio) - 1|: error in the profile across blocks
     bwd_over_fwd: float             # Σ backward / Σ forward (≈ 2 when the blocks are compute-bound)
 
+    @property
+    def block_errors(self) -> np.ndarray:
+        """Per block ``predicted / measured - 1`` (the sign of ``sum_error``)."""
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.where(self.measured_ms > 0, self.predicted_ms / self.measured_ms - 1.0, np.nan)
+
 
 def compare_blocks(times: StepTimes, gflops, saved_gb, a_s_per_gflop: float,
                    b_s_per_gb: float) -> BlockComparison:
@@ -105,14 +111,28 @@ def predict_step_ms(a_s_per_gflop: float, b_s_per_gb: float, d_s_per_step: float
     return 1e3 * (batch * per_img + d_s_per_step)
 
 
-def hook_gap(step_clean_ms: float, batch: int, samples_per_s: float,
-             data_wait_frac: float = 0.0) -> float:
-    """How much slower the measured step (without the cost of its own statistics) is than an
-    ordinary step of the same epoch: ``step / ordinary - 1``, with the ordinary step's compute
-    ``batch · (1 - data_wait_frac) / samples_per_s`` (``epoch_end.train`` of the events: the
-    epoch's samples per second include the wait for data, which ``data_wait_frac`` measures).
-    Close to 0 means the hooks do not leave the GPU waiting between kernels."""
-    if not (samples_per_s > 0 and batch > 0 and np.isfinite(step_clean_ms)):
+def step_vs_reference(step_clean_ms: float, reference_ms: float) -> float:
+    """``step / reference - 1``: the measured step without the cost of its own statistics
+    against a clean step of the same model and batch (``paravit benchmark``: synthetic data, no
+    monitor). The x-ray step runs from the start of the forward to ``optimizer.step()``, so it
+    leaves out the copy to the GPU, ``zero_grad`` and ``scaler.update`` that the benchmark
+    includes: a few per cent below 0 is expected; well above 0 means the hooks slow the step."""
+    if not (reference_ms > 0 and np.isfinite(step_clean_ms)):
         return float("nan")
-    ordinary_ms = 1e3 * batch * (1.0 - data_wait_frac) / samples_per_s
-    return step_clean_ms / ordinary_ms - 1.0 if ordinary_ms > 0 else float("nan")
+    return step_clean_ms / reference_ms - 1.0
+
+
+def leaf_share(steps: list[dict]) -> np.ndarray:
+    """Per block, median over the steps of the share of its forward that runs outside its leaf
+    modules: ``(block_fwd_ms - Σ fwd_ms of its leaves) / block_fwd_ms``. That is the work between
+    the modules (attention products in SDPA, reshapes, window partition, residual sums, masks):
+    some of it has FLOPs (the attention products), some only moves memory."""
+    shares = []
+    for s in steps:
+        fwd = np.asarray(s["block_fwd_ms"], float)
+        leaf = np.asarray(s["fwd_ms"], float)
+        owner = np.asarray(s["block"])
+        inside = np.array([np.nansum(leaf[owner == i]) for i in range(fwd.size)])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            shares.append(np.where(fwd > 0, (fwd - inside) / fwd, np.nan))
+    return np.nanmedian(np.stack(shares), axis=0)
