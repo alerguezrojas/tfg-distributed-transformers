@@ -11,6 +11,8 @@ from pathlib import Path
 from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
 from src.web.compare_summary import precision_of
 from src.i18n import cat, tr
+from src.run_manifest import read_config_line
+from src.training.ddp_options import config_line_variant
 from src.web.run_registry import RunInfo
 
 #: Strategies that run on several workers (the ones drawn against the perfect-scaling line).
@@ -41,6 +43,15 @@ def note_text(note: str) -> str:
     return cat(note, _NOTE_ES)
 
 
+def ddp_variant(r: RunInfo) -> str:
+    """ZeRO / compressed-gradient flags of a ``ddp`` run ("" for plain DDP or any other mode)."""
+    return config_line_variant(read_config_line(r.log_path)) if r.mode == "ddp" else ""
+
+
+def is_plain_ddp(r: RunInfo) -> bool:
+    return r.mode == "ddp" and not ddp_variant(r)
+
+
 def baseline_rank(r: RunInfo) -> tuple:
     """Order of candidates for the baseline: a single-GPU fp32 simple-trace run (the natural
     1.00x reference) first; ties broken by recency. The best one is the ``max``."""
@@ -61,7 +72,11 @@ def speedup_notes(r: RunInfo, base: RunInfo, speedup: float) -> list[str]:
         notes.append(tr("precision {a} vs {b} (Tensor cores about 3 to 4x)",
                         "precisión {a} frente a {b} (los Tensor Cores aportan unas 3 a 4 veces)",
                         a=precision_of(r), b=precision_of(base)))
-    if r.mode == "ddp":
+    if r.mode == "ddp" and ddp_variant(r):
+        notes.append(tr("DDP with {v}: not the plain DDP the predictor models",
+                        "DDP con {v}: no es el DDP simple que modela el predictor",
+                        v=ddp_variant(r)))
+    elif r.mode == "ddp":
         # % of ideal only makes sense vs a same-precision baseline on the same machine: otherwise
         # the Tensor-core effect or the other GPUs pollute the DDP efficiency.
         if precision_of(r) == precision_of(base) and not other_machine:
