@@ -29,7 +29,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   valores por omisión, y la configuración completa ya queda en el manifiesto y en `run_start`.
   Los runs `ddp` con ZeRO o compresión no se mezclan con el DDP simple en las validaciones del
   predictor (se etiquetan por `zero=`/`comm_hook=` de la línea `Configuración:` y se dejan sin
-  predicción). PowerSGD con AMP descarta su memoria si un bucket llega con inf/NaN; ZeRO coloca
+  predicción). PowerSGD con AMP descarta su memoria si el resultado de un bucket no es finito (sin colectivas extra); el `update_ratio` del monitor de capas con ZeRO se calcula solo con los parámetros del rank; ZeRO coloca
   el modelo en el dispositivo antes de envolver el optimizador (en GPU consolidaba tensores CPU).
 - **Memoria máxima de GPU por época:** `epoch_end.train` lleva `gpu_peak_alloc_mb` y
   `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
