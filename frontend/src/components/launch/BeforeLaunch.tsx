@@ -2,7 +2,7 @@ import { useT } from "../../i18n";
 import type { CheckResponse, EstimateView } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
 import { fmtDuration } from "../../lib/utils";
-import { Button, Panel } from "../ui/primitives";
+import { Button, Fold, Panel } from "../ui/primitives";
 import { CheckRow, CommandBox } from "./common";
 import { CostOfRecording } from "./CostOfRecording";
 
@@ -35,14 +35,13 @@ function Estimate({ e, epochs }: { e: EstimateView; epochs: number | null }) {
       </p>
       {e.advice && <p className="m-0 text-ui">{e.advice}</p>}
       {e.notes.length > 0 && (
-        <details className="text-xs text-ink-2">
-          <summary className="cursor-pointer">{t("launch.est.notes")}</summary>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+        <Fold summary={t("launch.est.notes")} className="text-xs">
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-ink-2">
             {e.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ul>
-        </details>
+        </Fold>
       )}
     </div>
   );
@@ -67,6 +66,10 @@ interface Props {
 export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, epochs, confirming, launching, launchError, onLaunch, onCancel }: Props) {
   const t = useT();
   const warnings = check?.checks.filter((c) => c.level === "warn") ?? [];
+  // What needs a look stays in view; what passed, the command and the cost of recording are folded
+  // below the button, so that the panel fits on the screen while it is sticky.
+  const problems = check?.checks.filter((c) => c.level !== "ok") ?? [];
+  const passed = check?.checks.filter((c) => c.level === "ok") ?? [];
   const canLaunch = !!check?.can_launch && !stale && !invalid && !readOnly && !locked && !launching;
   let why = "";
   if (readOnly) why = t("launch.why.readOnly");
@@ -84,19 +87,14 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
             <h3 className="m-0 text-ui font-medium">{t("launch.estimate")}</h3>
             <Estimate e={check.estimate} epochs={epochs} />
           </section>
-          {check.overhead && <CostOfRecording o={check.overhead} />}
-          <section className="flex flex-col gap-1">
-            <h3 className="m-0 text-ui font-medium">{t("launch.checks")}</h3>
-            <ul className="m-0 flex list-none flex-col p-0">
-              {check.checks.map((c) => (
-                <CheckRow key={c.id} item={c} />
-              ))}
-            </ul>
-          </section>
-          {check.command_text && (
-            <section className="flex flex-col gap-2">
-              <h3 className="m-0 text-ui font-medium">{t("launch.command")}</h3>
-              <CommandBox text={check.command_text} />
+          {problems.length > 0 && (
+            <section className="flex flex-col gap-1">
+              <h3 className="m-0 text-ui font-medium">{t("launch.checks")}</h3>
+              <ul className="m-0 flex list-none flex-col p-0">
+                {problems.map((c) => (
+                  <CheckRow key={c.id} item={c} />
+                ))}
+              </ul>
             </section>
           )}
         </>
@@ -132,6 +130,29 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
         )}
         <p className="m-0 text-xs text-ink-2">{t("launch.detached")}</p>
       </div>
+      {check && (passed.length > 0 || check.command_text || check.overhead) && (
+        <div className="flex flex-col gap-3 border-t border-rule-soft pt-4">
+          {passed.length > 0 && (
+            <Fold summary={t(passed.length === 1 ? "launch.checks.passed1" : "launch.checks.passedN", { n: passed.length })}>
+              <ul className="m-0 flex list-none flex-col p-0">
+                {passed.map((c) => (
+                  <CheckRow key={c.id} item={c} />
+                ))}
+              </ul>
+            </Fold>
+          )}
+          {check.command_text && (
+            <Fold summary={t("launch.command")}>
+              <CommandBox text={check.command_text} />
+            </Fold>
+          )}
+          {check.overhead && (
+            <Fold summary={t("launch.cost.title")}>
+              <CostOfRecording o={check.overhead} />
+            </Fold>
+          )}
+        </div>
+      )}
     </Panel>
   );
 }

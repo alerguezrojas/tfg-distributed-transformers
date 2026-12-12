@@ -2,7 +2,7 @@
 // Big surfaces are white with a 24 px radius and no border, controls and segmented switches are
 // pills, and the accent colour is only for links, the selected item, the focus ring and the
 // primary action. No upper-case labels, no monospace for data.
-import { AlertOctagon, AlertTriangle, Info, type LucideIcon } from "lucide-react";
+import { AlertOctagon, AlertTriangle, ChevronRight, Info, type LucideIcon } from "lucide-react";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -23,6 +23,20 @@ export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
 export const TH =
   "sticky top-[var(--sticky-top)] z-10 h-9 border-b border-rule-soft bg-surface-2 px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
 export const TD = "border-b border-rule-soft px-3 py-2 align-top group-last:border-b-0";
+
+/** A block the reader opens when they want it (``<details>``): for what is secondary, so that the
+ * main thing is not pushed down. Nothing in it scrolls by itself. */
+export function Fold({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <details className={cn("group text-ui", className)}>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm font-medium text-ink-2 select-none hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronRight aria-hidden size={14} strokeWidth={1.8} className="shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        {summary}
+      </summary>
+      <div className="mt-2.5 flex flex-col gap-3">{children}</div>
+    </details>
+  );
+}
 
 /** The page title: 32-40 px, semibold, tight. */
 export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {

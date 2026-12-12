@@ -1375,6 +1375,8 @@ export const en = {
   "launch.estimate": "Estimate",
   "launch.checks": "Checks",
   "launch.command": "Command",
+  "launch.checks.passed1": "{n} check passed",
+  "launch.checks.passedN": "{n} checks passed",
   "launch.copy": "Copy",
   "launch.copied": "Copied",
   "launch.checking": "Checking...",

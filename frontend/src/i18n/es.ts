@@ -1376,6 +1376,8 @@ export const es: Record<MessageKey, string> = {
   "launch.estimate": "Estimación",
   "launch.checks": "Comprobaciones",
   "launch.command": "Comando",
+  "launch.checks.passed1": "{n} comprobación superada",
+  "launch.checks.passedN": "{n} comprobaciones superadas",
   "launch.copy": "Copiar",
   "launch.copied": "Copiado",
   "launch.checking": "Comprobando...",
