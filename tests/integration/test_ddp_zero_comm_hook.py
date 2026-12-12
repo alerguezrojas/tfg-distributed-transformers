@@ -232,7 +232,8 @@ def test_layer_monitor_reads_the_adam_state_inside_zero():
     mon = LayerStatsMonitor(SimpleNamespace(optimizer=zero_like, model=nn.Module()), sink=None)
     hp = inner.param_groups[0]
     own = mon._update(p_own, hp)
-    assert own is not None and not torch.allclose(own, 0.1 * p_own.grad)   # rebuilt from Adam
+    assert own is not None
+    assert not torch.allclose(own, 0.1 * p_own.grad)                       # rebuilt from Adam
     assert mon._update(p_other, hp) is None                                # no data, no estimate
 
 
@@ -250,10 +251,12 @@ def test_the_estimate_does_not_predict_zero_or_compressed_ddp_runs():
     line = {"batch": "16/GPU (global=32)", "train": "1000", "val": "300"}
     plain = inputs_from_run(config_line=line, **base)
     zero = inputs_from_run(config_line={**line, "zero": "1"}, **base)
-    assert plain.variant == "" and zero.variant == "zero=1"
+    assert plain.variant == ""
+    assert zero.variant == "zero=1"
     assert estimate_run(plain, [10.0, 10.0]).predicted_s is not None
     skipped = estimate_run(zero, [10.0, 10.0])
-    assert skipped.predicted_s is None and skipped.skipped
+    assert skipped.predicted_s is None
+    assert skipped.skipped
 
 
 def test_layer_monitor_update_ratio_uses_only_this_ranks_parameters_with_zero():

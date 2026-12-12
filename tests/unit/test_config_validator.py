@@ -256,13 +256,15 @@ class TestDDPOptions:
         ({"powersgd_warmup_steps": 1}, "distributed.powersgd_warmup_steps"),
         ({"powersgd_warmup_steps": 2.5}, "distributed.powersgd_warmup_steps")])
     def test_invalid_values(self, dist, message):
+        cfg = self._cfg(**dist)
         with pytest.raises(ConfigError, match=message):
-            validate_config(self._cfg(**dist), strategy="ddp")
+            validate_config(cfg, strategy="ddp")
 
     @pytest.mark.parametrize("strategy", ["single", "heterogeneous", "model_parallel"])
     def test_rejected_outside_ddp(self, strategy):
+        cfg = self._cfg(zero_optimizer=True, comm_hook="fp16")
         with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
-            validate_config(self._cfg(zero_optimizer=True, comm_hook="fp16"), strategy=strategy)
+            validate_config(cfg, strategy=strategy)
 
     def test_defaults_are_fine_outside_ddp(self):
         validate_config(self._cfg(zero_optimizer=False, comm_hook="none"), strategy="single")

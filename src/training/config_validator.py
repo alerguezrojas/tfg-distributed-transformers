@@ -312,20 +312,24 @@ def _check_distributed(dist: dict, errors: list, strategy: str | None = None) ->
     if backend not in ("nccl", "gloo", "mpi"):
         errors.append(f"distributed.backend must be 'nccl', 'gloo', or 'mpi', got {backend!r}")
 
-    ranks = dist.get("ranks", [])
-    for i, rank in enumerate(ranks):
-        if "device" not in rank:
-            errors.append(f"distributed.ranks[{i}].device is required")
-        elif rank["device"] not in ("cuda", "cpu"):
-            errors.append(f"distributed.ranks[{i}].device must be 'cuda' or 'cpu'")
-        if "batch_size" in rank:
-            bs = rank["batch_size"]
-            if not isinstance(bs, int) or bs <= 0:
-                errors.append(f"distributed.ranks[{i}].batch_size must be positive int, got {bs!r}")
-        if "compute_weight" in rank:
-            w = rank["compute_weight"]
-            if not isinstance(w, (int, float)) or float(w) <= 0:
-                errors.append(f"distributed.ranks[{i}].compute_weight must be positive, got {w!r}")
+    for i, rank in enumerate(dist.get("ranks", [])):
+        _check_rank(i, rank, errors)
+
+
+def _check_rank(i: int, rank: dict, errors: list) -> None:
+    """One entry of ``distributed.ranks`` (heterogeneous DDP)."""
+    if "device" not in rank:
+        errors.append(f"distributed.ranks[{i}].device is required")
+    elif rank["device"] not in ("cuda", "cpu"):
+        errors.append(f"distributed.ranks[{i}].device must be 'cuda' or 'cpu'")
+    if "batch_size" in rank:
+        bs = rank["batch_size"]
+        if not isinstance(bs, int) or bs <= 0:
+            errors.append(f"distributed.ranks[{i}].batch_size must be positive int, got {bs!r}")
+    if "compute_weight" in rank:
+        w = rank["compute_weight"]
+        if not isinstance(w, (int, float)) or float(w) <= 0:
+            errors.append(f"distributed.ranks[{i}].compute_weight must be positive, got {w!r}")
 
 
 def _check_ddp_options(dist: dict, errors: list, strategy: str | None) -> None:
