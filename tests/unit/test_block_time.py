@@ -121,12 +121,13 @@ def test_study_reads_reference_and_tells_fit_membership(tmp_path):
     assert study.fit_status(points, "RTX 3060 Ti", "vit_small_patch16_224", 16, img_size=512) == "in"
 
 
-def test_study_files_stay_in_the_data_folder():
-    import argparse
-
+def test_study_names_its_files_after_the_gpu(tmp_path):
     import scripts.block_time_study as study
 
-    assert study.data_file("runs.csv") == study.DATA / "runs.csv"
-    assert study.data_file("../../outside.csv") == study.DATA / "outside.csv"
-    with pytest.raises(argparse.ArgumentTypeError):
-        study.data_file("..")
+    assert study.gpu_slug("RTX 3060 Ti") == "3060ti"
+    assert study.gpu_slug("Tesla T4") == "t4"
+    assert study.gpu_slug("Tesla V100") == "v100"
+    (tmp_path / "paso_limpio_t4.csv").write_text("gpu,model,batch,step_ms\nTesla T4,resnet50,64,300\n")
+    (tmp_path / "paso_limpio_3060ti.csv").write_text("gpu,model,batch,step_ms\nRTX 3060 Ti,resnet50,64,146\n")
+    refs = study.load_references(tmp_path)
+    assert refs == {("Tesla T4", "resnet50", 64): 300.0, ("RTX 3060 Ti", "resnet50", 64): 146.0}

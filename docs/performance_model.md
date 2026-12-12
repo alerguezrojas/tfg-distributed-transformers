@@ -1009,8 +1009,7 @@ El paso de la radiografía va del inicio del forward a `optimizer.step()`; el de
 además la copia a la GPU, `zero_grad` y `scaler.update`.
 
 ```bash
-uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --markdown \
-    --csv tiempo_bloques_3060ti.csv --summary-csv tiempo_bloques_resumen_3060ti.csv
+uv run python scripts/block_time_study.py logs/local/medmnist_derma/single --markdown --write
 ```
 
 Datos por bloque en [`research/datos/tiempo_bloques_3060ti.csv`](research/datos/tiempo_bloques_3060ti.csv)
