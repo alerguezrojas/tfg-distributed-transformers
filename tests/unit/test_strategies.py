@@ -209,9 +209,12 @@ def test_pipeline_strategy_builds_the_command_with_micro_batches():
 
 def test_fsdp_is_a_torchrun_strategy_with_its_alias():
     spec = get_strategy("fsdp2")
-    assert spec.name == "fsdp" and spec.torchrun and spec.distributed
+    assert spec.name == "fsdp"
+    assert spec.torchrun
+    assert spec.distributed
     cmd = build_train_cmd("fsdp", "c.yaml")
-    assert "torch.distributed.run" in cmd and "scripts/train_fsdp.py" in cmd
+    assert "torch.distributed.run" in cmd
+    assert "scripts/train_fsdp.py" in cmd
 
 
 @pytest.mark.parametrize("flag", ["monitor", "xray"])
@@ -219,8 +222,9 @@ def test_fsdp_rejects_the_monitors_with_a_reason(flag):
     spec = get_strategy("fsdp")
     parser = build_parser(spec)
     check_options(spec, parser.parse_args([]), parser)           # sin el flag: bien
+    with_flag = parser.parse_args([f"--{flag}"])
     with pytest.raises(SystemExit):
-        check_options(spec, parser.parse_args([f"--{flag}"]), parser)
+        check_options(spec, with_flag, parser)
     with pytest.raises(ValueError, match=f"--{flag} is not available in strategy 'fsdp'"):
         build_train_cmd("fsdp", "c.yaml", **{flag: True})
 
@@ -244,7 +248,8 @@ def test_estimate_says_fsdp_is_not_modelled():
     assert result.exit_code == 0
     assert "FSDP todavía no está modelado" in result.output
     from src.performance_model import STRATEGIES, predict
-    assert "fsdp" not in STRATEGIES and predict("fsdp", "vit_base_patch16_224", "Tesla T4", 2) is None
+    assert "fsdp" not in STRATEGIES
+    assert predict("fsdp", "vit_base_patch16_224", "Tesla T4", 2) is None
 
 
 def test_fsdp_has_no_deep_trace():
@@ -261,7 +266,8 @@ def test_jobspec_and_web_reject_deep_for_fsdp():
     from src.jobs.spec import JobSpec
     from src.web import launch_form as lf
     assert lf.trace_choices("fsdp") == ("simple",)
-    assert not lf.monitor_supported("fsdp") and lf.monitor_supported("ddp")
+    assert not lf.monitor_supported("fsdp")
+    assert lf.monitor_supported("ddp")
     assert not lf.logging_for_preset("Full", "fsdp", None).monitor
     problems = JobSpec(strategy="fsdp", config="configs/train_fsdp_kaggle.yaml",
                        trace="deep", n_gpus=2).validate()

@@ -292,12 +292,14 @@ class TestFSDPOptions:
         ({"reshard_after_forward": "yes"}, "fsdp.reshard_after_forward must be true or false"),
         ({"offload": True}, "fsdp.offload is not a known key")])
     def test_invalid(self, section, message):
+        cfg = self._cfg(**section)
         with pytest.raises(ConfigError, match=message):
-            validate_config(self._cfg(**section), strategy="fsdp")
+            validate_config(cfg, strategy="fsdp")
 
     def test_only_with_fsdp(self):
+        cfg = self._cfg(reshard_after_forward=False)
         with pytest.raises(ConfigError, match="only applies to the 'fsdp' strategy"):
-            validate_config(self._cfg(reshard_after_forward=False), strategy="ddp")
+            validate_config(cfg, strategy="ddp")
 
     def test_ddp_only_options_are_rejected_with_fsdp(self):
         cfg = {**_base_cfg(), "distributed": {"zero_optimizer": True}}
@@ -308,8 +310,9 @@ class TestFSDPOptions:
         import torch
         from src.training.builder import TrainingSessionBuilder
         cfg = {**_base_cfg(), "monitor": {"enabled": True}}
+        builder = TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp()
         with pytest.raises(ConfigError, match="monitors"):
-            TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp().build()
+            builder.build()
 
     @pytest.mark.parametrize("kwargs", [{"trace": "deep"}, {"inspect": ["anomalies"]}])
     def test_builder_rejects_deep_trace_and_inspect_with_fsdp(self, kwargs):
