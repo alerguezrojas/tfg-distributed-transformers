@@ -310,6 +310,10 @@ class Trainer(BaseTrainer):
         state.update(extra or {})
         atomic_save(state, self.checkpoint_dir / LAST_NAME)
 
+    def _checkpoint_map_location(self):
+        """Where ``load_checkpoint`` puts the tensors it reads (FSDP keeps them on CPU)."""
+        return self.device
+
     def _model_state_dict(self) -> dict:
         """Pesos para el checkpoint. Punto de extensión: FSDP los reúne de todos los ranks."""
         return unwrap_model(self.model).state_dict()
@@ -343,8 +347,8 @@ class Trainer(BaseTrainer):
 
         Returns the checkpoint dict (contains 'epoch' and 'metrics').
         """
-        ckpt = torch.load(resolve_checkpoint(path, prefer="last"), map_location=self.device,
-                          weights_only=True)
+        ckpt = torch.load(resolve_checkpoint(path, prefer="last"),
+                          map_location=self._checkpoint_map_location(), weights_only=True)
         self._load_model_state(strip_wrapper_prefix(ckpt["model_state_dict"]))
         self._load_optimizer_state(ckpt["optimizer_state_dict"])
         if "scheduler_state_dict" in ckpt and self.scheduler is not None:

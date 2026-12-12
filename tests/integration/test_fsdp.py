@@ -29,14 +29,15 @@ def _data(rank):
     return DataLoader(TensorDataset(x, y), batch_size=2)
 
 
-def _model():
-    torch.manual_seed(0)
+def _model(seed=0):
+    torch.manual_seed(seed)
     return build_model("vit_tiny_patch16_224", num_classes=N_CLASSES, pretrained=False,
                        dropout=0.0, img_size=32)
 
 
-def _trainer(kind, tmp, rank, reshard=True):
-    model = _model()
+def _trainer(kind, tmp, rank, reshard=True, seed_by_rank=False):
+    # The launcher seeds with seed + rank, so every rank builds different initial weights
+    model = _model(rank if seed_by_rank else 0)
     if kind == "fsdp":
         shard_model(model, reshard_after_forward=reshard)
     opt = build_llrd_optimizer(model, 0.01, 0.05, 0.75)          # después de fully_shard
@@ -70,8 +71,8 @@ def _worker(rank, port, tmp, scenario, kwargs):
         dist.destroy_process_group()
 
 
-def _compare(tmp, rank, kind, reshard=True):
-    tr = _trainer(kind, tmp, rank, reshard)
+def _compare(tmp, rank, kind, reshard=True, seed_by_rank=False):
+    tr = _trainer(kind, tmp, rank, reshard, seed_by_rank)
     groups = _group_lrs(tr)
     res = [tr.train_epoch(_data(rank)) for _ in range(2)]
     ev = tr.eval_epoch(_data(rank))                     # la evaluación va en todos los ranks
@@ -147,6 +148,35 @@ def test_fsdp_matches_ddp_with_the_same_llrd_groups(tmp_path, reshard):
     assert all(torch.isfinite(torch.tensor(fsdp["loss"])))
     _assert_same_state(fsdp["state"], ddp["state"])
     assert fsdp["eval_loss"] == pytest.approx(ddp["eval_loss"], abs=1e-4)
+
+
+def test_fsdp_starts_from_rank0_weights_when_every_rank_built_its_own(tmp_path):
+    """DDP broadcasts rank 0's weights; fully_shard does not, so shard_model must."""
+    (tmp_path / "ddp").mkdir()
+    ddp = _run(tmp_path / "ddp", "compare", kind="ddp", seed_by_rank=True)
+    fsdp = _run(tmp_path, "compare", kind="fsdp", seed_by_rank=True)
+    _assert_same_state(fsdp["state"], ddp["state"])
+
+
+def _buffers(tmp, rank):
+    from torch import nn
+    from src.training.fsdp_trainer import broadcast_from_rank0
+    bn = nn.BatchNorm1d(3)
+    bn.running_mean.fill_(float(rank + 1))
+    broadcast_from_rank0(bn.buffers())
+    return {"mean": bn.running_mean.clone()}
+
+
+SCENARIOS["buffers"] = _buffers
+
+
+def test_buffers_are_broadcast_from_rank0(tmp_path):
+    assert torch.equal(_run(tmp_path, "buffers")["mean"], torch.ones(3))
+
+
+def test_resume_reads_the_checkpoint_on_cpu(tmp_path):
+    assert FSDPTrainer._checkpoint_map_location(None) == "cpu"
+    assert DDPTrainer._checkpoint_map_location(type("T", (), {"device": "cuda:0"})()) == "cuda:0"
 
 
 def test_checkpoints_are_full_state_dicts_and_resume_matches(tmp_path):
