@@ -86,7 +86,27 @@ def _resume(tmp, rank, opts):
     return {"w": _weights(first), "w_resumed": _weights(second)}
 
 
-SCENARIOS = {"train": _train, "resume": _resume}
+def _saves(tmp, rank, opts):
+    """best.pt y last.pt de la misma época comparten una consolidación; la época siguiente
+    vuelve a consolidar (el estado ha cambiado)."""
+    tr = _trainer(tmp, rank, opts)
+    calls = []
+    real = tr.optimizer.consolidate_state_dict
+    tr.optimizer.consolidate_state_dict = lambda to=0: (calls.append(to), real(to=to))
+    tr.train_epoch(_data(rank))
+    tr.save_checkpoint(1, {"loss": 0.0})
+    tr.save_last_checkpoint(1, {"loss": 0.0})
+    after_first = len(calls)
+    tr.train_epoch(_data(rank))
+    tr.save_last_checkpoint(2, {"loss": 0.0})
+    after_second = len(calls)
+    # Un segundo fit vuelve a numerar desde 1: el número repetido no debe reutilizar el estado
+    tr.train_epoch(_data(rank))
+    tr.save_last_checkpoint(1, {"loss": 0.0})
+    return {"after_first": after_first, "after_second": after_second, "after_refit": len(calls)}
+
+
+SCENARIOS = {"train": _train, "resume": _resume, "saves": _saves}
 
 
 def _run(tmp_path, scenario, opts):
@@ -112,6 +132,21 @@ def test_zero1_checkpoint_and_resume(tmp_path):
     assert len(ckpt["optimizer_state_dict"]["param_groups"]) == 2
     assert len(ckpt["optimizer_state_dict"]["state"]) == 4
     assert torch.allclose(r[0]["w_resumed"], r[0]["w"], atol=1e-5)
+
+
+def test_zero1_consolidates_once_per_epoch(tmp_path):
+    r = _run(tmp_path, "saves", DDPOptions(zero_optimizer=True))
+    assert [x["after_first"] for x in r] == [1, 1]
+    assert [x["after_second"] for x in r] == [2, 2]
+    assert [x["after_refit"] for x in r] == [3, 3]
+    best = torch.load(tmp_path / "ck" / "best.pt", weights_only=True)
+    last = torch.load(tmp_path / "ck" / "last.pt", weights_only=True)
+    # Estado completo en los dos; last.pt es el de la tercera época, no uno consolidado antes.
+    # En CPU el trozo del rank 0 apunta al estado vivo y nunca sale viejo: el que lo delataría
+    # es el del rank 1 (3 de los 4 parámetros con este modelo), así que no cambiar el reparto.
+    assert len(best["optimizer_state_dict"]["state"]) == 4
+    steps = [int(v["step"]) for v in last["optimizer_state_dict"]["state"].values()]
+    assert steps == [3 * STEPS] * 4
 
 
 def test_fp16_hook_trains_with_finite_loss(tmp_path):

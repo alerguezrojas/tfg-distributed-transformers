@@ -78,6 +78,10 @@ class DDPTrainer(Trainer):
         self.world_size = world_size
         self._epoch = 0
         self.ddp_options = ddp_options or DDPOptions()
+        # ZeRO-1: the optimizer state changes with every train_epoch and load_checkpoint;
+        # _consolidated_state remembers which version rank 0 already holds.
+        self._state_version = 0
+        self._consolidated_state: int | None = None
         self.model = self._wrap_model(device)
 
     def _wrap_model(self, device: torch.device):
@@ -96,10 +100,12 @@ class DDPTrainer(Trainer):
         # epoch 1's (Trainer.load_checkpoint only sets _current_epoch / _epoch_offset).
         ckpt = super().load_checkpoint(path)
         self._epoch = ckpt.get("epoch", 0)
+        self._state_version += 1
         return ckpt
 
     def train_epoch(self, loader: DataLoader) -> dict:
         self._epoch += 1
+        self._state_version += 1
         # DistributedSampler must know the epoch to produce different shuffles
         if hasattr(loader.sampler, "set_epoch"):
             loader.sampler.set_epoch(self._epoch)
@@ -138,8 +144,14 @@ class DDPTrainer(Trainer):
     def _consolidate_optimizer(self) -> None:
         """ZeRO-1: each rank holds a shard of the optimizer state; rank 0 needs all of it before
         reading ``state_dict()``. It is a collective, so every rank calls it (before the
-        rank-0 guard of the save methods)."""
+        rank-0 guard of the save methods). It is slow (about 35 s for ViT-B and 2 min for ViT-L
+        on 2 x T4), so ``best.pt`` and ``last.pt`` of the same epoch share one consolidation.
+        The key is ``_state_version`` (bumped by every ``train_epoch`` and ``load_checkpoint``),
+        not the loop's epoch number, which can repeat across ``fit`` calls."""
+        if self._consolidated_state == self._state_version:
+            return
         self.optimizer.consolidate_state_dict(to=0)
+        self._consolidated_state = self._state_version
 
     def save_checkpoint(self, epoch: int, metrics: dict):
         # Only rank 0 writes to disk (Trainer saves the unwrapped module: no "module." prefix)

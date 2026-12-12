@@ -93,8 +93,9 @@ hay que reunirlo antes en el rank 0 (`consolidate_state_dict`), y esa reunión e
 por guardado con ViT-B y entre 110 y 130 s con ViT-L**, frente a 1-4 s con DDP o FSDP. Además se
 hacía dos veces en las épocas que mejoran (para `best.pt` y para `last.pt`). Por eso los runs con
 ZeRO-1 tardaron más del doble en total (5,6 min frente a 2,4 min con ViT-B) aunque la época en sí
-solo sea un 7 % más lenta. Se reduce a una reunión por época en el cambio que sigue a este estudio
-(ver el CHANGELOG).
+solo sea un 7 % más lenta. Desde el PR #400 se hace una sola reunión por época, que comparten
+`best.pt` y `last.pt`. La reunión en sí sigue costando lo mismo; abaratarla (por ejemplo, que cada
+rank guarde su parte) cambiaría el formato del checkpoint y queda pendiente.
 
 ## 5. Qué dice el predictor
 
