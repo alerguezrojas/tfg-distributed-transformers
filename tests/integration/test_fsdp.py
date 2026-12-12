@@ -164,14 +164,19 @@ def _buffers(tmp, rank):
     bn = nn.BatchNorm1d(3)
     bn.running_mean.fill_(float(rank + 1))
     broadcast_from_rank0(bn.buffers())
-    return {"mean": bn.running_mean.clone()}
+    means = [None] * dist.get_world_size()
+    dist.all_gather_object(means, bn.running_mean.clone())   # rank 1's value reaches rank 0's output
+    return {"means": means}
 
 
 SCENARIOS["buffers"] = _buffers
 
 
 def test_buffers_are_broadcast_from_rank0(tmp_path):
-    assert torch.equal(_run(tmp_path, "buffers")["mean"], torch.ones(3))
+    means = _run(tmp_path, "buffers")["means"]
+    assert len(means) == 2
+    for mean in means:                                  # rank 1 started at 2: only the broadcast makes it 1
+        assert torch.equal(mean, torch.ones(3))
 
 
 def test_resume_reads_the_checkpoint_on_cpu(tmp_path):
