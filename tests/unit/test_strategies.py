@@ -6,7 +6,7 @@ from src.training.launch import build_parser, check_options
 from src.training.strategies import (
     LaunchContext, StrategySpec, available_strategies, get_strategy, register_strategy)
 
-CANONICAL = ["single", "ddp", "heterogeneous", "model_parallel", "pipeline"]
+CANONICAL = ["single", "ddp", "fsdp", "heterogeneous", "model_parallel", "pipeline"]
 COMMON_OPTIONS = ["--config", "--epochs", "--model", "--precision", "--batch-size", "--monitor", "--xray",
                   "--trace", "--inspect", "--layers", "--fn", "--metrics", "--batch-log-every",
                   "--resume", "--data-root", "--seed", "--machine", "--set"]
@@ -62,7 +62,7 @@ def test_spec_validates_its_name_and_launcher():
 
 
 def test_launch_modes():
-    assert [get_strategy(n).torchrun for n in CANONICAL] == [False, True, True, False, False]
+    assert [get_strategy(n).torchrun for n in CANONICAL] == [False, True, True, True, False, False]
     assert get_strategy("heterogeneous").nproc == 1 and get_strategy("ddp").nproc is None
 
 
@@ -203,3 +203,75 @@ def test_pipeline_strategy_builds_the_command_with_micro_batches():
     assert cmd[-2:] == ["--micro-batches", "8"]
     with pytest.raises(ValueError, match="micro-batches"):
         build_train_cmd("ddp", "configs/train.yaml", micro_batches=8)
+
+
+# ── FSDP ──────────────────────────────────────────────────────────────────────
+
+def test_fsdp_is_a_torchrun_strategy_with_its_alias():
+    spec = get_strategy("fsdp2")
+    assert spec.name == "fsdp"
+    assert spec.torchrun
+    assert spec.distributed
+    cmd = build_train_cmd("fsdp", "c.yaml")
+    assert "torch.distributed.run" in cmd
+    assert "scripts/train_fsdp.py" in cmd
+
+
+@pytest.mark.parametrize("flag", ["monitor", "xray"])
+def test_fsdp_rejects_the_monitors_with_a_reason(flag):
+    spec = get_strategy("fsdp")
+    parser = build_parser(spec)
+    check_options(spec, parser.parse_args([]), parser)           # sin el flag: bien
+    with_flag = parser.parse_args([f"--{flag}"])
+    with pytest.raises(SystemExit):
+        check_options(spec, with_flag, parser)
+    with pytest.raises(ValueError, match=f"--{flag} is not available in strategy 'fsdp'"):
+        build_train_cmd("fsdp", "c.yaml", **{flag: True})
+
+
+def test_fsdp_rejects_inspect():
+    with pytest.raises(ValueError, match="--inspect"):
+        build_train_cmd("fsdp", "c.yaml", inspect=["anomalies"])
+
+
+def test_the_monitor_flags_still_work_with_ddp():
+    spec = get_strategy("ddp")
+    parser = build_parser(spec)
+    check_options(spec, parser.parse_args(["--monitor", "--xray"]), parser)
+    assert "--monitor" in build_train_cmd("ddp", "c.yaml", monitor=True)
+
+
+def test_estimate_says_fsdp_is_not_modelled():
+    from typer.testing import CliRunner
+    from src.cli import app
+    result = CliRunner().invoke(app, ["estimate", "--strategy", "fsdp", "--n-gpus", "2"])
+    assert result.exit_code == 0
+    assert "FSDP todavía no está modelado" in result.output
+    from src.performance_model import STRATEGIES, predict
+    assert "fsdp" not in STRATEGIES
+    assert predict("fsdp", "vit_base_patch16_224", "Tesla T4", 2) is None
+
+
+def test_fsdp_has_no_deep_trace():
+    spec = get_strategy("fsdp")
+    assert spec.trace_choices == ("off", "simple")
+    parser = build_parser(spec)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--trace", "deep"])
+    with pytest.raises(ValueError, match="--trace deep"):
+        build_train_cmd("fsdp", "c.yaml", trace="deep")
+
+
+def test_jobspec_and_web_reject_deep_for_fsdp():
+    from src.jobs.spec import JobSpec
+    from src.web import launch_form as lf
+    assert lf.trace_choices("fsdp") == ("simple",)
+    assert not lf.monitor_supported("fsdp")
+    assert lf.monitor_supported("ddp")
+    assert not lf.logging_for_preset("Full", "fsdp", None).monitor
+    problems = JobSpec(strategy="fsdp", config="configs/train_fsdp_kaggle.yaml",
+                       trace="deep", n_gpus=2).validate()
+    assert any("deep" in p for p in problems)
+    gpu_problems = JobSpec(strategy="fsdp", config="configs/train_fsdp_kaggle.yaml",
+                           n_gpus=2, gpus=(0,)).validate()
+    assert any(p.startswith("fsdp needs as many gpus") for p in gpu_problems)

@@ -636,6 +636,13 @@ STRATEGIES: tuple[str, ...] = ("single", "ddp", "model_parallel", "pipeline", "h
 SPLIT_STRATEGIES: tuple[str, ...] = ("model_parallel", "pipeline")
 DEFAULT_MICRO_BATCHES: int = 4         # --micro-batches default of the pipeline strategy
 
+# Strategies that exist but have no model yet: "no predecir lo que no se puede contrastar" (needs
+# measured runs first). ``predict`` returns None for them; the CLI says why.
+NOT_MODELLED: dict[str, str] = {
+    "fsdp": ("FSDP todavía no está modelado: faltan medidas en GPU (memoria por rank y tiempo con "
+             "all-gather y reduce-scatter) con las que contrastar un modelo; no se inventan cifras."),
+}
+
 # How each strategy's sync/transfer term is computed, for the CLI and the web to display.
 SYNC_FORMULA: dict[str, str] = {
     "single": "— (one GPU)",

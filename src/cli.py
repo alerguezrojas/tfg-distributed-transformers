@@ -108,8 +108,8 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
     ``strategy`` is a canonical name or an alias of the strategy registry. Plain-process
     strategies run their script directly; the distributed ones run under torchrun. A flag the
     strategy cannot honour (``StrategySpec.unsupported``) is not forwarded, except
-    ``batch_size`` / ``inspect``, whose absence would change what the user asked for: those
-    raise ``ValueError``.
+    ``batch_size`` / ``inspect`` / ``monitor`` / ``xray``, whose absence would change what the
+    user asked for: those raise ``ValueError``.
 
     ``launcher="slurm"`` (torchrun strategies, inside a Slurm job) replaces the manual
     ``--nnodes/--node_rank/--master_*`` by the ``c10d`` rendezvous of :mod:`src.slurm`: the same
@@ -136,6 +136,10 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
         common += ["--data-root", data_root]
     common += _config_flags(machine, overrides)
     common += ["--trace", trace]                      # every script accepts --trace
+    for flag, on in (("monitor", monitor), ("xray", xray)):
+        if on and flag in spec.unsupported:
+            raise ValueError(f"--{flag} is not available in strategy '{spec.name}': "
+                             f"{spec.unsupported[flag]}")
     if monitor:
         common += ["--monitor"]                       # every script accepts --monitor
     if xray:
@@ -566,7 +570,7 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     from src.model_profile import resolve_model_spec
     from src.performance_model import (
         predict as _predict, predict_quality, gpu_spec,
-        estimate_rio, SYNC_FORMULA,
+        estimate_rio, SYNC_FORMULA, NOT_MODELLED,
         BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, eval_power_fraction,
         saved_bytes_factor, uses_saved_memory_model)
     nfs = disk == "nfs"
@@ -574,6 +578,9 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         strat = get_strategy(strategy).name
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
+    if strat in NOT_MODELLED:
+        console.print(f"[yellow]{NOT_MODELLED[strat]}[/]")
+        return
     ms, gs = resolve_model_spec(model, in_chans, num_classes, img_size), gpu_spec(gpu)
     if ms is None:
         console.print(f"[red]Unknown model '{model}': not in the table and timm cannot build it.[/]")

@@ -27,7 +27,7 @@ from src.performance_model import (
 #: Resolution the predictor's curated table and the default of every dataset assume.
 DEFAULT_IMG_SIZE = 224
 #: Strategies whose global batch is the per-GPU batch times the GPU count.
-_DATA_PARALLEL = ("ddp", "heterogeneous")
+_DATA_PARALLEL = ("ddp", "fsdp", "heterogeneous")
 #: Strategies that split the model across devices in ONE process.
 _SPLIT = ("model_parallel", "pipeline")
 _FROM_MANIFEST = "run manifest"

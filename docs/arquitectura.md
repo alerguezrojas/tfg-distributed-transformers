@@ -329,7 +329,7 @@ helpers de imagen de `src/web/`. Tests: `tests/unit/test_reporting.py`.
 ```bash
 uv run paravit.py --help
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2 --precision amp
-uv run paravit.py train --strategy {single|ddp|heterogeneous|model_parallel|pipeline} --config ... [--dry-run]
+uv run paravit.py train --strategy {single|ddp|fsdp|heterogeneous|model_parallel|pipeline} --config ... [--dry-run]
 uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64 --epochs 30
 uv run paravit.py eval --checkpoint checkpoints/local/single/vit_base_patch16_224/19112026_101500/best.pt --split test
 uv run paravit.py dashboard
@@ -472,6 +472,16 @@ uv run python scripts/train_single_gpu.py --config configs/train_cluster.yaml --
   (`distributed.comm_hook`): `DDPTrainer` registra con `register_comm_hook` el hook `fp16` o
   `powersgd`. `config_validator` las rechaza con otra estrategia y la línea `Configuración:` las
   añade solo si no son las de por omisión.
+- **`src/training/fsdp_trainer.py`**: estrategia `fsdp` (FSDP2). `shard_model` aplica
+  `fully_shard` a cada bloque (`xray.block_modules`, de dentro afuera) y a la raíz, sobre una malla
+  del tipo de dispositivo del modelo; el builder lo llama **antes** de construir el optimizador
+  (`fully_shard` sustituye los parámetros por *shards* `DTensor`, con los mismos nombres) y crea un
+  `FSDPTrainer(DDPTrainer)`, que no envuelve nada. `_optimizer_step` lee la norma global como
+  `float` en todos los ranks (con DTensor es una colectiva: leerla solo donde hay *hooks* de batch,
+  el rank 0, bloquearía al resto). Los checkpoints reúnen el estado completo en el rank 0 con
+  `get_model_state_dict`/`get_optimizer_state_dict` (colectivas: todos los ranks las llaman, solo el
+  0 escribe); `Trainer` expone `_model_state_dict`/`_load_model_state` y gemelos del optimizador
+  para esto. Los monitores quedan fuera (`StrategySpec.unsupported`).
 - **`src/training/builder.py`**: acepta `rank`, `world_size` y `distributed`; si `distributed=True` crea `DDPTrainer` (independientemente de `world_size`), si no crea `Trainer`
 - **`src/training/decorators/base.py`**: `EpochController` añade `dist.barrier()` entre epochs; early stopping se decide en rank 0 y se broadcast a todos los procesos
 - **`src/training/decorators/tracing.py`**: `_emit()` comprueba `rank == 0` antes de escribir logs (solo el proceso principal escribe)

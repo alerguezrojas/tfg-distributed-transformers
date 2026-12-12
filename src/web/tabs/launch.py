@@ -106,23 +106,31 @@ def _machine(gpus) -> None:
 
 # ── 2. What to train ─────────────────────────────────────────────────────────────────
 
+def _custom_logging(strategy: str) -> lf.Logging:
+    """The widgets of the "Custom" logging level; what a strategy cannot run is disabled."""
+    c1, c2 = st.columns(2)
+    with c1:
+        can_monitor = lf.monitor_supported(strategy)
+        monitor = st.checkbox("Monitor (system sampler)", key="launch_monitor",
+                              disabled=not can_monitor,
+                              help=None if can_monitor else
+                              f"Not available in {strategy}: it reads weights on rank 0 only.")
+        trace = st.selectbox("Trace", lf.trace_choices(strategy), key=f"launch_trace_{strategy}")
+        layers = st.multiselect("Layers", lf.LAYERS, key="launch_layers")
+    with c2:
+        fn = st.multiselect("Function decorators", lf.FNS, key="launch_fn")
+        can = lf.inspect_supported(strategy)
+        inspect = st.multiselect("Inspect", lf.INSPECTS, key="launch_inspect", disabled=not can,
+                                 help=None if can else f"Not available in {strategy}.")
+    return lf.Logging(monitor and can_monitor, trace, tuple(layers), tuple(fn),
+                      tuple(inspect) if can else ())
+
+
 def _logging_widgets(strategy: str) -> lf.Logging:
     st.markdown("**Logging**")
     level = st.segmented_control("Logging", lf.LOGGING_LEVELS, default="Basic",
                                  key="launch_logging", label_visibility="collapsed") or "Basic"
-    custom = None
-    if level == "Custom":
-        c1, c2 = st.columns(2)
-        with c1:
-            monitor = st.checkbox("Monitor (system sampler)", key="launch_monitor")
-            trace = st.selectbox("Trace", lf.trace_choices(strategy), key=f"launch_trace_{strategy}")
-            layers = st.multiselect("Layers", lf.LAYERS, key="launch_layers")
-        with c2:
-            fn = st.multiselect("Function decorators", lf.FNS, key="launch_fn")
-            can = lf.inspect_supported(strategy)
-            inspect = st.multiselect("Inspect", lf.INSPECTS, key="launch_inspect", disabled=not can,
-                                     help=None if can else f"Not available in {strategy}.")
-        custom = lf.Logging(monitor, trace, tuple(layers), tuple(fn), tuple(inspect) if can else ())
+    custom = _custom_logging(strategy) if level == "Custom" else None
     chosen = lf.logging_for_preset(level, strategy, custom)
     parts = [f"trace {chosen.trace}"]
     for label, value in (("monitor", chosen.monitor or None), ("layers", ", ".join(chosen.layers)),
@@ -209,7 +217,7 @@ def _estimate_target(gpus, values, spec):
     name = st.selectbox("GPU to estimate for", names, index=names.index("Tesla T4"),
                         key="launch_est_gpu", help="No GPU detected: the estimate needs one.")
     n = 1
-    if values.strategy in ("ddp", "model_parallel", "pipeline"):
+    if values.strategy in ("ddp", "fsdp", "model_parallel", "pipeline"):
         n = int(st.number_input("Number of GPUs", min_value=2, max_value=16, value=2,
                                 key="launch_est_n"))
     return name, None, replace(spec, gpus=tuple(range(n)))
