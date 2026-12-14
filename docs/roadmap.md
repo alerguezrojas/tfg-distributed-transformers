@@ -43,7 +43,7 @@ kernel `kaggle/estrategias_t4` (PR #399, 12/12; [`estrategias_t4.md`](estrategia
 compresión no gana a 4 GB/s; el pipeline da 1,63× (predicho 1,60×); con ViT-L, FSDP ahorra 2,8 GB
 por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoint cuesta 35 s
 (ViT-B) a 2 min (ViT-L) y se hacía dos veces por época; desde el PR #400, una sola vez.
-**Hecho el 14/12 (PR #PRNUM):** el término de memoria de ZeRO-1 en el predictor
+**Hecho el 14/12 (PR #401):** el término de memoria de ZeRO-1 en el predictor
 (`paravit estimate --zero1`, `optimizer_shards`; validado: ±0,5 % en los cuatro casos;
 [`performance_model.md`](performance_model.md) §3.2); el tiempo de ZeRO-1 no se modela.
 **Siguiente en esta línea:** medidas de FSDP con `N=4` u otra máquina antes de modelarlo.
