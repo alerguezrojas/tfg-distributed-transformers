@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from src.performance_model import (
     estimate_rc, estimate_vram_gb, fits_in_memory, max_batch,
-    gpu_spec, model_spec, predict, expected_best_f1, predict_quality, N_FULL_TRAIN,
+    ModelSpec, gpu_spec, model_spec, predict, expected_best_f1, predict_quality, N_FULL_TRAIN,
     estimate_power, power_working_gpus, EVAL_POWER_FRACTION,
 )
 
@@ -459,3 +459,65 @@ def test_eval_power_fraction_for_by_name():
     assert eval_power_fraction_for("Tesla T4") == pytest.approx(EVAL_POWER_FRACTION)
     assert eval_power_fraction_for(None) == pytest.approx(EVAL_POWER_FRACTION)
     assert eval_power_fraction_for("unknown card") == pytest.approx(EVAL_POWER_FRACTION)
+
+
+# ── ZeRO-1: Adam's state split among the GPUs (out-of-sample, 2 × T4, docs/estrategias_t4.md §5) ──
+
+_MIB = 2 ** 20
+# (name, parameters with the 7-class DermaMNIST head, measured DDP → ZeRO-1 saving in MiB)
+_ZERO1_MEASURED = [
+    ("ViT-B, batch 64", 85_804_039, 327),
+    ("ViT-L, batch 32", 303_308_807, 1156),
+    ("ViT-L, batch 48", 303_308_807, 1163),
+    ("ViT-L, batch 64", 303_308_807, 1151),
+]
+
+
+def _spec(params: int):
+    return ModelSpec("probe", params / 1e6, 1.0, 0.1, saved_gb_per_img=0.1)
+
+
+@pytest.mark.parametrize("name,params,measured_mib", _ZERO1_MEASURED)
+def test_zero1_saving_matches_the_measured_one(name, params, measured_mib):
+    spec = _spec(params)
+    saving = (estimate_vram_gb(spec, 32, "amp") - estimate_vram_gb(spec, 32, "amp",
+                                                                   optimizer_shards=2)) * 1e9
+    assert saving / _MIB == pytest.approx(measured_mib, rel=0.01)
+
+
+def test_zero1_default_is_unchanged_and_shards_scale():
+    spec = model_spec("vit_base_patch16_224")
+    plain = estimate_vram_gb(spec, 32, "amp")
+    assert estimate_vram_gb(spec, 32, "amp", optimizer_shards=1) == plain
+    p = spec.params_m * 1e6
+    for n in (2, 4):
+        got = plain - estimate_vram_gb(spec, 32, "amp", optimizer_shards=n)
+        assert got == pytest.approx((1 - 1 / n) * 8 * p / 1e9)
+    gpu = gpu_spec("Tesla T4")
+    assert max_batch(spec, gpu, "amp", optimizer_shards=2) >= max_batch(spec, gpu, "amp")
+
+
+def test_predict_zero1_lowers_only_the_memory():
+    kw = dict(n_gpus=2, dataset_size=5000, batch=64, precision="amp", model=model_spec("vit_base_patch16_224"))
+    base, z = predict("ddp", "vit_base_patch16_224", "Tesla T4", **kw), \
+        predict("ddp", "vit_base_patch16_224", "Tesla T4", zero1=True, **kw)
+    assert base.optimizer_shards == 1 and z.optimizer_shards == 2
+    assert z.vram_per_gpu_gb < base.vram_per_gpu_gb
+    assert z.time_per_epoch_train_s == base.time_per_epoch_train_s
+    assert any("ZeRO-1" in n for n in z.notes) and not any("ZeRO-1" in n for n in base.notes)
+    # one GPU: nothing to split
+    one = predict("ddp", "vit_base_patch16_224", "Tesla T4", n_gpus=1, zero1=True)
+    assert one.optimizer_shards == 1
+
+
+@pytest.mark.parametrize("strategy", ["single", "fsdp", "pipeline"])
+def test_predict_zero1_rejects_other_strategies(strategy):
+    with pytest.raises(ValueError, match="ddp"):
+        predict(strategy, "vit_base_patch16_224", "Tesla T4", n_gpus=2, zero1=True)
+
+
+def test_zero1_fits_more_when_memory_is_tight():
+    spec, gpu = model_spec("vit_large_patch16_224"), gpu_spec("Tesla T4")
+    b = max_batch(spec, gpu, "amp")
+    assert max_batch(spec, gpu, "amp", optimizer_shards=2) >= b
+    assert not fits_in_memory(spec, gpu, 512, "amp") and fits_in_memory(spec, gpu, 1, "amp", optimizer_shards=2)

@@ -345,3 +345,17 @@ def test_estimate_headline_time_covers_train_and_val_like_the_energy():
     total = re.search(r"total " + unit + r" for 30 ep", out)
     assert total, out
     assert abs(_secs(total.group(1)) - 30 * epoch) <= 0.02 * 30 * epoch
+
+
+def test_estimate_zero1_shows_the_split_and_needs_ddp():
+    from typer.testing import CliRunner
+    from src.cli import app
+    args = ["estimate", "--model", "vit_base_patch16_224", "--gpu", "Tesla T4", "--n-gpus", "2",
+            "--batch", "64", "--precision", "amp", "--dataset-size", "5000"]
+    ok = CliRunner().invoke(app, args + ["--strategy", "ddp", "--zero1"], terminal_width=240)
+    assert ok.exit_code == 0, ok.output
+    assert "ZeRO-1" in ok.output and "(1 − 1/2)" in ok.output
+    plain = CliRunner().invoke(app, args + ["--strategy", "ddp"], terminal_width=240)
+    assert "ZeRO-1" not in plain.output
+    bad = CliRunner().invoke(app, args + ["--strategy", "single", "--zero1"], terminal_width=240)
+    assert bad.exit_code != 0 and "--zero1" in bad.output

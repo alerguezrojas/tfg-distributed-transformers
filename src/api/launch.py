@@ -385,7 +385,8 @@ def estimate(a: Assessment, predictor: Predictor) -> ls.EstimateView:
         spec, gpu_name=gpu_name, n_train=n_train, n_val=n_val, in_chans=in_chans,
         num_classes=classes, img_size=lf.image_size(cfg, a.values.overrides), model_name=model,
         epochs=form.epochs or cfg.epochs, batch_size=form.batch_size or cfg.batch_size,
-        free_gb=free_gb, resolve=lambda *args: _resolve(predictor, *args))
+        free_gb=free_gb, resolve=lambda *args: _resolve(predictor, *args),
+        zero_optimizer=cfg.zero_optimizer)
     if est.skipped:
         return _skipped(_skip_text(est.skipped))
     from src.i18n import cat

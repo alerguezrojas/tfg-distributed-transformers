@@ -333,6 +333,44 @@ grafo se recomputa por modelo no hay con qué ajustar ni validar un factor sin s
 predictor no lo modela (un entrenamiento con `training.grad_checkpointing: true` se predice con la
 memoria de sin él, que es una cota segura).
 
+
+### 3.2 ZeRO-1: el estado de Adam repartido (14/12/2026)
+
+Con `distributed.zero_optimizer: true` (estrategia `ddp`) el AdamW va envuelto en
+`ZeroRedundancyOptimizer`: cada GPU guarda solo `1/N` de `exp_avg` y `exp_avg_sq` (fp32, 8 B por
+parámetro). Los pesos y los gradientes siguen enteros en todas, y las activaciones no cambian. De
+los 16 B por parámetro de §3 (4 de pesos, 4 de gradiente, 8 de Adam) solo se reparten los 8 de Adam:
+
+```
+VRAM_ZeRO-1 = VRAM_DDP − (1 − 1/N) · 8 B · P
+```
+
+Es una cuenta de primeros principios, **sin ninguna constante ajustada** (`ADAM_STATE_BYTES_PER_PARAM`
+en `src/performance_model.py`). En el código es el parámetro `optimizer_shards` de `estimate_vram_gb`,
+`fits_in_memory` y `max_batch`, y `zero1=True` de `predict` (`paravit estimate --zero1`); por omisión
+(1) el resultado es el de siempre. Solo tiene sentido con `ddp`: `predict` lanza `ValueError` con otra
+estrategia, porque ignorarlo en silencio ocultaría un run mal configurado. Con una sola GPU no hay
+nada que repartir.
+
+**Calibración: ninguna. Validación (fuera de muestra):** 2 × T4 de Kaggle, AMP, DermaMNIST
+([`estrategias_t4.md`](estrategias_t4.md) §5, `research/datos/estrategias_t4_kaggle.csv`). El ahorro
+medido es el pico DDP menos el pico ZeRO-1 (`peak_alloc_mib`, mismo lote global):
+
+| Modelo | Parámetros | Lote global | Ahorro predicho | Ahorro medido | Error |
+|---|---:|---:|---:|---:|---:|
+| ViT-B | 85 804 039 | 64 | 327,3 MiB | 327 MiB | +0,1 % |
+| ViT-L | 303 308 807 | 32 | 1 157,0 MiB | 1 156 MiB | +0,1 % |
+| ViT-L | 303 308 807 | 48 | 1 157,0 MiB | 1 163 MiB | −0,5 % |
+| ViT-L | 303 308 807 | 64 | 1 157,0 MiB | 1 151 MiB | +0,5 % |
+
+**Qué no se modela:** el coste en **tiempo** de ZeRO-1 (+6-9 % medido, una sola máquina): el
+tiempo predicho de un run con ZeRO-1 es el de DDP, y la nota de la predicción lo avisa. Por eso la
+validación del tiempo contra runs reales sigue excluyendo los runs con `zero=1` (`ddp_variant`). La
+memoria de DDP en sí queda un 3-8 % por debajo de lo medido (nota de `estrategias_t4.md` §5); el
+ahorro de ZeRO-1 es una diferencia y no hereda ese sesgo. La página Launch (Streamlit y web v2) lee
+`distributed.zero_optimizer` de la config del formulario y lo aplica a la memoria de la estimación.
+FSDP sigue sin modelarse.
+
 ---
 
 ## 4. Calibration vs. validation (be honest about which is which)

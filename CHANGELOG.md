@@ -6,6 +6,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Memoria de ZeRO-1 en el predictor**: `paravit estimate --strategy ddp --zero1` (y `zero1=True`
+  en `predict`, `optimizer_shards` en `estimate_vram_gb`, `fits_in_memory` y `max_batch`) reparte
+  entre las GPU los 8 B por parámetro del estado de Adam: el pico por GPU baja `(1 − 1/N) · 8 B · P`.
+  Es de primeros principios, sin constantes ajustadas, y acierta dentro del ±0,5 % en las cuatro
+  medidas de 2 × T4 (ViT-B y ViT-L, fuera de muestra;
+  [`docs/performance_model.md`](docs/performance_model.md) §3.2). La página Launch lee
+  `distributed.zero_optimizer` de la config para la memoria. El tiempo de ZeRO-1 (+6-9 % medido en
+  una sola máquina) no se modela y la validación del tiempo sigue excluyendo esos runs. Con otra
+  estrategia distinta de `ddp`, `--zero1` se rechaza.
 - **Kernel de Kaggle `kaggle/estrategias_t4`** (2 × T4, DermaMNIST descargado de Zenodo, AMP): ViT-B
   con el mismo lote global (64) y todas las estrategias (una T4, DDP, DDP + ZeRO-1, DDP con
   compresión fp16 y PowerSGD, FSDP2 como ZeRO-3 y ZeRO-2, pipeline), y ViT-L con 16-32 imágenes
