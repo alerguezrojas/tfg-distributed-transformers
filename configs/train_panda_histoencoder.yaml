@@ -1,0 +1,39 @@
+# PANDA con HistoEncoder (XCiT-S/16 preentrenado con DINO en 48 M de teselas de próstata) — RTX 3060 Ti local.
+# Igual que train_panda.yaml salvo el modelo; sirve para compararlo con el ViT de ImageNet.
+# Los pesos (104 MB) se descargan y se comprueba su SHA-256 la primera vez; licencia Apache-2.0.
+# Su normalización original es la de su dataset; aquí los transforms aplican la de ImageNet.
+# Para el XCiT-M (83,9 M): name: "histoencoder_prostate_m" y bajar batch_size si falta memoria.
+
+data:
+  name: panda
+  # root: lo pone el perfil de máquina (configs/machines/)
+  image_size: 512
+  num_workers: 4
+
+model:
+  name: "histoencoder_prostate_s"
+  pretrained: true
+  dropout: 0.1
+  img_size: 512         # debe coincidir con data.image_size (el XCiT no ata los pesos a la resolución)
+  # pooling: cls        # 'cls' (token de clase, por defecto) o 'mean' (media de los tokens de parche)
+  # freeze_backbone: true   # sonda lineal
+
+training:
+  epochs: 15
+  batch_size: 16
+  lr: 0.0001
+  lr_min: 0.000001
+  weight_decay: 0.05
+  warmup_epochs: 1
+  llrd_decay: 0.75
+  grad_clip: 1.0
+  early_stopping_patience: 5
+  log_batch_every: 10
+  seed: 42
+  select_by: qwk        # kappa cuadrático ponderado, la métrica oficial de PANDA
+
+checkpoint:
+  dir: "checkpoints/local"
+
+output:
+  env: "local"

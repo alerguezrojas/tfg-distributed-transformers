@@ -9,6 +9,12 @@
 > Actualizado el 14/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
+**En curso (14/12/2026): HistoEncoder integrado** como backbone registrado
+(`histoencoder_prostate_s`/`_m`, PR pendiente de merge; [`modelos/README.md`](modelos/README.md)).
+Falta entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta del tutor del 15/12:
+punto de partida en PANDA, miembro del conjunto y prueba fuera de muestra del predictor con una
+arquitectura nueva).
+
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
 
@@ -766,6 +772,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Registro de backbones (`BackboneSpec`), adaptador `hf:` de `transformers`, I-JEPA ViT-H/14 y
       sonda lineal (`model.freeze_backbone`); guía en [modelos/README.md](modelos/README.md).
 - [ ] Entrenar y comparar JEPA frente a un ViT supervisado en PANDA (alumno nuevo; protocolo en la guía).
+- [x] HistoEncoder (XCiT, patología de próstata) registrado; pendiente entrenarlo en PANDA.
 - [ ] Normalización propia del backbone (hoy solo se avisa si difiere de ImageNet).
 
 ### Fase 4 — Instrumentación, observabilidad e inferencia

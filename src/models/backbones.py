@@ -230,3 +230,89 @@ def _ijepa(name: str, repo: str, description: str) -> BackboneSpec:
 
 _ijepa("ijepa_vith14_1k", "facebook/ijepa_vith14_1k", "I-JEPA ViT-H/14, ImageNet-1k, 224 px")
 _ijepa("ijepa_vith14_22k", "facebook/ijepa_vith14_22k", "I-JEPA ViT-H/14, ImageNet-22k, 224 px")
+
+
+# ── HistoEncoder (XCiT de timm + pesos DINO de próstata) ─────────────────────
+
+@dataclass(frozen=True)
+class _HistoEncoderWeights:
+    timm_name: str      # arquitectura de timm que construye su código (histoencoder/functional/_model.py)
+    url: str
+    sha256: str         # del fichero descargado, calculado el 14/12/2026
+
+
+_HISTOENCODER_WEIGHTS = {
+    "histoencoder_prostate_s": _HistoEncoderWeights(
+        "xcit_small_12_p16_224",
+        "https://dl.dropboxusercontent.com/s/tbff9wslc8p7ie3/prostate_small.pth?dl=0",
+        "1f3bf05af7dd44ef5a07e6319c780cd9357c5243ddfacdf4576459ae1e695ccb"),
+    "histoencoder_prostate_m": _HistoEncoderWeights(
+        "xcit_medium_24_p16_224",
+        "https://dl.dropboxusercontent.com/s/k1fr09x5auki8sp/prostate_medium.pth?dl=0",
+        "1bc5ac2ba9612ee05d25f26680e65016c8a46a977ef74e16d5fb6e2e4d7640ee"),
+}
+
+
+def _sha256_of(path: str) -> str:
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_histoencoder_state(name: str) -> dict:
+    """State dict oficial de ``name``, descargado (o de la caché de ``torch.hub``) y con el
+    SHA-256 comprobado antes de usarlo: el enlace es de un Dropbox ajeno al proyecto."""
+    import os
+    w = _HISTOENCODER_WEIGHTS[name]
+    fname = f"{name}.pth"
+    state = torch.hub.load_state_dict_from_url(w.url, map_location="cpu", weights_only=True,
+                                               file_name=fname)
+    cached = os.path.join(torch.hub.get_dir(), "checkpoints", fname)
+    got = _sha256_of(cached)
+    if got != w.sha256:
+        os.remove(cached)   # fichero corrupto o cambiado: que el siguiente intento lo baje de nuevo
+        raise ValueError(f"los pesos de '{name}' descargados de {w.url} no coinciden con el "
+                         f"SHA-256 esperado ({got} frente a {w.sha256}); no se usan")
+    return state
+
+
+def build_histoencoder(name: str, cfg: dict) -> nn.Module:
+    """XCiT de timm sin cabeza (``num_classes=0``): (B, 3, H, W) → (B, num_features).
+
+    ``pooling='cls'`` es el token de clase de la atención de clase de XCiT; ``'mean'`` usa el
+    ``global_pool='avg'`` de timm (media de los tokens de parche). La resolución no cambia la
+    forma de los pesos: el XCiT usa codificación de posición sinusoidal.
+    """
+    import timm
+    if cfg.get("in_chans", 3) != 3:
+        raise ValueError(f"'{name}' expects 3-channel (RGB) images, the dataset has "
+                         f"{cfg['in_chans']}; pick a 3-channel dataset or a timm model")
+    w = _HISTOENCODER_WEIGHTS[name]
+    kwargs = {"pretrained": False, "num_classes": 0,
+              "global_pool": "avg" if cfg.get("pooling") == "mean" else "token"}
+    if cfg.get("img_size"):
+        kwargs["img_size"] = cfg["img_size"]
+    model = timm.create_model(w.timm_name, **kwargs)
+    if cfg.get("pretrained", True):
+        model.load_state_dict(load_histoencoder_state(name), strict=True)
+    return model
+
+
+_HISTOENCODER_NOTE = ("pesos DINO con 48 M de teselas de próstata (Pohjonen et al., J. Pathol. "
+                      "Inform. 23, 2026, 100715; arXiv:2411.11458); su normalización original es "
+                      "la media/desviación estimada de su dataset, aquí se usa la de ImageNet "
+                      "que aplican los transforms")
+
+
+def _histoencoder(name: str, description: str) -> BackboneSpec:
+    return register_backbone(BackboneSpec(
+        name=name, source="timm", build=lambda cfg, _n=name: build_histoencoder(_n, cfg),
+        description=f"{description}; {_HISTOENCODER_NOTE}", pooling="cls", patch_size=16,
+        default_img_size=224, llrd=True, license="Apache-2.0"))
+
+
+_histoencoder("histoencoder_prostate_s", "HistoEncoder prostate_small (XCiT-S/16, 12 bloques, 25,9 M)")
+_histoencoder("histoencoder_prostate_m", "HistoEncoder prostate_medium (XCiT-M/16, 24 bloques, 83,9 M)")
