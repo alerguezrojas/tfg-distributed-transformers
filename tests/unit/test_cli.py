@@ -3,6 +3,7 @@
 Only the pure argv builders are tested — the Typer commands just assemble these
 and shell out, so covering the builders covers what could break.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -354,11 +355,15 @@ def test_estimate_zero1_shows_the_split_and_needs_ddp():
             "--batch", "64", "--precision", "amp", "--dataset-size", "5000"]
     ok = CliRunner().invoke(app, args + ["--strategy", "ddp", "--zero1"], terminal_width=240)
     assert ok.exit_code == 0, ok.output
-    assert "ZeRO-1" in ok.output and "(1 − 1/2)" in ok.output
+    assert "ZeRO-1" in ok.output
+    assert "(1 − 1/2)" in ok.output
     plain = CliRunner().invoke(app, args + ["--strategy", "ddp"], terminal_width=240)
     assert "ZeRO-1" not in plain.output
     bad = CliRunner().invoke(app, args + ["--strategy", "single", "--zero1"], terminal_width=240)
-    assert bad.exit_code != 0 and "--zero1" in bad.output
+    assert bad.exit_code == 2
+    # Rich wraps and colours the error box (narrower in CI): compare without ANSI or spaces
+    flat = re.sub(r"\x1b\[[0-9;]*m|[\s│]", "", bad.output)
+    assert "--zero1onlyappliesto--strategyddp" in flat
     unknown = CliRunner().invoke(app, args + ["--strategy", "bogus", "--zero1"], terminal_width=240)
     assert unknown.exit_code == 2          # clean usage error, no traceback
     assert unknown.exception is None or isinstance(unknown.exception, SystemExit)

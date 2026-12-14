@@ -499,10 +499,12 @@ def test_predict_zero1_lowers_only_the_memory():
     kw = dict(n_gpus=2, dataset_size=5000, batch=64, precision="amp", model=model_spec("vit_base_patch16_224"))
     base, z = predict("ddp", "vit_base_patch16_224", "Tesla T4", **kw), \
         predict("ddp", "vit_base_patch16_224", "Tesla T4", zero1=True, **kw)
-    assert base.optimizer_shards == 1 and z.optimizer_shards == 2
+    assert base.optimizer_shards == 1
+    assert z.optimizer_shards == 2
     assert z.vram_per_gpu_gb < base.vram_per_gpu_gb
-    assert z.time_per_epoch_train_s == base.time_per_epoch_train_s
-    assert any("ZeRO-1" in n for n in z.notes) and not any("ZeRO-1" in n for n in base.notes)
+    assert z.time_per_epoch_train_s == pytest.approx(base.time_per_epoch_train_s)
+    assert any("ZeRO-1" in n for n in z.notes)
+    assert not any("ZeRO-1" in n for n in base.notes)
     # one GPU: nothing to split
     one = predict("ddp", "vit_base_patch16_224", "Tesla T4", n_gpus=1, zero1=True)
     assert one.optimizer_shards == 1
