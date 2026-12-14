@@ -35,6 +35,13 @@ from src.i18n import fmt_int, is_es, pct as pct_text, tr
 MFU: float = 0.17                 # model-FLOPs utilization (fraction of peak)
 TRAIN_FLOPS_FACTOR: float = 3.0   # forward+backward ≈ 3× forward
 BYTES_PER_PARAM_GRAD_OPT: int = 16  # fp32 Adam: 4 (w) + 4 (grad) + 8 (m,v)
+# The part of the 16 B that ZeRO-1 (DDP + ZeroRedundancyOptimizer) splits among the GPUs: Adam's
+# exp_avg and exp_avg_sq, 2 × 4 B fp32. First principles, no fitted constant. Validated
+# out-of-sample (none of the points calibrated it) on 2 × T4 (Kaggle, AMP, DermaMNIST;
+# docs/estrategias_t4.md §5, docs/research/datos/estrategias_t4_kaggle.csv): saving DDP → ZeRO-1
+# measured 327 MiB with ViT-B (P = 85 804 039; predicted 327.3) and 1 156 / 1 163 / 1 151 MiB with
+# ViT-L (P = 303 308 807; predicted 1 157.0) at global batch 32 / 48 / 64.
+ADAM_STATE_BYTES_PER_PARAM: int = 8
 CUDA_OVERHEAD_GB: float = 0.6     # context + cudnn workspaces
 # Fraction of VRAM actually usable for training: PyTorch's caching allocator
 # reserves context + workspaces + fragmentation, so you OOM before 100%.
@@ -560,7 +567,7 @@ def uses_saved_memory_model(model: ModelSpec) -> bool:
 
 
 def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
-                     stages: int = 1) -> float:
+                     stages: int = 1, optimizer_shards: int = 1) -> float:
     """Peak VRAM (GB) for training: weights+grad+optimizer + activations (+ overhead).
 
     With a measured ``saved_gb_per_img`` the activations are ``K · saved · batch`` (see
@@ -571,9 +578,14 @@ def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
     (the CUDA context, 0.3-0.5 GB, is left to USABLE_VRAM_FRACTION).
     ``stages > 1`` (model parallel / pipeline): each GPU holds ~1/stages of the blocks,
     so of the weights, optimizer state and the activations of the batch (GPipe keeps those
-    of every micro-batch until the backward); the CUDA overhead is per GPU."""
+    of every micro-batch until the backward); the CUDA overhead is per GPU.
+    ``optimizer_shards = N > 1`` (ZeRO-1, DDP only): each GPU keeps 1/N of Adam's state, so the
+    peak drops by ``(1 − 1/N) · 8 B · P`` (see ADAM_STATE_BYTES_PER_PARAM); weights and gradients
+    stay whole. With 1 (default) the result is the plain one."""
     p = model.params_m * 1e6
     weights_opt_gb = BYTES_PER_PARAM_GRAD_OPT * p / 1e9
+    if optimizer_shards > 1:
+        weights_opt_gb -= (1 - 1 / optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * p / 1e9
     if precision in ("amp", "bf16"):
         weights_opt_gb += 2 * p / 1e9          # extra fp16 copy of weights+grad
     if uses_saved_memory_model(model):
@@ -586,18 +598,19 @@ def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
 
 
 def fits_in_memory(model: ModelSpec, gpu: GpuSpec, batch: int,
-                   precision: str = "fp32", stages: int = 1) -> bool:
+                   precision: str = "fp32", stages: int = 1, optimizer_shards: int = 1) -> bool:
     """Fits if the estimate is within the *usable* VRAM (not 100% of it)."""
-    return estimate_vram_gb(model, batch, precision, stages) <= gpu.vram_gb * USABLE_VRAM_FRACTION
+    return (estimate_vram_gb(model, batch, precision, stages, optimizer_shards)
+            <= gpu.vram_gb * USABLE_VRAM_FRACTION)
 
 
 def max_batch(model: ModelSpec, gpu: GpuSpec, precision: str = "fp32",
-              cap: int = 512, stages: int = 1) -> int:
+              cap: int = 512, stages: int = 1, optimizer_shards: int = 1) -> int:
     """Largest power-of-two-ish batch that fits in this GPU's VRAM (0 if none)."""
     b = 1
     best = 0
     while b <= cap:
-        if fits_in_memory(model, gpu, b, precision, stages):
+        if fits_in_memory(model, gpu, b, precision, stages, optimizer_shards):
             best = b
         else:
             break
@@ -807,6 +820,7 @@ class Prediction:
     # "measured" (rc_measured), "three-term" (mixed precision, section 8) or "mfu".
     train_ips_per_gpu: float = 0.0
     throughput_model: str = THROUGHPUT_MFU
+    optimizer_shards: int = 1          # N > 1: ZeRO-1 splits Adam's state among N GPUs (memory only)
 
 
 def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
@@ -816,7 +830,8 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
             rio_measured: float | None = None,
             val_size: int | None = None,
             model: ModelSpec | None = None,
-            micro_batches: int = DEFAULT_MICRO_BATCHES) -> Prediction | None:
+            micro_batches: int = DEFAULT_MICRO_BATCHES,
+            zero1: bool = False) -> Prediction | None:
     """Closed-form prediction for any combination. Returns None for unknown specs.
 
     ``batch`` is the GLOBAL batch; it is split across the n GPUs for DDP.
@@ -825,7 +840,12 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     Pass ``rc_measured`` / ``rio_measured`` to calibrate against a real benchmark.
     ``model`` overrides the MODEL_TABLE lookup by name — e.g. a spec built from an
     automatic profile (src/model_profile.py) for a model outside the table.
+    ``zero1`` (``distributed.zero_optimizer``) lowers the memory only: Adam's state is split among
+    the n GPUs. It is a DDP option: with another strategy it raises ``ValueError`` (a silent
+    ignore would hide a misconfigured run). Its time cost (+6-9 % on one machine) is not modelled.
     """
+    if zero1 and strategy != "ddp":
+        raise ValueError(f"zero1 (ZeRO-1) only applies to the 'ddp' strategy, not '{strategy}'.")
     if model is None:
         model = model_spec(model_name)
     gpu = gpu_spec(gpu_name)
@@ -869,11 +889,12 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     e_epoch_wh = e_train_wh + e_eval_wh
 
     stages = n_gpus if strategy in SPLIT_STRATEGIES else 1
-    vram = estimate_vram_gb(model, batch_per_gpu, precision, stages)
+    shards = n_gpus if zero1 and n_gpus > 1 else 1
+    vram = estimate_vram_gb(model, batch_per_gpu, precision, stages, shards)
     # Use the SAME usable-VRAM threshold (0.92) as max_batch/fits_in_memory, so the
     # `fits` flag, the OOM note and the recommended batch never contradict each other.
-    fits = fits_in_memory(model, gpu, batch_per_gpu, precision, stages)
-    rec_b = max_batch(model, gpu, precision, stages=stages)
+    fits = fits_in_memory(model, gpu, batch_per_gpu, precision, stages, shards)
+    rec_b = max_batch(model, gpu, precision, stages=stages, optimizer_shards=shards)
 
     notes: list[str] = []
     if strategy == "model_parallel":
@@ -900,6 +921,14 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
                         "La potencia de las estrategias con el modelo partido (y el coste del "
                         "pipeline por micro-batch) está calibrada solo en 2 × Tesla T4 con AMP; "
                         "aquí se extrapola."))
+    if shards > 1:
+        saved = (1 - 1 / shards) * ADAM_STATE_BYTES_PER_PARAM * model.params_m * 1e6 / 1e9
+        notes.append(tr("ZeRO-1: Adam's state is split among {n} GPUs, which saves {s:.2f} GB per "
+                        "GPU (validated on 2 × T4, ±0.5 %). Its time cost (+6-9 % measured on one "
+                        "machine) is not modelled.",
+                        "ZeRO-1: el estado de Adam se reparte entre {n} GPU, lo que ahorra "
+                        "{s:.2f} GB por GPU (validado en 2 × T4, ±0,5 %). Su coste en tiempo "
+                        "(+6-9 % medido en una sola máquina) no se modela.", n=shards, s=saved))
     if strategy == "heterogeneous":
         notes.append(tr("Synchronous DDP runs at the pace of the slowest worker (the CPU); "
                         "imbalanced hardware penalizes.",
@@ -993,7 +1022,7 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
         energy_train_wh=e_train_wh, energy_eval_wh=e_eval_wh,
         energy_per_epoch_wh=e_epoch_wh, energy_total_wh=e_epoch_wh * epochs,
         power_calibrated=gpu.power_calibrated,
-        train_ips_per_gpu=rc_p, throughput_model=tp_model,
+        train_ips_per_gpu=rc_p, throughput_model=tp_model, optimizer_shards=shards,
     )
 
 

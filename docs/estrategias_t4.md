@@ -118,7 +118,7 @@ Decisiones:
 
 - **ZeRO-1 en memoria: sí se puede predecir.** El ahorro sale de primeros principios (Adam guarda
   8 B por parámetro y cada GPU se queda con `1/N`), sin constantes ajustadas, y acierta en los cuatro
-  casos. Es el siguiente cambio del predictor. Su coste en tiempo (6-9 %) solo está medido en esta
+  casos. Ya está implementado en el predictor (`paravit estimate --zero1`, [`performance_model.md`](performance_model.md) §3.2). Su coste en tiempo (6-9 %) solo está medido en esta
   máquina y no se modela todavía.
 - **La burbuja del pipeline queda validada** (+2 %); ya estaba en el predictor.
 - **FSDP sigue sin modelarse.** El ahorro frente a DDP es estable por parámetro (9,1 B/parámetro
