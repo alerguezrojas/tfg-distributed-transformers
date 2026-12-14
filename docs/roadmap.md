@@ -6,8 +6,18 @@
 
 ## Estado actual
 
-> Actualizado el 08/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 14/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
+carpeta de reuniones del autor (fuera del repo).
+
+
+- **Web v2, navegación cómoda** (PR #396). A petición del autor ("que la
+  web sea cómoda de usar"): barras fijas con `--sticky-top`, restauración del scroll al volver,
+  Runs sin doble scroll, panel de Launch que cabe, sin cajas con scroll para lo corto, visor del
+  log con ajuste de línea, búsqueda y saltos, menos aire arriba y "En esta página" en Overview y
+  Dataset. Reglas para las páginas futuras en [`web_v2.md`](web_v2.md), "Reglas de navegación".
 
 **Publicado en la 1.10.0 (08/12/2026).** A raíz de la comparativa con `tvis` y
 `deepkit-ml` que pidió el tutor ([`research/comparativa_tvis_deepkit.md`](research/comparativa_tvis_deepkit.md),
@@ -23,17 +33,44 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   `git_dirty`) y 4.6 (coste medido en Launch) de la comparativa; #348 y #324 cerradas; dos fallos
   intermitentes de la CI con causa real arreglados (PR #383).
 
+**Hecho el 12-14/12 (1.11.0): más técnicas de varias GPU** para el artículo, a
+petición del autor. ZeRO-1 y compresión del gradiente en DDP (fp16, PowerSGD con guardián para
+AMP), con la memoria máxima de GPU por época en `epoch_end` (PR #395), y FSDP2 como estrategia
+nueva `fsdp` (ZeRO-3 o ZeRO-2; sin monitores ni traza deep, PR #397). Las revisó el agente revisor:
+encontró y se arreglaron fallos que los tests en CPU no veían (ZeRO consolidaba tensores CPU por
+NCCL, PowerSGD con AMP se quedaba en NaN, pesos iniciales distintos por rank en FSDP, `--trace
+deep` colgaba FSDP). Humo en la GPU local (1 proceso, AMP) de todas. **Medidas en 2 × T4** con el
+kernel `kaggle/estrategias_t4` (PR #399, 12/12; [`estrategias_t4.md`](estrategias_t4.md)): DDP
+1,80× y lo más rápido; ZeRO-1/2/3 ahorran un 9/13/20 % de memoria por un 5-9 % de tiempo; la
+compresión no gana a 4 GB/s; el pipeline da 1,63× (predicho 1,60×); con ViT-L, FSDP ahorra 2,8 GB
+por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoint cuesta 35 s
+(ViT-B) a 2 min (ViT-L) y se hacía dos veces por época; desde el PR #400, una sola vez.
+**Hecho el 14/12 (PR #401):** el término de memoria de ZeRO-1 en el predictor
+(`paravit estimate --zero1`, `optimizer_shards`; validado: ±0,5 % en los cuatro casos;
+[`performance_model.md`](performance_model.md) §3.2); el tiempo de ZeRO-1 no se modela.
+**Siguiente en esta línea:** medidas de FSDP con `N=4` u otra máquina antes de modelarlo.
+
 **Siguiente.**
-- Idea 4.3 de la comparativa, la de más valor para el artículo: con los tiempos por bloque que ya
-  guarda la radiografía (`block_fwd_ms`, `block_bwd_ms`, eventos CUDA), contrastar el término de
-  cómputo del predictor bloque a bloque en varios modelos (separando calibración y validación).
+- **Hecho el 12/12 (1.11.0):** idea 4.3, el modelo de tres términos bloque a bloque
+  en la RTX 3060 Ti ([`performance_model.md`](performance_model.md) §9). A 224 px, la suma
+  de los bloques de ViT y DeiT entre −10 % y +7 % y el paso entero con un 6 % de error medio (en
+  parte dentro de muestra: cinco de las nueve configuraciones son puntos del ajuste). Swin-T se
+  queda corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes
+  guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %).
+  Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
+  un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
+- Con los resultados de Kaggle: documentar la comparación de estrategias y decidir qué términos
+  necesita el predictor (memoria repartida de ZeRO/FSDP, tráfico de PowerSGD).
 - Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).
 - La importación de runs desde la página Dataset (escribe en `logs/`: necesita su propio diseño de
   seguridad). Hueco pendiente: la evolución del Grad-CAM no cubre tareas multietiqueta ni binarias
   (mismo alcance que `/cases`).
 - Para ver la web al retomar: `uv sync`, `cd frontend && pnpm install --frozen-lockfile && pnpm build` y `uv run paravit.py web`
   (puerto 8600; imprime el enlace con el token para lanzar). En el PC del autor corría como unidad
-  transitoria de systemd, que no sobrevive al reinicio.
+  transitoria de systemd, que no sobrevive al reinicio. La radiografía se ve en "Dentro del modelo",
+  modo *X-ray*, de los runs de ViT-B en DermaMNIST `08122026_215626` (3 épocas) y `08122026_220712`
+  (con el coste de la medida aparte); sus `.npz` no se versionan, así que en otra máquina hay que
+  entrenar con `--xray`.
 
 **Publicado en la 1.9.0 (08/12/2026; cerrado el 06/12, después de la 1.8.0).**
 - **Dentro del modelo, rediseño** (decidido por delegación del autor: las dos maquetas). La pestaña
@@ -503,7 +540,7 @@ rank global, resultados de test atribuidos por carpeta, QWK y semilla en los res
 de GPU); fase 1, entorno y perfiles de máquina (`paravit doctor`, torch por CUDA); fase 2, un solo
 lanzador con un registro de estrategias; fase 3, web; fase 4, clúster (Slurm, Apptainer); fase 5,
 estrategias nuevas (pipeline con micro-lotes, acumulación de gradientes y *activation
-checkpointing*, FSDP2, ZeRO-1), cada una con su término en el predictor y validada en Kaggle.
+checkpointing*, FSDP2, ZeRO-1; ZeRO-1, la compresión del gradiente de DDP y FSDP2 ya están implementados, falta medirlos en Kaggle), cada una con su término en el predictor y validada en Kaggle.
 Antes de modelarlas hay que medir el ancho de banda real entre las dos T4.
 
 **Avance del plan (23/11/2026):**

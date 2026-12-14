@@ -30,8 +30,8 @@ _EXCLUDED_PREFIX = "eval_"
 _DEFAULT_DATASET = "bigearthnet"
 _MB_PER_GB = 1024.0
 #: Strategies that put one process on several GPUs or one process per GPU.
-_MULTI_GPU = ("ddp", "model_parallel", "pipeline")
-_DATA_PARALLEL = ("ddp", "heterogeneous")
+_MULTI_GPU = ("ddp", "fsdp", "model_parallel", "pipeline")
+_DATA_PARALLEL = ("ddp", "fsdp", "heterogeneous")
 LOGGING_LEVELS = ("Basic", "Full", "Custom")
 _FULL = "full"
 
@@ -49,6 +49,7 @@ class ConfigOption:
     seed: int | None
     img_size: int | None
     precision: str | None = None      # only if the config fixes it
+    zero_optimizer: bool = False      # distributed.zero_optimizer (ZeRO-1; only ddp honours it)
 
     @property
     def label(self) -> str:
@@ -73,7 +74,8 @@ def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
         model=str(name) if name else None, epochs=_int(train.get("epochs")),
         batch_size=_int(train.get("batch_size")), seed=_int(train.get("seed")),
         img_size=_int(model.get("img_size")) or _int(data.get("image_size")),
-        precision=str(train["precision"]) if train.get("precision") else None)
+        precision=str(train["precision"]) if train.get("precision") else None,
+        zero_optimizer=(cfg.get("distributed") or {}).get("zero_optimizer") is True)
 
 
 def is_launchable(path: Path) -> bool:
@@ -184,7 +186,8 @@ def logging_for_preset(level: str, strategy: str, custom: Logging | None = None)
         return chosen
     trace = chosen.trace if chosen.trace in spec.trace_choices else spec.trace_choices[-1]
     inspect = () if "inspect" in spec.unsupported else chosen.inspect
-    return Logging(chosen.monitor, trace, chosen.layers, chosen.fn, inspect)
+    monitor = chosen.monitor and "monitor" not in spec.unsupported
+    return Logging(monitor, trace, chosen.layers, chosen.fn, inspect)
 
 
 def trace_choices(strategy: str) -> tuple[str, ...]:
@@ -193,6 +196,13 @@ def trace_choices(strategy: str) -> tuple[str, ...]:
         return tuple(t for t in get_strategy(strategy).trace_choices if t in TRACES and t != "off")
     except ValueError:
         return ("simple",)
+
+
+def monitor_supported(strategy: str) -> bool:
+    try:
+        return "monitor" not in get_strategy(strategy).unsupported
+    except ValueError:
+        return True
 
 
 def inspect_supported(strategy: str) -> bool:
@@ -305,12 +315,13 @@ def time_error_text(gpu: str, precision: str, throughput_model: str) -> tuple[st
     return _ERR_FLOPS_ONLY, False
 
 
-def _largest_batch(spec: ModelSpec, free_gb: float, precision: str, stages: int) -> int:
+def _largest_batch(spec: ModelSpec, free_gb: float, precision: str, stages: int,
+                   optimizer_shards: int = 1) -> int:
     """Largest per-GPU batch whose estimated peak fits ``free_gb`` (0 if none, capped at 1024)."""
     best, low, high = 0, 1, 1024
     while low <= high:
         mid = (low + high) // 2
-        if estimate_vram_gb(spec, mid, precision, stages) <= free_gb:
+        if estimate_vram_gb(spec, mid, precision, stages, optimizer_shards) <= free_gb:
             best, low = mid, mid + 1
         else:
             high = mid - 1
@@ -321,11 +332,14 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
              in_chans: int | None, num_classes: int | None, img_size: int | None,
              model_name: str | None, epochs: int | None, batch_size: int | None,
              free_gb: float | None = None,
-             resolve: run_estimate.SpecResolver | None = None) -> Estimate:
+             resolve: run_estimate.SpecResolver | None = None,
+             zero_optimizer: bool = False) -> Estimate:
     """Analytic estimate of the run of ``spec`` on ``gpu_name``, as ``paravit estimate`` does.
 
     The per-GPU batch of the form is the global one divided over the data-parallel GPUs (the
-    predictor takes the global batch). Nothing is guessed: with a missing figure the answer
+    predictor takes the global batch). ``zero_optimizer`` (the config's ``distributed.zero_optimizer``)
+    only counts with ``ddp``: Adam's state is split among the GPUs, which lowers the memory (the
+    time is not modelled). Nothing is guessed: with a missing figure the answer
     is ``skipped`` with the reason."""
     resolve = resolve or run_estimate.resolve_spec
     need = {"model": model_name, "batch size": batch_size, "epochs": epochs,
@@ -346,6 +360,8 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     precision = spec.precision or "fp32"
     extra = {"micro_batches": spec.micro_batches or DEFAULT_MICRO_BATCHES} \
         if strategy == "pipeline" else {}
+    if zero_optimizer and strategy == "ddp":
+        extra["zero1"] = True
     batch = batch_size * (n if strategy in _DATA_PARALLEL else 1)
     p = predict(strategy, model_name, gpu.name, n_gpus=n, dataset_size=n_train, batch=batch,
                 precision=precision, epochs=epochs, val_size=n_val, model=model, **extra)
@@ -360,7 +376,7 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,
         vram_gb=p.vram_per_gpu_gb, free_gb=free_gb, capacity_gb=capacity, fits=fits,
-        max_batch=_largest_batch(model, limit, precision, stages) if not fits else per_gpu_batch,
+        max_batch=_largest_batch(model, limit, precision, stages, p.optimizer_shards) if not fits else per_gpu_batch,
         energy_wh=p.energy_total_wh, time_error=error, calibrated=calibrated,
         basis=run_estimate.describe_throughput(p.throughput_model),
         notes=tuple(p.notes))
@@ -495,6 +511,7 @@ __all__ = [  # the names the page imports; the rest is internal
     "ConfigOption", "Estimate", "FormValues", "Logging", "LOGGING_LEVELS", "StrategyOption",
     "build_spec", "default_gpus", "estimate", "form_problems", "format_duration",
     "frequent_models", "free_gb_of", "hides_batch_and_precision", "inspect_supported",
+    "monitor_supported",
     "is_free", "image_size", "logging_for_preset", "memory_advice", "short_command", "strategy_options",
     "train_configs", "trace_choices", "default_precision", "sizes_from_config", "sizes_from_runs", "DatasetSize", "active_machine", "overrides_from",
     "FNS", "INSPECTS", "LAYERS", "PRECISIONS", "OVERRIDE_KEYS",

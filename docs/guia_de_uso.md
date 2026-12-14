@@ -140,7 +140,7 @@ Opciones principales:
 
 | Opción | Valores | Efecto |
 |---|---|---|
-| `--strategy` | `single` · `ddp` · `model_parallel` · `pipeline` · `heterogeneous` | Estrategia de distribución (también vale `model-parallel`); las distribuidas se lanzan solas con `torchrun` |
+| `--strategy` | `single` · `ddp` · `fsdp` · `model_parallel` · `pipeline` · `heterogeneous` | Estrategia de distribución (también vale `model-parallel`); las distribuidas se lanzan solas con `torchrun` |
 | `--micro-batches` | entero (por defecto 4) | Solo `pipeline` (GPipe): en cuántos micro-lotes se parte cada lote para que las dos GPU trabajen a la vez |
 | `--config` | fichero YAML | Rutas, modelo, lote, épocas, regularización (sección 4) |
 | `--model` | id de timm | Sustituye el modelo del config (`vit_tiny_patch16_224`, `resnet50`…) |
@@ -564,6 +564,34 @@ config es **por GPU**. Con varios nodos, ejecutar el mismo comando en cada uno c
 ```bash
 uv run paravit.py train --strategy ddp --config configs/train_ddp_verode.yaml \
     --nnodes 2 --node-rank 0 --master-addr nodo0 --n-gpus 1
+```
+
+Dos opciones de `ddp`, en la sección `distributed:` del config (o con `--set`), para ahorrar
+memoria o tráfico; con otra estrategia el validador las rechaza:
+
+| Clave | Valores (por omisión) | Qué hace |
+|---|---|---|
+| `distributed.zero_optimizer` | `true` · `false` (`false`) | ZeRO-1: reparte el estado de AdamW entre los ranks (`ZeroRedundancyOptimizer`). Misma trayectoria de entrenamiento, menos memoria por GPU; cuesta una difusión de los parámetros tras cada paso. |
+| `distributed.comm_hook` | `none` · `fp16` · `powersgd` (`none`) | Comprime el gradiente en el all-reduce. `fp16` lo envía en media precisión; con AMP, un gradiente escalado que desborde fp16 hace que el `GradScaler` salte el paso. `powersgd` lo aproxima por bajo rango (solo CUDA); con AMP, si un bucket llega con inf/NaN (desbordamiento del `GradScaler`) el all-reduce de P y Q propaga el inf a todos los ranks y cada uno descarta la memoria de PowerSGD (sin colectivas extra), para que un desbordamiento no la envenene y congele el run. `bf16` no se admite (la T4 no lo soporta bien en NCCL). |
+| `distributed.powersgd_rank` | entero ≥ 1 (`2`) | Rango de la aproximación; más bajo comprime más y converge peor. |
+| `distributed.powersgd_warmup_steps` | entero ≥ 2 (`100`) | Pasos con all-reduce normal antes de comprimir. PyTorch recomienda empezar en torno al 10 % de los pasos del entrenamiento (su valor propio, 1000, no comprimiría nunca un run corto) y exige más de 1 por la realimentación de error. |
+
+```bash
+uv run paravit.py train --strategy ddp --config configs/train_demo_ddp.yaml \
+    --set distributed.zero_optimizer=true --set distributed.comm_hook=fp16
+```
+
+**Datos con el modelo repartido (`fsdp`).** FSDP2: cada GPU guarda solo una parte de los pesos,
+los gradientes y el estado de AdamW (se reúnen bloque a bloque al calcular). Se lanza igual que
+`ddp` (`torchrun`, lote **por GPU**) y necesita torch >= 2.6. `fsdp.reshard_after_forward: true`
+(por omisión) libera los pesos reunidos tras cada forward, como ZeRO-3; `false` los mantiene hasta
+el backward, como ZeRO-2 (más memoria, menos tráfico). Los checkpoints son `state_dict` completos y
+normales. No admite `--monitor`, `--xray`, `--inspect` ni `--trace deep` (leen pesos o hacen forwards solo en el rank 0), y el predictor aún no lo modela. Los pesos iniciales y los *buffers* (estadísticos de BatchNorm) se difunden desde el rank 0 (arranque y antes de cada evaluación), como hace DDP; `--resume` lee el checkpoint en CPU. Con
+`grad_accum_steps` cada micro-lote sincroniza (correcto, pero sin el ahorro de DDP). Para comparar
+la memoria por GPU con DDP, `epoch_end.train.gpu_peak_alloc_mb` (ver `docs/eventos.md`).
+
+```bash
+uv run paravit.py train --strategy fsdp --config configs/train_fsdp_kaggle.yaml --precision amp
 ```
 
 **Paralelismo de modelo (`model-parallel`).** Parte el ViT en dos etapas, una por GPU

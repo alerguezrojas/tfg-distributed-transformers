@@ -108,8 +108,8 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
     ``strategy`` is a canonical name or an alias of the strategy registry. Plain-process
     strategies run their script directly; the distributed ones run under torchrun. A flag the
     strategy cannot honour (``StrategySpec.unsupported``) is not forwarded, except
-    ``batch_size`` / ``inspect``, whose absence would change what the user asked for: those
-    raise ``ValueError``.
+    ``batch_size`` / ``inspect`` / ``monitor`` / ``xray``, whose absence would change what the
+    user asked for: those raise ``ValueError``.
 
     ``launcher="slurm"`` (torchrun strategies, inside a Slurm job) replaces the manual
     ``--nnodes/--node_rank/--master_*`` by the ``c10d`` rendezvous of :mod:`src.slurm`: the same
@@ -136,6 +136,10 @@ def build_train_cmd(strategy: str, config: str, *, model: str | None = None,
         common += ["--data-root", data_root]
     common += _config_flags(machine, overrides)
     common += ["--trace", trace]                      # every script accepts --trace
+    for flag, on in (("monitor", monitor), ("xray", xray)):
+        if on and flag in spec.unsupported:
+            raise ValueError(f"--{flag} is not available in strategy '{spec.name}': "
+                             f"{spec.unsupported[flag]}")
     if monitor:
         common += ["--monitor"]                       # every script accepts --monitor
     if xray:
@@ -533,8 +537,9 @@ def jobs_log(job_id: str = typer.Argument(..., help="Job id."),
 
 
 @app.command(name="estimate")
+# Sonar python:S107 (too many parameters) is suppressed below: each parameter is one CLI option.
 def predict(
-    model: str = typer.Option("vit_base_patch16_224", help="Model (timm ID)."),
+    model: str = typer.Option("vit_base_patch16_224", help="Model (timm ID)."),  # NOSONAR
     gpu: str = typer.Option("Tesla T4", help="GPU name, e.g. 'Tesla V100', 'RTX 3060 Ti'."),
     strategy: str = typer.Option("single", help=" | ".join(STRATEGIES) + "."),
     n_gpus: int = typer.Option(1, help="Number of GPUs."),
@@ -547,6 +552,7 @@ def predict(
     in_chans: int = typer.Option(3, help="Input channels (≠3 profiles the model instead of using its table entry)."),
     num_classes: int = typer.Option(19, help="Output classes (negligible effect on cost; head only)."),
     img_size: int = typer.Option(224, help="Input resolution (≠224 profiles the model instead of using its table entry)."),
+    zero1: bool = typer.Option(False, "--zero1", help="ZeRO-1 (distributed.zero_optimizer): Adam's state split among the GPUs; memory only. Needs --strategy ddp."),
 ) -> None:
     """Analytic estimate of time, memory, cost and quality for a config — no GPU, just formulas.
 
@@ -554,26 +560,32 @@ def predict(
     measured with torch's FLOP counter on the meta device; no weights, no GPU)."""
     n = resolve_dataset_n(dataset, dataset_size)
     _show_prediction(model, gpu, strategy, n_gpus, batch, precision, n, epochs, disk,
-                     in_chans=in_chans, num_classes=num_classes, img_size=img_size)
+                     in_chans=in_chans, num_classes=num_classes, img_size=img_size, zero1=zero1)
 
 
 def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: int,
                      precision: str, dataset_size: int, epochs: int, disk: str,
-                     in_chans: int = 3, num_classes: int = 19, img_size: int = 224) -> None:
+                     in_chans: int = 3, num_classes: int = 19, img_size: int = 224,
+                     zero1: bool = False) -> None:
     """Render the analytic prediction in full: a headline, the time and memory
     formulas with the values plugged in, expected quality, scaling and cloud cost.
     Shared by `predict` and `menu`."""
     from src.model_profile import resolve_model_spec
     from src.performance_model import (
         predict as _predict, predict_quality, gpu_spec,
-        estimate_rio, SYNC_FORMULA,
-        BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, eval_power_fraction,
+        estimate_rio, SYNC_FORMULA, NOT_MODELLED,
+        BYTES_PER_PARAM_GRAD_OPT, ADAM_STATE_BYTES_PER_PARAM, CUDA_OVERHEAD_GB, eval_power_fraction,
         saved_bytes_factor, uses_saved_memory_model)
     nfs = disk == "nfs"
     try:
         strat = get_strategy(strategy).name
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
+    if zero1 and strat != "ddp":
+        raise typer.BadParameter("--zero1 only applies to --strategy ddp.")
+    if strat in NOT_MODELLED:
+        console.print(f"[yellow]{NOT_MODELLED[strat]}[/]")
+        return
     ms, gs = resolve_model_spec(model, in_chans, num_classes, img_size), gpu_spec(gpu)
     if ms is None:
         console.print(f"[red]Unknown model '{model}': not in the table and timm cannot build it.[/]")
@@ -584,7 +596,7 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         return
     p = _predict(strat, model, gpu, n_gpus=n_gpus, dataset_size=dataset_size,
                  batch=batch, precision=precision, epochs=epochs, disk_type=disk, nfs=nfs,
-                 model=ms)
+                 model=ms, zero1=zero1)
     if p is None:
         console.print("[red]Unknown model or GPU spec.[/]")
         return
@@ -622,6 +634,8 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     if ms and gs:
         amp = precision in ("amp", "bf16")
         wo = BYTES_PER_PARAM_GRAD_OPT * ms.params_m * 1e6 / 1e9 + (2 * ms.params_m * 1e6 / 1e9 if amp else 0)
+        zero_saved = (1 - 1 / p.optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * ms.params_m * 1e6 / 1e9
+        wo -= zero_saved
         saved = uses_saved_memory_model(ms)
         if saved:
             k = saved_bytes_factor(ms, precision)
@@ -633,7 +647,9 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         mt.add_column("Term", style="bold"); mt.add_column("Value", justify="right")
         mt.add_column("Formula", style="dim")
         mt.add_row("Weights+grad+Adam", f"{wo:.2f} GB",
-                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else ""))
+                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")
+                   + (f" − (1 − 1/{p.optimizer_shards}) × 8 B × {ms.params_m:.0f}M (ZeRO-1)"
+                      if p.optimizer_shards > 1 else ""))
         if saved:
             mt.add_row("Activations", f"{act:.2f} GB",
                        f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)")
@@ -684,7 +700,8 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         sct.add_column("Efficiency", justify="right"); sct.add_column("Time/epoch", justify="right")
         for ng in (1, 2, 4, 8):
             pn = _predict(strat, model, gpu, n_gpus=ng, dataset_size=dataset_size, batch=batch,
-                          precision=precision, epochs=1, disk_type=disk, nfs=nfs, model=ms)
+                          precision=precision, epochs=1, disk_type=disk, nfs=nfs, model=ms,
+                          zero1=zero1 and strat == "ddp")
             if pn:
                 sct.add_row(str(ng), f"{pn.speedup:.2f}×", f"{pn.efficiency*100:.0f}%",
                             _fmt_secs(pn.time_per_epoch_train_s))

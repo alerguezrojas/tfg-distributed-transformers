@@ -61,7 +61,14 @@ las configs se usan tal cual. `--set clave.sub=valor` cambia cualquier clave sue
 |---|---|---|
 | `train_demo_single.yaml` | 1 GPU | Baseline single-GPU del estudio comparativo. |
 | `train_demo_ddp.yaml` | 2 GPU (NCCL) | Paralelismo de **datos** — speedup positivo real (Kaggle 2×T4). |
+| `train_fsdp_kaggle.yaml` | 2 GPU (NCCL) | **FSDP2** (ZeRO-3 / ZeRO-2): mismo estudio que DDP con el modelo repartido; compara memoria por GPU (Kaggle 2×T4). |
 | `train_model_parallel_kaggle.yaml` | 2 GPU | Paralelismo de **modelo** — no acelera, pero permite modelos que no caben en 1 GPU (Kaggle 2×T4). |
+
+## Opciones de DDP (solo `--strategy ddp`)
+
+`distributed.zero_optimizer: true` (ZeRO-1) y `distributed.comm_hook: fp16 | powersgd` (compresión
+del gradiente, con `powersgd_rank` y `powersgd_warmup_steps`) están desactivadas por defecto; se
+activan con `--set` sobre cualquier config DDP. Detalle y valores: [guía de uso](../docs/guia_de_uso.md).
 
 ## Opciones de memoria (cualquier config)
 

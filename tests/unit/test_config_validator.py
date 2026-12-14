@@ -233,3 +233,93 @@ class TestCheckpointKeep:
         cfg["checkpoint"] = {"keep": keep}
         with pytest.raises(ConfigError, match="checkpoint.keep"):
             validate_config(cfg)
+
+
+class TestDDPOptions:
+    """distributed.zero_optimizer / comm_hook / powersgd_*: valores y solo con ddp."""
+
+    @staticmethod
+    def _cfg(**dist):
+        return {**_base_cfg(), "distributed": dist}
+
+    @pytest.mark.parametrize("dist", [
+        {}, {"zero_optimizer": True}, {"comm_hook": "fp16"},
+        {"comm_hook": "powersgd", "powersgd_rank": 4, "powersgd_warmup_steps": 50}])
+    def test_valid_with_ddp(self, dist):
+        validate_config(self._cfg(**dist), strategy="ddp")
+
+    @pytest.mark.parametrize("dist,message", [
+        ({"comm_hook": "bf16"}, "bf16 is not supported"),
+        ({"comm_hook": "gzip"}, "distributed.comm_hook"),
+        ({"zero_optimizer": "yes"}, "distributed.zero_optimizer"),
+        ({"powersgd_rank": 0}, "distributed.powersgd_rank"),
+        ({"powersgd_warmup_steps": 1}, "distributed.powersgd_warmup_steps"),
+        ({"powersgd_warmup_steps": 2.5}, "distributed.powersgd_warmup_steps")])
+    def test_invalid_values(self, dist, message):
+        cfg = self._cfg(**dist)
+        with pytest.raises(ConfigError, match=message):
+            validate_config(cfg, strategy="ddp")
+
+    @pytest.mark.parametrize("strategy", ["single", "heterogeneous", "model_parallel"])
+    def test_rejected_outside_ddp(self, strategy):
+        cfg = self._cfg(zero_optimizer=True, comm_hook="fp16")
+        with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
+            validate_config(cfg, strategy=strategy)
+
+    def test_defaults_are_fine_outside_ddp(self):
+        validate_config(self._cfg(zero_optimizer=False, comm_hook="none"), strategy="single")
+
+    def test_log_fields_only_when_not_default(self):
+        from src.training.ddp_options import log_fields
+        assert log_fields({}) == ""
+        assert log_fields(self._cfg(zero_optimizer=True, comm_hook="fp16")) == \
+            " | zero=1 | comm_hook=fp16"
+        assert log_fields(self._cfg(comm_hook="powersgd", powersgd_rank=3,
+                                    powersgd_warmup_steps=20)) == \
+            " | comm_hook=powersgd | powersgd_rank=3 | powersgd_warmup=20"
+
+
+class TestFSDPOptions:
+    @staticmethod
+    def _cfg(**section):
+        return {**_base_cfg(), "fsdp": section}
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_reshard_after_forward_valid(self, value):
+        validate_config(self._cfg(reshard_after_forward=value), strategy="fsdp")
+
+    @pytest.mark.parametrize("section,message", [
+        ({"reshard_after_forward": "yes"}, "fsdp.reshard_after_forward must be true or false"),
+        ({"offload": True}, "fsdp.offload is not a known key")])
+    def test_invalid(self, section, message):
+        cfg = self._cfg(**section)
+        with pytest.raises(ConfigError, match=message):
+            validate_config(cfg, strategy="fsdp")
+
+    def test_only_with_fsdp(self):
+        cfg = self._cfg(reshard_after_forward=False)
+        with pytest.raises(ConfigError, match="only applies to the 'fsdp' strategy"):
+            validate_config(cfg, strategy="ddp")
+
+    def test_ddp_only_options_are_rejected_with_fsdp(self):
+        cfg = {**_base_cfg(), "distributed": {"zero_optimizer": True}}
+        with pytest.raises(ConfigError, match="only apply to the 'ddp' strategy"):
+            validate_config(cfg, strategy="fsdp")
+
+    def test_builder_rejects_the_monitor_with_fsdp(self):
+        import torch
+        from src.training.builder import TrainingSessionBuilder
+        cfg = {**_base_cfg(), "monitor": {"enabled": True}}
+        builder = TrainingSessionBuilder(cfg, torch.device("cpu"), distributed=True).with_fsdp()
+        with pytest.raises(ConfigError, match="monitors"):
+            builder.build()
+
+    @pytest.mark.parametrize("kwargs", [{"trace": "deep"}, {"inspect": ["anomalies"]}])
+    def test_builder_rejects_deep_trace_and_inspect_with_fsdp(self, kwargs):
+        import torch
+        from src.training.builder import TrainingSessionBuilder
+        builder = TrainingSessionBuilder(_base_cfg(), torch.device("cpu"), distributed=True).with_fsdp()
+        builder = builder.with_trace(kwargs["trace"]) if "trace" in kwargs else builder.with_inspect(
+            *kwargs["inspect"])
+        with pytest.raises(ConfigError, match="trace simple"):
+            builder.build()

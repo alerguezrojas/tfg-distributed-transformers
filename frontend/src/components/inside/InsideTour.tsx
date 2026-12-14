@@ -121,7 +121,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:gap-14">
-      <div className="lg:sticky lg:top-20 lg:self-start">
+      <div className="lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))] lg:self-start">
         <div className="rounded-slab bg-slab p-5 sm:p-6">
           <NetworkFigure
             stages={data.stages}

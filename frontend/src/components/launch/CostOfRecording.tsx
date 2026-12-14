@@ -29,7 +29,6 @@ export function CostOfRecording({ o }: { o: OverheadView }) {
   const { monitor, deep } = o;
   return (
     <section className="flex flex-col gap-3" aria-label={t("launch.cost.title")}>
-      <h3 className="m-0 text-ui font-medium">{t("launch.cost.title")}</h3>
       {o.monitor_on && (
         <div className="flex flex-col gap-1">
           {monitor ? (

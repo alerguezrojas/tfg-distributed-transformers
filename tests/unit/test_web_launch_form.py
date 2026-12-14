@@ -176,3 +176,23 @@ def test_small_helpers():
     assert lf.image_size(_cfg(img_size=512), {"model.img_size": "384"}) == 384
     assert lf.image_size(_cfg(img_size=512), {}) == 512
     assert "mymodel" in lf.frequent_models(["mymodel"]) and VIT_B in lf.frequent_models()
+
+
+def test_estimate_uses_the_zero_optimizer_of_the_config_only_with_ddp():
+    kw = {**_kw(), "batch_size": 32}
+    ddp = lf.build_spec(lf.FormValues("ddp", "configs/train.yaml", None, (0, 1),
+                                      precision="amp"), _cfg())
+    plain = lf.estimate(ddp, **kw)
+    zero = lf.estimate(ddp, zero_optimizer=True, **kw)
+    assert zero.vram_gb < plain.vram_gb
+    single = lf.build_spec(lf.FormValues("single", "configs/train.yaml", None, (0,),
+                                         precision="amp"), _cfg())
+    assert (lf.estimate(single, zero_optimizer=True, **kw).vram_gb
+            == lf.estimate(single, **kw).vram_gb)
+
+
+def test_config_option_reads_zero_optimizer(tmp_path):
+    cfg = tmp_path / "z.yaml"
+    cfg.write_text("data: {name: bigearthnet}\nmodel: {name: vit_tiny_patch16_224}\n"
+                   "training: {epochs: 1, batch_size: 8}\ndistributed: {zero_optimizer: true}\n")
+    assert lf.config_option(cfg).zero_optimizer is True

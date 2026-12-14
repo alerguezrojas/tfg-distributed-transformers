@@ -28,3 +28,8 @@ class ModelParallelTrainer(Trainer):
         # The model is already split across its stage devices by ModelParallelViT;
         # moving it as a whole would undo the split. Leave it exactly where it is.
         return model
+
+    def peak_devices(self) -> list:
+        # Two stages in one process: the epoch's peak is the maximum over both (and per device)
+        stages = [getattr(self.model, n, None) for n in ("dev0", "dev1")]
+        return [d for d in stages if d is not None] or super().peak_devices()

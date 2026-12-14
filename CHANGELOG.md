@@ -4,6 +4,104 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-14
+
+### Añadido
+
+- **Memoria de ZeRO-1 en el predictor**: `paravit estimate --strategy ddp --zero1` (y `zero1=True`
+  en `predict`, `optimizer_shards` en `estimate_vram_gb`, `fits_in_memory` y `max_batch`) reparte
+  entre las GPU los 8 B por parámetro del estado de Adam: el pico por GPU baja `(1 − 1/N) · 8 B · P`.
+  Es de primeros principios, sin constantes ajustadas, y acierta dentro del ±0,5 % en las cuatro
+  medidas de 2 × T4 (ViT-B y ViT-L, fuera de muestra;
+  [`docs/performance_model.md`](docs/performance_model.md) §3.2). La página Launch lee
+  `distributed.zero_optimizer` de la config para la memoria. El tiempo de ZeRO-1 (+6-9 % medido en
+  una sola máquina) no se modela y la validación del tiempo sigue excluyendo esos runs. Con otra
+  estrategia distinta de `ddp`, `--zero1` se rechaza.
+- **Kernel de Kaggle `kaggle/estrategias_t4`** (2 × T4, DermaMNIST descargado de Zenodo, AMP): ViT-B
+  con el mismo lote global (64) y todas las estrategias (una T4, DDP, DDP + ZeRO-1, DDP con
+  compresión fp16 y PowerSGD, FSDP2 como ZeRO-3 y ZeRO-2, pipeline), y ViT-L con 16-32 imágenes
+  por GPU con DDP, ZeRO-1 y FSDP2 para ver cuáles se quedan sin memoria; `summary.csv` con tiempo
+  por época, imágenes/s, memoria máxima de GPU, AUC y OOM ([`kaggle/README.md`](kaggle/README.md)).
+- **Resultados de las estrategias en 2 × T4** ([`docs/estrategias_t4.md`](docs/estrategias_t4.md),
+  datos en `docs/research/datos/estrategias_t4_kaggle.csv` y logs en `logs/kaggle/medmnist_derma/`):
+  con ViT-B, DDP da 1,80× sobre una T4 y sigue siendo lo más rápido; ZeRO-1, ZeRO-2 y ZeRO-3 ahorran
+  un 9, 13 y 20 % de memoria a cambio de un 5-9 % de tiempo; comprimir el gradiente no gana nada a
+  4 GB/s (PowerSGD es un 8 % más lento); el pipeline con 4 micro-lotes da 1,63×, lo que predice la
+  burbuja de GPipe (1,60×). Con ViT-L, FSDP ahorra 2,8 GB por GPU y empata con DDP a partir de lote
+  48. El ahorro de ZeRO-1 coincide con `(1−1/N)·8 B·P` en los cuatro casos (±0,5 %); FSDP sigue sin
+  modelarse. Ningún run se quedó sin memoria.
+
+- **Estrategia `fsdp` (alias `fsdp2`)**: FSDP2 (`torch.distributed.fsdp.fully_shard`, torch >= 2.6;
+  `src/training/fsdp_trainer.py`). Se lanza con `torchrun` como `ddp` (mismos loaders). El builder
+  envuelve cada bloque del cuerpo (`xray.block_modules`) y después la raíz, **antes** de construir
+  el optimizador LLRD (mismos grupos que con DDP). `fsdp.reshard_after_forward: true` (por omisión)
+  es ZeRO-3; `false`, ZeRO-2. AMP fp16 con el `GradScaler` de siempre (con gradientes DTensor su
+  `found_inf` es global: probado) y `clip_grad_norm_` da la norma global, que se lee como `float`
+  en todos los ranks. `best.pt`/`last.pt` son `state_dict` completos y normales (se abren con
+  `eval`/`predict`), reunidos en el rank 0 con `torch.distributed.checkpoint.state_dict`;
+  `--resume` restaura también el optimizador. Con torch < 2.6 falla al arrancar diciendo la versión
+  mínima y la encontrada (el mínimo realmente soportado es el de `pyproject`, torch >= 2.11). Los pesos iniciales y los buffers se difunden desde el rank 0 y `--resume` carga en CPU. `--monitor`, `--xray`, `--inspect` y `--trace deep` no están disponibles (leen pesos o
+  hacen forwards solo en el rank 0). `paravit estimate --strategy fsdp` dice que aún no está
+  modelado, sin inventar cifras. Config de ejemplo: `configs/train_fsdp_kaggle.yaml`.
+- **Opciones de DDP: ZeRO-1 y compresión del gradiente** (`src/training/ddp_options.py`, solo con
+  `--strategy ddp`). `distributed.zero_optimizer: true` envuelve el optimizador (grupos del LLRD
+  incluidos) en `ZeroRedundancyOptimizer`: cada rank guarda solo su parte del estado de AdamW;
+  `last.pt` y `best.pt` consolidan el estado completo en el rank 0 y `--resume` funciona.
+  `distributed.comm_hook: none | fp16 | powersgd` (con `powersgd_rank`, por omisión 2, y
+  `powersgd_warmup_steps`, por omisión 100) registra el hook de compresión en el all-reduce;
+  `bf16` se rechaza (la T4 no lo soporta bien en NCCL). El validador rechaza estas claves con
+  otra estrategia; la línea `Configuración:` añade `zero=1`, `comm_hook=...` solo si no son los
+  valores por omisión, y la configuración completa ya queda en el manifiesto y en `run_start`.
+  Los runs `ddp` con ZeRO o compresión no se mezclan con el DDP simple en las validaciones del
+  predictor (se etiquetan por `zero=`/`comm_hook=` de la línea `Configuración:` y se dejan sin
+  predicción). PowerSGD con AMP descarta su memoria si el resultado de un bucket no es finito (sin colectivas extra); el `update_ratio` del monitor de capas con ZeRO se calcula solo con los parámetros del rank; ZeRO coloca
+  el modelo en el dispositivo antes de envolver el optimizador (en GPU consolidaba tensores CPU).
+- **Memoria máxima de GPU por época:** `epoch_end.train` lleva `gpu_peak_alloc_mb` y
+  `gpu_peak_reserved_mb` (y, en `model_parallel`/`pipeline`, las listas `*_per_device`); no
+  aparecen en CPU ([`docs/eventos.md`](docs/eventos.md)). Campos opcionales: el esquema no cambia.
+- **El modelo de tres términos, bloque a bloque** ([`docs/performance_model.md`](docs/performance_model.md), §9;
+  idea 4.3 de la comparativa): `scripts/block_time_study.py` cruza los tiempos por bloque de la
+  radiografía con `a·F + b·A` de cada bloque (`src.model_profile.block_costs`, análisis puro en
+  `src/analysis/block_time.py`). En la RTX 3060 Ti a 224 px: la suma de los bloques de ViT y DeiT,
+  entre −10 % y +7 %; el paso entero, con un 6 % de error medio en nueve configuraciones (cinco
+  son puntos del propio ajuste, así que no es una validación fuera de muestra). Swin-T se queda
+  corto un 30 % por igual en todas sus etapas, lo que apunta a un coste por bloque que ni FLOPs ni
+  bytes guardados ven; ResNet-50 y ConvNeXt-T rinden menos en las etapas de mapas 7×7. Contra el paso
+  limpio del benchmark, la radiografía no alarga el paso (−6 a +4 %). No cambia ninguna constante.
+  Datos en `docs/research/datos/` (`tiempo_bloques_3060ti.csv`, `tiempo_bloques_resumen_3060ti.csv`,
+  `paso_limpio_3060ti.csv`) y los ocho runs nuevos en `logs/`. `block_costs` cae al núcleo de
+  atención por defecto si flash no está disponible y falla si un bloque no tiene FLOPs.
+
+### Cambiado
+
+- **Web v2: navegación cómoda** (`feat/web-navegacion`; reglas en
+  [`docs/web_v2.md`](docs/web_v2.md), "Reglas de navegación"). La barra principal y la cabecera del
+  run quedan fijas (*sticky*) y publican su altura como `--sticky-top`, que usan las cabeceras de
+  tabla, los paneles fijos y el `scroll-margin-top` de las anclas; bajo `sm` no se fijan. Política
+  de scroll en el layout (`useScrollRestoration`): ruta nueva arriba o en su `#ancla`, atrás y
+  adelante restauran la posición guardada (esperando a que la página crezca, hasta 2 s o hasta que
+  el lector haga scroll), y los cambios de la query que son estado de la vista no mueven nada (el
+  cambio de modo de Inside sigue subiendo). Runs sin doble scroll: la tabla va en la página con la
+  cabecera y los filtros fijos, y "Mejor por dataset" son fichas compactas plegables (se recuerda
+  en `localStorage`). El panel "Before launching" de Launch ya cabe en pantalla (lo que pasó, el
+  comando y el coste de registrar, plegados bajo el botón) y deja de ser fijo si no cabe. Sin cajas
+  con scroll propio para contenido corto: tablas largas con "Mostrar todo". Visor del log con
+  ajuste de línea (por omisión), buscador con anterior, siguiente y recuento, saltos al principio,
+  al final y entre avisos o errores, y altura según la pantalla. Menos aire vertical (títulos y
+  secciones más pequeños, sin el título duplicado de Overview) y barra "En esta página" con anclas
+  en Overview y Dataset. El buscador del log marca las coincidencias sin quitar líneas; el filtro
+  de antes es la casilla "Solo las líneas que coinciden".
+- **ZeRO-1: una sola consolidación del optimizador por época.** `best.pt` y `last.pt` de la misma
+  época comparten la reunión del estado en el rank 0 (el optimizador no avanza entre los dos
+  guardados; la clave es una versión del estado que suben `train_epoch` y `load_checkpoint`, no el
+  número de época, que se repite entre dos `fit`). En 2 × T4 esa reunión cuesta unos 35 s con ViT-B y 2 min con ViT-L y se hacía dos
+  veces en cada época que mejora ([`docs/estrategias_t4.md`](docs/estrategias_t4.md), §4).
+
+### Documentación
+
+- La radiografía en `docs/arquitectura.md` (dónde se engancha la muestra y el paso) y en el mapa
+  del código de `AGENTS.md`; el roadmap dice qué runs abrir para verla.
+
 ## [1.10.0] - 2026-12-08
 
 ### Añadido
@@ -1475,7 +1573,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.7.0...v1.8.0

@@ -243,7 +243,7 @@ describe("Dataset page", () => {
     expect(await screen.findByText("10 616 biopsias de próstata graduadas en 6 grados ISUP")).toBeInTheDocument();
     expect(screen.getByRole("note", { name: "De dónde salen las cifras" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Entrenamiento" })).toBeInTheDocument();
-    expect(screen.getByText("Mejores runs")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mejores runs" })).toBeInTheDocument();
     expect(screen.getAllByText("7 433").length).toBeGreaterThan(0);
   });
 });

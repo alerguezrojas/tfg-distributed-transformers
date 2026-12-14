@@ -23,6 +23,7 @@ import {
   type SortDir,
   type SortKey,
 } from "../lib/runs";
+import { useStickyHeight } from "../lib/stickyHooks";
 import { cn, fmtDate, fmtDuration, fmtMetric } from "../lib/utils";
 
 interface Column {
@@ -61,6 +62,7 @@ export function RunsPage() {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
   const navigate = useNavigate();
+  const filterBar = useStickyHeight<HTMLDivElement>("filter-bar-h");
 
   const rows = useMemo(
     () => sortRuns(filterRuns(data ?? [], filter), sort.key, sort.dir),
@@ -92,7 +94,7 @@ export function RunsPage() {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <Page className="flex flex-col gap-5">
+    <Page className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-4">
         <PageTitle>{t("runs.title")}</PageTitle>
         <p className="tnum text-base text-ink-2">
@@ -102,7 +104,11 @@ export function RunsPage() {
 
       <RunsHighlights runs={data} />
 
-      <div className="flex flex-wrap gap-2">
+      {/* Sticky under the bars, with the head of the table under it (--filter-bar-h in index.css). */}
+      <div
+        ref={filterBar}
+        className="z-20 -mx-4 flex flex-wrap gap-2 bg-page/95 px-4 py-2 backdrop-blur-md sm:sticky sm:top-[var(--sticky-top)] md:-mx-6 md:px-6"
+      >
         <div className="relative min-w-48 flex-1 sm:max-w-72">
           <Search
             aria-hidden
@@ -166,11 +172,12 @@ export function RunsPage() {
           })}
         </p>
       )}
-      <Panel className="max-h-[calc(100vh-16rem)] min-h-40 overflow-auto">
+      {/* In the flow of the page: one scroll, with the head of the table sticky. ``overflow-clip`` rounds the corners without becoming a scroll box. */}
+      <Panel className="min-h-40 overflow-clip">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
-              <th scope="col" className="sticky top-0 z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
+              <th scope="col" className="sticky top-[var(--table-top)] z-10 h-10 w-10 border-b border-rule-soft bg-surface-2 pr-0 pl-6 text-left">
                 <span className="sr-only">{t("runs.selectToCompare")}</span>
               </th>
               {COLUMNS.map((c) => (
@@ -178,7 +185,7 @@ export function RunsPage() {
                   key={c.id}
                   scope="col"
                   className={cn(
-                    "sticky top-0 z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
+                    "sticky top-[var(--table-top)] z-10 h-10 border-b border-rule-soft bg-surface-2 px-3 text-left text-ui font-medium whitespace-nowrap text-ink-2 first:pl-6 last:pr-6",
                     c.align === "right" && "text-right",
                     c.hide,
                   )}

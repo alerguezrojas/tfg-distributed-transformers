@@ -19,6 +19,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 from torch.utils.data import DataLoader
 
 from src.training.checkpoints import DEFAULT_KEEP
+from src.training.ddp_options import DDPOptions, register_comm_hook
 from src.training.trainer import Trainer
 
 
@@ -47,6 +48,8 @@ class DDPTrainer(Trainer):
     by the builder (LLRD requires access to model.backbone.blocks before wrapping).
     """
 
+    ddp_options = DDPOptions()      # class default: instances replace it in __init__
+
     def __init__(
         self,
         model,
@@ -65,6 +68,7 @@ class DDPTrainer(Trainer):
         checkpoint_keep: str = DEFAULT_KEEP,
         model_name: str | None = None,
         grad_accum_steps: int = 1,
+        ddp_options: DDPOptions | None = None,
     ):
         super().__init__(model, optimizer, scheduler, device, checkpoint_dir,
                          criterion, grad_clip, label_smoothing, mixup_alpha,
@@ -73,10 +77,21 @@ class DDPTrainer(Trainer):
         self.rank = rank
         self.world_size = world_size
         self._epoch = 0
+        self.ddp_options = ddp_options or DDPOptions()
+        # ZeRO-1: the optimizer state changes with every train_epoch and load_checkpoint;
+        # _consolidated_state remembers which version rank 0 already holds.
+        self._state_version = 0
+        self._consolidated_state: int | None = None
+        self.model = self._wrap_model(device)
+
+    def _wrap_model(self, device: torch.device):
+        """Replicate the model across the ranks (FSDPTrainer shards it instead)."""
         # device_ids only valid for CUDA (the model's own device, not the global rank);
         # omitted for CPU (gloo backend)
         device_ids = ddp_device_ids(device)
-        self.model = DDP(self.model, device_ids=device_ids) if device_ids else DDP(self.model)
+        wrapped = DDP(self.model, device_ids=device_ids) if device_ids else DDP(self.model)
+        register_comm_hook(wrapped, self.ddp_options)
+        return wrapped
 
     # ── Overrides ────────────────────────────────────────────────────────────
 
@@ -85,10 +100,12 @@ class DDPTrainer(Trainer):
         # epoch 1's (Trainer.load_checkpoint only sets _current_epoch / _epoch_offset).
         ckpt = super().load_checkpoint(path)
         self._epoch = ckpt.get("epoch", 0)
+        self._state_version += 1
         return ckpt
 
     def train_epoch(self, loader: DataLoader) -> dict:
         self._epoch += 1
+        self._state_version += 1
         # DistributedSampler must know the epoch to produce different shuffles
         if hasattr(loader.sampler, "set_epoch"):
             loader.sampler.set_epoch(self._epoch)
@@ -124,11 +141,27 @@ class DDPTrainer(Trainer):
         # Metrics and optimal-threshold search on the GLOBAL probabilities.
         return {"loss": loss_t.item(), **self._evaluate(all_probs, all_labels)}
 
+    def _consolidate_optimizer(self) -> None:
+        """ZeRO-1: each rank holds a shard of the optimizer state; rank 0 needs all of it before
+        reading ``state_dict()``. It is a collective, so every rank calls it (before the
+        rank-0 guard of the save methods). It is slow (about 35 s for ViT-B and 2 min for ViT-L
+        on 2 x T4), so ``best.pt`` and ``last.pt`` of the same epoch share one consolidation.
+        The key is ``_state_version`` (bumped by every ``train_epoch`` and ``load_checkpoint``),
+        not the loop's epoch number, which can repeat across ``fit`` calls."""
+        if self._consolidated_state == self._state_version:
+            return
+        self.optimizer.consolidate_state_dict(to=0)
+        self._consolidated_state = self._state_version
+
     def save_checkpoint(self, epoch: int, metrics: dict):
         # Only rank 0 writes to disk (Trainer saves the unwrapped module: no "module." prefix)
+        if self.ddp_options.zero_optimizer:
+            self._consolidate_optimizer()
         if self.rank == 0:
             super().save_checkpoint(epoch, metrics)
 
     def save_last_checkpoint(self, epoch: int, metrics: dict, extra: dict | None = None):
+        if self.ddp_options.zero_optimizer and self.checkpoint_keep != "all":   # keep=all: no last.pt
+            self._consolidate_optimizer()
         if self.rank == 0:
             super().save_last_checkpoint(epoch, metrics, extra)

@@ -105,7 +105,7 @@ class HeterogeneousDDPTrainer(DDPTrainer):
         all_labels_list: list[torch.Tensor] = []
         start = time.time()
         n_batches = len(loader)
-        timer = StepTimer()
+        timer = StepTimer(self.peak_devices())
         timer.start()
 
         for batch_idx, (images, labels) in enumerate(loader, 1):

@@ -30,11 +30,12 @@ export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: bo
   if (!hasLayers || !study) return null;
   return (
     <section
+      id="inside"
       aria-labelledby="inside-title"
-      className="flex flex-wrap items-center gap-10 rounded-slab bg-slab p-7 text-slab-ink sm:p-10 lg:p-12"
+      className="flex flex-wrap items-center gap-8 rounded-slab bg-slab p-6 text-slab-ink sm:p-8 lg:p-10"
     >
       <div className="min-w-0 flex-[1_1_340px]">
-        <h2 id="inside-title" className="m-0 text-[clamp(26px,3.4vw,36px)] leading-[1.1] font-semibold tracking-[-0.025em]">
+        <h2 id="inside-title" className="m-0 text-[clamp(21px,2.4vw,26px)] leading-[1.15] font-semibold tracking-[-0.025em]">
           {t("inblock.title")}
         </h2>
         <p className="mt-3.5 max-w-[440px] text-[17px] leading-7 text-slab-ink-2">{describeTravel(study)}</p>

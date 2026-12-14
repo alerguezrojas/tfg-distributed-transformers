@@ -20,8 +20,8 @@ export function RunTraining() {
   const live = useLiveMs(id);
   const q = useQuery({ queryKey: ["training", id], queryFn: () => api.training(id), refetchInterval: live });
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-5">
+      <header className="flex flex-col gap-1.5">
         <PageTitle>{t("training.title")}</PageTitle>
         <p className="m-0 max-w-2xl text-base text-ink-2">
           {t("training.lead")}

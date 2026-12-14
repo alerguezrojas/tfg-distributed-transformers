@@ -174,3 +174,28 @@ def test_unsupported_option_stops_before_building_anything(tmp_path, monkeypatch
     assert exc.value.code == 2
     assert "--precision" in capsys.readouterr().err
     assert not (tmp_path / "logs").exists()
+
+
+def test_fsdp_config_line_and_checkpoint_resume(tmp_path, monkeypatch, toy_dataset, rank0_env,
+                                                capsys):
+    monkeypatch.chdir(tmp_path)
+    cfg = _write_config(tmp_path, distributed={"backend": "gloo"},
+                        fsdp={"reshard_after_forward": False})
+    _run_main("fsdp", ["--config", str(cfg), "--epochs", "1"])
+    assert _config_line(tmp_path).startswith(
+        "modelo=vit_tiny_patch16_224 | batch=8/GPU (global=8, 1 GPUs) | shard=zero2 | " + _TAIL)
+    last = next((tmp_path / "ckpt").rglob("last.pt"))
+    assert "fsdp" in last.parts
+    capsys.readouterr()
+    _run_main("fsdp", ["--config", str(cfg), "--epochs", "2", "--resume", str(last)])
+    assert "Resumiendo desde epoch 1 — quedan 1 epochs" in capsys.readouterr().out
+
+
+def test_fsdp_rejects_monitor_before_building_anything(tmp_path, monkeypatch, toy_dataset, capsys):
+    monkeypatch.chdir(tmp_path)
+    cfg = _write_config(tmp_path, distributed={"backend": "gloo"})
+    with pytest.raises(SystemExit) as exc:
+        _run_main("fsdp", ["--config", str(cfg), "--monitor"])
+    assert exc.value.code == 2
+    assert "--monitor no está disponible en la estrategia 'fsdp'" in capsys.readouterr().err
+    assert not (tmp_path / "logs").exists()

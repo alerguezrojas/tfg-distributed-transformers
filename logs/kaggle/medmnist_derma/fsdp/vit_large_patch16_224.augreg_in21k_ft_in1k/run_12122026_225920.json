@@ -1,0 +1,73 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "12122026_225920",
+  "dataset": "medmnist_derma",
+  "task": "multiclass",
+  "classes": [
+    "actinic keratoses and intraepithelial carcinoma",
+    "basal cell carcinoma",
+    "benign keratosis-like lesions",
+    "dermatofibroma",
+    "melanoma",
+    "melanocytic nevi",
+    "vascular lesions"
+  ],
+  "model": "vit_large_patch16_224.augreg_in21k_ft_in1k",
+  "mode": "fsdp",
+  "world_size": 2,
+  "select_metric": "auc",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "medmnist_derma",
+      "size": 28,
+      "num_workers": 4,
+      "root": "/tmp/medmnist"
+    },
+    "model": {
+      "name": "vit_large_patch16_224.augreg_in21k_ft_in1k",
+      "pretrained": true,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 1,
+      "batch_size": 16,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 0,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 100,
+      "log_batch_every": 10,
+      "seed": 42,
+      "select_by": "auc",
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "/tmp/ckpt/vitl_fsdp_zero3_b16"
+    },
+    "output": {
+      "env": "kaggle"
+    },
+    "fsdp": {
+      "reshard_after_forward": true
+    }
+  },
+  "env": {
+    "host": "kaggle",
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "timm": "1.0.30",
+    "git_commit": "05fb006",
+    "git_dirty": false,
+    "devices": [
+      "Tesla T4",
+      "Tesla T4"
+    ]
+  },
+  "epochs": 1,
+  "command": "train_fsdp.py --config /tmp/repo/configs/_kaggle_vitl_fsdp_zero3_b16.yaml --precision amp --fn energy timing"
+}

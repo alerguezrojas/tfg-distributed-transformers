@@ -31,7 +31,7 @@ from src.web.compare_headline import (
 from src.web.compare_perclass import last_epoch_f1, never_detected, perclass_matrix
 from src.web.compare_speedup import (
     DISTRIBUTED_MODES, HETERO_NOTE, MODEL_PARALLEL_NOTE, PREDICTION_TOLERANCE, baseline_rank,
-    note_text, predicted_2gpu_speedup, speedup_notes,
+    is_plain_ddp, note_text, predicted_2gpu_speedup, speedup_notes,
 )
 from src.web.compare_summary import column_label, summary_frame, table_layout
 from src.i18n import cat, get_lang, tr
@@ -437,7 +437,7 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
     prediction = None
     if base_r.mode == "single":
         for r, sp in others:
-            if (r.mode == "ddp" and r.model == base_r.model and r.env == base_r.env
+            if (is_plain_ddp(r) and r.model == base_r.model and r.env == base_r.env
                     and (r.precision or "fp32") == (base_r.precision or "fp32")):
                 predicted = predicted_2gpu_speedup(discover_benchmark_csvs(store.root), r.env,
                                                    r.model)

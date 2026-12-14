@@ -1,0 +1,17 @@
+2026-12-12 23:18:20 [INFO ] Configuración: modelo=vit_large_patch16_224.augreg_in21k_ft_in1k | batch=32/GPU (global=64, 2 GPUs) | epochs=1 | lr=0.0001 | precision=amp | loss=ce | train=7007 | val=1003 | dataset=medmnist_derma | seed=42 | freeze_backbone=false | backbone=timm | zero=1
+2026-12-12 23:18:20 [INFO ] Iniciando entrenamiento — 1 epochs
+2026-12-12 23:18:20 [INFO ] 
+── Epoch 001/001 ────────────────────────────
+2026-12-12 23:20:20 [INFO ] [energy] DDPTrainer.train_epoch: 13842.8 J  (3.84523 Wh)  potencia media 128.8 W
+2026-12-12 23:20:20 [INFO ] [timed] DDPTrainer.train_epoch: 119.87s
+2026-12-12 23:20:25 [INFO ] [energy] DDPTrainer.eval_epoch: 568.3 J  (0.15787 Wh)  potencia media 126.3 W
+2026-12-12 23:20:25 [INFO ] [timed] DDPTrainer.eval_epoch: 5.11s
+2026-12-12 23:20:25 [INFO ]   loss           train=1.0249  val=0.6297
+2026-12-12 23:20:25 [INFO ]   f1             train=0.3978  val=0.4508
+2026-12-12 23:20:25 [INFO ]   accuracy       train=0.6740  val=0.7639
+2026-12-12 23:20:25 [INFO ]   precision      val=0.5659
+2026-12-12 23:20:25 [INFO ]   recall         val=0.4086
+2026-12-12 23:20:25 [INFO ]   auc            val=0.9329
+2026-12-12 23:22:41 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-12 23:24:25 [INFO ]   ETA: 0h 00m  (120s/epoch, best_auc=0.9329)
+2026-12-12 23:24:25 [INFO ] Entrenamiento completado — mejor Val AUC: 0.9329
