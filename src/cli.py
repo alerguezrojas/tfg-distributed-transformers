@@ -537,8 +537,9 @@ def jobs_log(job_id: str = typer.Argument(..., help="Job id."),
 
 
 @app.command(name="estimate")
-def predict(  # NOSONAR: python:S107, each parameter is one CLI option of `estimate`
-    model: str = typer.Option("vit_base_patch16_224", help="Model (timm ID)."),
+# Sonar python:S107 (too many parameters) is suppressed below: each parameter is one CLI option.
+def predict(
+    model: str = typer.Option("vit_base_patch16_224", help="Model (timm ID)."),  # NOSONAR
     gpu: str = typer.Option("Tesla T4", help="GPU name, e.g. 'Tesla V100', 'RTX 3060 Ti'."),
     strategy: str = typer.Option("single", help=" | ".join(STRATEGIES) + "."),
     n_gpus: int = typer.Option(1, help="Number of GPUs."),
