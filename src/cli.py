@@ -558,8 +558,6 @@ def predict(
     Models outside the curated table are profiled automatically (params and FLOPs
     measured with torch's FLOP counter on the meta device; no weights, no GPU)."""
     n = resolve_dataset_n(dataset, dataset_size)
-    if zero1 and get_strategy(strategy).name != "ddp":
-        raise typer.BadParameter("--zero1 only applies to --strategy ddp.")
     _show_prediction(model, gpu, strategy, n_gpus, batch, precision, n, epochs, disk,
                      in_chans=in_chans, num_classes=num_classes, img_size=img_size, zero1=zero1)
 
@@ -582,6 +580,8 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         strat = get_strategy(strategy).name
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
+    if zero1 and strat != "ddp":
+        raise typer.BadParameter("--zero1 only applies to --strategy ddp.")
     if strat in NOT_MODELLED:
         console.print(f"[yellow]{NOT_MODELLED[strat]}[/]")
         return

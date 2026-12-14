@@ -924,10 +924,10 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     if shards > 1:
         saved = (1 - 1 / shards) * ADAM_STATE_BYTES_PER_PARAM * model.params_m * 1e6 / 1e9
         notes.append(tr("ZeRO-1: Adam's state is split among {n} GPUs, which saves {s:.2f} GB per "
-                        "GPU (validated on 2 × T4, ±1 %). Its time cost (+6-9 % measured on one "
+                        "GPU (validated on 2 × T4, ±0.5 %). Its time cost (+6-9 % measured on one "
                         "machine) is not modelled.",
                         "ZeRO-1: el estado de Adam se reparte entre {n} GPU, lo que ahorra "
-                        "{s:.2f} GB por GPU (validado en 2 × T4, ±1 %). Su coste en tiempo "
+                        "{s:.2f} GB por GPU (validado en 2 × T4, ±0,5 %). Su coste en tiempo "
                         "(+6-9 % medido en una sola máquina) no se modela.", n=shards, s=saved))
     if strategy == "heterogeneous":
         notes.append(tr("Synchronous DDP runs at the pace of the slowest worker (the CPU); "

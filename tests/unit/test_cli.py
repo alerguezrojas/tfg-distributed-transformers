@@ -359,3 +359,6 @@ def test_estimate_zero1_shows_the_split_and_needs_ddp():
     assert "ZeRO-1" not in plain.output
     bad = CliRunner().invoke(app, args + ["--strategy", "single", "--zero1"], terminal_width=240)
     assert bad.exit_code != 0 and "--zero1" in bad.output
+    unknown = CliRunner().invoke(app, args + ["--strategy", "bogus", "--zero1"], terminal_width=240)
+    assert unknown.exit_code == 2          # clean usage error, no traceback
+    assert unknown.exception is None or isinstance(unknown.exception, SystemExit)

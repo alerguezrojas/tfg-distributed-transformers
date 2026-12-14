@@ -493,8 +493,6 @@ def test_zero1_default_is_unchanged_and_shards_scale():
     for n in (2, 4):
         got = plain - estimate_vram_gb(spec, 32, "amp", optimizer_shards=n)
         assert got == pytest.approx((1 - 1 / n) * 8 * p / 1e9)
-    gpu = gpu_spec("Tesla T4")
-    assert max_batch(spec, gpu, "amp", optimizer_shards=2) >= max_batch(spec, gpu, "amp")
 
 
 def test_predict_zero1_lowers_only_the_memory():
@@ -518,6 +516,7 @@ def test_predict_zero1_rejects_other_strategies(strategy):
 
 def test_zero1_fits_more_when_memory_is_tight():
     spec, gpu = model_spec("vit_large_patch16_224"), gpu_spec("Tesla T4")
-    b = max_batch(spec, gpu, "amp")
-    assert max_batch(spec, gpu, "amp", optimizer_shards=2) >= b
-    assert not fits_in_memory(spec, gpu, 512, "amp") and fits_in_memory(spec, gpu, 1, "amp", optimizer_shards=2)
+    # The first batch that does not fit with plain DDP fits once Adam's state is split
+    first_oom = next(b for b in range(1, 513) if not fits_in_memory(spec, gpu, b, "amp"))
+    assert fits_in_memory(spec, gpu, first_oom, "amp", optimizer_shards=2)
+    assert max_batch(spec, gpu, "amp", optimizer_shards=8) >= max_batch(spec, gpu, "amp")
