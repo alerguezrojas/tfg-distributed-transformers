@@ -1,6 +1,6 @@
 # PANDA con HistoEncoder (XCiT-S/16 preentrenado con DINO en 48 M de teselas de próstata) — RTX 3060 Ti local.
 # Igual que train_panda.yaml salvo el modelo; sirve para compararlo con el ViT de ImageNet.
-# Los pesos (104 MB) se descargan y se comprueba su SHA-256 la primera vez; licencia Apache-2.0.
+# Los pesos (104 MB) se descargan la primera vez y su SHA-256 se comprueba en cada construcción; licencia Apache-2.0.
 # Su normalización original es la de su dataset; aquí los transforms aplican la de ImageNet.
 # Para el XCiT-M (83,9 M): name: "histoencoder_prostate_m" y bajar batch_size si falta memoria.
 

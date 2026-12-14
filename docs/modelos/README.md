@@ -79,8 +79,10 @@ model:
 - **No necesita dependencias extra:** la arquitectura es la de timm; solo se descargan los pesos.
 - **Pesos y seguridad.** Con `pretrained: true` se bajan con `torch.hub` (a `~/.cache/torch/hub`)
   desde el Dropbox del repositorio original y se comprueba su **SHA-256**, fijado en
-  `src/models/backbones.py` (calculado el 14/12/2026); si no coincide, error y se borra el
-  fichero. Se cargan con `weights_only=True` y `load_state_dict(strict=True)`. Con
+  `src/models/backbones.py` (calculado el 14/12/2026), al descargar y en cada construcción, antes
+  de deserializar nada; si no coincide, error y se borra el fichero de la caché. Se cargan con
+  `weights_only=True` y `load_state_dict(strict=True)`. (Con varios procesos de DDP todos
+  verifican y descargan; no hay descarga solo en el rank 0.) Con
   `pretrained: false` no se descarga nada.
 - **Pooling.** `cls` (por defecto) es el token de clase tras los bloques de atención de clase de
   XCiT; `mean` usa el `global_pool='avg'` de timm. Igual que en I-JEPA, no está en el
@@ -90,13 +92,17 @@ model:
   una diferencia pequeña que el ajuste fino absorbe, pero conviene tenerla presente en la sonda
   lineal. No se avisa en el log porque la ficha declara la de ImageNet (los valores de HistoEncoder
   no se han verificado).
-- **Resolución.** El XCiT usa codificación de posición sinusoidal sin parámetros, así que
-  `model.img_size` (p. ej. 512 en PANDA) no cambia los pesos; el preentrenamiento fue a 224 px.
+- **Resolución.** El XCiT genera la posición de forma sinusoidal y la proyecta con una
+  convolución 1x1 (`pos_embed.token_projection`, con pesos, 64 a 384 canales) cuya forma no
+  depende de la resolución: `model.img_size` (p. ej. 512 en PANDA) no cambia los pesos; el
+  preentrenamiento fue a 224 px. Esa proyección entra en LLRD con `decay^1`.
 - **LLRD.** Admitido: es un XCiT de timm, con `patch_embed` y `blocks`. Los bloques de atención de
   clase, la norma final y el token de clase van con el grupo de mayor tasa (`decay^1`), el
   embedding de parches con el menor.
-- **Estrategias.** `single` y `ddp` funcionan (todos los parámetros reciben gradiente, sin
-  `find_unused_parameters`); también `freeze_backbone` y `training.grad_checkpointing`.
+- **Estrategias.** `single` y `ddp` funcionan (con `cls` todos los parámetros reciben gradiente, sin
+  `find_unused_parameters`; con `mean`, `cls_token` y casi todos los bloques de atención de clase
+  reciben gradiente exactamente cero —se calculan sin efecto y AdamW les aplica *weight decay*—,
+  así que `cls` es lo recomendado); también `freeze_backbone` y `training.grad_checkpointing`.
   `model_parallel` y `pipeline` lo rechazan con un error claro. `fsdp` no se ha probado con él.
 - **Inspección.** `--monitor` y `--xray` no se rompen, pero degradan con un aviso: no hay
   Grad-CAM y la radiografía de una muestra falla (los bloques de atención de clase del XCiT no
@@ -104,8 +110,8 @@ model:
   `paravit arch` es la genérica (familia *other*).
 - **Predictor.** `paravit estimate` y `src/model_profile.py` solo perfilan nombres de timm: usen
   `xcit_small_12_p16_224` o `xcit_medium_24_p16_224` (la misma red).
-- **Qué falta:** entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta del tutor del
-  15/12/2026: punto de partida, miembro del conjunto y prueba fuera de muestra del predictor con
+- **Qué falta:** entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta para la reunión con
+  el tutor del 15/12/2026: punto de partida, miembro del conjunto y prueba fuera de muestra del predictor con
   una arquitectura nueva).
 
 ## Cómo añadir un modelo

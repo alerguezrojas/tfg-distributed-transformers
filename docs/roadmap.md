@@ -11,7 +11,7 @@
 
 **En curso (14/12/2026): HistoEncoder integrado** como backbone registrado
 (`histoencoder_prostate_s`/`_m`, PR #404 pendiente de merge; [`modelos/README.md`](modelos/README.md)).
-Falta entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta del tutor del 15/12:
+Falta entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta para la reunión con el tutor del 15/12/2026:
 punto de partida en PANDA, miembro del conjunto y prueba fuera de muestra del predictor con una
 arquitectura nueva).
 

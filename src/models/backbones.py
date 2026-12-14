@@ -263,20 +263,24 @@ def _sha256_of(path: str) -> str:
 
 
 def load_histoencoder_state(name: str) -> dict:
-    """State dict oficial de ``name``, descargado (o de la caché de ``torch.hub``) y con el
-    SHA-256 comprobado antes de usarlo: el enlace es de un Dropbox ajeno al proyecto."""
+    """State dict oficial de ``name``: se descarga a la caché de ``torch.hub`` (con el SHA-256
+    comprobado antes de mover el fichero), se vuelve a comprobar en cada uso y solo entonces se
+    deserializa: el enlace es de un Dropbox ajeno al proyecto y no se lee nada sin verificar."""
+    import contextlib
     import os
     w = _HISTOENCODER_WEIGHTS[name]
-    fname = f"{name}.pth"
-    state = torch.hub.load_state_dict_from_url(w.url, map_location="cpu", weights_only=True,
-                                               file_name=fname)
-    cached = os.path.join(torch.hub.get_dir(), "checkpoints", fname)
+    cached = os.path.join(torch.hub.get_dir(), "checkpoints", f"{name}.pth")
+    if not os.path.exists(cached):
+        os.makedirs(os.path.dirname(cached), exist_ok=True)
+        torch.hub.download_url_to_file(w.url, cached, hash_prefix=w.sha256, progress=True)
     got = _sha256_of(cached)
     if got != w.sha256:
-        os.remove(cached)   # fichero corrupto o cambiado: que el siguiente intento lo baje de nuevo
-        raise ValueError(f"los pesos de '{name}' descargados de {w.url} no coinciden con el "
-                         f"SHA-256 esperado ({got} frente a {w.sha256}); no se usan")
-    return state
+        with contextlib.suppress(FileNotFoundError):   # otro rank de DDP pudo borrarlo ya
+            os.remove(cached)                          # el siguiente intento lo baja de nuevo
+        raise ValueError(f"los pesos de '{name}' ({w.url}) no coinciden con el SHA-256 esperado "
+                         f"({got} frente a {w.sha256}): fichero corrupto o cambiado; se ha "
+                         "borrado de la caché y no se usa")
+    return torch.load(cached, map_location="cpu", weights_only=True)
 
 
 def build_histoencoder(name: str, cfg: dict) -> nn.Module:

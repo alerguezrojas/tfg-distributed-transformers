@@ -2,6 +2,7 @@
 descarga simulada con la comprobación del SHA-256 y encaje con ``TimmClassifier`` / LLRD /
 validador. Sin red ni GPU: la descarga se sustituye por un fichero local."""
 import hashlib
+import io
 
 import pytest
 import torch
@@ -84,32 +85,31 @@ class TestLLRD:
 
 @pytest.fixture
 def fake_download(tmp_path, monkeypatch):
-    """``torch.hub.load_state_dict_from_url`` que guarda un state dict diminuto en la caché
-    de ``torch.hub`` (en ``tmp_path``) y anota la URL y los argumentos."""
+    """``torch.hub.download_url_to_file`` que escribe un state dict diminuto donde se le pide
+    (la caché de ``torch.hub`` va a ``tmp_path``) y anota la URL y el prefijo de hash."""
     monkeypatch.setattr(torch.hub, "get_dir", lambda: str(tmp_path / "hub"))
     calls = []
     src = backbones.build_histoencoder(SMALL, {"pretrained": False, "img_size": 32})
     state = {k: v.clone() for k, v in src.state_dict().items()}
-
-    def fake(url, map_location=None, weights_only=False, file_name=None, **kw):
-        calls.append({"url": url, "map_location": map_location, "weights_only": weights_only})
-        path = tmp_path / "hub" / "checkpoints" / file_name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(state, path)
-        return torch.load(path, map_location="cpu", weights_only=True)
-
-    monkeypatch.setattr(torch.hub, "load_state_dict_from_url", fake)
     path = tmp_path / "hub" / "checkpoints" / f"{SMALL}.pth"
+    buf = io.BytesIO()
+    torch.save(state, buf)      # una sola serialización: los bytes (y su hash) son siempre los mismos
+    payload_box = [buf.getvalue()]
 
-    def pin_hash():     # fija el SHA-256 esperado al del fichero que escribirá la simulación
-        fake("x", file_name=f"{SMALL}.pth")
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        path.unlink()
-        calls.clear()
+    def fake(url, dst, hash_prefix=None, progress=True):
+        calls.append({"url": url, "dst": dst, "hash_prefix": hash_prefix})
+        with open(dst, "wb") as fh:
+            fh.write(payload_box[0])
+
+    monkeypatch.setattr(torch.hub, "download_url_to_file", fake)
+
+    def pin_hash(new_payload=None):   # fija el SHA-256 esperado al de los bytes que "descarga"
+        if new_payload is not None:
+            payload_box[0] = new_payload
+        digest = hashlib.sha256(payload_box[0]).hexdigest()
+        w = backbones._HISTOENCODER_WEIGHTS[SMALL]
         monkeypatch.setitem(backbones._HISTOENCODER_WEIGHTS, SMALL,
-                            backbones._HistoEncoderWeights(
-                                backbones._HISTOENCODER_WEIGHTS[SMALL].timm_name,
-                                backbones._HISTOENCODER_WEIGHTS[SMALL].url, digest))
+                            backbones._HistoEncoderWeights(w.timm_name, w.url, digest))
         return digest
 
     return calls, state, path, pin_hash
@@ -117,14 +117,22 @@ def fake_download(tmp_path, monkeypatch):
 
 class TestPretrainedDownload:
     def test_url_hash_and_strict_load(self, fake_download):
-        calls, state, _, pin_hash = fake_download
-        pin_hash()
+        calls, state, path, pin_hash = fake_download
+        digest = pin_hash()
         m = TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
-        assert len(calls) == 1 and calls[0]["map_location"] == "cpu" and calls[0]["weights_only"]
+        assert len(calls) == 1 and calls[0]["hash_prefix"] == digest
+        assert calls[0]["dst"] == str(path)
         assert calls[0]["url"] == ("https://dl.dropboxusercontent.com/s/tbff9wslc8p7ie3/"
                                    "prostate_small.pth?dl=0")
         for k, v in m.backbone.state_dict().items():
             assert torch.equal(v, state[k])
+
+    def test_cached_file_with_good_hash_is_not_downloaded_again(self, fake_download):
+        calls, _, _, pin_hash = fake_download
+        pin_hash()
+        TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
+        TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
+        assert len(calls) == 1
 
     def test_wrong_hash_is_a_clear_error_and_drops_the_cached_file(self, fake_download):
         calls, _, path, _ = fake_download          # sin fijar el hash: el de verdad no coincide
@@ -132,15 +140,25 @@ class TestPretrainedDownload:
             TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
         assert len(calls) == 1 and not path.exists()
 
+    def test_undeserializable_cached_file_fails_on_the_hash_and_is_removed(self, fake_download):
+        calls, _, path, _ = fake_download
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("<html>rate limited</html>")   # Dropbox responde 200 con una página
+        with pytest.raises(ValueError, match="SHA-256"):
+            TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
+        assert calls == [] and not path.exists()
+
     def test_pretrained_false_downloads_nothing(self, fake_download):
         calls, *_ = fake_download
         TimmClassifier(SMALL, num_classes=2, pretrained=False, img_size=32)
         assert calls == []
 
     def test_state_dict_of_another_shape_fails_strict(self, fake_download):
-        _, state, _, pin_hash = fake_download
+        _, state, path, pin_hash = fake_download
         state.pop("cls_token")                      # pesos que no son los de este XCiT
-        pin_hash()                                  # con hash correcto: falla la carga estricta
+        buf = io.BytesIO()
+        torch.save(state, buf)
+        pin_hash(buf.getvalue())                    # con hash correcto: falla la carga estricta
         with pytest.raises(RuntimeError, match="cls_token"):
             TimmClassifier(SMALL, num_classes=2, pretrained=True, img_size=32)
 
