@@ -6,10 +6,12 @@
 
 ## Estado actual
 
-> Actualizado el 12/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 14/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En develop sin publicar (12/12/2026).**
+**Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
+carpeta de reuniones del autor (fuera del repo).
+
 
 - **Web v2, navegación cómoda** (PR #396). A petición del autor ("que la
   web sea cómoda de usar"): barras fijas con `--sticky-top`, restauración del scroll al volver,
@@ -31,7 +33,7 @@ PR #377), y por elección del autor (la vista por capas de tvis, ligada al modo 
   `git_dirty`) y 4.6 (coste medido en Launch) de la comparativa; #348 y #324 cerradas; dos fallos
   intermitentes de la CI con causa real arreglados (PR #383).
 
-**Hecho el 12/12, en develop sin publicar: más técnicas de varias GPU** para el artículo, a
+**Hecho el 12-14/12 (1.11.0): más técnicas de varias GPU** para el artículo, a
 petición del autor. ZeRO-1 y compresión del gradiente en DDP (fp16, PowerSGD con guardián para
 AMP), con la memoria máxima de GPU por época en `epoch_end` (PR #395), y FSDP2 como estrategia
 nueva `fsdp` (ZeRO-3 o ZeRO-2; sin monitores ni traza deep, PR #397). Las revisó el agente revisor:
@@ -49,7 +51,7 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
 **Siguiente en esta línea:** medidas de FSDP con `N=4` u otra máquina antes de modelarlo.
 
 **Siguiente.**
-- **Hecho el 12/12, en develop sin publicar:** idea 4.3, el modelo de tres términos bloque a bloque
+- **Hecho el 12/12 (1.11.0):** idea 4.3, el modelo de tres términos bloque a bloque
   en la RTX 3060 Ti ([`performance_model.md`](performance_model.md) §9). A 224 px, la suma
   de los bloques de ViT y DeiT entre −10 % y +7 % y el paso entero con un 6 % de error medio (en
   parte dentro de muestra: cinco de las nueve configuraciones son puntos del ajuste). Swin-T se
