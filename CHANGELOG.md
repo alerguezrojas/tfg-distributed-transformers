@@ -4,6 +4,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **HistoEncoder como backbone registrado** (`histoencoder_prostate_s` y `_m`): el modelo de base
+  de patología de próstata de Pohjonen et al. (J. Pathol. Inform. 2026; XCiT-S/16 y XCiT-M/16,
+  DINO con 48 M de teselas, Apache-2.0). Arquitectura de timm sin dependencias extra; los pesos se
+  descargan con `torch.hub`, se verifican por SHA-256 y se cargan con `strict=True`. Pooling
+  `cls`/`mean`, LLRD, sonda lineal y `single`/`ddp`; `model_parallel` lo rechaza. Config
+  `configs/train_panda_histoencoder.yaml` y apartado en [`docs/modelos/README.md`](docs/modelos/README.md).
+  Pendiente: entrenarlo en PANDA y compararlo con el ViT de ImageNet.
+
 ### Corregido
 
 - **Test intermitente de DDP con ZeRO-1 y compresión** (`tests/integration/test_ddp_zero_comm_hook.py`):
