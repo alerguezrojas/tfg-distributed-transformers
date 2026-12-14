@@ -4,6 +4,7 @@ ZeRO-1 da los mismos pesos que DDP sin ZeRO, ``consolidate_state_dict`` deja gua
 completo del optimizador y ``--resume`` continúa igual que el run sin interrumpir; ``fp16`` y
 ``powersgd`` entrenan con pérdida finita.
 """
+import gc
 import os
 import socket
 
@@ -63,7 +64,18 @@ def _worker(rank, port, tmp, scenario, opts):
         torch.save(out, f"{tmp}/{scenario}_r{rank}.pt")
         dist.barrier()
     finally:
-        dist.destroy_process_group()
+        _teardown()
+
+
+def _teardown():
+    """Libera DDP y ZeRO antes de cerrar el grupo de procesos.
+
+    Los escenarios dejan ciclos de referencias (p. ej. el ``consolidate_state_dict`` envuelto en
+    ``_saves``) que, sin recolectar, se destruyen al salir del intérprete, con el grupo ya cerrado:
+    gloo aborta con "terminate called without an active exception" (SIGABRT intermitente en CI).
+    """
+    gc.collect()
+    dist.destroy_process_group()
 
 
 def _train(tmp, rank, opts):
@@ -170,38 +182,43 @@ def _inf_worker(rank, port, tmp):
     dist.init_process_group("gloo", rank=rank, world_size=2)
     torch.cuda.synchronize = lambda *a, **k: None
     try:
-        from torch.nn.parallel import DistributedDataParallel as DDP
-        from torch.distributed.algorithms.ddp_comm_hooks import powerSGD_hook
-        from src.training.ddp_options import finite_guarded_powersgd_hook
-        model = DDP(_model())
-        state_holder = {"state_after_overflow": None, "state_after_next": None}
-        state = powerSGD_hook.PowerSGDState(process_group=None, matrix_approximation_rank=1,
-                                            start_powerSGD_iter=2)
-        model.register_comm_hook(state, finite_guarded_powersgd_hook)
-        opt = torch.optim.SGD(model.parameters(), lr=0.05)
-        loader = list(_data(rank))
-        losses = []
-        for step, (x, y) in enumerate(loader):
-            opt.zero_grad()
-            loss = nn.functional.binary_cross_entropy_with_logits(model(x), y)
-            # step 4 (already compressing): an AMP-style overflow on rank 1 only
-            poisoned = step == 4 and rank == 1
-            (loss * float("inf") if poisoned else loss).backward()
-            if step == 4:
-                # the inf reached every rank (P/Q all-reduce) and the state was emptied
-                state_holder["state_after_overflow"] = len(state.error_dict) + len(state.q_memory_dict)
-                opt.zero_grad()           # the scaler would skip this step
-                continue
-            if step == 5:
-                state_holder["state_after_next"] = len(state.error_dict) + len(state.q_memory_dict)
-            opt.step()
-            losses.append(loss.item())
-        state_holder["w"] = torch.cat([p.detach().flatten() for p in model.parameters()])
-        state_holder["losses"] = losses
-        torch.save(state_holder, f"{tmp}/inf_r{rank}.pt")
-        dist.barrier()
+        _inf_scenario(rank, tmp)
     finally:
-        dist.destroy_process_group()
+        _teardown()
+
+
+def _inf_scenario(rank, tmp):
+    """PowerSGD con un inf en un solo rank; los objetos de DDP mueren al salir de aquí."""
+    from torch.nn.parallel import DistributedDataParallel as DDP
+    from torch.distributed.algorithms.ddp_comm_hooks import powerSGD_hook
+    from src.training.ddp_options import finite_guarded_powersgd_hook
+    model = DDP(_model())
+    state_holder = {"state_after_overflow": None, "state_after_next": None}
+    state = powerSGD_hook.PowerSGDState(process_group=None, matrix_approximation_rank=1,
+                                        start_powerSGD_iter=2)
+    model.register_comm_hook(state, finite_guarded_powersgd_hook)
+    opt = torch.optim.SGD(model.parameters(), lr=0.05)
+    loader = list(_data(rank))
+    losses = []
+    for step, (x, y) in enumerate(loader):
+        opt.zero_grad()
+        loss = nn.functional.binary_cross_entropy_with_logits(model(x), y)
+        # step 4 (already compressing): an AMP-style overflow on rank 1 only
+        poisoned = step == 4 and rank == 1
+        (loss * float("inf") if poisoned else loss).backward()
+        if step == 4:
+            # the inf reached every rank (P/Q all-reduce) and the state was emptied
+            state_holder["state_after_overflow"] = len(state.error_dict) + len(state.q_memory_dict)
+            opt.zero_grad()           # the scaler would skip this step
+            continue
+        if step == 5:
+            state_holder["state_after_next"] = len(state.error_dict) + len(state.q_memory_dict)
+        opt.step()
+        losses.append(loss.item())
+    state_holder["w"] = torch.cat([p.detach().flatten() for p in model.parameters()])
+    state_holder["losses"] = losses
+    torch.save(state_holder, f"{tmp}/inf_r{rank}.pt")
+    dist.barrier()
 
 
 def test_powersgd_survives_an_overflow_on_one_rank(tmp_path):
