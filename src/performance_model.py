@@ -1047,7 +1047,7 @@ def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], g
                            **predict_kwargs) -> JointTrainingPrediction | None:
     """Cost per training epoch of a nested model that draws one width per step with ``probs``.
 
-    HYPOTHESIS, not yet measured: every step runs ONE submodel, so an epoch of N steps spends
+    Every step runs ONE submodel, so an epoch of N steps spends
     ``N · p_i`` steps at each width and its time is the mean of the TIMES, ``Σ p_i · t_i``, with
     ``t_i`` the epoch time ``predict`` gives for the width-i model alone (not the mean of the
     throughputs, which would be a harmonic mean in time and overstate the speed). Energy follows
@@ -1055,8 +1055,11 @@ def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], g
     LARGEST model: the weights, gradients and optimizer state of the whole network are alive at
     every step, and the widest step has the most activations; it does not fall by training
     smaller ones. No constants of its own: everything comes from ``predict`` (three-term
-    throughput, ``estimate_vram_gb``). Pending: measuring the joint epoch against this mean
-    (``scripts/elastic_cost_study.py``, docs/performance_model.md §10).
+    throughput, ``estimate_vram_gb``). Measured on the RTX 3060 Ti (15/12/2026,
+    docs/research/datos/costes_elasticos_3060ti.csv): the mean of the times holds, but with the
+    times of the standalone small networks, as here, it falls 4 % (ViT-S) to 9 % (ViT-B) short,
+    because the step still pays for the weights the width does not use. That term waits for a
+    second GPU (docs/performance_model.md §10).
 
     ``predict_kwargs`` are those of :func:`predict` (``strategy``, ``n_gpus``, ``dataset_size``,
     ``batch``, ``precision``…). ``None`` if a spec or the GPU is unknown."""

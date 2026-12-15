@@ -998,6 +998,35 @@ arquitecturas se mantiene. ConvNeXt-T paró en la época 14 por *early stopping*
 manifiestos están en `logs/verode/panda/single/<modelo>/`. Los `events_*.jsonl` e `inspect_*/` no se
 commitean (`.gitignore`); quedan en la copia local y en `~/paravit_diag/logs/verode/` de VERODE.
 
+### HistoEncoder frente a ImageNet, a 512 px (15/12/2026)
+
+¿Ayuda partir de un modelo preentrenado con próstata? Se compara
+[HistoEncoder](../modelos/README.md#histoencoder-patología-de-próstata) con **la misma red**
+(XCiT-S/16) con pesos de ImageNet. Mismas condiciones que la línea base: 16 teselas a 512 px, AMP, RTX
+3060 Ti, tres semillas, sin TTA. HistoEncoder se preentrenó solo con biopsias de Helsinki y sus
+autores usaron PANDA para evaluar ([arXiv:2411.11458](https://arxiv.org/abs/2411.11458)), así que no
+ha visto nuestro test.
+
+| Pesos iniciales | QWK test por semilla (42 / 43 / 44) | QWK | Exact. | AUC ISUP ≥ 1 | Conjunto de 3 (QWK) |
+|---|---|---|---|---|---|
+| HistoEncoder | 0,822 / 0,806 / 0,822 | 0,817 ± 0,010 | 0,662 ± 0,051 | 0,961 ± 0,000 | 0,839 |
+| ImageNet | 0,823 / 0,803 / 0,816 | 0,814 ± 0,010 | 0,691 ± 0,009 | 0,953 ± 0,001 | 0,832 |
+| Diferencia [IC 95 %] | | +0,002 [−0,015; +0,021] | **−0,029 [−0,045; −0,013]** | **+0,008 [+0,002; +0,014]** | +0,007 [−0,016; +0,030] |
+
+- **En QWK empatan.** A esta resolución, el preentrenamiento con próstata no mejora la graduación.
+- **Detecta algo mejor si hay cáncer:** el AUC de ISUP ≥ 1 sube en las tres semillas.
+- **Acierta menos el grado exacto,** sobre todo por la semilla 43 (0,603 de exactitud), que paró en la
+  época 9 y tuvo su mejor validación en la 4. Con una sola semilla tan distinta, esa diferencia hay que tomarla
+  con cautela.
+- Las dos quedan por encima del ViT-S de la línea base (0,794 ± 0,012), también con
+  pesos de ImageNet: la mejora no viene de los pesos de próstata. Se comparan medias, sin *bootstrap*.
+
+Falta la misma comparación con 36 teselas a 1024 px, donde cada tesela conserva más detalle: está en
+marcha en la V100 (`cluster/experiments/v100_histoencoder.sh`).
+
+Runs: `logs/local/panda/single/histoencoder_prostate_s/` (`15122026_{160715,173258,185335}`) y
+`logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/` (`15122026_{165025,180028,193749}`).
+
 ### Aumento en test (TTA): giros y volteos (26/11/2026)
 
 `eval --tta 8` promedia las probabilidades de las 8 simetrías del cuadrado (volteos y giros de
