@@ -203,6 +203,11 @@ html {
     --filter-bar-h: var(--filter-bar-h-measured, 0px);
   }
 }
+/* A box with its own horizontal scroll is what its sticky content sticks to, not the page: the
+ * offset of the bars would push a table head down over its first rows. */
+.overflow-x-auto {
+  --sticky-top: 0px;
+}
 /* The target of an anchor stops under the bars, not behind them. */
 [id] {
   scroll-margin-top: calc(var(--sticky-top) + var(--sticky-gap));
