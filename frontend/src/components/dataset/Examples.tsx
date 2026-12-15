@@ -4,7 +4,7 @@ import type { DatasetExample, DatasetView } from "../../lib/api";
 import { exampleUrl, fmtShare, pickSplit, share } from "../../lib/datasets";
 import { fmtInt } from "../../lib/format";
 import { Block } from "../predictor/common";
-import { EmptyState, Panel } from "../ui/primitives";
+import { EmptyState } from "../ui/primitives";
 
 /** One picture per class when the dataset is on this machine; when it is not, the sentence that
  * says what is needed and in which machine profile (the server words it). */
@@ -37,8 +37,8 @@ function Figure({ name, item, count, n }: { name: string; item: DatasetExample; 
   const labels = item.labels ?? [];
   const extra = Math.max(labels.length - 1, 0);
   return (
-    <Panel className="flex h-full flex-col gap-2 p-2.5">
-      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[14px] bg-surface-2">
+    <div className="flex h-full flex-col gap-2">
+      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-[2px] bg-surface-2">
         {failed ? (
           <span className="px-2 text-center text-xs text-ink-2">{t("ds.ex.noImage")}</span>
         ) : (
@@ -51,7 +51,7 @@ function Figure({ name, item, count, n }: { name: string; item: DatasetExample; 
           />
         )}
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5 px-1 pb-1" title={labels.length ? t("ds.ex.labels", { labels: labels.join(", ") }) : undefined}>
+      <div className="flex min-w-0 flex-col gap-0.5 " title={labels.length ? t("ds.ex.labels", { labels: labels.join(", ") }) : undefined}>
         <p className="m-0 text-ui leading-tight font-medium [overflow-wrap:anywhere]">
           {item.label}
           {extra > 0 && (
@@ -66,6 +66,6 @@ function Figure({ name, item, count, n }: { name: string; item: DatasetExample; 
           <p className="tnum m-0 text-xs text-ink-2">{p == null ? fmtInt(count) : t("ds.ex.share", { n: fmtInt(count), share: fmtShare(p) })}</p>
         )}
       </div>
-    </Panel>
+    </div>
   );
 }

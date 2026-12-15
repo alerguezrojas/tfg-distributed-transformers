@@ -68,9 +68,10 @@ export function runsOfDataset(rows: RunRow[], dataset: string): RunRow[] {
 }
 
 /** What to compare when the URL says nothing: the latest session (runs of the newest run's
- * environment and day, at most ``MAX_RUNS``), or its two newest runs if the session is one run. */
+ * environment and day, at most ``MAX_RUNS``), or its two newest runs if the session is one run.
+ * Runs with no finished epoch have nothing to compare and are left out. */
 export function defaultRuns(rows: RunRow[], dataset: string): string[] {
-  const pool = runsOfDataset(rows, dataset);
+  const pool = runsOfDataset(rows, dataset).filter((r) => r.epochs_done > 0);
   const latest = pool[0];
   if (!latest) return [];
   const day = latest.started_at.slice(0, 10);

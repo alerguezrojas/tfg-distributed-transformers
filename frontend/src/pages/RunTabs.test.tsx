@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,7 +64,7 @@ describe("Training tab", () => {
     mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView({ system: NO_SYSTEM }) });
     renderAt(`/runs/${ID}/training`);
     const views = within(await screen.findByRole("group", { name: "Training view" }));
-    expect(views.getAllByRole("button").map((b) => b.textContent)).toEqual(["Curves", "Pace", "System"]);
+    expect(views.getAllByRole("button").map((b) => b.textContent)).toEqual(["Curves", "Replay", "Pace", "System"]);
     expect(views.getByRole("button", { name: "Curves" })).toHaveAttribute("aria-pressed", "true");
     expect(views.getByRole("button", { name: "System" }).className).toContain("opacity-60");
     expect(screen.getAllByTestId("chart").map((c) => c.textContent)).toEqual([
@@ -84,7 +84,7 @@ describe("Training tab", () => {
     mockApi({ [RUN]: detail, [`${RUN}/training`]: { ...t, pace: { ...t.pace, available: false, epochs: null } } });
     renderAt(`/runs/${ID}/training`);
     const views = within(await screen.findByRole("group", { name: "Training view" }));
-    expect(views.getAllByRole("button").map((b) => b.textContent)).toEqual(["Curves", "System", "Pace"]);
+    expect(views.getAllByRole("button").map((b) => b.textContent)).toEqual(["Curves", "Replay", "System", "Pace"]);
     await userEvent.click(views.getByRole("button", { name: "Pace" }));
     expect(screen.getByText("Needs an epoch time or --layers batch-monitor.")).toBeInTheDocument();
   });
@@ -274,5 +274,37 @@ describe("live refresh", () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(calls(m, RUN)).toBe(1);
     expect(calls(m, `${RUN}/training`)).toBe(1);
+  });
+});
+
+describe("Replay view", () => {
+  const replay = (over: object = {}) => ({
+    epochs: [1, 2, 3],
+    elapsed_s: [60, 120, 180],
+    samples: {
+      available: true, reason: null, classes: ["a", "b"], ordinal: false, epochs: [1, 2, 3],
+      labels: [0, 1], preds: [[1, 1], [0, 1], [0, 1]], true_prob: [[20, 80], [70, 85], [90, 95]], panel: [0],
+      ...over,
+    },
+  });
+
+  it("follows the slider: sentence, readouts and the sample", async () => {
+    mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView(), [`${RUN}/replay`]: replay() });
+    renderAt(`/runs/${ID}/training?view=replay`);
+    expect(await screen.findByText(/gets 1 of the 2 monitored samples right/)).toBeInTheDocument();
+    expect(screen.getByText("Answers b, wrong")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider", { name: "Epoch" }), { target: { value: "1" } });
+    expect(screen.getByText(/Since epoch 1, 1 samples came right and 0 went wrong: 2 of 2/)).toBeInTheDocument();
+    expect(screen.getByText("Answers a, right")).toBeInTheDocument();
+    expect(screen.getByText("Epoch 2 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Time: 2 min of 3 min")).toBeInTheDocument();
+  });
+
+  it("keeps the curves and says why there are no samples", async () => {
+    mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView(), [`${RUN}/replay`]: replay({ available: false, reason: "No monitor here." }) });
+    renderAt(`/runs/${ID}/training?view=replay`);
+    expect(await screen.findByText("No monitor here.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    expect(screen.queryByText("Sample by sample")).not.toBeInTheDocument();
   });
 });

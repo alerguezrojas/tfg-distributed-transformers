@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { queryStatus, Notice } from "../components/inside/common";
 import { CurvesView } from "../components/training/CurvesView";
 import { PaceView } from "../components/training/PaceView";
+import { ReplayView } from "../components/training/ReplayView";
 import { SystemView } from "../components/training/SystemView";
 import { PageTitle, Segmented } from "../components/ui/primitives";
 import { api, type RunDetail, type TrainingView } from "../lib/api";
@@ -61,6 +62,7 @@ function TrainingViews({ detail, training }: { detail: RunDetail; training: Trai
       {avail[view] ? (
         <>
           {view === "curves" && <CurvesView detail={detail} curves={training.curves} />}
+          {view === "replay" && <ReplayView detail={detail} />}
           {view === "pace" && <PaceView pace={training.pace} />}
           {view === "system" && <SystemView system={training.system} />}
         </>

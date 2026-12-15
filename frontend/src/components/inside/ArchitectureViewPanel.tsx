@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { useTheme } from "../../lib/theme";
-import { LevelList, Panel, Select, TD, TH, toneOf } from "../ui/primitives";
+import { LevelList, Plate, Select, TD, TH, toneOf } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus, sampleText } from "./common";
 
 interface Props {
@@ -66,7 +67,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
       </div>
       {d.note && <Notice>{d.note}</Notice>}
       {d.svg && (
-        <Panel className="overflow-x-auto p-2">
+        <Plate className="overflow-x-auto">
           {/* The SVG is drawn by the API from the model's own spec (text escaped there). */}
           <div
             className="min-w-[760px] [&>svg]:h-auto [&>svg]:w-full"
@@ -74,12 +75,12 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
             aria-label={t("arch.aria", { model: d.model ?? t("arch.theModel") })}
             dangerouslySetInnerHTML={{ __html: d.svg }}
           />
-        </Panel>
+        </Plate>
       )}
       {d.findings.length > 0 && (
         <div>
           <h3 className="mb-1 text-sm font-semibold">{t("arch.reading")}</h3>
-          <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: f.message }))} />
+          <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: namedBlocks(f.message) }))} />
         </div>
       )}
       {d.table.length > 0 && <StageTable rows={d.table} />}
@@ -93,7 +94,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
 function StageTable({ rows }: { rows: Record<string, string>[] }) {
   const cols = Object.keys(rows[0] ?? {});
   return (
-    <Panel className="overflow-auto">
+    <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
         <thead>
           <tr>
@@ -116,6 +117,6 @@ function StageTable({ rows }: { rows: Record<string, string>[] }) {
           ))}
         </tbody>
       </table>
-    </Panel>
+    </div>
   );
 }

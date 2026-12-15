@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 import threading
+import zlib
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,16 @@ class NotFound(LookupError):
     """The case or file asked for does not exist (404)."""
 
 
+#: What NumPy raises for an ``.npz`` that is damaged or still being written: the monitor of a live
+#: run writes on the final path, so the file can be empty (``EOFError``) or cut short.
+NPZ_ERRORS = (OSError, EOFError, ValueError, zipfile.BadZipFile, zlib.error)
+
+
+def _gleason(score: str) -> str:
+    """'Gleason 4+3'; 'negative' is how Radboud writes a biopsy without cancer."""
+    return tr("Gleason negative", "Gleason negativo") if score == "negative" else f"Gleason {score}"
+
+
 def magma(x: np.ndarray) -> np.ndarray:
     """RGB (0-255, float32) of magma at ``x`` in [0, 1], by linear interpolation of the LUT."""
     pos = np.clip(x, 0.0, 1.0) * (len(_MAGMA) - 1)
@@ -83,7 +94,7 @@ def _epochs_with(files: dict[int, Path], key: str) -> list[int]:
             with np.load(path, allow_pickle=False) as z:
                 if key in z.files:
                     out.append(e)
-        except (OSError, ValueError, zipfile.BadZipFile):
+        except NPZ_ERRORS:
             continue
     return out
 
@@ -94,7 +105,7 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
     try:
         return load_monitor_set(directory)
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except NPZ_ERRORS:
         return None
 
 
@@ -107,7 +118,7 @@ def _epoch(directory: Path, files: dict[int, Path], epoch: int):
         raise BadEpoch(note)
     try:
         return load_epoch(directory, next(e for e in files if e == epoch))
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+    except NPZ_ERRORS as exc:
         raise BadEpoch(tr("Epoch {e} has no readable inspection data",
                           "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc
 
@@ -267,7 +278,7 @@ def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
     labels = monitor.targets[panel].argmax(axis=1)
     try:
         groups = load_groups(directory, len(monitor.indices)) or {}
-    except (OSError, ValueError):
+    except NPZ_ERRORS:
         groups = {}
     centres = groups.get("data_provider")
     for k, bio in enumerate(bios):
@@ -313,7 +324,7 @@ def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None
         cases.append(schemas.Case(
             index=k, sample_id=bio.image_id if bio else None, label=int(labels[k]),
             pred=int(probs[k].argmax()), probs=[float(v) for v in probs[k]],
-            detail=f"Gleason {bio.gleason}" if bio and bio.gleason else None,
+            detail=_gleason(bio.gleason) if bio and bio.gleason else None,
             provider=bio.provider.capitalize() if bio and bio.provider else None,
             has_cam=k < n_cam))
     original = bool(bios and bios[0] and case_images.mosaic_path(root, cfg, bios[0].image_id))

@@ -6,7 +6,7 @@ import type { LegendItem } from "../../lib/compareCharts";
 import { useT } from "../../i18n";
 import { EChart } from "../EChart";
 import { ValueTable, type TableData } from "../ValueTable";
-import { Button, Panel } from "../ui/primitives";
+import { Button, Plate } from "../ui/primitives";
 
 /** The small button that saves a table as CSV (the browser builds the file; nothing is sent). */
 export function DownloadCsvButton({ filename, data, label }: { filename: string; data: TableData; label?: string }) {
@@ -27,7 +27,7 @@ export function Legend({ items }: { items: LegendItem[] }) {
     <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-ui" aria-label={t("cmp.legend")}>
       {items.map((it) => (
         <li key={it.name} className="m-0 flex items-center gap-2">
-          <span aria-hidden className="inline-block h-[3px] w-4 shrink-0 rounded-full" style={{ background: it.color }} />
+          <span aria-hidden className="inline-block h-0.5 w-4 shrink-0" style={{ background: it.color }} />
           <span>{it.name}</span>
         </li>
       ))}
@@ -56,7 +56,7 @@ interface Props {
 export function ChartPanel({ title, label, option, height, table, csvName, legend, note, tableOpen, highlight }: Props) {
   const t = useT();
   return (
-    <Panel className="flex min-w-0 flex-col gap-3 px-4 pt-4 pb-3 sm:px-6">
+    <Plate className="flex flex-col gap-3 pb-2">
       {title && <h3 className="m-0 text-base font-semibold">{title}</h3>}
       {legend && legend.length > 0 && <Legend items={legend} />}
       <EChart option={option} height={height} label={label} />
@@ -70,6 +70,6 @@ export function ChartPanel({ title, label, option, height, table, csvName, legen
         </details>
         <DownloadCsvButton filename={csvName} data={table} />
       </div>
-    </Panel>
+    </Plate>
   );
 }

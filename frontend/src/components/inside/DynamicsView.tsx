@@ -20,7 +20,7 @@ import {
 } from "../../lib/monitorCharts";
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
-import { Panel, Segmented } from "../ui/primitives";
+import { Plate, Segmented } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
 
 /** Dynamics: data cartography (Swayamdipta et al., 2020) of the monitored samples and the samples
@@ -74,13 +74,13 @@ function Loaded({ runId, view }: { runId: string; view: Dynamics }) {
 
       <dl className="m-0 grid grid-cols-3 gap-3">
         {([...REGIONS].reverse() as Region[]).map((r) => (
-          <Panel key={r} className="px-5 py-4">
+          <Plate key={r}>
             <dt className="flex items-center gap-2 text-ui text-ink-2">
-              <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: regionColour(r, theme) }} />
+              <span aria-hidden className="inline-block size-2.5" style={{ background: regionColour(r, theme) }} />
               {name(r)}
             </dt>
             <dd className="m-0 text-2xl font-semibold tabular-nums">{view.counts[r] ?? 0}</dd>
-          </Panel>
+          </Plate>
         ))}
       </dl>
 
@@ -105,7 +105,7 @@ function Loaded({ runId, view }: { runId: string; view: Dynamics }) {
             </p>
             <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4">
               {shown.map((s) => (
-                <li key={s.pos} className="flex flex-col gap-1.5 rounded-[16px] bg-surface p-3">
+                <li key={s.pos} className="flex flex-col gap-1.5 rounded-[2px] bg-surface p-3">
                   {view.has_thumbs && (
                     <img
                       src={sampleImageUrl(runId, s.pos, "tissue", null, 160)}

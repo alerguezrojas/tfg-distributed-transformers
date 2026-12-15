@@ -17,7 +17,7 @@ export function shadePercent(share: number): number {
 }
 
 /** The cell is dark enough for light text. */
-export const isDeepCell = (share: number): boolean => share > 0.4;
+export const isDeepCell = (share: number): boolean => shadePercent(share) >= 72;
 
 /** Tooltip of a cell: 'Label ISUP 1, predicted ISUP 0: 69 of 400 (17.3%)'. */
 export function cellTitle(classes: string[], i: number, j: number, n: number, total: number): string {

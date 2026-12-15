@@ -6,7 +6,7 @@ import { datasetName, modelName } from "../../lib/names";
 import { splitTitle } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Block } from "../predictor/common";
-import { EmptyState, Panel, StatusDot, TD, TH, toneOf } from "../ui/primitives";
+import { EmptyState, StatusDot, TD, TH, toneOf } from "../ui/primitives";
 
 /** The best runs of the dataset by its main metric: the same figures as the table of Runs (the first
  * one is the card of ``/api/runs/best``), with the way on to Compare and to the filtered table. */
@@ -23,7 +23,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
       ) : r.best.length === 0 ? (
         <EmptyState>{t("ds.runs.noScored", { n: r.n_runs })}</EmptyState>
       ) : (
-        <Panel className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("ds.runs.col", { dataset })}</caption>
             <thead>
@@ -40,7 +40,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
                 <tr key={run.run_id} className="group hover:bg-surface-2">
                   <td className={cn(TD, "pl-6 tabular-nums text-ink-2")}>{i + 1}</td>
                   <td className={cn(TD, "min-w-0")}>
-                    <Link to={`/runs/${run.run_id}`} className="font-medium text-ink hover:text-accent hover:underline" title={run.model || run.title}>
+                    <Link to={`/runs/${run.run_id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || run.title}>
                       {run.model ? modelName(run.model) : t("names.unknownModel")}
                     </Link>
                     <span className="ml-2 text-ink-2">{splitTitle(run.title).details}</span>
@@ -49,14 +49,14 @@ export function BestRuns({ view }: { view: DatasetView }) {
                       {run.state_label}
                     </span>
                   </td>
-                  <td className={cn(TD, "text-right font-semibold tabular-nums", i === 0 && "text-accent")}>{fmtMetric(run.best_val)}</td>
+                  <td className={cn(TD, "text-right font-semibold tabular-nums", i > 0 && "font-normal")}>{fmtMetric(run.best_val)}</td>
                   <td className={cn(TD, "text-right tabular-nums max-sm:hidden")}>{fmtMetric(run.test)}</td>
                   <td className={cn(TD, "pr-6 whitespace-nowrap text-ink-2 max-md:hidden")}>{fmtDate(run.started_at)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </Panel>
+        </div>
       )}
       {r.missing_metric && r.metric_name && (
         <p className="m-0 text-ui text-ink-2">{t("ds.runs.fallback", { missing: r.missing_metric, metric: r.metric_name })}</p>

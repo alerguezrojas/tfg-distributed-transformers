@@ -12,7 +12,7 @@ import { ChartCard } from "../ChartCard";
 import { DownloadCsvButton } from "../compare/ChartPanel";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { EmptyState, Panel, Select, TD, TH } from "../ui/primitives";
+import { EmptyState, Select, TD, TH } from "../ui/primitives";
 import { Block, Field } from "./common";
 
 /** The predictor against every real run of logs/, each with the setup it recorded. */
@@ -104,7 +104,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
       )}
 
       <Block title={t("pred.r.byRun")} note={t("pred.r.byRunNote")}>
-        <Panel className="overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("pred.r.caption")}</caption>
             <thead>
@@ -134,7 +134,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
               ))}
             </tbody>
           </table>
-        </Panel>
+        </div>
         <div>
           <DownloadCsvButton filename="predictor_against_runs.csv" data={table} />
         </div>

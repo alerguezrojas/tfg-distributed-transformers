@@ -5,7 +5,7 @@ import { fmtCount, sampleAlt, topText } from "../../lib/errors";
 import { sampleImageUrl, type DataChoice, type SampleRow } from "../../lib/errorsApi";
 import { cn } from "../../lib/utils";
 import { Notice } from "../inside/common";
-import { Segmented, Select } from "../ui/primitives";
+import { Segmented, Select, Toggle } from "../ui/primitives";
 import { useErrors } from "./context";
 
 /** One query of the tab: it keeps the previous answer on screen while a new one loads (changing
@@ -139,7 +139,7 @@ export function LabelledSelect({
   );
 }
 
-/** Choose any number of classes: pills that toggle. */
+/** Choose any number of classes: buttons that stay on or off. */
 export function ClassChips({
   label,
   names,
@@ -162,18 +162,9 @@ export function ClassChips({
       {names.map((name) => {
         const on = value.includes(name);
         return (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={on}
-            onClick={() => toggle(name)}
-            className={cn(
-              "min-h-8 max-w-full cursor-pointer rounded-full px-3 text-ui whitespace-nowrap overflow-hidden text-ellipsis",
-              on ? "bg-accent-soft font-medium text-accent" : "bg-surface-2 text-ink-2 hover:text-ink",
-            )}
-          >
+          <Toggle key={name} on={on} onClick={() => toggle(name)}>
             {name}
-          </button>
+          </Toggle>
         );
       })}
     </div>
@@ -207,12 +198,12 @@ export function SampleCard({
           loading="lazy"
           decoding="async"
           className={cn(
-            "block aspect-square w-full rounded-[14px] bg-surface-2 object-cover outline-[3px] -outline-offset-3",
+            "block aspect-square w-full rounded-[2px] bg-surface-2 object-cover outline-[3px] -outline-offset-3",
             row.correct ? "outline-good" : "outline-critical",
           )}
         />
       ) : (
-        <div className={cn("flex aspect-square w-full items-center justify-center rounded-[14px] bg-surface-2 text-[13px] text-ink-2 outline-[3px] -outline-offset-3", row.correct ? "outline-good" : "outline-critical")}>
+        <div className={cn("flex aspect-square w-full items-center justify-center rounded-[2px] bg-surface-2 text-[13px] text-ink-2 outline-[3px] -outline-offset-3", row.correct ? "outline-good" : "outline-critical")}>
           {t("err.noImage")}
         </div>
       )}
@@ -226,7 +217,7 @@ export function SampleCard({
       </div>
     </>
   );
-  const frame = cn("m-0 flex min-w-0 flex-col rounded-[22px] bg-surface p-2", selected && "ring-2 ring-accent");
+  const frame = cn("m-0 flex min-w-0 flex-col rounded-[2px] bg-surface p-2", selected && "ring-2 ring-accent");
   return (
     <li className={frame}>
       {onSelect ? (

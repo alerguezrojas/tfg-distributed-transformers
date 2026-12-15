@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api, type LayerStudy } from "../../lib/api";
 import { fmtValue, themeFor } from "../../lib/charts";
 import {
@@ -11,9 +12,8 @@ import {
 import { useLiveMs } from "../../lib/live";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
-import { LevelList, Panel, Select } from "../ui/primitives";
+import { LevelList, Plate, Select } from "../ui/primitives";
 import { Slider } from "./common";
-import { SLAB_HEX } from "./InsideTour";
 import { NetworkFigure } from "./NetworkFigure";
 
 /** "Inside the model" as a workbench: metric, epoch and block are linked (and kept in the URL).
@@ -74,27 +74,27 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
         </div>
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
-        <div className="rounded-slab bg-slab p-5 sm:p-6">
+        <div>
           <NetworkFigure
             stages={stages}
             blockNames={s.names}
-            paint={{ colors: blockColors(s, e, SLAB_HEX), values: s.rows.map((r) => r[e] ?? null), log: s.log }}
+            paint={{ colors: blockColors(s, e, themeFor(dark).heat), values: s.rows.map((r) => r[e] ?? null), log: s.log }}
             sparks={s.rows}
             selected={b}
             onBlock={(i) => set({ block: blockNumber(i) })}
           />
-          <p className="m-0 mt-3 text-xs leading-5 text-slab-ink-2">{t("bench.sparkNote")}</p>
+          <p className="m-0 mt-3 text-xs leading-5 text-ink-2">{t("bench.sparkNote")}</p>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <BlockCard runId={runId} all={all} block={b} e={e} />
-          <Panel className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+          <Plate className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="m-0 text-base font-semibold">{t("bench.gridTitle", { label: s.label })}</h3>
               <span className="text-ui text-ink-2">{t("bench.gridHint")}</span>
             </div>
             <Grid s={s} e={e} b={b} ramp={themeFor(dark).heat} onPick={(blk, ep) => set({ block: blockNumber(blk), epoch: ep })} />
-          </Panel>
-          <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
+          </Plate>
+          <Plate className="flex flex-col gap-2">
             <h3 className="m-0 text-base font-semibold">{t("bench.alertsTitle", { e: epoch })}</h3>
             {alerts.data ? (
               (() => {
@@ -103,7 +103,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
                   <LevelList
                     items={list.map(({ row, count }) => ({
                       level: row.level === "critical" ? ("error" as const) : ("warn" as const),
-                      text: count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message,
+                      text: namedBlocks(count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message),
                     }))}
                   />
                 ) : (
@@ -113,7 +113,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
             ) : (
               <p className="m-0 text-ui text-ink-2">{t("bench.noAlerts")}</p>
             )}
-          </Panel>
+          </Plate>
         </div>
       </div>
     </div>
@@ -139,7 +139,7 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
   const point = at && at.sample != null ? at.samples[at.sample] : undefined;
   const narrow = narrowHeads(heads);
   return (
-    <Panel className="flex flex-col gap-4 px-5 py-5 sm:px-6">
+    <Plate className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("tour.block", { n: blockNumber(block) })}</h3>
         <code className="text-ui text-ink-2">{name}</code>
@@ -188,8 +188,8 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
                 key={h}
                 title={t("tour.headTip", { h, v: v == null ? "-" : fmtValue(v, 2) })}
                 className={cn(
-                  "flex h-10 w-10 items-end justify-center rounded-lg pb-1 text-[11px] tabular-nums",
-                  v != null && v < 0.3 ? "bg-[#f0885a] text-[#1d1d1f]" : "bg-accent-soft text-ink",
+                  "flex h-10 w-10 items-end justify-center rounded-[2px] pb-1 text-[11px] tabular-nums",
+                  v != null && v < 0.3 ? "bg-serious text-on-accent" : "bg-surface-2 text-ink",
                 )}
               >
                 {v == null ? "-" : fmtValue(v, 2)}
@@ -201,7 +201,7 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
           </p>
         </div>
       )}
-    </Panel>
+    </Plate>
   );
 }
 
@@ -235,7 +235,7 @@ function Grid({ s, e, b, ramp, onPick }: { s: BlockSeries; e: number; b: number;
                     aria-label={t("bench.cell", { n: blockNumber(i), e: ep, v: v == null ? "-" : fmtValue(v, 3) })}
                     title={t("bench.cell", { n: blockNumber(i), e: ep, v: v == null ? "-" : fmtValue(v, 3) })}
                     className={cn(
-                      "h-6 rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                      "h-6 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                       on ? "ring-2 ring-ink ring-offset-1 ring-offset-surface" : j === e ? "opacity-100" : "opacity-90",
                     )}
                     style={{ background: cols[j]?.[i] ?? "var(--surface-2)" }}

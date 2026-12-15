@@ -152,7 +152,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label={t("palette.title")}
-        className="palette-pop relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-surface bg-surface shadow-[0_12px_40px_rgb(0_0_0/0.28)]"
+        className="palette-pop relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-surface bg-surface border border-ink"
       >
         <div className="flex items-center gap-2 border-b border-rule-soft px-4">
           <Search aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-ink-2" />
@@ -180,7 +180,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={onClose}
             aria-label={t("palette.close")}
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink"
           >
             <X aria-hidden size={16} strokeWidth={1.5} />
           </button>
@@ -207,7 +207,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                       onClick={() => run(item)}
                       className={cn(
                         "flex min-h-10 cursor-pointer items-baseline gap-3 rounded-control px-3 py-2 text-ui",
-                        i === current ? "bg-accent-soft text-ink" : "text-ink",
+                        i === current ? "bg-surface-2 text-ink" : "text-ink",
                       )}
                     >
                       <span className="min-w-0 truncate font-medium">{item.label}</span>

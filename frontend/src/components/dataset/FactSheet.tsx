@@ -2,14 +2,13 @@ import { ExternalLink } from "lucide-react";
 import { useT } from "../../i18n";
 import type { DatasetView } from "../../lib/api";
 import { Block } from "../predictor/common";
-import { Panel } from "../ui/primitives";
 
 /** The card of the dataset: task, metric, loss, hospitals, input, licence and whether it is here. */
 export function FactSheet({ view }: { view: DatasetView }) {
   const t = useT();
   return (
     <Block id="facts" title={t("ds.facts.title")}>
-      <Panel className="flex flex-col gap-5 p-5 sm:px-7 sm:py-6">
+      <div className="flex flex-col gap-5">
         <dl className="m-0 grid grid-cols-1 gap-x-8 gap-y-3 text-ui sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)]">
           {view.facts.map((f) => (
             <div key={f.key} className="contents">
@@ -37,7 +36,7 @@ export function FactSheet({ view }: { view: DatasetView }) {
             ))}
           </ul>
         )}
-      </Panel>
+      </div>
     </Block>
   );
 }

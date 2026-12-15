@@ -3,12 +3,12 @@ import { useT } from "../../i18n";
 import type { CompareView } from "../../lib/api";
 import { diffRows, hasDiff, sameCount, settingLabel, settingValue, singleRows, type Group, type Row } from "../../lib/compareDiff";
 import { cn } from "../../lib/utils";
-import { Check, Panel, Section, TD, TH } from "../ui/primitives";
+import { Check, Section, TD, TH } from "../ui/primitives";
 
 function DiffTable({ view, names, rows, caption }: { view: CompareView; names: string[]; rows: Row[]; caption: string }) {
   const t = useT();
   return (
-    <Panel className="overflow-auto">
+    <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -38,14 +38,14 @@ function DiffTable({ view, names, rows, caption }: { view: CompareView; names: s
           ))}
         </tbody>
       </table>
-    </Panel>
+    </div>
   );
 }
 
 function Group_({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="m-0 text-lg font-semibold tracking-[-0.01em]">{title}</h3>
+      <h3 className="m-0 text-base font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -56,7 +56,7 @@ function Group_({ title, children }: { title: string; children: ReactNode }) {
 function Folded({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group rounded-surface bg-surface">
-      <summary className="flex min-h-[52px] cursor-pointer items-center px-6 py-3 text-ui font-medium text-ink hover:text-accent">{title}</summary>
+      <summary className="w-fit cursor-pointer py-1 text-ui font-medium text-ink hover:underline">{title}</summary>
       <div className="px-2 pb-4 sm:px-3">{children}</div>
     </details>
   );

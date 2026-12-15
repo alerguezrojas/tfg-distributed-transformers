@@ -30,7 +30,7 @@ export function Distribution({ view, split, onSplit }: { view: DatasetView; spli
     <Block id="distribution" title={t("ds.dist.title")} note={t("ds.dist.lead")}>
       <Panel className="flex flex-col gap-2 p-5 sm:px-6" role="note" aria-label={t("ds.dist.sourceTitle")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Info aria-hidden size={18} strokeWidth={1.6} className="shrink-0 text-accent" />
+          <Info aria-hidden size={18} strokeWidth={1.6} className="shrink-0 text-ink-2" />
           <h3 className="m-0 text-base font-semibold">{t("ds.dist.sourceTitle")}</h3>
           <StatePill tone={TAG_TONE[d.source] ?? "neutral"}>{t(`ds.dist.tag.${d.source}` as "ds.dist.tag.none")}</StatePill>
           {d.run_id && (

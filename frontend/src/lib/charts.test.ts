@@ -38,7 +38,7 @@ describe("heatmapOption", () => {
       yAxis: { data: string[]; inverse: boolean };
       xAxis: { data: string[] };
     };
-    expect(opt.yAxis.data).toEqual(["blocks.0", "blocks.1"]);
+    expect(opt.yAxis.data).toEqual(["Block 1", "Block 2"]);
     expect(opt.yAxis.inverse).toBe(true);
     expect(opt.xAxis.data).toEqual(["1", "2", "3"]);
   });
@@ -61,7 +61,7 @@ describe("epochCells", () => {
   it("builds an option with the epochs as columns and the layers as rows", () => {
     const o = epochMapOption(EPOCH_MAP, "change", LIGHT) as { xAxis: { data: string[] }; yAxis: { data: string[] } };
     expect(o.xAxis.data).toEqual(["1", "2", "3"]);
-    expect(o.yAxis.data).toEqual(["blocks.0", "blocks.1"]);
+    expect(o.yAxis.data).toEqual(["Block 1", "Block 2"]);
   });
 });
 

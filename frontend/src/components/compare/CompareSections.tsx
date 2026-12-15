@@ -25,8 +25,7 @@ import {
   speedupRows,
 } from "../../lib/compareCharts";
 import { boldParts, useT } from "../../i18n";
-import { cn } from "../../lib/utils";
-import { EmptyState, NoteList, Section, Segmented, Select } from "../ui/primitives";
+import { EmptyState, NoteList, Section, Segmented, Select, Toggle } from "../ui/primitives";
 import { ChartPanel, Legend } from "./ChartPanel";
 
 /** What every section of the page needs of the comparison. */
@@ -104,18 +103,9 @@ export function CurvesSection({ c }: { c: Ctx }) {
             {sets.map((s) => {
               const on = chosen.includes(s.key);
               return (
-                <button
-                  key={s.key}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPicked(on ? chosen.filter((k) => k !== s.key) : [...chosen, s.key])}
-                  className={cn(
-                    "min-h-[34px] cursor-pointer rounded-full px-3.5 text-ui font-medium whitespace-nowrap",
-                    on ? "bg-surface text-accent shadow-[var(--pill-shadow)]" : "bg-surface-2 text-ink-2 hover:text-ink",
-                  )}
-                >
+                <Toggle key={s.key} on={on} onClick={() => setPicked(on ? chosen.filter((k) => k !== s.key) : [...chosen, s.key])}>
                   {s.label}
-                </button>
+                </Toggle>
               );
             })}
           </div>
@@ -235,9 +225,9 @@ export function SpeedSection({ c, ids, baseline, onBaseline }: { c: Ctx; ids: st
       description={t("cmp.speed.desc")}
       actions={
         candidates.length > 1 ? (
-          <label className="flex items-center gap-2 text-ui text-ink-2">
+          <label className="flex w-full min-w-0 flex-col gap-1 text-ui text-ink-2">
             {t("cmp.speed.baseline")}
-            <Select value={sv?.baseline_id ?? ""} onChange={(e) => onBaseline(e.target.value)} aria-label={t("cmp.speed.baselineRun")}>
+            <Select className="w-full" value={sv?.baseline_id ?? ""} onChange={(e) => onBaseline(e.target.value)} aria-label={t("cmp.speed.baselineRun")}>
               {candidates.map((id) => (
                 <option key={id} value={id}>
                   {runNames[view.runs.findIndex((r) => r.id === id)] ?? id}

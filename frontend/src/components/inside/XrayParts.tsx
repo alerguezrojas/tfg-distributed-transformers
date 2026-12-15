@@ -36,7 +36,7 @@ export function ScaleLegend({ stops, max, min = 0, text }: { stops: string[]; ma
   const [lo, hi] = scaleEnds(max, min);
   return (
     <div className="flex flex-col gap-1">
-      <div aria-hidden className="h-2 w-full max-w-72 rounded-full" style={{ background: rampGradient(stops) }} />
+      <div aria-hidden className="h-2 w-full max-w-72" style={{ background: rampGradient(stops) }} />
       <p className="m-0 text-xs text-slab-ink-2">{text(lo, hi)}</p>
     </div>
   );

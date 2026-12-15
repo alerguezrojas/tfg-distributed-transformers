@@ -7,7 +7,7 @@ import { themeFor } from "../../lib/charts";
 import { histogramOption, ridgeOption } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
-import { Panel, Segmented, Select } from "../ui/primitives";
+import { Plate, Segmented, Select } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus } from "./common";
 
 /** Which epochs the stacked view draws, when it cannot draw them all. */
@@ -72,12 +72,12 @@ export function HistogramsPanel({ runId }: { runId: string }) {
         )}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="px-5 py-4 sm:px-6">
+        <Plate>
           <EChart option={bars} height={300} label={t("hist.atEpoch", { group: set.group, kind: t(set.kind === "weights" ? "hist.weightsLower" : "hist.gradientsLower"), epoch })} />
-        </Panel>
-        <Panel className="px-5 py-4 sm:px-6">
+        </Plate>
+        <Plate>
           <EChart option={ridge} height={300} label={t("hist.byEpoch", { group: set.group, kind: t(set.kind === "weights" ? "hist.weightsLower" : "hist.gradientsLower") })} />
-        </Panel>
+        </Plate>
       </div>
       <p className="text-ui text-ink-2">{shownEpochsNote(set.epochs, set.ridge_epochs)}</p>
       <HowToRead>{q.data.how_to_read}</HowToRead>

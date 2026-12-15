@@ -7,23 +7,23 @@ import type { MessageKey } from "../i18n/en";
 import { fmtInt } from "./format";
 import { NO_VALUE } from "./utils";
 
-export type ViewKey = "curves" | "pace" | "system";
+export type ViewKey = "curves" | "replay" | "pace" | "system";
 
-export const VIEW_LABELS: Record<ViewKey, MessageKey> = { curves: "view.curves", pace: "view.pace", system: "view.system" };
+export const VIEW_LABELS: Record<ViewKey, MessageKey> = { curves: "view.curves", replay: "view.replay", pace: "view.pace", system: "view.system" };
 
 /** The sentence a view shows when the run has no data for it (the same ones as the Streamlit
  * tab, ``View.needs`` in src/web/tabs/run_view/progress.py, come from the server). */
 export function needsOf(t: TrainingView, view: ViewKey): string {
-  return t[view === "curves" ? "curves" : view].needs;
+  return view === "replay" ? tr("replay.needs") : t[view].needs;
 }
 
 export function availability(t: TrainingView): Record<ViewKey, boolean> {
-  return { curves: t.curves.available, pace: t.pace.available, system: t.system.available };
+  return { curves: t.curves.available, replay: t.curves.epochs.length > 1, pace: t.pace.available, system: t.system.available };
 }
 
 /** The views with data first, each group in its own order (the ones without go to the end). */
 export function orderedViews(avail: Record<ViewKey, boolean>): ViewKey[] {
-  const all: ViewKey[] = ["curves", "pace", "system"];
+  const all: ViewKey[] = ["curves", "replay", "pace", "system"];
   return [...all.filter((v) => avail[v]), ...all.filter((v) => !avail[v])];
 }
 
@@ -129,10 +129,11 @@ export const GPU_CHARTS: { field: GpuField; title: MessageKey; unit: string }[] 
   { field: "temp_c", title: "system.gpuTemp", unit: "°C" },
 ];
 
-export const HOST_CHARTS: { field: HostField; title: MessageKey; unit: string }[] = [
+/** ``unit`` is the symbol; ``unitKey``, the message of a unit that is words. */
+export const HOST_CHARTS: { field: HostField; title: MessageKey; unit: string; unitKey?: MessageKey }[] = [
   { field: "cpu_pct", title: "system.cpu", unit: "%" },
   { field: "ram_used_pct", title: "system.ram", unit: "%" },
-  { field: "proc_cpu_pct", title: "system.procCpu", unit: "% of one core" },
+  { field: "proc_cpu_pct", title: "system.procCpu", unit: "%", unitKey: "system.unitCore" },
   { field: "proc_rss_mb", title: "system.procMem", unit: "MB" },
 ];
 
