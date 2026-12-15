@@ -147,6 +147,13 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
   ajustar el conjunto (MatFormer lo entrena con un ancho por paso). LLRD, `model.img_size`
   (interpolación de posiciones), `pooling`, `freeze_backbone` y `grad_checkpointing` funcionan como
   en el ViT normal.
+- **Detalles que conviene saber.** Con acumulación de gradientes (`grad_accum_steps` > 1) se sortea
+  un ancho **por micro-lote**, no por paso de optimizador. Con anchos < 1 el FFN usa `F.linear`
+  sobre un prefijo de `fc1`/`fc2`, así que la radiografía (`--xray`) y los hooks por módulo no ven
+  esas dos capas (sí el resto del bloque). `paravit benchmark` fija el ancho completo. Al evaluar
+  con `--ffn-width` (también `paravit eval --ffn-width`) conviene `--threshold-from val`: el umbral
+  guardado en el checkpoint se ajustó con el ancho sorteado/completo de la validación, no con el
+  ancho que se evalúa.
 - **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
   coste del entrenamiento conjunto se predice con `predict_joint_training`
   ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026)) y se mide con

@@ -54,10 +54,11 @@ class ModelProfile:
 
 
 def _registered(name: str) -> bool:
-    """A backbone of the registry (``src/models/backbones.py``): HistoEncoder, MatViT… ``hf:``
-    names are left out on purpose (their config would come from the network)."""
-    from src.models.backbones import available_backbones
-    return name in available_backbones()
+    """A timm-based backbone of the registry (``src/models/backbones.py``): HistoEncoder, MatViT…
+    Not the ones that load a ``transformers`` model (I-JEPA, ``hf:``): their config and a ViT-H
+    would come from the network and the CPU."""
+    from src.models.backbones import available_backbones, resolve_backbone
+    return name in available_backbones() and resolve_backbone(name).source == "timm"
 
 
 def _is_known(name: str) -> bool:

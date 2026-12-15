@@ -1169,8 +1169,12 @@ y que el sorteo (un ancho por paso, no la media de varios) no mida igual con poc
 
 **Cómo se mide.** `scripts/elastic_cost_study.py` mide, para tiny/small/base × cuatro anchos, el
 paso de entrenamiento (ms e img/s), el pico de VRAM y la potencia media (NVML) de las redes
-independientes, del elástico con el ancho fijado y del elástico con el ancho sorteado, y escribe un
-CSV con lo predicho al lado y el error en %:
+independientes, del elástico con el ancho fijado y del elástico con un reparto exacto de anchos
+(un cuarto de los pasos de cada bloque, barajados), y escribe un CSV fila a fila con lo predicho al
+lado y el error en %. El calentamiento y la medida duran un mínimo de segundos, y la lista de casos
+se repite en orden alterno para no confundir la deriva térmica con el coste del recorte (columnas
+`rep` y `order`); un CSV existente se amplía, no se pisa. En el elástico con un ancho fijo la VRAM
+predicha lleva los pesos del modelo completo y las activaciones de ese ancho:
 
     python scripts/elastic_cost_study.py --models tiny small --batches 32 --precision amp
 

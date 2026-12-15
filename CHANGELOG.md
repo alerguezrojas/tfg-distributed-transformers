@@ -23,7 +23,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   conjunto de un modelo anidado, `Σ p_i · t_i`, y su memoria (la del modelo completo). **Hipótesis
   sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026).
 - **`scripts/elastic_cost_study.py`**: mide paso de entrenamiento, VRAM y potencia de cada ancho
-  (independiente, elástico fijo y elástico sorteado) y los compara con el predictor en un CSV.
+  (independiente, elástico fijo y elástico con reparto exacto de anchos) y los compara con el predictor
+  en un CSV que se escribe fila a fila y se amplía entre tandas; calentamiento y medida con duración
+  mínima y pasadas en orden alterno.
+- `paravit eval --ffn-width`; `paravit benchmark` mide un elástico a ancho completo; el perfilador
+  solo construye backbones registrados de timm (no I-JEPA ni `hf:`).
 - **HistoEncoder como backbone registrado** (`histoencoder_prostate_s` y `_m`): el modelo de base
   de patología de próstata de Pohjonen et al. (J. Pathol. Inform. 2026; XCiT-S/16 y XCiT-M/16,
   DINO con 48 M de teselas, Apache-2.0). Arquitectura de timm sin dependencias extra; los pesos se

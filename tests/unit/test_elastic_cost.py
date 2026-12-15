@@ -229,6 +229,15 @@ class TestEvalFfnWidth:
 
 # ── scripts/elastic_cost_study.py ────────────────────────────────────────────────
 
+FAST = ["--device", "cpu", "--models", "tiny", "--batches", "2", "--img-size", "32", "--steps", "4",
+        "--blocks", "1", "--warmup", "1", "--min-warmup-s", "0", "--min-measure-s", "0",
+        "--repeats", "1"]
+
+
+def _rows(path):
+    return list(csv.DictReader(Path(path).open()))
+
+
 class TestCostStudy:
     def test_error_and_names(self):
         assert study.error_pct(110, 100) == pytest.approx(10.0)
@@ -239,27 +248,110 @@ class TestCostStudy:
 
     def test_predictor_hypothesis_for_the_elastic(self):
         p = study.Predictor("NVIDIA GeForce RTX 3060 Ti", "small", 32, "amp", 7, 224)
-        assert p.calibrated and 0 < p.ips(0.125) and p.ips(0.125) > p.ips(1.0)
+        assert p.calibrated() and 0 < p.ips(0.125) and p.ips(0.125) > p.ips(1.0)
         uniform = {w: 0.25 for w in FFN_WIDTHS}
-        # media de tiempos: entre el ancho más rápido y el más lento, y por debajo de la media de img/s
-        joint = p.joint_ips(uniform)
+        joint = p.joint_ips(uniform)       # media de tiempos: entre el ancho más rápido y el más lento
         assert p.ips(1.0) < joint < p.ips(0.125)
         assert joint < sum(p.ips(w) for w in FFN_WIDTHS) / 4
         assert p.vram(1.0) > p.vram(0.125)
         assert study.mix_text({0.5: 0.25, 1.0: 0.75}) == "0.5:0.25|1:0.75"
 
-    def test_cpu_smoke_writes_the_csv(self, tmp_path):
+    def test_elastic_vram_has_full_weights_and_the_activations_of_the_width(self):
+        from dataclasses import replace
+        p = study.Predictor("NVIDIA GeForce RTX 3060 Ti", "small", 32, "amp", 7, 224)
+        full, narrow = p.specs[1.0], p.specs[0.125]
+        expected = estimate_vram_gb(replace(full, saved_gb_per_img=narrow.saved_gb_per_img), 32, "amp")
+        assert p.vram(0.125, elastic=True) == pytest.approx(expected)
+        assert p.vram(0.125) < p.vram(0.125, elastic=True) < p.vram(1.0)   # no el del completo entero
+        assert p.vram(1.0, elastic=True) == pytest.approx(p.vram(1.0))
+
+    def test_features_use_the_measured_model_params_and_the_active_ones_apart(self):
+        p = study.Predictor("NVIDIA GeForce RTX 3060 Ti", "small", 32, "amp", 7, 224)
+        params, active, flops, saved = p.features("elastic_fixed", 0.125)
+        assert params == p.specs[1.0].params_m and active == p.specs[0.125].params_m < params
+        assert flops == p.specs[0.125].gflops_fwd
+        assert p.features("independent", 0.125)[0] == p.specs[0.125].params_m
+        mean_active = p.features("elastic_sampled", None)[1]
+        assert p.specs[0.125].params_m < mean_active < p.specs[1.0].params_m
+
+    def test_calibration_flag_is_per_row_not_the_last_width(self, monkeypatch):
+        p = study.Predictor("NVIDIA GeForce RTX 3060 Ti", "small", 32, "amp", 7, 224)
+        p._calibrated[0.25] = False
+        assert p.calibrated(0.125) and not p.calibrated(0.25) and not p.calibrated()
+
+    def test_width_schedule_is_exact_shuffled_and_seeded(self):
+        a = study.width_schedule(8, 0)
+        assert sorted(a) == sorted(FFN_WIDTHS * 2) and a == study.width_schedule(8, 0)
+        assert any(study.width_schedule(8, b) != a for b in range(1, 6))
+        with pytest.raises(ValueError, match="múltiplo"):
+            study.width_schedule(6, 0)
+
+    def test_measure_runs_the_exact_mix_every_block(self):
+        model = TimmClassifier("matvit_tiny_patch16_224", num_classes=3, pretrained=False, img_size=32)
+        r = study.measure(model, 2, 32, "fp32", torch.device("cpu"), 3, steps=8, blocks=2,
+                          warmup=1, scheduled=True)
+        assert r["blocks"] == 2 and len(r["widths"]) == 16
+        assert study.mix_of(r["widths"]) == {w: 0.25 for w in FFN_WIDTHS}
+
+    def test_measure_respects_the_minimum_durations(self):
+        model = TimmClassifier("vit_tiny_patch16_224", num_classes=3, pretrained=False, img_size=32)
+        r = study.measure(model, 2, 32, "fp32", torch.device("cpu"), 3, steps=1, blocks=1,
+                          warmup=1, min_warmup_s=0.3, min_measure_s=0.4)
+        assert r["warmup_s"] >= 0.3 and r["measure_s"] >= 0.4 and r["blocks"] > 1
+
+    def test_cpu_smoke_writes_the_csv_with_order_and_exact_mix(self, tmp_path):
         out = tmp_path / "e.csv"
-        rc = study.main(["--device", "cpu", "--models", "tiny", "--batches", "2", "--img-size", "32",
-                         "--steps", "2", "--blocks", "1", "--warmup", "1", "--out", str(out)])
-        assert rc == 0
-        rows = list(csv.DictReader(out.open()))
+        assert study.main([*FAST, "--out", str(out)]) == 0
+        rows = _rows(out)
         assert len(rows) == 9 and {r["kind"] for r in rows} == set(study.KINDS)
         assert {r["status"] for r in rows} == {"ok"} and all(float(r["ips"]) > 0 for r in rows)
-        assert [r["gpu"] for r in rows] == ["cpu"] * 9
+        assert [r["order"] for r in rows] == [str(i) for i in range(1, 10)]
+        assert {r["rep"] for r in rows} == {"1"} and set(rows[0]) == set(study.FIELDS)
         sampled = rows[-1]
-        assert sampled["kind"] == "elastic_sampled" and sampled["mix"]
-        assert set(rows[0]) == set(study.FIELDS)
+        assert sampled["kind"] == "elastic_sampled"
+        assert sampled["mix"] == "0.125:0.25|0.25:0.25|0.5:0.25|1:0.25"
+        assert sampled["pred_ips_mix"] == sampled["pred_ips"]       # reparto exacto = el uniforme
+        fixed = [r for r in rows if r["kind"] == "elastic_fixed"]
+        assert len({r["params_m"] for r in fixed}) == 1 and len({r["active_params_m"] for r in fixed}) == 4
+
+    def test_odd_repeats_go_in_reverse_order(self, tmp_path):
+        out = tmp_path / "e.csv"
+        study.main([*FAST[:-2], "--repeats", "2", "--kinds", "independent", "--out", str(out)])
+        rows = _rows(out)
+        first = [r["model"] for r in rows if r["rep"] == "1"]
+        second = [r["model"] for r in rows if r["rep"] == "2"]
+        assert second == first[::-1] and [r["order"] for r in rows] == [str(i) for i in range(1, 9)]
+
+    def test_a_second_run_appends_and_does_not_overwrite(self, tmp_path):
+        out = tmp_path / "e.csv"
+        study.main([*FAST, "--kinds", "independent", "--out", str(out)])
+        study.main([*FAST, "--models", "small", "--kinds", "independent", "--out", str(out)])
+        rows = _rows(out)
+        assert [r["size"] for r in rows] == ["tiny"] * 4 + ["small"] * 4
+        assert out.read_text().count("gpu,device") == 1          # una sola cabecera
+        study.main([*FAST, "--kinds", "independent", "--overwrite", "--out", str(out)])
+        assert len(_rows(out)) == 4
+
+    def test_a_file_with_another_header_is_refused(self, tmp_path, capsys):
+        out = tmp_path / "e.csv"
+        out.write_text("a,b\n1,2\n")
+        assert study.main([*FAST, "--out", str(out)]) == 1
+        assert "otra cabecera" in capsys.readouterr().err and out.read_text() == "a,b\n1,2\n"
+
+    def test_rows_are_on_disk_as_soon_as_they_finish(self, tmp_path, monkeypatch):
+        out = tmp_path / "e.csv"
+        real, seen = study.measure, {}
+
+        def dies_on_third(*a, **k):
+            if len(seen) == 2:
+                seen["rows"] = len(_rows(out))
+                raise KeyboardInterrupt
+            seen[len(seen)] = 1
+            return real(*a, **k)
+        monkeypatch.setattr(study, "measure", dies_on_third)
+        with pytest.raises(KeyboardInterrupt):
+            study.main([*FAST, "--kinds", "independent", "--out", str(out)])
+        assert seen["rows"] == 2 and len(_rows(out)) == 2
 
     def test_an_oom_is_recorded_and_the_study_goes_on(self, tmp_path, monkeypatch):
         calls = {"n": 0}
@@ -272,19 +364,47 @@ class TestCostStudy:
             return real(*a, **k)
         monkeypatch.setattr(study, "measure", flaky)
         out = tmp_path / "e.csv"
-        study.main(["--device", "cpu", "--models", "tiny", "--batches", "2", "--img-size", "32",
-                    "--steps", "1", "--blocks", "1", "--warmup", "0", "--kinds", "independent",
-                    "--out", str(out)])
-        rows = list(csv.DictReader(out.open()))
+        study.main([*FAST, "--kinds", "independent", "--out", str(out)])
+        rows = _rows(out)
         assert [r["status"] for r in rows] == ["ok", "oom", "ok", "ok"] and rows[1]["note"]
 
     def test_another_error_is_not_swallowed(self, tmp_path, monkeypatch):
         monkeypatch.setattr(study, "measure", lambda *a, **k: (_ for _ in ()).throw(ValueError("x")))
         with pytest.raises(ValueError):
-            study.main(["--device", "cpu", "--models", "tiny", "--batches", "2", "--img-size", "32",
-                        "--steps", "1", "--blocks", "1", "--kinds", "independent",
-                        "--out", str(tmp_path / "e.csv")])
+            study.main([*FAST, "--kinds", "independent", "--out", str(tmp_path / "e.csv")])
+
+    def test_arguments_are_validated(self, capsys):
+        with pytest.raises(SystemExit):
+            study.parse_args(["--steps", "6"])              # elastic_sampled: múltiplo de 4
+        assert "múltiplo" in capsys.readouterr().err
+        study.parse_args(["--steps", "6", "--kinds", "independent"])
+        with pytest.raises(SystemExit):
+            study.parse_args(["--batches", "32", "0"])      # todos los lotes, no solo el primero
+        with pytest.raises(SystemExit):
+            study.parse_args(["--min-measure-s", "-1"])
 
     def test_cuda_requested_without_gpu_fails_cleanly(self, monkeypatch):
         monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
         assert study.main(["--device", "cuda", "--out", "/nonexistent/x.csv"]) == 1
+
+
+class TestSmallFixes:
+    def test_only_timm_backbones_are_profiled(self):
+        assert model_profile._registered("histoencoder_prostate_s")
+        assert model_profile._registered(f"{SMALL}.ffn25")
+        assert not model_profile._registered("ijepa_vith14_1k")      # transformers: ni config ni ViT-H
+        assert not model_profile._registered("hf:facebook/dinov2-small")
+        with pytest.raises(ValueError, match="unknown"):
+            profile_model("ijepa_vith14_1k")
+
+    def test_benchmark_measures_the_full_width_of_an_elastic_model(self):
+        from src.benchmark.benchmarker import Benchmarker
+        m = TimmClassifier("matvit_tiny_patch16_224", num_classes=3, pretrained=False, img_size=32)
+        Benchmarker(m, torch.device("cpu"), num_classes=3)
+        assert m.backbone.width == 1.0 and m.backbone._fixed_width == 1.0
+
+    def test_paravit_eval_passes_ffn_width(self):
+        from src.cli import build_eval_cmd
+        cmd = build_eval_cmd("a.pt", "c.yaml", ffn_widths=["0.25", "all"])
+        assert cmd[-4:] == ["--ffn-width", "0.25", "--ffn-width", "all"]
+        assert "--ffn-width" not in build_eval_cmd("a.pt", "c.yaml")
