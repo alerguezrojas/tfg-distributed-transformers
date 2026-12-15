@@ -381,7 +381,8 @@ class ReplayView(BaseModel):
     epochs: list[int] = Field(default=[], description="Finished epochs.")
     elapsed_s: list[float | None] = Field(
         default=[], description="Seconds of training and validation when each epoch finished, added "
-                                "up from the first; null from the first epoch without a recorded time.")
+                                "up from the first; null from the first epoch without a recorded time. Runs "
+                                "with only a text log count the clock between epochs, checkpoint included.")
     samples: ReplaySamples
 
 
@@ -707,7 +708,8 @@ class SystemGpuSummary(BaseModel):
     power_peak_w: float | None = None
     temp_peak_c: float | None = None
     energy_wh: float | None = Field(default=None, description="Trapezoidal integral of the sampled "
-                                    "power: an estimate, not a metered value.")
+                                    "power, without the holes in the sampling: an estimate, not a "
+                                    "metered value.")
 
 
 class SystemHost(BaseModel):
@@ -729,6 +731,8 @@ class TrainingSystem(BaseModel):
     total_energy_wh: float | None = None
     mean_total_power_w: float | None = Field(default=None, description="Mean of the power summed over GPUs.")
     host: SystemHost | None = None
+    unsampled_s: float = Field(default=0.0, description="Seconds in holes of the sampling (the process was "
+                               "busy, e.g. writing a checkpoint). They add nothing to the energy.")
 
 
 class TrainingView(BaseModel):

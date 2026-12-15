@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EpochMap, ReplaySamples, RunDetail } from "./api";
 import {
+  olderEpoch,
   ReplayClock, blend, byChanges, changesOf, countsAt, epochMs, epochSentence, fmtTrained, fullestCell, limits, linePath,
   packing, profileOf, slotsByEpoch, storedIndex, travel, turnsAt,
 } from "./replay";
@@ -138,6 +139,16 @@ describe("sentence of the epoch", () => {
     expect(epochSentence(d, 0, samples)).toBe("QWK starts at 0.600. The model gets 3 of the 5 monitored samples right.");
     expect(epochSentence(d, 1, samples)).toContain("QWK rises to 0.700, the best so far (+0.100). Since epoch 1, 2 samples came right and 0 went wrong");
     expect(epochSentence(d, 2, samples)).toBe("QWK is 0.650, below the best so far (0.700).");
+  });
+
+  it("calls a tie what three decimals do not tell apart", () => {
+    const tie = { ...d, curves: [curve(1, 0.5), curve(2, 0.5), curve(3, 0.5003)] } as unknown as RunDetail;
+    expect(epochSentence(tie, 1, undefined)).toBe("QWK is 0.500, level with the best so far.");
+    expect(epochSentence(tie, 2, undefined)).toBe("QWK is 0.500, level with the best so far.");
+  });
+
+  it("says which stored epoch is on show when the monitor skipped the current one", () => {
+    expect([olderEpoch([2, 4], 3), olderEpoch([2, 4], 4), olderEpoch([2, 4], 1), olderEpoch([], undefined)]).toEqual([2, null, null, null]);
   });
 
   it("does without samples and without a metric", () => {

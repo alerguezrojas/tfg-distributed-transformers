@@ -16,7 +16,7 @@ NOT_PAIRED = "No paired test predictions to tell whether the gap is real."
 
 
 def _entry(label, val=None, test=None, time_s=None, energy=None):
-    return Entry(label, val=val, test=test, time_s=time_s, energy_kwh=energy)
+    return Entry(label, val=val, test=test, time_s=time_s, energy_kwh=energy, setup=("local", False))
 
 
 def _onehot(labels, n_classes=4):
@@ -122,6 +122,7 @@ def test_cost_is_not_compared_across_machines_deep_trace_or_unfinished_runs():
     assert cost_clause(a, Entry("B", time_s=100, setup=there)) is None
     assert cost_clause(a, Entry("B", time_s=100, setup=("local", True))) is None
     assert cost_clause(a, Entry("B", time_s=100, setup=here, finished=False)) is None
+    assert cost_clause(Entry("A", time_s=60), Entry("B", time_s=100)) is None       # setups unknown
 
 
 def test_series_entries_know_the_setup_and_whether_the_run_ended():

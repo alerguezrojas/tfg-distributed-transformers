@@ -198,7 +198,7 @@ function GpuCard({ gpu, checked, onToggle }: { gpu: GpuView; checked: boolean; o
         {", "}
         {t("launch.gpuUse", { pct: gpu.utilization_pct })}
       </span>
-      <span className="text-xs text-ink-2">{gpu.free ? t("launch.gpuFree") : t("launch.gpuBusy", { n: gpu.processes })}</span>
+      <span className="text-xs text-ink-2">{gpu.free ? t("launch.gpuFree") : t(gpu.processes === 1 ? "launch.gpuBusy1" : "launch.gpuBusy", { n: gpu.processes })}</span>
     </label>
   );
 }

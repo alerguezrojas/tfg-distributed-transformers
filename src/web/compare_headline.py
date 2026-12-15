@@ -165,8 +165,8 @@ def cost_clause(best: Entry, other: Entry) -> str | None:
     """'Compared with B, it used half the energy and 12 % more training time.' (None without either).
 
     Nothing is said when the costs do not compare: another machine, the deep trace in only one of
-    them, or a run that has not finished."""
-    if best.setup != other.setup or not (best.finished and other.finished):
+    them, an unknown or mixed setup, or a run that has not finished."""
+    if best.setup is None or best.setup != other.setup or not (best.finished and other.finished):
         return None
     parts = []
     for noun, a, b in (("energy", best.energy_kwh, other.energy_kwh),

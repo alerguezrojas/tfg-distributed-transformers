@@ -361,7 +361,7 @@ describe("Inside the model: X-ray", () => {
   it("draws the step to scale and opens a module from a cell of the matrix", async () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray`);
-    expect(await screen.findByRole("img", { name: /^Bar of the step: Forward outside the blocks 0\.625 ms, Forward of the blocks 8 ms, Backward of the blocks 12 ms, Optimizer, loss and the rest 9\.4 ms$/ })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: /^Bar of the step: Forward outside the blocks 0\.625 ms, Forward of the blocks 8 ms, Backward of the blocks 12 ms, Optimizer, loss, measuring and the rest 9\.4 ms$/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "attn.qkv, block 2: 3 ms" }));
     expect(screen.getByRole("heading", { name: "Module backbone.blocks.1.attn.qkv" })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Measure" }), "off");

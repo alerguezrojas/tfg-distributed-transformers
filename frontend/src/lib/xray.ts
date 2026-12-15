@@ -309,7 +309,7 @@ export const frameStat = (layer: XrayLayer, map: Grid): number | null => (layer 
 
 // -- Step: the bar to scale and the matrix of modules --------------------------------------------
 
-export type StepPartKind = "fwdOut" | "fwd" | "bwd" | "rest" | "overhead";
+export type StepPartKind = "fwdOut" | "fwd" | "bwd" | "rest" | "restAll" | "overhead";
 export interface StepPart {
   kind: StepPartKind;
   /** Block (from zero) for ``fwd`` and ``bwd``. */
@@ -328,7 +328,8 @@ export function stepParts(step: Pick<XrayStep, "blocks" | "modules" | "outside_m
   add("fwdOut", null, step.modules.filter((m) => m.block < 0).reduce((s, m) => s + (m.fwd_ms ?? 0), 0));
   step.blocks.forEach((b, i) => add("fwd", i, b.fwd_ms));
   for (let i = step.blocks.length - 1; i >= 0; i--) add("bwd", i, step.blocks[i]!.bwd_ms);
-  add("rest", null, step.outside_ms);
+  // Older captures did not time the measuring itself: it is inside the rest, and the name says so.
+  add(step.overhead_ms == null ? "restAll" : "rest", null, step.outside_ms);
   add("overhead", null, step.overhead_ms);
   return out;
 }
@@ -376,6 +377,8 @@ export interface MatrixScale {
   min: number;
   max: number;
   log: boolean;
+  /** The scale stops below the largest values, which all take the deepest shade. */
+  capped?: boolean;
 }
 
 /** Scale of the matrix: from zero, or in decades when the largest value is over 100 times the
@@ -386,7 +389,10 @@ export function matrixScale(values: (number | null)[], decades = true): MatrixSc
   if (!pos.length) return { min: 0, max: 0, log: false };
   const max = Math.max(...pos);
   const min = Math.min(...pos);
-  return decades && max > 100 * min ? { min, max, log: true } : { min: 0, max, log: false };
+  if (decades && max > 100 * min) return { min, max, log: true };
+  // One slow module (a first call, a stall) would leave all the others in the palest shade.
+  const usual = [...pos].sort((a, b) => a - b)[Math.floor(0.95 * (pos.length - 1))]!;
+  return max > 2 * usual ? { min: 0, max: usual, log: false, capped: true } : { min: 0, max, log: false };
 }
 
 export function matrixUnit(v: number | null, s: MatrixScale): number {

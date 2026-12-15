@@ -36,7 +36,8 @@ def render(c: InspectorCtx) -> None:
                       fmt(gpu.groupby("t_s")["power_w"].sum().mean(), "{:.0f} W"))
         top[3].metric("Energy", fmt(sum(energy.values()), "{:.2f} Wh") if energy else "-",
                       help="Trapezoidal integral of the sampled power, summed over GPUs. It is "
-                           "limited by the sampling interval and is not a metered value.")
+                           "limited by the sampling interval, leaves out the stretches without "
+                           "samples and is not a metered value.")
         st.dataframe(summary.round(1), hide_index=True, width="stretch")
 
         gpu = gpu.assign(device=gpu["gpu"].map(lambda g: f"GPU {g}"))

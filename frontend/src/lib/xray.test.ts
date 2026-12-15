@@ -308,6 +308,8 @@ describe("the strip and the step", () => {
     expect(partTotals(parts)).toEqual([
       { kind: "fwdOut", ms: 0.625 }, { kind: "fwd", ms: 8 }, { kind: "bwd", ms: 12 }, { kind: "rest", ms: 5 }, { kind: "overhead", ms: 4.4 },
     ]);
+    // Without its own time, the cost of measuring is inside the rest and the name says it.
+    expect(stepParts({ ...step, overhead_ms: null }).at(-1)).toEqual({ kind: "restAll", block: null, ms: 5 });
   });
 
   it("puts each module in its block and leaves empty what a block does not have", () => {
@@ -322,5 +324,12 @@ describe("the strip and the step", () => {
     expect(matrixScale([null, 0])).toEqual({ min: 0, max: 0, log: false });
     expect(matrixUnit(0.1, { min: 0.01, max: 1, log: true })).toBeCloseTo(0.5);
     expect(matrixUnit(0, { min: 0.01, max: 1, log: true })).toBe(0);
+  });
+
+  it("does not let one slow module leave the others without shade", () => {
+    const times = [...Array.from({ length: 39 }, () => 0.5), 5];
+    const s = matrixScale(times, false);
+    expect(s).toEqual({ min: 0, max: 0.5, log: false, capped: true });
+    expect(matrixUnit(5, s)).toBe(1);
   });
 });

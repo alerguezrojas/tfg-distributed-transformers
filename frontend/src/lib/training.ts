@@ -129,10 +129,11 @@ export const GPU_CHARTS: { field: GpuField; title: MessageKey; unit: string }[] 
   { field: "temp_c", title: "system.gpuTemp", unit: "°C" },
 ];
 
-export const HOST_CHARTS: { field: HostField; title: MessageKey; unit: string }[] = [
+/** ``unit`` is the symbol; ``unitKey``, the message of a unit that is words. */
+export const HOST_CHARTS: { field: HostField; title: MessageKey; unit: string; unitKey?: MessageKey }[] = [
   { field: "cpu_pct", title: "system.cpu", unit: "%" },
   { field: "ram_used_pct", title: "system.ram", unit: "%" },
-  { field: "proc_cpu_pct", title: "system.procCpu", unit: "% of one core" },
+  { field: "proc_cpu_pct", title: "system.procCpu", unit: "%", unitKey: "system.unitCore" },
   { field: "proc_rss_mb", title: "system.procMem", unit: "MB" },
 ];
 

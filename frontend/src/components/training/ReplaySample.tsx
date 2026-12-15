@@ -50,8 +50,10 @@ export function ReplaySample({
                   aria-label={t("replay.barLabel", { epoch: e, pct: p, pred: name(preds[k]?.[pos] ?? 0) })}
                   title={t("replay.barLabel", { epoch: e, pct: p, pred: name(preds[k]?.[pos] ?? 0) })}
                   onClick={() => {
+                    const i = epochs.indexOf(e);
+                    if (i < 0) return; // stored, but not in the curves yet (a live run)
                     clock.pause();
-                    clock.seek(epochs.indexOf(e));
+                    clock.seek(i);
                   }}
                   className={cn("flex size-full cursor-pointer flex-col justify-end p-0 hover:bg-surface-2", k > now && "opacity-30", k === now && "bg-surface-2")}
                 >

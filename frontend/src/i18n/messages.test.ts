@@ -96,7 +96,6 @@ export const SAME_IN_SPANISH = new Set<string>([
   "pred.form.micro",
   "pred.form.dataset",
   "pred.cost.gpu",
-  "pred.bm.gpu",
   "pred.bm.trace",
   "pred.bm.cuda",
   "pred.bm.speedup",

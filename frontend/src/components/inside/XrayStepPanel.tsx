@@ -22,6 +22,7 @@ const PART_COLOR: Record<StepPartKind, string> = {
   fwd: FWD,
   bwd: BWD,
   rest: "var(--rule-strong)",
+  restAll: "var(--rule-strong)",
   overhead: "repeating-linear-gradient(135deg, var(--rule-strong) 0 1px, transparent 1px 5px)",
 };
 
@@ -351,7 +352,7 @@ function ModuleMatrix({ step, selected, onSelect }: { step: XrayStep; selected: 
       </div>
       <figcaption className="max-w-prose text-ui text-ink-2">
         {t("xray.matrix.caption")}{" "}
-        {scale.max > 0 && t(scale.log ? "xray.matrix.log" : "xray.matrix.linear", { min: fmt(scale.min), max: fmt(scale.max) })}
+        {scale.max > 0 && t(scale.log ? "xray.matrix.log" : scale.capped ? "xray.matrix.capped" : "xray.matrix.linear", { min: fmt(scale.min), max: fmt(scale.max) })}
       </figcaption>
     </figure>
   );

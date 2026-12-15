@@ -4304,7 +4304,7 @@ export interface components {
         ReplayView: {
             /**
              * Elapsed S
-             * @description Seconds of training and validation when each epoch finished, added up from the first; null from the first epoch without a recorded time.
+             * @description Seconds of training and validation when each epoch finished, added up from the first; null from the first epoch without a recorded time. Runs with only a text log count the clock between epochs, checkpoint included.
              * @default []
              */
             elapsed_s: (number | null)[];
@@ -5045,7 +5045,7 @@ export interface components {
         SystemGpuSummary: {
             /**
              * Energy Wh
-             * @description Trapezoidal integral of the sampled power: an estimate, not a metered value.
+             * @description Trapezoidal integral of the sampled power, without the holes in the sampling: an estimate, not a metered value.
              */
             energy_wh?: number | null;
             /** Index */
@@ -5171,6 +5171,12 @@ export interface components {
             thinned: boolean;
             /** Total Energy Wh */
             total_energy_wh?: number | null;
+            /**
+             * Unsampled S
+             * @description Seconds in holes of the sampling (the process was busy, e.g. writing a checkpoint). They add nothing to the energy.
+             * @default 0
+             */
+            unsampled_s: number;
         };
         /** TrainingView */
         TrainingView: {

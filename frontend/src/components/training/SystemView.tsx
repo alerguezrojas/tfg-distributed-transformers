@@ -34,7 +34,7 @@ export function systemKpis(s: TrainingSystem): Kpi[] {
     out.push({ label: t("system.peakMem"), value: `${n0(Math.max(...peaks))} MB`, note: total != null ? t("system.ofTotal", { n: n0(total) }) : undefined });
   }
   if (s.mean_total_power_w != null) out.push({ label: s.gpus.length > 1 ? t("system.powerAll") : t("system.power"), value: `${n0(s.mean_total_power_w)} W` });
-  if (s.total_energy_wh != null) out.push({ label: t("system.energy"), value: fmtEnergyWh(s.total_energy_wh), note: t("system.energyNote") });
+  if (s.total_energy_wh != null) out.push({ label: t("system.energy"), value: fmtEnergyWh(s.total_energy_wh), note: t((s.unsampled_s ?? 0) > 0 ? "system.energyNoteGaps" : "system.energyNote", { span: fmtClock(s.unsampled_s ?? 0) }) });
   return out;
 }
 
@@ -52,9 +52,12 @@ export function SystemView({ system }: { system: TrainingSystem }) {
   const hostOptions = useMemo(
     () =>
       host
-        ? HOST_CHARTS.filter((c) => host[c.field].some((v) => v != null)).map((c) => ({ ...c, option: hostChart(host, c.field, c.unit, theme) }))
+        ? HOST_CHARTS.filter((c) => host[c.field].some((v) => v != null)).map((c) => {
+            const unit = c.unitKey ? t(c.unitKey) : c.unit;
+            return { ...c, unit, option: hostChart(host, c.field, unit, theme) };
+          })
         : [],
-    [host, theme],
+    [host, theme, t],
   );
   const kpis = systemKpis(system);
   const span = gpus[0]?.t_s.at(-1) ?? host?.t_s.at(-1);
@@ -68,6 +71,7 @@ export function SystemView({ system }: { system: TrainingSystem }) {
           ? t("system.samples", { n: fmtInt(system.n_samples), span: fmtClock(span) })
           : t("system.samplesOnly", { n: fmtInt(system.n_samples) })}
         {system.thinned && ` ${t("system.thinned")}`}
+        {(system.unsampled_s ?? 0) > 0 && ` ${t("system.gaps", { span: fmtClock(system.unsampled_s ?? 0) })}`}
       </p>
       {gpus.length > 0 && <GpuTable system={system} />}
       {gpuOptions.length > 0 && (

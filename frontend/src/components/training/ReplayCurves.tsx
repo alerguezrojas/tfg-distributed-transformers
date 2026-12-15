@@ -31,8 +31,8 @@ export function ReplayCurves({ detail, clock }: { detail: RunDetail; clock: Repl
   );
   return (
     <div className="flex flex-col">
-      <Plot series={main} height={168} clock={clock} label={t("replay.curveMetric", { metric })} />
-      <Plot series={loss} height={112} clock={clock} label={t("replay.curveLoss")} />
+      <Plot n={curves.length} series={main} height={168} clock={clock} label={t("replay.curveMetric", { metric })} />
+      <Plot n={curves.length} series={loss} height={112} clock={clock} label={t("replay.curveLoss")} />
       <EpochAxis epochs={curves.map((c) => c.epoch)} />
     </div>
   );
@@ -40,13 +40,14 @@ export function ReplayCurves({ detail, clock }: { detail: RunDetail; clock: Repl
 
 const ROW = "grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-10";
 
-function Plot({ series, height, clock, label }: { series: Series[]; height: number; clock: ReplayClock; label: string }) {
+/** ``n`` comes from the curves and not from the clock, which learns of a new epoch of a live run
+ * only after this has been drawn. */
+function Plot({ n, series, height, clock, label }: { n: number; series: Series[]; height: number; clock: ReplayClock; label: string }) {
   const index = useEpochIndex(clock);
   const clip = useId();
   const past = useRef<SVGRectElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const range = limits(series.map((s) => s.values));
-  const n = clock.size;
 
   const draw = useCallback(() => {
     const share = n > 1 ? clock.pos / (n - 1) : 0;

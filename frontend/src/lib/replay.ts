@@ -109,6 +109,13 @@ export function storedIndex(stored: number[], epoch: number): number {
   return k;
 }
 
+/** The stored epoch on show when it is not the current one (the monitor may skip epochs), or ``null``. */
+export function olderEpoch(stored: number[], epoch: number | undefined): number | null {
+  if (epoch === undefined) return null;
+  const e = stored[storedIndex(stored, epoch)];
+  return e === undefined || e === epoch ? null : e;
+}
+
 /** How far a sample has moved between two epochs at the fraction ``f`` of the way: it waits, so
  * that the epoch can be read, and then eases into its new place. */
 export function travel(f: number): number {
@@ -242,7 +249,9 @@ export function epochSentence(d: Pick<RunDetail, "curves" | "metric_name">, i: n
     else {
       const best = Math.max(...before);
       const gain = c.val_metric - best;
-      if (gain > 0) parts.push(t("replay.best", { ...p, gain: f3(gain) }));
+      // Compared as they are read: a gain that three decimals do not show is a tie.
+      if (f3(best) === p.value) parts.push(t("replay.tie", p));
+      else if (gain > 0) parts.push(t("replay.best", { ...p, gain: f3(gain) }));
       else parts.push(t("replay.notBest", { ...p, best: f3(best) }));
     }
   }

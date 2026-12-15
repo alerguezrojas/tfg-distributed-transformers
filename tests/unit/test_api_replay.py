@@ -38,6 +38,18 @@ def test_replay_skips_epochs_it_cannot_read(make_client, tmp_path):  # noqa: F81
     assert client.get(URL).json()["samples"]["epochs"] == [2]
 
 
+def test_replay_skips_an_epoch_that_is_still_being_written(make_client, tmp_path):  # noqa: F811
+    client = make_client()
+    path = _inspect(tmp_path) / "epoch_001.npz"
+    path.write_bytes(b"")                                  # just opened: NumPy raises EOFError
+    assert client.get(URL).json()["samples"]["epochs"] == [2]
+    np.savez_compressed(path, probs=np.random.default_rng(0).random((M, 3)).astype(np.float32))
+    raw = bytearray(path.read_bytes())
+    raw[60:90] = b"\xff" * 30                              # a damaged deflate stream: zlib.error
+    path.write_bytes(bytes(raw))
+    assert client.get(URL).json()["samples"]["epochs"] == [2]
+
+
 def test_replay_without_monitor_still_gives_the_times(make_client, tmp_path):  # noqa: F811
     client = make_client()
     for f in _inspect(tmp_path).iterdir():

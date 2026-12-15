@@ -1,3 +1,4 @@
+import { withGaps } from "./trainingCharts";
 import { describe, expect, it, vi } from "vitest";
 import { NO_SYSTEM, runDetail, runLog, trainingView } from "../test/fixtures";
 import { LIGHT } from "./charts";
@@ -193,5 +194,19 @@ describe("live refresh", () => {
     expect(liveText({ epoch: 4, epochs: 15, batch: null, n_batches: null })).toBe("epoch 4 of 15");
     expect(liveText({ epoch: 1, epochs: null, batch: 3, n_batches: null })).toBe("epoch 1, batch 3");
     expect(liveText({ epoch: null, epochs: 15, batch: null, n_batches: null })).toBe("");
+  });
+});
+
+describe("withGaps", () => {
+  it("cuts the line where the sampler stopped, and keeps a lone sample as a dot", () => {
+    const pts = withGaps([0, 5, 10, 90, 170, 175, 180, 185, 190], [1, 1, 1, 2, 3, 3, 3, 3, 3]);
+    expect(pts.slice(2, 7)).toEqual([[10, 1], [50, null], { value: [90, 2], symbol: "circle", symbolSize: 4 }, [130, null], [170, 3]]);
+    expect(pts).toHaveLength(11);
+  });
+
+  it("leaves an even series and the missing values as they were", () => {
+    expect(withGaps([0, 5, 10], [1, null, 3])).toEqual([[0, 1], [10, 3]]);
+    expect(withGaps([0], [1])).toEqual([[0, 1]]);
+    expect(withGaps([], [])).toEqual([]);
   });
 });

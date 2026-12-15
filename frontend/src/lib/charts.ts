@@ -2,6 +2,7 @@ import type { EChartsCoreOption } from "echarts/core";
 import { t as tr } from "../i18n";
 import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
 import { blockName } from "./blocks";
+import { fmtInt } from "./format";
 
 export const SANS = '"Archivo Variable", ui-sans-serif, system-ui, sans-serif';
 
@@ -92,9 +93,14 @@ export function tooltipStyle(t: ChartTheme) {
   };
 }
 
+/** A tick of a value axis in the number format of the page; a category label stays as it is. */
+export function axisTick(v: unknown): string {
+  return typeof v === "number" ? fmtInt(v, 10) : String(v);
+}
+
 /** Axis text: 12 px in ink-2, narrow. */
 export function axisLabel(t: ChartTheme, extra: Record<string, unknown> = {}) {
-  return { color: t.ink2, fontFamily: SANS, fontSize: 12, ...extra };
+  return { color: t.ink2, fontFamily: SANS, fontSize: 12, formatter: axisTick, ...extra };
 }
 
 export function axisName(t: ChartTheme) {

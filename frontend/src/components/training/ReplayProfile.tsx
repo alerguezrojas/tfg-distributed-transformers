@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { fmtValue } from "../../lib/charts";
+import { useLiveMs } from "../../lib/live";
 import { blend, limits, linePath, profileOf, storedIndex, type Profile, type ReplayClock } from "../../lib/replay";
 import { useEpochIndex, useFrame } from "../../lib/replayHooks";
 import { Section, Select } from "../ui/primitives";
@@ -16,7 +17,7 @@ const FIRST_CHOICE = "rel_update";
  * the trace of the epochs before it. Nothing without the statistics per layer. */
 export function ReplayProfile({ runId, clock, epochs }: { runId: string; clock: ReplayClock; epochs: number[] }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId) });
+  const q = useQuery({ queryKey: ["layer-study", runId], queryFn: () => api.layerStudy(runId), refetchInterval: useLiveMs(runId) });
   const maps = useMemo(
     () => (q.data?.maps ?? []).map((m) => ({ map: m, profile: profileOf(m) })).filter((x): x is { map: typeof x.map; profile: Profile } => x.profile !== null),
     [q.data],

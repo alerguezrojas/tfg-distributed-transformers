@@ -27,6 +27,17 @@ def test_system_frames_and_energy():
     assert summ["Power peak (W)"].tolist() == [200.0, 50.0]
 
 
+def test_energy_leaves_out_the_holes_in_the_sampling():
+    # 200 W every 5 s, 80 s without samples while a checkpoint is written, then 40 W.
+    times = [0, 5, 10, 15, 95, 100, 105]
+    evs = [_sys(float(t), [200.0 if t <= 15 else 40.0]) for t in times]
+    gpu, host = d.system_frames(evs)
+    assert d.energy_wh(gpu)[0] == pytest.approx((15 * 200 + 10 * 40) / 3600)
+    assert d.unsampled_s(host["t_s"].to_numpy()) == pytest.approx(80.0)
+    assert d.unsampled_s(np.array([0.0, 5.0, 10.0])) == pytest.approx(0.0)
+    assert d.unsampled_s(np.array([3.0])) == pytest.approx(0.0)
+
+
 def test_system_frames_without_gpus_and_empty():
     gpu, host = d.system_frames([{"type": "system", "time": 1.0, "gpus": [], "cpu_pct": 5}])
     assert gpu.empty and len(host) == 1

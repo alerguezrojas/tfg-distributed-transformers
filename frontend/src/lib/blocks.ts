@@ -41,7 +41,7 @@ export function blockName(layer: string): string {
 
 /** The same inside a sentence the server wrote with the name of the module ('... in blocks.0.'). */
 export const namedBlocks = (text: string): string =>
-  text.replace(/\bblocks\.(\d+)\b(?!\.\w)/g, (_, i: string) => t("block.inText", { n: Number(i) + 1 }));
+  text.replace(/(?<![\w.])(?:backbone\.)?blocks\.(\d+)\b(?!\.\w)/g, (_, i: string) => t("block.inText", { n: Number(i) + 1 }));
 
 /** Travel of one row: max - min over the epochs.
  *
@@ -134,8 +134,13 @@ export function describeTravel(s: BlockStudy): string {
   const calm = s.rows.filter((r) => r.share <= HOT_SHARE);
   const peak = (r: BlockRow) => (r.peakEpoch == null ? "" : t("block.peak", { epoch: r.peakEpoch }));
   const [first, ...rest] = hot;
-  let text = t("block.lead", { name: first!.name, peak: peak(first!) });
-  if (rest.length) text += `; ${rest.map((r) => t("block.follows", { name: r.name.toLowerCase(), peak: peak(r) })).join("; ")}`;
+  const named = (r: BlockRow) => {
+    const n = /^(?:Block|Bloque) (\d+)$/.exec(r.name)?.[1];
+    return n === undefined ? r.name : t("block.inText", { n });
+  };
+  const lead = named(first!);
+  let text = t("block.lead", { name: lead.charAt(0).toUpperCase() + lead.slice(1), peak: peak(first!) });
+  if (rest.length) text += `; ${rest.map((r) => t("block.follows", { name: named(r), peak: peak(r) })).join("; ")}`;
   text += ".";
   if (calm.length) text += ` ${t(calm.length === 1 ? "block.barely1" : "block.barelyN", { blocks: listBlocks(calm.map((r) => r.name)) })}`;
   return text;

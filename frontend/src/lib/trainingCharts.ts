@@ -178,6 +178,22 @@ export function pacePerEpoch(p: TrainingPace, which: "time_s" | "samples_per_s",
 
 // -- System ------------------------------------------------------------------------------------
 
+const GAP_FACTOR = 3;
+
+/** The points of a series with the line cut where the sampler stopped (an interval over three times
+ * the usual one): what happened there is unknown. A sample alone between two cuts is drawn as a dot. */
+export function withGaps(times: number[], data: Point[]): (unknown[] | { value: unknown[]; symbol: string; symbolSize: number })[] {
+  const pts = data.flatMap((v, i) => (v == null || times[i] == null ? [] : [[times[i]!, v] as [number, number]]));
+  const steps = pts.slice(1).map((p, i) => p[0] - pts[i]![0]);
+  const usual = [...steps].sort((a, b) => a - b)[Math.floor((steps.length - 1) / 2)] ?? 0;
+  const cut = (i: number) => i >= 0 && i < steps.length && steps[i]! > GAP_FACTOR * usual;
+  return pts.flatMap((p, i) => {
+    const alone = (i === 0 || cut(i - 1)) && (i === pts.length - 1 || cut(i)) && pts.length > 1;
+    const point = alone ? { value: p, symbol: "circle", symbolSize: 4 } : p;
+    return cut(i) ? [point, [p[0] + steps[i]! / 2, null]] : [point];
+  });
+}
+
 /** Lines over the time since the first sample, one per GPU (or one for the host). */
 export function timeLines(lines: { name: string; color: string; t: number[]; data: Point[] }[], unit: string, t: ChartTheme): EChartsCoreOption {
   const many = lines.length > 1;
@@ -210,7 +226,7 @@ export function timeLines(lines: { name: string; color: string; t: number[]; dat
     series: lines.map((l) => ({
       type: "line",
       name: l.name,
-      data: l.data.flatMap((v, i) => (v == null || l.t[i] == null ? [] : [[l.t[i], v]])),
+      data: withGaps(l.t, l.data),
       symbol: "none",
       color: l.color,
       itemStyle: { color: l.color },

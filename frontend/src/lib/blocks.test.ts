@@ -101,6 +101,8 @@ describe("blocks named by the server", () => {
   it("counts them from one and leaves the path of a module alone", () => {
     expect(namedBlocks("0.34 of the maximum in blocks.0.")).toBe("0.34 of the maximum in block 1.");
     expect(namedBlocks("blocks.11.attn.qkv is dead")).toBe("blocks.11.attn.qkv is dead");
+    expect(namedBlocks("0.55 in layers.2.blocks.5.")).toBe("0.55 in layers.2.blocks.5."); // Swin: by stage
+    expect(namedBlocks("backbone.blocks.0 exploded")).toBe("block 1 exploded");
     expect(namedBlocks("nothing to name")).toBe("nothing to name");
   });
 });

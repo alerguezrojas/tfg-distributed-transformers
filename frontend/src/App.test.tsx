@@ -222,7 +222,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000/cases/0/image?layer=tissue",
     );
     expect(section.getAllByText(/10 in validation/)).toHaveLength(3);
-    expect(section.getByText("Gleason 4+3, 10 in validation")).toBeInTheDocument();
+    expect(section.getByText("Gleason 4+3")).toBeInTheDocument();
     // The matrix: the diagonal is bold and every cell has its tooltip.
     const table = within(section.getByRole("table"));
     expect(table.getByTitle("Label ISUP 1, predicted ISUP 0: 2 of 10 (20%)")).toHaveTextContent("2");

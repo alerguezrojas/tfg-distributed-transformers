@@ -8,7 +8,6 @@ cada ``epoch_NNN.npz`` solo el array ``probs`` (los demás no se descomprimen). 
 """
 from __future__ import annotations
 
-import zipfile
 from itertools import accumulate
 from pathlib import Path
 
@@ -33,7 +32,7 @@ def _probs(path: Path, shape: tuple[int, int]) -> np.ndarray | None:
     try:
         with np.load(path, allow_pickle=False) as z:
             probs = z["probs"] if "probs" in z.files else None
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except cases.NPZ_ERRORS:
         return None
     if probs is None or probs.shape != shape or not np.isfinite(probs).all():
         return None

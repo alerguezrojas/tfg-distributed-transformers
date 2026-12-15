@@ -164,11 +164,30 @@ def system_frames(events: Iterable[dict[str, Any]]) -> tuple[pd.DataFrame, pd.Da
             pd.DataFrame(host_rows, columns=["t_s", *HOST_FIELDS]))
 
 
+GAP_FACTOR = 3.0   # an interval this many times the usual one is a hole in the sampling
+
+
+def sampled_steps(t: np.ndarray) -> np.ndarray:
+    """Which intervals between consecutive sample times were really sampled.
+
+    The sampler can stall for a minute or more while the process writes a checkpoint to a slow disk.
+    What the GPU drew meanwhile is unknown: joining both ends would invent a ramp.
+    """
+    dt = np.diff(t)
+    return dt <= GAP_FACTOR * np.median(dt) if len(dt) else np.zeros(0, dtype=bool)
+
+
+def unsampled_s(t: np.ndarray) -> float:
+    """Seconds of the series that fall in holes of the sampling (:func:`sampled_steps`)."""
+    return float(np.diff(t)[~sampled_steps(t)].sum())
+
+
 def energy_wh(gpu_df: pd.DataFrame) -> dict[int, float]:
     """Approximate energy per GPU (Wh): trapezoidal integral of the sampled power over time.
 
     An estimate bounded by the sampling interval (a few seconds); it is *not* the metered
-    energy of ``measure_energy``. GPUs with fewer than two samples are omitted.
+    energy of ``measure_energy``. Holes in the sampling (:func:`sampled_steps`) add nothing, so with
+    holes it is a lower bound. GPUs with fewer than two samples are omitted.
     """
     out: dict[int, float] = {}
     if gpu_df.empty:
@@ -178,7 +197,7 @@ def energy_wh(gpu_df: pd.DataFrame) -> dict[int, float]:
         if len(df) < 2:
             continue
         t, p = df["t_s"].to_numpy(), df["power_w"].to_numpy()
-        joules = float(np.sum(np.diff(t) * (p[1:] + p[:-1]) / 2))
+        joules = float(np.sum((np.diff(t) * (p[1:] + p[:-1]) / 2)[sampled_steps(t)]))
         out[int(gpu)] = joules / 3600.0
     return out
 

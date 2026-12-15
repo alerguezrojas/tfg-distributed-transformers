@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api, type LayerStudy } from "../../lib/api";
 import { fmtValue, themeFor } from "../../lib/charts";
 import {
@@ -102,7 +103,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
                   <LevelList
                     items={list.map(({ row, count }) => ({
                       level: row.level === "critical" ? ("error" as const) : ("warn" as const),
-                      text: count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message,
+                      text: namedBlocks(count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message),
                     }))}
                   />
                 ) : (

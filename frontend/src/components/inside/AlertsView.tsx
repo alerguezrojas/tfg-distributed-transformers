@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { isFolded, visibleRows } from "../../lib/rows";
 import { Segmented, Select, ShowAllButton, Status, TD, TH } from "../ui/primitives";
@@ -91,7 +92,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                     <td className={TD}>{a.batch ?? "-"}</td>
                     <td className={TD}>{fmtNum(a.value)}</td>
                     <td className={TD}>{fmtNum(a.threshold)}</td>
-                    <td className={`${TD} min-w-72`}>{a.message}</td>
+                    <td className={`${TD} min-w-72`}>{namedBlocks(a.message)}</td>
                   </tr>
                 ))}
                 {!rows.length && (

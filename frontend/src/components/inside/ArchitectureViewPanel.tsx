@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { useTheme } from "../../lib/theme";
@@ -79,7 +80,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
       {d.findings.length > 0 && (
         <div>
           <h3 className="mb-1 text-sm font-semibold">{t("arch.reading")}</h3>
-          <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: f.message }))} />
+          <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: namedBlocks(f.message) }))} />
         </div>
       )}
       {d.table.length > 0 && <StageTable rows={d.table} />}

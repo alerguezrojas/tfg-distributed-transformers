@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type ReplaySamples, type RunDetail } from "../../lib/api";
 import { useLiveMs } from "../../lib/live";
-import { SPEEDS, byChanges, epochSentence, fmtTrained, type ReplayClock, type Speed } from "../../lib/replay";
+import { SPEEDS, byChanges, epochSentence, fmtTrained, olderEpoch, type ReplayClock, type Speed } from "../../lib/replay";
 import { useEpochIndex, usePlaying, useReplayClock, useSpeed } from "../../lib/replayHooks";
 import { Notice } from "../inside/common";
 import { Button, Section, Segmented } from "../ui/primitives";
@@ -106,8 +106,10 @@ function Samples({ runId, clock, samples, epochs }: { runId: string; clock: Repl
   const order = useMemo(() => byChanges(samples.preds), [samples]);
   const [picked, setPicked] = useState<number | null>(null);
   const pos = picked ?? order[0] ?? 0;
+  const older = olderEpoch(samples.epochs, epochs[useEpochIndex(clock)]);
   return (
     <Section title={t("replay.samples")} description={t("replay.samplesDesc", { n: samples.labels.length })}>
+      {older !== null && <p className="m-0 text-ui text-ink-2">{t("replay.older", { epoch: older })}</p>}
       <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,1fr)_17rem]">
         <ReplayMatrix clock={clock} samples={samples} epochs={epochs} picked={pos} onPick={setPicked} />
         <ReplaySample runId={runId} clock={clock} samples={samples} epochs={epochs} pos={pos} order={order} onPick={setPicked} />

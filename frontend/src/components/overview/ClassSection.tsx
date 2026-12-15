@@ -114,7 +114,8 @@ function ClassRow({ runId, r, i, row, panel, withImages }: { runId: string; r: C
       )}
       <th scope="row" className="pr-4 text-left leading-[18px] font-normal">
         <span className="block font-semibold [overflow-wrap:anywhere]">{name}</span>
-        <span className="text-xs text-ink-2">{[example?.detail, t("classes.inValidation", { n: fmtInt(r.support[i] ?? 0) })].filter(Boolean).join(", ")}</span>
+        {example?.detail && <span className="block truncate text-xs text-ink-2">{example.detail}</span>}
+        <span className="block truncate text-xs text-ink-2">{t("classes.inValidation", { n: fmtInt(r.support[i] ?? 0) })}</span>
       </th>
       {row.map((n, j) => {
         const share = rowShare(row, n);

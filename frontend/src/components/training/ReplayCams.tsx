@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useT } from "../../i18n";
 import { api, caseImageUrl, type ReplaySamples } from "../../lib/api";
-import { byChanges, storedIndex, type ReplayClock } from "../../lib/replay";
+import { useLiveMs } from "../../lib/live";
+import { byChanges, olderEpoch, storedIndex, type ReplayClock } from "../../lib/replay";
 import { useEpochIndex } from "../../lib/replayHooks";
 import { cn } from "../../lib/utils";
 import { Section } from "../ui/primitives";
@@ -13,8 +14,10 @@ const SHOWN = 4;
  * the most. Nothing without stored maps. */
 export function ReplayCams({ runId, clock, samples, epochs }: { runId: string; clock: ReplayClock; samples: ReplaySamples; epochs: number[] }) {
   const t = useT();
-  const q = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId) });
-  const now = storedIndex(samples.epochs, epochs[useEpochIndex(clock)] ?? 0);
+  const q = useQuery({ queryKey: ["cases", runId], queryFn: () => api.cases(runId), refetchInterval: useLiveMs(runId) });
+  const epoch = epochs[useEpochIndex(clock)];
+  const now = storedIndex(samples.epochs, epoch ?? 0);
+  const older = olderEpoch(samples.epochs, epoch);
   const withCam = useMemo(() => new Set((q.data?.cases ?? []).filter((c) => c.has_cam).map((c) => c.index)), [q.data]);
   const shown = useMemo(
     () =>
@@ -28,6 +31,7 @@ export function ReplayCams({ runId, clock, samples, epochs }: { runId: string; c
   const name = (c: number) => samples.classes[c] ?? String(c);
   return (
     <Section title={t("replay.cams")} description={t("replay.camsDesc", { n: samples.panel.length })}>
+      {older !== null && <p className="m-0 text-ui text-ink-2">{t("replay.older", { epoch: older })}</p>}
       <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-5 p-0 xl:grid-cols-4">
         {shown.map(({ pos, k }) => {
           const label = samples.labels[pos] ?? 0;
