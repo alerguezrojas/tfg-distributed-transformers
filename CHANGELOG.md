@@ -60,6 +60,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Titular de Compare**: ya no compara tiempo ni energía entre máquinas distintas, entre un run con
   traza profunda y otro sin ella, ni con un run que no ha terminado.
 - **Calibración en la web**: las barras ocupan su tramo de confianza (antes eran líneas finas).
+- **Energía a partir de la potencia muestreada** (web v2, panel clásico e informe): los tramos sin
+  muestras ya no cuentan. Cuando el proceso escribe un checkpoint en un disco lento, el muestreador se
+  para más de un minuto y la integral unía los dos extremos con una rampa inventada: en el run
+  `29112026_223539` daba 189.9 Wh y ahora 151.5 (el trainer midió 147.9 en las épocas). La web dice
+  cuánto tiempo falta y corta ahí las curvas.
+- **Web v2**: un `.npz` a medio escribir ya no da un error 500; el tono de la tabla de módulos no se
+  satura por un solo módulo lento; y los ejes en español separan los miles como el resto de la página.
+- **Los tests usan siempre la CPU**, también en una máquina con GPU (`tests/conftest.py`): antes
+  competían con el entrenamiento en marcha.
 
 ## [1.11.0] - 2026-12-14
 
