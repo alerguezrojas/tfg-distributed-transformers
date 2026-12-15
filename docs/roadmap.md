@@ -31,7 +31,10 @@
   rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
   cabecera de las tablas con desplazamiento tapara filas (PR #410).
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
-  lectores y guías de entrada. Quien visita el repositorio los ve al publicar la 1.12.0 en `main`.
+  lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.12.0 (15/12/2026):** MatViT, HistoEncoder como backbone, web "Lámina" y la
+documentación pública. Los experimentos de arriba siguen en marcha y no forman parte de la versión.
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
