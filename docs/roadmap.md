@@ -169,7 +169,11 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   tiempo, `--monitor` +9 %, `--layers hooks` +8 % ([inspeccion.md](inspeccion.md)).
 - **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank;
   [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
-  propuesto, pendiente de que el tutor lo confirme.
+  propuesto, pendiente de que el tutor lo confirme. **Primera fase implementada** (rama
+  `feat/modelos-elasticos`): backbone `matvit_*` con FFN anidado y sus submodelos independientes,
+  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` (hipótesis) y
+  `scripts/elastic_cost_study.py`. Falta medirlo en la 3060 Ti, la T4 y la V100 (§10 de
+  `performance_model.md`) y entrenarlo en PathMNIST.
 - **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías

@@ -320,3 +320,8 @@ def _histoencoder(name: str, description: str) -> BackboneSpec:
 
 _histoencoder("histoencoder_prostate_s", "HistoEncoder prostate_small (XCiT-S/16, 12 bloques, 25,9 M)")
 _histoencoder("histoencoder_prostate_m", "HistoEncoder prostate_medium (XCiT-M/16, 24 bloques, 83,9 M)")
+
+
+# ── MatViT (FFN anidado) ─────────────────────────────────────────────────────
+# Se registra al final: elastic.py importa este módulo y necesita ``register_backbone`` ya definido.
+from src.models import elastic as _elastic  # noqa: E402,F401

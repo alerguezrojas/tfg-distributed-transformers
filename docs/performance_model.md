@@ -1143,3 +1143,40 @@ muestra (otras resoluciones, la T4 y la V100) antes de entrar.
   modelos con muchas hojas por bloque, como Swin, el tiempo de un bloque concreto podría incluir
   algo de espera de la GPU que en el paso limpio se solapa con otro trabajo. Repetirlo con un
   perfilador de núcleos (`torch.profiler`) lo separaría.
+
+## 10. Entrenamiento conjunto de un modelo anidado (hipótesis, 15/12/2026)
+
+**Estado: hipótesis sin medir.** Cada submodelo de un ViT con el FFN anidado
+([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
+lo mide (`params`, `GFLOPs`, GB guardados) y el predictor ya da su tiempo (tres términos con AMP),
+su memoria y su energía como los de cualquier ViT. Lo que **no** está validado es el coste del
+entrenamiento *conjunto*, que `predict_joint_training(specs, probs, gpu, **predict_kwargs)` calcula así:
+
+- **Tiempo por época: `Σ p_i · t_i`.** Cada paso entrena un solo ancho, así que una época de N pasos
+  gasta `N·p_i` pasos en el ancho `i`. Se promedian los **tiempos** `t_i` (la época que daría
+  `predict` con el ancho `i` solo), no los img/s: la media de throughputs sobrestimaría la
+  velocidad. La energía sigue igual (la potencia del predictor no depende del modelo).
+- **Memoria: la del modelo completo.** Pesos, gradientes y estado del optimizador son los de la red
+  entera en todos los pasos (las neuronas sin usar reciben gradiente cero, no desaparecen) y el paso
+  ancho tiene más activaciones: `estimate_vram_gb(spec_completo, lote)`. El pico no baja por
+  entrenar anchos pequeños.
+- **Sin constantes nuevas:** todo sale de `predict` (`THROUGHPUT_FITS`, `K_SAVED_*`).
+
+Lo que puede fallar y el estudio debe separar: que el recorte del FFN (`F.linear` sobre un prefijo
+no contiguo de `fc2`) cueste más que la red pequeña real; que la forma `a·F + b·A` no valga con un
+FFN estrecho; que la potencia media baje con los anchos pequeños (el predictor la supone constante);
+y que el sorteo (un ancho por paso, no la media de varios) no mida igual con pocos pasos.
+
+**Cómo se mide.** `scripts/elastic_cost_study.py` mide, para tiny/small/base × cuatro anchos, el
+paso de entrenamiento (ms e img/s), el pico de VRAM y la potencia media (NVML) de las redes
+independientes, del elástico con el ancho fijado y del elástico con un reparto exacto de anchos
+(un cuarto de los pasos de cada bloque, barajados), y escribe un CSV fila a fila con lo predicho al
+lado y el error en %. El calentamiento y la medida duran un mínimo de segundos, y la lista de casos
+se repite en orden alterno para no confundir la deriva térmica con el coste del recorte (columnas
+`rep` y `order`); un CSV existente se amplía, no se pisa. En el elástico con un ancho fijo la VRAM
+predicha lleva los pesos del modelo completo y las activaciones de ese ancho:
+
+    python scripts/elastic_cost_study.py --models tiny small --batches 32 --precision amp
+
+Calibrar con la 3060 Ti y validar en la T4 y la V100 (como §4 y §8): hasta tener esas medidas, estas
+cifras no se citan como resultado. Esta sección se completa con ellas.

@@ -77,6 +77,10 @@ def shard_model(model: nn.Module, reshard_after_forward: bool = True) -> nn.Modu
     from torch.distributed.device_mesh import init_device_mesh
     from torch.distributed.fsdp import fully_shard
     from src.training.xray import block_modules
+    if getattr(getattr(model, "backbone", None), "elastic", False):
+        raise ValueError("el modelo elástico (matvit_*) no se puede usar con fsdp: su contador de "
+                         "pasos y el recorte del FFN no están pensados para parámetros repartidos. "
+                         "Usen single o ddp.")
     broadcast_from_rank0([*model.parameters(), *model.buffers()])
     mesh = init_device_mesh(next(model.parameters()).device.type, (dist.get_world_size(),))
     options = {"mesh": mesh, "reshard_after_forward": reshard_after_forward}
