@@ -187,6 +187,19 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
 4. **Probarlo** sin red: `tests/unit/test_backbones.py` simula el modelo con un módulo falso y
    `tests/unit/test_backbones_transformers.py` usa modelos diminutos de la librería real.
 
+### Ficha en la web
+
+La página **Modelos** enseña las redes que tienen ficha en `src/models/cards.py` (frase, familia y
+artículos, en inglés y español). Un backbone registrado necesita la suya (lo comprueba un test). Tras
+añadirla se miden sus cifras, en CPU y sin descargar pesos:
+
+```bash
+uv run python scripts/build_model_sheets.py mi_modelo     # escribe src/models/sheets.json
+```
+
+Una arquitectura nueva puede necesitar sus etapas en `stage_paths` y su forma de mezclar posiciones en
+`mixer_of`, en el mismo script.
+
 ## Sonda lineal frente a ajuste fino
 
 - **Ajuste fino** (por defecto): se entrena todo el modelo; con `training.llrd_decay > 0` las capas

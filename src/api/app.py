@@ -21,7 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
+from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, model_catalog, model_routes,
                      monitor_views,
                      predictor, predictor_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
@@ -475,11 +475,13 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.add_middleware(LanguageMiddleware)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
+    app.state.models = model_catalog.ModelCatalog(app.state.store)
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(dataset_routes.router)
+    app.include_router(model_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

@@ -67,6 +67,10 @@ export type LoggingPreset = components["schemas"]["LoggingPreset"];
 export type JobRow = components["schemas"]["JobRow"];
 export type JobDetail = components["schemas"]["JobDetail"];
 export type FormulaRow = components["schemas"]["FormulaRow"];
+export type ModelCatalog = components["schemas"]["ModelCatalogView"];
+export type ModelRow = components["schemas"]["ModelRow"];
+export type ModelStage = components["schemas"]["ModelStage"];
+export type ModelView = components["schemas"]["ModelView"];
 export type DatasetRow = components["schemas"]["DatasetRow"];
 export type DatasetView = components["schemas"]["DatasetView"];
 export type DatasetSizes = components["schemas"]["DatasetSizes"];
@@ -185,6 +189,8 @@ export const api = {
   stopJob: (id: string) => postJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}/stop`, "stop", {}),
   datasets: () => getJson<DatasetRow[]>("/api/datasets"),
   dataset: (name: string) => getJson<DatasetView>(`/api/datasets/${encodeURIComponent(name)}`),
+  models: () => getJson<ModelCatalog>("/api/models"),
+  model: (name: string) => getJson<ModelView>(`/api/models/${encodeURIComponent(name)}`),
   speedup: (ids: string[], baseline: string | null) =>
     getJson<SpeedupView>("/api/compare/speedup" + query({ runs: ids.join(","), baseline })),
 };

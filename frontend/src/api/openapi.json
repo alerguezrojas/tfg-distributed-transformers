@@ -6571,6 +6571,688 @@
         "title": "MetricSeries",
         "type": "object"
       },
+      "ModelCatalogView": {
+        "properties": {
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/ModelFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelRow"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "other_runs": {
+            "description": "Runs of networks that have no sheet (any timm model can be trained).",
+            "title": "Other Runs",
+            "type": "integer"
+          },
+          "unnamed_runs": {
+            "description": "Runs whose log did not record the network (the oldest ones).",
+            "title": "Unnamed Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "models",
+          "families",
+          "other_runs",
+          "unnamed_runs"
+        ],
+        "title": "ModelCatalogView",
+        "type": "object"
+      },
+      "ModelComparison": {
+        "description": "This network among the others on one scale, from best to worst.",
+        "properties": {
+          "key": {
+            "description": "GPU name, or dataset name.",
+            "title": "Key",
+            "type": "string"
+          },
+          "metric_name": {
+            "default": "",
+            "description": "Metric of the dataset ('' for a speed).",
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ModelPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "points"
+        ],
+        "title": "ModelComparison",
+        "type": "object"
+      },
+      "ModelFact": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value"
+        ],
+        "title": "ModelFact",
+        "type": "object"
+      },
+      "ModelFamily": {
+        "properties": {
+          "idea": {
+            "description": "How this kind of network looks at an image, in the language of the request.",
+            "title": "Idea",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "idea"
+        ],
+        "title": "ModelFamily",
+        "type": "object"
+      },
+      "ModelGpuCost": {
+        "description": "What the predictor gives for one GPU (AMP, batch of the view, resolution of the sheet).",
+        "properties": {
+          "fits": {
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "img_s": {
+            "description": "Predicted training speed.",
+            "title": "Img S",
+            "type": "number"
+          },
+          "max_batch": {
+            "description": "Largest power-of-two batch that fits (up to 512; 0: none).",
+            "title": "Max Batch",
+            "type": "integer"
+          },
+          "measured_img_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same setup, measured (None: not measured).",
+            "title": "Measured Img S"
+          },
+          "memory_gb": {
+            "title": "Memory Gb",
+            "type": "number"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "gpu",
+          "vram_gb",
+          "img_s",
+          "memory_gb",
+          "fits",
+          "max_batch"
+        ],
+        "title": "ModelGpuCost",
+        "type": "object"
+      },
+      "ModelPaper": {
+        "properties": {
+          "authors": {
+            "title": "Authors",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "title",
+          "authors",
+          "year",
+          "url"
+        ],
+        "title": "ModelPaper",
+        "type": "object"
+      },
+      "ModelPoint": {
+        "description": "One network in a comparison.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "title": "ModelPoint",
+        "type": "object"
+      },
+      "ModelResult": {
+        "properties": {
+          "best_val": {
+            "title": "Best Val",
+            "type": "number"
+          },
+          "key": {
+            "description": "GPU name, or dataset name.",
+            "title": "Key",
+            "type": "string"
+          },
+          "metric_name": {
+            "default": "",
+            "description": "Metric of the dataset ('' for a speed).",
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Scored runs of this network on the dataset.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ModelPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "rank": {
+            "description": "Place of the network among those with a scored run on the dataset.",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "run_id": {
+            "description": "Best run of this network on the dataset.",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "points",
+          "run_id",
+          "title",
+          "best_val",
+          "rank",
+          "n_runs"
+        ],
+        "title": "ModelResult",
+        "type": "object"
+      },
+      "ModelRow": {
+        "description": "One network of the catalogue.",
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "family_label": {
+            "title": "Family Label",
+            "type": "string"
+          },
+          "full_view": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First block (from 1) after which the centre position has received the whole image, position by position.",
+            "title": "Full View"
+          },
+          "gflops": {
+            "description": "Forward GFLOPs of one image (multiply-add = 1).",
+            "title": "Gflops",
+            "type": "number"
+          },
+          "headline": {
+            "description": "One sentence with the essentials, in the language of the request.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "description": "`model.name` without the weights tag, safe in a URL.",
+            "title": "Id",
+            "type": "string"
+          },
+          "img_size": {
+            "description": "Resolution (px) of every figure of the sheet.",
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "n_runs": {
+            "description": "Runs of this network found in logs/.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "params_m": {
+            "description": "Millions of parameters, without the classification head.",
+            "title": "Params M",
+            "type": "number"
+          },
+          "saved_gb": {
+            "description": "GB that autograd saves for the backward of one image (fp32).",
+            "title": "Saved Gb",
+            "type": "number"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ModelStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "year": {
+            "description": "Year of the paper that introduced it.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "family",
+          "family_label",
+          "headline",
+          "year",
+          "img_size",
+          "params_m",
+          "gflops",
+          "saved_gb",
+          "stages",
+          "full_view",
+          "n_runs"
+        ],
+        "title": "ModelRow",
+        "type": "object"
+      },
+      "ModelSpeed": {
+        "description": "A measured training speed (one GPU, AMP, clean steps).",
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "integer"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "string"
+          },
+          "img_s": {
+            "title": "Img S",
+            "type": "number"
+          },
+          "img_size": {
+            "title": "Img Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gpu",
+          "img_size",
+          "batch",
+          "img_s"
+        ],
+        "title": "ModelSpeed",
+        "type": "object"
+      },
+      "ModelStage": {
+        "description": "A stretch of the network that works on one grid with the same number of channels.",
+        "properties": {
+          "blocks": {
+            "description": "Blocks of the stage (0: the stem and the final projection).",
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "channels": {
+            "title": "Channels",
+            "type": "integer"
+          },
+          "gflops": {
+            "title": "Gflops",
+            "type": "number"
+          },
+          "grid": {
+            "description": "Positions per side of its feature map.",
+            "title": "Grid",
+            "type": "integer"
+          },
+          "key": {
+            "description": "stem | blocks | class | stageN | top",
+            "title": "Key",
+            "type": "string"
+          },
+          "mixing": {
+            "description": "How its blocks mix positions, in the language of the request ('' for the stem).",
+            "title": "Mixing",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the stage, in the language of the request.",
+            "title": "Name",
+            "type": "string"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "mixing",
+          "blocks",
+          "grid",
+          "channels",
+          "params_m",
+          "gflops"
+        ],
+        "title": "ModelStage",
+        "type": "object"
+      },
+      "ModelView": {
+        "properties": {
+          "batch": {
+            "description": "Batch of the predicted costs.",
+            "title": "Batch",
+            "type": "integer"
+          },
+          "costs": {
+            "items": {
+              "$ref": "#/components/schemas/ModelGpuCost"
+            },
+            "title": "Costs",
+            "type": "array"
+          },
+          "doc_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Url"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/ModelFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "family_label": {
+            "title": "Family Label",
+            "type": "string"
+          },
+          "full_view": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First block (from 1) after which the centre position has received the whole image, position by position.",
+            "title": "Full View"
+          },
+          "gflops": {
+            "description": "Forward GFLOPs of one image (multiply-add = 1).",
+            "title": "Gflops",
+            "type": "number"
+          },
+          "headline": {
+            "description": "One sentence with the essentials, in the language of the request.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "id": {
+            "description": "`model.name` without the weights tag, safe in a URL.",
+            "title": "Id",
+            "type": "string"
+          },
+          "idea": {
+            "description": "How this kind of network looks at an image, in the language of the request.",
+            "title": "Idea",
+            "type": "string"
+          },
+          "img_size": {
+            "description": "Resolution (px) of every figure of the sheet.",
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "measured": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSpeed"
+            },
+            "title": "Measured",
+            "type": "array"
+          },
+          "n_runs": {
+            "description": "Runs of this network found in logs/.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/ModelPaper"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "params_m": {
+            "description": "Millions of parameters, without the classification head.",
+            "title": "Params M",
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ModelResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "saved_gb": {
+            "description": "GB that autograd saves for the backward of one image (fp32).",
+            "title": "Saved Gb",
+            "type": "number"
+          },
+          "seen": {
+            "description": "For every block, the box [x0, y0, x1, y1] (px, end excluded) of the input that reaches the centre position.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Seen",
+            "type": "array"
+          },
+          "speeds": {
+            "description": "Measured speeds of every network at 512 px, batch 16, one entry per GPU.",
+            "items": {
+              "$ref": "#/components/schemas/ModelComparison"
+            },
+            "title": "Speeds",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/ModelStage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "summary": {
+            "description": "What else reaches every position through the channels ('' if nothing).",
+            "title": "Summary",
+            "type": "string"
+          },
+          "weights": {
+            "items": {
+              "$ref": "#/components/schemas/ModelWeights"
+            },
+            "title": "Weights",
+            "type": "array"
+          },
+          "weights_note": {
+            "title": "Weights Note",
+            "type": "string"
+          },
+          "year": {
+            "description": "Year of the paper that introduced it.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "family",
+          "family_label",
+          "headline",
+          "year",
+          "img_size",
+          "params_m",
+          "gflops",
+          "saved_gb",
+          "stages",
+          "full_view",
+          "n_runs",
+          "idea",
+          "seen",
+          "summary",
+          "weights_note",
+          "weights",
+          "batch",
+          "costs",
+          "measured",
+          "speeds",
+          "results",
+          "facts",
+          "papers"
+        ],
+        "title": "ModelView",
+        "type": "object"
+      },
+      "ModelWeights": {
+        "description": "One set of pretrained weights: the default one and those that a run used.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "What it was pretrained on, in the language of the request.",
+            "title": "Label",
+            "type": "string"
+          },
+          "n_runs": {
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "tag": {
+            "description": "timm tag ('' when the weights have none).",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "label",
+          "default",
+          "n_runs"
+        ],
+        "title": "ModelWeights",
+        "type": "object"
+      },
       "MonitorCostView": {
         "description": "Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la \u00e9poca.",
         "properties": {
@@ -11844,6 +12526,71 @@
         "summary": "What the Launch form offers",
         "tags": [
           "launch"
+        ]
+      }
+    },
+    "/api/models": {
+      "get": {
+        "description": "Size, operations, stages and number of runs of every network, also those with no runs.",
+        "operationId": "list_models_api_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCatalogView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The networks with a sheet",
+        "tags": [
+          "models"
+        ]
+      }
+    },
+    "/api/models/{name}": {
+      "get": {
+        "description": "The sheet of a network: stages, what each block sees of the image, cost, weights and best\nruns. ``name`` may carry a weights tag, which is dropped.",
+        "operationId": "get_model_api_models__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One network",
+        "tags": [
+          "models"
         ]
       }
     },

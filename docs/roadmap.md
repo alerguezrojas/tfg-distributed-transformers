@@ -30,6 +30,9 @@
 - **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
   rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
   cabecera de las tablas con desplazamiento tapara filas (PR #410).
+- **Página Modelos en la web** (a petición del autor, 15/12): catálogo de 20 redes a la misma escala y
+  ficha de cada una, con qué parte de la imagen ve cada bloque medida en la red real
+  ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
 
