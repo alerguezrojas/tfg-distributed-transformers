@@ -84,7 +84,7 @@ def error_pct(predicted: float, measured: float) -> float:
 
 def model_name(size: str, width: float) -> str:
     """El ``vit_*`` completo o el submodelo ``matvit_*.ffnNN`` de esa anchura."""
-    return SIZES[size] if match_width(width) == 1.0 else submodel_name(f"matvit_{size}_patch16_224",
+    return SIZES[size] if match_width(width) >= FFN_WIDTHS[-1] else submodel_name(f"matvit_{size}_patch16_224",
                                                                          width)
 
 
@@ -409,21 +409,23 @@ def build_cases(args) -> list[tuple]:
 
 def run_one(case: tuple, env: dict, args, device: torch.device, pred: Predictor, rep: int,
             order: int) -> dict:
-    size, batch, kind, width = case
-    new_tiny = lambda n: TimmClassifier(n, num_classes=args.num_classes, pretrained=False,  # noqa: E731
-                                        img_size=args.img_size)
+    size, _, kind, width = case
+
+    def new_model(n: str) -> TimmClassifier:
+        return TimmClassifier(n, num_classes=args.num_classes, pretrained=False,
+                              img_size=args.img_size)
     elastic = f"matvit_{size}_patch16_224"
     if kind == "independent":
         name = model_name(size, width)
         row = base_row(env, case, name, args, rep, order)
-        return run_case(lambda: new_tiny(name), row, args, device, pred, kind, width,
+        return run_case(lambda: new_model(name), row, args, device, pred, kind, width,
                         pred.ips(width), pred.vram(width))
     row = base_row(env, case, elastic, args, rep, order)
     if kind == "elastic_fixed":
-        return run_case(lambda: new_tiny(elastic), row, args, device, pred, kind, width,
+        return run_case(lambda: new_model(elastic), row, args, device, pred, kind, width,
                         pred.ips(width), pred.vram(width, elastic=True), fixed_width=width)
     uniform = {w: 1 / len(FFN_WIDTHS) for w in FFN_WIDTHS}
-    return run_case(lambda: new_tiny(elastic), row, args, device, pred, kind, None,
+    return run_case(lambda: new_model(elastic), row, args, device, pred, kind, None,
                     pred.joint_ips(uniform), pred.vram(1.0, elastic=True), scheduled=True)
 
 
@@ -434,7 +436,7 @@ def study(args, device: torch.device, env: dict, sink: CsvSink) -> list[dict]:
     rows: list[dict] = []
     for rep in range(1, args.repeats + 1):
         for case in (cases if rep % 2 else cases[::-1]):
-            size, batch = case[0], case[1]
+            size, batch = case[:2]
             pred = predictors.setdefault((size, batch), Predictor(
                 env["gpu"], size, batch, env["precision"], args.num_classes, args.img_size))
             row = run_one(case, env, args, device, pred, rep, len(rows) + 1)

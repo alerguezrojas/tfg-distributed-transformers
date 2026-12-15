@@ -166,7 +166,7 @@ def prefix_state_dict(state: dict, width: float) -> dict:
     for key, value in state.items():
         if key == _STEP_BUFFER:
             continue
-        if key.endswith(".mlp.fc1.weight") or key.endswith(".mlp.fc1.bias"):
+        if key.endswith((".mlp.fc1.weight", ".mlp.fc1.bias")):
             value = value[:hidden_for(width, value.shape[0])]
         elif key.endswith(".mlp.fc2.weight"):
             value = value[:, :hidden_for(width, value.shape[1])]
@@ -236,8 +236,8 @@ _NOTE = ("MatViT: FFN anidado (dff/8, dff/4, dff/2, dff) sobre el ViT de timm de
 def _register() -> None:
     for size, base in SIZES.items():
         name = f"matvit_{size}_patch16_224"
-        common = dict(source="timm", pooling="cls", patch_size=16, default_img_size=224,
-                      llrd=True, license="Apache-2.0")
+        common = {"source": "timm", "pooling": "cls", "patch_size": 16, "default_img_size": 224,
+                  "llrd": True, "license": "Apache-2.0"}
         register_backbone(BackboneSpec(
             name=name, build=lambda cfg, _b=base: build_elastic(_b, cfg),
             description=f"{_NOTE}; un ancho de FFN sorteado por paso al entrenar, el completo al "
