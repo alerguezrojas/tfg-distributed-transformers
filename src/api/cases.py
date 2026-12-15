@@ -26,7 +26,7 @@ from src.api.service import _num
 from src.run_manifest import read_manifest
 from src.web import case_images
 from src.web.dataset_view import inspect_dir_of
-from src.i18n import tr
+from src.i18n import cat, tr
 from src.web.run_registry import RunInfo
 from src.web.size_limit import too_large_note
 
@@ -51,6 +51,8 @@ class BadEpoch(ValueError):
 class NotFound(LookupError):
     """The case or file asked for does not exist (404)."""
 
+
+_TASK_ES = {"binary": "binaria", "multilabel": "multietiqueta"}
 
 #: What NumPy raises for an ``.npz`` that is damaged or still being written: the monitor of a live
 #: run writes on the final path, so the file can be empty (``EOFError``) or cut short.
@@ -154,7 +156,7 @@ def _single_label(run: RunInfo, monitor: MonitorSet | None) -> tuple[list[str], 
     classes = list(monitor.classes) if monitor else list(meta.classes if meta else ())
     ordinal = bool(meta.ordinal) if meta else False
     if task != "multiclass":
-        what = tr("a {t} task", "una tarea {t}", t=task) if task else tr("an unknown task", "una tarea desconocida")
+        what = tr("a {t} task", "una tarea {t}", t=cat(task, _TASK_ES)) if task else tr("an unknown task", "una tarea desconocida")
         return classes, ordinal, tr(
             "This view needs a single-label (multiclass) task; this run has {what}.",
             "Esta vista necesita una tarea de una sola etiqueta (multiclase); este run tiene {what}.",

@@ -103,6 +103,7 @@ describe("blocks named by the server", () => {
     expect(namedBlocks("blocks.11.attn.qkv is dead")).toBe("blocks.11.attn.qkv is dead");
     expect(namedBlocks("0.55 in layers.2.blocks.5.")).toBe("0.55 in layers.2.blocks.5."); // Swin: by stage
     expect(namedBlocks("backbone.blocks.0 exploded")).toBe("block 1 exploded");
+    expect(blockName("cls_attn_blocks.1")).toBe("Class attention 2");
     expect(namedBlocks("nothing to name")).toBe("nothing to name");
   });
 });

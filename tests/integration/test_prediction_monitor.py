@@ -306,6 +306,15 @@ def test_gradcam_never_touches_parameter_gradients():
     assert all(p.grad is None for p in model.parameters())
 
 
+@pytest.mark.parametrize("name", ["xcit_nano_12_p16_224", "cait_xxs24_224"])
+def test_gradcam_of_networks_with_class_attention_covers_every_patch(name):
+    from src.models.vit import TimmClassifier
+    torch.manual_seed(0)
+    model = TimmClassifier(name, num_classes=3, pretrained=False).eval()
+    maps = grad_cam(model, model, torch.randn(2, 3, 224, 224), torch.tensor([0, 2]))
+    assert maps is not None and maps.shape == (2, 14, 14) and maps.max() == 255
+
+
 def test_binary_subset_keeps_negatives():
     labels = torch.zeros(2000, 1)
     labels[:500] = 1                                            # 25 % positives

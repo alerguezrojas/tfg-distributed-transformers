@@ -67,6 +67,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   cuánto tiempo falta y corta ahí las curvas.
 - **Web v2**: un `.npz` a medio escribir ya no da un error 500; el tono de la tabla de módulos no se
   satura por un solo módulo lento; y los ejes en español separan los miles como el resto de la página.
+- **Grad-CAM del monitor en XCiT y CaiT** (también HistoEncoder): no se guardaba ningún mapa, porque
+  se quitaba un token de clase que los bloques de parches de estas redes no llevan. Los runs ya
+  hechos siguen sin mapas.
+- **Dentro del modelo con redes sin especificación formal** (XCiT): la figura sitúa los bloques en su
+  etapa, omite `Dropout` e `Identity` y usa filetes en lugar de cajas.
 - **Los tests usan siempre la CPU**, también en una máquina con GPU (`tests/conftest.py`): antes
   competían con el entrenamiento en marcha.
 

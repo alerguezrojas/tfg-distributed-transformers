@@ -35,8 +35,10 @@ const finite = (v: number | null | undefined): v is number => v != null && Numbe
 
 /** 'blocks.11' -> 'Block 12': people count blocks from one, as in the rest of the page (``blockNumber``). */
 export function blockName(layer: string): string {
-  const m = /^blocks\.(\d+)$/.exec(layer);
-  return m ? t("block.n", { n: Number(m[1]) + 1 }) : layer;
+  const m = /^(blocks|cls_attn_blocks|blocks_token_only)\.(\d+)$/.exec(layer);
+  if (!m) return layer;
+  // XCiT and CaiT end in a few layers where only the class token attends.
+  return t(m[1] === "blocks" ? "block.n" : "block.clsN", { n: Number(m[2]) + 1 });
 }
 
 /** The same inside a sentence the server wrote with the name of the module ('... in blocks.0.'). */

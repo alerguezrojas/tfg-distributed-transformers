@@ -47,15 +47,17 @@ export function NetworkFigure(p: Props) {
   const t = useT();
   const to = t("tour.to");
   // Blocks are drawn under the first stage that repeats; with no table, as a stage of their own.
+  // Modules that do nothing at inference (dropout, identity) would only take room here.
   const stages: Stage[] = p.stages.length
-    ? p.stages
+    ? p.stages.filter((s) => !/^(Dropout|Identity)$/.test(s.operator))
     : [{ key: "blocks", name: t("tour.blocks"), operator: "", shape: "", params: "", blocks: p.blockNames.length }];
   // The first stage that repeats holds the block rows (none when there are no block names).
-  const blockStage = p.blockNames.length ? stages.findIndex((s) => s.blocks > 0) : -1;
+  const repeats = stages.findIndex((s) => s.blocks > 0);
+  const blockStage = p.blockNames.length ? (repeats >= 0 ? repeats : stages.findIndex((s) => s.name === "blocks")) : -1;
   // In the steps that do not look at the blocks they fold into one row, so the figure fits.
   const folded = !p.onBlock && (!p.paint || (!!p.lit && p.lit.size > 0 && !p.lit.has("blocks")));
   return (
-    <figure className="m-0 flex flex-col gap-2 text-ink" aria-label={t("tour.figureAria", { n: p.blockNames.length })}>
+    <figure className="m-0 flex flex-col border-b border-ink text-ink" aria-label={t("tour.figureAria", { n: p.blockNames.length })}>
       {p.input && (
         <Row lit={dim(p.lit, "input")} title={t("tour.input")}>
           {p.input}
@@ -91,7 +93,7 @@ export function NetworkFigure(p: Props) {
 
 function Row({ lit, title, note, sub, children }: { lit: string; title: string; note?: string; sub?: string; children?: ReactNode }) {
   return (
-    <div className={cn("rounded-[2px] border border-rule bg-surface px-4 py-2.5 motion-safe:transition-opacity motion-safe:duration-500", lit)}>
+    <div className={cn("border-t border-rule py-2.5 first:border-ink motion-safe:transition-opacity motion-safe:duration-500", lit)}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-ui font-semibold">{title}</span>
         {note && <span className="text-xs whitespace-nowrap text-ink-2 tabular-nums">{note}</span>}
