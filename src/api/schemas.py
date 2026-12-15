@@ -359,6 +359,32 @@ class CamEvolution(BaseModel):
                                    "`/cases/{index}/image?layer=cam&epoch=`.")
 
 
+class ReplaySamples(BaseModel):
+    """What the model answered for every monitored sample at every epoch with stored predictions."""
+
+    available: bool
+    reason: str | None = Field(default=None, description="Why it is not available (when it is not).")
+    classes: list[str] = []
+    ordinal: bool = Field(default=False, description="The classes are ordered (e.g. ISUP grades).")
+    epochs: list[int] = Field(default=[], description="Epochs with stored predictions, ascending.")
+    labels: list[int] = Field(default=[], description="True class of each monitored sample.")
+    preds: list[list[int]] = Field(default=[], description="Per epoch, the predicted class of each sample.")
+    true_prob: list[list[int]] = Field(
+        default=[], description="Per epoch, the probability of the true class of each sample, in percent.")
+    panel: list[int] = Field(
+        default=[], description="Position of each case of `/cases` among the monitored samples.")
+
+
+class ReplayView(BaseModel):
+    """What the replay of a training needs beyond the curves, the layer study and the cases."""
+
+    epochs: list[int] = Field(default=[], description="Finished epochs.")
+    elapsed_s: list[float | None] = Field(
+        default=[], description="Seconds of training and validation when each epoch finished, added "
+                                "up from the first; null from the first epoch without a recorded time.")
+    samples: ReplaySamples
+
+
 class EmbeddingPoint(BaseModel):
     pos: int = Field(description="Position of the sample in the monitor set.")
     x: float

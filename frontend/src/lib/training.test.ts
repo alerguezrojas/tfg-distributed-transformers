@@ -22,18 +22,18 @@ import { lrCurve, metricCurves, lossCurves } from "./trainingCharts";
 
 describe("views of the Training tab", () => {
   it("puts the views with data first, each group in its own order", () => {
-    expect(orderedViews({ curves: true, pace: true, system: true })).toEqual(["curves", "pace", "system"]);
-    expect(orderedViews({ curves: true, pace: false, system: true })).toEqual(["curves", "system", "pace"]);
-    expect(orderedViews({ curves: false, pace: false, system: true })).toEqual(["system", "curves", "pace"]);
+    expect(orderedViews({ curves: true, replay: true, pace: true, system: true })).toEqual(["curves", "replay", "pace", "system"]);
+    expect(orderedViews({ curves: true, replay: true, pace: false, system: true })).toEqual(["curves", "replay", "system", "pace"]);
+    expect(orderedViews({ curves: false, replay: false, pace: false, system: true })).toEqual(["system", "curves", "replay", "pace"]);
   });
 
   it("reads availability from the server's answer", () => {
     const t = trainingView({ system: NO_SYSTEM });
-    expect(availability(t)).toEqual({ curves: true, pace: true, system: false });
+    expect(availability(t)).toEqual({ curves: true, replay: true, pace: true, system: false });
   });
 
   it("chooses the wanted view, else the first one with data", () => {
-    const order = orderedViews({ curves: false, pace: true, system: false });
+    const order = orderedViews({ curves: false, replay: false, pace: true, system: false });
     expect(chosenView("system", order)).toBe("system"); // an empty view can be chosen
     expect(chosenView("nope", order)).toBe("pace");
     expect(chosenView(null, order)).toBe("pace");

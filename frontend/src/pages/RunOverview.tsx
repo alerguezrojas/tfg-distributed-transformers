@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../lib/live";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
@@ -98,7 +98,12 @@ export function RunOverview() {
 
         <CaseViewer runId={run.id} />
 
-        <Section id="learned" title={t("overview.learned")} description={t("overview.learnedDesc", { metric: detail.metric_name })}>
+        <Section
+          id="learned"
+          title={t("overview.learned")}
+          description={t("overview.learnedDesc", { metric: detail.metric_name })}
+          actions={detail.curves.length > 1 ? <Link to={`/runs/${run.id}/training?view=replay`} className="text-ui">{t("replay.open")}</Link> : undefined}
+        >
           <div className="flex flex-col gap-4">
             <LearningWindow detail={detail} />
             {notes.length > 0 && <NoteList items={notes} />}
