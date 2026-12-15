@@ -275,6 +275,7 @@ export const es: Record<MessageKey, string> = {
 
   // Blocks
   "block.n": "Bloque {n}",
+  "block.clsN": "Atención de clase {n}",
   "block.inText": "el bloque {n}",
   "block.one": "El bloque",
   "block.many": "Los bloques",
@@ -1647,6 +1648,8 @@ export const es: Record<MessageKey, string> = {
   "tour.narrow": "{k} de las {heads} cabezas del bloque {n} miran a muy pocos tokens (entropía por debajo de 0.3).",
   "tour.noNarrow": "Ninguna cabeza del bloque {n} baja de 0.3 (media del bloque {v}): la atención es selectiva sin colapsar.",
   "tour.s.gradcam.title": "Qué mira el modelo en un caso",
+  "tour.s.case.title": "Qué responde el modelo en un caso",
+  "tour.s.case.lead": "Una de las muestras de validación que sigue el monitor, con su etiqueta y la respuesta del modelo. Este run no guardó mapas de Grad-CAM, así que no se sabe dónde miraba.",
   "tour.s.gradcam.lead": "Grad-CAM marca las regiones que subieron la puntuación de la clase predicha. Comparar la primera época con la elegida muestra si el modelo aprendió a mirar el tejido que importa.",
   "tour.tissue": "Imagen",
   "tour.camAt": "Grad-CAM, época {e}",

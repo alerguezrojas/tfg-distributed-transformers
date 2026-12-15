@@ -274,6 +274,7 @@ export const en = {
 
   // Blocks
   "block.n": "Block {n}",
+  "block.clsN": "Class attention {n}",
   "block.inText": "block {n}",
   "block.one": "Block",
   "block.many": "Blocks",
@@ -1646,6 +1647,8 @@ export const en = {
   "tour.narrow": "{k} of the {heads} heads of block {n} look at very few tokens (entropy under 0.3).",
   "tour.noNarrow": "No head of block {n} is under 0.3 (block mean {v}): attention is selective without collapsing.",
   "tour.s.gradcam.title": "What the model looks at in one case",
+  "tour.s.case.title": "What the model answers in one case",
+  "tour.s.case.lead": "One of the validation samples the monitor follows, with its label and the answer of the model. This run stored no Grad-CAM maps, so where it looked is not known.",
   "tour.s.gradcam.lead": "Grad-CAM marks the regions that raised the score of the predicted class. Comparing the first epoch with the chosen one shows whether the model learned to look at the tissue that matters.",
   "tour.tissue": "Image",
   "tour.camAt": "Grad-CAM, epoch {e}",

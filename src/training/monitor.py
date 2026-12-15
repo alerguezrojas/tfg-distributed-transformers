@@ -81,6 +81,8 @@ def cam_target(core: nn.Module):
 
     ViT/DeiT: input of the last block's attention (``norm1``), tokens (B, N, D)
     without the prefix tokens.
+    XCiT/CaiT: output of the last patch block. Their class token only joins later, in the
+    class-attention layers, so these tokens are all patches and all of them reach the logits.
     Other backbones: hooked lazily as the last 4-D activation of the backbone's
     direct children (``kind == "map"``)."""
     backbone = getattr(core, "backbone", None)
@@ -89,6 +91,8 @@ def cam_target(core: nn.Module):
     blocks = getattr(backbone, "blocks", None)
     if isinstance(blocks, nn.Sequential | nn.ModuleList) and len(blocks) and \
             hasattr(backbone, "num_prefix_tokens"):
+        if any(getattr(backbone, name, None) for name in ("cls_attn_blocks", "blocks_token_only")):
+            return blocks[-1], "tokens", 0
         # The input of the last block's attention (its norm1), not the block output:
         # with a CLS-token head the last block's patch outputs never reach the logits,
         # so their gradient is zero (same choice as pytorch-grad-cam for ViT).

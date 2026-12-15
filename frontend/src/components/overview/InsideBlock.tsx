@@ -39,7 +39,9 @@ export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: bo
   );
 }
 
-const GRID = "grid grid-cols-[4.5rem_minmax(0,1fr)_9rem] items-center gap-x-3";
+const GRID = "grid items-center gap-x-3";
+/** Numbered blocks need little room; the module names of other networks, more. */
+const COLUMNS = { short: "grid-cols-[4.5rem_minmax(0,1fr)_9rem]", long: "grid-cols-[9rem_minmax(0,1fr)_9rem]" };
 
 /** Block x epoch heatmap, the last block on top as in a drawing of the network, with the travel of
  * each block (highest minus lowest epoch) as a bar. Wide runs scroll inside their box. */
@@ -49,6 +51,7 @@ function Heat({ study }: { study: BlockStudy }) {
   const first = epochs[0];
   const last = epochs[epochs.length - 1];
   const shown = [...rows].reverse();
+  const grid = cn(GRID, COLUMNS[rows.some((r) => r.name.length > 10) ? "long" : "short"]);
   return (
     <div className="overflow-x-auto">
       <div className="min-w-[520px]">
@@ -58,8 +61,8 @@ function Heat({ study }: { study: BlockStudy }) {
           className="flex flex-col gap-px"
         >
           {shown.map((r) => (
-            <div key={r.name} className={GRID}>
-              <span className="truncate text-xs text-ink-2">{r.name}</span>
+            <div key={r.name} className={grid}>
+              <span title={r.name} className="truncate text-xs text-ink-2">{r.name}</span>
               <span className="grid gap-px" style={{ gridTemplateColumns: `repeat(${epochs.length}, minmax(0, 1fr))` }}>
                 {epochs.map((e, j) => {
                   const v = r.values[j] ?? null;
@@ -82,7 +85,7 @@ function Heat({ study }: { study: BlockStudy }) {
             </div>
           ))}
         </div>
-        <div className={cn(GRID, "pt-1.5 text-xs text-ink-2")}>
+        <div className={cn(grid, "pt-1.5 text-xs text-ink-2")}>
           <span />
           <span className="flex justify-between">
             <span>{t("inblock.epoch", { n: first ?? "" })}</span>
