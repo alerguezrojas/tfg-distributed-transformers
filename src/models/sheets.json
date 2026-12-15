@@ -1,0 +1,1569 @@
+{
+ "vit_tiny_patch16_224": {
+  "img_size": 224,
+  "params": 5524416,
+  "features": 192,
+  "gflops": 1.2535,
+  "saved_gb": 0.03,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 192,
+    "params": 147648,
+    "gflops": 0.0289,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 192,
+    "params": 5338368,
+    "gflops": 1.22459,
+    "mixer": {"kind": "global", "heads": 3}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "augreg_in21k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": []
+ },
+ "vit_small_patch16_224": {
+  "img_size": 224,
+  "params": 21665664,
+  "features": 384,
+  "gflops": 4.5985,
+  "saved_gb": 0.0594,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 384,
+    "params": 295296,
+    "gflops": 0.0578,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 384,
+    "params": 21293568,
+    "gflops": 4.5407,
+    "mixer": {"kind": "global", "heads": 6}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "augreg_in21k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 318.5},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 404.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 32, "img_s": 507.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 64, "img_s": 573.5},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 165.7},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 8, "img_s": 81.0},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 92.8},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 8, "img_s": 189.4},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 16, "img_s": 293.4},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 32, "img_s": 327.9},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 64, "img_s": 351.3},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 50.6},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 8, "img_s": 190.9},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 16, "img_s": 325.5},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 685.6},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 852.2},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 111.5}
+  ]
+ },
+ "vit_base_patch16_224": {
+  "img_size": 224,
+  "params": 85798656,
+  "features": 768,
+  "gflops": 17.5631,
+  "saved_gb": 0.1182,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 768,
+    "params": 590592,
+    "gflops": 0.11561,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 768,
+    "params": 85054464,
+    "gflops": 17.44745,
+    "mixer": {"kind": "global", "heads": 12}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "augreg2_in21k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 146.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 62.0},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 33.9},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 18.6},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 51.2}
+  ]
+ },
+ "vit_large_patch16_224": {
+  "img_size": 224,
+  "params": 303301632,
+  "features": 1024,
+  "gflops": 61.5537,
+  "saved_gb": 0.3124,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 1024,
+    "params": 787456,
+    "gflops": 0.15414,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 24,
+    "grid": 14,
+    "channels": 1024,
+    "params": 302309376,
+    "gflops": 61.39955,
+    "mixer": {"kind": "global", "heads": 16}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "augreg_in21k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": []
+ },
+ "matvit_small_patch16_224": {
+  "img_size": 224,
+  "params": 21665664,
+  "features": 384,
+  "gflops": 4.5985,
+  "saved_gb": 0.0591,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 384,
+    "params": 295296,
+    "gflops": 0.0578,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 384,
+    "params": 21293568,
+    "gflops": 4.5407,
+    "mixer": {"kind": "global", "heads": 6}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "",
+  "license": "Apache-2.0",
+  "measured": []
+ },
+ "deit3_small_patch16_224": {
+  "img_size": 224,
+  "params": 21674496,
+  "features": 384,
+  "gflops": 4.5985,
+  "saved_gb": 0.0667,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 384,
+    "params": 295296,
+    "gflops": 0.0578,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 384,
+    "params": 21302784,
+    "gflops": 4.5407,
+    "mixer": {"kind": "global", "heads": 6}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "fb_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 379.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 155.1},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 86.1},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 47.9},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 105.4}
+  ]
+ },
+ "eva02_small_patch14_224": {
+  "img_size": 224,
+  "params": 21621120,
+  "features": 384,
+  "gflops": 6.1236,
+  "saved_gb": 0.1035,
+  "patch": 14,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 16,
+    "channels": 384,
+    "params": 226176,
+    "gflops": 0.0578,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 16,
+    "channels": 384,
+    "params": 21295104,
+    "gflops": 6.06576,
+    "mixer": {"kind": "global", "heads": 6}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "mim_in22k",
+  "license": "mit",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 248.9},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 99.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 54.6},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 28.1},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 66.4}
+  ]
+ },
+ "ijepa_vith14_1k": {
+  "img_size": 224,
+  "params": 630762240,
+  "features": 1280,
+  "gflops": 166.6227,
+  "saved_gb": 0.6737,
+  "patch": 14,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 16,
+    "channels": 1280,
+    "params": 753920,
+    "gflops": 0.19268,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 32,
+    "grid": 16,
+    "channels": 1280,
+    "params": 629678080,
+    "gflops": 166.42998,
+    "mixer": {"kind": "global", "heads": 16}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "",
+  "license": "CC BY-NC 4.0",
+  "measured": []
+ },
+ "xcit_small_12_p16_224": {
+  "img_size": 224,
+  "params": 25868304,
+  "features": 384,
+  "gflops": 4.7954,
+  "saved_gb": 0.1144,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 384,
+    "params": 873648,
+    "gflops": 0.40643,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 384,
+    "params": 21418080,
+    "gflops": 4.26476,
+    "mixer": {"kind": "channels", "size": 3, "heads": 8}
+   },
+   {
+    "key": "class",
+    "blocks": 2,
+    "grid": 14,
+    "channels": 384,
+    "params": 3550464,
+    "gflops": 0.11945,
+    "mixer": {"kind": "class", "heads": 8}
+   }
+  ],
+  "seen": [
+   [65, 65, 160, 160],
+   [33, 33, 192, 192],
+   [1, 1, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "fb_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 8, "img_s": 50.3},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 57.6}
+  ]
+ },
+ "histoencoder_prostate_s": {
+  "img_size": 224,
+  "params": 25868304,
+  "features": 384,
+  "gflops": 4.7954,
+  "saved_gb": 0.1141,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 384,
+    "params": 873648,
+    "gflops": 0.40643,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 12,
+    "grid": 14,
+    "channels": 384,
+    "params": 21418080,
+    "gflops": 4.26476,
+    "mixer": {"kind": "channels", "size": 3, "heads": 8}
+   },
+   {
+    "key": "class",
+    "blocks": 2,
+    "grid": 14,
+    "channels": 384,
+    "params": 3550464,
+    "gflops": 0.11945,
+    "mixer": {"kind": "class", "heads": 8}
+   }
+  ],
+  "seen": [
+   [65, 65, 160, 160],
+   [33, 33, 192, 192],
+   [1, 1, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "",
+  "license": "Apache-2.0",
+  "measured": []
+ },
+ "histoencoder_prostate_m": {
+  "img_size": 224,
+  "params": 83882752,
+  "features": 512,
+  "gflops": 16.0831,
+  "saved_gb": 0.2813,
+  "patch": 16,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 14,
+    "channels": 512,
+    "params": 1551936,
+    "gflops": 0.71531,
+    "mixer": null
+   },
+   {
+    "key": "blocks",
+    "blocks": 24,
+    "grid": 14,
+    "channels": 512,
+    "params": 75989184,
+    "gflops": 15.14914,
+    "mixer": {"kind": "channels", "size": 3, "heads": 8}
+   },
+   {
+    "key": "class",
+    "blocks": 2,
+    "grid": 14,
+    "channels": 512,
+    "params": 6306816,
+    "gflops": 0.21222,
+    "mixer": {"kind": "class", "heads": 8}
+   }
+  ],
+  "seen": [
+   [65, 65, 160, 160],
+   [33, 33, 192, 192],
+   [1, 1, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "",
+  "license": "Apache-2.0",
+  "measured": []
+ },
+ "swin_tiny_patch4_window7_224": {
+  "img_size": 224,
+  "params": 27519354,
+  "features": 768,
+  "gflops": 4.4898,
+  "saved_gb": 0.1072,
+  "patch": 4,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 56,
+    "channels": 96,
+    "params": 4896,
+    "gflops": 0.01445,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 2,
+    "grid": 56,
+    "channels": 96,
+    "params": 224694,
+    "gflops": 0.75264,
+    "mixer": {"kind": "window", "size": 7, "heads": 3}
+   },
+   {
+    "key": "stage2",
+    "blocks": 2,
+    "grid": 28,
+    "channels": 192,
+    "params": 966252,
+    "gflops": 0.78094,
+    "mixer": {"kind": "window", "size": 7, "heads": 6}
+   },
+   {
+    "key": "stage3",
+    "blocks": 6,
+    "grid": 14,
+    "channels": 384,
+    "params": 10955400,
+    "gflops": 2.18296,
+    "mixer": {"kind": "window", "size": 7, "heads": 12}
+   },
+   {
+    "key": "stage4",
+    "blocks": 2,
+    "grid": 7,
+    "channels": 768,
+    "params": 15366576,
+    "gflops": 0.75881,
+    "mixer": {"kind": "window", "size": 7, "heads": 24}
+   }
+  ],
+  "seen": [
+   [112, 112, 140, 140],
+   [84, 84, 140, 140],
+   [84, 84, 196, 196],
+   [28, 28, 196, 196],
+   [28, 28, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "ms_in1k",
+  "license": "mit",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 188.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 250.1},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 32, "img_s": 296.7},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 64, "img_s": 320.3},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 96.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 8, "img_s": 53.0},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 57.1},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 8, "img_s": 127.0},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 16, "img_s": 148.8},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 32, "img_s": 162.4},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 64, "img_s": 165.2},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 28.9},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 8, "img_s": 149.0},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 16, "img_s": 262.2},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 395.4},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 440.2},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 78.9}
+  ]
+ },
+ "swinv2_tiny_window8_256": {
+  "img_size": 256,
+  "params": 27578154,
+  "features": 768,
+  "gflops": 5.9389,
+  "saved_gb": 0.1875,
+  "patch": 4,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 64,
+    "channels": 96,
+    "params": 4896,
+    "gflops": 0.01887,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 2,
+    "grid": 64,
+    "channels": 96,
+    "params": 229638,
+    "gflops": 1.00778,
+    "mixer": {"kind": "window", "size": 8, "heads": 3}
+   },
+   {
+    "key": "stage2",
+    "blocks": 2,
+    "grid": 32,
+    "channels": 192,
+    "params": 972684,
+    "gflops": 1.03364,
+    "mixer": {"kind": "window", "size": 8, "heads": 6}
+   },
+   {
+    "key": "stage3",
+    "blocks": 6,
+    "grid": 16,
+    "channels": 384,
+    "params": 10986312,
+    "gflops": 2.87858,
+    "mixer": {"kind": "window", "size": 8, "heads": 12}
+   },
+   {
+    "key": "stage4",
+    "blocks": 2,
+    "grid": 8,
+    "channels": 768,
+    "params": 15383088,
+    "gflops": 1.00004,
+    "mixer": {"kind": "window", "size": 8, "heads": 24}
+   }
+  ],
+  "seen": [
+   [128, 128, 160, 160],
+   [96, 96, 160, 160],
+   [96, 96, 224, 224],
+   [32, 32, 224, 224],
+   [32, 32, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256],
+   [0, 0, 256, 256]
+  ],
+  "summary": false,
+  "default_tag": "ms_in1k",
+  "license": "mit",
+  "measured": [
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 22.7},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 68.2}
+  ]
+ },
+ "maxvit_tiny_tf_512": {
+  "img_size": 224,
+  "params": 30403528,
+  "features": 512,
+  "gflops": 5.5513,
+  "saved_gb": 0.3133,
+  "patch": null,
+  "convolutional": false,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 112,
+    "channels": 64,
+    "params": 38848,
+    "gflops": 0.4841,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 2,
+    "grid": 56,
+    "channels": 64,
+    "params": 290792,
+    "gflops": 1.06968,
+    "mixer": {"kind": "multiaxis", "size": 7, "heads": 2}
+   },
+   {
+    "key": "stage2",
+    "blocks": 2,
+    "grid": 28,
+    "channels": 128,
+    "params": 1114064,
+    "gflops": 0.92715,
+    "mixer": {"kind": "multiaxis", "size": 7, "heads": 4}
+   },
+   {
+    "key": "stage3",
+    "blocks": 5,
+    "grid": 14,
+    "channels": 256,
+    "params": 11165456,
+    "gflops": 2.17503,
+    "mixer": {"kind": "multiaxis", "size": 7, "heads": 8}
+   },
+   {
+    "key": "stage4",
+    "blocks": 2,
+    "grid": 7,
+    "channels": 512,
+    "params": 17530688,
+    "gflops": 0.8951,
+    "mixer": {"kind": "multiaxis", "size": 7, "heads": 16}
+   }
+  ],
+  "seen": [
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 14.2},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 43.3}
+  ]
+ },
+ "convnext_tiny": {
+  "img_size": 224,
+  "params": 27820128,
+  "features": 768,
+  "gflops": 4.4548,
+  "saved_gb": 0.1092,
+  "patch": 4,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 56,
+    "channels": 96,
+    "params": 4896,
+    "gflops": 0.01445,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 3,
+    "grid": 56,
+    "channels": 96,
+    "params": 237888,
+    "gflops": 0.73789,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage2",
+    "blocks": 3,
+    "grid": 28,
+    "channels": 192,
+    "params": 992256,
+    "gflops": 0.77356,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage3",
+    "blocks": 9,
+    "grid": 14,
+    "channels": 384,
+    "params": 11112960,
+    "gflops": 2.17189,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage4",
+    "blocks": 3,
+    "grid": 7,
+    "channels": 768,
+    "params": 15470592,
+    "gflops": 0.75697,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   }
+  ],
+  "seen": [
+   [100, 100, 128, 128],
+   [88, 88, 140, 140],
+   [76, 76, 152, 152],
+   [52, 52, 180, 180],
+   [28, 28, 204, 204],
+   [4, 4, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "in12k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 250.6},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 299.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 32, "img_s": 355.8},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 64, "img_s": 396.5},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 122.4},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 78.0},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 8, "img_s": 122.3},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 16, "img_s": 160.6},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 32, "img_s": 169.5},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 64, "img_s": 219.0},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 38.8},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 8, "img_s": 190.6},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 16, "img_s": 342.2},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 486.3},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 550.5},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 108.4}
+  ]
+ },
+ "convnext_small": {
+  "img_size": 224,
+  "params": 49454688,
+  "features": 768,
+  "gflops": 8.6829,
+  "saved_gb": 0.1742,
+  "patch": 4,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 56,
+    "channels": 96,
+    "params": 4896,
+    "gflops": 0.01445,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 3,
+    "grid": 56,
+    "channels": 96,
+    "params": 237888,
+    "gflops": 0.73789,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage2",
+    "blocks": 3,
+    "grid": 28,
+    "channels": 192,
+    "params": 992256,
+    "gflops": 0.77356,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage3",
+    "blocks": 27,
+    "grid": 14,
+    "channels": 384,
+    "params": 32747520,
+    "gflops": 6.40007,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   },
+   {
+    "key": "stage4",
+    "blocks": 3,
+    "grid": 7,
+    "channels": 768,
+    "params": 15470592,
+    "gflops": 0.75697,
+    "mixer": {"kind": "depthwise", "size": 7, "squeeze": false}
+   }
+  ],
+  "seen": [
+   [100, 100, 128, 128],
+   [88, 88, 140, 140],
+   [76, 76, 152, 152],
+   [52, 52, 180, 180],
+   [28, 28, 204, 204],
+   [4, 4, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "in12k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 22.6},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 70.7}
+  ]
+ },
+ "resnet50": {
+  "img_size": 224,
+  "params": 23508032,
+  "features": 2048,
+  "gflops": 4.0871,
+  "saved_gb": 0.0863,
+  "patch": null,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 56,
+    "channels": 64,
+    "params": 9536,
+    "gflops": 0.11801,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 3,
+    "grid": 56,
+    "channels": 256,
+    "params": 215808,
+    "gflops": 0.66794,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage2",
+    "blocks": 4,
+    "grid": 28,
+    "channels": 512,
+    "params": 1219584,
+    "gflops": 1.0276,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage3",
+    "blocks": 6,
+    "grid": 14,
+    "channels": 1024,
+    "params": 7098368,
+    "gflops": 1.46434,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage4",
+    "blocks": 3,
+    "grid": 7,
+    "channels": 2048,
+    "params": 14964736,
+    "gflops": 0.80924,
+    "mixer": {"kind": "conv", "size": 3}
+   }
+  ],
+  "seen": [
+   [103, 103, 122, 122],
+   [99, 99, 126, 126],
+   [95, 95, 130, 130],
+   [91, 91, 134, 134],
+   [83, 83, 142, 142],
+   [75, 75, 150, 150],
+   [67, 67, 158, 158],
+   [59, 59, 166, 166],
+   [43, 43, 182, 182],
+   [27, 27, 198, 198],
+   [11, 11, 214, 214],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": false,
+  "default_tag": "a1_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 282.6},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 343.3},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 32, "img_s": 409.1},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 64, "img_s": 446.7},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 149.4},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 91.9},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 8, "img_s": 159.0},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 16, "img_s": 215.2},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 32, "img_s": 245.6},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 64, "img_s": 257.9},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 46.5},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 8, "img_s": 186.7},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 16, "img_s": 366.4},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 610.9},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 664.1},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 131.7}
+  ]
+ },
+ "efficientnet_b0": {
+  "img_size": 224,
+  "params": 4007548,
+  "features": 1280,
+  "gflops": 0.3845,
+  "saved_gb": 0.0885,
+  "patch": null,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 112,
+    "channels": 32,
+    "params": 928,
+    "gflops": 0.01084,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 1,
+    "grid": 112,
+    "channels": 16,
+    "params": 1448,
+    "gflops": 0.01004,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage2",
+    "blocks": 2,
+    "grid": 56,
+    "channels": 24,
+    "params": 16714,
+    "gflops": 0.05495,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage3",
+    "blocks": 2,
+    "grid": 28,
+    "channels": 40,
+    "params": 46640,
+    "gflops": 0.03794,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage4",
+    "blocks": 3,
+    "grid": 14,
+    "channels": 80,
+    "params": 242930,
+    "gflops": 0.04356,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage5",
+    "blocks": 3,
+    "grid": 14,
+    "channels": 112,
+    "params": 543148,
+    "gflops": 0.0861,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage6",
+    "blocks": 4,
+    "grid": 7,
+    "channels": 192,
+    "params": 2026348,
+    "gflops": 0.09153,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage7",
+    "blocks": 1,
+    "grid": 7,
+    "channels": 320,
+    "params": 717232,
+    "gflops": 0.02952,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "top",
+    "blocks": 0,
+    "grid": 7,
+    "channels": 1280,
+    "params": 412160,
+    "gflops": 0.02007,
+    "mixer": null
+   }
+  ],
+  "seen": [
+   [109, 109, 116, 116],
+   [107, 107, 118, 118],
+   [103, 103, 122, 122],
+   [95, 95, 130, 130],
+   [79, 79, 146, 146],
+   [71, 71, 154, 154],
+   [55, 55, 170, 170],
+   [39, 39, 186, 186],
+   [7, 7, 218, 218],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "ra_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 286.6},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 490.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 32, "img_s": 657.4},
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 64, "img_s": 718.0},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 244.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 152.8},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 8, "img_s": 164.0},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 16, "img_s": 274.4},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 32, "img_s": 351.2},
+   {"gpu": "Tesla T4", "img_size": 224, "batch": 64, "img_s": 371.0},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 75.9},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 8, "img_s": 178.6},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 16, "img_s": 332.9},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 579.6},
+   {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 849.7},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 178.5}
+  ]
+ },
+ "efficientnet_b3": {
+  "img_size": 224,
+  "params": 10696232,
+  "features": 1536,
+  "gflops": 0.9612,
+  "saved_gb": 0.1711,
+  "patch": null,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 112,
+    "channels": 40,
+    "params": 1160,
+    "gflops": 0.01355,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 2,
+    "grid": 112,
+    "channels": 24,
+    "params": 3504,
+    "gflops": 0.02649,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage2",
+    "blocks": 3,
+    "grid": 56,
+    "channels": 32,
+    "params": 48118,
+    "gflops": 0.14978,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage3",
+    "blocks": 3,
+    "grid": 28,
+    "channels": 48,
+    "params": 110912,
+    "gflops": 0.08491,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage4",
+    "blocks": 5,
+    "grid": 14,
+    "channels": 96,
+    "params": 638700,
+    "gflops": 0.10765,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage5",
+    "blocks": 5,
+    "grid": 14,
+    "channels": 136,
+    "params": 1387760,
+    "gflops": 0.21927,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage6",
+    "blocks": 6,
+    "grid": 7,
+    "channels": 232,
+    "params": 4628964,
+    "gflops": 0.19966,
+    "mixer": {"kind": "depthwise", "size": 5, "squeeze": true}
+   },
+   {
+    "key": "stage7",
+    "blocks": 2,
+    "grid": 7,
+    "channels": 384,
+    "params": 3284218,
+    "gflops": 0.13095,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "top",
+    "blocks": 0,
+    "grid": 7,
+    "channels": 1536,
+    "params": 592896,
+    "gflops": 0.0289,
+    "mixer": null
+   }
+  ],
+  "seen": [
+   [109, 109, 116, 116],
+   [107, 107, 118, 118],
+   [105, 105, 120, 120],
+   [101, 101, 124, 124],
+   [97, 97, 128, 128],
+   [89, 89, 136, 136],
+   [73, 73, 152, 152],
+   [57, 57, 168, 168],
+   [49, 49, 176, 176],
+   [33, 33, 192, 192],
+   [17, 17, 208, 208],
+   [1, 1, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "ra2_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 298.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 131.2},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 81.4},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 38.4},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 104.8}
+  ]
+ },
+ "tf_efficientnetv2_s": {
+  "img_size": 224,
+  "params": 20177488,
+  "features": 1280,
+  "gflops": 2.8486,
+  "saved_gb": 0.1555,
+  "patch": null,
+  "convolutional": true,
+  "stages": [
+   {
+    "key": "stem",
+    "blocks": 0,
+    "grid": 112,
+    "channels": 24,
+    "params": 696,
+    "gflops": 0.00813,
+    "mixer": null
+   },
+   {
+    "key": "stage1",
+    "blocks": 2,
+    "grid": 112,
+    "channels": 24,
+    "params": 10464,
+    "gflops": 0.13006,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage2",
+    "blocks": 4,
+    "grid": 56,
+    "channels": 48,
+    "params": 303552,
+    "gflops": 0.94652,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage3",
+    "blocks": 4,
+    "grid": 28,
+    "channels": 64,
+    "params": 589184,
+    "gflops": 0.46001,
+    "mixer": {"kind": "conv", "size": 3}
+   },
+   {
+    "key": "stage4",
+    "blocks": 6,
+    "grid": 14,
+    "channels": 128,
+    "params": 917680,
+    "gflops": 0.15286,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage5",
+    "blocks": 9,
+    "grid": 14,
+    "channels": 160,
+    "params": 3463840,
+    "gflops": 0.54061,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "stage6",
+    "blocks": 15,
+    "grid": 7,
+    "channels": 256,
+    "params": 14561832,
+    "gflops": 0.59438,
+    "mixer": {"kind": "depthwise", "size": 3, "squeeze": true}
+   },
+   {
+    "key": "top",
+    "blocks": 0,
+    "grid": 7,
+    "channels": 1280,
+    "params": 330240,
+    "gflops": 0.01606,
+    "mixer": null
+   }
+  ],
+  "seen": [
+   [110, 110, 117, 117],
+   [108, 108, 119, 119],
+   [108, 108, 123, 123],
+   [104, 104, 127, 127],
+   [100, 100, 131, 131],
+   [96, 96, 135, 135],
+   [96, 96, 143, 143],
+   [88, 88, 151, 151],
+   [80, 80, 159, 159],
+   [72, 72, 167, 167],
+   [72, 72, 183, 183],
+   [56, 56, 199, 199],
+   [40, 40, 215, 215],
+   [24, 24, 224, 224],
+   [8, 8, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224],
+   [0, 0, 224, 224]
+  ],
+  "summary": true,
+  "default_tag": "in21k_ft_in1k",
+  "license": "apache-2.0",
+  "measured": [
+   {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 246.5},
+   {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 125.3},
+   {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 79.2},
+   {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 35.7},
+   {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 110.6}
+  ]
+ }
+}

@@ -18,6 +18,7 @@ from src.analysis.verdict import compare_verdict  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src import i18n  # noqa: E402
 from src.i18n import fmt_int, get_lang, normalize, tr, use_lang  # noqa: E402
+from src.models.cards import CARDS  # noqa: E402
 from tests.unit import test_api, test_api_compare, test_api_errors  # noqa: E402
 
 ES = {"X-Paravit-Lang": "es"}
@@ -165,10 +166,10 @@ ENGLISH_WORDS = re.compile(
     r"below|above|does|did|no run|failed|started|stopped|running|waiting|needs|only|until)\b")
 
 # Campos que no son prosa: identificadores, rutas, datos o el SVG formal de la red (que sigue
-# la figura del artículo original y se queda en inglés a propósito).
+# la figura del artículo original y se queda en inglés a propósito). Los artículos, por su título.
 SKIP_KEYS = {"svg", "id", "run_id", "key", "kind", "code", "model", "dataset", "command", "env",
              "mode", "tone", "metric_name", "path", "gpu", "devices", "strategy", "precision",
-             "classes", "class_name"}
+             "classes", "class_name", "papers"}
 
 
 def _strings(obj, key=""):
@@ -211,6 +212,7 @@ def _urls(client):
             "/api/runs/01012026_000000", "/api/predictor/estimate?model=zzz",
             "/api/compare?runs=02122026_100000,01012026_000000"]
     urls += [f"/api/runs/{i}{p}" for i in ids for p in parts]
+    urls += ["/api/models"] + [f"/api/models/{c.id}" for c in CARDS]
     return urls
 
 

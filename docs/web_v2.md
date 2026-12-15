@@ -478,8 +478,8 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 
 ### Navegación
 
-Barra superior con cinco destinos, los mismos que Streamlit: **Runs**, **Compare**, **Launch**,
-**Predictor** y **Dataset**. La página de un run tiene su subbarra con cinco pestañas, cada una con
+Barra superior con seis destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
+**Predictor** y **Dataset**) y **Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
 una pregunta:
 
 | Pestaña | Ruta | Pregunta |
@@ -574,6 +574,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | hecho (fase 6a) |
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
 | Dataset | Historia del dataset, distribución de clases, ejemplos | Dataset | hecho (fase 6b) |
+| Modelos | No existe en Streamlit: catálogo de redes y ficha de cada una | Modelos | hecho (15/12/2026) |
 | Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
@@ -623,8 +624,8 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   propia (`lib/palette.ts`, sin dependencias): todas las palabras deben aparecer, sin mayúsculas ni
   acentos; subcadena mejor que letras sueltas en orden, y estas solo para palabras de tres o más
   letras y poco separadas. Combobox con `aria-activedescendant`, foco atrapado entre el campo y el botón de
-  cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Dataset ya está (la página y,
-  al escribir, cada dataset en su grupo; sin texto solo sale la página); Launch entrará cuando se pida.
+  cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Dataset y Models están (la página y,
+  al escribir, cada dataset o red en su grupo; sin texto solo sale la página); Launch entrará cuando se pida.
 
 ### Página Dataset (fase 6b)
 
@@ -655,6 +656,33 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
   extra y cuenta con porcentaje), las cifras de partición, la mezcla de clases de validación de un
   run y las miniaturas del monitor (como fuente de la distribución) están. No están, a propósito, los
   «modelos de datos» ni la importación de runs (escribe en `logs/`: se diseñará aparte).
+
+### Página Modelos
+
+Rutas `/models` (catálogo, `?order=params|gflops`) y `/models/:name` (`name` es el `model.name`; la
+etiqueta de los pesos se ignora). API en `src/api/model_catalog.py` (lógica), `model_routes.py` (solo
+`GET`) y `model_schemas.py`.
+
+- **Una ficha por arquitectura**, no por pesos: los runs de `convnext_tiny` y `convnext_tiny.fb_in22k`
+  cuentan en la misma, y un run sin etiqueta usó los pesos por omisión de timm. Los runs antiguos que
+  no registraron la red se cuentan aparte.
+- **Silueta** (`components/model/Silhouette`): una columna por bloque, la rejilla hacia arriba y los
+  canales hacia abajo, en escala de duplicaciones y con los mismos límites en todas las redes. Un ViT
+  es una banda; una red jerárquica, una escalera.
+- **Qué ve cada bloque** (`SeenFigure`): el rectángulo de la imagen del que depende la posición central
+  tras cada bloque. Se mide con el gradiente de esa posición en la red real, no se calcula con una
+  fórmula. Las vías que llevan un resumen de toda la imagen por los canales (atención entre canales de
+  XCiT, squeeze-excite) se cortan para medirlo y la página lo dice. Es el alcance posible, no cuánto
+  pesa cada píxel (eso lo enseñan la atención y Grad-CAM de un run).
+- **De dónde sale cada cifra:** textos, familia y artículos, de `src/models/cards.py`; parámetros,
+  GFLOPs, activaciones, etapas y alcance, de `src/models/sheets.json`, que escribe
+  `scripts/build_model_sheets.py` (la API sigue sin torch); la velocidad y la memoria, del predictor,
+  con la velocidad medida al lado si existe para la misma configuración; las velocidades a 512 px, de
+  los CSV de `docs/research/datos/`; los resultados, de las mismas filas que Dataset y Runs.
+- **Comparar resultados entre redes** solo orienta: los runs difieren en resolución, épocas e
+  intentos, y la página lo dice.
+- `tests/unit/test_model_cards.py` construye cada red (en `meta`) y comprueba que las cifras
+  versionadas son las suyas; si falla tras subir timm, se regenera el JSON y se revisa el cambio.
 
 ### Predictor: calibración y validación
 

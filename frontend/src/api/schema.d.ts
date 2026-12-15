@@ -235,6 +235,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The networks with a sheet
+         * @description Size, operations, stages and number of runs of every network, also those with no runs.
+         */
+        get: operations["list_models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/models/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One network
+         * @description The sheet of a network: stages, what each block sees of the image, cost, weights and best
+         *     runs. ``name`` may carry a weights tag, which is dropped.
+         */
+        get: operations["get_model_api_models__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/benchmarks": {
         parameters: {
             query?: never;
@@ -3619,6 +3660,375 @@ export interface components {
              */
             values: (number | null)[];
         };
+        /** ModelCatalogView */
+        ModelCatalogView: {
+            /** Families */
+            families: components["schemas"]["ModelFamily"][];
+            /** Models */
+            models: components["schemas"]["ModelRow"][];
+            /**
+             * Other Runs
+             * @description Runs of networks that have no sheet (any timm model can be trained).
+             */
+            other_runs: number;
+            /**
+             * Unnamed Runs
+             * @description Runs whose log did not record the network (the oldest ones).
+             */
+            unnamed_runs: number;
+        };
+        /**
+         * ModelComparison
+         * @description This network among the others on one scale, from best to worst.
+         */
+        ModelComparison: {
+            /**
+             * Key
+             * @description GPU name, or dataset name.
+             */
+            key: string;
+            /**
+             * Metric Name
+             * @description Metric of the dataset ('' for a speed).
+             * @default
+             */
+            metric_name: string;
+            /** Points */
+            points: components["schemas"]["ModelPoint"][];
+        };
+        /** ModelFact */
+        ModelFact: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** ModelFamily */
+        ModelFamily: {
+            /**
+             * Idea
+             * @description How this kind of network looks at an image, in the language of the request.
+             */
+            idea: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ModelGpuCost
+         * @description What the predictor gives for one GPU (AMP, batch of the view, resolution of the sheet).
+         */
+        ModelGpuCost: {
+            /** Fits */
+            fits: boolean;
+            /** Gpu */
+            gpu: string;
+            /**
+             * Img S
+             * @description Predicted training speed.
+             */
+            img_s: number;
+            /**
+             * Max Batch
+             * @description Largest power-of-two batch that fits (up to 512; 0: none).
+             */
+            max_batch: number;
+            /**
+             * Measured Img S
+             * @description The same setup, measured (None: not measured).
+             */
+            measured_img_s?: number | null;
+            /** Memory Gb */
+            memory_gb: number;
+            /** Vram Gb */
+            vram_gb: number;
+        };
+        /** ModelPaper */
+        ModelPaper: {
+            /** Authors */
+            authors: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Year */
+            year: number;
+        };
+        /**
+         * ModelPoint
+         * @description One network in a comparison.
+         */
+        ModelPoint: {
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** ModelResult */
+        ModelResult: {
+            /** Best Val */
+            best_val: number;
+            /**
+             * Key
+             * @description GPU name, or dataset name.
+             */
+            key: string;
+            /**
+             * Metric Name
+             * @description Metric of the dataset ('' for a speed).
+             * @default
+             */
+            metric_name: string;
+            /**
+             * N Runs
+             * @description Scored runs of this network on the dataset.
+             */
+            n_runs: number;
+            /** Points */
+            points: components["schemas"]["ModelPoint"][];
+            /**
+             * Rank
+             * @description Place of the network among those with a scored run on the dataset.
+             */
+            rank: number;
+            /**
+             * Run Id
+             * @description Best run of this network on the dataset.
+             */
+            run_id: string;
+            /** Test */
+            test?: number | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ModelRow
+         * @description One network of the catalogue.
+         */
+        ModelRow: {
+            /** Family */
+            family: string;
+            /** Family Label */
+            family_label: string;
+            /**
+             * Full View
+             * @description First block (from 1) after which the centre position has received the whole image, position by position.
+             */
+            full_view: number | null;
+            /**
+             * Gflops
+             * @description Forward GFLOPs of one image (multiply-add = 1).
+             */
+            gflops: number;
+            /**
+             * Headline
+             * @description One sentence with the essentials, in the language of the request.
+             */
+            headline: string;
+            /**
+             * Id
+             * @description `model.name` without the weights tag, safe in a URL.
+             */
+            id: string;
+            /**
+             * Img Size
+             * @description Resolution (px) of every figure of the sheet.
+             */
+            img_size: number;
+            /**
+             * N Runs
+             * @description Runs of this network found in logs/.
+             */
+            n_runs: number;
+            /**
+             * Params M
+             * @description Millions of parameters, without the classification head.
+             */
+            params_m: number;
+            /**
+             * Saved Gb
+             * @description GB that autograd saves for the backward of one image (fp32).
+             */
+            saved_gb: number;
+            /** Stages */
+            stages: components["schemas"]["ModelStage"][];
+            /**
+             * Year
+             * @description Year of the paper that introduced it.
+             */
+            year: number;
+        };
+        /**
+         * ModelSpeed
+         * @description A measured training speed (one GPU, AMP, clean steps).
+         */
+        ModelSpeed: {
+            /** Batch */
+            batch: number;
+            /** Gpu */
+            gpu: string;
+            /** Img S */
+            img_s: number;
+            /** Img Size */
+            img_size: number;
+        };
+        /**
+         * ModelStage
+         * @description A stretch of the network that works on one grid with the same number of channels.
+         */
+        ModelStage: {
+            /**
+             * Blocks
+             * @description Blocks of the stage (0: the stem and the final projection).
+             */
+            blocks: number;
+            /** Channels */
+            channels: number;
+            /** Gflops */
+            gflops: number;
+            /**
+             * Grid
+             * @description Positions per side of its feature map.
+             */
+            grid: number;
+            /**
+             * Key
+             * @description stem | blocks | class | stageN | top
+             */
+            key: string;
+            /**
+             * Mixing
+             * @description How its blocks mix positions, in the language of the request ('' for the stem).
+             */
+            mixing: string;
+            /**
+             * Name
+             * @description Name of the stage, in the language of the request.
+             */
+            name: string;
+            /** Params M */
+            params_m: number;
+        };
+        /** ModelView */
+        ModelView: {
+            /**
+             * Batch
+             * @description Batch of the predicted costs.
+             */
+            batch: number;
+            /** Costs */
+            costs: components["schemas"]["ModelGpuCost"][];
+            /** Doc Url */
+            doc_url?: string | null;
+            /** Facts */
+            facts: components["schemas"]["ModelFact"][];
+            /** Family */
+            family: string;
+            /** Family Label */
+            family_label: string;
+            /**
+             * Full View
+             * @description First block (from 1) after which the centre position has received the whole image, position by position.
+             */
+            full_view: number | null;
+            /**
+             * Gflops
+             * @description Forward GFLOPs of one image (multiply-add = 1).
+             */
+            gflops: number;
+            /**
+             * Headline
+             * @description One sentence with the essentials, in the language of the request.
+             */
+            headline: string;
+            /**
+             * Id
+             * @description `model.name` without the weights tag, safe in a URL.
+             */
+            id: string;
+            /**
+             * Idea
+             * @description How this kind of network looks at an image, in the language of the request.
+             */
+            idea: string;
+            /**
+             * Img Size
+             * @description Resolution (px) of every figure of the sheet.
+             */
+            img_size: number;
+            /** Measured */
+            measured: components["schemas"]["ModelSpeed"][];
+            /**
+             * N Runs
+             * @description Runs of this network found in logs/.
+             */
+            n_runs: number;
+            /** Papers */
+            papers: components["schemas"]["ModelPaper"][];
+            /**
+             * Params M
+             * @description Millions of parameters, without the classification head.
+             */
+            params_m: number;
+            /** Results */
+            results: components["schemas"]["ModelResult"][];
+            /**
+             * Saved Gb
+             * @description GB that autograd saves for the backward of one image (fp32).
+             */
+            saved_gb: number;
+            /**
+             * Seen
+             * @description For every block, the box [x0, y0, x1, y1] (px, end excluded) of the input that reaches the centre position.
+             */
+            seen: number[][];
+            /**
+             * Speeds
+             * @description Measured speeds of every network at 512 px, batch 16, one entry per GPU.
+             */
+            speeds: components["schemas"]["ModelComparison"][];
+            /** Stages */
+            stages: components["schemas"]["ModelStage"][];
+            /**
+             * Summary
+             * @description What else reaches every position through the channels ('' if nothing).
+             */
+            summary: string;
+            /** Weights */
+            weights: components["schemas"]["ModelWeights"][];
+            /** Weights Note */
+            weights_note: string;
+            /**
+             * Year
+             * @description Year of the paper that introduced it.
+             */
+            year: number;
+        };
+        /**
+         * ModelWeights
+         * @description One set of pretrained weights: the default one and those that a run used.
+         */
+        ModelWeights: {
+            /** Default */
+            default: boolean;
+            /**
+             * Label
+             * @description What it was pretrained on, in the language of the request.
+             */
+            label: string;
+            /** N Runs */
+            n_runs: number;
+            /**
+             * Tag
+             * @description timm tag ('' when the weights have none).
+             */
+            tag: string;
+        };
         /**
          * MonitorCostView
          * @description Lo medido de ``--monitor`` en runs anteriores: segundos de una captura frente a la época.
@@ -5869,6 +6279,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchOptions"];
+                };
+            };
+        };
+    };
+    list_models_api_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCatalogView"];
+                };
+            };
+        };
+    };
+    get_model_api_models__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

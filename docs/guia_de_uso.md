@@ -692,6 +692,7 @@ español, en claro y en oscuro.
 | **Lanzar** | Formulario, estimación previa, comprobaciones y entrenamientos lanzados desde esta máquina |
 | **Predictor** | Tiempo, memoria y energía de una configuración, con las fórmulas y su error frente a runs reales |
 | **Dataset** | Clases, particiones y resultados de cada dataset |
+| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una: cómo mira la imagen, etapas, coste, resultados y pesos |
 
 ![Página Runs](img/web/runs.png)
 

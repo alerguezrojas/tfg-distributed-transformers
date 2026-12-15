@@ -91,6 +91,7 @@ español por alguien del campo, no como una traducción automática:
 | Launch | Lanzar |
 | Predictor | Predictor |
 | Dataset | Dataset |
+| Models | Modelos |
 | Overview | Resumen |
 | Training | Entrenamiento |
 | Errors | Errores |

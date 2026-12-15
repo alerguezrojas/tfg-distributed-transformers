@@ -14,6 +14,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "cmp.diff.env.commit",
   "inside.tab.embeddings",
   "nav.runs",
+  "md.row.run",
+  "md.row.runs",
   "nav.predictor",
   "nav.dataset",
   "palette.group.datasets",

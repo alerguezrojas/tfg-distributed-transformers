@@ -6,6 +6,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Página Modelos en la web** (`/models` y `/models/:id`, junto a Dataset): catálogo de 20 redes
+  dibujadas a la misma escala (profundidad, rejilla, canales, parámetros, operaciones) y una ficha por
+  red con qué parte de la imagen ha recibido el centro tras cada bloque, sus etapas, el coste según el
+  predictor junto al medido, sus mejores resultados frente a las demás, los pesos y los artículos. Las
+  cifras se miden en la red real con `scripts/build_model_sheets.py` ([`docs/web_v2.md`](docs/web_v2.md)).
 - **HistoEncoder frente a ImageNet en PANDA, a 512 px** (tres semillas, RTX 3060 Ti): empate en QWK
   (0,817 y 0,814) y algo mejor en el AUC de ISUP ≥ 1
   ([`docs/datasets/panda.md`](docs/datasets/panda.md)).
