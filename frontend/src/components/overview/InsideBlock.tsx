@@ -1,22 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLiveMs } from "../../lib/live";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
-import {
-  BLOCK_MAP_KEY,
-  HOT_SHARE,
-  SLAB_RAMP,
-  blockStudy,
-  cellShare,
-  describeTravel,
-  rampRgb,
-  type BlockStudy,
-} from "../../lib/blocks";
+import { BLOCK_MAP_KEY, HOT_SHARE, blockStudy, cellShare, describeTravel, type BlockStudy } from "../../lib/blocks";
+import { fmtValue } from "../../lib/charts";
+import { useLiveMs } from "../../lib/live";
+import { cn } from "../../lib/utils";
+import { Section } from "../ui/primitives";
 
-/** The dark block of the Overview: an isometric stack of the model's blocks lit by how far each
- * one's activation RMS travelled, next to the block x epoch heatmap of the same map. It renders
- * nothing while loading, on error, or when the model has no ``act_rms`` map (no blocks). */
+/** "Inside the model" in the Overview: the block x epoch heatmap of the activation RMS and, beside
+ * each block, how far it travelled during the run. It renders nothing while loading, on error, or
+ * when the model has no ``act_rms`` map (no blocks). */
 export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: boolean }) {
   const t = useT();
   const live = useLiveMs(runId);
@@ -29,136 +23,76 @@ export function InsideBlock({ runId, hasLayers }: { runId: string; hasLayers: bo
   const study = blockStudy(q.data?.maps.find((m) => m.key === BLOCK_MAP_KEY));
   if (!hasLayers || !study) return null;
   return (
-    <section
+    <Section
       id="inside"
-      aria-labelledby="inside-title"
-      className="flex flex-wrap items-center gap-8 rounded-slab bg-slab p-6 text-slab-ink sm:p-8 lg:p-10"
+      title={t("inblock.title")}
+      description={describeTravel(study)}
+      actions={<Link to={`/runs/${runId}/inside`} className="text-ui">{t("inblock.open")}</Link>}
     >
-      <div className="min-w-0 flex-[1_1_340px]">
-        <h2 id="inside-title" className="m-0 text-[clamp(21px,2.4vw,26px)] leading-[1.15] font-semibold tracking-[-0.025em]">
-          {t("inblock.title")}
-        </h2>
-        <p className="mt-3.5 max-w-[440px] text-[17px] leading-7 text-slab-ink-2">{describeTravel(study)}</p>
-        <Stack study={study} />
-      </div>
-      <figure className="m-0 min-w-0 flex-[999_1_520px]">
-        <figcaption className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-ui">
-          <span className="font-semibold">{t("inblock.heat")}</span>
-          <span className="text-slab-ink-2">{t("inblock.scaled")}</span>
-        </figcaption>
+      <figure className="m-0 min-w-0">
         <Heat study={study} />
-        <Link
-          to={`/runs/${runId}/inside`}
-          className="mt-6 inline-block rounded-full bg-slab-ink px-5 py-2.5 font-medium text-slab hover:bg-slab-ink hover:text-slab hover:no-underline hover:opacity-90"
-        >
-          {t("inblock.open")}
-        </Link>
+        <figcaption className="mt-3 text-ui text-ink-2">
+          {t("inblock.heat")}. {t("inblock.scaled")}.
+        </figcaption>
       </figure>
-    </section>
+    </Section>
   );
 }
 
-// Isometric slab: half-width, half-height and thickness of one block, and the viewBox width.
-const HW = 170;
-const HH = 64;
-const THICK = 12;
-const CX = 210;
-const WIDTH = 520;
-const PAD = 16;
+const GRID = "grid items-center gap-x-3";
+/** Numbered blocks need little room; the module names of other networks, more. */
+const COLUMNS = { short: "grid-cols-[4.5rem_minmax(0,1fr)_9rem]", long: "grid-cols-[9rem_minmax(0,1fr)_9rem]" };
 
-const pts = (a: [number, number][]) => a.map((q) => q.join(",")).join(" ");
-
-/** The stack: block 0 at the bottom, the last block on top. Each slab's colour follows the share
- * of the run's largest travel; the labels of the moving blocks are bold and white. */
-function Stack({ study }: { study: BlockStudy }) {
-  const tr = useT();
-  const n = study.rows.length;
-  // 36 px between slabs; more blocks squeeze the stack into the same height as 12 would take.
-  const step = Math.min(36, (36 * 12) / n);
-  const height = Math.round(2 * HH + (n - 1) * step + THICK + 2 * PAD);
-  const everyNth = Math.max(1, Math.ceil(16 / step));
-  const hotNames = study.rows.filter((r) => r.share > HOT_SHARE).map((r) => r.name);
-  const aria = hotNames.length
-    ? tr("inblock.stackHot", { n, names: hotNames.slice(-3).reverse().join(", ") })
-    : tr("inblock.stack", { n });
-  return (
-    <svg
-      viewBox={`0 0 ${WIDTH} ${height}`}
-      className="mt-3 block h-auto w-full max-w-[420px]"
-      role="img"
-      aria-label={aria}
-    >
-      {study.rows.map((r, i) => {
-        const y = height - PAD - HH - THICK - i * step;
-        const t = r.share;
-        const hot = t > HOT_SHARE;
-        const showLabel = hot || i % everyNth === 0;
-        return (
-          <g key={r.name}>
-            <polygon points={pts([[CX - HW, y], [CX, y + HH], [CX, y + HH + THICK], [CX - HW, y + THICK]])} fill={rampRgb(SLAB_RAMP, 0.05 + t * 0.6)} />
-            <polygon points={pts([[CX, y + HH], [CX + HW, y], [CX + HW, y + THICK], [CX, y + HH + THICK]])} fill={rampRgb(SLAB_RAMP, 0.02 + t * 0.5)} />
-            <polygon
-              points={pts([[CX, y - HH], [CX + HW, y], [CX, y + HH], [CX - HW, y]])}
-              fill={rampRgb(SLAB_RAMP, 0.12 + t * 0.85)}
-              stroke="var(--slab)"
-              strokeWidth="1"
-            />
-            {showLabel && (
-              <>
-                <line x1={CX + HW + 6} y1={y + 4} x2={CX + HW + 40} y2={y + 4} stroke="#4a4560" strokeWidth="1" />
-                <text x={CX + HW + 46} y={y + 8} fontSize="13" fill={hot ? "#ffffff" : "#8f8aa6"} fontWeight={hot ? 600 : 400}>
-                  {r.name}
-                </text>
-              </>
-            )}
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-/** Block x epoch heatmap, the first block on top. Wide runs scroll inside their box. */
+/** Block x epoch heatmap, the last block on top as in a drawing of the network, with the travel of
+ * each block (highest minus lowest epoch) as a bar. Wide runs scroll inside their box. */
 function Heat({ study }: { study: BlockStudy }) {
   const t = useT();
   const { rows, epochs, max } = study;
   const first = epochs[0];
   const last = epochs[epochs.length - 1];
+  const shown = [...rows].reverse();
+  const grid = cn(GRID, COLUMNS[rows.some((r) => r.name.length > 10) ? "long" : "short"]);
   return (
-    <div className="mt-4 overflow-x-auto">
-      <div
-        role="img"
-        aria-label={t("inblock.heatAria", { n: rows.length, first: first ?? "", last: last ?? "" })}
-        className="grid min-w-[480px] grid-cols-[72px_minmax(0,1fr)] gap-2.5"
-      >
-        <div className="flex flex-col gap-[3px] text-right text-[13px] text-slab-ink-2">
-          {[...rows].reverse().map((r) => (
-            <div key={r.name} className="h-6 leading-6">
-              {r.name}
+    <div className="overflow-x-auto">
+      <div className="min-w-[520px]">
+        <div
+          role="img"
+          aria-label={t("inblock.heatAria", { n: rows.length, first: first ?? "", last: last ?? "" })}
+          className="flex flex-col gap-px"
+        >
+          {shown.map((r) => (
+            <div key={r.name} className={grid}>
+              <span title={r.name} className="truncate text-xs text-ink-2">{r.name}</span>
+              <span className="grid gap-px" style={{ gridTemplateColumns: `repeat(${epochs.length}, minmax(0, 1fr))` }}>
+                {epochs.map((e, j) => {
+                  const v = r.values[j] ?? null;
+                  return (
+                    <span
+                      key={e}
+                      className="h-[18px]"
+                      style={{ background: v == null ? "transparent" : `color-mix(in srgb, var(--accent) ${Math.round(100 * cellShare(v, max))}%, var(--surface-2))` }}
+                      title={v == null ? t("inblock.cellNone", { name: r.name, epoch: e }) : t("inblock.cell", { name: r.name, epoch: e, value: cellShare(v, max).toFixed(2) })}
+                    />
+                  );
+                })}
+              </span>
+              <span className="flex items-center gap-2" title={t("inblock.travelTip", { name: r.name, value: fmtValue(r.travel, 3) })}>
+                <span className="relative h-1 min-w-0 flex-1">
+                  <span className={cn("absolute inset-y-0 left-0", r.share > HOT_SHARE ? "bg-ink" : "bg-rule-strong")} style={{ width: `${Math.max(1, 100 * r.share)}%` }} />
+                </span>
+                <span className={cn("tnum w-11 text-right text-xs", r.share > HOT_SHARE ? "font-semibold" : "text-ink-2")}>{fmtValue(r.travel, 3)}</span>
+              </span>
             </div>
           ))}
         </div>
-        <div className="flex flex-col gap-[3px]">
-          {[...rows].reverse().map((r) => (
-            <div key={r.name} className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${epochs.length}, minmax(0, 1fr))` }}>
-              {epochs.map((e, j) => {
-                const v = r.values[j] ?? null;
-                return (
-                  <div
-                    key={e}
-                    className="h-6 rounded"
-                    style={{ background: rampRgb(SLAB_RAMP, cellShare(v, max)) }}
-                    title={v == null ? t("inblock.cellNone", { name: r.name, epoch: e }) : t("inblock.cell", { name: r.name, epoch: e, value: cellShare(v, max).toFixed(2) })}
-                  />
-                );
-              })}
-            </div>
-          ))}
+        <div className={cn(grid, "pt-1.5 text-xs text-ink-2")}>
+          <span />
+          <span className="flex justify-between">
+            <span>{t("inblock.epoch", { n: first ?? "" })}</span>
+            <span>{t("inblock.epoch", { n: last ?? "" })}</span>
+          </span>
+          <span className="text-right">{t("inblock.travel")}</span>
         </div>
-      </div>
-      <div className="flex min-w-[480px] justify-between pt-2.5 pl-[82px] text-[13px] text-slab-ink-2">
-        <span>{t("inblock.epoch", { n: first ?? "" })}</span>
-        <span>{t("inblock.epoch", { n: last ?? "" })}</span>
       </div>
     </div>
   );

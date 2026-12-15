@@ -11,7 +11,7 @@ export interface Kpi {
   delta?: { text: string; reference: string; good?: boolean };
 }
 
-/** The figures of a run in one rounded surface, separated by thin rules. */
+/** The figures of a run, on the page: an ink rule on top of each and the value in ink. */
 export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
   return (
     <section
@@ -19,20 +19,20 @@ export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
       // Under four figures the cells keep their quarter of the width instead of stretching.
       style={{ "--kpi-w": `${items.length * 25}%` } as CSSProperties}
       className={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] overflow-hidden rounded-surface bg-surface",
+        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-6 gap-y-5",
         items.length < 4 && "lg:max-w-[var(--kpi-w)]",
       )}
     >
       {items.map((k) => (
-        <div key={k.label} className="px-6 py-4 shadow-[inset_-1px_0_0_var(--rule-soft)] sm:px-7">
+        <div key={k.label} className="border-t border-ink pt-2">
           <div className="text-ui text-ink-2">{k.label}</div>
-          <div className="mt-0.5 text-[clamp(26px,3vw,32px)] leading-[1.15] font-semibold tracking-[-0.025em] text-accent">{k.value}</div>
+          <div className="tnum mt-0.5 text-[26px] leading-8 font-medium tracking-[-0.01em] text-ink">{k.value}</div>
           {k.delta ? (
-            <div className="text-[13px] text-ink-2">
+            <div className="text-xs leading-[18px] text-ink-2">
               <span className={k.delta.good === false ? "font-semibold text-ink" : "font-semibold text-good"}>{k.delta.text}</span> {k.delta.reference}
             </div>
           ) : (
-            k.note && <div className="text-[13px] text-ink-2">{k.note}</div>
+            k.note && <div className="text-xs leading-[18px] text-ink-2">{k.note}</div>
           )}
         </div>
       ))}

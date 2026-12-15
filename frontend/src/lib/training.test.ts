@@ -1,3 +1,4 @@
+import { withGaps } from "./trainingCharts";
 import { describe, expect, it, vi } from "vitest";
 import { NO_SYSTEM, runDetail, runLog, trainingView } from "../test/fixtures";
 import { LIGHT } from "./charts";
@@ -22,18 +23,18 @@ import { lrCurve, metricCurves, lossCurves } from "./trainingCharts";
 
 describe("views of the Training tab", () => {
   it("puts the views with data first, each group in its own order", () => {
-    expect(orderedViews({ curves: true, pace: true, system: true })).toEqual(["curves", "pace", "system"]);
-    expect(orderedViews({ curves: true, pace: false, system: true })).toEqual(["curves", "system", "pace"]);
-    expect(orderedViews({ curves: false, pace: false, system: true })).toEqual(["system", "curves", "pace"]);
+    expect(orderedViews({ curves: true, replay: true, pace: true, system: true })).toEqual(["curves", "replay", "pace", "system"]);
+    expect(orderedViews({ curves: true, replay: true, pace: false, system: true })).toEqual(["curves", "replay", "system", "pace"]);
+    expect(orderedViews({ curves: false, replay: false, pace: false, system: true })).toEqual(["system", "curves", "replay", "pace"]);
   });
 
   it("reads availability from the server's answer", () => {
     const t = trainingView({ system: NO_SYSTEM });
-    expect(availability(t)).toEqual({ curves: true, pace: true, system: false });
+    expect(availability(t)).toEqual({ curves: true, replay: true, pace: true, system: false });
   });
 
   it("chooses the wanted view, else the first one with data", () => {
-    const order = orderedViews({ curves: false, pace: true, system: false });
+    const order = orderedViews({ curves: false, replay: false, pace: true, system: false });
     expect(chosenView("system", order)).toBe("system"); // an empty view can be chosen
     expect(chosenView("nope", order)).toBe("pace");
     expect(chosenView(null, order)).toBe("pace");
@@ -193,5 +194,19 @@ describe("live refresh", () => {
     expect(liveText({ epoch: 4, epochs: 15, batch: null, n_batches: null })).toBe("epoch 4 of 15");
     expect(liveText({ epoch: 1, epochs: null, batch: 3, n_batches: null })).toBe("epoch 1, batch 3");
     expect(liveText({ epoch: null, epochs: 15, batch: null, n_batches: null })).toBe("");
+  });
+});
+
+describe("withGaps", () => {
+  it("cuts the line where the sampler stopped, and keeps a lone sample as a dot", () => {
+    const pts = withGaps([0, 5, 10, 90, 170, 175, 180, 185, 190], [1, 1, 1, 2, 3, 3, 3, 3, 3]);
+    expect(pts.slice(2, 7)).toEqual([[10, 1], [50, null], { value: [90, 2], symbol: "circle", symbolSize: 4 }, [130, null], [170, 3]]);
+    expect(pts).toHaveLength(11);
+  });
+
+  it("leaves an even series and the missing values as they were", () => {
+    expect(withGaps([0, 5, 10], [1, null, 3])).toEqual([[0, 1], [10, 3]]);
+    expect(withGaps([0], [1])).toEqual([[0, 1]]);
+    expect(withGaps([], [])).toEqual([]);
   });
 });

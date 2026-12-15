@@ -12,6 +12,7 @@ import io
 import re
 import zipfile
 import threading
+import zlib
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ from src.api.service import _num
 from src.run_manifest import read_manifest
 from src.web import case_images
 from src.web.dataset_view import inspect_dir_of
-from src.i18n import tr
+from src.i18n import cat, tr
 from src.web.run_registry import RunInfo
 from src.web.size_limit import too_large_note
 
@@ -49,6 +50,18 @@ class BadEpoch(ValueError):
 
 class NotFound(LookupError):
     """The case or file asked for does not exist (404)."""
+
+
+_TASK_ES = {"binary": "binaria", "multilabel": "multietiqueta"}
+
+#: What NumPy raises for an ``.npz`` that is damaged or still being written: the monitor of a live
+#: run writes on the final path, so the file can be empty (``EOFError``) or cut short.
+NPZ_ERRORS = (OSError, EOFError, ValueError, zipfile.BadZipFile, zlib.error)
+
+
+def _gleason(score: str) -> str:
+    """'Gleason 4+3'; 'negative' is how Radboud writes a biopsy without cancer."""
+    return tr("Gleason negative", "Gleason negativo") if score == "negative" else f"Gleason {score}"
 
 
 def magma(x: np.ndarray) -> np.ndarray:
@@ -83,7 +96,7 @@ def _epochs_with(files: dict[int, Path], key: str) -> list[int]:
             with np.load(path, allow_pickle=False) as z:
                 if key in z.files:
                     out.append(e)
-        except (OSError, ValueError, zipfile.BadZipFile):
+        except NPZ_ERRORS:
             continue
     return out
 
@@ -94,7 +107,7 @@ def _monitor(directory: Path) -> MonitorSet | None:
         return None
     try:
         return load_monitor_set(directory)
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except NPZ_ERRORS:
         return None
 
 
@@ -107,7 +120,7 @@ def _epoch(directory: Path, files: dict[int, Path], epoch: int):
         raise BadEpoch(note)
     try:
         return load_epoch(directory, next(e for e in files if e == epoch))
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+    except NPZ_ERRORS as exc:
         raise BadEpoch(tr("Epoch {e} has no readable inspection data",
                           "La época {e} no tiene datos de inspección legibles", e=epoch)) from exc
 
@@ -143,7 +156,7 @@ def _single_label(run: RunInfo, monitor: MonitorSet | None) -> tuple[list[str], 
     classes = list(monitor.classes) if monitor else list(meta.classes if meta else ())
     ordinal = bool(meta.ordinal) if meta else False
     if task != "multiclass":
-        what = tr("a {t} task", "una tarea {t}", t=task) if task else tr("an unknown task", "una tarea desconocida")
+        what = tr("a {t} task", "una tarea {t}", t=cat(task, _TASK_ES)) if task else tr("an unknown task", "una tarea desconocida")
         return classes, ordinal, tr(
             "This view needs a single-label (multiclass) task; this run has {what}.",
             "Esta vista necesita una tarea de una sola etiqueta (multiclase); este run tiene {what}.",
@@ -267,7 +280,7 @@ def _consistent(directory: Path, monitor: MonitorSet, bios: list) -> bool:
     labels = monitor.targets[panel].argmax(axis=1)
     try:
         groups = load_groups(directory, len(monitor.indices)) or {}
-    except (OSError, ValueError):
+    except NPZ_ERRORS:
         groups = {}
     centres = groups.get("data_provider")
     for k, bio in enumerate(bios):
@@ -313,7 +326,7 @@ def case_set(run: RunInfo, state: Any, best_epoch: int | None, epoch: int | None
         cases.append(schemas.Case(
             index=k, sample_id=bio.image_id if bio else None, label=int(labels[k]),
             pred=int(probs[k].argmax()), probs=[float(v) for v in probs[k]],
-            detail=f"Gleason {bio.gleason}" if bio and bio.gleason else None,
+            detail=_gleason(bio.gleason) if bio and bio.gleason else None,
             provider=bio.provider.capitalize() if bio and bio.provider else None,
             has_cam=k < n_cam))
     original = bool(bios and bios[0] and case_images.mosaic_path(root, cfg, bios[0].image_id))

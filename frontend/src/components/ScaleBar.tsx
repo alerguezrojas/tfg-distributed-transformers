@@ -9,7 +9,7 @@ export function ScaleBar({ scale, label }: { scale: HeatScale; label: string }) 
   return (
     <figure aria-label={tr("inside.colourScale", { label })} className="m-0 flex flex-col gap-1 pb-6">
       <figcaption className="text-xs text-ink-2">{label}</figcaption>
-      <div className="relative h-2.5 w-full max-w-72 rounded-full border border-rule-strong" style={{ background: gradient }}>
+      <div className="relative h-2 w-full max-w-72" style={{ background: gradient }}>
         {scale.ticks.map((t) => (
           <span key={t.label}>
             <span aria-hidden className="absolute top-full h-1 w-px bg-rule-strong" style={{ left: `${t.frac * 100}%` }} />

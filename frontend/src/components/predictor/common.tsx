@@ -2,18 +2,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { FormulaRow } from "../../lib/api";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
-import { Input, Panel, TD, TH } from "../ui/primitives";
+import { Input, Section, TD, TH } from "../ui/primitives";
 
-/** A heading inside a view (the page itself has one title and one control). */
+/** A part of a view: the page section, with its title in the margin. */
 export function Block({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} className="flex flex-col gap-3">
-      <div>
-        <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{title}</h2>
-        {note && <p className="m-0 mt-1 max-w-3xl text-ui text-ink-2">{note}</p>}
-      </div>
+    <Section id={id} title={title} description={note}>
       {children}
-    </section>
+    </Section>
   );
 }
 
@@ -24,7 +20,7 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
   const last = rows.length - 1;
   return (
     <Block title={title} note={note}>
-      <Panel className="overflow-auto">
+      <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <caption className="sr-only">{title}</caption>
           <thead>
@@ -38,13 +34,13 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
             {rows.map((r, i) => (
               <tr key={r.term} className="group hover:bg-surface-2">
                 <th scope="row" className={cn(TD, "pl-6 text-left font-normal whitespace-nowrap", i === last && "font-semibold")}>{r.term}</th>
-                <td className={cn(TD, "text-right whitespace-nowrap tabular-nums", i === last && "font-semibold text-accent")}>{r.value}</td>
+                <td className={cn(TD, "text-right whitespace-nowrap tabular-nums", i === last && "font-semibold")}>{r.value}</td>
                 <td className={cn(TD, "pr-6 text-ink-2")}>{r.formula.replaceAll(" · ", " x ")}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </Panel>
+      </div>
     </Block>
   );
 }

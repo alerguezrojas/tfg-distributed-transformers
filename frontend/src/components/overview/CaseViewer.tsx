@@ -57,16 +57,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
       title={t("case.title")}
       description={description}
     >
-      <div className="relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-5 -bottom-5 top-16 rounded-[48px] opacity-90 blur-[28px] sm:left-[120px]"
-          style={{
-            background:
-              "radial-gradient(60% 60% at 65% 45%, color-mix(in srgb, var(--accent) 20%, transparent), color-mix(in srgb, var(--val-loss) 10%, transparent) 55%, transparent 80%)",
-          }}
-        />
-        <figure className="relative m-0 overflow-hidden rounded-surface bg-surface shadow-[0_1px_2px_rgb(29_29_31/0.05),0_24px_60px_rgb(29_29_31/0.08)]">
+        <figure className="m-0 overflow-hidden rounded-surface border border-rule bg-surface">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule-soft px-5 py-3.5">
             <span className="text-sm font-semibold">
               {t("case.caseN", { n: sel + 1 })}
@@ -106,12 +97,12 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
             </div>
             <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 px-5 pt-0 pb-5 sm:pt-5 sm:pr-6 sm:pl-1">
               <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0 rounded-[16px] bg-page px-4 py-3.5">
+                <div className="min-w-0 border-t border-ink pt-2">
                   <div className="text-[13px] text-ink-2">{t("case.label")}</div>
                   <div className="text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{name(cur.label)}</div>
                   {cur.detail && <div className="text-[13px] text-ink-2">{cur.detail}</div>}
                 </div>
-                <div className={cn("min-w-0 rounded-[16px] px-4 py-3.5", wrong ? "bg-critical-soft" : "bg-good-soft")}>
+                <div className={cn("min-w-0 border-t pt-2", wrong ? "border-critical" : "border-good")}>
                   <div className="text-[13px] text-ink-2">{t("case.model", { epoch })}</div>
                   <div className={cn("text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]", wrong ? "text-critical" : "text-good")}>
                     {name(cur.pred)}
@@ -134,7 +125,6 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
             </div>
           </div>
         </figure>
-      </div>
     </Section>
   );
 }
@@ -170,9 +160,9 @@ function Bars({ c, name, wrong }: { c: Case; name: (i: number) => string; wrong:
           return (
             <li key={i} className="grid grid-cols-[minmax(3.5rem,8.5rem)_minmax(0,1fr)_3rem] items-center gap-2.5 text-ui">
               <span className={cn("leading-4 [overflow-wrap:anywhere]", isLabel ? "font-semibold text-serious" : "text-ink-2")}>{name(i)}</span>
-              <div className="h-2.5 rounded-[5px] bg-surface-2">
+              <div className="h-2.5 rounded-[1px] bg-surface-2">
                 <div
-                  className={cn("h-2.5 rounded-[5px]", isLabel && "bg-serious")}
+                  className={cn("h-2.5 rounded-[1px]", isLabel && "bg-serious")}
                   style={{ width: `${barWidth(p)}%`, background: isLabel ? undefined : isPred ? "var(--accent)" : SOFT_ACCENT }}
                 />
               </div>
@@ -212,8 +202,8 @@ function Thumb({
       aria-pressed={on}
       aria-label={caseName(c, position, classes)}
       className={cn(
-        "relative aspect-square min-w-0 cursor-pointer overflow-hidden rounded-[10px] border-2 bg-surface-2 p-0",
-        on ? "border-accent" : "border-transparent",
+        "relative aspect-square min-w-0 cursor-pointer overflow-hidden rounded-[2px] border-2 bg-surface-2 p-0",
+        on ? "border-ink" : "border-transparent",
       )}
     >
       <img
@@ -228,8 +218,8 @@ function Thumb({
       />
       <span
         className={cn(
-          "absolute bottom-[3px] left-[3px] rounded-[5px] px-1 py-[3px] text-[10px] leading-none font-semibold",
-          wrong ? "bg-serious text-on-accent" : "bg-white/90 text-[#1d1d1f]",
+          "absolute bottom-[3px] left-[3px] rounded-[1px] px-1 py-[3px] text-[10px] leading-none font-semibold",
+          wrong ? "bg-serious text-on-accent" : "bg-white/90 text-black",
         )}
       >
         {thumbTag(c, classes)}

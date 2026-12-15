@@ -7,7 +7,7 @@ import { useTheme } from "../../lib/theme";
 import { fmtMetric } from "../../lib/utils";
 import { ValueTable } from "../ValueTable";
 import { EChart } from "../EChart";
-import { Panel, Tabs } from "../ui/primitives";
+import { Tabs } from "../ui/primitives";
 
 type Kind = "metric" | "auc" | "loss";
 
@@ -21,7 +21,7 @@ function highest(values: (number | null)[], epochs: number[]): { value: number; 
 }
 
 /** "How it learned": the validation metric, the AUC (when it is not the main metric) and the
- * loss per epoch in one window with pill tabs. The loss tab shades the epochs where the
+ * loss per epoch in one window with tabs. The loss tab shades the epochs where the
  * validation loss rises, only when the verdict says so. */
 export function LearningWindow({ detail }: { detail: RunDetail }) {
   const t = useT();
@@ -64,12 +64,12 @@ export function LearningWindow({ detail }: { detail: RunDetail }) {
   const table = shown === "auc" && auc ? seriesRows(detail, auc) : curveRows(detail, shown === "loss" ? "loss" : "metric");
 
   return (
-    <Panel className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-soft p-2.5">
+    <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule">
         <Tabs label={t("learn.tabs")} tabs={tabs} value={shown} onChange={setKind} panelId="learning-panel" />
-        {note && <p className="m-0 ml-auto pr-2.5 text-ui text-ink-2">{note}</p>}
+        {note && <p className="m-0 ml-auto text-ui text-ink-2">{note}</p>}
       </div>
-      <div role="tabpanel" id="learning-panel" aria-labelledby={`tab-${shown}`} className="px-3 pt-4 pb-2 sm:px-6">
+      <div role="tabpanel" id="learning-panel" aria-labelledby={`tab-${shown}`} className="pt-4 pb-2">
         <EChart option={option} height={320} label={label} />
         <details className="pt-1 pb-3 text-ui text-ink-2">
           <summary className="w-fit cursor-pointer py-1 hover:text-ink">{t("common.showTable")}</summary>
@@ -78,6 +78,6 @@ export function LearningWindow({ detail }: { detail: RunDetail }) {
           </div>
         </details>
       </div>
-    </Panel>
+    </div>
   );
 }

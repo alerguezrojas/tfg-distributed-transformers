@@ -15,8 +15,8 @@ export function JobsList() {
     refetchInterval: (q) => (q.state.data?.some((j) => j.status === "running") ? 4000 : false),
   });
   return (
-    <section aria-labelledby="jobs-title" className="flex flex-col gap-4">
-      <h2 id="jobs-title" className="m-0 text-[28px] leading-tight font-semibold tracking-[-0.025em]">
+    <section aria-labelledby="jobs-title" className="flex flex-col gap-3 border-t border-ink pt-3.5">
+      <h2 id="jobs-title" className="m-0 text-xl font-semibold tracking-[-0.005em]">
         {t("launch.jobs.title")}
       </h2>
       {jobs.isPending && <p className="text-ink-2">{t("launch.jobs.loading")}</p>}

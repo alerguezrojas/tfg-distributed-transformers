@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Si usan este software, cítenlo con estos datos."
+title: "ParaViT-Lab: entrenamiento distribuido de Vision Transformers y predicción analítica de su coste"
+type: software
+authors:
+  - given-names: Alejandro
+    family-names: Rodríguez Rojas
+    affiliation: Universidad de La Laguna
+version: 1.12.0
+date-released: "2026-12-15"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/alerguezrojas/tfg-distributed-transformers"
+keywords:
+  - vision transformer
+  - distributed training
+  - performance modeling
+  - deep learning
+  - PyTorch

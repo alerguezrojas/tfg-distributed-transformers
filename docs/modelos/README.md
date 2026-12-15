@@ -17,6 +17,10 @@ sigue siendo timm, con el mismo código, los mismos pesos y el mismo comportamie
 | cualquier ID de timm | timm | el del modelo | la del modelo | ViT, DeiT, Swin, ResNet, ConvNeXt… |
 | `ijepa_vith14_1k` | `transformers` (`facebook/ijepa_vith14_1k`) | media de tokens | **CC BY-NC 4.0** | ViT-H/14, 224 px, ImageNet-1k |
 | `ijepa_vith14_22k` | `transformers` (`facebook/ijepa_vith14_22k`) | media de tokens | **CC BY-NC 4.0** | ViT-H/14, 224 px, ImageNet-22k |
+| `histoencoder_prostate_s` | `timm` (XCiT-S/16, pesos de HistoEncoder) | token de clase (`model.pooling: mean` lo cambia) | Apache-2.0 | 25,9 M, 384 de ancho, 224 px, DINO en teselas de próstata |
+| `histoencoder_prostate_m` | `timm` (XCiT-M/16, pesos de HistoEncoder) | token de clase | Apache-2.0 | 83,9 M, 512 de ancho, 224 px |
+| `matvit_{tiny,small,base}_patch16_224` | `timm` (ViT-Ti/S/B con el FFN anidado, pesos de timm) | token de clase | Apache-2.0 | modelo elástico: ver [MatViT](#matvit-ffn-anidado-modelo-elástico) |
+| `matvit_*.ffn12`, `.ffn25`, `.ffn50` | `timm` (ViT con el FFN a 1/8, 1/4 y 1/2) | token de clase | Apache-2.0 | las redes pequeñas independientes del anterior |
 | `hf:<repo>` | `transformers` | media de tokens (`model.pooling` lo cambia) | la del repositorio | cualquier ViT con `embeddings` y una lista de bloques (`encoder.layer`, `encoder.layers` o `layers`) |
 
 ## Cómo se usa cada tipo
@@ -55,6 +59,105 @@ así que el config de evaluación debe ser el del entrenamiento.
 **DDP.** El adaptador quita el *pooler* de los ViT y congela el `mask_token` de DINOv2, que la
 pérdida nunca alcanza; sin eso DDP falla en la primera iteración por parámetros sin gradiente.
 No hace falta `find_unused_parameters`.
+
+## HistoEncoder (patología de próstata)
+
+Modelo de base de Pohjonen et al., *HistoEncoder: A digital pathology foundation model for
+prostate cancer*, Journal of Pathology Informatics 23 (2026) 100715,
+[doi:10.1016/j.jpi.2026.100715](https://doi.org/10.1016/j.jpi.2026.100715) (preprint
+[arXiv:2411.11458](https://arxiv.org/abs/2411.11458)); código y pesos en
+[jopo666/HistoEncoder](https://github.com/jopo666/HistoEncoder), **Apache-2.0**. Es un XCiT
+entrenado sin etiquetas (DINO) con 48 M de teselas de próstata a 20x, 10x y 5x. Se registran las
+dos variantes que publican: `histoencoder_prostate_s` (`xcit_small_12_p16_224`) y
+`histoencoder_prostate_m` (`xcit_medium_24_p16_224`).
+
+```yaml
+model:
+  name: histoencoder_prostate_s    # config de ejemplo: configs/train_panda_histoencoder.yaml
+  pretrained: true
+  img_size: 512
+```
+
+- **No necesita dependencias extra:** la arquitectura es la de timm; solo se descargan los pesos.
+- **Pesos y seguridad.** Con `pretrained: true` se bajan con `torch.hub` (a `~/.cache/torch/hub`)
+  desde el Dropbox del repositorio original y se comprueba su **SHA-256**, fijado en
+  `src/models/backbones.py` (calculado el 14/12/2026), al descargar y en cada construcción, antes
+  de deserializar nada; si no coincide, error y se borra el fichero de la caché. Se cargan con
+  `weights_only=True` y `load_state_dict(strict=True)`. (Con varios procesos de DDP todos
+  verifican y descargan; no hay descarga solo en el rank 0.) Con
+  `pretrained: false` no se descarga nada.
+- **Pooling.** `cls` (por defecto) es el token de clase tras los bloques de atención de clase de
+  XCiT; `mean` usa el `global_pool='avg'` de timm. Igual que en I-JEPA, no está en el
+  `state_dict`: el config de `eval.py` debe ser el del entrenamiento.
+- **Normalización.** HistoEncoder se entrenó normalizando con la media y la desviación de su
+  propio dataset; aquí los transforms aplican la de ImageNet, como para el resto de modelos. Es
+  una diferencia pequeña que el ajuste fino absorbe, pero conviene tenerla presente en la sonda
+  lineal. No se avisa en el log porque la ficha declara la de ImageNet (los valores de HistoEncoder
+  no se han verificado).
+- **Resolución.** El XCiT genera la posición de forma sinusoidal y la proyecta con una
+  convolución 1x1 (`pos_embed.token_projection`, con pesos, 64 a 384 canales) cuya forma no
+  depende de la resolución: `model.img_size` (p. ej. 512 en PANDA) no cambia los pesos; el
+  preentrenamiento fue a 224 px. Esa proyección entra en LLRD con `decay^1`.
+- **LLRD.** Admitido: es un XCiT de timm, con `patch_embed` y `blocks`. Los bloques de atención de
+  clase, la norma final y el token de clase van con el grupo de mayor tasa (`decay^1`), el
+  embedding de parches con el menor.
+- **Estrategias.** `single` y `ddp` funcionan (con `cls` todos los parámetros reciben gradiente, sin
+  `find_unused_parameters`; con `mean`, `cls_token` y casi todos los bloques de atención de clase
+  reciben gradiente exactamente cero —se calculan sin efecto y AdamW les aplica *weight decay*—,
+  así que `cls` es lo recomendado); también `freeze_backbone` y `training.grad_checkpointing`.
+  `model_parallel` y `pipeline` lo rechazan con un error claro. `fsdp` no se ha probado con él.
+- **Inspección.** `--monitor` y `--xray` no se rompen, pero degradan con un aviso: no hay
+  Grad-CAM y la radiografía de una muestra falla (los bloques de atención de clase del XCiT no
+  tienen la forma de token que espera); el paso de entrenamiento sí se registra. La figura de
+  `paravit arch` es la genérica (familia *other*).
+- **Predictor.** `paravit estimate --model histoencoder_prostate_s` funciona: el perfilador
+  (`src/model_profile.py`) también construye los backbones registrados, sin pesos (la misma red
+  que `xcit_small_12_p16_224` y `xcit_medium_24_p16_224`).
+- **Qué falta:** entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta para la reunión con
+  el tutor del 15/12/2026: punto de partida, miembro del conjunto y prueba fuera de muestra del predictor con
+  una arquitectura nueva).
+
+## MatViT (FFN anidado, modelo elástico)
+
+Primera fase de los modelos elásticos ([estudio](../research/modelos_elasticos.md)): un ViT de timm
+cuyo FFN (`fc1` → GELU → `fc2`) se puede usar con sus primeras `h` neuronas, `h` = dff/8, dff/4,
+dff/2 o dff (`FFN_WIDTHS` en `src/models/elastic.py`, los de MatFormer). Un submodelo es el
+**prefijo** de las neuronas del grande. Los parámetros llevan los nombres de timm: los pesos
+preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
+
+- **`matvit_{tiny,small,base}_patch16_224`**: el ViT del mismo tamaño (mismos pesos preentrenados que
+  `vit_*_patch16_224`) con el FFN elástico. En `train()` cada *forward* sortea **un** ancho,
+  uniforme y el mismo en todos los bloques; en `eval()` usa el completo. El sorteo sale de
+  `(semilla, nº de forwards de entrenamiento)`: los *ranks* de DDP eligen lo mismo en cada paso, el
+  contador es un *buffer* (`backbone.elastic_step`, un checkpoint reanuda la secuencia) y no toca el
+  estado aleatorio global. `model.backbone.set_width(w)` fija el ancho (y `None` lo suelta).
+- **`matvit_*.ffn12`, `.ffn25`, `.ffn50`**: la red pequeña **real** (un ViT de timm con el
+  `mlp_ratio` reducido) partiendo del prefijo de los pesos preentrenados. Sirven tal cual en
+  `train`, `benchmark`, `estimate` y el perfilador; el ancho completo es el propio
+  `vit_*_patch16_224`.
+- **`extract_submodel(model.backbone, w)`** devuelve esa red pequeña con los pesos prefijo
+  copiados de un elástico (ya entrenado): en `eval()` su salida coincide con la del elástico con
+  `set_width(w)`.
+- **Evaluar un checkpoint a cada ancho:** `scripts/eval.py --ffn-width all` (o `--ffn-width 0.25`,
+  repetible) fija el ancho antes de evaluar, lo imprime y escribe los ficheros con la etiqueta
+  (`ffn25_test_preds_<sello>.npz`, `ffn25_test_<sello>.csv`; con rutas explícitas, `<ruta>_ffn25.npz`)
+  para no pisar el test normal. Con un modelo no elástico es un error.
+- **Qué no hace.** `model_parallel`, `pipeline` y `fsdp` rechazan el elástico con un mensaje claro
+  (su sorteo vive en el `forward` del backbone). Un ViT recortado sin reentrenar degrada: hay que
+  ajustar el conjunto (MatFormer lo entrena con un ancho por paso). LLRD, `model.img_size`
+  (interpolación de posiciones), `pooling`, `freeze_backbone` y `grad_checkpointing` funcionan como
+  en el ViT normal.
+- **Detalles que conviene saber.** Con acumulación de gradientes (`grad_accum_steps` > 1) se sortea
+  un ancho **por micro-lote**, no por paso de optimizador. Con anchos < 1 el FFN usa `F.linear`
+  sobre un prefijo de `fc1`/`fc2`, así que la radiografía (`--xray`) y los hooks por módulo no ven
+  esas dos capas (sí el resto del bloque). `paravit benchmark` fija el ancho completo. Al evaluar
+  con `--ffn-width` (también `paravit eval --ffn-width`) conviene `--threshold-from val`: el umbral
+  guardado en el checkpoint se ajustó con el ancho sorteado/completo de la validación, no con el
+  ancho que se evalúa.
+- **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
+  coste del entrenamiento conjunto se predice con `predict_joint_training`
+  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026)) y se mide con
+  `scripts/elastic_cost_study.py`.
 
 ## Cómo añadir un modelo
 
@@ -116,7 +219,8 @@ para no tocar los datasets por un caso que todavía no existe.
   validación del predictor deja fuera los runs con `freeze_backbone=true`: su coste no es el del
   ajuste completo que modela el predictor.
 - **Predictor** (`paravit estimate`, `src/model_profile.py`): solo perfila modelos de timm. Para
-  I-JEPA ViT-H/14 se puede estimar con el equivalente de timm `vit_huge_patch14_224`.
+  I-JEPA ViT-H/14 se puede estimar con el equivalente de timm `vit_huge_patch14_224`; para
+  HistoEncoder, con `xcit_small_12_p16_224` / `xcit_medium_24_p16_224`.
 
 ## Licencias
 

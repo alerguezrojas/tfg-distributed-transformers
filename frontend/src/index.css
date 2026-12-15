@@ -1,124 +1,122 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/archivo/standard.css";
 
-/* Visual system, direction "H" (approved 04/12/2026; docs/web_v2.md, section "Sistema visual").
+/* Visual system "Lámina" (15/12/2026; docs/web_v2.md, section "Sistema visual"): the pages read
+ * like the figures of a paper. The interface is ink on white and colour is kept for the data; its
+ * two main colours are those of the stain of the biopsies, haematoxylin blue (validation metric)
+ * and eosin pink (validation loss). Dark surfaces only where images are looked at.
  * Light by default; dark follows the system unless <html data-theme="light"> forces light, and
  * <html data-theme="dark"> forces dark (index.html, ThemeProvider). The chart palettes in
  * src/lib/charts.ts mirror the values of these tokens (a test keeps them equal). */
 :root {
-  --page: #f5f5f7;
+  --page: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f2f2f5;
-  --ink: #1d1d1f;
-  --ink-2: #6e6e73;
+  --surface-2: #f3f4f5;
+  --ink: #15181b;
+  --ink-2: #59616a;
   /* Same value as ink-2: the system has two text levels; ink-3 survives for dots and icons. */
-  --ink-3: #6e6e73;
-  --rule: #e3e3e8;
-  --rule-soft: #ededf0;
-  --rule-strong: #c9c9d2;
-  --accent: #4c3fb0;
-  --accent-strong: #352b85;
-  --accent-soft: #ecebf8;
+  --ink-3: #59616a;
+  --rule: #d8dcdf;
+  --rule-soft: #e7eaec;
+  --rule-strong: #a7afb6;
+  --accent: #2a5ca8;
+  --accent-strong: #1b3f78;
+  --accent-soft: #e8eef7;
   --on-accent: #ffffff;
   /* State: a dot or an icon plus a label; the soft tints only back a short status pill. */
-  --good: #1f7a4d;
-  --good-soft: #eef7f1;
-  --warning: #8a5300;
-  --warning-soft: #fff4db;
-  --serious: #c2410c;
-  --critical: #b23a0a;
-  --critical-soft: #fdf0e8;
-  /* Curves: validation metric = accent, validation loss = pink, training = grey. */
-  --val-loss: #d2557f;
-  --train: #8e90a0;
-  /* The dark block ("Inside the model") is dark in both themes. */
-  --slab: #17151f;
-  --slab-ink: #edebf5;
-  --slab-ink-2: #b4b0c8;
-  /* Categorical series, in this fixed order; the colour follows the entity. */
-  --series-1: #4c3fb0;
-  --series-2: #c2410c;
-  --series-3: #1f7a4d;
-  --series-4: #d2557f;
-  --series-5: #0e7490;
-  --series-6: #a16207;
-  --tooltip-shadow: 0 1px 3px rgb(29 29 31 / 0.14);
-  --pill-shadow: 0 1px 3px rgb(29 29 31 / 0.14);
+  --good: #1f7340;
+  --good-soft: #eaf3ec;
+  --warning: #7d5200;
+  --warning-soft: #f8f0dc;
+  --serious: #b8430f;
+  --critical: #a8260f;
+  --critical-soft: #f9ebe7;
+  /* Curves: validation metric = haematoxylin, validation loss = eosin, training = grey. */
+  --val-loss: #b8326a;
+  --train: #8a929a;
+  /* The image viewer (X-ray, replay) is dark in both themes, like a slide viewer. */
+  --slab: #101214;
+  --slab-ink: #eceef0;
+  --slab-ink-2: #a9b0b7;
+  /* Categorical series, in this fixed order (neighbours stay apart for colour-blind readers:
+   * checked with a validator); the colour follows the entity. */
+  --series-1: #2a5ca8;
+  --series-2: #c4481a;
+  --series-3: #0e86ad;
+  --series-4: #3d8f2f;
+  --series-5: #b8326a;
+  --series-6: #946400;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --page: #0f0e14;
-    --surface: #18161f;
-    --surface-2: #211f2b;
-    --ink: #edebf5;
-    --ink-2: #a9a5bd;
-    --ink-3: #a9a5bd;
-    --rule: #2a2735;
-    --rule-soft: #221f2c;
-    --rule-strong: #3d394d;
-    --accent: #a99df2;
-    --accent-strong: #c6bef8;
-    --accent-soft: #2a2550;
-    --on-accent: #17151f;
-    --good: #5fcb93;
-    --good-soft: #15271e;
-    --warning: #f0b94d;
-    --warning-soft: #2e2410;
-    --serious: #f0885a;
-    --critical: #f4906a;
-    --critical-soft: #341f17;
-    --val-loss: #ea7fa3;
-    --train: #8f91a6;
-    --slab: #1d1a2c;
-    --slab-ink: #edebf5;
-    --slab-ink-2: #b4b0c8;
-    --series-1: #a99df2;
-    --series-2: #f0885a;
-    --series-3: #5fcb93;
-    --series-4: #ea7fa3;
-    --series-5: #56c2d6;
-    --series-6: #e0b35a;
-    --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-    --pill-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-    color-scheme: dark;
+    --page: #101214;
+    --surface: #101214;
+    --surface-2: #1b1f23;
+    --ink: #eceef0;
+    --ink-2: #a3abb3;
+    --ink-3: #a3abb3;
+    --rule: #2c3237;
+    --rule-soft: #22272b;
+    --rule-strong: #59626a;
+    --accent: #7fb0ea;
+    --accent-strong: #abccf4;
+    --accent-soft: #1a2a3d;
+    --on-accent: #0b1622;
+    --good: #63bd83;
+    --good-soft: #15261b;
+    --warning: #dcaa4c;
+    --warning-soft: #2a2210;
+    --serious: #ee8757;
+    --critical: #f08770;
+    --critical-soft: #33191a;
+    --val-loss: #e0609a;
+    --train: #8b949c;
+    --slab: #08090a;
+    --slab-ink: #eceef0;
+    --slab-ink-2: #a9b0b7;
+    --series-1: #5b96dc;
+    --series-2: #e0703f;
+    --series-3: #2fa3c0;
+    --series-4: #5aa33c;
+    --series-5: #e0609a;
+    --series-6: #b98a2c;
+        color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --page: #0f0e14;
-  --surface: #18161f;
-  --surface-2: #211f2b;
-  --ink: #edebf5;
-  --ink-2: #a9a5bd;
-  --ink-3: #a9a5bd;
-  --rule: #2a2735;
-  --rule-soft: #221f2c;
-  --rule-strong: #3d394d;
-  --accent: #a99df2;
-  --accent-strong: #c6bef8;
-  --accent-soft: #2a2550;
-  --on-accent: #17151f;
-  --good: #5fcb93;
-  --good-soft: #15271e;
-  --warning: #f0b94d;
-  --warning-soft: #2e2410;
-  --serious: #f0885a;
-  --critical: #f4906a;
-  --critical-soft: #341f17;
-  --val-loss: #ea7fa3;
-  --train: #8f91a6;
-  --slab: #1d1a2c;
-  --slab-ink: #edebf5;
-  --slab-ink-2: #b4b0c8;
-  --series-1: #a99df2;
-  --series-2: #f0885a;
-  --series-3: #5fcb93;
-  --series-4: #ea7fa3;
-  --series-5: #56c2d6;
-  --series-6: #e0b35a;
-  --tooltip-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-  --pill-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  --page: #101214;
+  --surface: #101214;
+  --surface-2: #1b1f23;
+  --ink: #eceef0;
+  --ink-2: #a3abb3;
+  --ink-3: #a3abb3;
+  --rule: #2c3237;
+  --rule-soft: #22272b;
+  --rule-strong: #59626a;
+  --accent: #7fb0ea;
+  --accent-strong: #abccf4;
+  --accent-soft: #1a2a3d;
+  --on-accent: #0b1622;
+  --good: #63bd83;
+  --good-soft: #15261b;
+  --warning: #dcaa4c;
+  --warning-soft: #2a2210;
+  --serious: #ee8757;
+  --critical: #f08770;
+  --critical-soft: #33191a;
+  --val-loss: #e0609a;
+  --train: #8b949c;
+  --slab: #08090a;
+  --slab-ink: #eceef0;
+  --slab-ink-2: #a9b0b7;
+  --series-1: #5b96dc;
+  --series-2: #e0703f;
+  --series-3: #2fa3c0;
+  --series-4: #5aa33c;
+  --series-5: #e0609a;
+  --series-6: #b98a2c;
   color-scheme: dark;
 }
 
@@ -151,29 +149,30 @@
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
 
-  /* Geist, self-hosted (@fontsource-variable/geist). Monospace only for commands and code. */
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Archivo, self-hosted: a lettering grotesque with a width axis (font-stretch), used narrower in
+   * tables and axes (.narrow). Monospace only for commands and code. */
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Type scale: 12 / 14 (base of the dense UI) / 15 / 16 / 20 / 24. */
+  /* Type scale: 12 / 13.5 (dense UI) / 14.5 / 15 / 18 / 22. */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
-  --text-ui: 14px;
+  --text-ui: 13.5px;
   --text-ui--line-height: 20px;
-  --text-sm: 15px;
+  --text-sm: 14.5px;
   --text-sm--line-height: 22px;
-  --text-base: 16px;
-  --text-base--line-height: 24px;
-  --text-xl: 20px;
-  --text-xl--line-height: 28px;
-  --text-2xl: 24px;
-  --text-2xl--line-height: 32px;
+  --text-base: 15px;
+  --text-base--line-height: 23px;
+  --text-xl: 18px;
+  --text-xl--line-height: 25px;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 29px;
 
-  /* Shape: 24 px big surfaces, 32 px the dark block, 16 px images, pills for controls. */
-  --radius-surface: 24px;
-  --radius-slab: 32px;
-  --radius-image: 16px;
-  --radius-control: 999px;
+  /* Shape: square corners, barely eased. Nothing floats, so nothing casts a shadow. */
+  --radius-surface: 3px;
+  --radius-slab: 3px;
+  --radius-image: 2px;
+  --radius-control: 3px;
 }
 
 html {
@@ -204,6 +203,11 @@ html {
     --filter-bar-h: var(--filter-bar-h-measured, 0px);
   }
 }
+/* A box with its own horizontal scroll is what its sticky content sticks to, not the page: the
+ * offset of the bars would push a table head down over its first rows. */
+.overflow-x-auto {
+  --sticky-top: 0px;
+}
 /* The target of an anchor stops under the bars, not behind them. */
 [id] {
   scroll-margin-top: calc(var(--sticky-top) + var(--sticky-gap));
@@ -213,9 +217,10 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 15px;
+  line-height: 23px;
   font-variant-numeric: tabular-nums;
+  word-spacing: 0.06em; /* Archivo sets a narrow space */
   -webkit-font-smoothing: antialiased;
 }
 
@@ -233,6 +238,11 @@ body {
 
 .tnum {
   font-variant-numeric: tabular-nums;
+  word-spacing: 0.06em; /* Archivo sets a narrow space */
+}
+/* The narrow width of Archivo, for labels of tables, axes and dense figures. */
+.narrow {
+  font-stretch: 88%;
 }
 
 :focus-visible {

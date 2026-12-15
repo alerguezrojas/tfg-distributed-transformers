@@ -9,7 +9,6 @@ parte de una ruta). Sin torch ni Streamlit.
 from __future__ import annotations
 
 import importlib.util
-import zipfile
 
 import numpy as np
 
@@ -189,7 +188,7 @@ def cam_evolution(run: RunInfo, k: int, max_epochs: int) -> schemas.CamEvolution
                 if k >= z["cam"].shape[0]:
                     continue
                 ci = int(z["cam_class"][k]) if "cam_class" in z.files else None
-        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        except (*cases.NPZ_ERRORS, KeyError):
             continue
         rows.append(schemas.CamEpoch(
             epoch=e, cam_class=ci if ci is not None and 0 <= ci < len(classes) else None))

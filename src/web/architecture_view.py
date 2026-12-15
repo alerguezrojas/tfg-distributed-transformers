@@ -57,6 +57,8 @@ ENTROPY_UNIFORM = 0.97        # above in every block: attention not yet selectiv
 VANISHING_RATIO = 100.0       # activation-gradient RMS first-vs-last block
 SIMILAR_RATIO = 10.0          # up to this factor the gradient "has a similar size" in every block
 RANK_COLLAPSE = 0.05          # effective-rank fraction below: the tokens span ~one direction
+# Row for the parameters that no stage holds (``complete_spec``).
+_OTHER, _OTHER_WHAT = "Other", "Parameters outside the stages above"
 DEAD_UPDATE = 1e-3            # relative update below: the block barely changes its input
 
 
@@ -154,7 +156,7 @@ def complete_spec(spec: dict[str, Any]) -> dict[str, Any]:
             if n.get("key") == "tokens" and not n.get("params"):
                 n["params"] = rest
     elif rest > 0:
-        rows.append({"stage": "Other", "operator": "Parameters outside the stages above",
+        rows.append({"stage": _OTHER, "operator": _OTHER_WHAT,
                      "shape": None, "blocks": None, "params": rest})
     return {**spec, "table": rows, "nodes": nodes or spec.get("nodes")}
 
@@ -163,7 +165,14 @@ def stage_rows(spec: dict[str, Any]) -> list[dict[str, Any]]:
     """The by-stage table under the figure: stage, operator, measured output shape, blocks,
     parameters (``Stage`` is the row label of the spec). The rows add up to the model total
     (see :func:`complete_spec`)."""
-    return [{tr("Stage", "Etapa"): r.get("stage"), tr("Operator", "Operador"): r.get("operator"),
+    def text(v: Any) -> Any:
+        if v == _OTHER:
+            return tr(_OTHER, "Resto")
+        if v == _OTHER_WHAT:
+            return tr(_OTHER_WHAT, "Parámetros fuera de las etapas de arriba")
+        return short(v) if isinstance(v, str) else v
+
+    return [{tr("Stage", "Etapa"): text(r.get("stage")), tr("Operator", "Operador"): text(r.get("operator")),
              tr("Output shape", "Forma de salida"): r.get("shape") or "-",
              tr("Blocks", "Bloques"): "" if r.get("blocks") is None else str(r["blocks"]),
              tr("Parameters", "Parámetros"): fmt_params(r.get("params"))}

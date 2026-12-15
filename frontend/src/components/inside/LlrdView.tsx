@@ -5,7 +5,7 @@ import { themeFor } from "../../lib/charts";
 import { llrdOption } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
-import { Panel } from "../ui/primitives";
+import { Plate } from "../ui/primitives";
 import { HowToRead, Notice } from "./common";
 
 export function LlrdView({ llrd }: { llrd: LlrdStudy }) {
@@ -16,9 +16,9 @@ export function LlrdView({ llrd }: { llrd: LlrdStudy }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm">{llrd.sentence}</p>
-      <Panel className="px-5 py-4 sm:px-6">
+      <Plate>
         <EChart option={option} height={300} label={t("llrd.chart")} />
-      </Panel>
+      </Plate>
       <HowToRead>
         {t("llrd.how", { decay: llrd.decay })}
       </HowToRead>

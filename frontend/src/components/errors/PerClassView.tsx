@@ -9,7 +9,7 @@ import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Panel, Segmented } from "../ui/primitives";
+import { Segmented } from "../ui/primitives";
 import { ClassChips, DataSwitch, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -43,8 +43,8 @@ export function PerClassView() {
 function Bar({ value, tone }: { value: number | null | undefined; tone?: "accent" }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 w-16 shrink-0 rounded-[3px] bg-rule-soft" aria-hidden>
-        <span className={cn("block h-1.5 rounded-[3px]", tone === "accent" ? "bg-accent" : "bg-ink-2")} style={{ width: `${(value ?? 0) * 100}%` }} />
+      <span className="h-1.5 w-16 shrink-0 rounded-[1px] bg-rule-soft" aria-hidden>
+        <span className={cn("block h-1.5 rounded-[1px]", tone === "accent" ? "bg-accent" : "bg-ink-2")} style={{ width: `${(value ?? 0) * 100}%` }} />
       </span>
       <span className="tabular-nums">{f3(value)}</span>
     </span>
@@ -73,7 +73,7 @@ function Body({ r }: { r: PerClassResult }) {
         {fromCsv ? r.origin_note : t("err.pc.scores", { note: r.note, where })}
         {!fromCsv && r.threshold_note && r.threshold != null ? ` ${r.threshold_note}` : ""}
       </ScopeNote>
-      <Panel className="p-2 sm:p-4">
+      <div className="overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3">
           <h3 className="m-0 text-base font-semibold">{t("err.pc.title")}</h3>
           <Segmented label={t("err.pc.order")} options={sorts} value={sort} onChange={setSort} />
@@ -111,7 +111,7 @@ function Body({ r }: { r: PerClassResult }) {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <HowToRead>
         {t("err.pc.how")}
         {fromCsv ? "" : ` ${t("err.pc.howSupport")}`}

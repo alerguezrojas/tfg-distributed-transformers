@@ -213,7 +213,8 @@ def build_eval_cmd(checkpoint: str | list[str], config: str, *, model: str | Non
                    save_predictions: str | None = None,
                    save_predictions_auto: bool = False,
                    data_root: str | None = None, machine: str | None = None,
-                   overrides: list[str] | None = None, tta: int = 1) -> list[str]:
+                   overrides: list[str] | None = None, tta: int = 1,
+                   ffn_widths: list[str] | None = None) -> list[str]:
     """Build the eval.py command (held-out evaluation). Several checkpoints = an ensemble
     (eval.py averages their probabilities); ``tta`` > 1 averages flips/rotations too."""
     checkpoints = [checkpoint] if isinstance(checkpoint, str) else list(checkpoint)
@@ -239,6 +240,8 @@ def build_eval_cmd(checkpoint: str | list[str], config: str, *, model: str | Non
         cmd += ["--save-predictions"]       # no path: eval.py picks the run's log folder
     if tta and tta > 1:
         cmd += ["--tta", str(tta)]
+    for w in ffn_widths or []:
+        cmd += ["--ffn-width", w]
     return cmd + _config_flags(machine, overrides)
 
 
@@ -800,6 +803,10 @@ def eval(
              "(the web Inspector reads them)."),
     tta: int = typer.Option(1, "--tta", help="Test-time augmentation: 1 (off), 2, 4 or 8 "
                             "flips/90° rotations averaged. Only for images without orientation."),
+    ffn_width: Optional[List[str]] = typer.Option(
+        None, "--ffn-width", help="Elastic model (matvit_*) only: FFN width to evaluate at "
+                                  "(0.125, 0.25, 0.5, 1.0 or 'all'); repeat for several. Pair it "
+                                  "with --threshold-from val in eval.py."),
     machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
     set_: Optional[List[str]] = typer.Option(None, "--set", help=_SET_HELP),
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),

@@ -6,8 +6,35 @@
 
 ## Estado actual
 
-> Actualizado el 14/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 15/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**En curso (15/12/2026), a petición del autor:**
+
+- **HistoEncoder en PANDA** (backbone registrado, PR #404). Dos colas, tres semillas cada una, con
+  la misma red y los pesos de ImageNet (`xcit_small_12_p16_224.fb_in1k`) como control:
+  en la 3060 Ti a 512 px (`configs/train_panda_histoencoder.yaml`) y en la V100 de VERODE con
+  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **A 512 px, terminado:** empate
+  en QWK de test (0,817 ± 0,010 frente a 0,814 ± 0,010; diferencia +0,002 [−0,015; +0,021]) y algo
+  mejor en el AUC de ISUP ≥ 1 (+0,008 [+0,002; +0,014]). **A 1024 px, en marcha:** con la semilla 42,
+  0,877 frente a 0,853 (TTA); faltan las semillas 43 y 44. **Siguiente paso:** la tabla completa en
+  [`datasets/panda.md`](datasets/panda.md) cuando acabe la V100, con los logs de los dos equipos.
+- **Predictor con XCiT** (fuera de muestra): la memoria se acerca (5,4 GB predichos, 5,8 medidos),
+  pero el tiempo por época en la 3060 Ti se queda corto en torno a un 30 %. **Siguiente paso:**
+  medida limpia con la GPU libre antes de documentarlo.
+- **Modelos elásticos, primera fase** (MatViT, PR #407): código, predicción del entrenamiento
+  conjunto (hipótesis, [`performance_model.md`](performance_model.md) §10) y estudio de coste.
+  **Siguiente paso:** medir con `scripts/elastic_cost_study.py` en la 3060 Ti y en la V100
+  (`cluster/experiments/v100_elasticos.sh`, encolado detrás de HistoEncoder) y después el primer
+  entrenamiento conjunto.
+- **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
+  rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
+  cabecera de las tablas con desplazamiento tapara filas (PR #410).
+- **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
+  lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.12.0 (15/12/2026):** MatViT, HistoEncoder como backbone, web "Lámina" y la
+documentación pública. Los experimentos de arriba siguen en marcha y no forman parte de la versión.
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
@@ -160,7 +187,11 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   tiempo, `--monitor` +9 %, `--layers hooks` +8 % ([inspeccion.md](inspeccion.md)).
 - **Modelos elásticos** que propuso el tutor (MatFormer, Flextron, AmoebaLLM, FlexRank;
   [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
-  propuesto, pendiente de que el tutor lo confirme.
+  propuesto, pendiente de que el tutor lo confirme. **Primera fase implementada** (rama
+  `feat/modelos-elasticos`): backbone `matvit_*` con FFN anidado y sus submodelos independientes,
+  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` (hipótesis) y
+  `scripts/elastic_cost_study.py`. Falta medirlo en la 3060 Ti, la T4 y la V100 (§10 de
+  `performance_model.md`) y entrenarlo en PathMNIST.
 - **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías
@@ -766,6 +797,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
 - [x] Registro de backbones (`BackboneSpec`), adaptador `hf:` de `transformers`, I-JEPA ViT-H/14 y
       sonda lineal (`model.freeze_backbone`); guía en [modelos/README.md](modelos/README.md).
 - [ ] Entrenar y comparar JEPA frente a un ViT supervisado en PANDA (alumno nuevo; protocolo en la guía).
+- [x] HistoEncoder (XCiT, patología de próstata) registrado; pendiente entrenarlo en PANDA.
 - [ ] Normalización propia del backbone (hoy solo se avisa si difiere de ImageNet).
 
 ### Fase 4 — Instrumentación, observabilidad e inferencia

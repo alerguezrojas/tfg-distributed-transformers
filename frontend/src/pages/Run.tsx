@@ -51,7 +51,7 @@ function LiveBadge({ text }: { text: string }) {
   const t = useT();
   return (
     <span className="inline-flex items-center gap-2 text-ui text-ink-2">
-      <span aria-hidden className="size-2 rounded-full bg-accent motion-safe:animate-pulse" />
+      <span aria-hidden className="size-2 rounded-full bg-serious motion-safe:animate-pulse" />
       <span className="font-medium text-ink">{t("run.live")}</span>
       {text && <span>{text}</span>}
     </span>
@@ -76,8 +76,8 @@ function RunBar({ detail }: { detail: RunDetail }) {
   return (
     <>
       {/* Sticky under the main bar from ``sm`` up; its height reaches the CSS as --run-bar-h. */}
-      <div ref={bar} className="z-20 border-b border-rule bg-surface/95 backdrop-blur-md sm:sticky sm:top-[var(--nav-h)]">
-        <div className="mx-auto flex min-h-12 max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-0 px-4 py-0.5 md:px-6">
+      <div ref={bar} className="z-20 border-b border-rule bg-surface sm:sticky sm:top-[var(--nav-h)]">
+        <div className="mx-auto flex min-h-12 max-w-[1320px] flex-wrap items-center gap-x-5 gap-y-0 px-4 py-0.5 md:px-6">
           <div className="min-w-0 py-1 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
             {runHeading(run.model, run.dataset)}
             {details && <span className="ml-2.5 text-ui font-normal tracking-normal text-ink-2">{details}</span>}
@@ -91,7 +91,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  cn(TAB, isActive ? "border-accent font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")
+                  cn(TAB, isActive ? "border-ink font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink")
                 }
               >
                 {t(label)}

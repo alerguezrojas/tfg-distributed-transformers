@@ -10,7 +10,7 @@ export const BLOCK_MAP_KEY = "act_rms";
 export const HOT_SHARE = 0.2;
 
 export interface BlockRow {
-  /** Row label, 'Block 3' for 'blocks.3'; any other layer keeps its own name. */
+  /** Row label, 'Block 4' for 'blocks.3'; any other layer keeps its own name. */
   name: string;
   /** One value per epoch; ``null`` where the monitor logged none. */
   values: (number | null)[];
@@ -33,11 +33,17 @@ export interface BlockStudy {
 
 const finite = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
-/** 'blocks.11' -> 'Block 11'. */
+/** 'blocks.11' -> 'Block 12': people count blocks from one, as in the rest of the page (``blockNumber``). */
 export function blockName(layer: string): string {
-  const m = /^blocks\.(\d+)$/.exec(layer);
-  return m ? t("block.n", { n: m[1] ?? "" }) : layer;
+  const m = /^(blocks|cls_attn_blocks|blocks_token_only)\.(\d+)$/.exec(layer);
+  if (!m) return layer;
+  // XCiT and CaiT end in a few layers where only the class token attends.
+  return t(m[1] === "blocks" ? "block.n" : "block.clsN", { n: Number(m[2]) + 1 });
 }
+
+/** The same inside a sentence the server wrote with the name of the module ('... in blocks.0.'). */
+export const namedBlocks = (text: string): string =>
+  text.replace(/(?<![\w.])(?:backbone\.)?blocks\.(\d+)\b(?!\.\w)/g, (_, i: string) => t("block.inText", { n: Number(i) + 1 }));
 
 /** Travel of one row: max - min over the epochs.
  *
@@ -91,13 +97,18 @@ export function rampRgb(stops: readonly (readonly [number, number, number])[], t
   return `rgb(${[0, 1, 2].map((q) => Math.round(a[q]! + (b[q]! - a[q]!) * f)).join(",")})`;
 }
 
-/** Violet on dark: the ramp of the dark block, in both themes. */
+/** Dark to light through warm tones, apart from the pinks and purples of the stained tissue it is
+ * drawn over: the ramp of the maps on the image viewer, in both themes. */
 export const SLAB_RAMP = [
-  [36, 31, 58],
-  [76, 63, 176],
-  [185, 176, 242],
-  [242, 239, 255],
+  [38, 28, 24],
+  [140, 58, 44],
+  [224, 122, 66],
+  [244, 203, 116],
+  [255, 250, 226],
 ] as const;
+
+/** The same ramp as hex stops, for the pixel maps and the CSS gradients. */
+export const SLAB_HEX: string[] = SLAB_RAMP.map((c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`);
 
 /** 'Blocks 0 to 9', 'Block 4', 'Blocks 1, 3 and 7 to 9' from a sorted list of block numbers. */
 function listBlocks(names: string[]): string {
@@ -125,8 +136,13 @@ export function describeTravel(s: BlockStudy): string {
   const calm = s.rows.filter((r) => r.share <= HOT_SHARE);
   const peak = (r: BlockRow) => (r.peakEpoch == null ? "" : t("block.peak", { epoch: r.peakEpoch }));
   const [first, ...rest] = hot;
-  let text = t("block.lead", { name: first!.name, peak: peak(first!) });
-  if (rest.length) text += `; ${rest.map((r) => t("block.follows", { name: r.name.toLowerCase(), peak: peak(r) })).join("; ")}`;
+  const named = (r: BlockRow) => {
+    const n = /^(?:Block|Bloque) (\d+)$/.exec(r.name)?.[1];
+    return n === undefined ? r.name : t("block.inText", { n });
+  };
+  const lead = named(first!);
+  let text = t("block.lead", { name: lead.charAt(0).toUpperCase() + lead.slice(1), peak: peak(first!) });
+  if (rest.length) text += `; ${rest.map((r) => t("block.follows", { name: named(r), peak: peak(r) })).join("; ")}`;
   text += ".";
   if (calm.length) text += ` ${t(calm.length === 1 ? "block.barely1" : "block.barelyN", { blocks: listBlocks(calm.map((r) => r.name)) })}`;
   return text;

@@ -4,6 +4,93 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-15
+
+Modelos elásticos (primera fase), HistoEncoder como backbone, web con sistema visual propio,
+reproducción de entrenamientos y visor por capas, y documentación pública al día.
+
+### Añadido
+
+- **[`CONTRIBUTING.md`](CONTRIBUTING.md) y [`CITATION.cff`](CITATION.cff)**, y un test que
+  comprueba que los enlaces internos de la documentación existen y que la cita lleva la versión del
+  proyecto.
+- **Modelos elásticos, primera fase (MatViT)**: `matvit_{tiny,small,base}_patch16_224`, un ViT de
+  timm con el FFN anidado (dff/8, dff/4, dff/2, dff; pesos de timm y mismos nombres de parámetros).
+  En `train()` sortea un ancho por paso, el mismo en todos los bloques y en todos los *ranks* de DDP,
+  con un contador guardado en el checkpoint y sin tocar el estado aleatorio global; en `eval()`
+  usa el ancho completo (`set_width` lo fija). Las redes pequeñas reales se registran como
+  `matvit_*.ffn12`/`.ffn25`/`.ffn50` y `extract_submodel` las saca de un elástico. `model_parallel`,
+  `pipeline` y `fsdp` lo rechazan con un error claro. Apartado en
+  [`docs/modelos/README.md`](docs/modelos/README.md).
+- **El perfilador y `paravit estimate` aceptan cualquier backbone registrado**
+  (`histoencoder_prostate_s`, `matvit_small_patch16_224.ffn25`…), sin descargar pesos. Los números de
+  los modelos de timm no cambian.
+- **`eval.py --ffn-width`** (repetible o `all`): evalúa un checkpoint elástico a cada ancho del FFN y
+  etiqueta los ficheros (`ffn25_test_preds_<sello>.npz`) para no pisar el test normal.
+- **`predict_joint_training`** (`src/performance_model.py`): tiempo por época del entrenamiento
+  conjunto de un modelo anidado, `Σ p_i · t_i`, y su memoria (la del modelo completo). **Hipótesis
+  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026).
+- **`scripts/elastic_cost_study.py`**: mide paso de entrenamiento, VRAM y potencia de cada ancho
+  (independiente, elástico fijo y elástico con reparto exacto de anchos) y los compara con el predictor
+  en un CSV que se escribe fila a fila y se amplía entre tandas; calentamiento y medida con duración
+  mínima y pasadas en orden alterno.
+- `paravit eval --ffn-width`; `paravit benchmark` mide un elástico a ancho completo; el perfilador
+  solo construye backbones registrados de timm (no I-JEPA ni `hf:`).
+- **HistoEncoder como backbone registrado** (`histoencoder_prostate_s` y `_m`): el modelo de base
+  de patología de próstata de Pohjonen et al. (J. Pathol. Inform. 2026; XCiT-S/16 y XCiT-M/16,
+  DINO con 48 M de teselas, Apache-2.0). Arquitectura de timm sin dependencias extra; los pesos se
+  descargan con `torch.hub`, se verifican por SHA-256 y se cargan con `strict=True`. Pooling
+  `cls`/`mean`, LLRD, sonda lineal y `single`/`ddp`; `model_parallel` lo rechaza. Config
+  `configs/train_panda_histoencoder.yaml` y apartado en [`docs/modelos/README.md`](docs/modelos/README.md).
+  Pendiente: entrenarlo en PANDA y compararlo con el ViT de ImageNet.
+- **Web v2, reproducción de un entrenamiento** (pestaña Training, *Replay*; `GET
+  /api/runs/{id}/replay`): las curvas, las muestras del monitor moviéndose por la matriz de
+  confusión, el Grad-CAM y el perfil por bloques, época a época y con un solo reloj. Detalle en
+  [`docs/web_v2.md`](docs/web_v2.md).
+- **Web v2, visor por capas**: la radiografía enseña la imagen junto al mapa, una tira con todos los
+  bloques que se puede reproducir, el paso de entrenamiento dibujado a escala y una matriz módulo ×
+  bloque con la medida que se elija.
+
+### Cambiado
+
+- **README y documentación para quien visita el repositorio**: README nuevo (qué es, uso, web,
+  resultados con su fuente, origen y resumen en inglés), índice de [`docs/`](docs/README.md)
+  agrupado por lo que se busca, guías de entrada al día (seis estrategias, `paravit web`, todos los
+  comandos) y el manual del panel de Streamlit en su propio documento
+  ([`docs/panel_streamlit.md`](docs/panel_streamlit.md)).
+- **Web v2, sistema visual "Lámina"**: tinta sobre blanco, filetes en lugar de cajas, Archivo en
+  lugar de Geist y el color reservado para los datos. Desaparecen el violeta, las píldoras y la pila
+  isométrica. Reglas en [`docs/web_v2.md`](docs/web_v2.md), "Sistema visual".
+- **Web v2**: bloques y cabezas de atención se numeran desde uno en todas las páginas (antes unas
+  empezaban en cero y otras en uno).
+
+### Corregido
+
+- **Web v2, cabeceras que tapaban filas**: en las tablas con desplazamiento horizontal (Comparar,
+  Errores, Predictor, Radiografía…) la cabecera fija bajaba la altura de la barra principal y
+  ocultaba las primeras filas; en Comparar podía esconder un run entero.
+- **Test intermitente de DDP con ZeRO-1 y compresión** (`tests/integration/test_ddp_zero_comm_hook.py`):
+  a veces un proceso abortaba con SIGABRT ("terminate called without an active exception") porque
+  objetos de DDP y ZeRO con ciclos de referencias se destruían después de cerrar el grupo de
+  procesos. Ahora se recolectan antes de `destroy_process_group`. Solo cambia el test.
+- **Titular de Compare**: ya no compara tiempo ni energía entre máquinas distintas, entre un run con
+  traza profunda y otro sin ella, ni con un run que no ha terminado.
+- **Calibración en la web**: las barras ocupan su tramo de confianza (antes eran líneas finas).
+- **Energía a partir de la potencia muestreada** (web v2, panel clásico e informe): los tramos sin
+  muestras ya no cuentan. Cuando el proceso escribe un checkpoint en un disco lento, el muestreador se
+  para más de un minuto y la integral unía los dos extremos con una rampa inventada: en el run
+  `29112026_223539` daba 189.9 Wh y ahora 151.5 (el trainer midió 147.9 en las épocas). La web dice
+  cuánto tiempo falta y corta ahí las curvas.
+- **Web v2**: un `.npz` a medio escribir ya no da un error 500; el tono de la tabla de módulos no se
+  satura por un solo módulo lento; y los ejes en español separan los miles como el resto de la página.
+- **Grad-CAM del monitor en XCiT y CaiT** (también HistoEncoder): no se guardaba ningún mapa, porque
+  se quitaba un token de clase que los bloques de parches de estas redes no llevan. Los runs ya
+  hechos siguen sin mapas.
+- **Dentro del modelo con redes sin especificación formal** (XCiT): la figura sitúa los bloques en su
+  etapa, omite `Dropout` e `Identity` y usa filetes en lugar de cajas.
+- **Los tests usan siempre la CPU**, también en una máquina con GPU (`tests/conftest.py`): antes
+  competían con el entrenamiento en marcha.
+
 ## [1.11.0] - 2026-12-14
 
 ### Añadido
@@ -1573,7 +1660,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.8.0...v1.9.0
