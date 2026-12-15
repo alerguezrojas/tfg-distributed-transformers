@@ -14,10 +14,11 @@
 - **HistoEncoder en PANDA** (backbone registrado, PR #404). Dos colas, tres semillas cada una, con
   la misma red y los pesos de ImageNet (`xcit_small_12_p16_224.fb_in1k`) como control:
   en la 3060 Ti a 512 px (`configs/train_panda_histoencoder.yaml`) y en la V100 de VERODE con
-  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **Siguiente paso:** tabla de QWK
-  de test por semilla con bootstrap pareado (`paravit compare-preds`) en
-  [`datasets/panda.md`](datasets/panda.md). Primer dato, una sola semilla: 0,822 de test a 512 px
-  (el ViT-S de ImageNet, 0,794 de media con tres).
+  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **A 512 px, terminado:** empate
+  en QWK de test (0,817 ± 0,010 frente a 0,814 ± 0,010; diferencia +0,002 [−0,015; +0,021]) y algo
+  mejor en el AUC de ISUP ≥ 1 (+0,008 [+0,002; +0,014]). **A 1024 px, en marcha:** con la semilla 42,
+  0,877 frente a 0,853 (TTA); faltan las semillas 43 y 44. **Siguiente paso:** la tabla completa en
+  [`datasets/panda.md`](datasets/panda.md) cuando acabe la V100, con los logs de los dos equipos.
 - **Predictor con XCiT** (fuera de muestra): la memoria se acerca (5,4 GB predichos, 5,8 medidos),
   pero el tiempo por época en la 3060 Ti se queda corto en torno a un 30 %. **Siguiente paso:**
   medida limpia con la GPU libre antes de documentarlo.
@@ -27,7 +28,10 @@
   (`cluster/experiments/v100_elasticos.sh`, encolado detrás de HistoEncoder) y después el primer
   entrenamiento conjunto.
 - **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
-  rehecho ([`web_v2.md`](web_v2.md)). Pendiente: la opinión del autor sobre el nuevo aspecto.
+  rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
+  cabecera de las tablas con desplazamiento tapara filas (PR #410).
+- **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
+  lectores y guías de entrada. Quien visita el repositorio los ve al publicar la 1.12.0 en `main`.
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).

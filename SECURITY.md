@@ -1,7 +1,7 @@
 # Política de seguridad
 
-ParaViT-Lab es un proyecto académico de código abierto. No hay versiones con soporte formal: se
-corrige sobre la rama `develop` y llega a `main` con el siguiente cierre de bloque.
+ParaViT-Lab es un proyecto académico de código abierto. Solo recibe
+correcciones la última versión publicada: se corrige en `develop` y llega a `main` con la siguiente.
 
 ## Cómo informar de una vulnerabilidad
 
@@ -13,13 +13,14 @@ y la versión o el commit afectado. Se responderá en cuanto sea posible, sin pl
 
 - El código de `src/` y `scripts/`: carga de checkpoints, lectura de configuración, ejecución de
   comandos y manejo de ficheros.
-- El panel web (`src/web/`), en especial la importación de runs (zip o carpeta) y la lectura de
-  `logs/`: no debe leer ni escribir fuera de `logs/`.
+- La web (`src/api/`, `frontend/`), en especial el código de escritura que protege el lanzamiento de
+  entrenamientos (`src/jobs/`), y el panel clásico (`src/web/`), en especial la importación de runs:
+  no deben leer ni escribir fuera de `logs/` y `jobs/`.
 - Los flujos de CI (`.github/`).
 
 Fuera de alcance: vulnerabilidades en dependencias de terceros que ya tengan aviso público (las
-vigilan Dependabot y la auditoría de CI), y el uso del panel expuesto en una red no confiable (está
-pensado para uso local y de solo lectura).
+vigilan Dependabot y la auditoría de CI), y el uso de la web expuesta en una red no confiable (está
+pensada para uso local y solo escucha en `127.0.0.1`).
 
 ## Reglas del proyecto
 

@@ -1,139 +1,204 @@
 <div align="center">
 
-# Entrenamiento distribuido de modelos abiertos de aprendizaje automático basados en Transformers
+# ParaViT-Lab
 
-### ParaViT-Lab
-
-**Trabajo de Fin de Grado · Grado en Ingeniería Informática · Universidad de La Laguna**
+**Entrenamiento distribuido de Vision Transformers y predicción de su coste antes de entrenar**
 
 [![CI](https://github.com/alerguezrojas/tfg-distributed-transformers/actions/workflows/ci.yml/badge.svg)](https://github.com/alerguezrojas/tfg-distributed-transformers/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=alerguezrojas_tfg-distributed-transformers&metric=alert_status)](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers)
+[![Versión](https://img.shields.io/github/v/release/alerguezrojas/tfg-distributed-transformers?label=versi%C3%B3n)](https://github.com/alerguezrojas/tfg-distributed-transformers/releases)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=alerguezrojas_tfg-distributed-transformers&metric=alert_status)](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers)
-[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=alerguezrojas_tfg-distributed-transformers&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers)
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=alerguezrojas_tfg-distributed-transformers&metric=reliability_rating)](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers)
-[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=alerguezrojas_tfg-distributed-transformers&metric=security_rating)](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers)
+[![Licencia](https://img.shields.io/badge/licencia-GPLv3-lightgrey)](LICENSE)
 
-**Autor:** Alejandro Rodríguez Rojas · **Tutor:** Francisco Carmelo Almeida Rodríguez · **Cotutor:** Daniel Suárez Labena
+[Primeros pasos](docs/primeros_pasos.md) ·
+[Guía de uso](docs/guia_de_uso.md) ·
+[Documentación](docs/README.md) ·
+[Cambios](CHANGELOG.md) ·
+[English summary](#english-summary)
 
 </div>
 
----
+ParaViT-Lab (`paravit`) entrena modelos de visión en una o varias GPU y **estima con fórmulas
+cuánto tiempo, memoria y energía costará un entrenamiento** antes de lanzarlo. Registra cada
+entrenamiento, o *run*, y lo muestra en una web local donde se puede seguir, comparar e
+inspeccionar capa a capa.
 
-## Descripción
+El proyecto nació como Trabajo de Fin de Grado en la Universidad de La Laguna y continúa como
+trabajo de investigación. El repositorio incluye los registros de más de 200 runs, así que la web y
+el predictor se pueden explorar sin GPU y sin descargar ningún dataset.
 
-Este Trabajo de Fin de Grado entrena un modelo **Vision Transformer** para la clasificación
-multietiqueta de imágenes de satélite Sentinel-2 (**BigEarthNet-S2**, 19 clases de cobertura
-terrestre) y analiza, mediante mediciones reales, **cómo escala el entrenamiento al distribuirlo**
-entre varias GPU o entre GPU y CPU. Junto al modelo, el proyecto proporciona una **estimación
-analítica** que predice tiempo, memoria, energía, coste y calidad *sin necesidad de entrenar*; un
-**benchmark** que la contrasta con medidas empíricas en la propia máquina; y un **panel web** para
-visualizar y comparar los resultados (incluida una vista que enfrenta, por métrica, la estimación
-analítica, el benchmark y el entrenamiento real). Toda la funcionalidad se gobierna desde una única herramienta de línea de
-órdenes, **`paravit`**. El sistema desarrollado se denomina **ParaViT-Lab** (*Parallel/Parallax ViT
-Lab*); el antiguo comando `tfg` se conserva como alias retrocompatible.
+![Página principal de la web: un entrenamiento en curso, el mejor resultado de cada dataset y la lista de runs](docs/img/web/runs.png)
 
-## Resultados principales
+## Qué ofrece
 
-- **Calidad del modelo:** ViT-Base preentrenado alcanza un **F1 macro de 0,6816 en validación** y
-  **0,6200 en el test oficial** (umbral fijo 0,5; 0,6308 con el umbral ajustado sobre el propio test,
-  una cifra algo optimista) sobre el conjunto completo, usando solo
-  las 3 bandas RGB de las 10 disponibles.
-- **Estudio controlado de estrategias** (mismo modelo, mismos datos y épocas, 2× Tesla T4):
-
-  | Estrategia | Aceleración | Lectura |
-  |---|---|---|
-  | Paralelismo de datos (DDP) | **1,99×** | escala casi lineal cuando el cuello es el cómputo |
-  | Paralelismo de modelo | 1,06× | no acelera, pero permite entrenar modelos que no entran en una GPU (vit_large) |
-  | Precisión mixta (1 GPU) | **3,69×** | los núcleos tensoriales superan a añadir una segunda GPU |
-  | DDP + precisión mixta | **5,71×** | se combinan, pero por debajo del producto teórico (7,3×) |
-  | GPU + CPU (heterogéneo) | 0,12× | el entrenamiento síncrono avanza al ritmo del dispositivo más lento |
-
-- **Predicción validada:** el estimador analítico predice tiempo, memoria y energía con un error
-  inferior al 10 % en el régimen limitado por cómputo, y anticipó los desbordamientos de memoria
-  antes de ejecutarlos.
-
-## Calidad del código
-
-El proyecto se acompaña de una batería de **más de 1.200 pruebas automáticas** ejecutadas en integración
-continua y se analiza de forma continua en
-[SonarCloud](https://sonarcloud.io/summary/overall?id=alerguezrojas_tfg-distributed-transformers):
-calificación **A en mantenibilidad**, **A en fiabilidad** y **A en seguridad**, con un **0,0 % de
-código duplicado** sobre ~10 500 líneas (las insignias de la cabecera reflejan el último análisis).
-
-## Requisitos previos
-
-- **git** y **[uv](https://docs.astral.sh/uv/)** (el gestor de paquetes de Python; instala la versión
-  de Python necesaria de forma automática).
-- Una **GPU NVIDIA** y el **conjunto de datos** únicamente son necesarios para *entrenar*. Para
-  explorar el proyecto (panel web, estimación, pruebas) **es suficiente con una CPU**: el repositorio
-  ya incluye los resultados reales de los entrenamientos.
+- **Seis estrategias de entrenamiento con el mismo bucle:** una GPU, paralelismo de datos (DDP, con
+  ZeRO-1 y compresión del gradiente opcionales), FSDP, paralelismo de modelo, *pipeline* y reparto
+  entre GPU y CPU. Cambiar de estrategia es cambiar una opción.
+- **Predictor analítico:** tiempo por época, memoria por GPU, energía y coste en la nube, sin GPU.
+  Cubre todas las estrategias salvo FSDP. Cada fórmula se contrasta con entrenamientos reales.
+- **Modelos:** los de [timm](https://github.com/huggingface/pytorch-image-models) (ViT, Swin,
+  ConvNeXt, ResNet…) y un [registro](docs/modelos/README.md) para los demás, como I-JEPA o
+  HistoEncoder.
+- **Datasets:** BigEarthNet-S2 (satélite), MedMNIST (imagen médica de baja resolución) y PANDA
+  (biopsias de próstata). [Añadir otro](docs/datasets/README.md) no exige tocar el entrenamiento.
+- **Inspección del entrenamiento:** predicciones por imagen, calibración, Grad-CAM, estadísticas
+  por capa y una radiografía que mide cada módulo de la red durante un paso real.
+- **Comparación con rigor:** varias semillas por configuración, *bootstrap* emparejado sobre las
+  predicciones de test y partición fija entre modelos.
+- **Local, clúster o Kaggle:** lanzamiento en segundo plano, integración con
+  [Slurm](cluster/README.md) y [kernels de Kaggle](kaggle/README.md) con dos T4.
 
 ## Instalación
 
-```bash
-# 1. Instalar uv (Linux/macOS; en Windows PowerShell: irm https://astral.sh/uv/install.ps1 | iex)
-curl -LsSf https://astral.sh/uv/install.sh | sh
+Hacen falta `git` y [uv](https://docs.astral.sh/uv/), que instala la versión de Python necesaria.
+La GPU NVIDIA y los datasets solo se necesitan para entrenar.
 
-# 2. Clonar el repositorio e instalar el entorno (uv crea .venv con las dependencias)
+```bash
 git clone https://github.com/alerguezrojas/tfg-distributed-transformers.git
 cd tfg-distributed-transformers
 uv sync
-
-# 3. Iniciar el menú interactivo
-uv run paravit.py menu
+uv run paravit.py doctor        # comprueba Python, torch, GPU, rutas y disco
 ```
 
-## Uso: el menú interactivo (`paravit menu`)
+## Uso
 
-Constituye la forma más sencilla de utilizar el proyecto: un menú guiado que solicita los parámetros
-de manera secuencial, sin necesidad de memorizar ninguna orden. Desde él es posible:
-
-- **Estimar** de forma analítica una configuración mediante fórmulas, **sin GPU**: tiempo, memoria,
-  energía, coste y F1 esperada.
-- **Entrenar** con la estrategia deseada: una GPU, varias GPU con DDP, paralelismo de modelo o GPU+CPU.
-- **Medir** de forma empírica el rendimiento real de la máquina mediante un *benchmark*.
-- **Evaluar** un modelo sobre el conjunto de test.
-
-Para visualizar y comparar los entrenamientos de manera gráfica, ejecútese el **panel web**:
+**Estimar** el coste de un entrenamiento:
 
 ```bash
-uv run paravit.py dashboard          # → http://localhost:8501
+uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 ```
 
-![Panel web de ParaViT-Lab](docs/img/web_runs.png)
+**Entrenar.** Este ejemplo descarga BreastMNIST, que ocupa pocos MB, y entrena dos épocas:
 
-> Para un uso por línea de órdenes, `uv run paravit.py --help` enumera todos los subcomandos. Cada uno
-> admite la opción `--dry-run`, que muestra la orden exacta sin llegar a ejecutarla. (`uv run tfg.py`
-> sigue funcionando como alias.)
+```bash
+uv run python scripts/download_medmnist.py --root ~/datasets/medmnist --datasets medmnist_breast
+uv run paravit.py train --strategy single --config configs/medmnist_breast_local.yaml \
+    --data-root ~/datasets/medmnist --epochs 2 --monitor
+```
+
+**Abrir la web.** La primera vez hay que construir la interfaz, con Node 24 y pnpm:
+
+```bash
+(cd frontend && pnpm install --frozen-lockfile && pnpm build)
+uv run paravit.py web           # muestra el enlace para abrirla (puerto 8600)
+```
+
+La web escucha solo en el propio equipo. Sin Node, `uv run paravit.py dashboard` abre el panel
+clásico, hecho con Streamlit. `uv run paravit.py menu` guía paso a paso desde el terminal y
+`--help` describe cada comando.
+
+## La web
+
+| Comparar runs | Estimar antes de entrenar |
+|---|---|
+| ![Comparación de dos runs con su intervalo de confianza](docs/img/web/comparar.png) | ![Predicción de tiempo, memoria y energía de una configuración](docs/img/web/predictor.png) |
+| Dice si la diferencia entre dos modelos es significativa, qué ajustes cambiaron y cuánto costó cada uno. | Responde con una frase y enseña cuánto se ha desviado el predictor de los runs reales en esa GPU. |
+| **Seguir un entrenamiento** | **Ver el modelo por dentro** |
+| ![Curvas de pérdida y métricas de un run](docs/img/web/entrenamiento.png) | ![Tiempo de cada módulo en cada bloque de un ViT durante un paso](docs/img/web/radiografia.png) |
+| Curvas, ritmo y uso de la máquina, con una reproducción época a época. | Un paso de entrenamiento real, módulo a módulo, con los tiempos medidos en la GPU. |
+
+## Resultados
+
+Todas las cifras salen de entrenamientos registrados en este repositorio. Cada tabla enlaza el
+documento con las condiciones completas.
+
+### Precisión del predictor
+
+Error medio absoluto del tiempo por época en entrenamientos reales de PANDA con precisión mixta, que
+no intervinieron en el ajuste del tiempo. Se compara con un modelo que solo cuenta operaciones
+(FLOPs):
+
+| Máquina | Modelos | Solo FLOPs | ParaViT-Lab |
+|---|---|---|---|
+| 1 × RTX 3060 Ti | 8 | 20 % | **8 %** |
+| 2 × Tesla T4, DDP | 7 | 45 % | **15 %** |
+| 1 × Tesla V100 | 8 | 30 % | **13 %** |
+
+El error crece fuera de esas condiciones: en runs largos a 768 y 1024 px en la V100 llega al 22 %,
+siempre por debajo del tiempo real. Derivación, validación y límites, en
+[el modelo de rendimiento](docs/performance_model.md).
+
+### Estrategias con dos GPU
+
+ViT-B sobre DermaMNIST con 2 × Tesla T4, lote global 64 y precisión mixta:
+
+| Estrategia | Entrenamiento por época | Aceleración | Memoria por GPU |
+|---|---|---|---|
+| Una GPU | 63,3 s | 1,00× | 5391 MiB |
+| DDP | 35,1 s | **1,80×** | 3624 MiB |
+| DDP con ZeRO-1 | 37,6 s | 1,68× | 3297 MiB |
+| FSDP (ZeRO-3) | 38,3 s | 1,65× | 2882 MiB |
+| *Pipeline* (cuatro micro-lotes) | 38,8 s | 1,63× | **2715 MiB** |
+
+El AUC de validación queda entre 0,939 y 0,943 en todas. Estudio completo, en
+[estrategias en 2 × T4](docs/estrategias_t4.md).
+
+### Calidad de los modelos
+
+| Dataset | Tarea | Modelo | Resultado en test |
+|---|---|---|---|
+| [PANDA](docs/datasets/panda.md) | Grado ISUP de biopsias de próstata | ViT-B, 36 teselas a 1024 px | QWK 0,857 ± 0,008 (tres semillas) |
+| [PANDA](docs/datasets/panda.md) | La misma | Conjunto de tres modelos | QWK 0,879-0,887 (tres semillas) |
+| [BigEarthNet-S2](docs/datasets/bigearthnet.md) | 19 clases de cobertura del suelo | ViT-B, solo RGB | F1 macro 0,620 |
+
+Los resultados de PANDA promedian ocho orientaciones de cada imagen (TTA) y usan una partición
+propia: no son comparables con la clasificación del concurso de Kaggle, que se evaluó con otras
+etiquetas. Es un trabajo de investigación, **no una herramienta de diagnóstico**.
+
+## Organización del repositorio
+
+| Ruta | Contenido |
+|---|---|
+| `src/training/` | Bucle de entrenamiento, estrategias, tareas, métricas y monitores |
+| `src/models/`, `src/data/` | Registro de modelos y de datasets |
+| `src/performance_model.py` | Predictor analítico |
+| `src/analysis/` | Análisis estadístico de los runs |
+| `src/api/`, `frontend/` | Web: API con FastAPI e interfaz con React y TypeScript |
+| `src/jobs/`, `cluster/`, `kaggle/` | Ejecución en segundo plano, con Slurm y en Kaggle |
+| `configs/` | Configuraciones de entrenamiento ([índice](configs/README.md)) |
+| `logs/` | Registros de los runs; los pesos y las imágenes no se versionan |
+| `tests/` | Más de 3.000 pruebas, todas en CPU |
+
+El bucle de entrenamiento está escrito una sola vez (*Template Method*) y lo transversal, como las
+trazas, la energía o los monitores, se añade con decoradores. Se explica en
+[arquitectura](docs/arquitectura.md).
 
 ## Documentación
 
-- **[Guía de uso](docs/guia_de_uso.md)** — manual de referencia: comandos, configuraciones,
-  estrategias de entrenamiento, artefactos y solución de problemas.
-- [Modelo analítico de rendimiento](docs/performance_model.md) — derivación y validación de las
-  fórmulas del estimador.
-- [Diagrama de clases](docs/class_diagram.svg) — arquitectura completa del sistema.
-- [Índice de la documentación](docs/README.md) — arquitectura, infraestructura, resultados del TFG
-  y [roadmap](docs/roadmap.md) del trabajo posterior.
-- Versión entregada como TFG: etiqueta [`v1.0-tfg`](https://github.com/alerguezrojas/tfg-distributed-transformers/releases/tag/v1.0-tfg);
-  cambios desde entonces en el [CHANGELOG](CHANGELOG.md).
+- [Primeros pasos](docs/primeros_pasos.md): de cero a un entrenamiento visto en la web.
+- [Guía de uso](docs/guia_de_uso.md): comandos, configuración, artefactos y solución de problemas.
+- [Índice completo](docs/README.md): referencia, resultados, diseño e investigación.
+- [Roadmap](docs/roadmap.md): qué está hecho, qué está en curso y qué sigue.
 
-Las vulnerabilidades se informan por el aviso privado de [SECURITY.md](SECURITY.md).
+## Contribuir
 
-## Diseño
+Las propuestas son bienvenidas. [CONTRIBUTING.md](CONTRIBUTING.md) explica cómo preparar el entorno y
+abrir un *pull request*; las vulnerabilidades se comunican según [SECURITY.md](SECURITY.md).
 
-La arquitectura del ciclo de entrenamiento aplica los principios SOLID y los patrones de diseño
-**Decorator** (GoF) y **Template Method**, lo que permite incorporar aspectos transversales (trazado,
-métricas, monitorización, medición de energía) sin modificar la lógica del entrenador. El diagrama de
-clases completo se encuentra en [`docs/class_diagram.svg`](docs/class_diagram.svg).
+## Origen, cita y licencia
 
-## Autoría y licencia
+**Autor:** Alejandro Rodríguez Rojas. **Tutor:** Francisco Carmelo Almeida Rodríguez.
+**Cotutor:** Daniel Suárez Labena. Grado en Ingeniería Informática, Universidad de La Laguna.
 
-**Alejandro Rodríguez Rojas** — Grado en Ingeniería Informática, Universidad de La Laguna.
-Tutor: **Francisco Carmelo Almeida Rodríguez**. Cotutor: **Daniel Suárez Labena**. Curso 2025/2026.
+La versión entregada como TFG, *Entrenamiento distribuido de modelos abiertos de aprendizaje
+automático basados en Transformers*, es la etiqueta
+[`v1.0-tfg`](https://github.com/alerguezrojas/tfg-distributed-transformers/releases/tag/v1.0-tfg) y
+sus resultados están en [resultados del TFG](docs/resultados_tfg.md). Para citar el proyecto, usen
+[CITATION.cff](CITATION.cff) (botón *Cite this repository* de GitHub).
 
-Código distribuido bajo licencia [GNU GPL v3](LICENSE) — copyleft: cualquier versión modificada que
-se distribuya debe publicarse también como código abierto bajo GPLv3. © 2026 Alejandro Rodríguez
-Rojas. La **memoria** del TFG se distribuye por separado bajo **CC BY-NC-ND 4.0**. El conjunto de
-datos BigEarthNet-S2 y los pesos preentrenados conservan sus propias licencias.
+El código se distribuye bajo la [licencia GPLv3](LICENSE). La memoria del TFG se distribuye aparte,
+bajo CC BY-NC-ND 4.0. Los datasets y los pesos preentrenados conservan sus propias licencias: PANDA,
+por ejemplo, solo permite usos no comerciales.
+
+## English summary
+
+ParaViT-Lab trains vision models on one or several GPUs and predicts the time, memory and energy of
+a training run from closed-form formulas before launching it. It supports single-GPU, DDP (with
+optional ZeRO-1 and gradient compression), FSDP, model-parallel, pipeline and GPU+CPU training with
+one shared loop, any timm backbone, and three dataset families (BigEarthNet-S2, MedMNIST, PANDA).
+On real training runs left out of the timing fit, the mean epoch-time error is 8 % on an RTX 3060 Ti,
+15 % on two T4s and 13 % on a V100. A local web app, available in English and Spanish, follows,
+compares and inspects the runs, and the logs of more than 200 of them are included, so it can be
+explored without a GPU. The documentation is in Spanish; issues and pull requests in English are
+welcome.
