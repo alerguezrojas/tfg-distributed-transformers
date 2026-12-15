@@ -2,7 +2,8 @@
 
 Guía para incorporarse al proyecto sin conocerlo. Siguiéndola en orden, en una o dos horas tendrán
 el entorno listo, un entrenamiento pequeño hecho y visto en la web, y sabrán dónde mirar para
-todo lo demás. Las normas de trabajo (ramas, PR, commits) están en [AGENTS.md](../AGENTS.md).
+todo lo demás. Cómo proponer cambios (ramas, PR, commits) está en
+[CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## 1. Qué es y qué no es
 
@@ -14,7 +15,7 @@ continuación con vistas a una publicación: soporte para varios datasets (BigEa
 PANDA, un dataset de biopsias de próstata) y un predictor analítico validado con más máquinas.
 
 Lo que **no** es: no es un sistema de producción ni de diagnóstico clínico, y no es un servicio web
-(la web solo lee los resultados guardados, nunca entrena). El estado exacto de lo que está hecho y
+(la web es local: escucha solo en el propio equipo). El estado exacto de lo que está hecho y
 lo que viene está en [roadmap.md](roadmap.md), sección «Estado actual».
 
 ## 2. Instalar
@@ -47,9 +48,9 @@ Trampas conocidas:
 
 ```bash
 uv run paravit.py doctor              # primer paso: Python, torch/CUDA, GPU, AVX2, perfil de máquina
-uv run pytest -q                      # solo CPU, sin datos; algo más de un minuto (más de 1.200 tests)
+uv run pytest -q                      # solo CPU, sin datos; usa unos 4,5 GB de RAM (más de 3.000 tests)
 uv run ruff check src scripts tests   # lo mismo que pasa la CI
-uv run paravit.py --help              # train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | runs | dashboard | report | menu
+uv run paravit.py --help              # todos los comandos
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 ```
 
@@ -64,8 +65,12 @@ runs van a `logs/mi_equipo/`, separados de los del autor.
 ya trae los logs de los runs reales, así que la web se puede explorar ya mismo:
 
 ```bash
-uv run paravit.py dashboard           # http://localhost:8501
+(cd frontend && pnpm install --frozen-lockfile && pnpm build)   # una vez; necesita Node 24 y pnpm
+uv run paravit.py web                                           # http://127.0.0.1:8600
 ```
+
+Sin Node, el panel clásico hecho con Streamlit muestra los mismos runs:
+`uv run paravit.py dashboard` (`http://localhost:8501`).
 
 ## 4. Primer entrenamiento, pequeño
 
@@ -89,13 +94,13 @@ Notas:
 - Sin GPU se entrena en CPU, más despacio (unos minutos con este dataset).
 - `paravit train` acepta también `--seed` y `--data-root` (y los pasa al script de la estrategia).
   `uv run paravit.py train --config ... --dry-run` muestra siempre el comando exacto que ejecutaría.
-- `--monitor` guarda las predicciones por imagen de cada época para las pestañas *Errors* e *Inside the model* de la web.
+- `--monitor` guarda las predicciones por imagen de cada época para las pestañas *Errores* y *Dentro del modelo* de la web.
 
 Resultado:
 
 ```bash
-uv run paravit.py runs                 # lista los runs, con el F1 de validación y de test
-uv run paravit.py dashboard            # el nuevo run aparece en la web (página Run)
+uv run paravit.py runs                 # lista los runs, con su métrica de validación y de test
+uv run paravit.py web                  # el nuevo run aparece el primero de la lista
 ```
 
 Los artefactos quedan en dos sitios: `logs/local/medmnist_breast/single/vit_tiny_patch16_224/`
@@ -111,15 +116,15 @@ uv run paravit.py eval --config configs/medmnist_breast_local.yaml \
 ```
 
 Los logs de pruebas no se suben: añadan al commit solo los runs que vayan a documentar. Los
-modos de entrenamiento (varias GPU, GPU+CPU, paralelismo de modelo) y todas las opciones están
+modos de entrenamiento (DDP, FSDP, *pipeline*, GPU+CPU…) y todas las opciones están
 en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 [configs/README.md](../configs/README.md).
 
 ## 5. Mapa mental del código
 
 1. `paravit.py` → `src/cli.py`: CLI Typer; cada subcomando lanza un script de `scripts/`.
-2. `scripts/train_*.py`: un punto de entrada por estrategia (una GPU, DDP, heterogéneo, modelo
-   paralelo); construyen el entrenador con `TrainingSessionBuilder`.
+2. `scripts/train_*.py`: un punto de entrada por estrategia, todos sobre el mismo lanzador; las
+   estrategias se registran en `src/training/strategies.py`.
 3. `src/data/`: una ficha `DatasetSpec` por dataset, con registro por nombre (`data.name`).
 4. `src/models/`: `TimmClassifier` (backbone + cabeza), optimizador LLRD, registro de backbones.
 5. `src/training/`: `Trainer` y sus subclases por estrategia; **el bucle vive solo en
@@ -129,8 +134,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 7. `src/training/decorators/`: comportamiento transversal (trazas, monitor, gráficos) como
    decoradores, no como `if`s en el entrenador.
 8. `src/performance_model.py`: el predictor analítico; es puro (sin torch ni I/O).
-9. `src/analysis/` y `src/web/`: análisis NumPy de las predicciones y panel Streamlit, que solo
-   lee `logs/`.
+9. `src/analysis/`, `src/web/`, `src/api/` y `frontend/`: análisis NumPy de las predicciones, lógica
+   de lectura de `logs/` (y panel Streamlit), API y web. Lanzar entrenamientos pasa por `src/jobs/`.
 10. `tests/`: todo en CPU; `tests/integration/test_behaviour_golden.py` fija los números exactos
     del entrenamiento.
 

@@ -6,6 +6,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **[`CONTRIBUTING.md`](CONTRIBUTING.md) y [`CITATION.cff`](CITATION.cff)**, y un test que
+  comprueba que los enlaces internos de la documentación existen y que la cita lleva la versión del
+  proyecto.
 - **Modelos elásticos, primera fase (MatViT)**: `matvit_{tiny,small,base}_patch16_224`, un ViT de
   timm con el FFN anidado (dff/8, dff/4, dff/2, dff; pesos de timm y mismos nombres de parámetros).
   En `train()` sortea un ancho por paso, el mismo en todos los bloques y en todos los *ranks* de DDP,
@@ -45,6 +48,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- **README y documentación para quien visita el repositorio**: README nuevo (qué es, uso, web,
+  resultados con su fuente, origen y resumen en inglés), índice de [`docs/`](docs/README.md)
+  agrupado por lo que se busca, guías de entrada al día (seis estrategias, `paravit web`, todos los
+  comandos) y el manual del panel de Streamlit en su propio documento
+  ([`docs/panel_streamlit.md`](docs/panel_streamlit.md)).
 - **Web v2, sistema visual "Lámina"**: tinta sobre blanco, filetes en lugar de cajas, Archivo en
   lugar de Geist y el color reservado para los datos. Desaparecen el violeta, las píldoras y la pila
   isométrica. Reglas en [`docs/web_v2.md`](docs/web_v2.md), "Sistema visual".
