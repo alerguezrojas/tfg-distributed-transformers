@@ -340,7 +340,7 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray`);
     const group = (await screen.findAllByRole("button", { expanded: false })).find((b) => b.textContent?.startsWith("Block 1"))!;
-    expect(screen.queryByText(/attn\.qkv/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /attn\.qkv Linear/ })).not.toBeInTheDocument();
     await userEvent.click(group);
     expect(group).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(screen.getByRole("button", { name: /attn\.qkv Linear/ }));
@@ -348,6 +348,25 @@ describe("Inside the model: X-ray", () => {
     expect(screen.getByRole("img", { name: /Histogram of the output of backbone\.blocks\.0\.attn\.qkv, from -2 to 3/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Close the module card" }));
     expect(screen.queryByRole("heading", { name: "Module backbone.blocks.0.attn.qkv" })).not.toBeInTheDocument();
+  });
+
+  it("goes to a block from the strip of maps", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    await userEvent.click(await screen.findByRole("button", { name: "Go to block 2" }));
+    expect(screen.getByRole("slider", { name: "Depth" })).toHaveAttribute("aria-valuetext", "Block 2 of 3 (backbone.blocks.1)");
+    expect(screen.getByRole("button", { name: "Go to block 2" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("draws the step to scale and opens a module from a cell of the matrix", async () => {
+    mockApi(XRAY);
+    renderAt(`/runs/${ID}/inside?mode=xray`);
+    expect(await screen.findByRole("img", { name: /^Bar of the step: Forward outside the blocks 0\.625 ms, Forward of the blocks 8 ms, Backward of the blocks 12 ms, Optimizer, loss and the rest 9\.4 ms$/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "attn.qkv, block 2: 3 ms" }));
+    expect(screen.getByRole("heading", { name: "Module backbone.blocks.1.attn.qkv" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Measure" }), "off");
+    expect(screen.getByRole("button", { name: "mlp.act, block 1: 15%" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^mlp\.act, block 2/ })).not.toBeInTheDocument();
   });
 
   it("shows the units off of an activation module and orders by time", async () => {

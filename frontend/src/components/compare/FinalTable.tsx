@@ -47,7 +47,7 @@ export function FinalTable({ view, names, hide }: { view: CompareView; names: st
                       "h-11 align-middle whitespace-nowrap",
                       TEXT_COLUMNS.has(col.key) ? "text-left" : "tnum text-right",
                       k === 0 && "sticky left-0 z-10 max-w-72 truncate bg-surface pl-6 font-medium group-hover:bg-surface-2",
-                      best && "font-semibold text-accent",
+                      best && "font-semibold text-ink",
                     )}
                     title={k === 0 ? text : undefined}
                   >

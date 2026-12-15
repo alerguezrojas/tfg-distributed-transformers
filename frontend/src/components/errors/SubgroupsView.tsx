@@ -8,7 +8,7 @@ import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Input, Panel } from "../ui/primitives";
+import { Input, Panel, Toggle } from "../ui/primitives";
 import { LabelledSelect, NumberSlider, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -120,15 +120,9 @@ function Body({ r }: { r: SubgroupResult }) {
       >
         <div role="group" aria-label={t("err.sg.plot")} className="flex flex-wrap gap-1.5 pb-2">
           {SUBGROUP_METRICS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={m === metric}
-              onClick={() => setMetric(m)}
-              className={cn("min-h-8 cursor-pointer rounded-full px-3 text-ui", m === metric ? "bg-accent-soft font-medium text-accent" : "bg-surface-2 text-ink-2 hover:text-ink")}
-            >
+            <Toggle key={m} on={m === metric} onClick={() => setMetric(m)}>
               {t(SUBGROUP_LABELS[m])}
-            </button>
+            </Toggle>
           ))}
         </div>
       </ChartCard>

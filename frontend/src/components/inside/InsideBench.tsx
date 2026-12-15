@@ -13,7 +13,6 @@ import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { LevelList, Panel, Select } from "../ui/primitives";
 import { Slider } from "./common";
-import { SLAB_HEX } from "./InsideTour";
 import { NetworkFigure } from "./NetworkFigure";
 
 /** "Inside the model" as a workbench: metric, epoch and block are linked (and kept in the URL).
@@ -74,16 +73,16 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
         </div>
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
-        <div className="rounded-slab bg-slab p-5 sm:p-6">
+        <div>
           <NetworkFigure
             stages={stages}
             blockNames={s.names}
-            paint={{ colors: blockColors(s, e, SLAB_HEX), values: s.rows.map((r) => r[e] ?? null), log: s.log }}
+            paint={{ colors: blockColors(s, e, themeFor(dark).heat), values: s.rows.map((r) => r[e] ?? null), log: s.log }}
             sparks={s.rows}
             selected={b}
             onBlock={(i) => set({ block: blockNumber(i) })}
           />
-          <p className="m-0 mt-3 text-xs leading-5 text-slab-ink-2">{t("bench.sparkNote")}</p>
+          <p className="m-0 mt-3 text-xs leading-5 text-ink-2">{t("bench.sparkNote")}</p>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <BlockCard runId={runId} all={all} block={b} e={e} />
@@ -188,8 +187,8 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
                 key={h}
                 title={t("tour.headTip", { h, v: v == null ? "-" : fmtValue(v, 2) })}
                 className={cn(
-                  "flex h-10 w-10 items-end justify-center rounded-lg pb-1 text-[11px] tabular-nums",
-                  v != null && v < 0.3 ? "bg-[#f0885a] text-[#1d1d1f]" : "bg-accent-soft text-ink",
+                  "flex h-10 w-10 items-end justify-center rounded-[2px] pb-1 text-[11px] tabular-nums",
+                  v != null && v < 0.3 ? "bg-serious text-on-accent" : "bg-surface-2 text-ink",
                 )}
               >
                 {v == null ? "-" : fmtValue(v, 2)}
@@ -235,7 +234,7 @@ function Grid({ s, e, b, ramp, onPick }: { s: BlockSeries; e: number; b: number;
                     aria-label={t("bench.cell", { n: blockNumber(i), e: ep, v: v == null ? "-" : fmtValue(v, 3) })}
                     title={t("bench.cell", { n: blockNumber(i), e: ep, v: v == null ? "-" : fmtValue(v, 3) })}
                     className={cn(
-                      "h-6 rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
+                      "h-6 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent",
                       on ? "ring-2 ring-ink ring-offset-1 ring-offset-surface" : j === e ? "opacity-100" : "opacity-90",
                     )}
                     style={{ background: cols[j]?.[i] ?? "var(--surface-2)" }}

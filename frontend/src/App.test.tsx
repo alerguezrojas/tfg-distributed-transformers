@@ -285,7 +285,7 @@ describe("Run page", () => {
     expect(within(all).getByText("train_single_gpu.py --config x.yaml")).toBeInTheDocument();
   });
 
-  it("lights the dark block from the activation RMS of the blocks, and links to Inside the model", async () => {
+  it("draws the block by epoch map of the activation RMS, and links to Inside the model", async () => {
     const study = layerStudy();
     study.maps.push({
       ...study.maps[0]!,
@@ -304,8 +304,8 @@ describe("Run page", () => {
     });
     renderAt("/runs/01122026_100000");
     expect(await screen.findByRole("heading", { name: "Inside the model" })).toBeInTheDocument();
-    expect(screen.getByText(/Block 1 swings the most, peaking at epoch 2/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Isometric stack of 2 blocks/ })).toBeInTheDocument();
+    expect(screen.getByText(/Block 2 swings the most, peaking at epoch 2/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Heatmap of the activation RMS of 2 blocks/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
   });
 

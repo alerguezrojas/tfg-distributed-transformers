@@ -10,7 +10,7 @@ export const BLOCK_MAP_KEY = "act_rms";
 export const HOT_SHARE = 0.2;
 
 export interface BlockRow {
-  /** Row label, 'Block 3' for 'blocks.3'; any other layer keeps its own name. */
+  /** Row label, 'Block 4' for 'blocks.3'; any other layer keeps its own name. */
   name: string;
   /** One value per epoch; ``null`` where the monitor logged none. */
   values: (number | null)[];
@@ -33,10 +33,10 @@ export interface BlockStudy {
 
 const finite = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
-/** 'blocks.11' -> 'Block 11'. */
+/** 'blocks.11' -> 'Block 12': people count blocks from one, as in the rest of the page (``blockNumber``). */
 export function blockName(layer: string): string {
   const m = /^blocks\.(\d+)$/.exec(layer);
-  return m ? t("block.n", { n: m[1] ?? "" }) : layer;
+  return m ? t("block.n", { n: Number(m[1]) + 1 }) : layer;
 }
 
 /** Travel of one row: max - min over the epochs.
@@ -91,13 +91,18 @@ export function rampRgb(stops: readonly (readonly [number, number, number])[], t
   return `rgb(${[0, 1, 2].map((q) => Math.round(a[q]! + (b[q]! - a[q]!) * f)).join(",")})`;
 }
 
-/** Violet on dark: the ramp of the dark block, in both themes. */
+/** Dark to light through warm tones, apart from the pinks and purples of the stained tissue it is
+ * drawn over: the ramp of the maps on the image viewer, in both themes. */
 export const SLAB_RAMP = [
-  [36, 31, 58],
-  [76, 63, 176],
-  [185, 176, 242],
-  [242, 239, 255],
+  [38, 28, 24],
+  [140, 58, 44],
+  [224, 122, 66],
+  [244, 203, 116],
+  [255, 250, 226],
 ] as const;
+
+/** The same ramp as hex stops, for the pixel maps and the CSS gradients. */
+export const SLAB_HEX: string[] = SLAB_RAMP.map((c) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`);
 
 /** 'Blocks 0 to 9', 'Block 4', 'Blocks 1, 3 and 7 to 9' from a sorted list of block numbers. */
 function listBlocks(names: string[]): string {

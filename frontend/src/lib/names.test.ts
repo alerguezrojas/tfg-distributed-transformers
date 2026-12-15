@@ -20,6 +20,8 @@ describe("modelName", () => {
     ["efficientnet_b0", "EfficientNet-B0"],
     ["efficientnet_b3", "EfficientNet-B3"],
     ["tf_efficientnetv2_s", "EfficientNetV2-S"],
+    ["xcit_small_12_p16_224.fb_in1k", "XCiT-S12/16"],
+    ["histoencoder_prostate_s", "HistoEncoder-S"],
   ])("%s -> %s", (id, name) => expect(modelName(id)).toBe(name));
 
   it("keeps an unknown id, without its pretrained tag", () => {

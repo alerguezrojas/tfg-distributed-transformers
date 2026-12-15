@@ -99,7 +99,7 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
         <img
           src={sampleImageUrl(id, pos, showing, showing === "cam" ? scope.epoch : null, 384)}
           alt={sampleAlt(row)}
-          className="block aspect-square w-full rounded-[14px] bg-surface-2 object-cover"
+          className="block aspect-square w-full rounded-[2px] bg-surface-2 object-cover"
         />
         {d.has_cam && (
           <Segmented

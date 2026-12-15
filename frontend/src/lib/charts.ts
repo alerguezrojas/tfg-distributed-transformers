@@ -2,7 +2,7 @@ import type { EChartsCoreOption } from "echarts/core";
 import { t as tr } from "../i18n";
 import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
 
-export const SANS = '"Geist Variable", ui-sans-serif, system-ui, sans-serif';
+export const SANS = '"Archivo Variable", ui-sans-serif, system-ui, sans-serif';
 
 /** Colours of the charts. Canvas cannot read CSS variables, so they repeat the tokens of
  * src/index.css (charts.test.ts checks that they stay equal). */
@@ -16,49 +16,49 @@ export interface ChartTheme {
   surface: string;
   surface2: string;
   accent: string;
-  /** Validation loss (pink) and training (grey): the curves of the Loss tab. */
+  /** Validation loss (eosin) and training (grey): the curves of the Loss tab. */
   valLoss: string;
   train: string;
   /** Categorical series, in the fixed order of the system: validation, test, then the rest. */
   series: string[];
   /** Sequential single-hue ramp, low to high (in dark the light end is "more"). */
   heat: string[];
-  /** Diverging violet (lower) to orange (higher) around a neutral grey. */
+  /** Diverging blue (lower) to orange (higher) around a neutral grey. */
   diverging: string[];
 }
 
 export const LIGHT: ChartTheme = {
-  ink: "#1d1d1f",
-  ink2: "#6e6e73",
-  ink3: "#6e6e73",
-  rule: "#e3e3e8",
-  ruleSoft: "#ededf0",
-  ruleStrong: "#c9c9d2",
+  ink: "#15181b",
+  ink2: "#59616a",
+  ink3: "#59616a",
+  rule: "#d8dcdf",
+  ruleSoft: "#e7eaec",
+  ruleStrong: "#a7afb6",
   surface: "#ffffff",
-  surface2: "#f2f2f5",
-  accent: "#4c3fb0",
-  valLoss: "#d2557f",
-  train: "#8e90a0",
-  series: ["#4c3fb0", "#c2410c", "#1f7a4d", "#d2557f", "#0e7490", "#a16207"],
-  heat: ["#f1effb", "#d9d4f5", "#b9b0f2", "#8e80e0", "#6a5bcb", "#4c3fb0", "#2c2470"],
-  diverging: ["#2c2470", "#4c3fb0", "#b9b0f2", "#efeef2", "#f2b79a", "#d9692f", "#a33a0b"],
+  surface2: "#f3f4f5",
+  accent: "#2a5ca8",
+  valLoss: "#b8326a",
+  train: "#8a929a",
+  series: ["#2a5ca8", "#c4481a", "#0e86ad", "#3d8f2f", "#b8326a", "#946400"],
+  heat: ["#eef2f7", "#d0ddec", "#a6bfdf", "#739aca", "#4577b4", "#2a5ca8", "#173763"],
+  diverging: ["#173763", "#2a5ca8", "#a6bfdf", "#eceeef", "#efbc9d", "#cc6330", "#86310b"],
 };
 
 export const DARK: ChartTheme = {
-  ink: "#edebf5",
-  ink2: "#a9a5bd",
-  ink3: "#a9a5bd",
-  rule: "#2a2735",
-  ruleSoft: "#221f2c",
-  ruleStrong: "#3d394d",
-  surface: "#18161f",
-  surface2: "#211f2b",
-  accent: "#a99df2",
-  valLoss: "#ea7fa3",
-  train: "#8f91a6",
-  series: ["#a99df2", "#f0885a", "#5fcb93", "#ea7fa3", "#56c2d6", "#e0b35a"],
-  heat: ["#241f3a", "#352c6e", "#4c3fb0", "#7c6fe0", "#a99df2", "#d4cef9", "#f2efff"],
-  diverging: ["#c6bef8", "#7c6fe0", "#3a3270", "#34323c", "#6e3a22", "#d9692f", "#f7b394"],
+  ink: "#eceef0",
+  ink2: "#a3abb3",
+  ink3: "#a3abb3",
+  rule: "#2c3237",
+  ruleSoft: "#22272b",
+  ruleStrong: "#59626a",
+  surface: "#101214",
+  surface2: "#1b1f23",
+  accent: "#7fb0ea",
+  valLoss: "#e0609a",
+  train: "#8b949c",
+  series: ["#5b96dc", "#e0703f", "#2fa3c0", "#5aa33c", "#e0609a", "#b98a2c"],
+  heat: ["#1a232d", "#213a56", "#2a5488", "#3f78bb", "#6da1de", "#a7c9f0", "#e6f0fb"],
+  diverging: ["#a7c9f0", "#3f78bb", "#213a56", "#2a2f33", "#63321c", "#cc6330", "#f2b391"],
 };
 
 export function themeFor(dark: boolean): ChartTheme {
@@ -79,25 +79,25 @@ export function rampAt(colors: string[], frac: number): string {
 
 // -- Pieces shared by every chart -------------------------------------------------------------
 
-/** Tooltip: surface background, rule border, Geist, the faintest shadow. */
+/** Tooltip: surface background, ink border. */
 export function tooltipStyle(t: ChartTheme) {
   return {
     backgroundColor: t.surface,
-    borderColor: t.rule,
+    borderColor: t.ink,
     borderWidth: 1,
-    padding: [6, 8],
-    textStyle: { color: t.ink, fontFamily: SANS, fontSize: 13 },
-    extraCssText: "box-shadow:0 1px 3px rgba(0,0,0,.14);border-radius:12px;",
+    padding: [6, 9],
+    textStyle: { color: t.ink, fontFamily: SANS, fontSize: 12 },
+    extraCssText: "box-shadow:none;border-radius:2px;",
   };
 }
 
-/** Axis text: 13 px Geist in ink-2. */
+/** Axis text: 12 px in ink-2, narrow. */
 export function axisLabel(t: ChartTheme, extra: Record<string, unknown> = {}) {
-  return { color: t.ink2, fontFamily: SANS, fontSize: 13, ...extra };
+  return { color: t.ink2, fontFamily: SANS, fontSize: 12, ...extra };
 }
 
 export function axisName(t: ChartTheme) {
-  return { nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13 } };
+  return { nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12 } };
 }
 
 /** Axis line and ticks in rule-strong. */
@@ -119,7 +119,7 @@ export function legendStyle(t: ChartTheme) {
     itemHeight: 3,
     itemGap: 16,
     icon: "rect",
-    textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13 },
+    textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12 },
   };
 }
 
@@ -433,7 +433,7 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
     color: l.color,
     itemStyle: { color: l.color },
     lineStyle: {
-      width: 2.5,
+      width: 2,
       color: l.color,
       type: l.dashed ? ([6, 6] as number[]) : l.dotted ? ([2, 4] as number[]) : ("solid" as const),
       join: "round" as const,
@@ -446,8 +446,8 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
             silent: true,
             animation: false,
             symbol: "circle",
-            symbolSize: 12,
-            itemStyle: { color: l.color, borderColor: t.surface, borderWidth: 2.5 },
+            symbolSize: 10,
+            itemStyle: { color: l.color, borderColor: t.surface, borderWidth: 2 },
             label: {
               show: true,
               position: "top" as const,
@@ -456,9 +456,9 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
               // A plate of the surface colour keeps the value legible where another line crosses it.
               backgroundColor: t.surface,
               padding: [1, 4],
-              borderRadius: 4,
+              borderRadius: 2,
               fontFamily: SANS,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: 600,
               formatter: best.value.toFixed(3),
             },
@@ -485,7 +485,7 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
                         position: "insideEndTop" as const,
                         color: hline.color,
                         fontFamily: SANS,
-                        fontSize: 13,
+                        fontSize: 12,
                         formatter: hline.label,
                       },
                     },
@@ -537,7 +537,7 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
       type: log ? "log" : "value",
       scale: true,
       name: yName,
-      nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 13, align: "left" },
+      nameTextStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12, align: "left" },
       axisLabel: axisLabel(t, log ? { formatter: (v: number) => fmtValue(v, 1) } : {}),
       axisLine: { show: false },
       axisTick: { show: false },

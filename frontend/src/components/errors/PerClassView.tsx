@@ -43,8 +43,8 @@ export function PerClassView() {
 function Bar({ value, tone }: { value: number | null | undefined; tone?: "accent" }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="h-1.5 w-16 shrink-0 rounded-[3px] bg-rule-soft" aria-hidden>
-        <span className={cn("block h-1.5 rounded-[3px]", tone === "accent" ? "bg-accent" : "bg-ink-2")} style={{ width: `${(value ?? 0) * 100}%` }} />
+      <span className="h-1.5 w-16 shrink-0 rounded-[1px] bg-rule-soft" aria-hidden>
+        <span className={cn("block h-1.5 rounded-[1px]", tone === "accent" ? "bg-accent" : "bg-ink-2")} style={{ width: `${(value ?? 0) * 100}%` }} />
       </span>
       <span className="tabular-nums">{f3(value)}</span>
     </span>

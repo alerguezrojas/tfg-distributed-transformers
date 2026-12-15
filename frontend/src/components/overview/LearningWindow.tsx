@@ -21,7 +21,7 @@ function highest(values: (number | null)[], epochs: number[]): { value: number; 
 }
 
 /** "How it learned": the validation metric, the AUC (when it is not the main metric) and the
- * loss per epoch in one window with pill tabs. The loss tab shades the epochs where the
+ * loss per epoch in one window with tabs. The loss tab shades the epochs where the
  * validation loss rises, only when the verdict says so. */
 export function LearningWindow({ detail }: { detail: RunDetail }) {
   const t = useT();

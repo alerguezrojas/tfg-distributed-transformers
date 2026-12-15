@@ -113,7 +113,7 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
                   const on = cell?.[0] === i && cell[1] === j;
                   const style = { background: `color-mix(in srgb, var(--accent) ${shadePercent(share)}%, var(--surface-2))` };
                   const cls = cn(
-                    "h-[46px] w-full rounded-[10px] text-center",
+                    "h-[46px] w-full rounded-[2px] text-center",
                     i === j && "font-semibold",
                     isDeepCell(share) ? "text-on-accent" : "text-ink",
                     on && "outline-2 outline-ink",
@@ -192,7 +192,7 @@ function TopConfusions({ r }: { r: ConfusionResult }) {
                 <td className="h-9 border-b border-rule-soft px-3 text-right">{`${Math.round(t.value * 100)}%`}</td>
                 <td className="h-9 border-b border-rule-soft px-3 text-right">
                   <span className="inline-flex items-center justify-end gap-2">
-                    <span aria-hidden className="inline-block h-1.5 rounded-[3px] bg-accent" style={{ width: `${Math.max(4, (t.lift / max) * 80)}px` }} />
+                    <span aria-hidden className="inline-block h-1.5 rounded-[1px] bg-accent" style={{ width: `${Math.max(4, (t.lift / max) * 80)}px` }} />
                     {f2(t.lift)}
                   </span>
                 </td>

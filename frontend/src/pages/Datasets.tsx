@@ -40,8 +40,8 @@ function Card({ row }: { row: DatasetRow }) {
   return (
     <Panel className="flex h-full flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]" title={row.name}>
-          <Link to={datasetHref(row.name)} className="text-ink hover:text-accent hover:no-underline">
+        <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]" title={row.name}>
+          <Link to={datasetHref(row.name)} className="text-ink hover:underline">
             {datasetName(row.name)}
           </Link>
         </h2>

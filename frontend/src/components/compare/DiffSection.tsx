@@ -45,7 +45,7 @@ function DiffTable({ view, names, rows, caption }: { view: CompareView; names: s
 function Group_({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="m-0 text-lg font-semibold tracking-[-0.01em]">{title}</h3>
+      <h3 className="m-0 text-base font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -56,7 +56,7 @@ function Group_({ title, children }: { title: string; children: ReactNode }) {
 function Folded({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group rounded-surface bg-surface">
-      <summary className="flex min-h-[52px] cursor-pointer items-center px-6 py-3 text-ui font-medium text-ink hover:text-accent">{title}</summary>
+      <summary className="w-fit cursor-pointer py-1 text-ui font-medium text-ink hover:underline">{title}</summary>
       <div className="px-2 pb-4 sm:px-3">{children}</div>
     </details>
   );

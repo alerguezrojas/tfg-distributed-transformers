@@ -73,12 +73,13 @@ describe("Runs: best by dataset", () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
     renderRuns();
     const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    const cards = within(section).getAllByRole("listitem");
+    const cards = within(section).getAllByRole("row").slice(1);
     expect(cards).toHaveLength(2);
     const panda = cards[1]!;
     expect(within(panda).getByText("PANDA")).toBeInTheDocument();
     expect(within(panda).getByText("0.826")).toBeInTheDocument();
-    expect(within(panda).getByText(/QWK on validation/)).toHaveTextContent("QWK on validation, Test 0.800");
+    expect(within(panda).getByText("0.800")).toBeInTheDocument();
+    expect(within(panda).getByText("QWK")).toBeInTheDocument();
     expect(within(panda).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/r1");
     expect(within(panda).getByRole("link", { name: "Compare PANDA" })).toHaveAttribute("href", "/compare?dataset=panda");
     expect(within(cards[0]!).getByText("0.915")).toBeInTheDocument();
@@ -88,10 +89,10 @@ describe("Runs: best by dataset", () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
     renderRuns();
     const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    const [breast, panda] = within(section).getAllByRole("listitem");
-    expect(within(breast!).getByText("Best of 1 runs, 2 without AUC")).toBeInTheDocument();
-    expect(within(breast!).getByText(/AUC on validation/)).toBeInTheDocument();
-    expect(within(panda!).getByText("Best of 1 runs")).toBeInTheDocument();
+    const [breast, panda] = within(section).getAllByRole("row").slice(1);
+    expect(within(breast!).getByText("1 runs, 2 without AUC")).toBeInTheDocument();
+    expect(within(breast!).getByText("AUC")).toBeInTheDocument();
+    expect(within(panda!).getByText("1 run")).toBeInTheDocument();
   });
 
   it("says when no run records the main metric and the dataset is compared by another one", async () => {
@@ -99,7 +100,7 @@ describe("Runs: best by dataset", () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": fallback });
     renderRuns();
     const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    expect(within(section).getByText("No run records AUC; compared by F1")).toBeInTheDocument();
+    expect(within(section).getByText(/No run records AUC; compared by F1/)).toBeInTheDocument();
   });
 
   it("folds, and remembers it for the next visit", async () => {
@@ -140,7 +141,8 @@ describe("Runs: readable names in the table", () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
     renderRuns();
     await screen.findByRole("heading", { name: "Best by dataset" });
-    const rowsOf = () => screen.getAllByRole("row").slice(1).length;
+    const table = screen.getByLabelText("Filter runs").closest("main")!.querySelector("main > div:last-child table")!;
+    const rowsOf = () => within(table as HTMLElement).getAllByRole("row").slice(1).length;
     expect(rowsOf()).toBe(3);
     await userEvent.type(screen.getByLabelText("Filter runs"), "vit_tiny_patch16");
     expect(rowsOf()).toBe(1);

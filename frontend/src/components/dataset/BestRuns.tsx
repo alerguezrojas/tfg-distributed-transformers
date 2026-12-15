@@ -40,7 +40,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
                 <tr key={run.run_id} className="group hover:bg-surface-2">
                   <td className={cn(TD, "pl-6 tabular-nums text-ink-2")}>{i + 1}</td>
                   <td className={cn(TD, "min-w-0")}>
-                    <Link to={`/runs/${run.run_id}`} className="font-medium text-ink hover:text-accent hover:underline" title={run.model || run.title}>
+                    <Link to={`/runs/${run.run_id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || run.title}>
                       {run.model ? modelName(run.model) : t("names.unknownModel")}
                     </Link>
                     <span className="ml-2 text-ink-2">{splitTitle(run.title).details}</span>
@@ -49,7 +49,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
                       {run.state_label}
                     </span>
                   </td>
-                  <td className={cn(TD, "text-right font-semibold tabular-nums", i === 0 && "text-accent")}>{fmtMetric(run.best_val)}</td>
+                  <td className={cn(TD, "text-right font-semibold tabular-nums", i > 0 && "font-normal")}>{fmtMetric(run.best_val)}</td>
                   <td className={cn(TD, "text-right tabular-nums max-sm:hidden")}>{fmtMetric(run.test)}</td>
                   <td className={cn(TD, "pr-6 whitespace-nowrap text-ink-2 max-md:hidden")}>{fmtDate(run.started_at)}</td>
                 </tr>

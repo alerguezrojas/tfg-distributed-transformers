@@ -135,7 +135,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
           </div>
           {r.gpu_hours != null && (
             <p className="m-0 pb-2 text-base">
-              <span className="font-semibold text-accent">{r.gpu_hours.toFixed(1)} h</span> <span className="text-ink-2">{t("pred.bm.onGpu", { n: r.epochs })}</span>
+              <span className="font-semibold">{r.gpu_hours.toFixed(1)} h</span> <span className="text-ink-2">{t("pred.bm.onGpu", { n: r.epochs })}</span>
             </p>
           )}
         </div>
@@ -169,7 +169,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
 
       <Block title={t("pred.bm.every")}>
         <details className="rounded-surface bg-surface">
-          <summary className="flex min-h-[52px] cursor-pointer items-center px-6 py-3 text-ui font-medium hover:text-accent">{t("pred.bm.system")}</summary>
+          <summary className="cursor-pointer px-4 py-2.5 text-ui font-medium hover:underline">{t("pred.bm.system")}</summary>
           <div className="flex flex-col gap-3 px-6 pb-5">
             {r.details.map((d) => (
               <p key={d} className="m-0 text-ui text-ink-2">
