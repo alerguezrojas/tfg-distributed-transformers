@@ -6,17 +6,28 @@
 
 ## Estado actual
 
-> Actualizado el 14/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 15/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (14/12/2026): HistoEncoder integrado** como backbone registrado
-(`histoencoder_prostate_s`/`_m`, PR #404, en `develop`; [`modelos/README.md`](modelos/README.md)).
-Arreglado además el test intermitente de DDP con ZeRO-1 y compresión (SIGABRT al cerrar el grupo
-de procesos, PR #405). **Siguiente paso:** entrenar HistoEncoder en PANDA
-(`configs/train_panda_histoencoder.yaml`; decisión del autor, es un entrenamiento largo en GPU) y
-compararlo con el ViT de ImageNet (propuesta para la reunión con el tutor del 15/12/2026:
-punto de partida en PANDA, miembro del conjunto y prueba fuera de muestra del predictor con una
-arquitectura nueva).
+**En curso (15/12/2026), a petición del autor:**
+
+- **HistoEncoder en PANDA** (backbone registrado, PR #404). Dos colas, tres semillas cada una, con
+  la misma red y los pesos de ImageNet (`xcit_small_12_p16_224.fb_in1k`) como control:
+  en la 3060 Ti a 512 px (`configs/train_panda_histoencoder.yaml`) y en la V100 de VERODE con
+  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **Siguiente paso:** tabla de QWK
+  de test por semilla con bootstrap pareado (`paravit compare-preds`) en
+  [`datasets/panda.md`](datasets/panda.md). Primer dato, una sola semilla: 0,822 de test a 512 px
+  (el ViT-S de ImageNet, 0,794 de media con tres).
+- **Predictor con XCiT** (fuera de muestra): la memoria se acerca (5,4 GB predichos, 5,8 medidos),
+  pero el tiempo por época en la 3060 Ti se queda corto en torno a un 30 %. **Siguiente paso:**
+  medida limpia con la GPU libre antes de documentarlo.
+- **Modelos elásticos, primera fase** (MatViT, PR #407): código, predicción del entrenamiento
+  conjunto (hipótesis, [`performance_model.md`](performance_model.md) §10) y estudio de coste.
+  **Siguiente paso:** medir con `scripts/elastic_cost_study.py` en la 3060 Ti y en la V100
+  (`cluster/experiments/v100_elasticos.sh`, encolado detrás de HistoEncoder) y después el primer
+  entrenamiento conjunto.
+- **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
+  rehecho ([`web_v2.md`](web_v2.md)). Pendiente: la opinión del autor sobre el nuevo aspecto.
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
