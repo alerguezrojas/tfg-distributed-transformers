@@ -1,0 +1,9 @@
+class_idx,class_name,f1,precision,recall
+0,ISUP 0,0.8444,0.7984,0.8961
+1,ISUP 1,0.7042,0.7218,0.6875
+2,ISUP 2,0.49,0.4949,0.4851
+3,ISUP 3,0.5714,0.5249,0.627
+4,ISUP 4,0.5,0.8,0.3636
+5,ISUP 5,0.7065,0.6484,0.776
+
+# aggregate,loss=1.402685,f1_t05=0.6361,accuracy=0.6836,precision=0.6647,recall=0.6392,auc=0.9107,qwk=0.8219

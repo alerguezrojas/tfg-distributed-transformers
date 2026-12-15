@@ -1016,6 +1016,30 @@ Lectura:
   trasladando solo desde la 3060 Ti). Los
   parámetros salen de timm con 1000 clases.
 
+### Una arquitectura nueva: XCiT (15/12/2026)
+
+XCiT-S/16, la red de HistoEncoder, no intervino en ningún ajuste y calcula la atención entre canales
+en lugar de entre parches: es una prueba fuera de muestra con una familia distinta. Medida en la
+3060 Ti con la GPU libre, 512 px y AMP, junto a dos redes ya conocidas como control
+([`throughput_xcit_3060ti.csv`](research/datos/throughput_xcit_3060ti.csv)):
+
+| Modelo | Lote | img/s medidas | Predichas | Error | Memoria medida | Predicha |
+|---|---|---|---|---|---|---|
+| XCiT-S/16 | 8 | 50,3 | 68,1 | +35 % | 3,17 GB | 2,92 GB |
+| XCiT-S/16 | 16 | 57,6 | 73,6 | **+28 %** | 5,96 GB | 5,37 GB |
+| Swin-T (control) | 16 | 57,1 | 73,0 | +28 % | 6,74 GB | 6,55 GB |
+| ViT-S (control) | 16 | 92,4 | 87,3 | −6 % | 3,25 GB | 2,97 GB |
+
+- **El predictor es optimista con XCiT**, en la misma medida que con Swin-T. Los FLOPs y el tráfico de
+  memoria de las dos son casi iguales (25 GFLOPs y 0,59 GB por imagen) y su velocidad medida también.
+- **No es la máquina:** los controles repiten las medidas del 23/11 (92,8 y 57,1 img/s).
+- **La memoria se queda un 10 % corta** con lote 16.
+- **En los entrenamientos reales** de PANDA, cinco de los seis runs dan entre 158 y 165 s por época
+  (mediana, sin la primera). El sexto, con 205 s, coincidió con otras tareas en el mismo PC y no se usa.
+
+La lectura es la ya conocida para Swin: muchas operaciones pequeñas que no aparecen ni en los FLOPs ni
+en los bytes. Con XCiT son dos familias, así que el límite es del modelo y no de una red concreta.
+
 ## 9. El modelo de tres términos bloque a bloque (12/12/2026)
 
 **Pregunta.** El modelo de §8 predice el tiempo de un paso entero. ¿Acierta también en cada
@@ -1146,11 +1170,14 @@ muestra (otras resoluciones, la T4 y la V100) antes de entrar.
 
 ## 10. Entrenamiento conjunto de un modelo anidado (hipótesis, 15/12/2026)
 
-**Estado: hipótesis sin medir.** Cada submodelo de un ViT con el FFN anidado
-([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
+**Estado: medido en la RTX 3060 Ti (15/12/2026); falta validarlo en la V100.** La media de tiempos
+`Σ p_i · t_i` se cumple, pero los `t_i` de las redes pequeñas independientes se quedan cortos: hay
+que añadir el coste de los pesos que el ancho no usa (abajo, "Resultado en la 3060 Ti").
+
+Cada submodelo de un ViT con el FFN anidado ([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
 lo mide (`params`, `GFLOPs`, GB guardados) y el predictor ya da su tiempo (tres términos con AMP),
-su memoria y su energía como los de cualquier ViT. Lo que **no** está validado es el coste del
-entrenamiento *conjunto*, que `predict_joint_training(specs, probs, gpu, **predict_kwargs)` calcula así:
+su memoria y su energía como los de cualquier ViT. El coste del entrenamiento *conjunto* lo da
+`predict_joint_training(specs, probs, gpu, **predict_kwargs)`, así:
 
 - **Tiempo por época: `Σ p_i · t_i`.** Cada paso entrena un solo ancho, así que una época de N pasos
   gasta `N·p_i` pasos en el ancho `i`. Se promedian los **tiempos** `t_i` (la época que daría
@@ -1162,7 +1189,7 @@ entrenamiento *conjunto*, que `predict_joint_training(specs, probs, gpu, **predi
   entrenar anchos pequeños.
 - **Sin constantes nuevas:** todo sale de `predict` (`THROUGHPUT_FITS`, `K_SAVED_*`).
 
-Lo que puede fallar y el estudio debe separar: que el recorte del FFN (`F.linear` sobre un prefijo
+Lo que podía fallar, escrito antes de medir: que el recorte del FFN (`F.linear` sobre un prefijo
 no contiguo de `fc2`) cueste más que la red pequeña real; que la forma `a·F + b·A` no valga con un
 FFN estrecho; que la potencia media baje con los anchos pequeños (el predictor la supone constante);
 y que el sorteo (un ancho por paso, no la media de varios) no mida igual con pocos pasos.
@@ -1178,5 +1205,38 @@ predicha lleva los pesos del modelo completo y las activaciones de ese ancho:
 
     python scripts/elastic_cost_study.py --models tiny small --batches 32 --precision amp
 
-Calibrar con la 3060 Ti y validar en la T4 y la V100 (como §4 y §8): hasta tener esas medidas, estas
-cifras no se citan como resultado. Esta sección se completa con ellas.
+### Resultado en la 3060 Ti (15/12/2026)
+
+54 medidas, sin ningún fallo de memoria, 224 px y AMP
+([`costes_elasticos_3060ti.csv`](research/datos/costes_elasticos_3060ti.csv)). Milisegundos por paso,
+media de las dos pasadas:
+
+| Modelo y lote | Medida | dff/8 | dff/4 | dff/2 | dff | Media de los cuatro | Conjunto, medido |
+|---|---|---|---|---|---|---|---|
+| ViT-B, lote 16 | Redes independientes | 55,1 | 62,0 | 76,4 | 102,5 | 74,0 | |
+| | Elástico, ancho fijo | 66,9 | 72,4 | 83,3 | 102,5 | **81,3** | **81,3** |
+| ViT-S, lote 32 | Redes independientes | 38,4 | 40,8 | 46,6 | 58,0 | 46,0 | |
+| | Elástico, ancho fijo | 41,3 | 43,4 | 48,5 | 58,0 | **47,8** | **47,8** |
+
+- **`Σ p_i · t_i` se cumple** si cada `t_i` es el del elástico con ese ancho: la media y el paso
+  conjunto difieren un 0,03 % en ViT-S y ViT-B. Alternar anchos no añade coste.
+- **Con los `t_i` de las redes independientes, que es lo que usa `predict_joint_training`, se queda
+  corto** un 4 % en ViT-S y un 9 % en ViT-B, antes de sumar el error del propio predictor.
+- **La diferencia crece en línea recta con los pesos que el ancho no usa:** 0,24 ms por millón de
+  parámetros, tanto en ViT-S (0,23) como en ViT-B (0,24), con un residuo máximo de 0,23 ms; a ancho
+  completo es cero. Encaja con que el optimizador recorre la red entera en cada paso (*interpretación*:
+  no se ha medido el optimizador por separado). No es el recorte del FFN, que no depende de eso.
+- **La memoria es la del modelo completo**, como decía la hipótesis: el conjunto llega al mismo pico
+  que el ancho completo (2,33 y 2,34 GB en ViT-B; 1,45 y 1,45 en ViT-S).
+- **La potencia apenas cambia con el ancho** en ViT-S (199 W) y ViT-B (191-195 W).
+- **ViT-Ti no sirve para decidir:** sus pasadas difieren hasta un 12 % y las diferencias buscadas son
+  menores. Está en el CSV.
+- **Ahorro real:** con los cuatro anchos por igual, el paso conjunto cuesta el 79 % del paso completo
+  en ViT-B y el 82 % en ViT-S.
+
+El predictor, aparte de lo conjunto, acierta las redes independientes de ViT-B (a menos de un 4 %
+en tiempo), pero es pesimista en las pequeñas a 224 px: +18 a +23 % en ViT-S y +35 a +46 % en ViT-Ti,
+donde el coste fijo por paso calibrado (18 ms) es casi todo el paso medido (21-26 ms).
+
+**Siguiente.** El término `k · P_inactivos` no se añade todavía al predictor: `k` sale de una sola
+GPU. El mismo estudio está en cola en la V100; si la forma lineal se repite allí, se incorpora.

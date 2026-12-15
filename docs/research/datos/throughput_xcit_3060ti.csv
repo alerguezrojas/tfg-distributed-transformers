@@ -1,0 +1,7 @@
+campaign,img_size,precision,model,rc,batch,train_ips,eval_ips,vram_gb
+amp_512,512,amp,vit_small_patch16_224,0,8,81.0,283.2,1.8
+amp_512,512,amp,vit_small_patch16_224,0,16,92.4,283.2,3.25
+amp_512,512,amp,xcit_small_12_p16_224.fb_in1k,0,8,50.3,172.1,3.17
+amp_512,512,amp,xcit_small_12_p16_224.fb_in1k,0,16,57.6,181.3,5.96
+amp_512,512,amp,swin_tiny_patch4_window7_224,0,8,53.0,147.7,3.59
+amp_512,512,amp,swin_tiny_patch4_window7_224,0,16,57.1,153.3,6.74

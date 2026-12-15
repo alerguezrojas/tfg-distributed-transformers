@@ -4,6 +4,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **HistoEncoder frente a ImageNet en PANDA, a 512 px** (tres semillas, RTX 3060 Ti): empate en QWK
+  (0,817 y 0,814) y algo mejor en el AUC de ISUP ≥ 1
+  ([`docs/datasets/panda.md`](docs/datasets/panda.md)).
+- **Coste medido del entrenamiento conjunto de un modelo elástico** en la 3060 Ti
+  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i`; falta el
+  término de los pesos que cada ancho no usa.
+- **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
+
 ## [1.12.0] - 2026-12-15
 
 Modelos elásticos (primera fase), HistoEncoder como backbone, web con sistema visual propio,

@@ -19,14 +19,14 @@
   mejor en el AUC de ISUP ≥ 1 (+0,008 [+0,002; +0,014]). **A 1024 px, en marcha:** con la semilla 42,
   0,877 frente a 0,853 (TTA); faltan las semillas 43 y 44. **Siguiente paso:** la tabla completa en
   [`datasets/panda.md`](datasets/panda.md) cuando acabe la V100, con los logs de los dos equipos.
-- **Predictor con XCiT** (fuera de muestra): la memoria se acerca (5,4 GB predichos, 5,8 medidos),
-  pero el tiempo por época en la 3060 Ti se queda corto en torno a un 30 %. **Siguiente paso:**
-  medida limpia con la GPU libre antes de documentarlo.
-- **Modelos elásticos, primera fase** (MatViT, PR #407): código, predicción del entrenamiento
-  conjunto (hipótesis, [`performance_model.md`](performance_model.md) §10) y estudio de coste.
-  **Siguiente paso:** medir con `scripts/elastic_cost_study.py` en la 3060 Ti y en la V100
-  (`cluster/experiments/v100_elasticos.sh`, encolado detrás de HistoEncoder) y después el primer
-  entrenamiento conjunto.
+- **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
+  igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
+- **Modelos elásticos, primera fase** (MatViT, PR #407). Medido en la 3060 Ti
+  ([`performance_model.md`](performance_model.md) §10): el entrenamiento conjunto cuesta exactamente la
+  media de los pasos de cada ancho, pero partir de las redes pequeñas independientes se queda un
+  4-9 % corto, porque el paso sigue pagando los pesos que el ancho no usa. **Siguiente paso:** repetirlo
+  en la V100 (encolado detrás de HistoEncoder), llevar ese término al predictor si la forma se
+  mantiene y hacer el primer entrenamiento conjunto.
 - **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
   rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
   cabecera de las tablas con desplazamiento tapara filas (PR #410).
