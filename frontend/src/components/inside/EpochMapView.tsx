@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import type { LayerStudy } from "../../lib/api";
+import { blockName } from "../../lib/blocks";
 import { heatHeight, themeFor } from "../../lib/charts";
 import { type MapMode, epochMapOption, epochScale } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
 import { ScaleBar } from "../ScaleBar";
-import { Panel, Segmented } from "../ui/primitives";
+import { Plate, Segmented } from "../ui/primitives";
 import { HowToRead, Notice } from "./common";
 
 export function EpochMapView({ study }: { study: LayerStudy }) {
@@ -39,7 +40,7 @@ export function EpochMapView({ study }: { study: LayerStudy }) {
           onChange={setMode}
         />
       </div>
-      <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
+      <Plate className="flex flex-col gap-2">
         <EChart
           option={option}
           height={heatHeight(current.layers.length)}
@@ -49,10 +50,10 @@ export function EpochMapView({ study }: { study: LayerStudy }) {
           scale={scale}
           label={mode === "change" ? current.change_label : current.log ? `${current.label} (log10)` : current.label}
         />
-      </Panel>
+      </Plate>
       {current.omitted_layers.length > 0 && (
         <p className="text-ui text-ink-2">
-          {t("inside.omitted", { n: current.omitted_layers.length, names: current.omitted_layers.join(", "), note: current.omitted_note })}
+          {t("inside.omitted", { n: current.omitted_layers.length, names: current.omitted_layers.map(blockName).join(", "), note: current.omitted_note })}
         </p>
       )}
       <HowToRead>

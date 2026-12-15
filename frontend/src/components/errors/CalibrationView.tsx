@@ -9,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { LevelList, Panel, type Tone } from "../ui/primitives";
+import { LevelList, type Tone } from "../ui/primitives";
 import { DataSwitch, NumberSlider, Result, ScopeNote, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -86,8 +86,8 @@ function Body({ r }: { r: CalibrationResult }) {
       <HowToRead>
         {t("err.cal.how")}
       </HowToRead>
-      <Panel className="p-2 sm:p-4">
-        <h3 className="m-0 px-2 pb-3 text-base font-semibold">{t("err.cal.perClass")}</h3>
+      <div className="overflow-x-auto">
+        <h3 className="m-0 pb-3 text-base font-semibold">{t("err.cal.perClass")}</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("err.cal.caption")}</caption>
@@ -117,7 +117,7 @@ function Body({ r }: { r: CalibrationResult }) {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <TableDetails title={t("err.cal.table")} data={calibrationClassTable(r)} />
       {ece && slope && r.evolution && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">

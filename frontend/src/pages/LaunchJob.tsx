@@ -91,17 +91,17 @@ export function LaunchJobPage() {
           )}
 
           <section className="flex max-w-3xl flex-col gap-3">
-            <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{t("launch.command")}</h2>
+            <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]">{t("launch.command")}</h2>
             <CommandBox text={j.command_text} />
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em]">{t("launch.job.output")}</h2>
+            <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]">{t("launch.job.output")}</h2>
             {j.tail_truncated && <p className="m-0 text-xs text-ink-2">{t("launch.job.truncated")}</p>}
             <pre
               tabIndex={0}
               aria-label={t("launch.job.output")}
-              className="m-0 max-h-[480px] overflow-auto rounded-[20px] bg-surface px-5 py-4 font-mono text-xs leading-5 break-words whitespace-pre-wrap"
+              className="m-0 max-h-[480px] overflow-auto rounded-[2px] bg-surface px-5 py-4 font-mono text-xs leading-5 break-words whitespace-pre-wrap"
             >
               {j.tail || t("launch.job.noOutput")}
             </pre>

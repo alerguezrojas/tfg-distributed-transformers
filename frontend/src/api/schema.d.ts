@@ -930,6 +930,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Replay: every monitored sample's prediction at every epoch
+         * @description What the replay of a training adds to the curves, the layer study and the cases: the
+         *     predicted class of each monitored sample epoch by epoch and the training time so far.
+         */
+        get: operations["get_replay_api_runs__run_id__replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/training": {
         parameters: {
             query?: never;
@@ -4222,6 +4243,79 @@ export interface components {
             /** Value */
             value?: number | null;
         };
+        /**
+         * ReplaySamples
+         * @description What the model answered for every monitored sample at every epoch with stored predictions.
+         */
+        ReplaySamples: {
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Epochs
+             * @description Epochs with stored predictions, ascending.
+             * @default []
+             */
+            epochs: number[];
+            /**
+             * Labels
+             * @description True class of each monitored sample.
+             * @default []
+             */
+            labels: number[];
+            /**
+             * Ordinal
+             * @description The classes are ordered (e.g. ISUP grades).
+             * @default false
+             */
+            ordinal: boolean;
+            /**
+             * Panel
+             * @description Position of each case of `/cases` among the monitored samples.
+             * @default []
+             */
+            panel: number[];
+            /**
+             * Preds
+             * @description Per epoch, the predicted class of each sample.
+             * @default []
+             */
+            preds: number[][];
+            /**
+             * Reason
+             * @description Why it is not available (when it is not).
+             */
+            reason?: string | null;
+            /**
+             * True Prob
+             * @description Per epoch, the probability of the true class of each sample, in percent.
+             * @default []
+             */
+            true_prob: number[][];
+        };
+        /**
+         * ReplayView
+         * @description What the replay of a training needs beyond the curves, the layer study and the cases.
+         */
+        ReplayView: {
+            /**
+             * Elapsed S
+             * @description Seconds of training and validation when each epoch finished, added up from the first; null from the first epoch without a recorded time. Runs with only a text log count the clock between epochs, checkpoint included.
+             * @default []
+             */
+            elapsed_s: (number | null)[];
+            /**
+             * Epochs
+             * @description Finished epochs.
+             * @default []
+             */
+            epochs: number[];
+            samples: components["schemas"]["ReplaySamples"];
+        };
         /** RunAlerts */
         RunAlerts: {
             /** Alerts */
@@ -4951,7 +5045,7 @@ export interface components {
         SystemGpuSummary: {
             /**
              * Energy Wh
-             * @description Trapezoidal integral of the sampled power: an estimate, not a metered value.
+             * @description Trapezoidal integral of the sampled power, without the holes in the sampling: an estimate, not a metered value.
              */
             energy_wh?: number | null;
             /** Index */
@@ -5077,6 +5171,12 @@ export interface components {
             thinned: boolean;
             /** Total Energy Wh */
             total_energy_wh?: number | null;
+            /**
+             * Unsampled S
+             * @description Seconds in holes of the sampling (the process was busy, e.g. writing a checkpoint). They add nothing to the energy.
+             * @default 0
+             */
+            unsampled_s: number;
         };
         /** TrainingView */
         TrainingView: {
@@ -6906,6 +7006,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PredictionSetup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_replay_api_runs__run_id__replay_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayView"];
                 };
             };
             /** @description Validation Error */

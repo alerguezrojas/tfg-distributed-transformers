@@ -19,7 +19,7 @@ from src.api.service import _num
 from src.web.events_reader import RunState
 from src.i18n import cat, tr
 from src.web.inspector_data import (
-    batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames,
+    batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames, unsampled_s,
 )
 from src.web.log_anomalies import is_anomaly
 from src.web.run_meta import has_values
@@ -185,7 +185,8 @@ def _system(state: RunState | None) -> schemas.TrainingSystem:
     return schemas.TrainingSystem(
         available=True, needs=_needs(NEEDS_SYSTEM), n_samples=len(state.systems), thinned=thinned, gpus=gpus,
         summary=summary, total_energy_wh=_num(sum(energy.values())) if energy else None,
-        mean_total_power_w=total_power, host=host_out)
+        mean_total_power_w=total_power, host=host_out,
+        unsampled_s=unsampled_s(host["t_s"].sort_values().to_numpy()))
 
 
 def training_view(run: RunInfo, state: RunState | None, frame: pd.DataFrame,

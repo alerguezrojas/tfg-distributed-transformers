@@ -3,16 +3,16 @@ import { Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT, type TFunction } from "../../i18n";
 import { api, type XrayIndex, type XraySample } from "../../lib/api";
+import { SLAB_HEX } from "../../lib/blocks";
 import { fmtValue } from "../../lib/charts";
 import { cn } from "../../lib/utils";
 import {
-  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtShare, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange,
+  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtPlain, fmtShare, frameStat, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange, meanOf,
   maxOf, nearestQuery, nextBlock, peakOf, pickEpoch, scaleEnds,
   type Grid, type ScaleMode, type XrayLayer,
 } from "../../lib/xray";
 import { Notice, queryStatus } from "./common";
 import { Segmented, Select } from "../ui/primitives";
-import { SLAB_HEX } from "./InsideTour";
 import { HeatCanvas, ScaleLegend } from "./XrayParts";
 
 /** Milliseconds between two blocks while playing. */
@@ -31,12 +31,20 @@ export interface XrayState {
   query: number | null;
 }
 
+// The frames of the strip and the heads: the one shown is outlined in white.
+const FRAME = "overflow-hidden rounded-[1px] outline-2 outline-offset-1";
+const FRAME_ON = "outline-white";
+const FRAME_OFF = "outline-transparent hover:outline-white/40";
+// Under a map the picture is drawn in grey: its own colours would read as values of the map.
+const GHOST = "absolute inset-0 size-full object-cover grayscale [image-rendering:pixelated]";
+const QUERY_BOX = "absolute border-2 border-white outline outline-black";
+
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && !!window.matchMedia("(prefers-reduced-motion: reduce)")?.matches;
 }
 
-/** The picture the monitor follows with a map on top and the depth to move through, the heads of
- * the block as small maps, and where one patch looks. Everything of the map comes from one request
+/** The picture the monitor follows beside the map of one block, the heads of that block as small
+ * maps, where one patch looks and, below, a strip with the map of every block to move through. Everything of the map comes from one request
  * per (epoch, image); only the patch's attention rows are asked for when a patch is clicked. */
 export function XraySamplePanel({
   runId, index, bestEpoch, state, set,
@@ -62,7 +70,7 @@ export function XraySamplePanel({
   const layers = layersAvailable(hasAttention);
   const layer = layers.includes(state.layer) ? state.layer : "token_norm";
   const block = clampInt(state.block, 1, Math.max(1, nBlocks), nBlocks);
-  const scale = state.scale ?? defaultScale(layer);
+  const scale = state.scale ?? defaultScale(layer, layer === "token_norm" ? (data.data?.token_norm ?? []).map((m) => meanOf(m)) : []);
   const head = clampInt(state.head, 1, Math.max(1, index.heads ?? 1), 1);
   const canQuery = hasAttention && sample < index.attention_rows && index.query_index.length > 0;
   const activeQuery = canQuery && state.query != null && state.query < index.query_index.length ? state.query : null;
@@ -171,8 +179,8 @@ export function XraySamplePanel({
               aria-pressed={s.index === sample}
               onClick={() => set({ sample: s.index, query: null })}
               className={cn(
-                "size-12 cursor-pointer overflow-hidden rounded-lg border-2 bg-surface-2 p-0",
-                s.index === sample ? "border-accent" : "border-transparent opacity-70 hover:opacity-100",
+                "size-12 cursor-pointer overflow-hidden rounded-[2px] border-2 bg-surface-2 p-0",
+                s.index === sample ? "border-ink" : "border-transparent opacity-70 hover:opacity-100",
               )}
             >
               {s.thumbnail ? <img src={s.thumbnail} alt="" className="block size-full object-cover [image-rendering:pixelated]" /> : <span className="text-xs">{s.index + 1}</span>}
@@ -198,79 +206,45 @@ export function XraySamplePanel({
         )}
       </div>
 
-      <div className="rounded-slab bg-slab p-5 text-slab-ink sm:p-6">
-        <p className="m-0 mb-4 text-ui text-slab-ink">{t("xray.imageN", { n: sample + 1 })}. {header}</p>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-10">
-          <div className="flex flex-col gap-4">
-            <div
-              onClick={onPick}
-              className={cn("relative aspect-square w-full max-w-[26rem] overflow-hidden rounded-image bg-white/[0.06]", canQuery && "cursor-crosshair")}
-            >
-              {info?.thumbnail && (
+      <div className="rounded-slab bg-slab text-slab-ink">
+        <p className="m-0 border-b border-white/15 px-4 py-2.5 text-ui sm:px-5">{t("xray.imageN", { n: sample + 1 })}. {header}</p>
+        <div className="grid gap-x-5 gap-y-5 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_19rem]">
+          <figure className="m-0 flex flex-col gap-2">
+            <div onClick={onPick} className={cn("relative aspect-square w-full overflow-hidden rounded-image bg-white/[0.06]", canQuery && "cursor-crosshair")}>
+              {info?.thumbnail ? (
                 <img src={info.thumbnail} alt={t("xray.thumbAlt", { n: sample + 1 })} className="absolute inset-0 size-full object-cover [image-rendering:pixelated]" />
+              ) : (
+                <p className="m-0 p-4 text-xs text-slab-ink-2">{t("xray.noThumb")}</p>
               )}
-              <HeatCanvas map={shown.map} min={shown.min} max={shown.max} stops={SLAB_HEX} label={alt} className="absolute inset-0 size-full" />
-              {qCell && (
-                <span
-                  aria-hidden
-                  className="absolute rounded-sm border-2 border-white shadow-[0_0_0_1.5px_#17151f]"
-                  style={boxStyle(cellBox(qCell.row, qCell.col, gh, gw))}
-                />
+              {qCell && <span aria-hidden className={QUERY_BOX} style={boxStyle(cellBox(qCell.row, qCell.col, gh, gw))} />}
+            </div>
+            <figcaption className="text-xs text-slab-ink-2">{t("xray.stage.image")}</figcaption>
+          </figure>
+          <figure className="m-0 flex flex-col gap-2">
+            <div onClick={onPick} className={cn("relative aspect-square w-full overflow-hidden rounded-image bg-white/[0.06]", canQuery && "cursor-crosshair")}>
+              {info?.thumbnail && <img src={info.thumbnail} alt="" className={GHOST} />}
+              <HeatCanvas map={shown.map} min={shown.min} max={shown.max} stops={SLAB_HEX} label={alt} alpha={0.96} floor={0.75} className="absolute inset-0 size-full" />
+              {qCell && <span aria-hidden className={QUERY_BOX} style={boxStyle(cellBox(qCell.row, qCell.col, gh, gw))} />}
+            </div>
+            <figcaption className="flex flex-col gap-1.5">
+              <ScaleLegend
+                stops={SLAB_HEX}
+                max={shown.max}
+                min={shown.min}
+                text={(lo, hi) => t(shown.fixed ? "xray.legend.fixed" : "xray.legend.own", { min: lo, max: hi })}
+              />
+              {shown.layer === "token_change" && isNotComparable(shown.map) && (
+                <p className="m-0 text-xs text-slab-ink-2">{t("xray.notComparable")}</p>
               )}
-            </div>
-            {shown.layer === "token_change" && isNotComparable(shown.map) && (
-              <p className="m-0 text-xs text-slab-ink-2">{t("xray.notComparable")}</p>
-            )}
-            <ScaleLegend
-              stops={SLAB_HEX}
-              max={shown.max}
-              min={shown.min}
-              text={(lo, hi) => t(shown.fixed ? "xray.legend.fixed" : "xray.legend.own", { min: lo, max: hi })}
-            />
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  disabled={!playing && (reduced || layer === "rollout")}
-                  onClick={() => {
-                    if (playing) setPlaying(false);
-                    else {
-                      if (block >= nBlocks) set({ block: 1 });
-                      setPlaying(true);
-                    }
-                  }}
-                  aria-label={t(playing ? "xray.pause" : "xray.play")}
-                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-transparent text-slab-ink hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-                </button>
-                <label className="flex min-w-0 flex-1 flex-col gap-1 text-ui text-slab-ink-2">
-                  <span>{t("xray.depth")}: <span className="text-slab-ink">{t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}</span></span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={nBlocks}
-                    step={1}
-                    value={block}
-                    disabled={layer === "rollout" && activeQuery == null}
-                    aria-label={t("xray.depth")}
-                    aria-valuetext={t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}
-                    onChange={(e) => { setPlaying(false); set({ block: Number(e.target.value) }); }}
-                    className="accent-[#b9b0f2]"
-                  />
-                </label>
-              </div>
-              {reduced && <p className="m-0 text-xs text-slab-ink-2">{t("xray.playOff")}</p>}
-              {layer === "rollout" && activeQuery == null && <p className="m-0 text-xs text-slab-ink-2">{t("xray.rolloutDepth")}</p>}
-            </div>
-          </div>
+            </figcaption>
+          </figure>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4 md:col-span-2 xl:col-span-1">
             <p className="m-0 max-w-prose text-ui text-slab-ink">{how}</p>
             {showHeads && d.attn_cls ? (
               <div className="flex flex-col gap-2">
-                <h3 className="m-0 text-ui font-medium text-slab-ink">{t("xray.heads", { n: block })}</h3>
-                <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-2 p-0">
+                <h3 className="m-0 text-ui font-semibold text-slab-ink">{t("xray.heads", { n: block })}</h3>
+                <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-1 p-0 xl:grid-cols-4">
                   {(d.attn_cls[block - 1] ?? []).map((m, h) => (
                     <li key={h}>
                       <button
@@ -278,10 +252,7 @@ export function XraySamplePanel({
                         aria-label={t("xray.headAria", { head: h + 1, block })}
                         aria-pressed={h + 1 === head}
                         onClick={() => pickHead(h)}
-                        className={cn(
-                          "block w-full cursor-pointer overflow-hidden rounded-lg border-2 bg-transparent p-0",
-                          h + 1 === head ? "border-[#b9b0f2]" : "border-transparent hover:border-white/30",
-                        )}
+                        className={cn("block w-full cursor-pointer p-0", FRAME, h + 1 === head ? FRAME_ON : FRAME_OFF)}
                       >
                         <HeatCanvas map={m} max={headsMax} stops={SLAB_HEX} label="" alpha={1} floor={1} className="aspect-square w-full" />
                       </button>
@@ -303,7 +274,7 @@ export function XraySamplePanel({
                       <select
                         value={activeQuery ?? ""}
                         onChange={(e) => setQuery(e.target.value === "" ? null : Number(e.target.value))}
-                        className="h-9 w-full max-w-64 rounded-control border border-white/25 bg-slab px-3 text-ui text-slab-ink"
+                        className="h-8 w-full max-w-64 rounded-control border border-white/30 bg-slab px-2 text-ui text-slab-ink"
                       >
                         <option value="">{t("xray.query.none")}</option>
                         {index.query_index.map((idx, q) => {
@@ -319,7 +290,7 @@ export function XraySamplePanel({
                       <button
                         type="button"
                         onClick={() => setQuery(null)}
-                        className="h-9 w-fit cursor-pointer rounded-control border border-white/25 bg-transparent px-3.5 text-ui text-slab-ink hover:bg-white/10"
+                        className="h-8 w-fit cursor-pointer rounded-control border border-white/30 px-2.5 text-ui text-slab-ink hover:bg-white/10"
                       >
                         {t("xray.query.clear")}
                       </button>
@@ -341,8 +312,79 @@ export function XraySamplePanel({
                 {t("xray.gridKeys", { kh: index.key_grid[0]!, kw: index.key_grid[1]!, n: gh / index.key_grid[0]!, m: gw / index.key_grid[1]! })}
               </p>
             )}
-            {!info?.thumbnail && <p className="m-0 text-xs text-slab-ink-2">{t("xray.noThumb")}</p>}
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-white/15 p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={!playing && (reduced || layer === "rollout")}
+              onClick={() => {
+                if (playing) setPlaying(false);
+                else {
+                  if (block >= nBlocks) set({ block: 1 });
+                  setPlaying(true);
+                }
+              }}
+              aria-label={t(playing ? "xray.pause" : "xray.play")}
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control border border-white/30 text-slab-ink hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            </button>
+            <p className="m-0 text-ui text-slab-ink-2">
+              {t("xray.depth")}: <span className="text-slab-ink">{t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}</span>
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="p-[3px]" style={{ minWidth: nBlocks * 46 }}>
+              {layer !== "rollout" && (
+                <ol className="m-0 grid list-none gap-1 p-0" style={{ gridTemplateColumns: `repeat(${nBlocks}, minmax(0, 1fr))` }}>
+                  {index.blocks.map((name, b) => {
+                    const m = layerMap(d, layer, b, head - 1, maxima, scale);
+                    const stat = frameStat(m.layer, m.map);
+                    const on = b + 1 === block;
+                    return (
+                      <li key={name}>
+                        <button
+                          type="button"
+                          aria-label={t("xray.frame", { n: b + 1 })}
+                          aria-pressed={on}
+                          onClick={() => { setPlaying(false); set({ block: b + 1 }); }}
+                          className="block w-full cursor-pointer p-0 text-center"
+                        >
+                          <span className={cn("relative block aspect-square w-full bg-white/[0.06]", FRAME, on ? FRAME_ON : FRAME_OFF)}>
+                            {info?.thumbnail && <img src={info.thumbnail} alt="" className={GHOST} />}
+                            <HeatCanvas map={m.map} min={m.min} max={m.max} stops={SLAB_HEX} label="" alpha={0.96} floor={0.75} className="absolute inset-0 size-full" />
+                          </span>
+                          <span className={cn("mt-1 block text-xs leading-4", on ? "font-semibold text-slab-ink" : "text-slab-ink-2")}>{b + 1}</span>
+                          <span className="tnum block truncate text-[11px] leading-4 text-slab-ink-2">{stat == null ? "-" : fmtPlain(stat)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              <input
+                type="range"
+                min={1}
+                max={nBlocks}
+                step={1}
+                value={block}
+                disabled={layer === "rollout" && activeQuery == null}
+                aria-label={t("xray.depth")}
+                aria-valuetext={t("xray.depthValue", { n: block, total: nBlocks, name: index.blocks[block - 1] ?? "" })}
+                onChange={(e) => { setPlaying(false); set({ block: Number(e.target.value) }); }}
+                // The ends of the track fall under the middle of the first and last frames.
+                style={{ marginInline: `calc(${50 / nBlocks}% - 8px)`, width: `calc(${100 - 100 / nBlocks}% + 16px)` }}
+                className="mt-1 block accent-white"
+              />
+            </div>
+          </div>
+          <p className="m-0 text-xs text-slab-ink-2">
+            {layer === "rollout" && activeQuery == null ? t("xray.rolloutDepth") : layer !== "rollout" ? t(layer === "attn" ? "xray.strip.attn" : "xray.strip.tokens", { layer: t(`xray.layer.${layer}`), head }) : ""}
+            {reduced && <> {t("xray.playOff")}</>}
+          </p>
         </div>
       </div>
     </section>

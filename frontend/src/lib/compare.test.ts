@@ -78,6 +78,11 @@ describe("choosing runs", () => {
     expect(defaultRuns(rows.slice(2), "panda")).toEqual(["c", "d"]);
   });
 
+  it("leaves out the runs without a finished epoch", () => {
+    const empty = runRow({ id: "z", dataset: "panda", started_at: "2026-12-31T10:00:00", epochs_done: 0 });
+    expect(defaultRuns([empty, ...rows], "panda")).toEqual(["a", "b"]);
+  });
+
   it("labels and searches a run by its readable name", () => {
     const r = runRow({ title: "vit_base_patch16_224.augreg2_in21k_ft_in1k, ddp, AMP, seed 43 (29 Nov 22:35)", model: "vit_base_patch16_224.augreg2_in21k_ft_in1k", env: "kaggle" });
     expect(runChoiceLabel(r)).toBe("ViT-B/16, ddp, AMP, seed 43");

@@ -54,8 +54,14 @@ export type ScaleMode = "common" | "own";
 export const isScaleMode = (v: string | null): v is ScaleMode => v === "common" || v === "own";
 
 /** The scale a layer starts with: attention and rollout look at where the weight concentrates, so
- * each map gets its own; the token maps show how a quantity grows with the depth, so they share one. */
-export const defaultScale = (layer: XrayLayer): ScaleMode => (layer === "attn" || layer === "rollout" ? "own" : "common");
+ * each map gets its own; the token maps show how a quantity grows with the depth, so they share one
+ * unless it grows so much (``means``, one per block) that the first blocks would all look black. */
+export function defaultScale(layer: XrayLayer, means: (number | null)[] = []): ScaleMode {
+  if (layer === "attn" || layer === "rollout") return "own";
+  const v = means.filter((m): m is number => m != null && m > 0);
+  return v.length > 1 && Math.max(...v) > MAX_GROWTH * Math.min(...v) ? "own" : "common";
+}
+const MAX_GROWTH = 6;
 
 /** Whether the reader can choose the scale of a layer: not the rollout (it does not change with the
  * depth, so it always has its own) nor the map of one patch (always its own). */
@@ -210,11 +216,6 @@ export function byTime(modules: XrayModule[]): number[] {
 /** Largest forward time of the modules (the bar of a row is a share of it). */
 export const maxForward = (modules: XrayModule[]): number => Math.max(0, ...modules.map((m) => m.fwd_ms ?? 0));
 
-/** Largest forward or backward time of the blocks. */
-export function maxBlockTime(step: Pick<XrayStep, "blocks">): number {
-  return Math.max(0, ...step.blocks.flatMap((b) => [b.fwd_ms ?? 0, b.bwd_ms ?? 0]));
-}
-
 /** Share of ``part`` in ``total`` as a width in percent, at least ``min`` when ``part`` is positive
  * (a thin bar stays visible). */
 export function barWidth(part: number | null | undefined, total: number, min = 2): number {
@@ -292,4 +293,109 @@ export function pickEpoch(epochs: number[], wanted: number | null, best: number 
   if (wanted != null && epochs.includes(wanted)) return wanted;
   if (best != null && epochs.includes(best)) return best;
   return epochs[epochs.length - 1] ?? null;
+}
+
+// -- Filmstrip ---------------------------------------------------------------------------------
+
+/** Mean of the finite cells of a map (``null`` when it has none). */
+export function meanOf(map: Grid): number | null {
+  const v = map.flat().filter((x): x is number => x != null && Number.isFinite(x));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+
+/** The figure under each frame: the mean of the map for the token maps; for the attention, whose
+ * mean hardly moves (the weights add up to one), the weight of the patch it looks at the most. */
+export const frameStat = (layer: XrayLayer, map: Grid): number | null => (layer === "attn" ? (peakOf(map)?.value ?? null) : meanOf(map));
+
+// -- Step: the bar to scale and the matrix of modules --------------------------------------------
+
+export type StepPartKind = "fwdOut" | "fwd" | "bwd" | "rest" | "restAll" | "overhead";
+export interface StepPart {
+  kind: StepPartKind;
+  /** Block (from zero) for ``fwd`` and ``bwd``. */
+  block: number | null;
+  ms: number;
+}
+
+/** The step cut into what was measured, in the order it runs: forward outside the blocks, forward
+ * of each block, backward of each block (last block first), the rest and the cost of measuring.
+ * Every width is a duration; the order inside "outside the blocks" and the rest is not recorded. */
+export function stepParts(step: Pick<XrayStep, "blocks" | "modules" | "outside_ms" | "overhead_ms">): StepPart[] {
+  const out: StepPart[] = [];
+  const add = (kind: StepPartKind, block: number | null, ms: number | null | undefined) => {
+    if (ms != null && ms > 0) out.push({ kind, block, ms });
+  };
+  add("fwdOut", null, step.modules.filter((m) => m.block < 0).reduce((s, m) => s + (m.fwd_ms ?? 0), 0));
+  step.blocks.forEach((b, i) => add("fwd", i, b.fwd_ms));
+  for (let i = step.blocks.length - 1; i >= 0; i--) add("bwd", i, step.blocks[i]!.bwd_ms);
+  // Older captures did not time the measuring itself: it is inside the rest, and the name says so.
+  add(step.overhead_ms == null ? "restAll" : "rest", null, step.outside_ms);
+  add("overhead", null, step.overhead_ms);
+  return out;
+}
+
+/** Total of each kind of part, in order of appearance. */
+export function partTotals(parts: StepPart[]): { kind: StepPartKind; ms: number }[] {
+  const by = new Map<StepPartKind, number>();
+  for (const p of parts) by.set(p.kind, (by.get(p.kind) ?? 0) + p.ms);
+  return [...by].map(([kind, ms]) => ({ kind, ms }));
+}
+
+export const MODULE_METRICS = ["time", "act", "grad", "wgrad", "off"] as const;
+export type ModuleMetric = (typeof MODULE_METRICS)[number];
+
+export function moduleValue(m: XrayModule, metric: ModuleMetric): number | null {
+  const v = { time: m.fwd_ms, act: m.act.rms, grad: m.grad_rms, wgrad: m.wgrad_rms, off: m.units_off }[metric];
+  return v != null && Number.isFinite(v) ? v : null;
+}
+
+export interface MatrixRow {
+  name: string;
+  kind: string;
+  /** Index in ``modules`` of this row's module in each block, ``null`` where the block has none. */
+  cells: (number | null)[];
+}
+
+/** Modules x blocks: one row per module name inside a block, in order of execution. Blocks that are
+ * not all alike (Swin, ResNet) leave the cells of the modules they lack empty. */
+export function moduleMatrix(modules: XrayModule[], nBlocks: number): MatrixRow[] {
+  const rows = new Map<string, MatrixRow>();
+  modules.forEach((m, i) => {
+    if (m.block < 0 || m.block >= nBlocks) return;
+    const name = shortName(m.name, m.block);
+    let row = rows.get(name);
+    if (!row) {
+      row = { name, kind: m.kind, cells: Array<number | null>(nBlocks).fill(null) };
+      rows.set(name, row);
+    }
+    row.cells[m.block] = i;
+  });
+  return [...rows.values()];
+}
+
+export interface MatrixScale {
+  min: number;
+  max: number;
+  log: boolean;
+  /** The scale stops below the largest values, which all take the deepest shade. */
+  capped?: boolean;
+}
+
+/** Scale of the matrix: from zero, or in decades when the largest value is over 100 times the
+ * smallest positive one (a linear scale would leave all but a few cells blank). Times and shares
+ * are always linear (``decades = false``): there, what is near zero is meant to look like nothing. */
+export function matrixScale(values: (number | null)[], decades = true): MatrixScale {
+  const pos = values.filter((v): v is number => v != null && v > 0);
+  if (!pos.length) return { min: 0, max: 0, log: false };
+  const max = Math.max(...pos);
+  const min = Math.min(...pos);
+  if (decades && max > 100 * min) return { min, max, log: true };
+  // One slow module (a first call, a stall) would leave all the others in the palest shade.
+  const usual = [...pos].sort((a, b) => a - b)[Math.floor(0.95 * (pos.length - 1))]!;
+  return max > 2 * usual ? { min: 0, max: usual, log: false, capped: true } : { min: 0, max, log: false };
+}
+
+export function matrixUnit(v: number | null, s: MatrixScale): number {
+  if (v == null || v <= 0) return 0;
+  return s.log ? unit(Math.log10(v), Math.log10(s.max), Math.log10(s.min)) : unit(v, s.max, s.min);
 }

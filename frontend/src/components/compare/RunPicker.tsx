@@ -36,13 +36,13 @@ export function RunPicker({ pool, selected, onChange }: Props) {
             const run = byId.get(id);
             const name = run ? runChoiceLabel(run) : id;
             return (
-              <li key={id} className="m-0 flex max-w-full items-center gap-1 rounded-full bg-surface py-1 pr-1 pl-3 text-ui">
+              <li key={id} className="m-0 flex max-w-full items-center gap-1 rounded-control border border-rule py-0.5 pr-0.5 pl-2.5 text-ui">
                 <span className="truncate">{name}</span>
                 <button
                   type="button"
                   aria-label={t("cmp.picker.remove", { name })}
                   onClick={() => toggle(id)}
-                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 hover:bg-surface-2 hover:text-ink"
+                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-[2px] text-ink-2 hover:bg-surface-2 hover:text-ink"
                 >
                   <X aria-hidden size={13} strokeWidth={1.8} />
                 </button>

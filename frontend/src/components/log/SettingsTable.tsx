@@ -18,7 +18,7 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
   return (
     <div className="flex flex-col gap-4">
       {detail.command && (
-        <pre className="m-0 overflow-x-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-6 break-words whitespace-pre-wrap">
+        <pre className="m-0 overflow-x-auto rounded-[2px] bg-surface-2 px-5 py-4 text-[13px] leading-6 break-words whitespace-pre-wrap">
           {detail.command}
         </pre>
       )}

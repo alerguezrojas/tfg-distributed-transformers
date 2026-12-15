@@ -9,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { EmptyState, Panel, TD, TH } from "../ui/primitives";
+import { EmptyState, TD, TH } from "../ui/primitives";
 import { cn } from "../../lib/utils";
 import { Block } from "./common";
 
@@ -67,7 +67,7 @@ function ErrorBlock({ q }: { q: Quality }) {
       {q.groups.length === 0 ? (
         <EmptyState>{q.running ? t("pred.q.checking") : t("pred.q.noData")}</EmptyState>
       ) : (
-        <Panel className="overflow-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("pred.q.errCaption")}</caption>
             <thead>
@@ -92,7 +92,7 @@ function ErrorBlock({ q }: { q: Quality }) {
               ))}
             </tbody>
           </table>
-        </Panel>
+        </div>
       )}
     </Block>
   );

@@ -35,9 +35,9 @@ const NAV = [
 function Mark() {
   return (
     <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" className="shrink-0">
-      <path d="M11 2 L20 6.5 L11 11 L2 6.5 Z" fill="var(--accent)" />
-      <path d="M2 10.5 L11 15 L20 10.5" fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M2 14.5 L11 19 L20 14.5" fill="none" stroke="var(--accent)" strokeOpacity="0.45" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M11 2 L20 6.5 L11 11 L2 6.5 Z" fill="currentColor" />
+      <path d="M2 10.5 L11 15 L20 10.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M2 14.5 L11 19 L20 14.5" fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -71,10 +71,10 @@ export function Layout() {
   return (
     <div className="min-h-screen">
       {/* Sticky from ``sm`` up; its height reaches the CSS as --nav-h (index.css). */}
-      <header ref={bar} className="z-30 border-b border-rule bg-surface/95 backdrop-blur-md sm:sticky sm:top-0">
+      <header ref={bar} className="z-30 border-b border-rule bg-surface sm:sticky sm:top-0">
         <nav
           aria-label={t("nav.main")}
-          className="mx-auto flex min-h-12 max-w-[1200px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-1.5 md:px-6"
+          className="mx-auto flex min-h-12 max-w-[1320px] flex-wrap items-center gap-x-7 gap-y-2 px-4 py-1.5 md:px-6"
         >
           <Link to="/runs" className="flex items-center gap-2.5 text-[15px] font-semibold text-ink hover:no-underline">
             <Mark />
@@ -98,7 +98,7 @@ export function Layout() {
               onClick={() => setPaletteOpen(true)}
               aria-label={t("palette.openLabel", { keys })}
               aria-haspopup="dialog"
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full bg-surface-2 px-3 text-ui text-ink-2 hover:text-ink"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-rule-strong px-2.5 text-ui text-ink-2 hover:border-ink hover:text-ink"
             >
               <Search aria-hidden size={14} strokeWidth={1.5} />
               <span className="max-sm:hidden">{t("palette.open")}</span>
@@ -131,5 +131,5 @@ export function Layout() {
 
 /** The width and gutters of a page's content. */
 export function Page({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <main className={cn("mx-auto min-w-0 max-w-[1200px] px-4 py-6 md:px-6 md:py-8", className)}>{children}</main>;
+  return <main className={cn("mx-auto min-w-0 max-w-[1320px] px-4 py-6 md:px-6 md:py-8", className)}>{children}</main>;
 }

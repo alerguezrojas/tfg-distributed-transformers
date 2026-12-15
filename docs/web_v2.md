@@ -217,6 +217,7 @@ Módulo `src/api/training.py` (reutiliza `inspector_data` y `log_anomalies`, sin
 
 | Ruta | Respuesta |
 |---|---|
+| `GET /api/runs/{run_id}/replay` | `ReplayView`: épocas terminadas, segundos acumulados al acabar cada una y `samples` (por época, la clase predicha y la probabilidad de la clase real de cada muestra del monitor; `panel` sitúa en ellas los casos de `/cases`). Sin monitor, con varias etiquetas o con más de 12 clases, `samples.available` es falso y `reason` dice por qué |
 | `GET /api/runs/{run_id}/training` | `TrainingView`: `curves` (épocas y, si la tabla de épocas tiene una columna `lr`, el LR de cada una; las pérdidas, las métricas de validación y el test salen de `RunDetail`), `pace` (segundos, muestras/s y espera del DataLoader por época; por lote si hay eventos `batch`; cifras y el diagnóstico de `diagnose_data_wait`) y `system` (una serie por GPU y del anfitrión de los eventos `system`, resumen por GPU y energía). Cada parte trae `available` y `needs`, la frase de la opción que la produce (la misma que `View.needs` de Streamlit) |
 | `GET /api/runs/{run_id}/log?lines=` | `RunLog`: las últimas `lines` líneas (5000 por omisión, 1-20000), `total_lines`, `first_line`, `truncated`, el tamaño, y hasta 5 líneas con anomalías de todo el log (`EXPLODE`, `VANISH`, `DEAD`, `OOM`...) con su recuento. Un pase en streaming con una cola acotada; por encima de `PARAVIT_WEB_MAX_BYTES` no se lee y `note` lo dice |
 
@@ -309,43 +310,44 @@ tests y build.
 
 ## 5b. Sistema visual
 
-Dirección **H**, aprobada por el autor el 04/12/2026 tras rechazar otras por "oler a IA": superficies
-blancas redondeadas sobre un gris muy claro, un solo acento violeta, un bloque oscuro para *Inside
-the model*, cifras grandes y casi nada de ornamento. Los valores viven en `frontend/src/index.css` y
+Dirección **Lámina** (15/12/2026). Sustituye a la H del 04/12 (superficies blancas muy redondeadas
+sobre gris, acento violeta, píldoras, pila isométrica), que al autor le seguía recordando a una
+plantilla hecha con IA. La referencia es la lámina de un artículo: tinta sobre blanco, filetes en
+lugar de cajas y el color reservado para los datos. Los valores viven en `frontend/src/index.css` y
 los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 
-- **Tokens** (claro por defecto; el oscuro sigue al sistema, o se fuerza con `?theme=dark|light` o el
-  selector de la barra superior): `page #F5F5F7`, `surface #FFFFFF`, `surface-2 #F2F2F5`, `ink
-  #1D1D1F`, `ink-2 #6E6E73` (`ink-3` es un alias del mismo valor), `rule #E3E3E8`, `rule-soft
-  #EDEDF0`, `accent #4C3FB0`, `good #1F7A4D` sobre `#EEF7F1`, `critical #B23A0A` sobre `#FDF0E8`,
-  `val-loss #D2557F`, `train #8E90A0` y el bloque oscuro `slab #17151F` con texto `#EDEBF5` y
-  secundario `#B4B0C8`. El acento es para enlaces, selección, foco, cifras destacadas y notas.
-- **Tema oscuro**: mismo violeta con matiz, subido de luminosidad (`page #0F0E14`, `surface
-  #18161F`, `surface-2 #211F2B`, `ink #EDEBF5`, `ink-2 #A9A5BD`, `accent #A99DF2`) y los tonos de
-  estado aclarados sobre tintes oscuros. El bloque oscuro se aclara un punto (`#1D1A2C`) para no
-  perderse sobre la página. `charts.test.ts` comprueba 4,5:1 en `ink`, `ink-2`, `accent`, cada
-  estado sobre su tinte y el texto del bloque oscuro, y 3:1 en las curvas, en los dos temas.
-- **Tipografía**: Geist variable, auto-alojada con `@fontsource-variable/geist` (CSP `font-src
-  'self'`; sustituye a IBM Plex). Cifras tabulares. Monoespaciada solo para comandos y código. Sin
-  etiquetas en mayúsculas, sin cadenas con punto medio y sin flechas en los enlaces.
-- **Forma**: superficies grandes de 24 px, el bloque oscuro de 32 px, imágenes de 14-16 px y
-  botones, filtros y segmentados en píldora. Sin sombras salvo el realce de la píldora activa y el
-  tooltip; las superficies no llevan borde.
-- **Estado**: un punto en las tablas, o una píldora con tinte suave (`StatePill`) en la barra del
-  run; los avisos del veredicto van en una nota con icono de información (de aviso solo los graves).
-- **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`): métrica de validación en el acento, pérdida
-  de validación en rosa, entrenamiento en gris discontinuo; rejilla casi invisible, punto de la mejor
-  época con su valor y, en la pestaña Loss, sombreado donde sube la pérdida (solo si el veredicto lo
-  dice: `lossShadeFrom`). Rampas violeta para magnitudes y violeta a naranja para cambios. Canvas no
-  lee variables CSS, así que `LIGHT` y `DARK` repiten los tokens y `charts.test.ts` comprueba que
-  coinciden con `index.css`. Cada gráfica de curvas lleva su alternativa en tabla.
+- **Color.** Página y superficies blancas (`#FFFFFF`; en oscuro, `#101214`), dos niveles de texto
+  (`ink #15181B`, `ink-2 #59616A`) y filetes grises. Los dos colores principales son los de la
+  tinción de las biopsias: azul de hematoxilina (`accent #2A5CA8`) para la métrica de validación y el
+  forward, rosa de eosina (`val-loss #B8326A`) para la pérdida de validación y el backward;
+  entrenamiento en gris. La interfaz marca lo elegido con tinta y grosor, no con color; el acento
+  queda para los enlaces y el foco. Lo fallado va en `serious`.
+- **Superficies oscuras** (`slab`) solo donde se miran imágenes: el visor de la radiografía.
+- **Tipografía**: Archivo variable, auto-alojada (`@fontsource-variable/archivo`, CSP `font-src
+  'self'`), con el eje de anchura para las cabeceras de tabla (`.narrow`). Cifras tabulares;
+  monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni flechas en los enlaces.
+- **Forma**: radios de 2-3 px, sin sombras y sin píldoras. Una sección (`Section`) pone su título y
+  su lectura en el margen izquierdo y las figuras al lado, como en una revista; una figura o gráfica
+  cuelga de un filete (`Plate`); las tablas van directas sobre la página, con la cabecera sobre un
+  filete de tinta. `Panel` (con marco) queda para lo que se maneja como una unidad: un formulario, un
+  aviso, el log.
+- **Estado**: un punto y su texto (`StatePill`, `Status`); los avisos, una lista entre filetes.
+- **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`, `lib/errorCharts.ts`): rejilla casi
+  invisible, punto de la mejor época con su valor y sombreado donde sube la pérdida (solo si el
+  veredicto lo dice: `lossShadeFrom`). Rampa azul para magnitudes y divergente para cambios; las
+  matrices en HTML usan `lib/heat.ts`. Canvas no lee variables CSS, así que `LIGHT` y `DARK` repiten
+  los tokens y `charts.test.ts` comprueba que coinciden con `index.css` y los contrastes (4,5:1 en
+  texto, 3:1 en curvas) en los dos temas. Cada gráfica lleva su alternativa en tabla y su CSV.
+- **Numeración**: bloques y cabezas se cuentan desde uno en toda la web (`blockName`,
+  `namedBlocks`); la ruta del módulo (`blocks.11.attn.qkv`) solo aparece como identificador.
 - **Página Run**: `/runs/:id` es el *Overview* y `/runs/:id/inside` es *Inside the model*, con una
   subbarra (título, estado y pestañas). El *Overview* tiene cabecera, banda de cifras (`KpiStrip`,
-  con "delta desde la época 1", `lib/overview.ts`), *Case by case*, *How it learned*, el bloque
-  oscuro, *Grade by grade* / *Class by class* y *Run details*. El bloque oscuro solo aparece con `has_layers` y mapa `act_rms`: la pila isométrica
-  ilumina cada bloque por su recorrido (máximo menos mínimo del RMS de activación a lo largo de las
+  con "delta desde la época 1", `lib/overview.ts`), *Case by case*, *How it learned* (con el enlace a
+  la reproducción), *Inside the model*, *Grade by grade* / *Class by class* y *Run details*. *Inside
+  the model* solo aparece con `has_layers` y mapa `act_rms`: un mapa de calor bloque × época y, al
+  lado de cada bloque, una barra con su recorrido (máximo menos mínimo del RMS de activación a lo largo de las
   épocas, en valores crudos y lineales, normalizado al mayor del run; en escala logarítmica los
-  bloques de RMS pequeño se iluminarían tanto como los grandes) y el mapa de calor usa el mismo
+  bloques de RMS pequeño parecerían moverse tanto como los grandes); el mapa de calor usa el mismo
   mapa como fracción del máximo (`lib/blocks.ts`). El texto se genera de los datos.
 - **Banda de cifras**: métrica principal en `verdict.best_epoch` (con su cambio desde la primera
   época de `curves`); si las clases son ordinales y `/classes` está disponible, *Within one grade* y
@@ -392,8 +394,8 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   dicen. La cabecera dice la clase real y la predicha con la probabilidad de cada clase predicha
   (multietiqueta), y distingue "sin probabilidades guardadas" de "ninguna clase supera el umbral"; la
   lectura de la atención da el % que va a los tokens de prefijo (`attn_prefix`). El mapa se dibuja en un `<canvas>` de una celda por píxel ampliado con
-  `image-rendering: pixelated`; la escala de cada capa es la misma en todos los bloques (máximo sobre
-  todos), salvo la del mapa de un patch, que es propia. Clic en la imagen (o el selector "Query
+  `image-rendering: pixelated`; por omisión la escala es común a todos los bloques en los mapas de tokens y propia en la atención;
+  si la energía media crece más de seis veces entre bloques (Swin), también empieza con la propia. Clic en la imagen (o el selector "Query
   patch", accesible con teclado) pide la fila de atención de la consulta guardada más cercana.
 - **Inside: Embeddings, Dynamics y Grad-CAM over time** (`components/inside/EmbeddingsView`,
   `DynamicsView`, `CamEvolutionView`; opciones y lógica en `lib/monitorCharts.ts`): dispersiones
@@ -401,11 +403,23 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   seis clases. Sin datos, cada vista dice la `reason` del servidor (qué opción del entrenamiento la
   produce). La región *hard* se explica como candidata a etiqueta errónea; las miniaturas de la
   lista usan `errors/samples/{pos}/image`, y la tira del Grad-CAM, `/cases/{k}/image?layer=cam`.
+- **Training: reproducción** (`?view=replay`; `components/training/Replay*`, lógica en
+  `lib/replay.ts`, API en `src/api/replay.py`): el entrenamiento resumido en unos 24 s. Un solo
+  reloj (`ReplayClock`) mueve las figuras, así que no se pueden desfasar: las curvas, que se dibujan
+  hasta la época actual; la matriz de confusión con una marca por muestra del monitor, que viaja de
+  celda cuando el modelo cambia de respuesta (las que no cambian no se mueven: `slotsByEpoch`); la
+  muestra elegida, con la probabilidad de su clase en cada época; el Grad-CAM de los cuatro casos que
+  más cambiaron; y una estadística por capa de la entrada a la salida (`/layer-study`). La frase de
+  cada época sale de los datos (`epochSentence`). Entre dos épocas solo se interpola la posición en
+  pantalla; las cifras y textos son siempre de la última época alcanzada. No arranca sola, se maneja
+  con el teclado (deslizador nativo) y con "reducir movimiento" salta de época en época. Los
+  fotogramas se pintan en un `canvas` y en el DOM sin pasar por React. La idea viene de la
+  reproducción de `tvis`; el código es propio.
 - **Nombres legibles**: `lib/names.ts` (modelo timm a "ViT-B/16", dataset a "PANDA"), con respaldo al
   id; el backend no tiene nombres visibles. *Run details* (`lib/details.ts`) resume los ajustes que
   existan (no inventa filas), `RunDetail.devices` (GPU visibles del rank 0) y `gpus_used` (las usadas) aportan el hardware y `git_commit`/`git_dirty` la versión del código (fila "Code" de la ficha; "with uncommitted changes" solo si el run lo registró).
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
-  tiene un solo segmentado en píldora (`?view=curves|pace|system`); las vistas sin datos pasan al
+  tiene un solo segmentado (`?view=curves|replay|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
   va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
   el fichero en el cliente, `lib/download.ts`). *Curves*: pérdidas, todas las métricas `val_*`
@@ -471,7 +485,7 @@ una pregunta:
 | Pestaña | Ruta | Pregunta |
 |---|---|---|
 | Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
-| Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, ritmo, sistema |
+| Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, reproducción, ritmo, sistema |
 | Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
 | Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (hecha) |
 | Log | `/runs/:id/log` | Ajustes completos y log crudo |

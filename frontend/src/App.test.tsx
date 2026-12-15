@@ -222,7 +222,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000/cases/0/image?layer=tissue",
     );
     expect(section.getAllByText(/10 in validation/)).toHaveLength(3);
-    expect(section.getByText("Gleason 4+3, 10 in validation")).toBeInTheDocument();
+    expect(section.getByText("Gleason 4+3")).toBeInTheDocument();
     // The matrix: the diagonal is bold and every cell has its tooltip.
     const table = within(section.getByRole("table"));
     expect(table.getByTitle("Label ISUP 1, predicted ISUP 0: 2 of 10 (20%)")).toHaveTextContent("2");
@@ -285,7 +285,7 @@ describe("Run page", () => {
     expect(within(all).getByText("train_single_gpu.py --config x.yaml")).toBeInTheDocument();
   });
 
-  it("lights the dark block from the activation RMS of the blocks, and links to Inside the model", async () => {
+  it("draws the block by epoch map of the activation RMS, and links to Inside the model", async () => {
     const study = layerStudy();
     study.maps.push({
       ...study.maps[0]!,
@@ -304,8 +304,8 @@ describe("Run page", () => {
     });
     renderAt("/runs/01122026_100000");
     expect(await screen.findByRole("heading", { name: "Inside the model" })).toBeInTheDocument();
-    expect(screen.getByText(/Block 1 swings the most, peaking at epoch 2/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Isometric stack of 2 blocks/ })).toBeInTheDocument();
+    expect(screen.getByText(/Block 2 swings the most, peaking at epoch 2/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Heatmap of the activation RMS of 2 blocks/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
   });
 

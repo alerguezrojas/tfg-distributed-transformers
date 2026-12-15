@@ -8159,6 +8159,135 @@
         "title": "Reading",
         "type": "object"
       },
+      "ReplaySamples": {
+        "description": "What the model answered for every monitored sample at every epoch with stored predictions.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Epochs with stored predictions, ascending.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "labels": {
+            "default": [],
+            "description": "True class of each monitored sample.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "ordinal": {
+            "default": false,
+            "description": "The classes are ordered (e.g. ISUP grades).",
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "panel": {
+            "default": [],
+            "description": "Position of each case of `/cases` among the monitored samples.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Panel",
+            "type": "array"
+          },
+          "preds": {
+            "default": [],
+            "description": "Per epoch, the predicted class of each sample.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Preds",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not available (when it is not).",
+            "title": "Reason"
+          },
+          "true_prob": {
+            "default": [],
+            "description": "Per epoch, the probability of the true class of each sample, in percent.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "True Prob",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ReplaySamples",
+        "type": "object"
+      },
+      "ReplayView": {
+        "description": "What the replay of a training needs beyond the curves, the layer study and the cases.",
+        "properties": {
+          "elapsed_s": {
+            "default": [],
+            "description": "Seconds of training and validation when each epoch finished, added up from the first; null from the first epoch without a recorded time. Runs with only a text log count the clock between epochs, checkpoint included.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Elapsed S",
+            "type": "array"
+          },
+          "epochs": {
+            "default": [],
+            "description": "Finished epochs.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Epochs",
+            "type": "array"
+          },
+          "samples": {
+            "$ref": "#/components/schemas/ReplaySamples"
+          }
+        },
+        "required": [
+          "samples"
+        ],
+        "title": "ReplayView",
+        "type": "object"
+      },
       "RunAlerts": {
         "properties": {
           "alerts": {
@@ -9887,7 +10016,7 @@
                 "type": "null"
               }
             ],
-            "description": "Trapezoidal integral of the sampled power: an estimate, not a metered value.",
+            "description": "Trapezoidal integral of the sampled power, without the holes in the sampling: an estimate, not a metered value.",
             "title": "Energy Wh"
           },
           "index": {
@@ -10266,6 +10395,12 @@
               }
             ],
             "title": "Total Energy Wh"
+          },
+          "unsampled_s": {
+            "default": 0.0,
+            "description": "Seconds in holes of the sampling (the process was busy, e.g. writing a checkpoint). They add nothing to the energy.",
+            "title": "Unsampled S",
+            "type": "number"
           }
         },
         "required": [
@@ -14721,6 +14856,49 @@
         "summary": "The Predictor form filled in from a run",
         "tags": [
           "predictor"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/replay": {
+      "get": {
+        "description": "What the replay of a training adds to the curves, the layer study and the cases: the\npredicted class of each monitored sample epoch by epoch and the training time so far.",
+        "operationId": "get_replay_api_runs__run_id__replay_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay: every monitored sample's prediction at every epoch",
+        "tags": [
+          "runs"
         ]
       }
     },

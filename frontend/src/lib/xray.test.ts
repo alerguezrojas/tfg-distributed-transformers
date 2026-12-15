@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { xrayStep } from "../test/xrayFixtures";
 import {
   isNotComparable, barWidth, binEdges, byTime, cellAt, cellBox, cellOf, clampInt, fmtMs, fmtShare, fmtPlain, fmtSmallShare, isTinyShare, fmtStat, groupByBlock, heatPixels, histBars,
-  histPath, defaultScale, hasScaleChoice, isLayer, isScaleMode, layerMax, mapRange, layersAvailable, maxBlockTime, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
-  pickEpoch, rampGradient, scaleEnds, shortName, unit,
+  histPath, defaultScale, hasScaleChoice, isLayer, isScaleMode, layerMax, mapRange, layersAvailable, maxForward, maxOf, nearestQuery, nextBlock, outsideShare, peakOf,
+  pickEpoch, frameStat, matrixScale, matrixUnit, meanOf, moduleMatrix, partTotals, stepParts, rampGradient, scaleEnds, shortName, unit,
 } from "./xray";
 
 const STOPS = ["#000000", "#ffffff"];
@@ -89,6 +89,8 @@ describe("the scale of a map", () => {
     expect(defaultScale("rollout")).toBe("own");
     expect(defaultScale("token_norm")).toBe("common");
     expect(defaultScale("token_change")).toBe("common");
+    expect(defaultScale("token_norm", [5, 12, null, 20])).toBe("common");
+    expect(defaultScale("token_norm", [5, 20, 110])).toBe("own");
   });
 
   it("offers the choice except for the rollout and the map of one patch", () => {
@@ -210,7 +212,6 @@ describe("modules", () => {
 
   it("finds the longest times and sizes the bars", () => {
     expect(maxForward(step.modules)).toBe(3);
-    expect(maxBlockTime(step)).toBe(6);
     expect(barWidth(3, 6)).toBe(50);
     expect(barWidth(0.001, 6)).toBe(2);
     expect(barWidth(null, 6)).toBe(0);
@@ -287,5 +288,48 @@ describe("text", () => {
     expect(fmtStat(null)).toBe("-");
     expect(fmtShare(0.154)).toBe("15%");
     expect(fmtShare(undefined)).toBe("-");
+  });
+});
+
+describe("the strip and the step", () => {
+  const step = xrayStep({ overhead_ms: 4.4, outside_ms: 5 });
+
+  it("writes the mean of a token map and the peak of an attention map", () => {
+    const map = [[0.1, null], [0.5, 0.3]];
+    expect(frameStat("token_norm", map)).toBeCloseTo(0.3);
+    expect(frameStat("attn", map)).toBe(0.5);
+    expect(meanOf([[null]])).toBeNull();
+  });
+
+  it("cuts the step into pieces that add up to it, with the backward from the last block", () => {
+    const parts = stepParts(step);
+    expect(parts.reduce((s, p) => s + p.ms, 0)).toBeCloseTo(0.625 + 8 + 12 + 5 + 4.4);
+    expect(parts.filter((p) => p.kind === "bwd").map((p) => p.block)).toEqual([2, 1, 0]);
+    expect(partTotals(parts)).toEqual([
+      { kind: "fwdOut", ms: 0.625 }, { kind: "fwd", ms: 8 }, { kind: "bwd", ms: 12 }, { kind: "rest", ms: 5 }, { kind: "overhead", ms: 4.4 },
+    ]);
+    // Without its own time, the cost of measuring is inside the rest and the name says it.
+    expect(stepParts({ ...step, overhead_ms: null }).at(-1)).toEqual({ kind: "restAll", block: null, ms: 5 });
+  });
+
+  it("puts each module in its block and leaves empty what a block does not have", () => {
+    const rows = moduleMatrix(step.modules, 3);
+    expect(rows.map((r) => [r.name, r.cells])).toEqual([["attn.qkv", [1, 3, 4]], ["mlp.act", [2, null, null]]]);
+  });
+
+  it("uses decades only when the values span more than two, and never when told not to", () => {
+    expect(matrixScale([0.5, 1, null])).toEqual({ min: 0, max: 1, log: false });
+    expect(matrixScale([0.001, 1])).toEqual({ min: 0.001, max: 1, log: true });
+    expect(matrixScale([0.001, 1], false).log).toBe(false);
+    expect(matrixScale([null, 0])).toEqual({ min: 0, max: 0, log: false });
+    expect(matrixUnit(0.1, { min: 0.01, max: 1, log: true })).toBeCloseTo(0.5);
+    expect(matrixUnit(0, { min: 0.01, max: 1, log: true })).toBe(0);
+  });
+
+  it("does not let one slow module leave the others without shade", () => {
+    const times = [...Array.from({ length: 39 }, () => 0.5), 5];
+    const s = matrixScale(times, false);
+    expect(s).toEqual({ min: 0, max: 0.5, log: false, capped: true });
+    expect(matrixUnit(5, s)).toBe(1);
   });
 });

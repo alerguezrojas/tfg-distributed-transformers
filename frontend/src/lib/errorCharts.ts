@@ -184,14 +184,28 @@ export function sweepOption(r: CurvesResult, t: ChartTheme): EChartsCoreOption {
   };
 }
 
+/** Bars that span their bin, from its lower to its upper edge (a bar series over a value axis does
+ * not know how wide a bin is). Data: lower edge, upper edge, height. */
+function binBars(t: ChartTheme) {
+  return {
+    type: "custom" as const,
+    itemStyle: { color: t.accent },
+    encode: { x: [0, 1], y: 2 },
+    renderItem: (_p: unknown, api: CustomApi) => {
+      const [x0 = 0, y0 = 0] = api.coord([api.value(0), api.value(2)]);
+      const [x1 = 0, y1 = 0] = api.coord([api.value(1), 0]);
+      return { type: "rect", shape: { x: x0 + 0.5, y: y0, width: Math.max(1, x1 - x0 - 1), height: y1 - y0 }, style: { fill: t.accent } };
+    },
+  };
+}
+
 /** Reliability diagram: the accuracy of each confidence bin against the diagonal of a perfect model. */
 export function reliabilityOption(r: CalibrationResult, t: ChartTheme): EChartsCoreOption {
   const filled = r.bins.filter((b) => b.count > 0 && b.accuracy != null);
-  const width = 1 / Math.max(r.n_bins, 1);
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { ...FRAME, top: 40 },
+    grid: { ...FRAME, top: 60 },
     legend: { ...legendStyle(t), itemWidth: 18 },
     tooltip: {
       ...tooltipStyle(t),
@@ -206,20 +220,17 @@ export function reliabilityOption(r: CalibrationResult, t: ChartTheme): EChartsC
     yAxis: unitAxis(t, tr("err.col.accuracy"), { x: false }),
     series: [
       {
-        type: "bar",
+        ...binBars(t),
         name: tr("err.col.accuracy"),
-        data: filled.map((b) => [(b.lower + b.upper) / 2, b.accuracy]),
-        barWidth: `${Math.max(width * 80, 1)}%`,
-        itemStyle: { color: t.accent, opacity: 0.85, borderRadius: [3, 3, 0, 0] },
+        data: filled.map((b) => [b.lower, b.upper, b.accuracy]),
       },
-      { type: "line", name: tr("err.cal.perfect"), data: [[0, 0], [1, 1]], symbol: "none", silent: true, lineStyle: { width: 1.5, color: t.ink2, type: [4, 4] }, emphasis: { disabled: true } },
+      { type: "line", name: tr("err.cal.perfect"), data: [[0, 0], [1, 1]], itemStyle: { color: t.ink2 }, symbol: "none", silent: true, lineStyle: { width: 1.5, color: t.ink2, type: [4, 4] }, emphasis: { disabled: true } },
     ],
   };
 }
 
 /** How many predictions fall in each confidence bin. */
 export function confidenceHistogram(r: CalibrationResult, t: ChartTheme): EChartsCoreOption {
-  const width = 1 / Math.max(r.n_bins, 1);
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
@@ -244,10 +255,8 @@ export function confidenceHistogram(r: CalibrationResult, t: ChartTheme): EChart
     },
     series: [
       {
-        type: "bar",
-        data: r.bins.map((b) => [(b.lower + b.upper) / 2, b.count]),
-        barWidth: `${Math.max(width * 80, 1)}%`,
-        itemStyle: { color: t.accent, opacity: 0.85, borderRadius: [3, 3, 0, 0] },
+        ...binBars(t),
+        data: r.bins.map((b) => [b.lower, b.upper, b.count]),
       },
     ],
   };

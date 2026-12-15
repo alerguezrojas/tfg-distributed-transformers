@@ -3,19 +3,17 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { api, caseImageUrl, type AttentionEntropy, type Case, type CaseSet, type LayerStudy, type RunAlerts } from "../../lib/api";
 import { initialCase } from "../../lib/cases";
-import { fmtValue } from "../../lib/charts";
+import { fmtValue, themeFor } from "../../lib/charts";
 import {
   alertsByEpoch, blockColors, blockMaps, blockNumber, epochIndex, extremes, largestExcursion, narrowHeads, ratioText,
   stagesOf, type BlockSeries, type Stage,
 } from "../../lib/insideTour";
 import { useLiveMs } from "../../lib/live";
+import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/primitives";
 import { NetworkFigure, type BlockPaint, type OutputBars } from "./NetworkFigure";
 import { Slider } from "./common";
-
-// The violet-on-dark ramp of the slab (lib/blocks.ts SLAB_RAMP), as hex stops.
-export const SLAB_HEX = ["#241f3a", "#4c3fb0", "#b9b0f2", "#f2efff"];
 
 type StepId = "input" | "scale" | "step" | "attention" | "gradcam" | "alerts";
 const METRIC: Partial<Record<StepId, string>> = { scale: "act_rms", step: "step_norm", attention: "attn_entropy" };
@@ -57,6 +55,7 @@ export function InsideTour({ runId, bestEpoch, onBench }: { runId: string; bestE
 
 function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; bestEpoch: number | null; onBench: () => void }) {
   const t = useT();
+  const { dark } = useTheme();
   const base = data.series.get("act_rms") ?? [...data.series.values()][0]!;
   const epochs = base.epochs;
   const [epoch, setEpoch] = useState(() => epochIndex(epochs, bestEpoch));
@@ -81,7 +80,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
       (entries) => {
         for (const e of entries) if (e.isIntersecting) setActive((e.target as HTMLElement).dataset.step as StepId);
       },
-      { rootMargin: "-45% 0px -45% 0px" },
+      { rootMargin: "-30% 0px -60% 0px" },
     );
     for (const el of refs.current.values()) io.observe(el);
     return () => io.disconnect();
@@ -104,7 +103,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
   const metric = METRIC[active];
   const s = metric ? data.series.get(metric) : undefined;
   const paint: BlockPaint | null = s
-    ? { colors: blockColors(s, epoch, SLAB_HEX), values: s.rows.map((r) => r[epoch] ?? null), log: s.log }
+    ? { colors: blockColors(s, epoch, themeFor(dark).heat), values: s.rows.map((r) => r[epoch] ?? null), log: s.log }
     : null;
   const output: OutputBars | null = theCase && caseSet ? { classes: caseSet.classes, probs: theCase.probs, label: theCase.label, pred: theCase.pred } : null;
   const input = theCase && caseK != null ? <Thumb small src={caseImageUrl(runId, caseK, "tissue", null)} alt={t("tour.inputAlt")} /> : null;
@@ -122,7 +121,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:gap-14">
       <div className="lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))] lg:self-start">
-        <div className="rounded-slab bg-slab p-5 sm:p-6">
+        <div>
           <NetworkFigure
             stages={data.stages}
             blockNames={base.names}
@@ -132,7 +131,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
             output={active === "gradcam" ? output : null}
           />
           {s && (
-            <p className="m-0 mt-3 text-xs text-slab-ink-2">
+            <p className="m-0 mt-3 text-xs text-ink-2">
               {t("tour.paintNote", { label: s.label, epoch: epochs[epoch] ?? "" })}
             </p>
           )}
@@ -147,10 +146,10 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
               if (el) refs.current.set(id, el);
               else refs.current.delete(id);
             }}
-            className="flex min-h-[70vh] flex-col justify-center py-10 first:pt-0 last:min-h-[50vh]"
+            className="border-t border-rule py-8 first:border-t-0 first:pt-0 last:min-h-[60vh]"
           >
             <p className="m-0 text-ui text-ink-2">{t("tour.stepOf", { n: i + 1, total: steps.length })}</p>
-            <div className={cn("mt-2 max-w-xl motion-safe:transition-opacity motion-safe:duration-500", active === id ? "opacity-100" : "opacity-45")}>
+            <div className={"mt-1 max-w-xl"}>
               <StepBody id={id} data={data} epoch={epoch} slider={slider} runId={runId} caseK={caseK} theCase={theCase} onBench={onBench} />
             </div>
           </li>
@@ -162,7 +161,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
 
 function Thumb({ src, alt, grid, small }: { src: string; alt: string; grid?: number; small?: boolean }) {
   return (
-    <div className={cn("relative aspect-square w-full overflow-hidden bg-white/[0.04]", small ? "max-w-16 rounded-lg" : "max-w-40 rounded-image")}>
+    <div className={cn("relative aspect-square w-full overflow-hidden bg-surface-2", small ? "max-w-16 rounded-[2px]" : "max-w-40 rounded-image")}>
       <img src={src} alt={alt} className="block h-full w-full object-cover" loading="lazy" />
       {grid && (
         <span
@@ -180,11 +179,11 @@ function Thumb({ src, alt, grid, small }: { src: string; alt: string; grid?: num
 }
 
 function H({ children }: { children: ReactNode }) {
-  return <h3 className="m-0 text-[clamp(24px,2.6vw,32px)] leading-[1.15] font-semibold tracking-[-0.02em]">{children}</h3>;
+  return <h3 className="m-0 text-xl font-semibold tracking-[-0.01em]">{children}</h3>;
 }
 
 function Lead({ children }: { children: ReactNode }) {
-  return <p className="m-0 mt-3 text-[17px] leading-7 text-ink-2">{children}</p>;
+  return <p className="m-0 mt-2 text-base text-ink-2">{children}</p>;
 }
 
 function Facts({ rows }: { rows: [string, ReactNode][] }) {
@@ -201,7 +200,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function Reading({ children }: { children: ReactNode }) {
-  return <p className="m-0 mt-4 border-l-2 border-accent pl-4 text-base leading-7">{children}</p>;
+  return <p className="m-0 mt-4 max-w-prose text-base font-medium">{children}</p>;
 }
 
 /** Square patch grid of a stage shaped "N × D" with N a perfect square (ViT patch embedding). */
@@ -343,8 +342,8 @@ function AttentionStep({ data, epoch, slider }: BodyProps) {
                 key={h}
                 title={t("tour.headTip", { h, v: v == null ? "-" : fmtValue(v, 2) })}
                 className={cn(
-                  "flex h-10 w-10 items-end justify-center rounded-lg pb-1 text-[11px] tabular-nums",
-                  v != null && v < 0.3 ? "bg-[#f0885a] text-[#1d1d1f]" : "bg-accent-soft text-ink",
+                  "flex h-10 w-10 items-end justify-center rounded-[2px] pb-1 text-[11px] tabular-nums",
+                  v != null && v < 0.3 ? "bg-serious text-on-accent" : "bg-surface-2 text-ink",
                 )}
                 style={v != null && v >= 0.3 ? { opacity: 0.45 + 0.55 * v } : undefined}
               >
@@ -426,8 +425,8 @@ function AlertsStep({ data, onBench }: BodyProps) {
           <div className="flex h-20 items-end gap-1" role="img" aria-label={t("tour.alertsAria")}>
             {by.map((r) => (
               <span key={r.epoch} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={t("tour.alertsTip", { e: r.epoch, w: r.warning, c: r.critical })}>
-                {r.critical > 0 && <span className="block rounded-t bg-critical" style={{ height: `${(r.critical / top) * 100}%` }} />}
-                <span className={cn("block bg-warning", r.critical ? "" : "rounded-t")} style={{ height: `${(r.warning / top) * 100}%`, minHeight: r.warning ? 2 : 0 }} />
+                {r.critical > 0 && <span className="block rounded-none bg-critical" style={{ height: `${(r.critical / top) * 100}%` }} />}
+                <span className={cn("block bg-warning", r.critical ? "" : "rounded-none")} style={{ height: `${(r.warning / top) * 100}%`, minHeight: r.warning ? 2 : 0 }} />
               </span>
             ))}
           </div>

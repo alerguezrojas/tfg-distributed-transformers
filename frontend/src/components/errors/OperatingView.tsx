@@ -9,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { Check, Input, Panel, Segmented } from "../ui/primitives";
+import { Check, Input, Plate, Segmented } from "../ui/primitives";
 import { DataSwitch, LabelledSelect, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -123,7 +123,7 @@ function Body({ r, prevalenceSet }: { r: OperatingResult; prevalenceSet: boolean
         {r.threshold_warning && <p className="m-0 text-ui text-critical">{r.threshold_warning}</p>}
       </section>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <Panel className="flex flex-col gap-3 p-4 sm:p-6">
+        <Plate className="flex flex-col gap-3">
           <h3 className="m-0 text-base font-semibold">{t("err.op.called")}</h3>
           <ValueTable data={twoByTwo(r.counts)} caption={t("err.op.calledCaption")} />
           <dl className="m-0 grid gap-x-4 gap-y-1.5 text-ui sm:grid-cols-[auto_1fr]">
@@ -134,7 +134,7 @@ function Body({ r, prevalenceSet }: { r: OperatingResult; prevalenceSet: boolean
               </div>
             ))}
           </dl>
-        </Panel>
+        </Plate>
         <ChartCard title={t("err.op.roc", { name })} note={t("err.op.rocNote")} option={roc} label={t("err.op.rocLabel", { name })} height={360} table={operatingTable(r)} />
       </div>
       <HowToRead>

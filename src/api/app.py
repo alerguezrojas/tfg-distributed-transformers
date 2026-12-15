@@ -23,7 +23,7 @@ from starlette.types import Scope
 
 from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes,
                      monitor_views,
-                     predictor, predictor_routes, schemas, training, xray)
+                     predictor, predictor_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api import write_security
 from src.api.service import RunStore
@@ -105,6 +105,15 @@ def get_training(run_id: str, store: RunStore = Depends(get_store)) -> schemas.T
     run = _run_or_404(store, run_id)
     live = store.summary(run).state == "running"
     return training.training_view(run, store.state(run), store.frame(run), store.epochs(run), live)
+
+
+@router.get("/runs/{run_id}/replay", response_model=schemas.ReplayView,
+            summary="Replay: every monitored sample's prediction at every epoch")
+def get_replay(run_id: str, store: RunStore = Depends(get_store)) -> schemas.ReplayView:
+    """What the replay of a training adds to the curves, the layer study and the cases: the
+    predicted class of each monitored sample epoch by epoch and the training time so far."""
+    run = _run_or_404(store, run_id)
+    return replay.replay_view(run, store.state(run), store.frame(run), store.epochs(run))
 
 
 @router.get("/runs/{run_id}/log", response_model=schemas.RunLog, summary="Training log (tail)")

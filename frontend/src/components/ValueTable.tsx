@@ -46,7 +46,7 @@ export function ValueTable({
               {r.map((c, i) => (
                 <td
                   key={i}
-                  className={`h-8 border-b border-rule-soft px-3 text-ui ${i === 0 ? "text-left" : "text-right"} ${highlight?.(ri, i) ? "font-semibold text-accent" : ""}`}
+                  className={`h-8 border-b border-rule-soft px-3 text-ui ${i === 0 ? "text-left" : "text-right"} ${highlight?.(ri, i) ? "font-semibold" : ""}`}
                 >
                   {c}
                 </td>

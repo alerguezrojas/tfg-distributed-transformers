@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../../lib/live";
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { isFolded, visibleRows } from "../../lib/rows";
-import { Panel, Segmented, Select, ShowAllButton, Status, TD, TH } from "../ui/primitives";
+import { Segmented, Select, ShowAllButton, Status, TD, TH } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
 
 const FOLD_AT = 10;
@@ -65,7 +66,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
               ))}
             </Select>
           </div>
-          <Panel className="overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <thead>
                 <tr>
@@ -91,7 +92,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
                     <td className={TD}>{a.batch ?? "-"}</td>
                     <td className={TD}>{fmtNum(a.value)}</td>
                     <td className={TD}>{fmtNum(a.threshold)}</td>
-                    <td className={`${TD} min-w-72`}>{a.message}</td>
+                    <td className={`${TD} min-w-72`}>{namedBlocks(a.message)}</td>
                   </tr>
                 ))}
                 {!rows.length && (
@@ -104,7 +105,7 @@ export function AlertsPanel({ runId }: { runId: string }) {
               </tbody>
             </table>
             {isFolded(rows.length, FOLD_AT) && <ShowAllButton expanded={all} total={rows.length} onToggle={() => setAll(!all)} />}
-          </Panel>
+          </div>
           <p className="text-ui text-ink-2">
             {t("alerts.shown", { n: rows.length, total: d.alerts.length, kept: d.kept })}
           </p>

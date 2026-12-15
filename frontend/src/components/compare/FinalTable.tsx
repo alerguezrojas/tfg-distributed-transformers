@@ -2,7 +2,7 @@ import type { CompareView } from "../../lib/api";
 import { cellText, statusTone, visibleColumns } from "../../lib/compare";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
-import { Panel, Status, TD, TH } from "../ui/primitives";
+import { Status, TD, TH } from "../ui/primitives";
 
 /** Columns whose text is a name or a setting rather than a number: left-aligned. */
 const TEXT_COLUMNS = new Set(["Run", "Status", "Started", "Env", "Dataset", "Seeds", "Model", "Strategy", "Precision", "Loss", "Providers", "Color jitter", "Train and val"]);
@@ -13,7 +13,7 @@ export function FinalTable({ view, names, hide }: { view: CompareView; names: st
   const t = useT();
   const cols = visibleColumns(view, hide);
   return (
-    <Panel className="overflow-auto">
+    <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-ui">
         <caption className="sr-only">{t("cmp.final.caption")}</caption>
         <thead>
@@ -47,7 +47,7 @@ export function FinalTable({ view, names, hide }: { view: CompareView; names: st
                       "h-11 align-middle whitespace-nowrap",
                       TEXT_COLUMNS.has(col.key) ? "text-left" : "tnum text-right",
                       k === 0 && "sticky left-0 z-10 max-w-72 truncate bg-surface pl-6 font-medium group-hover:bg-surface-2",
-                      best && "font-semibold text-accent",
+                      best && "font-semibold text-ink",
                     )}
                     title={k === 0 ? text : undefined}
                   >
@@ -59,6 +59,6 @@ export function FinalTable({ view, names, hide }: { view: CompareView; names: st
           ))}
         </tbody>
       </table>
-    </Panel>
+    </div>
   );
 }

@@ -22,7 +22,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { Check, Panel } from "../ui/primitives";
+import { Check } from "../ui/primitives";
 import { ClassChips, DataSwitch, LabelledSelect, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -131,8 +131,8 @@ function Body({ r }: { r: CurvesResult }) {
           </ScopeNote>
         </section>
       )}
-      <Panel className="p-2 sm:p-4">
-        <h3 className="m-0 px-2 pb-3 text-base font-semibold">{t("err.cv.perClass", { where })}</h3>
+      <div className="overflow-x-auto">
+        <h3 className="m-0 pb-3 text-base font-semibold">{t("err.cv.perClass", { where })}</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("err.cv.caption", { where })}</caption>
@@ -163,7 +163,7 @@ function Body({ r }: { r: CurvesResult }) {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <TableDetails title={t("err.cv.table")} data={curvesTable(r)} />
       {evolution && r.evolution && (
         <ChartCard title={t("err.cv.evolution")} note={t("err.cv.evolutionNote")} option={evolution} label={t("err.cv.evolutionLabel")} height={260} table={evolutionTable(r.evolution)} />

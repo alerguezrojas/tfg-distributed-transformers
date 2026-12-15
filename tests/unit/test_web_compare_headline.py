@@ -16,7 +16,7 @@ NOT_PAIRED = "No paired test predictions to tell whether the gap is real."
 
 
 def _entry(label, val=None, test=None, time_s=None, energy=None):
-    return Entry(label, val=val, test=test, time_s=time_s, energy_kwh=energy)
+    return Entry(label, val=val, test=test, time_s=time_s, energy_kwh=energy, setup=("local", False))
 
 
 def _onehot(labels, n_classes=4):
@@ -115,6 +115,33 @@ def test_cost_clause_says_half_twice_percent_or_same():
     assert cost_clause(_entry("A"), _entry("B", energy=1.0)) is None
 
 
+def test_cost_is_not_compared_across_machines_deep_trace_or_unfinished_runs():
+    here, there = ("local", False), ("verode", False)
+    a = Entry("A", time_s=60, setup=here)
+    assert cost_clause(a, Entry("B", time_s=100, setup=here)) is not None
+    assert cost_clause(a, Entry("B", time_s=100, setup=there)) is None
+    assert cost_clause(a, Entry("B", time_s=100, setup=("local", True))) is None
+    assert cost_clause(a, Entry("B", time_s=100, setup=here, finished=False)) is None
+    assert cost_clause(Entry("A", time_s=60), Entry("B", time_s=100)) is None       # setups unknown
+
+
+def test_series_entries_know_the_setup_and_whether_the_run_ended():
+    df = pd.DataFrame({"epoch": [1, 2], "val_qwk": [0.5, 0.6]})
+
+    def meta(epochs, **kw):
+        return SimpleNamespace(**{"epochs": epochs, "log_finished": False, "early_stop_epoch": None, **kw})
+
+    cases = [meta(2), meta(3), meta(3, early_stop_epoch=2), meta(3, log_finished=True), None]
+    series = []
+    for i, m in enumerate(cases):
+        run = _fake_run(str(i), f"day {i}")
+        run.meta = m
+        series.append(Series(str(i), [run], [df]))
+    entries = series_entries(series, QWK_METRIC, {})
+    assert [e.finished for e in entries] == [True, False, True, True, True]
+    assert entries[0].setup == ("local", False)
+
+
 def test_paired_difference_needs_the_same_test_samples():
     a, b = _targets(seed=1), _targets(seed=2)
     assert paired_difference([_noisy(a, 0.9, 1)], [_noisy(b, 0.9, 2)], [a], [b], True) is None
@@ -146,7 +173,8 @@ def test_best_of_each_column_is_marked_and_ties_or_single_values_are_not():
 
 
 def _fake_run(ts, started, name="vit_tiny, AMP"):
-    return SimpleNamespace(timestamp=ts, run_id=ts, started=started, short_name=lambda with_seed=True: name)
+    return SimpleNamespace(timestamp=ts, run_id=ts, started=started, env="local", trace_mode="off",
+                           meta=None, short_name=lambda with_seed=True: name)
 
 
 def test_series_entries_carry_the_numbers_and_tell_same_setups_apart_by_start():

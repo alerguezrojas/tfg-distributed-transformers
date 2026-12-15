@@ -11,7 +11,7 @@ import { DownloadCsvButton, Legend } from "../compare/ChartPanel";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
-import { EmptyState, Panel, Select, TD, TH } from "../ui/primitives";
+import { EmptyState, Select, TD, TH } from "../ui/primitives";
 import { Block, Field, NumberField } from "./common";
 
 /** The reports `paravit benchmark` wrote to logs/: what the machine measured, not predicted. */
@@ -98,7 +98,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
 
       {r.ddp.length > 0 && (
         <Block title={t("pred.bm.ddp")} note={t("pred.bm.ddpNote")}>
-          <Panel className="overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <caption className="sr-only">{t("pred.bm.ddpCaption")}</caption>
               <thead>
@@ -124,7 +124,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         </Block>
       )}
 
@@ -135,12 +135,12 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
           </div>
           {r.gpu_hours != null && (
             <p className="m-0 pb-2 text-base">
-              <span className="font-semibold text-accent">{r.gpu_hours.toFixed(1)} h</span> <span className="text-ink-2">{t("pred.bm.onGpu", { n: r.epochs })}</span>
+              <span className="font-semibold">{r.gpu_hours.toFixed(1)} h</span> <span className="text-ink-2">{t("pred.bm.onGpu", { n: r.epochs })}</span>
             </p>
           )}
         </div>
         {r.cost.length > 0 && (
-          <Panel className="overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <caption className="sr-only">{t("pred.bm.costCaption")}</caption>
               <thead>
@@ -163,13 +163,13 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         )}
       </Block>
 
       <Block title={t("pred.bm.every")}>
         <details className="rounded-surface bg-surface">
-          <summary className="flex min-h-[52px] cursor-pointer items-center px-6 py-3 text-ui font-medium hover:text-accent">{t("pred.bm.system")}</summary>
+          <summary className="cursor-pointer px-4 py-2.5 text-ui font-medium hover:underline">{t("pred.bm.system")}</summary>
           <div className="flex flex-col gap-3 px-6 pb-5">
             {r.details.map((d) => (
               <p key={d} className="m-0 text-ui text-ink-2">

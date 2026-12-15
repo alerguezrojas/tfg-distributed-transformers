@@ -50,7 +50,7 @@ function Anomalies({ log }: { log: RunLog }) {
       <NoteList
         items={[{ level: "warn", text: t(log.n_anomalies === 1 ? "log.anomaly1" : "log.anomalyN", { n: fmtInt(log.n_anomalies) }) }]}
       />
-      <pre className="m-0 overflow-x-auto rounded-2xl bg-surface-2 px-5 py-4 text-[13px] leading-5 break-words whitespace-pre-wrap">
+      <pre className="m-0 overflow-x-auto rounded-[2px] bg-surface-2 px-5 py-4 text-[13px] leading-5 break-words whitespace-pre-wrap">
         {log.anomalies.join("\n")}
         {more > 0 && `\n${t("log.more", { n: fmtInt(more) })}`}
       </pre>
@@ -203,7 +203,7 @@ function Lines({ log, term, onTerm, following, onMore }: { log: RunLog; term: st
           ) : (
             <div role="log" aria-label={t("log.training")} className={cn("m-0 font-mono text-[13px] leading-5", wrap ? "w-full" : "w-max min-w-full")}>
               {shown.map((l, pos) => (
-                <div key={l.n} data-pos={pos} className={cn("flex gap-4", (pos === marked || pos === issue) && "-mx-2 rounded-sm bg-accent-soft px-2")}>
+                <div key={l.n} data-pos={pos} className={cn("flex gap-4", (pos === marked || pos === issue) && "-mx-2 bg-accent-soft px-2")}>
                   <span aria-hidden className="shrink-0 text-right text-ink-2 select-none" style={{ minWidth: `${width}ch` }}>
                     {l.n}
                   </span>
