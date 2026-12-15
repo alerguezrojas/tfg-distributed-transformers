@@ -6,6 +6,24 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Modelos elásticos, primera fase (MatViT)**: `matvit_{tiny,small,base}_patch16_224`, un ViT de
+  timm con el FFN anidado (dff/8, dff/4, dff/2, dff; pesos de timm y mismos nombres de parámetros).
+  En `train()` sortea un ancho por paso, el mismo en todos los bloques y en todos los *ranks* de DDP,
+  con un contador guardado en el checkpoint y sin tocar el estado aleatorio global; en `eval()`
+  usa el ancho completo (`set_width` lo fija). Las redes pequeñas reales se registran como
+  `matvit_*.ffn12`/`.ffn25`/`.ffn50` y `extract_submodel` las saca de un elástico. `model_parallel`,
+  `pipeline` y `fsdp` lo rechazan con un error claro. Apartado en
+  [`docs/modelos/README.md`](docs/modelos/README.md).
+- **El perfilador y `paravit estimate` aceptan cualquier backbone registrado**
+  (`histoencoder_prostate_s`, `matvit_small_patch16_224.ffn25`…), sin descargar pesos. Los números de
+  los modelos de timm no cambian.
+- **`eval.py --ffn-width`** (repetible o `all`): evalúa un checkpoint elástico a cada ancho del FFN y
+  etiqueta los ficheros (`ffn25_test_preds_<sello>.npz`) para no pisar el test normal.
+- **`predict_joint_training`** (`src/performance_model.py`): tiempo por época del entrenamiento
+  conjunto de un modelo anidado, `Σ p_i · t_i`, y su memoria (la del modelo completo). **Hipótesis
+  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026).
+- **`scripts/elastic_cost_study.py`**: mide paso de entrenamiento, VRAM y potencia de cada ancho
+  (independiente, elástico fijo y elástico sorteado) y los compara con el predictor en un CSV.
 - **HistoEncoder como backbone registrado** (`histoencoder_prostate_s` y `_m`): el modelo de base
   de patología de próstata de Pohjonen et al. (J. Pathol. Inform. 2026; XCiT-S/16 y XCiT-M/16,
   DINO con 48 M de teselas, Apache-2.0). Arquitectura de timm sin dependencias extra; los pesos se

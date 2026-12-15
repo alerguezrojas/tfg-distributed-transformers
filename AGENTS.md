@@ -33,7 +33,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | Ruta | Responsabilidad |
 |---|---|
 | `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
-| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/web/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), optimizador LLRD, `ModelParallelViT` |
+| `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/web/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), `elastic.py` (MatViT: ViT de timm con FFN anidado y sus submodelos; `scripts/elastic_cost_study.py` mide su coste), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/fsdp_trainer.py` | Estrategia `fsdp` (FSDP2): `shard_model` (bloques de `xray.block_modules` + raíz, antes del optimizador), `FSDPTrainer`, checkpoints completos desde el rank 0 |
 | `src/training/ddp_options.py` | Opciones solo de `ddp`: ZeRO-1 (`distributed.zero_optimizer`) y compresión del gradiente (`distributed.comm_hook`) |

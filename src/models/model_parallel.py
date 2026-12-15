@@ -50,6 +50,10 @@ class ModelParallelViT(nn.Module):
                 f"ModelParallelViT requires a ViT/DeiT/Swin backbone, got "
                 f"'{base.model_name}'."
             )
+        if getattr(base.backbone, "elastic", False):
+            raise ValueError(f"'{base.model_name}' (FFN elástico) no admite model_parallel/pipeline: "
+                             "su sorteo de ancho vive en el forward del backbone, que aquí se "
+                             "recorre bloque a bloque a mano. Usen single, ddp o heterogeneous.")
         self.base = base
         devices = devices or ["cuda:0", "cuda:1"]
         self.dev0 = torch.device(devices[0])
