@@ -14,6 +14,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `configs/train_panda_histoencoder.yaml` y apartado en [`docs/modelos/README.md`](docs/modelos/README.md).
   Pendiente: entrenarlo en PANDA y compararlo con el ViT de ImageNet.
 
+### Corregido
+
+- **Test intermitente de DDP con ZeRO-1 y compresión** (`tests/integration/test_ddp_zero_comm_hook.py`):
+  a veces un proceso abortaba con SIGABRT ("terminate called without an active exception") porque
+  objetos de DDP y ZeRO con ciclos de referencias se destruían después de cerrar el grupo de
+  procesos. Ahora se recolectan antes de `destroy_process_group`. Solo cambia el test.
+
 ## [1.11.0] - 2026-12-14
 
 ### Añadido
