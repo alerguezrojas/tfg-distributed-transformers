@@ -53,6 +53,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- **Web v2, cabeceras que tapaban filas**: en las tablas con desplazamiento horizontal (Comparar,
+  Errores, Predictor, Radiografía…) la cabecera fija bajaba la altura de la barra principal y
+  ocultaba las primeras filas; en Comparar podía esconder un run entero.
 - **Test intermitente de DDP con ZeRO-1 y compresión** (`tests/integration/test_ddp_zero_comm_hook.py`):
   a veces un proceso abortaba con SIGABRT ("terminate called without an active exception") porque
   objetos de DDP y ZeRO con ciclos de referencias se destruían después de cerrar el grupo de
