@@ -8,7 +8,7 @@ import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
-import { EmptyState, Panel, TD, TH } from "../ui/primitives";
+import { EmptyState, TD, TH } from "../ui/primitives";
 import { Block } from "./common";
 
 /** How the job scales from one to eight GPUs and what the hours cost in the cloud. */
@@ -35,7 +35,7 @@ function Body({ s }: { s: PredictorScalingView }) {
         {s.cost.length === 0 ? (
           <EmptyState>{t("pred.s.noPrice")}</EmptyState>
         ) : (
-          <Panel className="overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <caption className="sr-only">{t("pred.s.costCaption")}</caption>
               <thead>
@@ -58,7 +58,7 @@ function Body({ s }: { s: PredictorScalingView }) {
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         )}
       </Block>
       <HowToRead>{t("pred.s.howto")}</HowToRead>

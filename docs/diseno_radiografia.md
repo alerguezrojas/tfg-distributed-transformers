@@ -162,21 +162,23 @@ Tercer modo de **Dentro del modelo**, junto a *Recorrido* y *Banco de trabajo*: 
 
 Dos paneles, con la estética de la web (la figura en el panel oscuro, colores de `SLAB_HEX`):
 
-1. **Una muestra, bloque a bloque.** La imagen grande con un mapa encima y un deslizador de
-   profundidad (bloque 1 a B) que se puede reproducir paso a paso (solo al pulsar; respeta *reduced
-   motion*). Capa del mapa: energía de los tokens, cuánto reescribe el bloque, atención de una
-   cabeza o *rollout*. La escala de color es lineal y la leyenda dice siempre su rango: común a
-   todos los bloques o la del propio mapa (de su mínimo a su máximo), a elección en energía,
-   reescritura y atención (por omisión, común en las dos primeras y propia en la atención); el
-   *rollout* y el mapa de un patch tienen siempre la suya. Al lado, la rejilla de cabezas del bloque
-   (mapas pequeños, uno por cabeza, todos en la escala del máximo del bloque; solo en la atención o
-   con un patch elegido; clic para elegir). Las notas sobre la rejilla (repetición de celdas en
-   Swin y CNN, agregado de claves) solo salen cuando aplican. Clic en un parche de la imagen: adónde mira ese parche (la consulta guardada
-   más cercana, marcada). Encima, clase real, predicha y probabilidad.
-2. **Un paso, módulo a módulo.** La pila de módulos agrupada por bloques (plegable), cada fila con
-   su histograma en miniatura, RMS de activación y gradiente, neuronas apagadas y una barra de tiempo;
-   orden por profundidad o por tiempo. Encima, el tiempo de *forward* y *backward* por bloque. Ficha
-   del módulo al pulsar. El tipo de reloj se dice siempre.
+1. **Una muestra, bloque a bloque.** La imagen y, al lado, el mapa del bloque elegido; debajo, una
+   tira con el mapa de todos los bloques y su media, que sirve de deslizador de profundidad (bloque 1
+   a B) y se puede reproducir paso a paso (solo al pulsar; respeta *reduced motion*). Capa del mapa:
+   energía de los tokens, cuánto reescribe el bloque, atención de una cabeza o *rollout*. La escala
+   de color es lineal y la leyenda dice siempre su rango: común a todos los bloques o la del propio
+   mapa, a elección en energía, reescritura y atención. Por omisión, propia en la atención y común en
+   las otras dos, salvo que la energía media crezca más de seis veces entre bloques (pasa en Swin:
+   con la escala común los primeros bloques quedarían negros); el *rollout* y el mapa de un patch
+   tienen siempre la suya. Con la atención o un patch elegido se ven las cabezas del bloque, todas en
+   la escala del máximo del bloque. Clic en un parche de la imagen: adónde mira ese parche (la
+   consulta guardada más cercana, marcada). Las notas sobre la rejilla solo salen cuando aplican.
+   Encima, clase real, predicha y probabilidad.
+2. **Un paso, módulo a módulo.** El paso dibujado a escala (forward fuera de los bloques, forward de
+   cada bloque, backward de cada bloque, resto y coste de medir); una matriz módulo × bloque con la
+   medida que se elija (tiempo, RMS de activación o gradiente, neuronas apagadas), cuyas celdas abren
+   la ficha del módulo; y la lista completa con histogramas, por profundidad o por tiempo. Los
+   tiempos van siempre en escala lineal. El tipo de reloj se dice siempre.
 
 Textos en inglés y español según [`web_idiomas.md`](web_idiomas.md); términos como *rollout*,
 *token* o *RMS* se quedan en inglés, y *head* es "cabeza" (el glosario traduce "attention head").

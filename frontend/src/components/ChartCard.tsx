@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { saveText, slug, toCsv } from "../lib/download";
 import { EChart } from "./EChart";
 import { ValueTable, type TableData } from "./ValueTable";
-import { Button, Panel } from "./ui/primitives";
+import { Button, Plate } from "./ui/primitives";
 
 interface Props {
   title: string;
@@ -25,15 +25,15 @@ interface Props {
 export function ChartCard({ title, note, option, label, table, height = 280, children }: Props) {
   const t = useT();
   return (
-    <Panel className="flex min-w-0 flex-col px-4 pt-4 pb-2 sm:px-6 sm:pt-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+    <Plate className="flex flex-col pb-2">
+      <div className="flex items-start justify-between gap-x-4">
         <div className="min-w-0">
           <h3 className="m-0 text-base font-semibold">{title}</h3>
           {note && <p className="m-0 text-ui text-ink-2">{note}</p>}
         </div>
         <Button
           type="button"
-          className="h-8 px-3 text-xs text-ink-2"
+          className="shrink-0 px-3 text-xs text-ink-2"
           onClick={() => saveText(`${slug(title)}.csv`, toCsv(table), "text/csv")}
           aria-label={t("chart.csv", { title })}
         >
@@ -51,6 +51,6 @@ export function ChartCard({ title, note, option, label, table, height = 280, chi
           <ValueTable data={table} caption={label} />
         </div>
       </details>
-    </Panel>
+    </Plate>
   );
 }

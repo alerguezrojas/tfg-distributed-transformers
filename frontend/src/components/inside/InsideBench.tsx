@@ -11,7 +11,7 @@ import {
 import { useLiveMs } from "../../lib/live";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
-import { LevelList, Panel, Select } from "../ui/primitives";
+import { LevelList, Plate, Select } from "../ui/primitives";
 import { Slider } from "./common";
 import { NetworkFigure } from "./NetworkFigure";
 
@@ -86,14 +86,14 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <BlockCard runId={runId} all={all} block={b} e={e} />
-          <Panel className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+          <Plate className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="m-0 text-base font-semibold">{t("bench.gridTitle", { label: s.label })}</h3>
               <span className="text-ui text-ink-2">{t("bench.gridHint")}</span>
             </div>
             <Grid s={s} e={e} b={b} ramp={themeFor(dark).heat} onPick={(blk, ep) => set({ block: blockNumber(blk), epoch: ep })} />
-          </Panel>
-          <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
+          </Plate>
+          <Plate className="flex flex-col gap-2">
             <h3 className="m-0 text-base font-semibold">{t("bench.alertsTitle", { e: epoch })}</h3>
             {alerts.data ? (
               (() => {
@@ -112,7 +112,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
             ) : (
               <p className="m-0 text-ui text-ink-2">{t("bench.noAlerts")}</p>
             )}
-          </Panel>
+          </Plate>
         </div>
       </div>
     </div>
@@ -138,7 +138,7 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
   const point = at && at.sample != null ? at.samples[at.sample] : undefined;
   const narrow = narrowHeads(heads);
   return (
-    <Panel className="flex flex-col gap-4 px-5 py-5 sm:px-6">
+    <Plate className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("tour.block", { n: blockNumber(block) })}</h3>
         <code className="text-ui text-ink-2">{name}</code>
@@ -200,7 +200,7 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
           </p>
         </div>
       )}
-    </Panel>
+    </Plate>
   );
 }
 

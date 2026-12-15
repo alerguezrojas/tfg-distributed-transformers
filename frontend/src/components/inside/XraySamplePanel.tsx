@@ -7,7 +7,7 @@ import { SLAB_HEX } from "../../lib/blocks";
 import { fmtValue } from "../../lib/charts";
 import { cn } from "../../lib/utils";
 import {
-  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtPlain, fmtShare, frameStat, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange,
+  cellAt, cellBox, cellOf, clampInt, defaultScale, fmtPlain, fmtShare, frameStat, fmtSmallShare, hasScaleChoice, isTinyShare, isNotComparable, layerMax, layersAvailable, mapRange, meanOf,
   maxOf, nearestQuery, nextBlock, peakOf, pickEpoch, scaleEnds,
   type Grid, type ScaleMode, type XrayLayer,
 } from "../../lib/xray";
@@ -70,7 +70,7 @@ export function XraySamplePanel({
   const layers = layersAvailable(hasAttention);
   const layer = layers.includes(state.layer) ? state.layer : "token_norm";
   const block = clampInt(state.block, 1, Math.max(1, nBlocks), nBlocks);
-  const scale = state.scale ?? defaultScale(layer);
+  const scale = state.scale ?? defaultScale(layer, layer === "token_norm" ? (data.data?.token_norm ?? []).map((m) => meanOf(m)) : []);
   const head = clampInt(state.head, 1, Math.max(1, index.heads ?? 1), 1);
   const canQuery = hasAttention && sample < index.attention_rows && index.query_index.length > 0;
   const activeQuery = canQuery && state.query != null && state.query < index.query_index.length ? state.query : null;
@@ -223,7 +223,7 @@ export function XraySamplePanel({
           <figure className="m-0 flex flex-col gap-2">
             <div onClick={onPick} className={cn("relative aspect-square w-full overflow-hidden rounded-image bg-white/[0.06]", canQuery && "cursor-crosshair")}>
               {info?.thumbnail && <img src={info.thumbnail} alt="" className={GHOST} />}
-              <HeatCanvas map={shown.map} min={shown.min} max={shown.max} stops={SLAB_HEX} label={alt} alpha={0.92} floor={0.5} className="absolute inset-0 size-full" />
+              <HeatCanvas map={shown.map} min={shown.min} max={shown.max} stops={SLAB_HEX} label={alt} alpha={0.96} floor={0.75} className="absolute inset-0 size-full" />
               {qCell && <span aria-hidden className={QUERY_BOX} style={boxStyle(cellBox(qCell.row, qCell.col, gh, gw))} />}
             </div>
             <figcaption className="flex flex-col gap-1.5">
@@ -355,7 +355,7 @@ export function XraySamplePanel({
                         >
                           <span className={cn("relative block aspect-square w-full bg-white/[0.06]", FRAME, on ? FRAME_ON : FRAME_OFF)}>
                             {info?.thumbnail && <img src={info.thumbnail} alt="" className={GHOST} />}
-                            <HeatCanvas map={m.map} min={m.min} max={m.max} stops={SLAB_HEX} label="" alpha={0.92} floor={0.5} className="absolute inset-0 size-full" />
+                            <HeatCanvas map={m.map} min={m.min} max={m.max} stops={SLAB_HEX} label="" alpha={0.96} floor={0.75} className="absolute inset-0 size-full" />
                           </span>
                           <span className={cn("mt-1 block text-xs leading-4", on ? "font-semibold text-slab-ink" : "text-slab-ink-2")}>{b + 1}</span>
                           <span className="tnum block truncate text-[11px] leading-4 text-slab-ink-2">{stat == null ? "-" : fmtPlain(stat)}</span>

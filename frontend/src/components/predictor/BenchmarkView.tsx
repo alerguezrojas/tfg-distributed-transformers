@@ -11,7 +11,7 @@ import { DownloadCsvButton, Legend } from "../compare/ChartPanel";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
-import { EmptyState, Panel, Select, TD, TH } from "../ui/primitives";
+import { EmptyState, Select, TD, TH } from "../ui/primitives";
 import { Block, Field, NumberField } from "./common";
 
 /** The reports `paravit benchmark` wrote to logs/: what the machine measured, not predicted. */
@@ -98,7 +98,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
 
       {r.ddp.length > 0 && (
         <Block title={t("pred.bm.ddp")} note={t("pred.bm.ddpNote")}>
-          <Panel className="overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <caption className="sr-only">{t("pred.bm.ddpCaption")}</caption>
               <thead>
@@ -124,7 +124,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         </Block>
       )}
 
@@ -140,7 +140,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
           )}
         </div>
         {r.cost.length > 0 && (
-          <Panel className="overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0 text-ui">
               <caption className="sr-only">{t("pred.bm.costCaption")}</caption>
               <thead>
@@ -163,7 +163,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
                 ))}
               </tbody>
             </table>
-          </Panel>
+          </div>
         )}
       </Block>
 

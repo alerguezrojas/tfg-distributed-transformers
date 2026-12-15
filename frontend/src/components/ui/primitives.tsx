@@ -1,6 +1,6 @@
 // Building blocks of the visual system (docs/web_v2.md, "Sistema visual"), owned by the project.
-// Ink on white, hairlines instead of boxes: a frame (Panel) only goes around a figure or a table;
-// figures of a run, notes and facts sit on the page. Colour belongs to the data: the interface
+// Ink on white, hairlines instead of boxes: figures and charts hang from a rule (Plate), tables sit
+// on the page, and a frame (Panel) only goes around what is handled as a unit (a form, the log). Colour belongs to the data: the interface
 // marks what is selected with ink and weight, and the accent is only for links and the focus ring.
 // No pills, shadows, upper-case labels or monospace for data.
 import { AlertOctagon, AlertTriangle, ChevronRight, Info, type LucideIcon } from "lucide-react";
@@ -15,7 +15,12 @@ import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { cn } from "../../lib/utils";
 
-/** The frame of a figure or a table. */
+/** A figure or a chart: a rule over it, no box. Several in a row line up by their rules. */
+export function Plate({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("min-w-0 border-t border-rule-strong pt-3", className)} {...p} />;
+}
+
+/** The frame of what is handled as a unit: a form, a notice, the log. */
 export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("rounded-surface border border-rule bg-surface", className)} {...p} />;
 }

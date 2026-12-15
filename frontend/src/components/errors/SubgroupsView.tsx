@@ -8,7 +8,7 @@ import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Input, Panel, Toggle } from "../ui/primitives";
+import { Input, Toggle } from "../ui/primitives";
 import { LabelledSelect, NumberSlider, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -72,8 +72,8 @@ function Body({ r }: { r: SubgroupResult }) {
       <ScopeNote>
         {r.note} {r.interval_note ?? t("err.sg.noIntervals")}
       </ScopeNote>
-      <Panel className="p-2 sm:p-4">
-        <h3 className="m-0 px-2 pb-3 text-base font-semibold">{t("err.sg.by", { variable: r.variable })}</h3>
+      <div className="overflow-x-auto">
+        <h3 className="m-0 pb-3 text-base font-semibold">{t("err.sg.by", { variable: r.variable })}</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("err.sg.caption", { variable: r.variable })}</caption>
@@ -106,7 +106,7 @@ function Body({ r }: { r: SubgroupResult }) {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <p className="m-0 max-w-3xl text-ui text-ink-2">{gapSentence(r)}</p>
       <TableDetails title={t("err.sg.gap")} data={gapTable(r)} open />
       <TableDetails title={t("err.sg.table")} data={groupTable(r)} />

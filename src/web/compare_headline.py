@@ -41,6 +41,8 @@ class Entry:
     test: float | None = None           # held-out test value of the same metric
     time_s: float | None = None         # training time
     energy_kwh: float | None = None
+    setup: tuple[str, bool] | None = None   # (machine, deep trace): what makes costs comparable
+    finished: bool = True               # every run of the series got to its end
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,23 @@ def distinct_labels(names: Sequence[str]) -> list[str]:
     return out
 
 
+def _setup_of(s: Series) -> tuple[str, bool] | None:
+    """Machine and deep trace of the series, or None when its runs do not share them."""
+    setups = {(r.env, r.trace_mode == "deep") for r in s.runs}
+    return setups.pop() if len(setups) == 1 else None
+
+
+def _finished(s: Series) -> bool:
+    """False if a run of the series has fewer epochs than planned and no sign of having ended."""
+    for r, df in zip(s.runs, s.dfs):
+        m = r.meta
+        if m is None or m.epochs is None or m.log_finished or m.early_stop_epoch is not None:
+            continue
+        if len(df) < m.epochs:
+            return False
+    return True
+
+
 def series_entries(series: Sequence[Series], metric: MetricInfo,
                    tests: Mapping[str, float | None]) -> list[Entry]:
     """One :class:`Entry` per series. ``tests`` maps a run's timestamp to its held-out value;
@@ -84,7 +103,8 @@ def series_entries(series: Sequence[Series], metric: MetricInfo,
             val=_mean(n.get("best") for n in nums),
             test=_mean(tests.get(r.run_id) for r in s.runs),
             time_s=_mean(n.get("duration_s") for n in nums),
-            energy_kwh=_mean(energy_kwh(d) for d in s.dfs)))
+            energy_kwh=_mean(energy_kwh(d) for d in s.dfs),
+            setup=_setup_of(s), finished=_finished(s)))
     return out
 
 
@@ -142,7 +162,12 @@ def _relative(a: float, b: float, noun: str) -> str:
 
 
 def cost_clause(best: Entry, other: Entry) -> str | None:
-    """'Compared with B, it used half the energy and 12 % more training time.' (None without either)."""
+    """'Compared with B, it used half the energy and 12 % more training time.' (None without either).
+
+    Nothing is said when the costs do not compare: another machine, the deep trace in only one of
+    them, or a run that has not finished."""
+    if best.setup != other.setup or not (best.finished and other.finished):
+        return None
     parts = []
     for noun, a, b in (("energy", best.energy_kwh, other.energy_kwh),
                        ("training time", best.time_s, other.time_s)):

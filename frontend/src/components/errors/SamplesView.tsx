@@ -7,7 +7,7 @@ import { errorsApi, sampleImageUrl, type SampleDetail } from "../../lib/errorsAp
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Panel, Segmented } from "../ui/primitives";
+import { Plate, Segmented } from "../ui/primitives";
 import { LabelledSelect, Result, ScopeNote, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { SamplePager } from "./SamplePager";
@@ -94,7 +94,7 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
   if (!row) return null;
   const showing = layer === "cam" && d.has_cam ? "cam" : "tissue";
   return (
-    <Panel className="grid grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+    <Plate className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <div className="flex flex-col gap-3">
         <img
           src={sampleImageUrl(id, pos, showing, showing === "cam" ? scope.epoch : null, 384)}
@@ -134,6 +134,6 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
           <p className="m-0 text-ui text-ink-2">{t("err.smp.needTwo")}</p>
         )}
       </div>
-    </Panel>
+    </Plate>
   );
 }

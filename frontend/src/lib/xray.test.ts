@@ -89,6 +89,8 @@ describe("the scale of a map", () => {
     expect(defaultScale("rollout")).toBe("own");
     expect(defaultScale("token_norm")).toBe("common");
     expect(defaultScale("token_change")).toBe("common");
+    expect(defaultScale("token_norm", [5, 12, null, 20])).toBe("common");
+    expect(defaultScale("token_norm", [5, 20, 110])).toBe("own");
   });
 
   it("offers the choice except for the rollout and the map of one patch", () => {

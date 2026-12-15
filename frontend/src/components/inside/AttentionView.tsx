@@ -8,7 +8,7 @@ import { attentionOption, attentionScale } from "../../lib/insideCharts";
 import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
 import { ScaleBar } from "../ScaleBar";
-import { Panel } from "../ui/primitives";
+import { Plate } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus, sampleText } from "./common";
 
 interface Props {
@@ -46,10 +46,10 @@ export function AttentionPanel({ runId, sample, onSample }: Props) {
           />
         </div>
       )}
-      <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
+      <Plate className="flex flex-col gap-2">
         <EChart option={option} height={heatHeight(data.blocks.length)} label={t("attn.chart")} />
         <ScaleBar scale={attentionScale(themeFor(dark))} label={t("attn.scale")} />
-      </Panel>
+      </Plate>
       <HowToRead>{data.how_to_read}</HowToRead>
     </div>
   );

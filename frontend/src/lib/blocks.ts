@@ -39,6 +39,10 @@ export function blockName(layer: string): string {
   return m ? t("block.n", { n: Number(m[1]) + 1 }) : layer;
 }
 
+/** The same inside a sentence the server wrote with the name of the module ('... in blocks.0.'). */
+export const namedBlocks = (text: string): string =>
+  text.replace(/\bblocks\.(\d+)\b(?!\.\w)/g, (_, i: string) => t("block.inText", { n: Number(i) + 1 }));
+
 /** Travel of one row: max - min over the epochs.
  *
  * Scale: the *raw* values, linear. The API flags ``act_rms`` as a log map because its colour scale

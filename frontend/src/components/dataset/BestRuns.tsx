@@ -6,7 +6,7 @@ import { datasetName, modelName } from "../../lib/names";
 import { splitTitle } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Block } from "../predictor/common";
-import { EmptyState, Panel, StatusDot, TD, TH, toneOf } from "../ui/primitives";
+import { EmptyState, StatusDot, TD, TH, toneOf } from "../ui/primitives";
 
 /** The best runs of the dataset by its main metric: the same figures as the table of Runs (the first
  * one is the card of ``/api/runs/best``), with the way on to Compare and to the filtered table. */
@@ -23,7 +23,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
       ) : r.best.length === 0 ? (
         <EmptyState>{t("ds.runs.noScored", { n: r.n_runs })}</EmptyState>
       ) : (
-        <Panel className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("ds.runs.col", { dataset })}</caption>
             <thead>
@@ -56,7 +56,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
               ))}
             </tbody>
           </table>
-        </Panel>
+        </div>
       )}
       {r.missing_metric && r.metric_name && (
         <p className="m-0 text-ui text-ink-2">{t("ds.runs.fallback", { missing: r.missing_metric, metric: r.metric_name })}</p>

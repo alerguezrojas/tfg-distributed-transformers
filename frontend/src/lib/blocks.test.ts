@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EpochMap } from "./api";
-import { blockName, blockStudy, cellShare, describeTravel, rampRgb, SLAB_RAMP, travelOf } from "./blocks";
+import { namedBlocks, blockName, blockStudy, cellShare, describeTravel, rampRgb, SLAB_RAMP, travelOf } from "./blocks";
 import { EPOCH_MAP } from "../test/fixtures";
 
 /** An act_rms-like map: block 2 swings, block 1 moves a little, block 0 is flat. */
@@ -94,5 +94,13 @@ describe("describeTravel", () => {
     const text = describeTravel(blockStudy(actRms({ layers, values, epochs: [1, 2, 3] }))!);
     expect(text).toContain("Block 12 swings the most, peaking at epoch 2; block 11 follows, peaking at epoch 2.");
     expect(text).toContain("Blocks 1 to 10 barely move.");
+  });
+});
+
+describe("blocks named by the server", () => {
+  it("counts them from one and leaves the path of a module alone", () => {
+    expect(namedBlocks("0.34 of the maximum in blocks.0.")).toBe("0.34 of the maximum in block 1.");
+    expect(namedBlocks("blocks.11.attn.qkv is dead")).toBe("blocks.11.attn.qkv is dead");
+    expect(namedBlocks("nothing to name")).toBe("nothing to name");
   });
 });

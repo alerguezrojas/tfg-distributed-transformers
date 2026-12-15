@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { FormulaRow } from "../../lib/api";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
-import { Input, Panel, Section, TD, TH } from "../ui/primitives";
+import { Input, Section, TD, TH } from "../ui/primitives";
 
 /** A part of a view: the page section, with its title in the margin. */
 export function Block({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
@@ -20,7 +20,7 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
   const last = rows.length - 1;
   return (
     <Block title={title} note={note}>
-      <Panel className="overflow-auto">
+      <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <caption className="sr-only">{title}</caption>
           <thead>
@@ -40,7 +40,7 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
             ))}
           </tbody>
         </table>
-      </Panel>
+      </div>
     </Block>
   );
 }

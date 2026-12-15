@@ -9,7 +9,7 @@ import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Panel, Segmented } from "../ui/primitives";
+import { Segmented } from "../ui/primitives";
 import { ClassChips, DataSwitch, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -73,7 +73,7 @@ function Body({ r }: { r: PerClassResult }) {
         {fromCsv ? r.origin_note : t("err.pc.scores", { note: r.note, where })}
         {!fromCsv && r.threshold_note && r.threshold != null ? ` ${r.threshold_note}` : ""}
       </ScopeNote>
-      <Panel className="p-2 sm:p-4">
+      <div className="overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3">
           <h3 className="m-0 text-base font-semibold">{t("err.pc.title")}</h3>
           <Segmented label={t("err.pc.order")} options={sorts} value={sort} onChange={setSort} />
@@ -111,7 +111,7 @@ function Body({ r }: { r: PerClassResult }) {
             </tbody>
           </table>
         </div>
-      </Panel>
+      </div>
       <HowToRead>
         {t("err.pc.how")}
         {fromCsv ? "" : ` ${t("err.pc.howSupport")}`}

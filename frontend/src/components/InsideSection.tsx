@@ -3,6 +3,7 @@ import { useLiveMs } from "../lib/live";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { namedBlocks } from "../lib/blocks";
 import { AlertsPanel } from "./inside/AlertsView";
 import { ArchitecturePanel } from "./inside/ArchitectureViewPanel";
 import { AttentionPanel } from "./inside/AttentionView";
@@ -16,7 +17,7 @@ import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { LlrdView } from "./inside/LlrdView";
 import { Notice, queryStatus } from "./inside/common";
-import { LevelList, Panel, Tabs, type Tone } from "./ui/primitives";
+import { LevelList, Plate, Tabs, type Tone } from "./ui/primitives";
 
 const MONITOR_TABS = [
   ["epoch-map", "inside.tab.epochMap"],
@@ -114,11 +115,11 @@ function Readings({ runId }: { runId: string }) {
   const readings = q.data?.readings ?? [];
   if (!readings.length) return null;
   return (
-    <Panel className="px-6 py-5">
+    <Plate>
       <h3 className="mb-2 text-base font-semibold">{t("inside.readings")}</h3>
       <LevelList
-        items={readings.map((r) => ({ level: (r.level === "warning" ? "warn" : "info") as Tone, text: r.message }))}
+        items={readings.map((r) => ({ level: (r.level === "warning" ? "warn" : "info") as Tone, text: namedBlocks(r.message) }))}
       />
-    </Panel>
+    </Plate>
   );
 }

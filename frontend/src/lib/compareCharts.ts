@@ -334,7 +334,7 @@ export function speedupOption(bars: ReturnType<typeof speedupBars>, t: ChartThem
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { left: 8, right: 56, top: 12, bottom: 36, containLabel: true },
+    grid: { left: 8, right: 56, top: 26, bottom: 36, containLabel: true },
     tooltip: {
       ...tooltipStyle(t),
       trigger: "item",
@@ -353,7 +353,7 @@ export function speedupOption(bars: ReturnType<typeof speedupBars>, t: ChartThem
           symbol: "none",
           animation: false,
           lineStyle: { color: t.ink2, width: 1, type: [4, 4] as number[] },
-          label: { formatter: tr("cmp.chart.baselineMark"), color: t.ink2, fontFamily: SANS, fontSize: 12 },
+          label: { position: "start", formatter: tr("cmp.chart.baselineMark"), color: t.ink2, fontFamily: SANS, fontSize: 12 },
           data: [{ xAxis: 1 }],
         },
       },

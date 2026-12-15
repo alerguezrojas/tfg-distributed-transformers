@@ -20,7 +20,7 @@ import { NO_VALUE } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
-import { EmptyState, Panel, TD, TH } from "../ui/primitives";
+import { EmptyState, TD, TH } from "../ui/primitives";
 
 const n0 = (v: number | null | undefined) => (v == null ? NO_VALUE : fmtInt(Math.round(v)));
 
@@ -99,7 +99,7 @@ const g1 = (v: number | null | undefined) => (v == null ? NO_VALUE : v.toFixed(1
 function GpuTable({ system }: { system: TrainingSystem }) {
   const t = useT();
   return (
-    <Panel className="overflow-x-auto">
+    <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] border-separate border-spacing-0 text-ui">
         <caption className="sr-only">{t("system.caption")}</caption>
         <thead>
@@ -125,6 +125,6 @@ function GpuTable({ system }: { system: TrainingSystem }) {
           ))}
         </tbody>
       </table>
-    </Panel>
+    </div>
   );
 }

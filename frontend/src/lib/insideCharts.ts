@@ -3,6 +3,7 @@
 import type { EChartsCoreOption } from "echarts/core";
 import { t as tr } from "../i18n";
 import type { AttentionEntropy, EpochMap, HistogramSet, LlrdStudy } from "./api";
+import { blockName } from "./blocks";
 import {
   type ChartTheme,
   type HeatScale,
@@ -94,7 +95,7 @@ export function epochMapOption(m: EpochMap, mode: MapMode, t: ChartTheme): EChar
       formatter: (p: { data: [number, number, number, number, number | null] }) => {
         const [xi, yi, , raw, delta] = p.data;
         const extra = delta == null ? "" : `<br/>${esc(m.change_label)}: <b>${signed(delta)}</b>`;
-        return `${esc(m.layers[yi] ?? "")}<br/>${tr("inside.tipEpoch", { n: m.epochs[xi] ?? "" })}<br/>${esc(m.label)}: <b>${sci(raw)}</b>${extra}`;
+        return `${esc(blockName(m.layers[yi] ?? ""))}<br/>${tr("inside.tipEpoch", { n: m.epochs[xi] ?? "" })}<br/>${esc(m.label)}: <b>${sci(raw)}</b>${extra}`;
       },
     },
     visualMap: heatVisualMap(t, min, max, change ? t.diverging : t.heat),
@@ -169,7 +170,7 @@ export function attentionOption(a: AttentionEntropy, t: ChartTheme): EChartsCore
     ...heatFrame(t, {
       left: Y_LABEL,
       xName: tr("attn.head"),
-      xLabels: Array.from({ length: a.heads }, (_, h) => `h${h}`),
+      xLabels: Array.from({ length: a.heads }, (_, h) => String(h + 1)),
       xInterval: () => true,
       yData: a.blocks,
     }),
@@ -177,7 +178,7 @@ export function attentionOption(a: AttentionEntropy, t: ChartTheme): EChartsCore
       ...tooltipStyle(t),
       position: "top",
       formatter: (p: { data: [number, number, number] }) =>
-        tr("attn.tip", { block: esc(a.blocks[p.data[1]] ?? ""), head: p.data[0], value: p.data[2].toFixed(3) }),
+        tr("attn.tip", { block: esc(blockName(a.blocks[p.data[1]] ?? "")), head: p.data[0] + 1, value: p.data[2].toFixed(3) }),
     },
     visualMap: heatVisualMap(t, 0, 1),
     series: heatSeries(t, cells),

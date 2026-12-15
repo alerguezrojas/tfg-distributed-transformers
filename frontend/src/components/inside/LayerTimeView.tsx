@@ -8,7 +8,7 @@ import { useTheme } from "../../lib/theme";
 import { EChart } from "../EChart";
 import { HowToRead, Notice } from "./common";
 import { ScaleBar } from "../ScaleBar";
-import { Panel, Segmented } from "../ui/primitives";
+import { Plate, Segmented } from "../ui/primitives";
 
 /** Layer x time: each column is one monitor capture (about 700 in a long run), not an epoch. */
 export function LayerTimeView({ runId }: { runId: string }) {
@@ -37,14 +37,14 @@ export function LayerTimeView({ runId }: { runId: string }) {
           value={current.key}
           onChange={setSelected}
         />
-        <Panel className="flex flex-col gap-2 px-5 py-4 sm:px-6">
+        <Plate className="flex flex-col gap-2">
           <EChart
             option={option}
             height={heatHeight(current.y.length)}
             label={t("layertime.label", { label: current.label })}
           />
           <ScaleBar scale={scale} label={current.log ? `${current.label} (log10)` : current.label} />
-        </Panel>
+        </Plate>
         <HowToRead>
           {t("layertime.how")}{" "}
           {current.log && `${t("inside.logScale")} `}

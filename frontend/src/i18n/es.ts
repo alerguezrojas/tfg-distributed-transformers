@@ -276,6 +276,7 @@ export const es: Record<MessageKey, string> = {
 
   // Blocks
   "block.n": "Bloque {n}",
+  "block.inText": "el bloque {n}",
   "block.one": "Bloque",
   "block.many": "Bloques",
   "block.range": "{from} a {to}",
@@ -760,6 +761,7 @@ export const es: Record<MessageKey, string> = {
   "err.conf.trueClassLower": "clase real",
   "err.conf.caption": "Filas: {rows}. Columnas: clase predicha por el modelo.",
   "err.conf.csvCell": "{kind} {a}, predicha {b}: {pct} % de la clase",
+  "err.conf.total": "Muestras",
   "err.conf.foot": "Columnas: clase predicha por el modelo. El tono es la proporción de la fila.",
   "err.conf.cellAria": "Muestras de la celda seleccionada",
   "err.conf.multiNote": "Una muestra cuenta en varias celdas: aquí aparece una vez por cada par de clase etiquetada y clase predicha.",

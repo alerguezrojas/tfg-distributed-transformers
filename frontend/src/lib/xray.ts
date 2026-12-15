@@ -54,8 +54,14 @@ export type ScaleMode = "common" | "own";
 export const isScaleMode = (v: string | null): v is ScaleMode => v === "common" || v === "own";
 
 /** The scale a layer starts with: attention and rollout look at where the weight concentrates, so
- * each map gets its own; the token maps show how a quantity grows with the depth, so they share one. */
-export const defaultScale = (layer: XrayLayer): ScaleMode => (layer === "attn" || layer === "rollout" ? "own" : "common");
+ * each map gets its own; the token maps show how a quantity grows with the depth, so they share one
+ * unless it grows so much (``means``, one per block) that the first blocks would all look black. */
+export function defaultScale(layer: XrayLayer, means: (number | null)[] = []): ScaleMode {
+  if (layer === "attn" || layer === "rollout") return "own";
+  const v = means.filter((m): m is number => m != null && m > 0);
+  return v.length > 1 && Math.max(...v) > MAX_GROWTH * Math.min(...v) ? "own" : "common";
+}
+const MAX_GROWTH = 6;
 
 /** Whether the reader can choose the scale of a layer: not the rollout (it does not change with the
  * depth, so it always has its own) nor the map of one patch (always its own). */

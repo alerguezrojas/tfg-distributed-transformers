@@ -13,6 +13,21 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `cls`/`mean`, LLRD, sonda lineal y `single`/`ddp`; `model_parallel` lo rechaza. Config
   `configs/train_panda_histoencoder.yaml` y apartado en [`docs/modelos/README.md`](docs/modelos/README.md).
   Pendiente: entrenarlo en PANDA y compararlo con el ViT de ImageNet.
+- **Web v2, reproducción de un entrenamiento** (pestaña Training, *Replay*; `GET
+  /api/runs/{id}/replay`): las curvas, las muestras del monitor moviéndose por la matriz de
+  confusión, el Grad-CAM y el perfil por bloques, época a época y con un solo reloj. Detalle en
+  [`docs/web_v2.md`](docs/web_v2.md).
+- **Web v2, visor por capas**: la radiografía enseña la imagen junto al mapa, una tira con todos los
+  bloques que se puede reproducir, el paso de entrenamiento dibujado a escala y una matriz módulo ×
+  bloque con la medida que se elija.
+
+### Cambiado
+
+- **Web v2, sistema visual "Lámina"**: tinta sobre blanco, filetes en lugar de cajas, Archivo en
+  lugar de Geist y el color reservado para los datos. Desaparecen el violeta, las píldoras y la pila
+  isométrica. Reglas en [`docs/web_v2.md`](docs/web_v2.md), "Sistema visual".
+- **Web v2**: bloques y cabezas de atención se numeran desde uno en todas las páginas (antes unas
+  empezaban en cero y otras en uno).
 
 ### Corregido
 
@@ -20,6 +35,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   a veces un proceso abortaba con SIGABRT ("terminate called without an active exception") porque
   objetos de DDP y ZeRO con ciclos de referencias se destruían después de cerrar el grupo de
   procesos. Ahora se recolectan antes de `destroy_process_group`. Solo cambia el test.
+- **Titular de Compare**: ya no compara tiempo ni energía entre máquinas distintas, entre un run con
+  traza profunda y otro sin ella, ni con un run que no ha terminado.
+- **Calibración en la web**: las barras ocupan su tramo de confianza (antes eran líneas finas).
 
 ## [1.11.0] - 2026-12-14
 

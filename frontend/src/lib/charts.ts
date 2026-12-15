@@ -1,6 +1,7 @@
 import type { EChartsCoreOption } from "echarts/core";
 import { t as tr } from "../i18n";
 import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
+import { blockName } from "./blocks";
 
 export const SANS = '"Archivo Variable", ui-sans-serif, system-ui, sans-serif';
 
@@ -232,7 +233,7 @@ export function heatFrame(t: ChartTheme, opts: { left: number; xName: string; xL
     },
     yAxis: {
       type: "category" as const,
-      data: opts.yData,
+      data: opts.yData.map(blockName),
       inverse: true,
       axisLabel: axisLabel(t, { width: opts.left - 12, overflow: "truncate" }),
       ...axisLine(t),
@@ -299,7 +300,7 @@ export function heatmapOption(h: LayerHeatmap, t: ChartTheme): EChartsCoreOption
         const x = h.x[xi] ?? 0;
         // x is the position inside the run: epoch ``floor(x) + 1``, ``x - floor(x)`` of the way through.
         const pct = Math.round((x - Math.floor(x)) * 100);
-        return `${esc(h.y[yi] ?? "")}<br/>${tr("chart.heatTip", { epoch: Math.floor(x) + 1, pct })}<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
+        return `${esc(blockName(h.y[yi] ?? ""))}<br/>${tr("chart.heatTip", { epoch: Math.floor(x) + 1, pct })}<br/>${esc(h.label)}: <b>${sci(raw)}</b>`;
       },
     },
     visualMap: heatVisualMap(t, min, max),

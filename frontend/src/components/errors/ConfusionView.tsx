@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, kindWord, rowTotals, shareText, type MatrixMode } from "../../lib/errors";
+import { cellSentence, cellText, cellTitle, confusionTable, countsTable, f2, fmtCount, kindWord, rowTotals, shareText, type MatrixMode } from "../../lib/errors";
 import { classTag } from "../../lib/cases";
 import { isDeepCell, rowLabel, shadePercent } from "../../lib/classes";
 import { useT } from "../../i18n";
@@ -7,7 +7,7 @@ import type { MessageKey } from "../../i18n/en";
 import { errorsApi, type ConfusionResult, type DataChoice } from "../../lib/errorsApi";
 import { cn } from "../../lib/utils";
 import { HowToRead, Notice } from "../inside/common";
-import { Panel, Segmented } from "../ui/primitives";
+import { Segmented } from "../ui/primitives";
 import { TableDetails } from "./TableDetails";
 import { DataSwitch, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
@@ -40,7 +40,7 @@ export function ConfusionView() {
             <ScopeNote>{r.origin === "csv" ? r.origin_note : r.note}</ScopeNote>
             {r.reading && (
               <div>
-                <p className="m-0 text-[19px] leading-7 font-semibold">{r.reading}</p>
+                <p className="m-0 text-xl font-semibold">{r.reading}</p>
                 {r.reading_detail && <p className="m-0 text-ink-2">{r.reading_detail}</p>}
               </div>
             )}
@@ -78,31 +78,37 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
   const t = useT();
   const totals = rowTotals(r);
   const many = r.classes.length > 8;
+  const csv = r.origin === "csv";
   return (
-    <Panel className="p-4 sm:p-6">
-      <div className="overflow-x-auto">
-        <table className="border-separate border-spacing-1 text-ui" style={{ minWidth: 120 + r.classes.length * (many ? 48 : 64) }}>
+    <figure className="m-0">
+      <div className="overflow-x-auto p-0.5">
+        <table className="w-full table-fixed border-separate border-spacing-0 text-ui" style={{ minWidth: 240 + r.classes.length * (many ? 44 : 60) }}>
           <caption className="sr-only">{t("err.conf.caption", { rows: t(r.kind === "multilabel" ? "err.conf.labelledClass" : "err.conf.trueClassLower") })}</caption>
+          <colgroup>
+            <col className="w-44" />
+            {r.classes.map((name) => <col key={name} />)}
+            {!csv && <col className="w-20" />}
+          </colgroup>
           <thead>
-            <tr>
-              <th scope="col" className="w-[96px] pb-1 text-left align-bottom text-[13px] font-normal text-ink-2">
+            <tr className="text-xs text-ink-2">
+              <th scope="col" className="pb-1.5 text-left align-bottom font-normal">
                 {kindWord(r.kind)}
               </th>
               {r.classes.map((name, j) => (
-                <th key={name} scope="col" title={name} className="pb-1 text-center font-normal text-ink-2">
+                <th key={name} scope="col" title={name} className="pb-1.5 text-center align-bottom font-normal">
                   {classTag(r.classes, j)}
                 </th>
               ))}
+              {!csv && <th scope="col" className="pb-1.5 text-right align-bottom font-normal">{t("err.conf.total")}</th>}
             </tr>
           </thead>
           <tbody>
             {r.matrix.map((row, i) => (
               <tr key={r.classes[i]}>
-                <th scope="row" className="pr-2 text-left font-normal text-ink-2 [overflow-wrap:anywhere]">
+                <th scope="row" className="pr-3 text-left leading-[18px] font-semibold [overflow-wrap:anywhere]">
                   {rowLabel(r.classes, i)}
                 </th>
                 {row.map((n, j) => {
-                  const csv = r.origin === "csv";
                   const total = totals[i] ?? 0;
                   // The CSV already holds the share of the true class; counts are turned into it.
                   const share = csv ? n : total > 0 ? n / total : 0;
@@ -113,32 +119,34 @@ function Matrix({ r, mode, cell, onCell }: { r: ConfusionResult; mode: MatrixMod
                   const on = cell?.[0] === i && cell[1] === j;
                   const style = { background: `color-mix(in srgb, var(--accent) ${shadePercent(share)}%, var(--surface-2))` };
                   const cls = cn(
-                    "h-[46px] w-full rounded-[2px] text-center",
+                    "relative flex w-full items-center justify-center",
+                    many ? "h-9" : "h-[50px]",
                     i === j && "font-semibold",
                     isDeepCell(share) ? "text-on-accent" : "text-ink",
-                    on && "outline-2 outline-ink",
+                    on && "z-[1] outline-2 outline-ink",
                   );
                   return (
-                    <td key={r.classes[j]} className="p-0">
+                    <td key={r.classes[j]} className="border border-surface p-0">
                       {r.clickable ? (
-                        <button type="button" className={cn(cls, "cursor-pointer")} style={style} aria-pressed={on} title={title} onClick={() => onCell(on ? null : [i, j])}>
+                        <button type="button" className={cn(cls, "cursor-pointer hover:outline hover:outline-ink")} style={style} aria-pressed={on} title={title} onClick={() => onCell(on ? null : [i, j])}>
                           {text}
                         </button>
                       ) : (
-                        <div className={cn(cls, "flex items-center justify-center")} style={style} title={title}>
+                        <div className={cls} style={style} title={title}>
                           {text}
                         </div>
                       )}
                     </td>
                   );
                 })}
+                {!csv && <td className="text-right text-ink-2">{fmtCount(totals[i] ?? 0)}</td>}
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="mt-2.5 text-[13px] text-ink-2">{t("err.conf.foot")}</p>
       </div>
-    </Panel>
+      <figcaption className="mt-3 max-w-prose text-ui text-ink-2">{t("err.conf.foot")}</figcaption>
+    </figure>
   );
 }
 
@@ -172,7 +180,7 @@ function TopConfusions({ r }: { r: ConfusionResult }) {
           {tr("err.conf.pairsNote")}
         </p>
       </div>
-      <Panel className="p-2">
+      <div className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <caption className="sr-only">{tr("err.conf.pairsCaption")}</caption>
           <thead>
@@ -200,7 +208,7 @@ function TopConfusions({ r }: { r: ConfusionResult }) {
             ))}
           </tbody>
         </table>
-      </Panel>
+      </div>
     </section>
   );
 }

@@ -275,6 +275,7 @@ export const en = {
 
   // Blocks
   "block.n": "Block {n}",
+  "block.inText": "block {n}",
   "block.one": "Block",
   "block.many": "Blocks",
   "block.range": "{from} to {to}",
@@ -759,6 +760,7 @@ export const en = {
   "err.conf.trueClassLower": "true class",
   "err.conf.caption": "Rows: {rows}. Columns: class predicted by the model.",
   "err.conf.csvCell": "{kind} {a}, predicted {b}: {pct}% of the class",
+  "err.conf.total": "Samples",
   "err.conf.foot": "Columns: class predicted by the model. Shade is the share of the row.",
   "err.conf.cellAria": "Samples of the selected cell",
   "err.conf.multiNote": "A sample counts in several cells: here it is listed once for each pair of labelled and predicted classes.",
