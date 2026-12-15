@@ -26,6 +26,10 @@ Usage:
     uv run python scripts/eval.py \\
         --checkpoint checkpoints/verode/checkpoint_epoch_007.pt \\
         --output logs/verode/eval_results.csv
+
+    # Elastic model (matvit_*): evaluate it at every FFN width, one file set per width
+    uv run python scripts/eval.py --checkpoint checkpoints/local/matvit_small_patch16_224/<stamp> \\
+        --ffn-width all --output
 """
 
 import argparse
@@ -42,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from src.analysis.clinical import clinical_cutoffs, group_summary
 from src.analysis.io import default_predictions_path, save_predictions
 from src.data.registry import dataset_spec_from_config
+from src.models.elastic import FFN_TAGS, FFN_WIDTHS, is_elastic_name, match_width
 from src.models.vit import build_model
 from src.training import metrics as m
 from src.training.checkpoints import resolve_checkpoint, strip_wrapper_prefix
@@ -90,6 +95,12 @@ def parse_args():
                              "flips/90° rotations of each image (1 = off; 8 = every symmetry of "
                              "the square). Only for images without orientation (histology, "
                              "satellite)")
+    parser.add_argument("--ffn-width", action="append", default=None, metavar="W",
+                        help="Only for an elastic model (matvit_*): FFN width to evaluate at, one "
+                             f"of {', '.join(f'{w:g}' for w in FFN_WIDTHS)} or 'all'. Repeat it for "
+                             "several. Each width prints its own results and writes its files "
+                             "with the tag (ffn50_test_preds_<ts>.npz, ffn50_test_<ts>.csv), so "
+                             "the plain test of the run is not overwritten")
     parser.add_argument("--threshold-from", choices=["checkpoint", "val", "test"],
                         default="checkpoint",
                         help="Where the decision threshold is tuned: 'checkpoint' (the one "
@@ -316,9 +327,9 @@ def resolve_model_name(cli_model: str | None, cfg: dict, paths) -> str:
     return name
 
 
-def load_member(path, cfg: dict, model_name: str, spec, device):
+def load_member(path, cfg: dict, model_name: str, spec, device, width: float | None = None):
     """Model with the checkpoint's weights (DDP / model-parallel prefixes stripped), and the
-    checkpoint dict (epoch, metrics)."""
+    checkpoint dict (epoch, metrics). ``width`` pins the FFN width of an elastic model."""
     ckpt = torch.load(resolve_checkpoint(path), map_location=device, weights_only=True)
     check_model_matches(path, ckpt.get("model_name"), model_name)
     model = build_eval_model(cfg, model_name, spec)
@@ -330,11 +341,13 @@ def load_member(path, cfg: dict, model_name: str, spec, device):
                                f"entrenó con cabezas auxiliares, la config debe llevar la misma "
                                f"`data.aux_gleason` (PANDA).") from err
         raise
+    if width is not None:
+        model.backbone.set_width(width)
     return model.to(device), ckpt
 
 
 def evaluate_members(paths, cfg: dict, model_name: str, spec, loader, device, task,
-                     max_batches=None, preloaded=None, tta: int = 1):
+                     max_batches=None, preloaded=None, tta: int = 1, width: float | None = None):
     """Probabilities, targets, mean loss and per-member checkpoint info of one checkpoint or
     of an ensemble (the average of the members' probabilities).
 
@@ -343,7 +356,7 @@ def evaluate_members(paths, cfg: dict, model_name: str, spec, loader, device, ta
     all_probs, all_labels, losses, infos = [], [], [], []
     for i, path in enumerate(paths):
         model, ckpt = preloaded if (i == 0 and preloaded) else load_member(
-            path, cfg, model_name, spec, device)
+            path, cfg, model_name, spec, device, width)
         infos.append({"epoch": ckpt.get("epoch", "?"), "metrics": ckpt.get("metrics", {})})
         probs, labels, loss = evaluate(model, loader, device, max_batches=max_batches, task=task,
                                        tta=tta)
@@ -369,6 +382,38 @@ def stored_threshold_metrics(infos: list[dict]) -> dict:
     return {"optimal_threshold": float(np.mean(stored))}
 
 
+def resolve_ffn_widths(requested: list[str] | None, model_name: str) -> list[float | None]:
+    """FFN widths to evaluate: ``[None]`` (the model as it is) without ``--ffn-width``; otherwise
+    the requested ones in ascending order, without repeats. Needs an elastic model."""
+    if not requested:
+        return [None]
+    if not is_elastic_name(model_name):
+        sys.exit(f"ERROR: --ffn-width solo se aplica a un modelo elástico (matvit_*), no a "
+                 f"'{model_name}'.")
+    widths: set[float] = set()
+    for item in requested:
+        if item.strip().lower() == "all":
+            widths.update(FFN_WIDTHS)
+            continue
+        try:
+            widths.add(match_width(float(item)))
+        except ValueError:
+            sys.exit(f"ERROR: --ffn-width {item!r} no es válido: use 'all' o uno de "
+                     f"{', '.join(f'{w:g}' for w in FFN_WIDTHS)}.")
+    return sorted(widths)
+
+
+def width_tag(width: float | None) -> str:
+    """``ffn50`` for width 0.5, '' without a width."""
+    return "" if width is None else FFN_TAGS[width]
+
+
+def width_path(path: str, width: float | None) -> Path:
+    """An explicit output path with the width tag before its extension (unchanged without one)."""
+    p = Path(path)
+    return p if width is None else p.with_name(f"{p.stem}_{width_tag(width)}{p.suffix}")
+
+
 def main():
     args = parse_args()
     paths = [resolve_checkpoint(c) for c in args.checkpoint]
@@ -380,9 +425,16 @@ def main():
                  "ruta explícita: no hay un único run del que deducir el sello.")
 
     cfg = prepare_config(args)              # profile, --data-root (eval has no --seed/--epochs), --set
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model_name = resolve_model_name(args.model, cfg, paths)
+    for width in resolve_ffn_widths(args.ffn_width, model_name):
+        run_eval(args, paths, cfg, model_name, width)
+
+
+def run_eval(args, paths, cfg: dict, model_name: str, width: float | None = None):
+    """One evaluation of the checkpoint(s): ``width`` is the FFN width of an elastic model
+    (None for any other)."""
+    is_ensemble = len(paths) > 1
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     batch_size = args.batch_size or cfg["training"].get("batch_size", 32)
     spec = dataset_spec_from_config(cfg)
     task = spec.make_task(cfg)
@@ -394,13 +446,15 @@ def main():
         print(f"Checkpoint : {paths[0]}")
     print(f"Dataset    : {spec.name} ({task.name}, {spec.num_classes} clases)")
     print(f"Modelo     : {model_name}")
+    if width is not None:
+        print(f"Ancho FFN  : {width:g} ({width_tag(width)})")
     print(f"Split      : {args.split}")
     print(f"Dispositivo: {device}")
 
     # ── Build model ───────────────────────────────────────────────────────────
     # A single checkpoint is loaded here (fails before the dataset is built); an ensemble
     # loads its members one at a time inside evaluate_members, so only one lives in memory.
-    first = None if is_ensemble else load_member(paths[0], cfg, model_name, spec, device)
+    first = None if is_ensemble else load_member(paths[0], cfg, model_name, spec, device, width)
     if first is not None:
         print(f"Epoch      : {first[1].get('epoch', '?')}")
 
@@ -428,7 +482,7 @@ def main():
     # ── Evaluate ──────────────────────────────────────────────────────────────
     probs, labels, avg_loss, infos = evaluate_members(
         paths, cfg, model_name, spec, loader, device, task,
-        max_batches=args.max_batches, preloaded=first, tta=args.tta)
+        max_batches=args.max_batches, preloaded=first, tta=args.tta, width=width)
     del first
     if args.tta > 1:
         print(f"TTA        : {args.tta} vistas (giros y volteos), probabilidades promediadas")
@@ -446,7 +500,7 @@ def main():
             print("  (ajustando el umbral sobre el split de validación...)")
             val_probs, val_labels, _, _ = evaluate_members(
                 paths, cfg, model_name, spec, _loader("val")[1], device, task,
-                max_batches=args.max_batches, tta=args.tta)
+                max_batches=args.max_batches, tta=args.tta, width=width)
             return val_probs, val_labels
         best_t, source = choose_threshold(args.threshold_from, stored_threshold_metrics(infos),
                                           task, probs, labels, _val_outputs)
@@ -483,12 +537,15 @@ def main():
     print_group_metrics(probs_np, hard_np, task.name, groups, best_t, ordinal)
     if ordinal:
         print_clinical_cutoffs(probs_np, hard_np, spec.classes)
+    tag = width_tag(width)
     if args.save_predictions:
         target = (default_predictions_path(
                       paths[0], checkpoint_dir=cfg.get("checkpoint", {}).get("dir"),
                       env=cfg.get("output", {}).get("env", "local"),
-                      warn=lambda msg: print(f"  aviso: {msg}"))
-                  if args.save_predictions == AUTO_PATH else args.save_predictions)
+                      warn=lambda msg: print(f"  aviso: {msg}"),
+                      prefix=f"{tag}_test_preds" if tag else "test_preds")
+                  if args.save_predictions == AUTO_PATH
+                  else width_path(args.save_predictions, width))
         save_predictions(target, probs_np, hard_np, best_t, spec.classes, task.name, ordinal,
                          groups, threshold_source=source)
         print(f"\nPredicciones guardadas en: {target}")
@@ -499,9 +556,10 @@ def main():
             out_path = default_predictions_path(
                 paths[0], checkpoint_dir=cfg.get("checkpoint", {}).get("dir"),
                 env=cfg.get("output", {}).get("env", "local"),
-                warn=lambda msg: print(f"  aviso: {msg}"), prefix=args.split, suffix=".csv")
+                warn=lambda msg: print(f"  aviso: {msg}"),
+                prefix=f"{tag}_{args.split}" if tag else args.split, suffix=".csv")
         else:
-            out_path = Path(args.output)
+            out_path = width_path(args.output, width)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=["class_idx", "class_name", "f1", "precision", "recall"])

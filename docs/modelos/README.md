@@ -19,6 +19,8 @@ sigue siendo timm, con el mismo código, los mismos pesos y el mismo comportamie
 | `ijepa_vith14_22k` | `transformers` (`facebook/ijepa_vith14_22k`) | media de tokens | **CC BY-NC 4.0** | ViT-H/14, 224 px, ImageNet-22k |
 | `histoencoder_prostate_s` | `timm` (XCiT-S/16, pesos de HistoEncoder) | token de clase (`model.pooling: mean` lo cambia) | Apache-2.0 | 25,9 M, 384 de ancho, 224 px, DINO en teselas de próstata |
 | `histoencoder_prostate_m` | `timm` (XCiT-M/16, pesos de HistoEncoder) | token de clase | Apache-2.0 | 83,9 M, 512 de ancho, 224 px |
+| `matvit_{tiny,small,base}_patch16_224` | `timm` (ViT-Ti/S/B con el FFN anidado, pesos de timm) | token de clase | Apache-2.0 | modelo elástico: ver [MatViT](#matvit-ffn-anidado-modelo-elástico) |
+| `matvit_*.ffn12`, `.ffn25`, `.ffn50` | `timm` (ViT con el FFN a 1/8, 1/4 y 1/2) | token de clase | Apache-2.0 | las redes pequeñas independientes del anterior |
 | `hf:<repo>` | `transformers` | media de tokens (`model.pooling` lo cambia) | la del repositorio | cualquier ViT con `embeddings` y una lista de bloques (`encoder.layer`, `encoder.layers` o `layers`) |
 
 ## Cómo se usa cada tipo
@@ -108,11 +110,54 @@ model:
   Grad-CAM y la radiografía de una muestra falla (los bloques de atención de clase del XCiT no
   tienen la forma de token que espera); el paso de entrenamiento sí se registra. La figura de
   `paravit arch` es la genérica (familia *other*).
-- **Predictor.** `paravit estimate` y `src/model_profile.py` solo perfilan nombres de timm: usen
-  `xcit_small_12_p16_224` o `xcit_medium_24_p16_224` (la misma red).
+- **Predictor.** `paravit estimate --model histoencoder_prostate_s` funciona: el perfilador
+  (`src/model_profile.py`) también construye los backbones registrados, sin pesos (la misma red
+  que `xcit_small_12_p16_224` y `xcit_medium_24_p16_224`).
 - **Qué falta:** entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta para la reunión con
   el tutor del 15/12/2026: punto de partida, miembro del conjunto y prueba fuera de muestra del predictor con
   una arquitectura nueva).
+
+## MatViT (FFN anidado, modelo elástico)
+
+Primera fase de los modelos elásticos ([estudio](../research/modelos_elasticos.md)): un ViT de timm
+cuyo FFN (`fc1` → GELU → `fc2`) se puede usar con sus primeras `h` neuronas, `h` = dff/8, dff/4,
+dff/2 o dff (`FFN_WIDTHS` en `src/models/elastic.py`, los de MatFormer). Un submodelo es el
+**prefijo** de las neuronas del grande. Los parámetros llevan los nombres de timm: los pesos
+preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
+
+- **`matvit_{tiny,small,base}_patch16_224`**: el ViT del mismo tamaño (mismos pesos preentrenados que
+  `vit_*_patch16_224`) con el FFN elástico. En `train()` cada *forward* sortea **un** ancho,
+  uniforme y el mismo en todos los bloques; en `eval()` usa el completo. El sorteo sale de
+  `(semilla, nº de forwards de entrenamiento)`: los *ranks* de DDP eligen lo mismo en cada paso, el
+  contador es un *buffer* (`backbone.elastic_step`, un checkpoint reanuda la secuencia) y no toca el
+  estado aleatorio global. `model.backbone.set_width(w)` fija el ancho (y `None` lo suelta).
+- **`matvit_*.ffn12`, `.ffn25`, `.ffn50`**: la red pequeña **real** (un ViT de timm con el
+  `mlp_ratio` reducido) partiendo del prefijo de los pesos preentrenados. Sirven tal cual en
+  `train`, `benchmark`, `estimate` y el perfilador; el ancho completo es el propio
+  `vit_*_patch16_224`.
+- **`extract_submodel(model.backbone, w)`** devuelve esa red pequeña con los pesos prefijo
+  copiados de un elástico (ya entrenado): en `eval()` su salida coincide con la del elástico con
+  `set_width(w)`.
+- **Evaluar un checkpoint a cada ancho:** `scripts/eval.py --ffn-width all` (o `--ffn-width 0.25`,
+  repetible) fija el ancho antes de evaluar, lo imprime y escribe los ficheros con la etiqueta
+  (`ffn25_test_preds_<sello>.npz`, `ffn25_test_<sello>.csv`; con rutas explícitas, `<ruta>_ffn25.npz`)
+  para no pisar el test normal. Con un modelo no elástico es un error.
+- **Qué no hace.** `model_parallel`, `pipeline` y `fsdp` rechazan el elástico con un mensaje claro
+  (su sorteo vive en el `forward` del backbone). Un ViT recortado sin reentrenar degrada: hay que
+  ajustar el conjunto (MatFormer lo entrena con un ancho por paso). LLRD, `model.img_size`
+  (interpolación de posiciones), `pooling`, `freeze_backbone` y `grad_checkpointing` funcionan como
+  en el ViT normal.
+- **Detalles que conviene saber.** Con acumulación de gradientes (`grad_accum_steps` > 1) se sortea
+  un ancho **por micro-lote**, no por paso de optimizador. Con anchos < 1 el FFN usa `F.linear`
+  sobre un prefijo de `fc1`/`fc2`, así que la radiografía (`--xray`) y los hooks por módulo no ven
+  esas dos capas (sí el resto del bloque). `paravit benchmark` fija el ancho completo. Al evaluar
+  con `--ffn-width` (también `paravit eval --ffn-width`) conviene `--threshold-from val`: el umbral
+  guardado en el checkpoint se ajustó con el ancho sorteado/completo de la validación, no con el
+  ancho que se evalúa.
+- **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
+  coste del entrenamiento conjunto se predice con `predict_joint_training`
+  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026)) y se mide con
+  `scripts/elastic_cost_study.py`.
 
 ## Cómo añadir un modelo
 

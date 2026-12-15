@@ -19,6 +19,8 @@ class Benchmarker:
         from src import precision as precision_mod
         from src.models.vit import input_size
         self._model = model.to(device)
+        from src.model_profile import fix_full_width
+        fix_full_width(self._model)   # an elastic model would draw a width per step: measure the full one
         self._side = input_size(model)   # model.img_size (224 by default)
         self._device = device
         self._num_classes = num_classes

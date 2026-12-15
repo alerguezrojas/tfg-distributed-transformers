@@ -24,6 +24,7 @@ r_c is available it can be passed in to CALIBRATE (overrides the estimate).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 # Language of the notes (docs/web_idiomas.md): a ContextVar read, so the module stays pure.
@@ -270,6 +271,10 @@ def gpu_spec(name: str | None) -> GpuSpec | None:
 
 
 def model_spec(name: str | None) -> ModelSpec | None:
+    if name and name.lower().startswith("matvit_"):
+        # An elastic model or one of its submodels ("matvit_small_patch16_224.ffn25") contains the
+        # name of a table ViT, but its FFN is narrower: never take the table entry by substring.
+        return None
     return _fuzzy(MODEL_TABLE, name)
 
 
@@ -1024,6 +1029,52 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
         power_calibrated=gpu.power_calibrated,
         train_ips_per_gpu=rc_p, throughput_model=tp_model, optimizer_shards=shards,
     )
+
+
+# ── Joint training of a nested (elastic) model ───────────────────────────────────
+@dataclass(frozen=True)
+class JointTrainingPrediction:
+    """Expected cost of one epoch of joint training of a nested model (a list of widths)."""
+    time_train_s: float                  # Σ p_i · t_i
+    energy_train_wh: float               # Σ p_i · e_i
+    time_by_width_s: tuple[float, ...]   # t_i, one per spec (the epoch if every step used it)
+    vram_per_gpu_gb: float               # that of the largest model
+    full_model: str
+    fits_in_memory: bool
+
+
+def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], gpu_name: str,
+                           **predict_kwargs) -> JointTrainingPrediction | None:
+    """Cost per training epoch of a nested model that draws one width per step with ``probs``.
+
+    HYPOTHESIS, not yet measured: every step runs ONE submodel, so an epoch of N steps spends
+    ``N · p_i`` steps at each width and its time is the mean of the TIMES, ``Σ p_i · t_i``, with
+    ``t_i`` the epoch time ``predict`` gives for the width-i model alone (not the mean of the
+    throughputs, which would be a harmonic mean in time and overstate the speed). Energy follows
+    the same way (the predictor's power does not depend on the model). Memory is that of the
+    LARGEST model: the weights, gradients and optimizer state of the whole network are alive at
+    every step, and the widest step has the most activations; it does not fall by training
+    smaller ones. No constants of its own: everything comes from ``predict`` (three-term
+    throughput, ``estimate_vram_gb``). Pending: measuring the joint epoch against this mean
+    (``scripts/elastic_cost_study.py``, docs/performance_model.md §10).
+
+    ``predict_kwargs`` are those of :func:`predict` (``strategy``, ``n_gpus``, ``dataset_size``,
+    ``batch``, ``precision``…). ``None`` if a spec or the GPU is unknown."""
+    if len(specs) != len(probs) or not specs:
+        raise ValueError("hace falta una probabilidad por cada ModelSpec")
+    if any(p < 0 for p in probs) or not math.isclose(sum(probs), 1.0, abs_tol=1e-6):
+        raise ValueError(f"las probabilidades deben sumar 1, suman {sum(probs)}")
+    strategy = predict_kwargs.pop("strategy", "single")
+    preds = [predict(strategy, spec.name, gpu_name, model=spec, **predict_kwargs) for spec in specs]
+    if any(p is None for p in preds):
+        return None
+    largest = max(range(len(specs)), key=lambda i: specs[i].params_m)
+    return JointTrainingPrediction(
+        time_train_s=sum(p * q.time_per_epoch_train_s for p, q in zip(probs, preds)),
+        energy_train_wh=sum(p * q.energy_train_wh for p, q in zip(probs, preds)),
+        time_by_width_s=tuple(q.time_per_epoch_train_s for q in preds),
+        vram_per_gpu_gb=preds[largest].vram_per_gpu_gb, full_model=specs[largest].name,
+        fits_in_memory=preds[largest].fits_in_memory)
 
 
 # ── Quality model: expected best-F1 vs dataset size (empirical prior) ─────────────

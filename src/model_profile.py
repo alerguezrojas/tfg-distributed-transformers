@@ -25,6 +25,7 @@ the result as a ModelSpec (``resolve_model_spec``).
 from __future__ import annotations
 
 import contextlib
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -52,15 +53,45 @@ class ModelProfile:
         return self.n_conv_layers > 1
 
 
+def _registered(name: str) -> bool:
+    """A timm-based backbone of the registry (``src/models/backbones.py``): HistoEncoder, MatViT…
+    Not the ones that load a ``transformers`` model (I-JEPA, ``hf:``): their config and a ViT-H
+    would come from the network and the CPU."""
+    from src.models.backbones import available_backbones, resolve_backbone
+    return name in available_backbones() and resolve_backbone(name).source == "timm"
+
+
+def _is_known(name: str) -> bool:
+    import timm
+    return timm.is_model(name) or _registered(name)
+
+
 def _build(name: str, device: str, in_chans: int, num_classes: int, img_size: int | None):
+    """The model as the trainer builds it for a registered backbone (``TimmClassifier`` without
+    weights, an elastic one at its full width), the bare timm model otherwise (unchanged)."""
     import timm
     import torch
 
+    if _registered(name):
+        from src.models.vit import TimmClassifier
+        with torch.device(device):
+            model = TimmClassifier(name, num_classes=num_classes, pretrained=False,
+                                   in_chans=in_chans, img_size=img_size)
+        fix_full_width(model)
+        return model
     kwargs = {"pretrained": False, "in_chans": in_chans, "num_classes": num_classes}
     if img_size is not None:
         kwargs["img_size"] = img_size
     with torch.device(device):
         return timm.create_model(name, **kwargs)
+
+
+def fix_full_width(model) -> None:
+    """An elastic model draws a width per training forward: pin it to the full one so that a
+    profile measures one model, not a random submodel."""
+    set_width = getattr(getattr(model, "backbone", None), "set_width", None)
+    if set_width is not None:
+        set_width(1.0)
 
 
 def _count_forward_flops(model, device: str, in_chans: int, img_size: int) -> int:
@@ -102,10 +133,8 @@ def profile_model(name: str, in_chans: int = 3, num_classes: int = 1000,
 
     Tries the meta device first and falls back to CPU. Raises ``ValueError`` if timm
     does not know the model or it cannot be run on either device."""
-    import timm
-
-    if not timm.is_model(name):
-        raise ValueError(f"unknown timm model: {name}")
+    if not _is_known(name):
+        raise ValueError(f"unknown timm model or registered backbone: {name}")
     errors = []
     for device in _DEVICES:
         try:
@@ -119,9 +148,15 @@ _TABLE_IN_CHANS: int = 3     # the curated entries are 3-channel, 224² models
 _TABLE_IMG_SIZE: int = 224
 
 
+# "matvit_small_patch16_224.ffn25" is a registered name whose dot is not a weights tag.
+_SUBMODEL_NAME = re.compile(r"^matvit_\w+\.ffn\d+$")
+
+
 def _base_name(name: str) -> str:
-    """Architecture name without the pretrained-weights tag ("vit_base_patch16_224.augreg_in1k")."""
-    return name.strip().split(".", 1)[0]
+    """Architecture name without the pretrained-weights tag ("vit_base_patch16_224.augreg_in1k");
+    the independent submodels of an elastic model (``matvit_*.ffn25``) keep their suffix."""
+    name = name.strip()
+    return name if _SUBMODEL_NAME.match(name) else name.split(".", 1)[0]
 
 
 def _table_entry(name: str) -> ModelSpec | None:
@@ -240,10 +275,8 @@ def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
     Everything the graph keeps per image (activations, attention maps, masks), without the
     parameters it saves by reference (those are read once per batch, not per image).
     Raises ``ValueError`` if timm does not know the model or it cannot run on CPU."""
-    import timm
-
-    if not timm.is_model(name):
-        raise ValueError(f"unknown timm model: {name}")
+    if not _is_known(name):
+        raise ValueError(f"unknown timm model or registered backbone: {name}")
     model = _build(name, "cpu", in_chans, num_classes, None).train()
     try:
         return _count_saved_bytes(model, in_chans, img_size) / 1e9
@@ -348,7 +381,9 @@ def block_costs(name: str, num_classes: int = 7, in_chans: int = 3,
     from src.training.xray import block_modules
 
     model = TimmClassifier(name, num_classes=num_classes, pretrained=False, in_chans=in_chans,
-                           img_size=img_size).train()
+                           img_size=img_size)
+    fix_full_width(model)
+    model.train()
     blocks = block_modules(model)
     names = [n for n, _ in blocks]
     x = torch.zeros(1, in_chans, img_size, img_size)
