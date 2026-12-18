@@ -33,10 +33,14 @@ def test_leaving_out_each_architecture(data, gpu, d_loo, ops_loo, kernels_loo):
     assert res["k·kernels/B"]["loo"] == pytest.approx(kernels_loo, abs=0.002)
 
 
-def test_one_fixed_cost_reproduces_the_predictor_fit(data):
-    """With S = 1 the fit is THROUGHPUT_FITS's own form: same 9.0 % in sample on the 3060 Ti."""
-    res = study.compare_gpu(study.read_points(study.CALIBRATION, "RTX 3060 Ti"), *data)
-    assert res["d/B"]["in"] == pytest.approx(0.090, abs=0.002)
+@pytest.mark.parametrize("gpu", study.GPUS)
+def test_one_fixed_cost_reproduces_the_predictor_fit(data, gpu):
+    """With S = 1 the fit gives THROUGHPUT_FITS's own coefficients: the features of
+    rasgos_arquitecturas.csv are the ones the production fit used."""
+    from src.performance_model import THROUGHPUT_FITS
+    a, b, d = study.compare_gpu(study.read_points(study.CALIBRATION, gpu), *data)["d/B"]["fit"]
+    fit = THROUGHPUT_FITS[gpu]
+    assert (a, b, d) == pytest.approx((fit.a_s_per_gflop, fit.b_s_per_gb, fit.d_s_per_step), rel=0.01)
 
 
 def test_new_architectures_out_of_sample(data):
@@ -51,12 +55,14 @@ def test_new_architectures_out_of_sample(data):
     assert mean["k·kernels/B"] == pytest.approx(0.107, abs=0.003)
 
 
-def test_cpu_operations_follow_the_cuda_kernels(data):
-    feats, launches = data
-    ops = {m: o for (m, _), (_, _, o) in feats.items()}
-    x = np.array([ops[m] for m in launches], float)
-    y = np.array(list(launches.values()), float)
+def test_cpu_operations_follow_the_cuda_kernels():
+    """Both counts at the same size (the one the kernels were measured at)."""
+    import csv
+    with study.CUDA_LAUNCHES.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    x = np.array([float(r["ops"]) for r in rows])
+    y = np.array([float(r["launches"]) for r in rows])
     pred = np.polyval(np.polyfit(x, y, 1), x)
     r2 = 1 - ((y - pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
-    assert len(launches) == 19
+    assert len(rows) == 19
     assert r2 == pytest.approx(0.905, abs=0.005)

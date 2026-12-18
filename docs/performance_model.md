@@ -999,23 +999,40 @@ Para predecirlas se usa el ajuste de la 3060 Ti con sus 45 puntos.
 | XCiT-S, 512 px | 8 / 16 | 50,3 / 57,6 | +35 % / +28 % | +14 % / +17 % | +16 % / +19 % |
 | **Error medio** | | | **20,9 %** | **15,8 %** | **10,7 %** |
 
-- **Con los kernels medidos, el error con arquitecturas nuevas se reduce a la mitad** (20,9 → 10,7 %).
-  Dejando fuera cada arquitectura también gana en las tres GPU, de 1 a 2 puntos. `k` sale entre 17
-  y 30 µs por kernel: es el orden del coste de lanzar una operación desde PyTorch.
+- **Con los kernels medidos, el error con arquitecturas nuevas se reduce a la mitad** (20,9 → 10,7 %),
+  aunque no todo es acierto (siguiente punto). Dejando fuera cada arquitectura también gana en las
+  tres GPU, de 1 a 2 puntos. `k` sale entre 17 y 30 µs por kernel, el orden del coste de lanzar una
+  operación desde PyTorch.
 - **La cuenta en CPU se queda a medio camino** (15,8 %) y en la V100 no gana nada. Sigue a los
   kernels con R² = 0,905, pero a PoolFormer y PVTv2 les cuenta menos de la mitad (670-700 frente a
   1600-1670): en CUDA sus capas lanzan varios kernels donde en CPU hay una sola operación.
-- **Qué sigue fallando.** PoolFormer y RegNetY con lote 32 quedan un 22-25 % optimistas incluso con
-  los kernels, y XCiT un 16-19 %. El coste que falta crece con el lote, así que no es coste fijo:
-  es cómputo o tráfico que F y A no ven.
+- **Parte de la mejora es compensación de errores.** Con los dos lotes de cada red se puede
+  separar el error en una parte por imagen y otra por paso.
+  - En PoolFormer y RegNetY, con `d/B`, falta coste por imagen (0,8-1,0 ms, un 19-25 % del tiempo)
+    y el coste por paso sale casi bien. Con `k·kernels/B` sigue faltando lo mismo por imagen, pero
+    el término por paso cobra 7-11 ms de más. Ese exceso tapa parte del hueco, y más cuanto menor
+    es el lote: PoolFormer pasa del 28 al 11 % con lote 16, pero solo del 31 al 22 % con lote 32.
+    Estas dos redes aportan unos 60 de los 102 puntos de error que se ganan.
+  - La mejora que sí se debe a contar bien el coste fijo está en XCiT: con `d/B` le faltaban
+    22,5 ms por paso y con los kernels, −0,9 ms. En PVTv2 ocurre en parte.
+  - Por tanto, el 10,7 % depende del lote, y solo se midieron lotes de 8 a 32. Además, estas cinco
+    redes sirvieron para elegir la forma, así que no es una validación limpia de ella.
+  - Lo que sigue fallando, un 22-25 % en PoolFormer y RegNetY con lote 32 y un 16-19 % en XCiT, es
+    coste por imagen que F y A no ven.
 - **Por qué no se adopta todavía.** Haría falta guardar en cada `ModelSpec` los kernels medidos
   (una GPU para medirlos) o aceptar la mitad de la mejora con la cuenta en CPU. Además, la cuenta de
   la 3060 Ti se usa también en la T4 y la V100, donde la atención va por otros kernels. Antes de
   tocar `THROUGHPUT_FITS` hay que contar los kernels en la propia V100 y repetir la validación
-  fuera de muestra en una segunda GPU.
+  fuera de muestra en una segunda GPU, con lotes grandes (64), y con arquitecturas que no se hayan
+  usado para elegir la forma.
+- **Límites de la comparación.** Los kernels se contaron a la resolución menor de cada red y se
+  aplican a las demás. En Swin el número de operaciones cambia con el tamaño: 811 a 224 px y 860 a
+  384 y 512 px. Además, ViT-Ti, ViT-S y ViT-B tienen la misma cuenta y son grupos distintos: al dejar
+  fuera uno, los otros siguen en el ajuste, con la misma convención que el ajuste de producción.
 - **Dos fallos encontrados al medir.** MobileNetV3 no entrenaba: la cabeza tomaba `num_features`
   en vez de `head_hidden_size`. Se arregló en `src/models/vit.py`. CaiT no se puede perfilar: el
-  contador de FLOPs falla con su atención de clase. Por eso queda fuera de la tabla.
+  contador de FLOPs falla con su atención de clase. Por eso queda fuera de la tabla, aunque su
+  benchmark está medido (`logs/local/benchmark/benchmark_18122026_130749.*`).
 
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
@@ -1343,9 +1360,9 @@ paso, positivo = el predicho es más lento que el limpio.)
   operaciones del perfil, es el candidato natural.
 
 **Qué no cambia.** Ninguna constante del predictor. **Siguiente paso propuesto:** contar los
-núcleos que lanza cada red por paso (`torch.profiler`, en las dos GPU), probar
-`max(B·(a·F + b·A), d_red)` con `d_red` proporcional a esa cuenta, y validarlo dejando fuera cada
-arquitectura antes de tocar `THROUGHPUT_FITS`.
+núcleos que lanza cada red por paso y probar un `d` por red proporcional a esa cuenta. Hecho en
+parte en §8, "Coste fijo por kernel": la forma que se probó es la suma `B·(a·F + b·A) + k·kernels`,
+no `max(B·(a·F + b·A), d_red)`. La forma con `max` y un `d` por red sigue sin probarse.
 
 ## 10. Entrenamiento conjunto de un modelo anidado (15-18/12/2026)
 

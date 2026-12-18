@@ -37,12 +37,14 @@
   la radiografía alarga esos pasos un 37-51 %. **Siguiente paso propuesto:** contar los núcleos que
   lanza cada red por paso y probar `max(GPU, d_red)` con un `d` por red, validado dejando fuera cada
   arquitectura, antes de tocar `THROUGHPUT_FITS`.
-- **Coste fijo por kernel, candidato** (18/12, §8). Hecho lo anterior: `max` no gana, pero la suma
-  con un coste por kernel CUDA de cada red (`k·kernels/B`) sí. Con cinco arquitecturas nuevas
-  medidas en la 3060 Ti el error baja del 20,9 % al 10,7 %, y dejando fuera cada arquitectura
-  gana 1-2 puntos en las tres GPU. Con la cuenta en CPU (`op_count`, sin GPU) solo llega al 15,8 %.
-  **Pendiente de decidir** (recomendación: adoptarlo con los kernels medidos): contar los kernels
-  en la V100 y validar fuera de muestra en una segunda GPU antes de cambiar `THROUGHPUT_FITS`.
+- **Coste fijo por kernel, candidato** (18/12, §8). Se probó la suma con un coste por kernel CUDA
+  de cada red (`k·kernels/B`); la forma `max` con un `d` por red sigue sin probarse. Con cinco
+  arquitecturas nuevas medidas en la 3060 Ti, el error baja del 20,9 % al 10,7 %, aunque en
+  PoolFormer y RegNetY es en parte compensación de errores y depende del lote. Dejando fuera cada
+  arquitectura gana 1-2 puntos en las tres GPU. Con la cuenta en CPU (`op_count`, sin GPU) solo
+  llega al 15,8 %. **Pendiente de decidir** (recomendación: seguir con los kernels medidos): contar
+  los kernels en la V100 y validar en una segunda GPU, con lotes de 64 y arquitecturas nuevas,
+  antes de cambiar `THROUGHPUT_FITS`.
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada

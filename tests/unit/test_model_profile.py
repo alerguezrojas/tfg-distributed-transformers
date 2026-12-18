@@ -374,7 +374,7 @@ def test_block_costs_refuses_a_block_without_flops(monkeypatch):
         block_costs("vit_tiny_patch16_224", num_classes=7)
 
 
-def test_op_count_does_not_depend_on_the_image_size():
+def test_op_count_of_a_vit_does_not_depend_on_the_image_size():
     from src.model_profile import op_count
     n = op_count("vit_tiny_patch16_224", 3, 6, 224)
     assert n == op_count("vit_tiny_patch16_224", 3, 6, 384) > 300

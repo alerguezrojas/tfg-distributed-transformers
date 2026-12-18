@@ -23,8 +23,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   [`docs/performance_model.md`](docs/performance_model.md) §8): sustituye el coste fijo único `d/B`
   por `k·S/B`, con `S` las operaciones o los kernels CUDA de un paso de cada red. Con los kernels
   medidos, el error con cinco arquitecturas nuevas (PVTv2, PoolFormer, RegNetY, CoAtNet y XCiT) baja
-  del 20,9 % al 10,7 %, y dejando fuera cada arquitectura gana 1-2 puntos en las tres GPU. Queda
-  como candidato, sin cambiar el predictor. Nuevo `src.model_profile.op_count` (operaciones de un
+  del 20,9 % al 10,7 % (en PoolFormer y RegNetY, en parte por compensación de errores), y dejando
+  fuera cada arquitectura gana 1-2 puntos en las tres GPU. Queda como candidato, sin cambiar el
+  predictor. Nuevo `src.model_profile.op_count` (operaciones de un
   paso contadas en CPU) y `fit_with_step_cost`/`leave_one_group_out` en
   `src/analysis/throughput_model.py`. Datos en `docs/research/datos/{rasgos_arquitecturas,
   lanzamientos_cuda_3060ti,throughput_fuera_muestra_3060ti}.csv`.
