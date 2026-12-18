@@ -19,9 +19,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   [−0,051; +0,001] en Radboud, con el mismo signo a 512 px. XCiT-S iguala a ViT-B con la misma entrada
   en un tercio del tiempo por época (361 s frente a 1185 s). Logs en
   `logs/verode/panda/single/{histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k}/`.
-- **Coste medido del entrenamiento conjunto de un modelo elástico** en la 3060 Ti
-  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i`; falta el
-  término de los pesos que cada ancho no usa.
+- **Coste del entrenamiento conjunto de un modelo elástico**, medido en la 3060 Ti y la V100
+  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i` en las dos.
+  `predict_joint_training` suma ahora lo que cuesta en cada paso cada parámetro que el ancho no usa
+  (`INACTIVE_PARAM_BYTES` = 108 bytes por parámetro, dividido por el ancho de banda de la GPU), calibrado
+  en la 3060 Ti y validado en la V100 (0,120 ms por millón predichos frente a 0,140 medidos). Partiendo de
+  los pasos medidos de las redes independientes, el paso conjunto se predice a menos del 1 % en las dos
+  GPU (antes, entre un 2 y un 9 % corto); el error propio del predictor en cada red se suma aparte. El
+  término va dentro del cómputo (se esconde tras una E/S lenta), la sincronización de DDP usa los
+  parámetros de la red completa, y con estrategias, precisiones o ZeRO-1 sin medir se deja fuera y se
+  avisa (`inactive_modelled`, `notes`). Datos en `docs/research/datos/costes_elasticos_v100.csv`.
 - **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
 
 ## [1.12.0] - 2026-12-15
@@ -49,7 +56,7 @@ reproducción de entrenamientos y visor por capas, y documentación pública al 
   etiqueta los ficheros (`ffn25_test_preds_<sello>.npz`) para no pisar el test normal.
 - **`predict_joint_training`** (`src/performance_model.py`): tiempo por época del entrenamiento
   conjunto de un modelo anidado, `Σ p_i · t_i`, y su memoria (la del modelo completo). **Hipótesis
-  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026).
+  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026).
 - **`scripts/elastic_cost_study.py`**: mide paso de entrenamiento, VRAM y potencia de cada ancho
   (independiente, elástico fijo y elástico con reparto exacto de anchos) y los compara con el predictor
   en un CSV que se escribe fila a fila y se amplía entre tandas; calentamiento y medida con duración

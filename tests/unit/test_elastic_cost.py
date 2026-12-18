@@ -19,8 +19,9 @@ from src import model_profile
 from src.model_profile import profile_model, resolve_model_spec
 from src.models.elastic import FFN_WIDTHS
 from src.models.vit import TimmClassifier
-from src.performance_model import (MODEL_TABLE, JointTrainingPrediction, estimate_vram_gb,
-                                   model_spec, predict, predict_joint_training)
+from src.performance_model import (INACTIVE_PARAM_BYTES, MODEL_TABLE, JointTrainingPrediction,
+                                   estimate_vram_gb, gpu_spec, inactive_weights_step_s, model_spec,
+                                   predict, predict_joint_training)
 
 
 def _load(name):
@@ -93,17 +94,99 @@ class TestJointPrediction:
         return [resolve_model_spec(n, 3, 7, 224) for n in
                 (f"{SMALL}.ffn12", f"{SMALL}.ffn25", f"{SMALL}.ffn50", "vit_small_patch16_224")]
 
+    def _singles(self, specs, **kw):
+        """``predict`` of each width with the full network's parameter count (its gradient)."""
+        from dataclasses import replace
+        kw = {**self.KW, **kw}
+        strategy = kw.pop("strategy")
+        return [predict(strategy, s.name, self.GPU, model=replace(s, params_m=specs[-1].params_m), **kw)
+                for s in specs]
+
     def test_time_is_the_probability_weighted_mean_of_times(self):
         specs, probs = self._specs(), [0.1, 0.2, 0.3, 0.4]
         out = predict_joint_training(specs, probs, self.GPU, **self.KW)
-        singles = [predict("single", s.name, self.GPU, model=s, **{k: v for k, v in self.KW.items()
-                                                                  if k != "strategy"}) for s in specs]
-        assert isinstance(out, JointTrainingPrediction)
-        assert out.time_train_s == pytest.approx(sum(p * s.time_per_epoch_train_s
-                                                      for p, s in zip(probs, singles)))
-        assert out.energy_train_wh == pytest.approx(sum(p * s.energy_train_wh
-                                                         for p, s in zip(probs, singles)))
+        singles = self._singles(specs)
+        x = out.inactive_by_width_s
+        assert isinstance(out, JointTrainingPrediction) and out.inactive_modelled and not out.notes
+        expected = [max(s.t_compute_s + xi, s.t_io_s) + s.t_sync_s for s, xi in zip(singles, x)]
+        assert out.time_by_width_s == pytest.approx(tuple(expected))
+        assert out.time_train_s == pytest.approx(sum(p * e for p, e in zip(probs, expected)))
+        assert out.energy_train_wh == pytest.approx(sum(
+            p * s.power_total_w * e / 3600 for p, s, e in zip(probs, singles, expected)))
+
+    def test_inactive_weights_add_per_step_and_vanish_at_full_width(self):
+        specs = self._specs()
+        out = predict_joint_training(specs, [0.25] * 4, self.GPU, **self.KW)
+        steps = math.ceil(self.KW["dataset_size"] / self.KW["batch"])
+        gpu = gpu_spec(self.GPU)
+        assert out.inactive_by_width_s[-1] == 0.0
+        assert out.inactive_by_width_s == pytest.approx(
+            tuple(inactive_weights_step_s(specs[-1], s, gpu) * steps for s in specs))
+        assert list(out.inactive_by_width_s) == sorted(out.inactive_by_width_s, reverse=True)
+
+    def test_inactive_weights_hide_behind_slow_io(self):
+        # Limited by the disk: the extra compute fits inside the I/O time, as in predict's max().
+        specs = self._specs()
+        kw = {**self.KW, "disk_type": "hdd", "nfs": True}
+        out = predict_joint_training(specs, [1, 0, 0, 0], self.GPU, **kw)
+        single = self._singles(specs, disk_type="hdd", nfs=True)[0]
+        assert single.t_io_s > single.t_compute_s + out.inactive_by_width_s[0] > 0
+        assert out.time_train_s == pytest.approx(single.time_per_epoch_train_s)
+
+    def test_ddp_syncs_the_gradient_of_the_full_network(self):
+        specs = self._specs()
+        kw = {**self.KW, "strategy": "ddp", "n_gpus": 2}
+        out = predict_joint_training(specs, [1, 0, 0, 0], self.GPU, **kw)
+        small = predict("ddp", specs[0].name, self.GPU, model=specs[0], n_gpus=2,
+                        **{k: v for k, v in self.KW.items() if k != "strategy"})
+        full = self._singles(specs, strategy="ddp", n_gpus=2)[0]
+        assert full.t_sync_s > small.t_sync_s
+        assert out.inactive_modelled
+        steps = math.ceil(self.KW["dataset_size"] / self.KW["batch"])        # global batch over 2 GPUs
+        assert out.inactive_by_width_s[0] == pytest.approx(
+            inactive_weights_step_s(specs[-1], specs[0], gpu_spec(self.GPU)) * steps)
+        assert out.time_train_s == pytest.approx(
+            max(full.t_compute_s + out.inactive_by_width_s[0], full.t_io_s) + full.t_sync_s)
+
+    @pytest.mark.parametrize("change", [dict(precision="fp32"), dict(strategy="pipeline", n_gpus=2),
+                                        dict(strategy="ddp", n_gpus=2, zero1=True)])
+    def test_unmeasured_cases_leave_the_term_out_and_say_so(self, change):
+        specs = self._specs()
+        out = predict_joint_training(specs, [0.25] * 4, self.GPU, **{**self.KW, **change})
+        assert not out.inactive_modelled and len(out.notes) == 1
+        assert out.inactive_by_width_s == (0.0,) * 4
+        singles = self._singles(specs, **change)
         assert out.time_by_width_s == tuple(s.time_per_epoch_train_s for s in singles)
+
+    def test_gpu_without_bandwidth_is_not_charged(self, monkeypatch):
+        from dataclasses import replace
+        from src import performance_model as pm
+        full, small = self._specs()[-1], self._specs()[0]
+        no_bw = replace(gpu_spec(self.GPU), mem_bw_gbs=0.0)
+        assert inactive_weights_step_s(full, small, no_bw) is None
+        monkeypatch.setattr(pm, "gpu_spec", lambda name: no_bw)
+        out = predict_joint_training(self._specs(), [0.25] * 4, self.GPU, **self.KW)
+        assert out is not None and not out.inactive_modelled and out.notes
+        assert out.inactive_by_width_s == (0.0,) * 4
+
+    def test_inactive_term_is_linear_in_the_unused_parameters(self):
+        full, small = self._specs()[-1], self._specs()[0]
+        gpu = gpu_spec(self.GPU)
+        inactive = (full.params_m - small.params_m) * 1e6
+        assert inactive_weights_step_s(full, small, gpu) == pytest.approx(
+            inactive * INACTIVE_PARAM_BYTES / (gpu.mem_bw_gbs * 1e9))
+        assert inactive_weights_step_s(full, full, gpu) == 0.0
+        assert inactive_weights_step_s(small, full, gpu) == 0.0        # never negative
+
+    def test_inactive_term_matches_the_measured_vit_b(self):
+        # costes_elasticos_3060ti.csv: ViT-B dff/8 elastic − standalone = 11.9 ms per step;
+        # costes_elasticos_v100.csv (out of sample): 6.6 ms with batch 32 and 64.
+        full = resolve_model_spec("vit_base_patch16_224", 3, 19, 224)
+        small = resolve_model_spec("matvit_base_patch16_224.ffn12", 3, 19, 224)
+        assert inactive_weights_step_s(full, small, gpu_spec(self.GPU)) * 1e3 == pytest.approx(11.9, rel=0.05)
+        assert inactive_weights_step_s(full, small, gpu_spec("Tesla V100-PCIE-32GB")) * 1e3 == \
+            pytest.approx(6.6, rel=0.15)
+
 
     def test_memory_is_that_of_the_largest_model(self):
         specs = self._specs()
@@ -119,10 +202,17 @@ class TestJointPrediction:
         ips = [kw["dataset_size"] / t for t in out.time_by_width_s]
         assert out.time_train_s >= kw["dataset_size"] / (sum(ips) / 4) - 1e-9
 
-    def test_a_one_hot_distribution_is_that_single_model(self):
+    def test_a_one_hot_distribution_is_that_width_inside_the_full_network(self):
         specs = self._specs()
         out = predict_joint_training(specs, [0, 0, 1, 0], self.GPU, **self.KW)
         assert out.time_train_s == pytest.approx(out.time_by_width_s[2])
+        ram = {**self.KW, "rio_measured": 1e6}              # compute-bound: x is paid in full
+        one = predict_joint_training(specs, [0, 0, 1, 0], self.GPU, **ram)
+        alone = self._singles(specs, rio_measured=1e6)[2]
+        assert alone.t_compute_s > alone.t_io_s
+        assert one.time_train_s == pytest.approx(alone.time_per_epoch_train_s + one.inactive_by_width_s[2])
+        full = predict_joint_training(specs, [0, 0, 0, 1], self.GPU, **ram)
+        assert full.time_train_s == pytest.approx(self._singles(specs, rio_measured=1e6)[3].time_per_epoch_train_s)
 
     def test_validates_inputs(self):
         specs = self._specs()
@@ -254,6 +344,8 @@ class TestCostStudy:
         assert p.ips(1.0) < joint < p.ips(0.125)
         assert joint < sum(p.ips(w) for w in FFN_WIDTHS) / 4
         assert p.vram(1.0) > p.vram(0.125)
+        assert p.ips(0.125, elastic=True) < p.ips(0.125)      # pays for the weights it does not use
+        assert p.ips(1.0, elastic=True) == pytest.approx(p.ips(1.0))
         assert study.mix_text({0.5: 0.25, 1.0: 0.75}) == "0.5:0.25|1:0.75"
 
     def test_elastic_vram_has_full_weights_and_the_activations_of_the_width(self):
