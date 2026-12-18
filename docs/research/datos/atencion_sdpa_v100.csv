@@ -1,0 +1,7 @@
+gpu,n,batch,heads,default,gemm_ms,gemm_tflops,flash_ms,flash_tflops,efficient_ms,efficient_tflops,math_ms,math_tflops
+Tesla V100-PCIE-32GB,50,32,12,efficient,0.4,56.6,,,0.478,1.5,2.35,0.3
+Tesla V100-PCIE-32GB,197,32,12,efficient,1.302,68.5,,,1.572,7.3,3.295,3.5
+Tesla V100-PCIE-32GB,401,32,12,efficient,2.364,76.8,,,4.043,11.7,11.036,4.3
+Tesla V100-PCIE-32GB,577,32,12,efficient,3.456,75.6,,,7.609,12.9,20.959,4.7
+Tesla V100-PCIE-32GB,785,32,12,efficient,4.644,76.6,,,12.539,14.5,38.354,4.7
+Tesla V100-PCIE-32GB,1025,32,12,efficient,5.971,77.8,,,20.465,15.1,63.756,4.9

@@ -24,10 +24,13 @@
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
 - **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
   anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
-  entrenamientos reales (13 %). **Pendiente:** en la V100 la atención global cuesta más con la
-  resolución de lo que dicen FLOPs y bytes (ViT-B a 224 px sigue un 25 % pesimista). La hipótesis es
-  la falta de FlashAttention en sm70: comprobarlo con el *backend* de SDPA y medir la atención sola a
-  varias longitudes antes de proponer un término (§8).
+  entrenamientos reales (13 %). ViT-B a 224 px sigue un 25 % pesimista.
+- **Hipótesis de FlashAttention en la V100, comprobada y descartada como causa** (18/12,
+  `scripts/attention_backend_study.py`, §8). En sm70 PyTorch usa el kernel `efficient`, que rinde de
+  5 a 9 veces menos que un GEMM (en la 3060 Ti, `flash`, de 1,7 a 2,7). Restar la atención medida
+  quita la tendencia con la resolución, pero no baja el error (13,5 → 13,3 % en la V100; 9,0 → 10,4 %
+  en la 3060 Ti). No se añade el término. **Pendiente:** el desfase de los ViT en la V100 (≈ −10 %)
+  sigue sin explicar; la pista es el suelo de 42-49 ms por paso que tiene esa máquina.
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada
