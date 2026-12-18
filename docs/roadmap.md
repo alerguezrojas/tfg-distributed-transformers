@@ -6,32 +6,46 @@
 
 ## Estado actual
 
-> Actualizado el 15/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 18/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (15/12/2026), a petición del autor:**
+**En curso (18/12/2026), a petición del autor:**
 
-- **HistoEncoder en PANDA** (backbone registrado, PR #404). Dos colas, tres semillas cada una, con
-  la misma red y los pesos de ImageNet (`xcit_small_12_p16_224.fb_in1k`) como control:
-  en la 3060 Ti a 512 px (`configs/train_panda_histoencoder.yaml`) y en la V100 de VERODE con
-  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **A 512 px, terminado:** empate
-  en QWK de test (0,817 ± 0,010 frente a 0,814 ± 0,010; diferencia +0,002 [−0,015; +0,021]) y algo
-  mejor en el AUC de ISUP ≥ 1 (+0,008 [+0,002; +0,014]). **A 1024 px, en marcha:** con la semilla 42,
-  0,877 frente a 0,853 (TTA); faltan las semillas 43 y 44. **Siguiente paso:** la tabla completa en
-  [`datasets/panda.md`](datasets/panda.md) cuando acabe la V100, con los logs de los dos equipos.
-- **Predictor con XCiT** (fuera de muestra): la memoria se acerca (5,4 GB predichos, 5,8 medidos),
-  pero el tiempo por época en la 3060 Ti se queda corto en torno a un 30 %. **Siguiente paso:**
-  medida limpia con la GPU libre antes de documentarlo.
-- **Modelos elásticos, primera fase** (MatViT, PR #407): código, predicción del entrenamiento
-  conjunto (hipótesis, [`performance_model.md`](performance_model.md) §10) y estudio de coste.
-  **Siguiente paso:** medir con `scripts/elastic_cost_study.py` en la 3060 Ti y en la V100
-  (`cluster/experiments/v100_elasticos.sh`, encolado detrás de HistoEncoder) y después el primer
-  entrenamiento conjunto.
+- **HistoEncoder en PANDA, terminado** (backbone registrado, PR #404). Tres semillas frente a la
+  misma red (XCiT-S/16) con pesos de ImageNet, a 512 px en la 3060 Ti y con 36 tiles a 1024 px en la
+  V100 de VERODE ([`datasets/panda.md`](datasets/panda.md)). **No mejora el QWK global** (a 1024 px
+  con TTA, 0,867 ± 0,012 frente a 0,862 ± 0,010) y sube algo el AUC de ISUP ≥ 1. **Depende del
+  hospital:** +0,049 [+0,018; +0,078] de QWK en Karolinska y −0,025 [−0,051; +0,001] en Radboud, con el
+  mismo signo a 512 px. **XCiT-S iguala a ViT-B a 1024 px en un tercio del tiempo** (361 s por época
+  frente a 1185 s). Comparando biopsias del mismo grado, la diferencia sigue: es efecto
+  del hospital, no de que Karolinska tenga más grados bajos. **Pendiente del autor:** si merece un
+  apartado en el artículo (transferencia desigual de un modelo de base entre centros).
+- **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
+  igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
+- **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
+  anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
+  entrenamientos reales (13 %). **Pendiente:** en la V100 la atención global cuesta más con la
+  resolución de lo que dicen FLOPs y bytes (ViT-B a 224 px sigue un 25 % pesimista). La hipótesis es
+  la falta de FlashAttention en sm70: comprobarlo con el *backend* de SDPA y medir la atención sola a
+  varias longitudes antes de proponer un término (§8).
+- **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
+  nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
+  §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada
+  parámetro que el ancho no usa (108 bytes por parámetro entre el ancho de banda; 126 medidos en la V100).
+  Con ese término, `predict_joint_training` acierta el paso conjunto a menos del 1 % en las dos GPU.
+  **Siguiente paso:** el primer entrenamiento conjunto real, con datos.
 - **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
   rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
   cabecera de las tablas con desplazamiento tapara filas (PR #410).
+- **Página Modelos en la web** (a petición del autor, 15/12): catálogo de 20 redes a la misma escala y
+  ficha de cada una, con qué parte de la imagen ve cada bloque medida en la red real
+  ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.13.0 (18/12/2026):** página Modelos, HistoEncoder en PANDA (512 y 1024 px),
+pesos inactivos de los modelos elásticos en el predictor, calibración de la V100 ampliada y la web
+sin desbordes en el móvil.
 
 **Publicado en la 1.12.0 (15/12/2026):** MatViT, HistoEncoder como backbone, web "Lámina" y la
 documentación pública. Los experimentos de arriba siguen en marcha y no forman parte de la versión.

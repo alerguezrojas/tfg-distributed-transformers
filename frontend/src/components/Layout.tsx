@@ -22,13 +22,14 @@ function classicUrl(): string {
   return `http://${host}:8501`;
 }
 
-/** The pages of the dashboard, the same five as Streamlit. */
+/** The pages of the dashboard, the five of Streamlit and the models. */
 const NAV = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
   { to: "/launch", label: "nav.launch" },
   { to: "/predictor", label: "nav.predictor" },
   { to: "/datasets", label: "nav.dataset" },
+  { to: "/models", label: "nav.models" },
 ] as const;
 
 /** Three stacked layers: the mark of the project. */
@@ -81,7 +82,7 @@ export function Layout() {
             ParaViT-Lab
             <span className="text-xs font-normal text-ink-2">v{__APP_VERSION__}</span>
           </Link>
-          <div className="flex gap-5 text-ui">
+          <div className="flex flex-wrap gap-x-4 gap-y-0 text-ui sm:gap-x-5">
             {NAV.map(({ to, label }) => (
               <NavLink
                 key={to}

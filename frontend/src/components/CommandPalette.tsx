@@ -7,7 +7,8 @@ import type { MessageKey } from "../i18n/en";
 import { api } from "../lib/api";
 import { compareHref } from "../lib/compare";
 import { datasetHref } from "../lib/datasets";
-import { datasetName, runHeading, runTags } from "../lib/names";
+import { modelHref } from "../lib/models";
+import { datasetName, modelName, runHeading, runTags } from "../lib/names";
 import { GROUP_ORDER, moveIndex, search, type PaletteGroup, type PaletteItem } from "../lib/palette";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { cn, fmtDate } from "../lib/utils";
@@ -18,6 +19,7 @@ const PAGES: { to: string; label: MessageKey }[] = [
   { to: "/launch", label: "nav.launch" },
   { to: "/predictor", label: "nav.predictor" },
   { to: "/datasets", label: "nav.dataset" },
+  { to: "/models", label: "nav.models" },
 ];
 
 const RUN_TABS: { to: string; label: MessageKey }[] = [
@@ -38,6 +40,7 @@ const GROUP_LABEL: Record<PaletteGroup, MessageKey> = {
   run: "palette.group.run",
   pages: "palette.group.pages",
   datasets: "palette.group.datasets",
+  models: "palette.group.models",
   actions: "palette.group.actions",
   runs: "palette.group.runs",
 };
@@ -53,6 +56,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const currentId = here?.params.id ?? null;
   const { data: runs } = useQuery({ queryKey: ["runs"], queryFn: api.runs });
   const { data: datasets } = useQuery({ queryKey: ["datasets"], queryFn: api.datasets, retry: false });
+  const { data: catalog } = useQuery({ queryKey: ["models"], queryFn: api.models, retry: false });
 
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -78,6 +82,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         perform: go(datasetHref(d.name)),
       });
     }
+    for (const m of catalog?.models ?? []) {
+      out.push({
+        id: `model:${m.id}`,
+        group: "models",
+        label: modelName(m.id),
+        hint: t("palette.model.hint"),
+        keywords: `${m.id} model modelo ${m.family_label}`,
+        perform: go(modelHref(m.id)),
+      });
+    }
     if (currentId) out.push({ id: "act:compare", group: "actions", label: t("palette.action.compare"), keywords: "compare", perform: go(compareHref([currentId])) });
     for (const l of LANGS as readonly Lang[]) {
       if (l !== lang) out.push({ id: `act:lang:${l}`, group: "actions", label: t("palette.action.lang", { lang: t(`lang.${l}`) }), keywords: "language idioma", perform: () => setLang(l) });
@@ -96,7 +110,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       });
     }
     return out;
-  }, [t, navigate, currentId, lang, setLang, mode, setMode, runs, datasets]);
+  }, [t, navigate, currentId, lang, setLang, mode, setMode, runs, datasets, catalog]);
 
   const results = useMemo(() => search(items, query), [items, query]);
   const current = Math.min(active, Math.max(results.length - 1, 0));

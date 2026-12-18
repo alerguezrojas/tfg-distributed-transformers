@@ -4,6 +4,51 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-18
+
+Página Modelos en la web, resultados de HistoEncoder en PANDA a 512 y 1024 px, coste del
+entrenamiento conjunto de un modelo elástico en el predictor y calibración de la V100 ampliada.
+
+### Añadido
+
+- **Página Modelos en la web** (`/models` y `/models/:id`, junto a Dataset): catálogo de 20 redes
+  dibujadas a la misma escala (profundidad, rejilla, canales, parámetros, operaciones) y una ficha por
+  red con qué parte de la imagen ha recibido el centro tras cada bloque, sus etapas, el coste según el
+  predictor junto al medido, sus mejores resultados frente a las demás, los pesos y los artículos. Las
+  cifras se miden en la red real con `scripts/build_model_sheets.py` ([`docs/web_v2.md`](docs/web_v2.md)).
+- **HistoEncoder frente a ImageNet en PANDA**, tres semillas por grupo
+  ([`docs/datasets/panda.md`](docs/datasets/panda.md)). A 512 px (RTX 3060 Ti), empate en QWK (0,817 y
+  0,814). Con 36 teselas a 1024 px (V100 de VERODE, TTA × 8), 0,867 ± 0,012 frente a 0,862 ± 0,010,
+  también sin diferencia significativa, y el AUC de ISUP ≥ 1 algo mejor en los dos casos. Por
+  hospital, HistoEncoder gana +0,049 [+0,018; +0,078] de QWK en Karolinska y pierde −0,025
+  [−0,051; +0,001] en Radboud, con el mismo signo a 512 px. XCiT-S iguala a ViT-B con la misma entrada
+  en un tercio del tiempo por época (361 s frente a 1185 s). Logs en
+  `logs/verode/panda/single/{histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k}/`.
+- **Coste del entrenamiento conjunto de un modelo elástico**, medido en la 3060 Ti y la V100
+  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i` en las dos.
+  `predict_joint_training` suma ahora lo que cuesta en cada paso cada parámetro que el ancho no usa
+  (`INACTIVE_PARAM_BYTES` = 108 bytes por parámetro, dividido por el ancho de banda de la GPU), calibrado
+  en la 3060 Ti y validado en la V100 (0,120 ms por millón predichos frente a 0,140 medidos). Partiendo de
+  los pasos medidos de las redes independientes, el paso conjunto se predice a menos del 1 % en las dos
+  GPU (antes, entre un 2 y un 9 % corto); el error propio del predictor en cada red se suma aparte. El
+  término va dentro del cómputo (se esconde tras una E/S lenta), la sincronización de DDP usa los
+  parámetros de la red completa, y con estrategias, precisiones o ZeRO-1 sin medir se deja fuera y se
+  avisa (`inactive_modelled`, `notes`). Datos en `docs/research/datos/costes_elasticos_v100.csv`.
+- **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
+- **Calibración de la V100 ampliada** a 224 y 384 px (19 puntos nuevos de VERODE,
+  `logs/verode/benchmark/throughput_v100_18122026.csv`): el ajuste anterior los predijo con un 16,5 %
+  de error, casi siempre pesimista. Recalibrado con los 52 puntos (`THROUGHPUT_FITS`, d = 32 ms), igual
+  con los entrenamientos reales (13 %). Queda documentado lo que no arregla: en la V100 el coste de la
+  atención crece con la resolución más que los FLOPs, y Swin sigue optimista
+  ([`docs/performance_model.md`](docs/performance_model.md) §8).
+
+### Corregido
+
+- **Web: Runs y Dataset ya no se salen de la pantalla en el móvil** (119 px de más). Un texto para
+  lectores de pantalla (`sr-only`, con `position: absolute`) en la cabecera de una tabla ancha se
+  colocaba respecto a la página y no a su caja con desplazamiento; ahora toda caja con scroll
+  horizontal (`.overflow-x-auto`) contiene su contenido absoluto.
+
 ## [1.12.0] - 2026-12-15
 
 Modelos elásticos (primera fase), HistoEncoder como backbone, web con sistema visual propio,
@@ -29,7 +74,7 @@ reproducción de entrenamientos y visor por capas, y documentación pública al 
   etiqueta los ficheros (`ffn25_test_preds_<sello>.npz`) para no pisar el test normal.
 - **`predict_joint_training`** (`src/performance_model.py`): tiempo por época del entrenamiento
   conjunto de un modelo anidado, `Σ p_i · t_i`, y su memoria (la del modelo completo). **Hipótesis
-  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026).
+  sin medir**, [§10](docs/performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026).
 - **`scripts/elastic_cost_study.py`**: mide paso de entrenamiento, VRAM y potencia de cada ancho
   (independiente, elástico fijo y elástico con reparto exacto de anchos) y los compara con el predictor
   en un CSV que se escribe fila a fila y se amplía entre tandas; calentamiento y medida con duración
@@ -1660,7 +1705,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.9.0...v1.10.0

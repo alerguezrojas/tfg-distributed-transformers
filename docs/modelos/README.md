@@ -113,9 +113,11 @@ model:
 - **Predictor.** `paravit estimate --model histoencoder_prostate_s` funciona: el perfilador
   (`src/model_profile.py`) también construye los backbones registrados, sin pesos (la misma red
   que `xcit_small_12_p16_224` y `xcit_medium_24_p16_224`).
-- **Qué falta:** entrenarlo en PANDA y compararlo con el ViT de ImageNet (propuesta para la reunión con
-  el tutor del 15/12/2026: punto de partida, miembro del conjunto y prueba fuera de muestra del predictor con
-  una arquitectura nueva).
+- **Resultados en PANDA** (tres semillas, frente a la misma red con pesos de ImageNet;
+  [tablas](../datasets/panda.md#histoencoder-frente-a-imagenet-con-36-teselas-a-1024-px-15-16122026)):
+  mismo QWK global a 512 y a 1024 px, algo mejor en el AUC de ISUP ≥ 1, y un efecto que depende del
+  hospital (+0,049 de QWK en Karolinska, −0,025 en Radboud a 1024 px). A 1024 px, XCiT-S da el QWK
+  de ViT-B en un tercio del tiempo por época.
 
 ## MatViT (FFN anidado, modelo elástico)
 
@@ -156,7 +158,7 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
   ancho que se evalúa.
 - **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
   coste del entrenamiento conjunto se predice con `predict_joint_training`
-  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026)) y se mide con
+  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026)) y se mide con
   `scripts/elastic_cost_study.py`.
 
 ## Cómo añadir un modelo
@@ -186,6 +188,19 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
    basta `hf:<repo>`, sin registrar nada.)
 4. **Probarlo** sin red: `tests/unit/test_backbones.py` simula el modelo con un módulo falso y
    `tests/unit/test_backbones_transformers.py` usa modelos diminutos de la librería real.
+
+### Ficha en la web
+
+La página **Modelos** enseña las redes que tienen ficha en `src/models/cards.py` (frase, familia y
+artículos, en inglés y español). Un backbone registrado necesita la suya (lo comprueba un test). Tras
+añadirla se miden sus cifras, en CPU y sin descargar pesos:
+
+```bash
+uv run python scripts/build_model_sheets.py mi_modelo     # escribe src/models/sheets.json
+```
+
+Una arquitectura nueva puede necesitar sus etapas en `stage_paths` y su forma de mezclar posiciones en
+`mixer_of`, en el mismo script.
 
 ## Sonda lineal frente a ajuste fino
 

@@ -13,6 +13,8 @@ const RunErrors = lazy(() => import("./pages/RunErrors").then((m) => ({ default:
 const PredictorPage = lazy(() => import("./pages/Predictor").then((m) => ({ default: m.PredictorPage })));
 const DatasetsPage = lazy(() => import("./pages/Datasets").then((m) => ({ default: m.DatasetsPage })));
 const DatasetPage = lazy(() => import("./pages/Dataset").then((m) => ({ default: m.DatasetPage })));
+const ModelsPage = lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage })));
+const ModelPage = lazy(() => import("./pages/Model").then((m) => ({ default: m.ModelPage })));
 const LaunchPage = lazy(() => import("./pages/Launch").then((m) => ({ default: m.LaunchPage })));
 const LaunchJobPage = lazy(() => import("./pages/LaunchJob").then((m) => ({ default: m.LaunchJobPage })));
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
@@ -123,6 +125,22 @@ export function AppRoutes() {
           element={
             <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <DatasetPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="models"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <ModelsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="models/:name"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <ModelPage />
             </Suspense>
           }
         />

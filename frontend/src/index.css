@@ -204,9 +204,12 @@ html {
   }
 }
 /* A box with its own horizontal scroll is what its sticky content sticks to, not the page: the
- * offset of the bars would push a table head down over its first rows. */
+ * offset of the bars would push a table head down over its first rows. It is also the containing
+ * block of its absolute content: a screen-reader label (sr-only) in a wide table head would
+ * otherwise be placed against the page and widen it on a phone. */
 .overflow-x-auto {
   --sticky-top: 0px;
+  position: relative;
 }
 /* The target of an anchor stops under the bars, not behind them. */
 [id] {

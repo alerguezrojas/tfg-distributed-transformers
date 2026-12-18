@@ -58,7 +58,7 @@ export function RunsPage() {
   });
   // ``?dataset=`` opens the table already filtered (the Dataset page links here).
   const [search] = useSearchParams();
-  const [filter, setFilter] = useState<RunFilter>({ ...NO_FILTER, dataset: search.get("dataset") ?? "" });
+  const [filter, setFilter] = useState<RunFilter>({ ...NO_FILTER, dataset: search.get("dataset") ?? "", text: search.get("q") ?? "" });
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
   const navigate = useNavigate();

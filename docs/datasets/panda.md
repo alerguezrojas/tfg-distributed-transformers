@@ -998,6 +998,103 @@ arquitecturas se mantiene. ConvNeXt-T paró en la época 14 por *early stopping*
 manifiestos están en `logs/verode/panda/single/<modelo>/`. Los `events_*.jsonl` e `inspect_*/` no se
 commitean (`.gitignore`); quedan en la copia local y en `~/paravit_diag/logs/verode/` de VERODE.
 
+### HistoEncoder frente a ImageNet, a 512 px (15/12/2026)
+
+¿Ayuda partir de un modelo preentrenado con próstata? Se compara
+[HistoEncoder](../modelos/README.md#histoencoder-patología-de-próstata) con **la misma red**
+(XCiT-S/16) con pesos de ImageNet. Mismas condiciones que la línea base: 16 teselas a 512 px, AMP, RTX
+3060 Ti, tres semillas, sin TTA. HistoEncoder se preentrenó solo con biopsias de Helsinki y sus
+autores usaron PANDA para evaluar ([arXiv:2411.11458](https://arxiv.org/abs/2411.11458)), así que no
+ha visto nuestro test.
+
+| Pesos iniciales | QWK test por semilla (42 / 43 / 44) | QWK | Exact. | AUC ISUP ≥ 1 | Conjunto de 3 (QWK) |
+|---|---|---|---|---|---|
+| HistoEncoder | 0,822 / 0,806 / 0,822 | 0,817 ± 0,010 | 0,662 ± 0,051 | 0,961 ± 0,000 | 0,839 |
+| ImageNet | 0,823 / 0,803 / 0,816 | 0,814 ± 0,010 | 0,691 ± 0,009 | 0,953 ± 0,001 | 0,832 |
+| Diferencia [IC 95 %] | | +0,002 [−0,015; +0,021] | **−0,029 [−0,045; −0,013]** | **+0,008 [+0,002; +0,014]** | +0,007 [−0,016; +0,030] |
+
+- **En QWK empatan.** A esta resolución, el preentrenamiento con próstata no mejora la graduación.
+- **Detecta algo mejor si hay cáncer:** el AUC de ISUP ≥ 1 sube en las tres semillas.
+- **Acierta menos el grado exacto,** sobre todo por la semilla 43 (0,603 de exactitud), que paró en la
+  época 9 y tuvo su mejor validación en la 4. Con una sola semilla tan distinta, esa diferencia hay que tomarla
+  con cautela.
+- Las dos quedan por encima del ViT-S de la línea base (0,794 ± 0,012), también con
+  pesos de ImageNet: la mejora no viene de los pesos de próstata. Se comparan medias, sin *bootstrap*.
+
+Runs: `logs/local/panda/single/histoencoder_prostate_s/` (`15122026_{160715,173258,185335}`) y
+`logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/` (`15122026_{165025,180028,193749}`).
+
+### HistoEncoder frente a ImageNet, con 36 teselas a 1024 px (15-16/12/2026)
+
+La misma comparación con la entrada que mejor funciona en PANDA: 36 teselas a 1024 px (171 px de
+tejido por tesela), V100 de VERODE, AMP, tres semillas y la receta de los runs de Swin-T y ViT-B del
+27-29/11 (`cluster/experiments/v100_histoencoder.sh`). Se evalúa sin TTA y con TTA × 8, como en las
+evaluaciones finales. *Bootstrap* emparejado con `paravit compare-preds` (2000 remuestreos).
+
+| Pesos iniciales (TTA × 8) | QWK test por semilla (42 / 43 / 44) | QWK | Exact. | AUC ISUP ≥ 1 | Conjunto de 3 (QWK) |
+|---|---|---|---|---|---|
+| HistoEncoder | 0,877 / 0,853 / 0,870 | 0,867 ± 0,012 | 0,769 ± 0,008 | 0,980 ± 0,001 | 0,879 |
+| ImageNet | 0,853 / 0,860 / 0,872 | 0,862 ± 0,010 | 0,757 ± 0,003 | 0,975 ± 0,002 | 0,872 |
+| Diferencia [IC 95 %] | | +0,005 [−0,012; +0,022] | +0,011 [−0,004; +0,026] | **+0,005 [+0,001; +0,009]** | +0,006 [−0,015; +0,028] |
+
+Sin TTA la ventaja es mayor: QWK 0,864 ± 0,011 frente a 0,850 ± 0,009, +0,014 [−0,004; +0,032], y
+en el conjunto de tres, **+0,023 [+0,002; +0,043]**. La TTA sube más al modelo de ImageNet
+(+0,012) que a HistoEncoder (+0,003) y acerca a los dos.
+
+**Por hospital la historia cambia.** El test mezcla dos centros (`data_provider`); con TTA × 8:
+
+| Hospital | Biopsias | HistoEncoder | ImageNet | Diferencia de QWK [IC 95 %] | Diferencia de exactitud |
+|---|---|---|---|---|---|
+| Karolinska | 816 | 0,871 ± 0,009 | 0,822 ± 0,007 | **+0,049 [+0,018; +0,078]** | **+0,042 [+0,021; +0,061]** |
+| Radboud | 774 | 0,836 ± 0,017 | 0,860 ± 0,016 | −0,025 [−0,051; +0,001] | −0,021 [−0,043; +0,001] |
+
+A 512 px (sin TTA) el signo es el mismo, más débil: Karolinska +0,023 [−0,005; +0,052] y Radboud
+−0,012 [−0,040; +0,016]. Son dos tandas de entrenamiento independientes, en máquinas distintas.
+
+- **El preentrenamiento con próstata no mejora el QWK global**, ni a 512 ni a 1024 px. Lo que sí
+  mejora en los dos experimentos es la detección de cáncer (AUC de ISUP ≥ 1, +0,005 a +0,008).
+- **Ayuda mucho en un hospital y resta algo en el otro, y en el global se compensa.** En Karolinska
+  gana casi 5 puntos de QWK, significativo; en Radboud pierde 2,5, en el límite.
+- **Es efecto del hospital, no del grado.** Karolinska tiene más grados bajos (sección "Riesgos"),
+  así que podría ser que HistoEncoder distinga mejor los grados bajos. No es así: comparando
+  biopsias del mismo grado, en Karolinska acierta más en casi todos y en Radboud algo menos en todos
+  (aciertos por grado, media de las tres semillas con TTA; IC 95 % por *bootstrap* de biopsias):
+
+| ISUP | Karolinska (n) | HistoEncoder − ImageNet | Radboud (n) | HistoEncoder − ImageNet |
+|---|---|---|---|---|
+| 0 | 288 | **+0,059 [+0,032; +0,087]** | 145 | −0,005 [−0,039; +0,032] |
+| 1 | 272 | +0,009 [−0,023; +0,039] | 128 | −0,023 [−0,081; +0,031] |
+| 2 | 100 | **+0,087 [+0,020; +0,160]** | 102 | −0,029 [−0,098; +0,042] |
+| 3 | 47 | **+0,106 [+0,014; +0,192]** | 138 | −0,048 [−0,104; +0,010] |
+| 4 | 72 | −0,014 [−0,088; +0,060] | 115 | −0,003 [−0,058; +0,052] |
+| 5 | 37 | +0,054 [−0,054; +0,162] | 146 | −0,018 [−0,064; +0,030] |
+
+  Lo más probable es que las biopsias de Helsinki con las que se preentrenó HistoEncoder se
+  parezcan más a las de Karolinska (laboratorios nórdicos; tinción y escáner). No está comprobado:
+  sería confirmarlo con el color medio de las teselas de cada fuente. Para usar un modelo de base de
+  patología, la lección es que su ventaja puede no trasladarse a otro hospital y que hay que
+  evaluarla por centro, no solo en el global.
+- **XCiT-S a 1024 px da el mismo QWK que ViT-B con un tercio del tiempo.** Frente a ViT-B con la
+  misma entrada (TTA, tres semillas; sección "Tres semillas a 1024 px"):
+
+| Red (TTA × 8) | Parámetros | s/época (V100) | QWK | Exact. | Conjunto de 3 (QWK) |
+|---|---|---|---|---|---|
+| ViT-B/16, ImageNet-21k | 86 M | 1185 | 0,857 ± 0,008 | 0,744 | 0,879 |
+| XCiT-S/16, ImageNet | 26 M | 361 | 0,862 ± 0,010 | 0,757 | 0,872 |
+| XCiT-S/16, HistoEncoder | 26 M | 361 | 0,867 ± 0,012 | 0,769 | 0,879 |
+
+  Diferencias con ViT-B: XCiT de ImageNet +0,005 [−0,011; +0,021] de QWK; HistoEncoder +0,010
+  [−0,007; +0,027] de QWK y **+0,025 [+0,009; +0,040] de exactitud**. La atención de XCiT entre
+  canales crece de forma lineal con el número de *tokens* (4096 por mosaico a 1024 px), y la de ViT,
+  de forma cuadrática: es la red más eficiente probada a esta resolución.
+- HistoEncoder con la semilla 42 (0,877 con TTA) es el mejor modelo individual del proyecto, por
+  delante de ViT-B con la misma semilla (0,864). La media de tres semillas es la cifra comparable.
+
+Runs: `logs/verode/panda/single/histoencoder_prostate_s/` (`15122026_{161225,195717,234249}`) y
+`logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/` (`15122026_180437`, `15122026_214955`,
+`16122026_013502`). Predicciones con TTA en
+`/ruta/a/paravit-checkpoints/verode_runs/{histo_s,xcit_in1k}_1024_s{42,43,44}/`.
+
 ### Aumento en test (TTA): giros y volteos (26/11/2026)
 
 `eval --tta 8` promedia las probabilidades de las 8 simetrías del cuadrado (volteos y giros de

@@ -56,6 +56,10 @@ export function modelName(id: string): string {
   if (m) return `EfficientNet-${(m[1] ?? "").toUpperCase()}`;
   m = /^xcit_(tiny|small|medium|large)_(\d+)_p(\d+)_/.exec(base);
   if (m) return `XCiT-${{ tiny: "T", small: "S", medium: "M", large: "L" }[m[1] ?? ""] ?? ""}${m[2]}/${m[3]}`;
+  m = /^matvit_(tiny|small|base)_patch(\d+)_/.exec(base);
+  if (m) return `MatViT-${SIZES[m[1] ?? ""]}/${m[2]}`;
+  m = /^ijepa_vit([a-z])(\d+)_(\w+)$/.exec(base);
+  if (m) return `I-JEPA ViT-${(m[1] ?? "").toUpperCase()}/${m[2]}`;
   m = /^histoencoder_prostate_([sm])$/.exec(base);
   if (m) return `HistoEncoder-${(m[1] ?? "").toUpperCase()}`;
   return base;
