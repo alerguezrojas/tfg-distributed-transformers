@@ -24,6 +24,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   término de los pesos que cada ancho no usa.
 - **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
 
+### Corregido
+
+- **Web: Runs y Dataset ya no se salen de la pantalla en el móvil** (119 px de más). Un texto para
+  lectores de pantalla (`sr-only`, con `position: absolute`) en la cabecera de una tabla ancha se
+  colocaba respecto a la página y no a su caja con desplazamiento; ahora toda caja con scroll
+  horizontal (`.overflow-x-auto`) contiene su contenido absoluto.
+
 ## [1.12.0] - 2026-12-15
 
 Modelos elásticos (primera fase), HistoEncoder como backbone, web con sistema visual propio,
