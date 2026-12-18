@@ -158,7 +158,7 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
   ancho que se evalúa.
 - **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
   coste del entrenamiento conjunto se predice con `predict_joint_training`
-  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-hipótesis-15122026)) y se mide con
+  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026)) y se mide con
   `scripts/elastic_cost_study.py`.
 
 ## Cómo añadir un modelo

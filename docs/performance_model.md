@@ -1190,8 +1190,17 @@ su memoria y su energía como los de cualquier ViT. El coste del entrenamiento *
   entrenar anchos pequeños.
 - **Pesos inactivos: `x_i`.** El ancho `i` corre dentro de la red completa y paga, en cada paso,
   los parámetros que no usa: `x_i = (P_completo − P_i) · INACTIVE_PARAM_BYTES / ancho de banda`,
-  por el número de pasos de la época. Es la única constante propia; lo demás sale de `predict`
-  (`THROUGHPUT_FITS`, `K_SAVED_*`). El tiempo queda `Σ p_i · (t_i + x_i)`.
+  por el número de pasos de la época. Se suma al **cómputo**, dentro de `max(cómputo, E/S)`: con un
+  disco lento queda escondido, como el resto del paso. Es la única constante propia; lo demás sale de
+  `predict` (`THROUGHPUT_FITS`, `K_SAVED_*`). El tiempo queda `Σ p_i · T_i`, con
+  `T_i = φ · (max(t_c,i + x_i, t_io) + t_sync)`.
+- **Sincronización: la de la red completa.** El recorte del FFN usa una parte de los pesos, pero el
+  gradiente tiene el tamaño del tensor entero (ceros incluidos) y DDP lo reduce todo: cada ancho se
+  predice con los parámetros del modelo completo, que solo leen la sincronización y la memoria.
+- **Solo donde se ha medido.** El término se aplica con `single` y `ddp` (cada GPU hace el mismo paso
+  del optimizador sobre la red entera), con AMP y sin ZeRO-1. Con `pipeline` o `model_parallel` (los
+  pesos se reparten), en fp32 (sin la pasada del `GradScaler`) o con ZeRO-1 (el estado de Adam se
+  reparte) no se ha medido: `x_i` = 0, `inactive_modelled = False` y una nota lo dice.
 
 Lo que podía fallar, escrito antes de medir: que el recorte del FFN (`F.linear` sobre un prefijo
 no contiguo de `fc2`) cueste más que la red pequeña real; que la forma `a·F + b·A` no valga con un
@@ -1270,6 +1279,9 @@ las redes independientes para separar este término del error del propio predict
 | V100, ViT-S, 64 | 59,4 ms | 58,4 (−1,6 %) | 59,3 (−0,1 %) |
 | V100, ViT-B, 32 | 79,4 ms | 75,1 (−5,3 %) | 78,8 (−0,8 %) |
 | V100, ViT-B, 64 | 138,0 ms | 133,5 (−3,2 %) | 137,2 (−0,6 %) |
+
+Las columnas `pred_*` y `err_*` del CSV de la V100 se escribieron antes de este término: en las filas
+`elastic_fixed` dan la predicción de la red independiente. La tabla de arriba no las usa.
 
 **Dos medidas distintas del paso.** El estudio deja el lote fijo en la GPU; el benchmark de
 calibración (`paravit benchmark`) copia cada lote desde la CPU, como el entrenamiento real. En la

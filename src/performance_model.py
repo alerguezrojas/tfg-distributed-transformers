@@ -26,7 +26,7 @@ from __future__ import annotations
 import inspect
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 # Language of the notes (docs/web_idiomas.md): a ContextVar read, so the module stays pure.
 from src.i18n import fmt_int, is_es, pct as pct_text, tr
@@ -1068,14 +1068,38 @@ def inactive_weights_step_s(full: ModelSpec, width: ModelSpec, gpu: GpuSpec) -> 
 @dataclass(frozen=True)
 class JointTrainingPrediction:
     """Expected cost of one epoch of joint training of a nested model (a list of widths)."""
-    time_train_s: float                  # Σ p_i · (t_i + x_i)
-    energy_train_wh: float               # Σ p_i · (e_i + P_i · x_i), P_i the power of all the GPUs
-    time_by_width_s: tuple[float, ...]   # t_i, one per spec: the standalone network's epoch
-    inactive_by_width_s: tuple[float, ...]  # x_i: what the inactive weights add to that epoch
+    time_train_s: float                  # Σ p_i · T_i, T_i the epoch at width i inside the full net
+    energy_train_wh: float               # Σ p_i · P_i · T_i, P_i the power of all the GPUs
+    time_by_width_s: tuple[float, ...]   # T_i, one per spec (inactive weights included)
+    inactive_by_width_s: tuple[float, ...]  # x_i: the inactive weights' compute time in T_i
     vram_per_gpu_gb: float               # that of the largest model
     full_model: str
     fits_in_memory: bool
-    inactive_modelled: bool = True       # False if the GPU lacks a bandwidth (then x_i = 0)
+    inactive_modelled: bool = True       # False: x_i = 0 because that case was not measured
+    notes: tuple[str, ...] = ()
+
+
+# The inactive-weights term was measured with one GPU and AMP; DDP runs the same optimizer step on
+# every rank. Elsewhere it is left out and said so (pipeline/model parallel split the weights,
+# ZeRO-1 splits Adam's state, fp32 has no GradScaler pass).
+_INACTIVE_STRATEGIES: tuple[str, ...] = ("single", "ddp")
+
+
+def _inactive_gap(strategy: str, precision: str, zero1: bool, gpu: GpuSpec) -> str | None:
+    """Why the inactive-weights term does not apply to this case (``None``: it applies)."""
+    if strategy not in _INACTIVE_STRATEGIES:
+        return tr(f"inactive weights not modelled with '{strategy}' (measured with one GPU)",
+                  f"pesos inactivos sin modelar con '{strategy}' (medido con una GPU)")
+    if precision not in MIXED_PRECISIONS:
+        return tr(f"inactive weights not modelled in {precision} (measured with AMP)",
+                  f"pesos inactivos sin modelar en {precision} (medido con AMP)")
+    if zero1:
+        return tr("inactive weights not modelled with ZeRO-1 (Adam's state is split)",
+                  "pesos inactivos sin modelar con ZeRO-1 (el estado de Adam está repartido)")
+    if gpu.mem_bw_gbs <= 0:
+        return tr("inactive weights not modelled: the GPU has no bandwidth in the table",
+                  "pesos inactivos sin modelar: la GPU no tiene ancho de banda en la tabla")
+    return None
 
 
 def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], gpu_name: str,
@@ -1083,14 +1107,18 @@ def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], g
     """Cost per training epoch of a nested model that draws one width per step with ``probs``.
 
     Every step runs ONE submodel, so an epoch of N steps spends ``N · p_i`` steps at each width
-    and its time is the mean of the TIMES, ``Σ p_i · (t_i + x_i)`` (not the mean of the
-    throughputs, which would be a harmonic mean in time and overstate the speed). ``t_i`` is the
-    epoch time ``predict`` gives for the width-i network alone and ``x_i`` what that width pays
-    for the weights it does not use (:func:`inactive_weights_step_s` per step, times the steps of
-    the epoch). Energy follows the same way. Memory is that of the LARGEST model: the weights,
-    gradients and optimizer state of the whole network are alive at every step, and the widest
-    step has the most activations. Measured (docs/performance_model.md §10): the mean of the
-    times holds to 0.2 % on the RTX 3060 Ti and the V100; without ``x_i`` it falls 2-9 % short.
+    and its time is the mean of the TIMES, ``Σ p_i · T_i`` (not the mean of the throughputs,
+    which would be a harmonic mean in time and overstate the speed). ``T_i`` is the epoch of
+    :func:`predict` for the width-i network with two changes, because it runs inside the full
+    one: its compute time gains ``x_i``, what the weights it does not use cost per step
+    (:func:`inactive_weights_step_s`) times the steps, inside ``max(compute, I/O)``; and its
+    gradient sync is that of the full network (the sliced weights get a full-size gradient,
+    zeros included, and DDP reduces all of it). Energy follows the same way. Memory is that of
+    the LARGEST model: its weights, gradients and optimizer state are alive at every step.
+    ``specs`` must include the full network: the inactive weights are counted against the
+    largest spec given. Measured (docs/performance_model.md §10): the mean of the times holds to
+    0.2 % on the RTX 3060 Ti and the V100, and ``x_i`` brings the joint step within 1 % from the
+    measured standalone steps (the error of ``predict`` itself comes on top).
 
     ``predict_kwargs`` are those of :func:`predict` (``strategy``, ``n_gpus``, ``dataset_size``,
     ``batch``, ``precision``…). ``None`` if a spec or the GPU is unknown."""
@@ -1099,26 +1127,34 @@ def predict_joint_training(specs: Sequence[ModelSpec], probs: Sequence[float], g
     if any(p < 0 for p in probs) or not math.isclose(sum(probs), 1.0, abs_tol=1e-6):
         raise ValueError(f"las probabilidades deben sumar 1, suman {sum(probs)}")
     strategy = predict_kwargs.pop("strategy", "single")
-    preds = [predict(strategy, spec.name, gpu_name, model=spec, **predict_kwargs) for spec in specs]
     gpu = gpu_spec(gpu_name)
+    largest = max(range(len(specs)), key=lambda i: specs[i].params_m)
+    full = specs[largest]
+    # Each width with the full network's parameter count: only the gradient sync and the memory
+    # read it (the throughput comes from GFLOPs and saved bytes).
+    preds = [predict(strategy, spec.name, gpu_name, model=replace(spec, params_m=full.params_m),
+                     **predict_kwargs) for spec in specs]
     if gpu is None or any(p is None for p in preds):
         return None
-    largest = max(range(len(specs)), key=lambda i: specs[i].params_m)
-    dataset_size = predict_kwargs.get("dataset_size", _PREDICT_DEFAULTS["dataset_size"])
-    n_gpus = predict_kwargs.get("n_gpus", _PREDICT_DEFAULTS["n_gpus"])
-    extra = []
-    for spec, pred in zip(specs, preds):
-        step_s = inactive_weights_step_s(specs[largest], spec, gpu)
-        steps = math.ceil(dataset_size / max(pred.batch_per_gpu * n_gpus, 1))
-        extra.append(0.0 if step_s is None else step_s * steps)
+    kw = {**_PREDICT_DEFAULTS, **predict_kwargs}
+    gap = _inactive_gap(strategy, kw["precision"], kw["zero1"], gpu)
+    phi = 1.3 if kw["nfs"] else 1.0
+    times, extra = [], []
+    for spec, q in zip(specs, preds):
+        x = 0.0
+        if gap is None:
+            steps = math.ceil(kw["dataset_size"] / max(q.batch_per_gpu * kw["n_gpus"], 1))
+            x = inactive_weights_step_s(full, spec, gpu) * steps
+        extra.append(x)
+        times.append(phi * (max(q.t_compute_s + x, q.t_io_s) + q.t_sync_s) if x
+                     else q.time_per_epoch_train_s)
     return JointTrainingPrediction(
-        time_train_s=sum(p * (q.time_per_epoch_train_s + x) for p, q, x in zip(probs, preds, extra)),
-        energy_train_wh=sum(p * (q.energy_train_wh + q.power_total_w * x / 3600.0)
-                            for p, q, x in zip(probs, preds, extra)),
-        time_by_width_s=tuple(q.time_per_epoch_train_s for q in preds),
-        inactive_by_width_s=tuple(extra),
-        vram_per_gpu_gb=preds[largest].vram_per_gpu_gb, full_model=specs[largest].name,
-        fits_in_memory=preds[largest].fits_in_memory, inactive_modelled=gpu.mem_bw_gbs > 0)
+        time_train_s=sum(p * t for p, t in zip(probs, times)),
+        energy_train_wh=sum(p * q.power_total_w * t / 3600.0 for p, q, t in zip(probs, preds, times)),
+        time_by_width_s=tuple(times), inactive_by_width_s=tuple(extra),
+        vram_per_gpu_gb=preds[largest].vram_per_gpu_gb, full_model=full.name,
+        fits_in_memory=preds[largest].fits_in_memory, inactive_modelled=gap is None,
+        notes=() if gap is None else (gap,))
 
 
 # ── Quality model: expected best-F1 vs dataset size (empirical prior) ─────────────
