@@ -954,7 +954,9 @@ dan un 3-5 % menos que el 26/11: es la variación entre días del propio benchma
     con `b`. El desfase de la familia ViT en la V100 sigue sin explicar. Una pista para seguir, en
     los propios datos de calibración: a 224 px, con lotes de 8 y 16, todas las redes de la V100
     tardan 42-49 ms por paso, sea cual sea el modelo, el mismo suelo de coste fijo que en §10.
-    `tests/unit/test_attention_hypothesis.py` fija estas cifras.
+    `tests/unit/test_attention_hypothesis.py` fija estas cifras. **Seguido en §9 ("En la V100"):**
+    la radiografía muestra que el error de los ViT está fuera de los bloques, en el coste fijo `d`,
+    que con la GPU cargada se solapa con ella en vez de sumarse.
 - **Descartado: que el coste fijo `d` se solape con la GPU.** Con un procesador lento parecía
   razonable usar `max(GPU, d)` en vez de la suma. Con el mismo protocolo para las dos formas
   (mínimos cuadrados del error en logaritmo, dejando fuera cada modelo), `max` empeora en la 3060 Ti
@@ -1234,6 +1236,64 @@ muestra (otras resoluciones, la T4 y la V100) antes de entrar.
   modelos con muchas hojas por bloque, como Swin, el tiempo de un bloque concreto podría incluir
   algo de espera de la GPU que en el paso limpio se solapa con otro trabajo. Repetirlo con un
   perfilador de núcleos (`torch.profiler`) lo separaría.
+
+### En la V100 (18/12/2026)
+
+Los mismos nueve runs en la V100-PCIE-32GB de VERODE (DermaMNIST a 224 px, AMP, 3 épocas,
+`--xray`, sin pesos preentrenados: no cambian el tiempo), con su paso limpio de referencia
+([`paso_limpio_v100.csv`](research/datos/paso_limpio_v100.csv)) y el ajuste de la V100 del 18/12.
+Datos en [`tiempo_bloques_v100.csv`](research/datos/tiempo_bloques_v100.csv) y
+[`tiempo_bloques_resumen_v100.csv`](research/datos/tiempo_bloques_resumen_v100.csv); el lote está en
+`cluster/experiments/v100_bloques.sh`.
+
+| Modelo | Lote | Paso limpio (ms) | Radiografía sin su medida | Bloques: error de la suma | Error de forma | Predicho | Error del predicho |
+|---|---|---|---|---|---|---|---|
+| ViT-Ti/16 | 128 | 86,0 | +5 % | −30 % | 5 % | 84,5 | −2 % |
+| ViT-S/16 | 32 | 48,7 | **+51 %** | −39 % | 13 % | 65,7 | +35 % |
+| ViT-S/16 | 64 | 78,6 | +6 % | −7 % | 2 % | 99,7 | +27 % |
+| ViT-S/16 | 128 | 143,7 | −3 % | +6 % | 1 % | 167,6 | +17 % |
+| DeiT-III-S | 64 | 85,1 | +11 % | −11 % | 2 % | 103,8 | +22 % |
+| ViT-B/16 | 32 | 98,7 | +9 % | +10 % | 1 % | 130,5 | +32 % |
+| ConvNeXt-T | 32 | 65,5 | **+39 %** | −32 % | 22 % | 79,5 | +21 % |
+| ResNet-50 | 64 | 99,4 | +14 % | −22 % | 13 % | 111,5 | +12 % |
+| Swin-T | 32 | 81,5 | **+37 %** | −50 % | 23 % | 79,0 | −3 % |
+
+(Signos como en la tabla de la 3060 Ti: en los bloques, negativo = más lentos de lo predicho; en el
+paso, positivo = el predicho es más lento que el limpio.)
+
+**Lectura.**
+
+- **En la V100 la medida sí perturba el paso cuando hay poco trabajo por núcleo.** En la 3060 Ti la
+  radiografía, restado su coste, quedaba a ±6 % del paso limpio. Aquí lo alarga un 37-51 % en ViT-S
+  con lote 32, ConvNeXt-T y Swin-T, y un 11-14 % en DeiT-III-S y ResNet-50. Con la GPU bien cargada
+  (ViT-B, ViT-S con lote 64 y 128, ViT-Ti con 128) queda entre −3 % y +9 %. La explicación coherente
+  con todo lo medido: la CPU de ese nodo no lanza los núcleos a tiempo cuando son cortos, y cada
+  *hook* de la radiografía le añade trabajo. En esos runs el tiempo por bloque es tiempo de CPU: los
+  bloques idénticos de ViT-S con lote 32 van de 0,12 a 0,18 ms por imagen a lo largo de la red (error
+  de forma 13 %), mientras que con lote 128 son iguales (1 %). Solo las configuraciones con la GPU
+  cargada sirven para juzgar los bloques.
+- **Con la GPU cargada, los bloques se predicen bien.** En ViT-B y ViT-S con lote 64 y 128 la suma
+  de los bloques queda entre −7 % y +10 % de lo predicho, con un error de forma del 1-2 %, como en la
+  3060 Ti. ViT-Ti con lote 128 es la excepción: el paso apenas cambia con la medida (+5 %), pero sus
+  bloques van un 30 % más lentos de lo predicho; con 0,1 GFLOPs por bloque puede seguir limitado
+  por la CPU.
+- **El error del paso entero está fuera de los bloques: el coste fijo `d` se solapa con la GPU.** El
+  predictor suma `d` = 32 ms por paso. En las configuraciones cargadas, el paso limpio menos los
+  bloques medidos deja solo 7-17 ms para todo lo demás (*patch embedding*, cabeza, pérdida,
+  optimizador y copia del lote): ViT-B, 98,7 − 89,0 = 9,7 ms; ViT-S con lote 64, 6,6 ms; con 128,
+  17,4 ms. El predictor reserva 32-34 ms para eso. De ahí sale el pesimismo de los ViT a 224 px en la
+  V100 que §8 no explicaba (ViT-B, +32 % en tiempo). Con lotes de 8 y 16 pasa lo contrario: el paso
+  no baja de 42-49 ms sea cual sea la red. Las dos cosas encajan con un paso que es el máximo de
+  dos tiempos, el de la GPU y el que tarda la CPU en lanzar el paso, y no su suma.
+- **Por qué `max(GPU, d)` no ganó en §8 (interpretación).** Ese contraste usaba un `d` único para
+  todas las redes. El suelo de CPU depende de cuántos núcleos lanza cada paso, que no es el mismo
+  en Swin-T (muchas operaciones pequeñas) que en ViT-B. Un `d` por red, sacado del número de
+  operaciones del perfil, es el candidato natural.
+
+**Qué no cambia.** Ninguna constante del predictor. **Siguiente paso propuesto:** contar los
+núcleos que lanza cada red por paso (`torch.profiler`, en las dos GPU), probar
+`max(B·(a·F + b·A), d_red)` con `d_red` proporcional a esa cuenta, y validarlo dejando fuera cada
+arquitectura antes de tocar `THROUGHPUT_FITS`.
 
 ## 10. Entrenamiento conjunto de un modelo anidado (15-18/12/2026)
 

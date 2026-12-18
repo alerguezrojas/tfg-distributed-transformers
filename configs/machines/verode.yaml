@@ -6,4 +6,5 @@ data_roots:
     root: ~/datasets/bigearthnet/BigEarthNet-S2
     metadata_dir: ~/datasets/bigearthnet
   panda: ~/datasets/panda   # mosaicos copiados del PC (26/11/2026)
+  medmnist: ~/datasets/medmnist   # dermamnist.npz copiado del PC (18/12/2026)
 checkpoint_dir: checkpoints/verode
