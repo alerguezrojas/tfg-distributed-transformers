@@ -1,0 +1,11 @@
+gpu,model,img_size,batch,train_ips,source
+RTX 3060 Ti,pvt_v2_b2,224,16,229.8,logs/local/benchmark/benchmark_18122026_130742.csv
+RTX 3060 Ti,pvt_v2_b2,224,32,277.8,logs/local/benchmark/benchmark_18122026_130742.csv
+RTX 3060 Ti,poolformer_s24,224,16,239.7,logs/local/benchmark/benchmark_18122026_130756.csv
+RTX 3060 Ti,poolformer_s24,224,32,280.7,logs/local/benchmark/benchmark_18122026_130756.csv
+RTX 3060 Ti,regnety_032,224,16,256.1,logs/local/benchmark/benchmark_18122026_130803.csv
+RTX 3060 Ti,regnety_032,224,32,295.1,logs/local/benchmark/benchmark_18122026_130803.csv
+RTX 3060 Ti,coatnet_0_rw_224,224,16,232.8,logs/local/benchmark/benchmark_18122026_130817.csv
+RTX 3060 Ti,coatnet_0_rw_224,224,32,274.0,logs/local/benchmark/benchmark_18122026_130817.csv
+RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,512,8,50.3,docs/research/datos/throughput_xcit_3060ti.csv
+RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,512,16,57.6,docs/research/datos/throughput_xcit_3060ti.csv

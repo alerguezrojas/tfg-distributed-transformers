@@ -965,6 +965,58 @@ dan un 3-5 % menos que el 26/11: es la variación entre días del propio benchma
   benchmark copia cada lote desde la CPU, y esa copia obliga a la CPU a esperar a la GPU en cada paso,
   como en un entrenamiento real.
 
+**Coste fijo por kernel (18/12/2026), candidato sin adoptar.** El coste fijo `d` es el mismo para
+todas las redes. Pero un paso de ViT lanza unos 730 kernels y uno de MaxViT o EfficientNetV2 unos
+2300-2700, y cada lanzamiento cuesta tiempo de CPU. La prueba sustituye `d/B` por `k·S/B`, con `S`
+el número de operaciones del paso de cada red, y mantiene tres parámetros por GPU. Ajuste por
+mínimos cuadrados sobre el tiempo por imagen, el protocolo de `THROUGHPUT_FITS`.
+`scripts/fixed_cost_study.py` lo calcula todo a partir de los datos. `S` se probó de dos maneras:
+
+- **Operaciones en CPU** (`src.model_profile.op_count`): operaciones de ATen de un forward y un
+  backward, sin vistas ni reservas de memoria. Se calcula sin GPU, como los FLOPs.
+- **Kernels CUDA medidos**: los lanzamientos de un paso real, con AMP y AdamW, contados con
+  `torch.profiler` en la 3060 Ti
+  ([`lanzamientos_cuda_3060ti.csv`](research/datos/lanzamientos_cuda_3060ti.csv)). Se usa la misma
+  cuenta en las tres GPU.
+
+| GPU | Puntos | Arquitecturas | `d/B`: dentro / sin la arquitectura | `k·ops/B` | `k·kernels/B` |
+|---|---|---|---|---|---|
+| RTX 3060 Ti | 45 | 10 | 9,0 % / 10,8 % | 8,0 % / 9,5 % | 7,5 % / 8,9 % |
+| Tesla T4 | 33 | 13 | 12,5 % / 14,2 % | 12,2 % / 13,7 % | 11,6 % / 12,9 % |
+| Tesla V100 | 52 | 14 | 13,4 % / 15,3 % | 13,1 % / 15,3 % | 12,2 % / 14,3 % |
+
+**Fuera de muestra.** Se midieron cinco arquitecturas que ningún ajuste ha visto
+([`throughput_fuera_muestra_3060ti.csv`](research/datos/throughput_fuera_muestra_3060ti.csv)):
+PVTv2-B2, PoolFormer-S24, RegNetY-3.2GF y CoAtNet-0 a 224 px con lotes 16 y 32, y XCiT-S a 512 px.
+Para predecirlas se usa el ajuste de la 3060 Ti con sus 45 puntos.
+
+| Red | Lote | Medido (img/s) | `d/B` | `k·ops/B` | `k·kernels/B` |
+|---|---|---|---|---|---|
+| PVTv2-B2 | 16 / 32 | 229,8 / 277,8 | +10 % / +6 % | +9 % / +8 % | −2 % / +0 % |
+| PoolFormer-S24 | 16 / 32 | 239,7 / 280,7 | +28 % / +31 % | +26 % / +33 % | +11 % / +22 % |
+| RegNetY-3.2GF | 16 / 32 | 256,1 / 295,1 | +30 % / +38 % | +16 % / +30 % | +9 % / +25 % |
+| CoAtNet-0 | 16 / 32 | 232,8 / 274,0 | +1 % / −1 % | +3 % / +2 % | +0 % / +0 % |
+| XCiT-S, 512 px | 8 / 16 | 50,3 / 57,6 | +35 % / +28 % | +14 % / +17 % | +16 % / +19 % |
+| **Error medio** | | | **20,9 %** | **15,8 %** | **10,7 %** |
+
+- **Con los kernels medidos, el error con arquitecturas nuevas se reduce a la mitad** (20,9 → 10,7 %).
+  Dejando fuera cada arquitectura también gana en las tres GPU, de 1 a 2 puntos. `k` sale entre 17
+  y 30 µs por kernel: es el orden del coste de lanzar una operación desde PyTorch.
+- **La cuenta en CPU se queda a medio camino** (15,8 %) y en la V100 no gana nada. Sigue a los
+  kernels con R² = 0,905, pero a PoolFormer y PVTv2 les cuenta menos de la mitad (670-700 frente a
+  1600-1670): en CUDA sus capas lanzan varios kernels donde en CPU hay una sola operación.
+- **Qué sigue fallando.** PoolFormer y RegNetY con lote 32 quedan un 22-25 % optimistas incluso con
+  los kernels, y XCiT un 16-19 %. El coste que falta crece con el lote, así que no es coste fijo:
+  es cómputo o tráfico que F y A no ven.
+- **Por qué no se adopta todavía.** Haría falta guardar en cada `ModelSpec` los kernels medidos
+  (una GPU para medirlos) o aceptar la mitad de la mejora con la cuenta en CPU. Además, la cuenta de
+  la 3060 Ti se usa también en la T4 y la V100, donde la atención va por otros kernels. Antes de
+  tocar `THROUGHPUT_FITS` hay que contar los kernels en la propia V100 y repetir la validación
+  fuera de muestra en una segunda GPU.
+- **Dos fallos encontrados al medir.** MobileNetV3 no entrenaba: la cabeza tomaba `num_features`
+  en vez de `head_hidden_size`. Se arregló en `src/models/vit.py`. CaiT no se puede perfilar: el
+  contador de FLOPs falla con su atención de clase. Por eso queda fuera de la tabla.
+
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
 1024 px y 64 tiles a 768 px, ViT-B y SwinV2-T con 36 tiles a 768 px (`docs/datasets/panda.md`,

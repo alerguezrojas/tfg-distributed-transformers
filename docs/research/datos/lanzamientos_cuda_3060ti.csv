@@ -1,0 +1,20 @@
+gpu,model,img_size,launches,ops
+NVIDIA GeForce RTX 3060 Ti,coatnet_0_rw_224,224,1212,626
+NVIDIA GeForce RTX 3060 Ti,convnext_small,512,1734,760
+NVIDIA GeForce RTX 3060 Ti,convnext_tiny,224,916,400
+NVIDIA GeForce RTX 3060 Ti,deit3_small_patch16_224,224,825,476
+NVIDIA GeForce RTX 3060 Ti,efficientnet_b0,224,1053,631
+NVIDIA GeForce RTX 3060 Ti,efficientnet_b3,224,1699,1013
+NVIDIA GeForce RTX 3060 Ti,eva02_small_patch14_224,224,1320,838
+NVIDIA GeForce RTX 3060 Ti,maxvit_tiny_tf_512,512,2676,1820
+NVIDIA GeForce RTX 3060 Ti,poolformer_s24,224,1605,671
+NVIDIA GeForce RTX 3060 Ti,pvt_v2_b2,224,1668,698
+NVIDIA GeForce RTX 3060 Ti,regnety_032,224,1664,838
+NVIDIA GeForce RTX 3060 Ti,resnet50,224,842,410
+NVIDIA GeForce RTX 3060 Ti,swin_tiny_patch4_window7_224,224,1323,811
+NVIDIA GeForce RTX 3060 Ti,swinv2_tiny_window8_256,512,2201,1484
+NVIDIA GeForce RTX 3060 Ti,tf_efficientnetv2_s,224,2282,1338
+NVIDIA GeForce RTX 3060 Ti,vit_base_patch16_224,224,730,380
+NVIDIA GeForce RTX 3060 Ti,vit_small_patch16_224,224,730,380
+NVIDIA GeForce RTX 3060 Ti,vit_tiny_patch16_224,224,729,380
+NVIDIA GeForce RTX 3060 Ti,xcit_small_12_p16_224,512,2358,1444
