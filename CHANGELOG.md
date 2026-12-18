@@ -11,6 +11,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   la atención con la forma de cada punto de calibración. Datos de la 3060 Ti y la V100 en
   `docs/research/datos/atencion_{sdpa,formas}_*.csv`.
 
+- **Estudio bloque a bloque en la V100** ([`docs/performance_model.md`](docs/performance_model.md)
+  §9, "En la V100"): los nueve runs con `--xray` de la 3060 Ti repetidos en VERODE
+  (`cluster/experiments/v100_bloques.sh`) y su paso limpio de referencia
+  (`docs/research/datos/{paso_limpio,tiempo_bloques,tiempo_bloques_resumen}_v100.csv`). Con la GPU
+  cargada los bloques se predicen dentro del 10 %; el pesimismo de los ViT a 224 px está fuera de
+  ellos: el coste fijo `d` (32 ms) se solapa con la GPU en vez de sumarse. En las configuraciones
+  ligeras la CPU de ese nodo limita el paso y la radiografía lo alarga un 37-51 %.
+- **DermaMNIST en el perfil de VERODE** (`configs/machines/verode.yaml`).
+
 ### Cambiado
 
 - **La hipótesis de FlashAttention en la V100, medida** ([`docs/performance_model.md`](docs/performance_model.md)

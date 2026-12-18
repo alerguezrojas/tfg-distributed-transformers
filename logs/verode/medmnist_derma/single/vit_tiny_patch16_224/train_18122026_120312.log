@@ -1,0 +1,33 @@
+2026-12-18 12:03:41 [INFO ] Configuración: modelo=vit_tiny_patch16_224 | batch=128/GPU (global=128) | epochs=3 | lr=0.0001 | precision=amp | loss=ce | train=7007 | val=1003 | dataset=medmnist_derma | seed=42 | freeze_backbone=false | backbone=timm
+2026-12-18 12:03:41 [INFO ] Iniciando entrenamiento — 3 epochs
+2026-12-18 12:03:43 [INFO ] 
+── Epoch 001/003 ────────────────────────────
+2026-12-18 12:03:52 [INFO ]   loss           train=1.1695  val=1.0507
+2026-12-18 12:03:52 [INFO ]   f1             train=0.1221  val=0.1267
+2026-12-18 12:03:52 [INFO ]   accuracy       train=0.6529  val=0.6720
+2026-12-18 12:03:52 [INFO ]   precision      val=0.1755
+2026-12-18 12:03:52 [INFO ]   recall         val=0.1489
+2026-12-18 12:03:52 [INFO ]   auc            val=0.6933
+2026-12-18 12:03:57 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-18 12:04:02 [INFO ]   ETA: 0h 00m  (8s/epoch, best_auc=0.6933)
+2026-12-18 12:04:03 [INFO ] 
+── Epoch 002/003 ────────────────────────────
+2026-12-18 12:04:11 [INFO ]   loss           train=0.9832  val=0.9130
+2026-12-18 12:04:11 [INFO ]   f1             train=0.1708  val=0.2116
+2026-12-18 12:04:11 [INFO ]   accuracy       train=0.6663  val=0.6889
+2026-12-18 12:04:11 [INFO ]   precision      val=0.2914
+2026-12-18 12:04:11 [INFO ]   recall         val=0.2028
+2026-12-18 12:04:11 [INFO ]   auc            val=0.8387
+2026-12-18 12:04:16 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-18 12:04:21 [INFO ]   ETA: 0h 00m  (6s/epoch, best_auc=0.8387)
+2026-12-18 12:04:22 [INFO ] 
+── Epoch 003/003 ────────────────────────────
+2026-12-18 12:04:29 [INFO ]   loss           train=0.8962  val=0.8725
+2026-12-18 12:04:29 [INFO ]   f1             train=0.2162  val=0.2202
+2026-12-18 12:04:29 [INFO ]   accuracy       train=0.6780  val=0.6859
+2026-12-18 12:04:29 [INFO ]   precision      val=0.2144
+2026-12-18 12:04:29 [INFO ]   recall         val=0.2308
+2026-12-18 12:04:29 [INFO ]   auc            val=0.8538
+2026-12-18 12:04:34 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-18 12:04:40 [INFO ]   ETA: 0h 00m  (6s/epoch, best_auc=0.8538)
+2026-12-18 12:04:41 [INFO ] Entrenamiento completado — mejor Val AUC: 0.8538
