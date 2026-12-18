@@ -19,9 +19,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   [−0,051; +0,001] en Radboud, con el mismo signo a 512 px. XCiT-S iguala a ViT-B con la misma entrada
   en un tercio del tiempo por época (361 s frente a 1185 s). Logs en
   `logs/verode/panda/single/{histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k}/`.
-- **Coste medido del entrenamiento conjunto de un modelo elástico** en la 3060 Ti
-  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i`; falta el
-  término de los pesos que cada ancho no usa.
+- **Coste del entrenamiento conjunto de un modelo elástico**, medido en la 3060 Ti y la V100
+  ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i` en las dos.
+  `predict_joint_training` suma ahora lo que cuesta en cada paso cada parámetro que el ancho no usa
+  (`INACTIVE_PARAM_BYTES` = 108 bytes por parámetro, dividido por el ancho de banda de la GPU), calibrado
+  en la 3060 Ti y validado en la V100 (0,120 ms por millón predichos frente a 0,140 medidos). Con él, el
+  paso conjunto se predice a menos del 1 % en las dos GPU (antes, entre un 2 y un 9 % corto). Datos en
+  `docs/research/datos/costes_elasticos_v100.csv`.
 - **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
 
 ## [1.12.0] - 2026-12-15

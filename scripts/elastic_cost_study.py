@@ -54,7 +54,8 @@ from src import precision as precision_mod  # noqa: E402
 from src.model_profile import resolve_model_spec  # noqa: E402
 from src.models.elastic import FFN_WIDTHS, SIZES, match_width, submodel_name  # noqa: E402
 from src.models.vit import TimmClassifier  # noqa: E402
-from src.performance_model import estimate_vram_gb, gpu_spec, train_throughput  # noqa: E402
+from src.performance_model import (estimate_vram_gb, gpu_spec, inactive_weights_step_s,  # noqa: E402
+                                   train_throughput)
 
 DATA = REPO / "docs" / "research" / "datos"
 KINDS = ("independent", "elastic_fixed", "elastic_sampled")
@@ -276,8 +277,15 @@ class Predictor:
         return (own, mean(s.params_m for s in specs), mean(s.gflops_fwd for s in specs),
                 mean(s.saved_gb_per_img or math.nan for s in specs))
 
-    def ips(self, width: float) -> float:
-        return self._ips.get(match_width(width), math.nan)
+    def ips(self, width: float, elastic: bool = False) -> float:
+        """img/s de la red de ``width``; con ``elastic``, la del elástico con ese ancho activo: el
+        mismo paso más lo que cuestan los pesos que no usa (:func:`inactive_weights_step_s`)."""
+        ips = self._ips.get(match_width(width), math.nan)
+        full, spec = self.specs[1.0], self.specs[match_width(width)]
+        if not elastic or math.isnan(ips) or full is None or spec is None or self.gpu is None:
+            return ips
+        extra = inactive_weights_step_s(full, spec, self.gpu)
+        return ips if extra is None else self.batch / (self.batch / ips + extra)
 
     def vram(self, width: float, elastic: bool = False) -> float:
         """VRAM del modelo de ``width``; con ``elastic``, la de entrenar el completo con ese ancho
@@ -290,10 +298,11 @@ class Predictor:
         return estimate_vram_gb(spec, self.batch, self.precision)
 
     def joint_ips(self, widths: dict[float, float]) -> float:
-        """Paso medio ``Σ p_i·t_i`` con ``t_i = batch / ips_i`` y ``widths`` = {ancho: p_i}."""
-        if any(math.isnan(self.ips(w)) for w in widths):
+        """Paso medio ``Σ p_i·t_i`` con ``t_i = batch / ips_i`` del elástico con el ancho ``i``
+        (pesos inactivos incluidos) y ``widths`` = {ancho: p_i}."""
+        if any(math.isnan(self.ips(w, elastic=True)) for w in widths):
             return math.nan
-        step_s = sum(p * self.batch / self.ips(w) for w, p in widths.items())
+        step_s = sum(p * self.batch / self.ips(w, elastic=True) for w, p in widths.items())
         return self.batch / step_s
 
 
@@ -423,7 +432,8 @@ def run_one(case: tuple, env: dict, args, device: torch.device, pred: Predictor,
     row = base_row(env, case, elastic, args, rep, order)
     if kind == "elastic_fixed":
         return run_case(lambda: new_model(elastic), row, args, device, pred, kind, width,
-                        pred.ips(width), pred.vram(width, elastic=True), fixed_width=width)
+                        pred.ips(width, elastic=True), pred.vram(width, elastic=True),
+                        fixed_width=width)
     uniform = {w: 1 / len(FFN_WIDTHS) for w in FFN_WIDTHS}
     return run_case(lambda: new_model(elastic), row, args, device, pred, kind, None,
                     pred.joint_ips(uniform), pred.vram(1.0, elastic=True), scheduled=True)

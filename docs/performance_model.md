@@ -1168,11 +1168,12 @@ muestra (otras resoluciones, la T4 y la V100) antes de entrar.
   algo de espera de la GPU que en el paso limpio se solapa con otro trabajo. Repetirlo con un
   perfilador de núcleos (`torch.profiler`) lo separaría.
 
-## 10. Entrenamiento conjunto de un modelo anidado (hipótesis, 15/12/2026)
+## 10. Entrenamiento conjunto de un modelo anidado (15-18/12/2026)
 
-**Estado: medido en la RTX 3060 Ti (15/12/2026); falta validarlo en la V100.** La media de tiempos
-`Σ p_i · t_i` se cumple, pero los `t_i` de las redes pequeñas independientes se quedan cortos: hay
-que añadir el coste de los pesos que el ancho no usa (abajo, "Resultado en la 3060 Ti").
+**Estado: calibrado en la RTX 3060 Ti (15/12/2026) y validado fuera de muestra en la V100
+(18/12/2026).** La media de tiempos `Σ p_i · t_i` se cumple en las dos GPU, y con el término de los
+pesos que el ancho no usa (`INACTIVE_PARAM_BYTES`, abajo) el paso conjunto se predice a menos del 1 %
+partiendo de las redes pequeñas independientes.
 
 Cada submodelo de un ViT con el FFN anidado ([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
 lo mide (`params`, `GFLOPs`, GB guardados) y el predictor ya da su tiempo (tres términos con AMP),
@@ -1187,7 +1188,10 @@ su memoria y su energía como los de cualquier ViT. El coste del entrenamiento *
   entera en todos los pasos (las neuronas sin usar reciben gradiente cero, no desaparecen) y el paso
   ancho tiene más activaciones: `estimate_vram_gb(spec_completo, lote)`. El pico no baja por
   entrenar anchos pequeños.
-- **Sin constantes nuevas:** todo sale de `predict` (`THROUGHPUT_FITS`, `K_SAVED_*`).
+- **Pesos inactivos: `x_i`.** El ancho `i` corre dentro de la red completa y paga, en cada paso,
+  los parámetros que no usa: `x_i = (P_completo − P_i) · INACTIVE_PARAM_BYTES / ancho de banda`,
+  por el número de pasos de la época. Es la única constante propia; lo demás sale de `predict`
+  (`THROUGHPUT_FITS`, `K_SAVED_*`). El tiempo queda `Σ p_i · (t_i + x_i)`.
 
 Lo que podía fallar, escrito antes de medir: que el recorte del FFN (`F.linear` sobre un prefijo
 no contiguo de `fc2`) cueste más que la red pequeña real; que la forma `a·F + b·A` no valga con un
@@ -1220,8 +1224,8 @@ media de las dos pasadas:
 
 - **`Σ p_i · t_i` se cumple** si cada `t_i` es el del elástico con ese ancho: la media y el paso
   conjunto difieren un 0,03 % en ViT-S y ViT-B. Alternar anchos no añade coste.
-- **Con los `t_i` de las redes independientes, que es lo que usa `predict_joint_training`, se queda
-  corto** un 4 % en ViT-S y un 9 % en ViT-B, antes de sumar el error del propio predictor.
+- **Con los `t_i` de las redes independientes (lo que usaba `predict_joint_training` antes del
+  término de la V100) se queda corto** un 4 % en ViT-S y un 9 % en ViT-B, antes de sumar el error del propio predictor.
 - **La diferencia crece en línea recta con los pesos que el ancho no usa:** 0,24 ms por millón de
   parámetros, tanto en ViT-S (0,23) como en ViT-B (0,24), con un residuo máximo de 0,23 ms; a ancho
   completo es cero. Encaja con que el optimizador recorre la red entera en cada paso (*interpretación*:
@@ -1238,5 +1242,41 @@ El predictor, aparte de lo conjunto, acierta las redes independientes de ViT-B (
 en tiempo), pero es pesimista en las pequeñas a 224 px: +18 a +23 % en ViT-S y +35 a +46 % en ViT-Ti,
 donde el coste fijo por paso calibrado (18 ms) es casi todo el paso medido (21-26 ms).
 
-**Siguiente.** El término `k · P_inactivos` no se añade todavía al predictor: `k` sale de una sola
-GPU. El mismo estudio está en cola en la V100; si la forma lineal se repite allí, se incorpora.
+### Validación en la V100 (18/12/2026)
+
+El mismo estudio en la V100-PCIE-32GB de VERODE con lotes 32 y 64, 108 medidas sin fallos
+([`costes_elasticos_v100.csv`](research/datos/costes_elasticos_v100.csv)). ViT-Ti con los dos lotes y
+ViT-S con lote 32 no sirven: todas sus variantes tardan unos 42 ms por paso, el suelo de coste fijo
+de ese nodo, y no se distinguen. Quedan ViT-B con lotes 32 y 64 y ViT-S con lote 64.
+
+- **`Σ p_i · t_i` se cumple otra vez:** el paso conjunto difiere de la media de los anchos un 0,0-0,2 %.
+- **El coste de los pesos inactivos tiene la misma forma:** lineal en los parámetros sin usar, por
+  el origen, 0,140 ms por millón, y **no depende del lote** (ViT-B: 6,65 y 6,63 ms con lotes 32 y 64
+  en el ancho dff/8). Es un coste por paso, como el del optimizador.
+- **Pasado a bytes, coincide entre las dos GPU:** 0,242 ms/M × 448 GB/s = 108 bytes por parámetro
+  en la 3060 Ti y 0,140 ms/M × 900 GB/s = 126 bytes en la V100. Es del orden de lo que mueven el
+  `GradScaler` y AdamW por parámetro en fp32 (*interpretación*: no se ha medido el optimizador
+  aparte).
+
+**Término añadido al predictor** (`INACTIVE_PARAM_BYTES` = 108, `inactive_weights_step_s`), con la
+constante de la 3060 Ti y la V100 como validación: predice 0,120 ms/M frente a 0,140 medidos, un 14 %
+corto en el término y menos del 1 % del paso. Paso conjunto, partiendo de los tiempos **medidos** de
+las redes independientes para separar este término del error del propio predictor:
+
+| GPU, modelo y lote | Conjunto medido | Media de las independientes | Con el término |
+|---|---|---|---|
+| RTX 3060 Ti, ViT-S, 32 (calibración) | 47,8 ms | 46,0 (−3,8 %) | 47,8 (+0,1 %) |
+| RTX 3060 Ti, ViT-B, 16 (calibración) | 81,3 ms | 74,0 (−9,0 %) | 81,2 (−0,1 %) |
+| V100, ViT-S, 64 | 59,4 ms | 58,4 (−1,6 %) | 59,3 (−0,1 %) |
+| V100, ViT-B, 32 | 79,4 ms | 75,1 (−5,3 %) | 78,8 (−0,8 %) |
+| V100, ViT-B, 64 | 138,0 ms | 133,5 (−3,2 %) | 137,2 (−0,6 %) |
+
+**Dos medidas distintas del paso.** El estudio deja el lote fijo en la GPU; el benchmark de
+calibración (`paravit benchmark`) copia cada lote desde la CPU, como el entrenamiento real. En la
+V100, con un nodo de CPU lenta, eso pesa en las redes pequeñas: ViT-S a 224 px da un 14-17 % más
+de img/s en el estudio que en el benchmark y ViT-B solo un 4 %. Por eso el error del predictor en
+cada red suelta se mide contra el benchmark (§8), no contra este estudio; las diferencias entre
+anchos, que comparan dos variantes con el mismo protocolo, no se ven afectadas.
+
+**Siguiente.** El primer entrenamiento conjunto real (con datos), para ver si el término se mantiene
+cuando el paso incluye la carga de datos.

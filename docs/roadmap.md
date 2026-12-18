@@ -22,12 +22,12 @@
   apartado en el artículo (transferencia desigual de un modelo de base entre centros).
 - **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
-- **Modelos elásticos, primera fase** (MatViT, PR #407). Medido en la 3060 Ti
-  ([`performance_model.md`](performance_model.md) §10): el entrenamiento conjunto cuesta exactamente la
-  media de los pasos de cada ancho, pero partir de las redes pequeñas independientes se queda un
-  4-9 % corto, porque el paso sigue pagando los pesos que el ancho no usa. **Siguiente paso:** repetirlo
-  en la V100 (encolado detrás de HistoEncoder), llevar ese término al predictor si la forma se
-  mantiene y hacer el primer entrenamiento conjunto.
+- **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
+  nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
+  §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada
+  parámetro que el ancho no usa (108 bytes por parámetro entre el ancho de banda; 126 medidos en la V100).
+  Con ese término, `predict_joint_training` acierta el paso conjunto a menos del 1 % en las dos GPU.
+  **Siguiente paso:** el primer entrenamiento conjunto real, con datos.
 - **Web v2** (PR #408): sistema visual "Lámina", reproducción de un entrenamiento y visor por capas
   rehecho ([`web_v2.md`](web_v2.md)). Al autor le gusta cómo va quedando (15/12). Arreglado que la
   cabecera de las tablas con desplazamiento tapara filas (PR #410).
