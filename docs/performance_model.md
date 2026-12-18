@@ -922,11 +922,39 @@ dan un 3-5 % menos que el 26/11: es la variación entre días del propio benchma
 
   En las redes de atención global, el coste en la V100 crece con la resolución más deprisa de lo que
   explican FLOPs y bytes guardados: el modelo es pesimista con pocos *tokens* y optimista con muchos.
-  En la 3060 Ti la tendencia es mucho más suave (−11 %, −4 %, −3 %). *Hipótesis sin medir:* la V100
-  (sm70) no puede usar FlashAttention en PyTorch y la atención va por un kernel más lento cuanto más
-  larga es la secuencia. Swin y MaxViT siguen optimistas en las dos GPU, por el coste por bloque sin
-  FLOPs de §9. Con este dato, ViT-B a 224 px queda un 25 % pesimista: es un límite de la forma
-  `a·F + b·A + d/B`, no de los datos.
+  En la 3060 Ti la tendencia es mucho más suave (−11 %, −4 %, −3 %). Swin y MaxViT siguen
+  optimistas en las dos GPU, por el coste por bloque sin FLOPs de §9. Con este dato, ViT-B a 224 px
+  queda un 25 % pesimista: es un límite de la forma `a·F + b·A + d/B`, no de los datos.
+- **Comprobado: la V100 no tiene FlashAttention, pero eso no explica el error** (18/12/2026). La
+  hipótesis era que en sm70 la atención va por un kernel más lento. `scripts/attention_backend_study.py`
+  mide la atención sola (fwd+bwd en fp16, cabezas de 64) en las dos GPU
+  (`docs/research/datos/atencion_sdpa_*.csv`), con las formas exactas de cada punto de calibración
+  (`atencion_formas_*.csv`):
+
+| Con forma de ViT-B, lote 32 | 197 *tokens* | 577 | 1025 |
+|---|---|---|---|
+| V100: kernel `efficient` (TFLOPS útiles) | 7,3 | 12,9 | 15,1 |
+| V100: GEMM de la MLP | 68,5 | 75,6 | 77,8 |
+| 3060 Ti: kernel `flash` | 9,0 | 17,7 | 19,5 |
+| 3060 Ti: GEMM de la MLP | 24,3 | 30,7 | 33,4 |
+
+  - **La primera parte se cumple.** PyTorch elige `efficient` en la V100 porque `flash` no está
+    disponible en sm70. Ese kernel rinde entre 5 y 9 veces menos que un GEMM de la misma GPU (de
+    197 a 1025 *tokens*); en la 3060 Ti, `flash` rinde entre 1,7 y 2,7 veces menos. En los puntos de
+    calibración, la atención es el 12-45 % del paso de un ViT en la V100 y el 7-32 % en la 3060 Ti:
+    lo que `a·F` cobra por esos FLOPs se queda corto.
+  - **Pero no es lo que falla.** El contraste resta del paso medido la atención medida (y sus
+    FLOPs de `F`) y reajusta `a`, `b` y `d`. La tendencia con la resolución desaparece: en la V100,
+    la mediana de los ViT queda en −12 %, −13 % y −7 % a 224, 384 y 512 px. Pero el error medio no
+    baja (13,5 % → 13,3 % en la V100) y en la 3060 Ti sube (9,0 % → 10,4 %). Los ViT siguen un 10 %
+    pesimistas en la V100.
+  - **Decisión:** no se añade un término de atención. Exigiría medir la atención en cada GPU, no
+    mejora la predicción y deja `a` en un valor imposible: equivale a 126 TFLOPS en fp16, por
+    encima de los 112 de pico de la V100 (sin el término, 52). Es señal de que el ajuste compensa
+    con `b`. El desfase de la familia ViT en la V100 sigue sin explicar. Una pista para seguir, en
+    los propios datos de calibración: a 224 px, con lotes de 8 y 16, todas las redes de la V100
+    tardan 42-49 ms por paso, sea cual sea el modelo, el mismo suelo de coste fijo que en §10.
+    `tests/unit/test_attention_hypothesis.py` fija estas cifras.
 - **Descartado: que el coste fijo `d` se solape con la GPU.** Con un procesador lento parecía
   razonable usar `max(GPU, d)` en vez de la suma. Con el mismo protocolo para las dos formas
   (mínimos cuadrados del error en logaritmo, dejando fuera cada modelo), `max` empeora en la 3060 Ti

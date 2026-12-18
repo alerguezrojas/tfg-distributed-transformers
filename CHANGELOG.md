@@ -4,6 +4,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Estudio de la atención sola por *backend*** (`scripts/attention_backend_study.py`): mide fwd+bwd
+  de `scaled_dot_product_attention` con cada *backend* y longitud junto a un GEMM de referencia, y
+  la atención con la forma de cada punto de calibración. Datos de la 3060 Ti y la V100 en
+  `docs/research/datos/atencion_{sdpa,formas}_*.csv`.
+
+### Cambiado
+
+- **La hipótesis de FlashAttention en la V100, medida** ([`docs/performance_model.md`](docs/performance_model.md)
+  §8). La V100 no tiene FlashAttention y su kernel de atención rinde de 5 a 9 veces menos que un
+  GEMM, pero restarlo del ajuste no baja el error (13,5 → 13,3 % en la V100; en la 3060 Ti sube de
+  9,0 a 10,4 %). El predictor no cambia. `tests/unit/test_attention_hypothesis.py` fija las cifras.
+
 ## [1.13.0] - 2026-12-18
 
 Página Modelos en la web, resultados de HistoEncoder en PANDA a 512 y 1024 px, coste del
