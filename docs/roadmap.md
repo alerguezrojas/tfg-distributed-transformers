@@ -43,6 +43,10 @@
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
 
+**Publicado en la 1.13.0 (18/12/2026):** página Modelos, HistoEncoder en PANDA (512 y 1024 px),
+pesos inactivos de los modelos elásticos en el predictor, calibración de la V100 ampliada y la web
+sin desbordes en el móvil.
+
 **Publicado en la 1.12.0 (15/12/2026):** MatViT, HistoEncoder como backbone, web "Lámina" y la
 documentación pública. Los experimentos de arriba siguen en marcha y no forman parte de la versión.
 
