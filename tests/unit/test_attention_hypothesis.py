@@ -100,12 +100,14 @@ def test_v100_has_no_flash_attention_and_its_kernel_is_slow():
         v100 = list(csv.DictReader(f))
     with open(DATA / "atencion_sdpa_3060ti.csv", newline="") as f:
         ti = list(csv.DictReader(f))
-    assert {r["default"] for r in v100} == {"efficient"} and all(r["flash_ms"] == "" for r in v100)
+    assert {r["default"] for r in v100} == {"efficient"}
+    assert all(r["flash_ms"] == "" for r in v100)
     assert {r["default"] for r in ti} == {"flash"}
     # At ViT-B 384 px (577 tokens): attention vs GEMM efficiency, ~0.17 on the V100, ~0.58 on the 3060 Ti.
     ratio = lambda r: float(r[f'{r["default"]}_tflops']) / float(r["gemm_tflops"])  # noqa: E731
     at577 = lambda rows: next(r for r in rows if r["n"] == "577")                        # noqa: E731
-    assert ratio(at577(v100)) < 0.2 < 0.5 < ratio(at577(ti))
+    assert ratio(at577(v100)) < 0.2
+    assert ratio(at577(ti)) > 0.5
 
 
 def test_measured_attention_flattens_the_v100_resolution_trend():
@@ -113,7 +115,8 @@ def test_measured_attention_flattens_the_v100_resolution_trend():
     at 512 px; with the attention measured they keep one level at every size."""
     pts, before = _fit("Tesla V100", False)
     _, after = _fit("Tesla V100", True)
-    assert _vit_median(pts, before, 224) < -0.10 and _vit_median(pts, before, 512) > 0.05
+    assert _vit_median(pts, before, 224) < -0.10
+    assert _vit_median(pts, before, 512) > 0.05
     assert all(-0.15 < _vit_median(pts, after, s) < -0.05 for s in (224, 384, 512))
 
 

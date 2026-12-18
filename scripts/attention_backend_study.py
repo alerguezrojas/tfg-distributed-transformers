@@ -9,8 +9,10 @@ in PyTorch, so global attention might cost more than its FLOPs say as the sequen
 * ``--points B:H:N[:d]``: one attention layer (default backend) per shape, the shapes of the
   calibration points of the three-term model (``throughput_arquitecturas_amp.csv``).
 
-    uv run python scripts/attention_backend_study.py --out docs/research/datos/atencion_sdpa_3060ti.csv
-    uv run python scripts/attention_backend_study.py --points 16:6:197 16:12:577 --out formas.csv
+    uv run python scripts/attention_backend_study.py --out atencion_sdpa_3060ti.csv
+    uv run python scripts/attention_backend_study.py --points 16:6:197 16:12:577 --out atencion_formas_3060ti.csv
+
+``--out`` is a file name inside ``docs/research/datos/``, where the study's data live.
 
 Needs a CUDA GPU. The results and what they mean are in docs/performance_model.md §8.
 """
@@ -19,6 +21,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from pathlib import Path
 
 import torch
 import torch.nn.functional as F
@@ -31,6 +34,16 @@ BACKENDS = {
 }
 DEFAULT_LENGTHS = [50, 197, 401, 577, 785, 1025]     # ViT/16 at 112, 224, 320, 384, 448, 512 px
 HEAD_DIM = 64
+DATA = Path(__file__).resolve().parent.parent / "docs" / "research" / "datos"
+
+
+def output_path(name: str) -> Path:
+    """``docs/research/datos/<name>``; any other folder, or a name that is not a CSV, is refused."""
+    base = DATA.resolve()
+    path = (base / name).resolve()
+    if path.parent != base or path.suffix != ".csv":
+        raise SystemExit(f"--out must be a CSV file name inside {base}, got {name!r}")
+    return path
 
 
 def time_ms(fn, warmup: int = 10, reps: int = 30) -> float:
@@ -141,16 +154,17 @@ def main(argv=None) -> int:
     p.add_argument("--heads", type=int, default=12)
     p.add_argument("--lengths", type=int, nargs="+", default=DEFAULT_LENGTHS)
     p.add_argument("--points", nargs="+", default=None, help="B:H:N[:d] shapes (default backend)")
-    p.add_argument("--out", default="", help="CSV to write")
+    p.add_argument("--out", default="", help="CSV file name, written in docs/research/datos/")
     args = p.parse_args(argv)
+    out = output_path(args.out) if args.out else None
     if not torch.cuda.is_available():
         print("needs a CUDA GPU", file=sys.stderr)
         return 1
     props = torch.cuda.get_device_properties(0)
     print(f"# {props.name} sm{props.major}{props.minor} torch {torch.__version__}")
     rows = measure_points(args.points) if args.points else sweep(args.batch, args.heads, args.lengths)
-    if args.out:
-        with open(args.out, "w", newline="") as fh:
+    if out is not None:
+        with out.open("w", newline="") as fh:
             writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
