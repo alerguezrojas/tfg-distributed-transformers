@@ -81,7 +81,8 @@ def test_the_cost_is_the_predictors_and_carries_the_measure_of_the_same_setup():
     assert by_gpu["Tesla T4"].img_s == pytest.approx(expected)
     same = [m.img_s for m in view.measured if (m.gpu, m.img_size, m.batch) == ("Tesla T4", 224, view.batch)]
     assert same and by_gpu["Tesla T4"].measured_img_s == same[0]
-    assert all(c.measured_img_s is None for c in ModelCatalog(_Store([])).view(VIT_B).costs)
+    vit_b = {c.gpu: c.measured_img_s for c in ModelCatalog(_Store([])).view(VIT_B).costs}
+    assert vit_b == {"RTX 3060 Ti": None, "Tesla T4": None, "Tesla V100": 325.1}   # VERODE, 18/12/2026
 
 
 def test_measured_speeds_go_from_fast_to_slow_and_only_where_the_network_was_measured():
