@@ -858,14 +858,16 @@ lotes de 8 a 64, donde se queda corto: el coste fijo por paso de la V100 es casi
 la 3060 Ti. En fp32, donde el predictor aún usa solo FLOPs (MFU), el error es de 114 % a 224 px y
 54 % a 512 px, en las dos direcciones (−40 % en ViT y ResNet, +200 % o más en EfficientNet).
 
-**Calibración (dentro de muestra).** El mismo diseño de 33 medidas que la T4 (13 modelos a 512 px
-con lote 16 y 5 a 224 px con lotes 8-64) da `a = 1,24e-4 s/GFLOP`, `b = 8,75e-3 s/GB` y
-**`d = 34 ms` por paso** (`THROUGHPUT_FITS`): 13 % de error medio, 15 % dejando fuera cada modelo.
+**Calibración (dentro de muestra, 26/11/2026; ampliada el 18/12, abajo).** El mismo diseño de 33
+medidas que la T4 (13 modelos a 512 px con lote 16 y 5 a 224 px con lotes 8-64) dio
+`a = 1,24e-4 s/GFLOP`, `b = 8,75e-3 s/GB` y **`d = 34 ms` por paso**: 13 % de error medio, 15 %
+dejando fuera cada modelo. Desde el 18/12, `THROUGHPUT_FITS` usa el ajuste de 52 puntos (`d = 32 ms`).
 `d` duplica el de las otras dos GPU (18-20 ms). Hipótesis sin medir: es trabajo del procesador del
 nodo (un Xeon Gold 6230N a 2,3 GHz), no de la GPU.
 
 **Validación con entrenamientos reales** (tiempo por época con validación, mediana sin la primera
-época; `scripts/predictor_architecture_study.py`):
+época; `scripts/predictor_architecture_study.py`; la columna "Calibrado" es la del ajuste del 26/11,
+y el del 18/12 da el mismo 13 % de media):
 
 | Modelo | Real | Sin calibrar | Calibrado | Solo FLOPs |
 |---|---|---|---|---|
@@ -897,10 +899,47 @@ nodo (un Xeon Gold 6230N a 2,3 GHz), no de la GPU.
   y la energía de toda predicción en V100 salía un 45 % baja: `train_power_w` pasa a 181 W
   (calibración con estos mismos runs).
 
+**Ampliación de la calibración (18/12/2026).** A la V100 le faltaban los puntos que la 3060 Ti sí
+tiene: las 10 arquitecturas a 384 px y 5 de ellas a 224 px, con lote 16. Se midieron con el mismo
+benchmark, junto con ViT-Ti y ViT-B a 224 px con lotes 32 y 64: 19 puntos nuevos
+(`logs/verode/benchmark/throughput_v100_18122026.csv`). Repetidos, ViT-S a 224 px con lotes 32 y 64
+dan un 3-5 % menos que el 26/11: es la variación entre días del propio benchmark.
+
+- **Validación fuera de muestra:** el ajuste de 33 puntos predijo los 19 nuevos con un **16,5 % de
+  error medio, pesimista en 15 de 19** (mediana −15 %). El peor caso, ViT-B a 224 px: −27 a −32 %.
+- **Recalibrado con los 52 puntos:** `a = 1,16e-4 s/GFLOP`, `b = 8,95e-3 s/GB`, `d = 32 ms`. Error
+  medio dentro de muestra del 13 % (12,7 % a 512 px), 15 % dejando fuera cada arquitectura; en los 19
+  puntos nuevos baja al 14,7 %. **Con los ocho entrenamientos reales no cambia nada:** 13 % de error
+  medio, con ViT-B de +6 a +2 % y ResNet-50 de +18 a +15 %.
+- **Lo que la recalibración no arregla** (mediana del error por familia, dentro de muestra, todos los
+  lotes; MaxViT solo está a 512 px):
+
+| Familia | 224 px | 384 px | 512 px |
+|---|---|---|---|
+| ViT, DeiT, EVA | −13 % | −11 % | +7 % |
+| Swin, SwinV2, MaxViT | +13 % | +15 % | +24 % |
+| CNN | −7 % | −14 % | −10 % |
+
+  En las redes de atención global, el coste en la V100 crece con la resolución más deprisa de lo que
+  explican FLOPs y bytes guardados: el modelo es pesimista con pocos *tokens* y optimista con muchos.
+  En la 3060 Ti la tendencia es mucho más suave (−11 %, −4 %, −3 %). *Hipótesis sin medir:* la V100
+  (sm70) no puede usar FlashAttention en PyTorch y la atención va por un kernel más lento cuanto más
+  larga es la secuencia. Swin y MaxViT siguen optimistas en las dos GPU, por el coste por bloque sin
+  FLOPs de §9. Con este dato, ViT-B a 224 px queda un 25 % pesimista: es un límite de la forma
+  `a·F + b·A + d/B`, no de los datos.
+- **Descartado: que el coste fijo `d` se solape con la GPU.** Con un procesador lento parecía
+  razonable usar `max(GPU, d)` en vez de la suma. Con el mismo protocolo para las dos formas
+  (mínimos cuadrados del error en logaritmo, dejando fuera cada modelo), `max` empeora en la 3060 Ti
+  (14,5 % frente a 10,5 %) y empata en la V100 (13,5 % frente a 13,8 %); con otras pérdidas sale peor
+  en las dos. No compensa cambiar la forma. El
+  benchmark copia cada lote desde la CPU, y esa copia obliga a la CPU a esperar a la GPU en cada paso,
+  como en un entrenamiento real.
+
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
 1024 px y 64 tiles a 768 px, ViT-B y SwinV2-T con 36 tiles a 768 px (`docs/datasets/panda.md`,
-"Mosaicos más grandes"):
+"Mosaicos más grandes"). Predicho con el ajuste del 26/11; con el del 18/12 el cómputo por imagen baja
+un poco (Swin-T a 512 px y lote 16, −2 %), así que estos errores, ya optimistas, crecerían 1-3 puntos:
 
 | Modelo y entrada | Runs | Real (s/época) | Predicho | Error |
 |---|---|---|---|---|

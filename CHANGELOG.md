@@ -30,6 +30,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   parámetros de la red completa, y con estrategias, precisiones o ZeRO-1 sin medir se deja fuera y se
   avisa (`inactive_modelled`, `notes`). Datos en `docs/research/datos/costes_elasticos_v100.csv`.
 - **El predictor con una arquitectura nueva, XCiT**: 28 % optimista, como con Swin-T (§8).
+- **Calibración de la V100 ampliada** a 224 y 384 px (19 puntos nuevos de VERODE,
+  `logs/verode/benchmark/throughput_v100_18122026.csv`): el ajuste anterior los predijo con un 16,5 %
+  de error, casi siempre pesimista. Recalibrado con los 52 puntos (`THROUGHPUT_FITS`, d = 32 ms), igual
+  con los entrenamientos reales (13 %). Queda documentado lo que no arregla: en la V100 el coste de la
+  atención crece con la resolución más que los FLOPs, y Swin sigue optimista
+  ([`docs/performance_model.md`](docs/performance_model.md) §8).
 
 ## [1.12.0] - 2026-12-15
 
