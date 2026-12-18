@@ -1,0 +1,191 @@
+2026-12-15 23:43:38 [INFO ] Configuración: modelo=histoencoder_prostate_s | batch=16/GPU (global=16) | epochs=15 | lr=0.0001 | precision=amp | loss=ce | train=7433 | val=1593 | dataset=panda | seed=44 | freeze_backbone=false | backbone=timm
+2026-12-15 23:43:38 [INFO ] Iniciando entrenamiento — 15 epochs
+2026-12-15 23:43:51 [INFO ] 
+── Epoch 001/015 ────────────────────────────
+2026-12-15 23:49:32 [INFO ] [energy] Trainer.train_epoch: 62214.3 J  (17.28175 Wh)  potencia media 188.4 W
+2026-12-15 23:49:59 [INFO ] [energy] Trainer.eval_epoch: 4700.0 J  (1.30555 Wh)  potencia media 178.7 W
+2026-12-15 23:49:59 [INFO ]   loss           train=1.3852  val=1.1757
+2026-12-15 23:49:59 [INFO ]   f1             train=0.3792  val=0.4591
+2026-12-15 23:49:59 [INFO ]   accuracy       train=0.4518  val=0.5261
+2026-12-15 23:49:59 [INFO ]   precision      val=0.5155
+2026-12-15 23:49:59 [INFO ]   recall         val=0.4608
+2026-12-15 23:49:59 [INFO ]   qwk            val=0.6723
+2026-12-15 23:49:59 [INFO ]   auc            val=0.8411
+2026-12-15 23:50:23 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-15 23:50:47 [INFO ]   ETA: 1h 25m  (340s/epoch, best_qwk=0.6723)
+2026-12-15 23:51:01 [INFO ] 
+── Epoch 002/015 ────────────────────────────
+2026-12-15 23:56:35 [INFO ] [energy] Trainer.train_epoch: 62050.6 J  (17.23627 Wh)  potencia media 191.6 W
+2026-12-15 23:57:02 [INFO ] [energy] Trainer.eval_epoch: 4620.5 J  (1.28348 Wh)  potencia media 177.0 W
+2026-12-15 23:57:02 [INFO ]   loss           train=1.1071  val=1.0450
+2026-12-15 23:57:02 [INFO ]   f1             train=0.5039  val=0.4981
+2026-12-15 23:57:02 [INFO ]   accuracy       train=0.5726  val=0.5920
+2026-12-15 23:57:02 [INFO ]   precision      val=0.5528
+2026-12-15 23:57:02 [INFO ]   recall         val=0.4935
+2026-12-15 23:57:02 [INFO ]   qwk            val=0.7470
+2026-12-15 23:57:02 [INFO ]   auc            val=0.8840
+2026-12-15 23:57:26 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-15 23:57:50 [INFO ]   ETA: 1h 18m  (334s/epoch, best_qwk=0.7470)
+2026-12-15 23:58:02 [INFO ] 
+── Epoch 003/015 ────────────────────────────
+2026-12-16 00:03:37 [INFO ] [energy] Trainer.train_epoch: 61451.5 J  (17.06987 Wh)  potencia media 189.5 W
+2026-12-16 00:04:04 [INFO ] [energy] Trainer.eval_epoch: 4616.3 J  (1.28230 Wh)  potencia media 174.9 W
+2026-12-16 00:04:04 [INFO ]   loss           train=0.9095  val=0.9203
+2026-12-16 00:04:04 [INFO ]   f1             train=0.5841  val=0.5827
+2026-12-16 00:04:04 [INFO ]   accuracy       train=0.6501  val=0.6503
+2026-12-16 00:04:04 [INFO ]   precision      val=0.6052
+2026-12-16 00:04:04 [INFO ]   recall         val=0.5874
+2026-12-16 00:04:04 [INFO ]   qwk            val=0.8079
+2026-12-16 00:04:04 [INFO ]   auc            val=0.9095
+2026-12-16 00:04:28 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-16 00:04:52 [INFO ]   ETA: 1h 12m  (334s/epoch, best_qwk=0.8079)
+2026-12-16 00:05:05 [INFO ] 
+── Epoch 004/015 ────────────────────────────
+2026-12-16 00:10:40 [INFO ] [energy] Trainer.train_epoch: 61651.8 J  (17.12550 Wh)  potencia media 189.8 W
+2026-12-16 00:11:07 [INFO ] [energy] Trainer.eval_epoch: 4662.2 J  (1.29505 Wh)  potencia media 177.3 W
+2026-12-16 00:11:07 [INFO ]   loss           train=0.8315  val=0.8996
+2026-12-16 00:11:07 [INFO ]   f1             train=0.6177  val=0.5632
+2026-12-16 00:11:07 [INFO ]   accuracy       train=0.6830  val=0.6447
+2026-12-16 00:11:07 [INFO ]   precision      val=0.6049
+2026-12-16 00:11:07 [INFO ]   recall         val=0.5912
+2026-12-16 00:11:07 [INFO ]   qwk            val=0.8329
+2026-12-16 00:11:07 [INFO ]   auc            val=0.9124
+2026-12-16 00:11:32 [INFO ] [Epoch 004] Checkpoint guardado
+2026-12-16 00:11:56 [INFO ]   ETA: 1h 06m  (335s/epoch, best_qwk=0.8329)
+2026-12-16 00:12:08 [INFO ] 
+── Epoch 005/015 ────────────────────────────
+2026-12-16 00:17:43 [INFO ] [energy] Trainer.train_epoch: 62152.3 J  (17.26451 Wh)  potencia media 191.2 W
+2026-12-16 00:18:11 [INFO ] [energy] Trainer.eval_epoch: 4670.7 J  (1.29740 Wh)  potencia media 179.0 W
+2026-12-16 00:18:11 [INFO ]   loss           train=0.7474  val=0.8594
+2026-12-16 00:18:11 [INFO ]   f1             train=0.6609  val=0.6148
+2026-12-16 00:18:11 [INFO ]   accuracy       train=0.7187  val=0.6955
+2026-12-16 00:18:11 [INFO ]   precision      val=0.6380
+2026-12-16 00:18:11 [INFO ]   recall         val=0.6126
+2026-12-16 00:18:11 [INFO ]   qwk            val=0.8241
+2026-12-16 00:18:11 [INFO ]   auc            val=0.9192
+2026-12-16 00:18:35 [INFO ]   ETA: 1h 00m  (335s/epoch, best_qwk=0.8329)
+2026-12-16 00:18:46 [INFO ] 
+── Epoch 006/015 ────────────────────────────
+2026-12-16 00:24:21 [INFO ] [energy] Trainer.train_epoch: 61448.9 J  (17.06915 Wh)  potencia media 189.2 W
+2026-12-16 00:24:48 [INFO ] [energy] Trainer.eval_epoch: 4599.5 J  (1.27765 Wh)  potencia media 179.0 W
+2026-12-16 00:24:48 [INFO ]   loss           train=0.6695  val=0.8374
+2026-12-16 00:24:48 [INFO ]   f1             train=0.6868  val=0.6276
+2026-12-16 00:24:48 [INFO ]   accuracy       train=0.7405  val=0.6918
+2026-12-16 00:24:48 [INFO ]   precision      val=0.6644
+2026-12-16 00:24:48 [INFO ]   recall         val=0.6241
+2026-12-16 00:24:48 [INFO ]   qwk            val=0.8414
+2026-12-16 00:24:48 [INFO ]   auc            val=0.9218
+2026-12-16 00:25:12 [INFO ] [Epoch 006] Checkpoint guardado
+2026-12-16 00:25:37 [INFO ]   ETA: 0h 54m  (335s/epoch, best_qwk=0.8414)
+2026-12-16 00:25:48 [INFO ] 
+── Epoch 007/015 ────────────────────────────
+2026-12-16 00:31:23 [INFO ] [energy] Trainer.train_epoch: 61351.5 J  (17.04207 Wh)  potencia media 189.2 W
+2026-12-16 00:31:50 [INFO ] [energy] Trainer.eval_epoch: 4639.3 J  (1.28869 Wh)  potencia media 175.7 W
+2026-12-16 00:31:50 [INFO ]   loss           train=0.5924  val=0.9225
+2026-12-16 00:31:50 [INFO ]   f1             train=0.7272  val=0.6243
+2026-12-16 00:31:50 [INFO ]   accuracy       train=0.7751  val=0.6974
+2026-12-16 00:31:50 [INFO ]   precision      val=0.6597
+2026-12-16 00:31:50 [INFO ]   recall         val=0.6178
+2026-12-16 00:31:50 [INFO ]   qwk            val=0.8137
+2026-12-16 00:31:50 [INFO ]   auc            val=0.9187
+2026-12-16 00:32:15 [INFO ]   ETA: 0h 48m  (335s/epoch, best_qwk=0.8414)
+2026-12-16 00:32:26 [INFO ] 
+── Epoch 008/015 ────────────────────────────
+2026-12-16 00:38:01 [INFO ] [energy] Trainer.train_epoch: 61215.0 J  (17.00417 Wh)  potencia media 188.6 W
+2026-12-16 00:38:28 [INFO ] [energy] Trainer.eval_epoch: 4630.8 J  (1.28634 Wh)  potencia media 182.3 W
+2026-12-16 00:38:28 [INFO ]   loss           train=0.5191  val=0.8912
+2026-12-16 00:38:28 [INFO ]   f1             train=0.7641  val=0.6528
+2026-12-16 00:38:28 [INFO ]   accuracy       train=0.8056  val=0.7043
+2026-12-16 00:38:28 [INFO ]   precision      val=0.6740
+2026-12-16 00:38:28 [INFO ]   recall         val=0.6482
+2026-12-16 00:38:28 [INFO ]   qwk            val=0.8363
+2026-12-16 00:38:28 [INFO ]   auc            val=0.9239
+2026-12-16 00:38:52 [INFO ]   ETA: 0h 42m  (335s/epoch, best_qwk=0.8414)
+2026-12-16 00:39:03 [INFO ] 
+── Epoch 009/015 ────────────────────────────
+2026-12-16 00:44:37 [INFO ] [energy] Trainer.train_epoch: 61397.4 J  (17.05484 Wh)  potencia media 189.6 W
+2026-12-16 00:45:05 [INFO ] [energy] Trainer.eval_epoch: 4715.6 J  (1.30989 Wh)  potencia media 173.4 W
+2026-12-16 00:45:05 [INFO ]   loss           train=0.3953  val=0.9300
+2026-12-16 00:45:05 [INFO ]   f1             train=0.8247  val=0.6499
+2026-12-16 00:45:05 [INFO ]   accuracy       train=0.8548  val=0.7050
+2026-12-16 00:45:05 [INFO ]   precision      val=0.6740
+2026-12-16 00:45:05 [INFO ]   recall         val=0.6474
+2026-12-16 00:45:05 [INFO ]   qwk            val=0.8537
+2026-12-16 00:45:05 [INFO ]   auc            val=0.9273
+2026-12-16 00:45:30 [INFO ] [Epoch 009] Checkpoint guardado
+2026-12-16 00:45:55 [INFO ]   ETA: 0h 36m  (334s/epoch, best_qwk=0.8537)
+2026-12-16 00:46:06 [INFO ] 
+── Epoch 010/015 ────────────────────────────
+2026-12-16 00:51:41 [INFO ] [energy] Trainer.train_epoch: 61233.5 J  (17.00931 Wh)  potencia media 188.5 W
+2026-12-16 00:52:08 [INFO ] [energy] Trainer.eval_epoch: 4587.4 J  (1.27427 Wh)  potencia media 180.6 W
+2026-12-16 00:52:08 [INFO ]   loss           train=0.3008  val=0.8920
+2026-12-16 00:52:08 [INFO ]   f1             train=0.8694  val=0.6950
+2026-12-16 00:52:08 [INFO ]   accuracy       train=0.8913  val=0.7382
+2026-12-16 00:52:08 [INFO ]   precision      val=0.6965
+2026-12-16 00:52:08 [INFO ]   recall         val=0.6946
+2026-12-16 00:52:08 [INFO ]   qwk            val=0.8630
+2026-12-16 00:52:08 [INFO ]   auc            val=0.9356
+2026-12-16 00:52:32 [INFO ] [Epoch 010] Checkpoint guardado
+2026-12-16 00:52:56 [INFO ]   ETA: 0h 30m  (335s/epoch, best_qwk=0.8630)
+2026-12-16 00:53:07 [INFO ] 
+── Epoch 011/015 ────────────────────────────
+2026-12-16 00:58:42 [INFO ] [energy] Trainer.train_epoch: 61218.9 J  (17.00525 Wh)  potencia media 189.1 W
+2026-12-16 00:59:09 [INFO ] [energy] Trainer.eval_epoch: 4635.6 J  (1.28767 Wh)  potencia media 179.0 W
+2026-12-16 00:59:09 [INFO ]   loss           train=0.2242  val=1.0166
+2026-12-16 00:59:09 [INFO ]   f1             train=0.9051  val=0.6980
+2026-12-16 00:59:09 [INFO ]   accuracy       train=0.9205  val=0.7332
+2026-12-16 00:59:09 [INFO ]   precision      val=0.7035
+2026-12-16 00:59:09 [INFO ]   recall         val=0.7060
+2026-12-16 00:59:09 [INFO ]   qwk            val=0.8592
+2026-12-16 00:59:09 [INFO ]   auc            val=0.9360
+2026-12-16 00:59:33 [INFO ]   ETA: 0h 24m  (334s/epoch, best_qwk=0.8630)
+2026-12-16 00:59:43 [INFO ] 
+── Epoch 012/015 ────────────────────────────
+2026-12-16 01:05:17 [INFO ] [energy] Trainer.train_epoch: 61559.4 J  (17.09984 Wh)  potencia media 190.5 W
+2026-12-16 01:05:45 [INFO ] [energy] Trainer.eval_epoch: 4642.7 J  (1.28963 Wh)  potencia media 170.1 W
+2026-12-16 01:05:45 [INFO ]   loss           train=0.1548  val=1.0137
+2026-12-16 01:05:45 [INFO ]   f1             train=0.9345  val=0.7025
+2026-12-16 01:05:45 [INFO ]   accuracy       train=0.9458  val=0.7464
+2026-12-16 01:05:45 [INFO ]   precision      val=0.7031
+2026-12-16 01:05:45 [INFO ]   recall         val=0.7045
+2026-12-16 01:05:45 [INFO ]   qwk            val=0.8603
+2026-12-16 01:05:45 [INFO ]   auc            val=0.9373
+2026-12-16 01:06:10 [INFO ]   ETA: 0h 18m  (333s/epoch, best_qwk=0.8630)
+2026-12-16 01:06:20 [INFO ] 
+── Epoch 013/015 ────────────────────────────
+2026-12-16 01:11:55 [INFO ] [energy] Trainer.train_epoch: 60746.6 J  (16.87406 Wh)  potencia media 187.3 W
+2026-12-16 01:12:23 [INFO ] [energy] Trainer.eval_epoch: 4673.0 J  (1.29807 Wh)  potencia media 176.3 W
+2026-12-16 01:12:23 [INFO ]   loss           train=0.1086  val=1.0644
+2026-12-16 01:12:23 [INFO ]   f1             train=0.9565  val=0.7016
+2026-12-16 01:12:23 [INFO ]   accuracy       train=0.9643  val=0.7476
+2026-12-16 01:12:23 [INFO ]   precision      val=0.7057
+2026-12-16 01:12:23 [INFO ]   recall         val=0.7021
+2026-12-16 01:12:23 [INFO ]   qwk            val=0.8776
+2026-12-16 01:12:23 [INFO ]   auc            val=0.9366
+2026-12-16 01:12:47 [INFO ] [Epoch 013] Checkpoint guardado
+2026-12-16 01:13:11 [INFO ]   ETA: 0h 12m  (335s/epoch, best_qwk=0.8776)
+2026-12-16 01:13:22 [INFO ] 
+── Epoch 014/015 ────────────────────────────
+2026-12-16 01:18:56 [INFO ] [energy] Trainer.train_epoch: 60913.8 J  (16.92050 Wh)  potencia media 188.6 W
+2026-12-16 01:19:23 [INFO ] [energy] Trainer.eval_epoch: 4644.6 J  (1.29018 Wh)  potencia media 179.3 W
+2026-12-16 01:19:23 [INFO ]   loss           train=0.0823  val=1.0556
+2026-12-16 01:19:23 [INFO ]   f1             train=0.9698  val=0.7238
+2026-12-16 01:19:23 [INFO ]   accuracy       train=0.9747  val=0.7640
+2026-12-16 01:19:23 [INFO ]   precision      val=0.7277
+2026-12-16 01:19:23 [INFO ]   recall         val=0.7213
+2026-12-16 01:19:23 [INFO ]   qwk            val=0.8712
+2026-12-16 01:19:23 [INFO ]   auc            val=0.9405
+2026-12-16 01:19:47 [INFO ]   ETA: 0h 06m  (334s/epoch, best_qwk=0.8776)
+2026-12-16 01:19:58 [INFO ] 
+── Epoch 015/015 ────────────────────────────
+2026-12-16 01:25:32 [INFO ] [energy] Trainer.train_epoch: 60764.9 J  (16.87914 Wh)  potencia media 188.1 W
+2026-12-16 01:25:59 [INFO ] [energy] Trainer.eval_epoch: 4637.1 J  (1.28808 Wh)  potencia media 177.7 W
+2026-12-16 01:25:59 [INFO ]   loss           train=0.0622  val=1.0834
+2026-12-16 01:25:59 [INFO ]   f1             train=0.9776  val=0.7208
+2026-12-16 01:25:59 [INFO ]   accuracy       train=0.9814  val=0.7596
+2026-12-16 01:25:59 [INFO ]   precision      val=0.7246
+2026-12-16 01:25:59 [INFO ]   recall         val=0.7184
+2026-12-16 01:25:59 [INFO ]   qwk            val=0.8675
+2026-12-16 01:25:59 [INFO ]   auc            val=0.9395
+2026-12-16 01:26:23 [INFO ]   ETA: 0h 00m  (333s/epoch, best_qwk=0.8776)
+2026-12-16 01:26:34 [INFO ] Entrenamiento completado — mejor Val QWK: 0.8776

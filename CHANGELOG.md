@@ -11,9 +11,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   red con qué parte de la imagen ha recibido el centro tras cada bloque, sus etapas, el coste según el
   predictor junto al medido, sus mejores resultados frente a las demás, los pesos y los artículos. Las
   cifras se miden en la red real con `scripts/build_model_sheets.py` ([`docs/web_v2.md`](docs/web_v2.md)).
-- **HistoEncoder frente a ImageNet en PANDA, a 512 px** (tres semillas, RTX 3060 Ti): empate en QWK
-  (0,817 y 0,814) y algo mejor en el AUC de ISUP ≥ 1
-  ([`docs/datasets/panda.md`](docs/datasets/panda.md)).
+- **HistoEncoder frente a ImageNet en PANDA**, tres semillas por grupo
+  ([`docs/datasets/panda.md`](docs/datasets/panda.md)). A 512 px (RTX 3060 Ti), empate en QWK (0,817 y
+  0,814). Con 36 teselas a 1024 px (V100 de VERODE, TTA × 8), 0,867 ± 0,012 frente a 0,862 ± 0,010,
+  también sin diferencia significativa, y el AUC de ISUP ≥ 1 algo mejor en los dos casos. Por
+  hospital, HistoEncoder gana +0,049 [+0,018; +0,078] de QWK en Karolinska y pierde −0,025
+  [−0,051; +0,001] en Radboud, con el mismo signo a 512 px. XCiT-S iguala a ViT-B con la misma entrada
+  en un tercio del tiempo por época (361 s frente a 1185 s). Logs en
+  `logs/verode/panda/single/{histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k}/`.
 - **Coste medido del entrenamiento conjunto de un modelo elástico** en la 3060 Ti
   ([`docs/performance_model.md`](docs/performance_model.md) §10): se cumple `Σ p_i · t_i`; falta el
   término de los pesos que cada ancho no usa.
