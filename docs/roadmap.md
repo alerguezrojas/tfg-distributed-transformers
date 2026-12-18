@@ -6,19 +6,20 @@
 
 ## Estado actual
 
-> Actualizado el 15/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 18/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**En curso (15/12/2026), a petición del autor:**
+**En curso (18/12/2026), a petición del autor:**
 
-- **HistoEncoder en PANDA** (backbone registrado, PR #404). Dos colas, tres semillas cada una, con
-  la misma red y los pesos de ImageNet (`xcit_small_12_p16_224.fb_in1k`) como control:
-  en la 3060 Ti a 512 px (`configs/train_panda_histoencoder.yaml`) y en la V100 de VERODE con
-  36 tiles a 1024 px (`cluster/experiments/v100_histoencoder.sh`). **A 512 px, terminado:** empate
-  en QWK de test (0,817 ± 0,010 frente a 0,814 ± 0,010; diferencia +0,002 [−0,015; +0,021]) y algo
-  mejor en el AUC de ISUP ≥ 1 (+0,008 [+0,002; +0,014]). **A 1024 px, en marcha:** con la semilla 42,
-  0,877 frente a 0,853 (TTA); faltan las semillas 43 y 44. **Siguiente paso:** la tabla completa en
-  [`datasets/panda.md`](datasets/panda.md) cuando acabe la V100, con los logs de los dos equipos.
+- **HistoEncoder en PANDA, terminado** (backbone registrado, PR #404). Tres semillas frente a la
+  misma red (XCiT-S/16) con pesos de ImageNet, a 512 px en la 3060 Ti y con 36 tiles a 1024 px en la
+  V100 de VERODE ([`datasets/panda.md`](datasets/panda.md)). **No mejora el QWK global** (a 1024 px
+  con TTA, 0,867 ± 0,012 frente a 0,862 ± 0,010) y sube algo el AUC de ISUP ≥ 1. **Depende del
+  hospital:** +0,049 [+0,018; +0,078] de QWK en Karolinska y −0,025 [−0,051; +0,001] en Radboud, con el
+  mismo signo a 512 px. **XCiT-S iguala a ViT-B a 1024 px en un tercio del tiempo** (361 s por época
+  frente a 1185 s). Comparando biopsias del mismo grado, la diferencia sigue: es efecto
+  del hospital, no de que Karolinska tenga más grados bajos. **Pendiente del autor:** si merece un
+  apartado en el artículo (transferencia desigual de un modelo de base entre centros).
 - **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
 - **Modelos elásticos, primera fase** (MatViT, PR #407). Medido en la 3060 Ti
