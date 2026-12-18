@@ -5,6 +5,8 @@ import pytest
 from src.analysis.throughput_model import (
     common_factor,
     fit_with_overhead,
+    fit_with_step_cost,
+    leave_one_group_out,
     fit_flops_only,
     fit_two_term,
     leave_one_out,
@@ -65,3 +67,31 @@ def test_fit_with_overhead_recovers_a_fixed_cost_per_step():
     assert predict_ips(a, b, F, S, d, batch) == pytest.approx(ips)
     with pytest.raises(ValueError):
         fit_with_overhead(F[:2], S[:2], ips[:2], batch[:2])
+
+
+def test_fit_with_step_cost_recovers_a_cost_per_operation():
+    k_true, batch = 3e-5, np.array([16, 16, 16, 8, 8, 32])
+    ops = np.array([400, 800, 400, 1300, 600, 900])
+    ips = 1.0 / (A_TRUE * F + B_TRUE * S + k_true * ops / batch)
+    assert fit_with_step_cost(F, S, ips, batch, ops) == pytest.approx((A_TRUE, B_TRUE, k_true))
+    # S = 1 for every model is the single fixed cost of fit_with_overhead
+    ones = np.ones(len(F))
+    assert fit_with_step_cost(F, S, ips, batch, ones) == pytest.approx(fit_with_overhead(F, S, ips, batch))
+    with pytest.raises(ValueError):
+        fit_with_step_cost(F[:2], S[:2], ips[:2], batch[:2], ops[:2])
+
+
+def test_leave_one_group_out_never_sees_the_group_it_predicts():
+    batch = np.array([16, 32, 16, 32, 16, 32, 16, 32])
+    f = np.array([1.0, 1.0, 4.0, 4.0, 2.0, 2.0, 3.0, 3.0])
+    s = np.array([0.1, 0.1, 0.3, 0.3, 0.5, 0.5, 0.2, 0.2])
+    ops = np.array([400, 400, 800, 800, 1200, 1200, 600, 600])
+    groups = ["a", "a", "b", "b", "c", "c", "d", "d"]
+    exact = 1.0 / (2e-4 * f + 1e-2 * s + 3e-5 * ops / batch)
+    assert leave_one_group_out(f, s, exact, batch, ops, groups) == pytest.approx(np.zeros(8), abs=1e-9)
+    # A group off the law only spoils its own prediction when it is left out.
+    off = exact.copy()
+    off[2:4] *= 0.5
+    err = leave_one_group_out(f, s, off, batch, ops, groups)
+    assert err[2] == pytest.approx(1.0, rel=0.2)
+    assert np.all(np.abs(err[[0, 1, 4, 5, 6, 7]]) < np.abs(err[2]))

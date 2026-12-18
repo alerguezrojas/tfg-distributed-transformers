@@ -50,6 +50,32 @@ def fit_with_overhead(flops, saved_gb, ips, batch) -> tuple[float, float, float]
     return float(a), float(bb), float(d)
 
 
+def fit_with_step_cost(flops, saved_gb, ips, batch, step_units) -> tuple[float, float, float]:
+    """Least-squares ``(a, b, k)`` of ``1/ips = a·F + b·A + k·S/B``: the fixed cost of a step
+    proportional to ``S`` units of each model (``S = 1`` is :func:`fit_with_overhead`; ``S`` =
+    operations per step makes ``k`` the cost of one operation, docs/performance_model.md §8)."""
+    f, s, b, u = (np.asarray(v, float) for v in (flops, saved_gb, batch, step_units))
+    y = 1.0 / np.asarray(ips, float)
+    if len(y) < 3:
+        raise ValueError("need at least three measurements to fit three terms")
+    (a, bb, k), *_ = np.linalg.lstsq(np.c_[f, s, u / b], y, rcond=None)
+    return float(a), float(bb), float(k)
+
+
+def leave_one_group_out(flops, saved_gb, ips, batch, step_units, groups) -> np.ndarray:
+    """Relative error (``pred/meas − 1``) of each measurement predicted by a
+    :func:`fit_with_step_cost` that leaves out its whole group (e.g. every point of its
+    architecture), so no size or batch of the same model helps to predict it."""
+    f, s, r, b, u = (np.asarray(v, float) for v in (flops, saved_gb, ips, batch, step_units))
+    g = np.asarray(groups)
+    out = np.empty(len(r))
+    for group in dict.fromkeys(g.tolist()):
+        test = g == group
+        a, bb, k = fit_with_step_cost(f[~test], s[~test], r[~test], b[~test], u[~test])
+        out[test] = relative_errors(1.0 / (a * f[test] + bb * s[test] + k * u[test] / b[test]), r[test])
+    return out
+
+
 def predict_ips(a: float, b: float, flops, saved_gb, d: float = 0.0, batch=1) -> np.ndarray:
     """Images per second predicted by ``t = a·F + b·A + d/B`` (``d = 0``: the two terms)."""
     t = a * np.asarray(flops, float) + b * np.asarray(saved_gb, float)

@@ -289,6 +289,55 @@ def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
             raise ValueError(f"could not measure {name} at {img_size} px: {first} | {exc}") from exc
 
 
+# ATen ops that never launch a GPU kernel besides the ones ``OpOverload.is_view`` flags:
+# reshapes autograd emits, aliases and allocations.
+_NO_KERNEL_OPS = frozenset({"_unsafe_view", "_reshape_alias", "alias", "detach", "lift_fresh"})
+
+
+def _count_ops(model, in_chans: int, img_size: int) -> int:
+    """ATen operations that do work (no views, aliases or allocations) in one forward and backward
+    of a 2-image batch on CPU, as dispatched to the kernels."""
+    import torch
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class _Counter(TorchDispatchMode):
+        def __init__(self):
+            super().__init__()
+            self.n = 0
+
+        def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+            name = func.overloadpacket.__name__
+            if not (func.is_view or name in _NO_KERNEL_OPS or name.startswith(("empty", "new_empty"))):
+                self.n += 1
+            return func(*args, **(kwargs or {}))
+
+    x = torch.zeros(2, in_chans, img_size, img_size)
+    with _Counter() as counter:
+        model(x).float().logsumexp(-1).mean().backward()
+    return counter.n
+
+
+@lru_cache(maxsize=64)
+def op_count(name: str, in_chans: int = 3, num_classes: int = 1000, img_size: int = 224) -> int:
+    """Operations that do work in one training forward and backward (no optimizer), counted on CPU.
+
+    A rough proxy of the GPU kernels a step launches: on 19 architectures it follows the CUDA
+    kernels measured with ``torch.profiler`` (AMP and AdamW included) with R² = 0.905, but misses
+    some by half (PoolFormer, PVTv2; docs/performance_model.md §8, "Coste fijo por kernel").
+    Raises ``ValueError`` if timm does not know the model or it cannot run on CPU."""
+    if not _is_known(name):
+        raise ValueError(f"unknown timm model or registered backbone: {name}")
+    model = _build(name, "cpu", in_chans, num_classes, None).train()
+    try:
+        return _count_ops(model, in_chans, img_size)
+    except (AssertionError, RuntimeError, ValueError) as first:
+        try:
+            model = _build(name, "cpu", in_chans, num_classes, img_size).train()
+            return _count_ops(model, in_chans, img_size)
+        except Exception as exc:  # timm raises TypeError for models without img_size
+            raise ValueError(f"could not count the ops of {name} at {img_size} px: {first} | {exc}") from exc
+
+
 @dataclass(frozen=True)
 class BlockCost:
     """Forward cost of one block of the body for ONE image: GFLOPs (multiply-add = 1, the unit of
