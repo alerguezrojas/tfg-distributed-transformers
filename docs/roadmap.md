@@ -22,6 +22,12 @@
   apartado en el artículo (transferencia desigual de un modelo de base entre centros).
 - **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
+- **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
+  anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
+  entrenamientos reales (13 %). **Pendiente:** en la V100 la atención global cuesta más con la
+  resolución de lo que dicen FLOPs y bytes (ViT-B a 224 px sigue un 25 % pesimista). La hipótesis es
+  la falta de FlashAttention en sm70: comprobarlo con el *backend* de SDPA y medir la atención sola a
+  varias longitudes antes de proponer un término (§8).
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada

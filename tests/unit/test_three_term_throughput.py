@@ -51,7 +51,8 @@ def _spec(name: str) -> ModelSpec:
 
 
 # Mean in-sample error at 512 px, batch 16, of each GPU's fit (8.3 %, 11.4 % and 12.3 % on
-# 26/11/2026), with a small margin: a refit that gets worse shows up here.
+# 26/11/2026; the V100 refit of 18/12/2026, with 224/384 px points added, 12.7 %), with a small
+# margin: a refit that gets worse shows up here.
 _IN_SAMPLE_LIMIT = {"RTX 3060 Ti": 0.09, "Tesla T4": 0.12, "Tesla V100": 0.13}
 
 
@@ -71,6 +72,61 @@ def test_every_fit_is_checked_in_sample():
     """Every distinct fit (aliases share one) has its in-sample check above."""
     assert {id(f) for f in THROUGHPUT_FITS.values()} == \
         {id(THROUGHPUT_FITS[g]) for g in _IN_SAMPLE_LIMIT}
+
+
+# (forward GFLOPs, saved activation GB) per image of the points added to the V100 on 18/12/2026
+# (src/model_profile.py on CPU): 224 px and 384 px, the sizes its first fit lacked.
+FEATURES_V100_18122026 = {
+    ("vit_base_patch16_224", 224): (17.600, 0.1182),
+    ("vit_tiny_patch16_224", 224): (1.300, 0.0300),
+    ("deit3_small_patch16_224.fb_in22k_ft_in1k", 224): (4.599, 0.0667),
+    ("efficientnet_b3", 224): (0.961, 0.1711),
+    ("eva02_small_patch14_224.mim_in22k", 224): (6.124, 0.1035),
+    ("tf_efficientnetv2_s", 224): (2.849, 0.1555),
+    ("vit_base_patch16_224.augreg2_in21k_ft_in1k", 224): (17.600, 0.1182),
+    ("convnext_tiny.fb_in22k", 384): (13.092, 0.3208),
+    ("deit3_small_patch16_224.fb_in22k_ft_in1k", 384): (15.490, 0.1953),
+    ("efficientnet_b0", 384): (1.129, 0.2593),
+    ("efficientnet_b3", 384): (2.821, 0.5013),
+    ("eva02_small_patch14_224.mim_in22k", 384): (20.576, 0.2940),
+    ("resnet50", 384): (12.011, 0.2529),
+    ("swin_tiny_patch4_window7_224", 384): (14.299, 0.3311),
+    ("tf_efficientnetv2_s", 384): (8.364, 0.4538),
+    ("vit_base_patch16_224.augreg2_in21k_ft_in1k", 384): (55.484, 0.3461),
+    ("vit_small_patch16_224", 384): (15.490, 0.1740),
+}
+
+
+def _v100_points_18122026() -> list[tuple[ModelSpec, int, float]]:
+    with open(DATA, newline="") as f:
+        rows = [r for r in csv.DictReader(f)
+                if r["gpu"] == "Tesla V100" and "18122026" in r["source"]]
+    out = []
+    for r in rows:
+        fl, sv = FEATURES_V100_18122026[(r["model"], int(r["img_size"]))]
+        out.append((ModelSpec(r["model"], 20.0, fl, 0.1, calibrated=False, saved_gb_per_img=sv),
+                    int(r["batch"]), float(r["train_ips"])))
+    return out
+
+
+def test_v100_refit_takes_in_the_points_its_former_fit_missed():
+    """The 19 points of 18/12/2026: out of sample, the former V100 fit (26/11/2026) missed them by
+    16.5 % on average, almost always pessimistic; the refit, with them inside, does better."""
+    from src.performance_model import ThroughputFit
+    points = _v100_points_18122026()
+    assert len(points) == 19
+    gpu = gpu_spec("Tesla V100")
+    current = THROUGHPUT_FITS["Tesla V100"]
+    try:
+        THROUGHPUT_FITS["Tesla V100"] = ThroughputFit(1.2392e-4, 8.7489e-3, 33.98e-3)
+        before = [three_term_ips(m, gpu, b)[0] / ips - 1 for m, b, ips in points]
+    finally:
+        THROUGHPUT_FITS["Tesla V100"] = current
+    after = [three_term_ips(m, gpu, b)[0] / ips - 1 for m, b, ips in points]
+    mean_abs = lambda e: sum(abs(x) for x in e) / len(e)          # noqa: E731
+    assert mean_abs(before) == pytest.approx(0.165, abs=0.005)
+    assert sum(x < 0 for x in before) == 15
+    assert mean_abs(after) < 0.15
 
 
 def test_v100_fit_under_both_table_names():
