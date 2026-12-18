@@ -27,6 +27,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   GEMM, pero restarlo del ajuste no baja el error (13,5 → 13,3 % en la V100; en la 3060 Ti sube de
   9,0 a 10,4 %). El predictor no cambia. `tests/unit/test_attention_hypothesis.py` fija las cifras.
 
+### Corregido
+
+- **Cabeza de clasificación con redes que tienen capa previa a los logits** (`src/models/vit.py`):
+  MobileNetV3 y otras redes de timm con `conv_head` devuelven `head_hidden_size` características sin
+  su clasificador, no `num_features`; la cabeza se construía con la segunda y el primer forward
+  fallaba (1280 frente a 960). `tests/unit/test_head_width.py`.
+
 ## [1.13.0] - 2026-12-18
 
 Página Modelos en la web, resultados de HistoEncoder en PANDA a 512 y 1024 px, coste del

@@ -72,7 +72,9 @@ class TimmClassifier(nn.Module):
                     f"model.name {model_name!r} is not a timm model, a registered backbone "
                     f"{available_backbones()} or an 'hf:<repo>' name") from exc
 
-        embed_dim = self.backbone.num_features
+        # Width of what the backbone returns without its classifier: timm models with a pre-logits
+        # layer (MobileNetV3's conv_head) return head_hidden_size, not num_features.
+        embed_dim = getattr(self.backbone, "head_hidden_size", None) or self.backbone.num_features
 
         self.head = nn.Sequential(
             nn.Dropout(dropout),
