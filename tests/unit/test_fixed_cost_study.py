@@ -46,8 +46,9 @@ def test_one_fixed_cost_reproduces_the_predictor_fit(data, gpu):
 def test_new_architectures_out_of_sample(data):
     """Five architectures the fit never saw, ten points on the 3060 Ti: mean error 20.9 % with
     one fixed cost, 15.8 % with the CPU operations and 10.7 % with the CUDA kernels."""
-    rows = study.out_of_sample(study.read_points(study.CALIBRATION, "RTX 3060 Ti"),
-                               study.read_points(study.OUT_OF_SAMPLE), *data)
+    chosen = [p for p in study.split_sets(study.read_points(study.OUT_OF_SAMPLE))["elección"]
+              if int(p["batch"]) <= 32]                 # the points of 18/12, before batch 64
+    rows = study.out_of_sample(study.read_points(study.CALIBRATION, "RTX 3060 Ti"), chosen, *data)
     assert len(rows) == 10
     mean = {f: np.mean([abs(r[f] / r["measured"] - 1) for r in rows]) for f in ("d/B", "k·ops/B", "k·kernels/B")}
     assert mean["d/B"] == pytest.approx(0.209, abs=0.003)
@@ -59,10 +60,90 @@ def test_cpu_operations_follow_the_cuda_kernels():
     """Both counts at the same size (the one the kernels were measured at)."""
     import csv
     with study.CUDA_LAUNCHES.open(newline="") as f:
-        rows = list(csv.DictReader(f))
+        rows = [r for r in csv.DictReader(f) if r["model"] not in study.VALIDATION]
     x = np.array([float(r["ops"]) for r in rows])
     y = np.array([float(r["launches"]) for r in rows])
     pred = np.polyval(np.polyfit(x, y, 1), x)
     r2 = 1 - ((y - pred) ** 2).sum() / ((y - y.mean()) ** 2).sum()
     assert len(rows) == 19
     assert r2 == pytest.approx(0.905, abs=0.005)
+
+
+def test_validation_architectures_on_the_3060_ti(data):
+    """Seven architectures fixed before measuring them (19/12/2026), batches 32 and 64: the cost per
+    kernel still predicts better, though less with the larger batch."""
+    feats, launches = data
+    points = study.split_sets(study.read_points(study.OUT_OF_SAMPLE))["validación"]
+    rows = study.out_of_sample(study.read_points(study.CALIBRATION, "RTX 3060 Ti"), points, feats, launches)
+    assert len(rows) == 14
+    assert {r["model"] for r in rows} == set(study.VALIDATION)
+    mean = study.mean_errors(rows, ["d/B", "k·ops/B", "k·kernels/B"])
+    assert mean["d/B"] == pytest.approx(0.266, abs=0.003)
+    assert mean["k·ops/B"] == pytest.approx(0.217, abs=0.003)
+    assert mean["k·kernels/B"] == pytest.approx(0.166, abs=0.003)
+    big = study.mean_errors([r for r in rows if r["batch"] == 64], ["d/B", "k·kernels/B"])
+    assert big["k·kernels/B"] < big["d/B"]
+    assert big["k·kernels/B"] > mean["k·kernels/B"]
+
+
+def test_validation_set_was_not_used_to_choose_the_form():
+    assert not set(study.VALIDATION) & study.FORM_SELECTION
+    assert {(m, study.VALIDATION_SIZE) for m in study.VALIDATION} <= study.feature_keys()
+
+
+@pytest.mark.parametrize("device, gpu", [
+    ("NVIDIA GeForce RTX 3060 Ti", "RTX 3060 Ti"),
+    ("Tesla V100-PCIE-32GB", "Tesla V100"),
+    ("Tesla T4", "Tesla T4"),
+])
+def test_device_names_map_to_the_study_gpus(device, gpu):
+    assert study.gpu_name(device) == gpu
+    assert study.launches_path(gpu).name.startswith("lanzamientos_cuda_")
+
+
+def test_a_gpu_without_calibration_is_refused():
+    with pytest.raises(ValueError):
+        study.gpu_name("NVIDIA A100-SXM4-40GB")
+
+
+def test_a_gpu_without_its_own_counts_uses_the_reference_ones():
+    launches, source = study.launches_for("Tesla T4")
+    assert source == study.REFERENCE_GPU
+    assert launches == study.read_launches()
+
+
+def test_benchmark_csv_keeps_untraced_points_without_oom(tmp_path):
+    path = tmp_path / "benchmark_19122026_000000.csv"
+    path.write_text(
+        "#meta,model_name,total_params_M,flops_mflops,hardware_name,total_vram_gb,free_vram_gb\n"
+        "#meta,densenet121,7.0,2830.0,Tesla V100-PCIE-32GB,32.0,31.5\n"
+        "#precision,mode\n#precision,amp\n"
+        "batch_size,trace_mode,imgs_per_s_train,oom\n"
+        "32,off,390.1,no\n64,simple,500.0,no\n128,off,0,yes\n")
+    model, device, rows = study.read_benchmark(path)
+    assert (model, device) == ("densenet121", "Tesla V100-PCIE-32GB")
+    assert [(r["batch_size"], r["imgs_per_s_train"]) for r in rows] == [("32", "390.1")]
+
+
+def test_validation_architectures_on_the_v100():
+    """Same seven architectures on the V100 (batches 32, 64 and 128), kernels counted there: a
+    smaller gain than on the 3060 Ti, almost gone with batch 128."""
+    launches, source = study.launches_for("Tesla V100")
+    assert source == "Tesla V100"
+    points = study.split_sets(study.read_points(study.out_of_sample_path("Tesla V100")))["validación"]
+    rows = study.out_of_sample(study.read_points(study.CALIBRATION, "Tesla V100"), points,
+                               study.read_features(), launches)
+    assert len(rows) == 21
+    mean = study.mean_errors(rows, ["d/B", "k·kernels/B"])
+    assert mean["d/B"] == pytest.approx(0.218, abs=0.003)
+    assert mean["k·kernels/B"] == pytest.approx(0.181, abs=0.003)
+    big = study.mean_errors([r for r in rows if r["batch"] == 128], ["d/B", "k·kernels/B"])
+    assert big["d/B"] - big["k·kernels/B"] < 0.02
+
+
+def test_counting_the_kernels_on_the_v100_itself_does_not_help():
+    """Leaving out each architecture, the V100's own counts do no better than one fixed cost."""
+    cal, feats = study.read_points(study.CALIBRATION, "Tesla V100"), study.read_features()
+    own = study.compare_gpu(cal, feats, study.read_launches(study.launches_path("Tesla V100")))
+    assert own["k·kernels/B"]["loo"] == pytest.approx(0.155, abs=0.002)
+    assert own["k·kernels/B"]["loo"] >= own["d/B"]["loo"]

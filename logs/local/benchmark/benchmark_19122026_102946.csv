@@ -1,0 +1,22 @@
+#meta,model_name,total_params_M,flops_mflops,hardware_name,total_vram_gb,free_vram_gb
+#meta,mixer_b16_224,59.12,174.3,NVIDIA GeForce RTX 3060 Ti,8.2,8.2
+#gpu,compute_capability,architecture,sm_count,cuda_cores,tensor_cores
+#gpu,8.6,Ampere,38,4864,152
+#precision,mode
+#precision,amp
+#sizes,n_train,n_val,nfs_factor
+#sizes,7007,1003,1.0
+#model_mem,weight_mb,gradient_mb,optimizer_mb,activation_mb_per_image,total_static_mb
+#model_mem,236.5,236.5,472.9,146.3,945.9
+#cpu,logical_cores,physical_cores,freq_mhz,ram_total_gb,ram_free_gb
+#cpu,16,8,3969.0,16.7,10.6
+#disk,type,is_nfs,read_mb_per_s,files_per_second
+#disk,SSD,no,0.0,0.0
+#ddp,n_gpus,batch_per_gpu,global_batch,workers_per_gpu,speedup,efficiency_pct,sync_overhead_pct,bottleneck,time_train_epoch_min,time_total_h
+#ddp,1,64,64,8,1.0,100.0,0.0,compute,0.5,0.14
+#ddp,2,64,128,8,1.82,90.8,9.2,compute,0.3,0.08
+#ddp,4,64,256,4,3.63,90.7,9.3,compute,0.1,0.04
+#ddp,8,64,512,2,7.25,90.7,9.3,compute,0.1,0.03
+batch_size,trace_mode,s_per_batch_train,imgs_per_s_train,s_per_batch_eval,imgs_per_s_eval,peak_vram_gb,avg_power_w,oom,est_train_min_per_epoch,est_eval_min_per_epoch,est_total_min_per_epoch,est_total_h_15ep,est_energy_train_wh_per_epoch,est_energy_eval_wh_per_epoch,est_energy_total_wh,flops_train_gflops_per_epoch,flops_eval_gflops_per_epoch,optimizer_steps_per_epoch
+32,off,0.1479,216.4,0.0481,665.7,3.01,127.0,no,0.5,0.0,0.6,0.14,1.14,0.05,17.9,3663.6,174.8,219
+64,off,0.2934,218.1,0.102,627.5,5.2,185.9,no,0.5,0.0,0.6,0.14,1.67,0.08,26.1,3663.6,174.8,110

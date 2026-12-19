@@ -11,23 +11,25 @@
 
 **Para retomar (19/12/2026), en este orden:**
 
-1. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
-   `scripts/fixed_cost_study.py` escribe hoy solo `lanzamientos_cuda_3060ti.csv`: hace falta una
-   salida por GPU) y validar fuera de muestra en una segunda GPU con lotes de 64 y arquitecturas
-   nuevas. Opcional: probar `max(GPU, d_red)` con un `d` por red. Solo entonces, con revisión del
-   agente revisor, decidir si cambia `THROUGHPUT_FITS`.
+1. **Coste por imagen en el predictor** (siguiente paso del predictor tras descartar el coste por
+   kernel el 19/12): con `d/B`, Twins, EdgeNeXt, FocalNet, HRNet, PoolFormer y RegNetY salen
+   optimistas, y más cuanto mayor es el lote, y MLP-Mixer sale pesimista en la V100. Medir qué
+   tráfico de memoria de las operaciones sin FLOPs (normalizaciones, activaciones, reordenaciones)
+   no recoge `A`, con las redes de validación de `scripts/fixed_cost_study.py`, que ya están medidas
+   en las dos GPU.
 2. **Primer entrenamiento conjunto real de MatViT**, con datos.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
-4. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
-   `--trace deep` con la radiografía, importar runs desde Dataset, Grad-CAM multietiqueta) sigue
-   en "Siguiente", más abajo.
+4. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
+   desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
-**Estado de VERODE (19/12):** los trabajos lanzados el 18/12 terminaron y sus datos están en el
-repo. Los runs del estudio por bloques están en el worktree `~/paravit-bloques` (de `~/paravit-dic`,
-en `origin/develop`); `~/paravit-dic` conserva los logs originales de HistoEncoder sin versionar y
-no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`. Scripts y
-salidas de Slurm en `~/paravit_runs/`.
+**Estado de VERODE (19/12):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus datos
+están en el repo. El worktree `~/paravit-bloques` (de `~/paravit-dic`) quedó en la rama del estudio
+de kernels; sus logs sin versionar del 18/12 se apartaron a
+`~/paravit_runs/bloques_18122026_sin_versionar` y una tanda descartada en FP32 a
+`~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los logs originales de HistoEncoder sin
+versionar y no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`.
+Scripts y salidas de Slurm en `~/paravit_runs/`.
 
 **En curso (18/12/2026), a petición del autor:**
 
@@ -56,14 +58,14 @@ salidas de Slurm en `~/paravit_runs/`.
   7-17 ms fuera de los bloques). Con lotes pequeños manda la CPU (suelo de 42-49 ms por paso), y
   la radiografía alarga esos pasos un 37-51 %. De aquí sale el estudio del coste fijo por kernel
   (entrada siguiente).
-- **Coste fijo por kernel, candidato** (18/12, §8). Se probó la suma con un coste por kernel CUDA
-  de cada red (`k·kernels/B`); la forma `max` con un `d` por red sigue sin probarse. Con cinco
-  arquitecturas nuevas medidas en la 3060 Ti, el error baja del 20,9 % al 10,7 %, aunque en
-  PoolFormer y RegNetY es en parte compensación de errores y depende del lote. Dejando fuera cada
-  arquitectura gana 1-2 puntos en las tres GPU. Con la cuenta en CPU (`op_count`, sin GPU) solo
-  llega al 15,8 %. **Pendiente de decidir** (recomendación: seguir con los kernels medidos): contar
-  los kernels en la V100 y validar en una segunda GPU, con lotes de 64 y arquitecturas nuevas,
-  antes de cambiar `THROUGHPUT_FITS`.
+- **Coste fijo por kernel, probado y no adoptado** (18-19/12, §8). Se probó a sustituir el coste
+  fijo único `d/B` por un coste por kernel CUDA de cada red (`k·kernels/B`). Con las cinco redes que
+  eligieron la forma bajaba del 20,9 % al 10,7 %, en parte por compensación de errores. La
+  **validación limpia** del 19/12, con siete arquitecturas fijadas antes de medirlas, da una mejora
+  menor: del 26,6 % al 16,6 % en la 3060 Ti y del 21,8 % al 18,1 % en la V100, que se pierde con
+  lotes grandes (con 128, 1,3 puntos). Contar los kernels en la propia V100 no ayuda. **Decisión:
+  `THROUGHPUT_FITS` no cambia**; lo que domina es coste por imagen que F y A no ven ("Para
+  retomar", punto 1). La forma `max` con un `d` por red sigue sin probarse.
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada

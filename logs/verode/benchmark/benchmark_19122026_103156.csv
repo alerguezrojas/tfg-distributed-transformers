@@ -1,0 +1,23 @@
+#meta,model_name,total_params_M,flops_mflops,hardware_name,total_vram_gb,free_vram_gb
+#meta,edgenext_small,5.28,77.4,Tesla V100-PCIE-32GB,34.08,34.08
+#gpu,compute_capability,architecture,sm_count,cuda_cores,tensor_cores
+#gpu,7.0,Volta,80,5120,640
+#precision,mode
+#precision,amp
+#sizes,n_train,n_val,nfs_factor
+#sizes,7007,1003,1.0
+#model_mem,weight_mb,gradient_mb,optimizer_mb,activation_mb_per_image,total_static_mb
+#model_mem,21.1,21.1,42.3,66.7,84.5
+#cpu,logical_cores,physical_cores,freq_mhz,ram_total_gb,ram_free_gb
+#cpu,40,40,1941.0,270.0,257.1
+#disk,type,is_nfs,read_mb_per_s,files_per_second
+#disk,NFS,yes,0.0,0.0
+#ddp,n_gpus,batch_per_gpu,global_batch,workers_per_gpu,speedup,efficiency_pct,sync_overhead_pct,bottleneck,time_train_epoch_min,time_total_h
+#ddp,1,128,128,8,1.0,100.0,0.0,compute,0.1,0.04
+#ddp,2,128,256,8,2.0,100.0,0.0,compute,0.1,0.02
+#ddp,4,128,512,8,4.0,100.0,0.0,compute,0.0,0.01
+#ddp,8,128,1024,5,8.0,100.0,0.0,compute,0.0,0.01
+batch_size,trace_mode,s_per_batch_train,imgs_per_s_train,s_per_batch_eval,imgs_per_s_eval,peak_vram_gb,avg_power_w,oom,est_train_min_per_epoch,est_eval_min_per_epoch,est_total_min_per_epoch,est_total_h_15ep,est_energy_train_wh_per_epoch,est_energy_eval_wh_per_epoch,est_energy_total_wh,flops_train_gflops_per_epoch,flops_eval_gflops_per_epoch,optimizer_steps_per_epoch
+32,off,0.0567,564.0,0.017,1885.4,1.16,93.0,no,0.2,0.0,0.2,0.05,0.32,0.01,5.0,1627.1,77.6,219
+64,off,0.089,719.3,0.0283,2265.4,2.23,96.1,no,0.2,0.0,0.2,0.04,0.26,0.01,4.0,1627.1,77.6,110
+128,off,0.1487,860.9,0.0531,2409.4,4.34,95.4,no,0.1,0.0,0.1,0.04,0.22,0.01,3.4,1627.1,77.6,55
