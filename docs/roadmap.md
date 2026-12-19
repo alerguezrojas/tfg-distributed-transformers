@@ -6,8 +6,28 @@
 
 ## Estado actual
 
-> Actualizado el 18/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 19/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**Para retomar (19/12/2026), en este orden:**
+
+1. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
+   `scripts/fixed_cost_study.py` escribe hoy solo `lanzamientos_cuda_3060ti.csv`: hace falta una
+   salida por GPU) y validar fuera de muestra en una segunda GPU con lotes de 64 y arquitecturas
+   nuevas. Opcional: probar `max(GPU, d_red)` con un `d` por red. Solo entonces, con revisión del
+   agente revisor, decidir si cambia `THROUGHPUT_FITS`.
+2. **Primer entrenamiento conjunto real de MatViT**, con datos.
+3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
+   artículo. A petición del autor: explicación de cada página de la web para el tutor.
+4. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
+   `--trace deep` con la radiografía, importar runs desde Dataset, Grad-CAM multietiqueta) sigue
+   en "Siguiente", más abajo.
+
+**Estado de VERODE (19/12):** los trabajos lanzados el 18/12 terminaron y sus datos están en el
+repo. Los runs del estudio por bloques están en el worktree `~/paravit-bloques` (de `~/paravit-dic`,
+en `origin/develop`); `~/paravit-dic` conserva los logs originales de HistoEncoder sin versionar y
+no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`. Scripts y
+salidas de Slurm en `~/paravit_runs/`.
 
 **En curso (18/12/2026), a petición del autor:**
 
@@ -24,10 +44,26 @@
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
 - **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
   anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
-  entrenamientos reales (13 %). **Pendiente:** en la V100 la atención global cuesta más con la
-  resolución de lo que dicen FLOPs y bytes (ViT-B a 224 px sigue un 25 % pesimista). La hipótesis es
-  la falta de FlashAttention en sm70: comprobarlo con el *backend* de SDPA y medir la atención sola a
-  varias longitudes antes de proponer un término (§8).
+  entrenamientos reales (13 %). ViT-B a 224 px sigue un 25 % pesimista.
+- **Hipótesis de FlashAttention en la V100, comprobada y descartada como causa** (18/12,
+  `scripts/attention_backend_study.py`, §8). En sm70 PyTorch usa el kernel `efficient`, que rinde de
+  5 a 9 veces menos que un GEMM (en la 3060 Ti, `flash`, de 1,7 a 2,7). Restar la atención medida
+  quita la tendencia con la resolución, pero no baja el error (13,5 → 13,3 % en la V100; 9,0 → 10,4 %
+  en la 3060 Ti). No se añade el término.
+- **Estudio bloque a bloque en la V100** (18/12, §9 "En la V100"). Con la GPU cargada los bloques se
+  predicen dentro del 10 % (error de forma 1-2 %). El pesimismo de los ViT a 224 px está fuera de
+  los bloques: el coste fijo `d` (32 ms) se suma, pero con la GPU ocupada se solapa con ella (quedan
+  7-17 ms fuera de los bloques). Con lotes pequeños manda la CPU (suelo de 42-49 ms por paso), y
+  la radiografía alarga esos pasos un 37-51 %. De aquí sale el estudio del coste fijo por kernel
+  (entrada siguiente).
+- **Coste fijo por kernel, candidato** (18/12, §8). Se probó la suma con un coste por kernel CUDA
+  de cada red (`k·kernels/B`); la forma `max` con un `d` por red sigue sin probarse. Con cinco
+  arquitecturas nuevas medidas en la 3060 Ti, el error baja del 20,9 % al 10,7 %, aunque en
+  PoolFormer y RegNetY es en parte compensación de errores y depende del lote. Dejando fuera cada
+  arquitectura gana 1-2 puntos en las tres GPU. Con la cuenta en CPU (`op_count`, sin GPU) solo
+  llega al 15,8 %. **Pendiente de decidir** (recomendación: seguir con los kernels medidos): contar
+  los kernels en la V100 y validar en una segunda GPU, con lotes de 64 y arquitecturas nuevas,
+  antes de cambiar `THROUGHPUT_FITS`.
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada
@@ -42,6 +78,10 @@
   ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.14.0 (19/12/2026):** la hipótesis de FlashAttention en la V100 medida y
+descartada, el estudio bloque a bloque en la V100, el candidato a coste fijo por kernel (sin
+adoptar) y el arreglo de la cabeza de MobileNetV3.
 
 **Publicado en la 1.13.0 (18/12/2026):** página Modelos, HistoEncoder en PANDA (512 y 1024 px),
 pesos inactivos de los modelos elásticos en el predictor, calibración de la V100 ampliada y la web
@@ -98,8 +138,9 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   parte dentro de muestra: cinco de las nueve configuraciones son puntos del ajuste). Swin-T se
   queda corto un 30 % por igual en todas sus etapas, por un coste por bloque que ni FLOPs ni bytes
   guardados ven; la radiografía no alarga el paso frente al benchmark limpio (−6 a +4 %).
-  Siguiente: repetirlo en la T4 (Kaggle) y la V100 (VERODE) con `--xray`, y medir qué parte de
-  un bloque de Swin se va en las operaciones sin FLOPs antes de proponer un término nuevo.
+  Siguiente: repetirlo en la T4 (Kaggle) y medir qué parte de un bloque de Swin se va en las
+  operaciones sin FLOPs antes de proponer un término nuevo. **Repetido en la V100 el 18/12** (§9,
+  "En la V100"): ver "Estado actual".
 - Con los resultados de Kaggle: documentar la comparación de estrategias y decidir qué términos
   necesita el predictor (memoria repartida de ZeRO/FSDP, tráfico de PowerSGD).
 - Que `--trace deep` use la radiografía en vez de sus *hooks* en todos los batches (diseño, §6).

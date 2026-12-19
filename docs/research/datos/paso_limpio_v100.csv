@@ -1,0 +1,13 @@
+# Paso de entrenamiento limpio (sin --monitor ni --xray) en la Tesla V100-PCIE-32GB de VERODE, AMP, 224 px.
+# Fuente: paravit benchmark --trace-modes off, 18/12/2026, columna s_per_batch_train de
+# logs/verode/benchmark/benchmark_18122026_124*.csv (una fila por fichero).
+gpu,model,batch,step_ms,benchmark_csv
+Tesla V100,vit_tiny_patch16_224,128,86.0,benchmark_18122026_124307.csv
+Tesla V100,vit_small_patch16_224,32,48.7,benchmark_18122026_124318.csv
+Tesla V100,vit_small_patch16_224,64,78.6,benchmark_18122026_124329.csv
+Tesla V100,vit_small_patch16_224,128,143.7,benchmark_18122026_124347.csv
+Tesla V100,deit3_small_patch16_224,64,85.1,benchmark_18122026_124407.csv
+Tesla V100,vit_base_patch16_224,32,98.7,benchmark_18122026_124419.csv
+Tesla V100,convnext_tiny,32,65.5,benchmark_18122026_124430.csv
+Tesla V100,resnet50,64,99.4,benchmark_18122026_124447.csv
+Tesla V100,swin_tiny_patch4_window7_224,32,81.5,benchmark_18122026_124459.csv

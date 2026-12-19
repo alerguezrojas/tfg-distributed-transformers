@@ -1,0 +1,75 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "18122026_123713",
+  "dataset": "medmnist_derma",
+  "task": "multiclass",
+  "classes": [
+    "actinic keratoses and intraepithelial carcinoma",
+    "basal cell carcinoma",
+    "benign keratosis-like lesions",
+    "dermatofibroma",
+    "melanoma",
+    "melanocytic nevi",
+    "vascular lesions"
+  ],
+  "model": "swin_tiny_patch4_window7_224",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "auc",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "medmnist_derma",
+      "size": 28,
+      "num_workers": 4,
+      "root": "~/datasets/medmnist"
+    },
+    "model": {
+      "name": "swin_tiny_patch4_window7_224",
+      "pretrained": false,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 3,
+      "batch_size": 32,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 5,
+      "log_batch_every": 10,
+      "seed": 42,
+      "select_by": "auc",
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "checkpoints/verode"
+    },
+    "output": {
+      "env": "verode"
+    },
+    "monitor": {
+      "enabled": true,
+      "xray": {
+        "enabled": true
+      }
+    }
+  },
+  "env": {
+    "host": "verode",
+    "python": "3.12.13",
+    "torch": "2.7.1+cu118",
+    "timm": "1.0.26",
+    "git_commit": "b9a82d1",
+    "git_dirty": false,
+    "devices": [
+      "Tesla V100-PCIE-32GB"
+    ]
+  },
+  "epochs": 3,
+  "command": "train_single_gpu.py --config configs/medmnist_derma_local.yaml --set data.root=~/datasets/medmnist --set model.pretrained=false --set training.epochs=3 --set model.name=swin_tiny_patch4_window7_224 --set training.batch_size=32 --set training.precision=amp --trace simple --monitor --xray"
+}

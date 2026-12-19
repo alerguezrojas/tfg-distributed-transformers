@@ -4,6 +4,52 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-19
+
+Estudios del predictor en la V100 (atención sin FlashAttention y tiempo bloque a bloque), un
+candidato a coste fijo por kernel que baja el error fuera de muestra y el arreglo de la cabeza de
+MobileNetV3.
+
+### Añadido
+
+- **Estudio de la atención sola por *backend*** (`scripts/attention_backend_study.py`): mide fwd+bwd
+  de `scaled_dot_product_attention` con cada *backend* y longitud junto a un GEMM de referencia, y
+  la atención con la forma de cada punto de calibración. Datos de la 3060 Ti y la V100 en
+  `docs/research/datos/atencion_{sdpa,formas}_*.csv`.
+
+- **Estudio bloque a bloque en la V100** ([`docs/performance_model.md`](docs/performance_model.md)
+  §9, "En la V100"): los nueve runs con `--xray` de la 3060 Ti repetidos en VERODE
+  (`cluster/experiments/v100_bloques.sh`) y su paso limpio de referencia
+  (`docs/research/datos/{paso_limpio,tiempo_bloques,tiempo_bloques_resumen}_v100.csv`). Con la GPU
+  cargada los bloques se predicen dentro del 10 %; el pesimismo de los ViT a 224 px está fuera de
+  ellos: el coste fijo `d` (32 ms) se solapa con la GPU en vez de sumarse. En las configuraciones
+  ligeras la CPU de ese nodo limita el paso y la radiografía lo alarga un 37-51 %.
+- **DermaMNIST en el perfil de VERODE** (`configs/machines/verode.yaml`).
+- **Estudio del coste fijo por kernel** (`scripts/fixed_cost_study.py`,
+  [`docs/performance_model.md`](docs/performance_model.md) §8): sustituye el coste fijo único `d/B`
+  por `k·S/B`, con `S` las operaciones o los kernels CUDA de un paso de cada red. Con los kernels
+  medidos, el error con cinco arquitecturas nuevas (PVTv2, PoolFormer, RegNetY, CoAtNet y XCiT) baja
+  del 20,9 % al 10,7 % (en PoolFormer y RegNetY, en parte por compensación de errores), y dejando
+  fuera cada arquitectura gana 1-2 puntos en las tres GPU. Queda como candidato, sin cambiar el
+  predictor. Nuevo `src.model_profile.op_count` (operaciones de un
+  paso contadas en CPU) y `fit_with_step_cost`/`leave_one_group_out` en
+  `src/analysis/throughput_model.py`. Datos en `docs/research/datos/{rasgos_arquitecturas,
+  lanzamientos_cuda_3060ti,throughput_fuera_muestra_3060ti}.csv`.
+
+### Cambiado
+
+- **La hipótesis de FlashAttention en la V100, medida** ([`docs/performance_model.md`](docs/performance_model.md)
+  §8). La V100 no tiene FlashAttention y su kernel de atención rinde de 5 a 9 veces menos que un
+  GEMM, pero restarlo del ajuste no baja el error (13,5 → 13,3 % en la V100; en la 3060 Ti sube de
+  9,0 a 10,4 %). El predictor no cambia. `tests/unit/test_attention_hypothesis.py` fija las cifras.
+
+### Corregido
+
+- **Cabeza de clasificación con redes que tienen capa previa a los logits** (`src/models/vit.py`):
+  MobileNetV3 y otras redes de timm con `conv_head` devuelven `head_hidden_size` características sin
+  su clasificador, no `num_features`; la cabeza se construía con la segunda y el primer forward
+  fallaba (1280 frente a 960). `tests/unit/test_head_width.py`.
+
 ## [1.13.0] - 2026-12-18
 
 Página Modelos en la web, resultados de HistoEncoder en PANDA a 512 y 1024 px, coste del
@@ -1705,7 +1751,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...v1.11.0

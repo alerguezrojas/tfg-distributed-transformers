@@ -1,0 +1,57 @@
+════════════════════════════════════════════════════════════════════════
+  ANÁLISIS DE VIABILIDAD — medmnist_derma (vit_small_patch16_224)
+  18/12/2026 12:43:47
+════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────────────────  MODELO
+  Nombre:               vit_small_patch16_224
+  Parámetros totales:   21,668,359 (21.7M)
+  FLOPs/imagen:         79.2 MFLOPs
+  Memoria estática:     0.34 GB
+
+────────────────────────────────────────────────────────────────────────  GPU
+  Tesla V100-PCIE-32GB  |  VRAM: 34.1 GB total / 34.1 GB libre
+  Compute Capability: 7.0  (Volta)
+  80 SMs  |  5,120 CUDA cores  |  640 Tensor cores
+  Precisión del benchmark: amp (Tensor cores)
+
+────────────────────────────────────────────────────────────────────────  CPU / SISTEMA
+  Núcleos: 40 lógicos / 40 físicos
+  Frecuencia: 2463 MHz
+  RAM: 270.0 GB total / 256.9 GB libre
+
+────────────────────────────────────────────────────────────────────────  DISCO / DATASET I/O
+  Tipo: NFS  |  NFS: sí
+
+────────────────────────────────────────────────────────────────────────  MEMORIA POR BATCH SIZE
+  Batch         VRAM     Fuente      Estado
+    128       4.87 GB     medido          OK
+
+────────────────────────────────────────────────────────────────────────  BENCHMARK  (8 batches sintéticos)
+  Batch  Modo      imgs/s(train)  imgs/s(eval)     VRAM
+    128  off             891.0      2497.3   4.87 GB
+
+────────────────────────────────────────────────────────────────────────  ESTIMACIONES DE TIEMPO
+
+  15 epochs:
+  Batch  Modo      Train/ep  Eval/ep  Total/ep     TOTAL
+    128  off         0h 00m   0h 00m    0h 00m    0h 02m
+
+────────────────────────────────────────────────────────────────────────  ANÁLISIS DDP — DISTRIBUCIÓN DE RECURSOS
+  GPUs  Batch/GPU  Global batch  Workers  Speedup   Efic.    Cuello
+     1        128           128        8    1.00×  100.0%   compute
+     2        128           256        8    2.00×   99.8%   compute
+     4        128           512        8    3.99×   99.8%   compute
+     8        128          1024        5    7.98×   99.8%   compute
+
+  Configuración recomendada: 8 GPU(s) con batch=128/GPU
+
+────────────────────────────────────────────────────────────────────────  PREDICCIÓN DE RENDIMIENTO (empírica)
+  Sin prior calibrado para el dataset 'medmnist_derma' (otra métrica que el F1 de BigEarthNet); la predicción empírica de calidad solo existe para BigEarthNet.
+
+────────────────────────────────────────────────────────────────────────  RECOMENDACIONES
+  Batch size óptimo: 128 (891.0 imgs/s)
+  → --trace off      15 epochs: ~0h 02m
+
+  Nota: En Verode (NFS), usa --nfs-factor 1.3 para estimaciones más precisas
+
