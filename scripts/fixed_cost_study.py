@@ -16,6 +16,12 @@ Data in docs/research/datos/: ``throughput_arquitecturas_amp.csv`` (calibration)
 ``rasgos_arquitecturas.csv`` and ``lanzamientos_cuda_<gpu>.csv`` (written by ``features`` and
 ``cuda``; both only add what is missing). Results in §8.
 
+Session drift: the same GPU can run a few per cent slower or faster from one day to the next. Each
+batch of new points carries some calibration architectures measured again in the same session
+(``control`` points, same model, size and batch as a calibration point); their mean ratio to the
+calibration is the drift of that session (``session_drift``), and ``compare`` gives the errors
+with and without dividing it out.
+
 Two sets of new architectures: ``FORM_SELECTION`` chose the form (18/12/2026), so it is not a clean
 validation of it; ``VALIDATION`` was fixed here before measuring it (19/12/2026), with the protocol
 of ``out_of_sample``: each form fitted on the whole calibration of the GPU, kernels of that GPU.
@@ -24,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
@@ -108,6 +115,34 @@ def split_sets(points: list[dict]) -> dict[str, list[dict]]:
     """New points by set: the architectures that chose the form and those fixed to validate it."""
     return {"elección": [p for p in points if base_name(p["model"]) in FORM_SELECTION],
             "validación": [p for p in points if base_name(p["model"]) in VALIDATION]}
+
+
+SESSION = re.compile(r"_(\d{8})_")
+
+
+def session_of(point: dict) -> str:
+    """Date ``DDMMYYYY`` of the benchmark a point comes from (``?`` if its source has none)."""
+    m = SESSION.search(point["source"])
+    return m.group(1) if m else "?"
+
+
+def session_drift(gpu: str) -> dict[str, tuple[float, int]]:
+    """``{session: (mean measured/calibration ratio, control points)}`` of the control points of
+    ``gpu``: new measurements of a (model, size, batch) that is in its calibration."""
+    cal = {(base_name(p["model"]), int(p["img_size"]), int(p["batch"])): float(p["train_ips"])
+           for p in read_points(CALIBRATION, gpu)}
+    ratios: dict[str, list[float]] = {}
+    for p in read_points(out_of_sample_path(gpu)):
+        key = (base_name(p["model"]), int(p["img_size"]), int(p["batch"]))
+        if key in cal:
+            ratios.setdefault(session_of(p), []).append(float(p["train_ips"]) / cal[key])
+    return {k: (float(np.mean(v)), len(v)) for k, v in ratios.items()}
+
+
+def without_drift(points: list[dict], drift: dict[str, tuple[float, int]]) -> list[dict]:
+    """The points with the drift of their session divided out (unchanged without controls)."""
+    return [dict(p, train_ips=str(float(p["train_ips"]) / drift.get(session_of(p), (1.0, 0))[0]))
+            for p in points]
 
 
 def mean_errors(rows: list[dict], forms: list[str]) -> dict[str, float]:
@@ -280,22 +315,31 @@ def read_benchmark(path: Path) -> tuple[str, str, list[dict]]:
 
 
 def collect(files: list[Path], img_size: int = VALIDATION_SIZE) -> None:
-    """Adds the measured points of benchmark CSVs to the out-of-sample file of their GPU (a point
-    measured again replaces the old one, whatever its pretrained tag). The benchmark CSV does not
-    record the image size: every file is taken at ``img_size``."""
-    by_gpu: dict[str, dict[tuple[str, int, int], dict]] = {}
+    """Adds the measured points of benchmark CSVs to the out-of-sample file of their GPU. A point
+    measured again replaces the old one, whatever its pretrained tag, except a control point (one
+    that is in the calibration), which is kept per session so that ``session_drift`` still sees
+    every session. The benchmark CSV does not record the image size: every file is taken at
+    ``img_size``."""
+    by_gpu: dict[str, dict[tuple, dict]] = {}
+    calibrated: dict[str, set] = {}
+
+    def key(point: dict, gpu: str) -> tuple:
+        k = (base_name(point["model"]), int(point["img_size"]), int(point["batch"]))
+        return k + (session_of(point),) if k in calibrated[gpu] else k
+
     for path in files:
         model, device, rows = read_benchmark(path)
         gpu = gpu_name(device)
         if gpu not in by_gpu:
+            calibrated[gpu] = {(base_name(p["model"]), int(p["img_size"]), int(p["batch"]))
+                               for p in read_points(CALIBRATION, gpu)}
             out = out_of_sample_path(gpu)
             old = read_points(out) if out.exists() else []
-            by_gpu[gpu] = {(base_name(p["model"]), int(p["img_size"]), int(p["batch"])): p for p in old}
+            by_gpu[gpu] = {key(p, gpu): p for p in old}
         for r in rows:
-            batch = int(r["batch_size"])
-            by_gpu[gpu][(base_name(model), img_size, batch)] = {
-                "gpu": gpu, "model": model, "img_size": img_size, "batch": batch,
-                "train_ips": r["imgs_per_s_train"], "source": str(path)}
+            point = {"gpu": gpu, "model": model, "img_size": img_size, "batch": int(r["batch_size"]),
+                     "train_ips": r["imgs_per_s_train"], "source": str(path)}
+            by_gpu[gpu][key(point, gpu)] = point
     for gpu, points in by_gpu.items():
         with out_of_sample_path(gpu).open("w", newline="") as f:
             w = csv.DictWriter(f, ["gpu", "model", "img_size", "batch", "train_ips", "source"],
@@ -320,16 +364,24 @@ def _print_out_of_sample(gpu: str, feats: dict) -> None:
     print(f"\n| Red (fuera de muestra, {gpu}, kernels de {source}) | Tamaño | Lote | Medido (img/s) | "
           + " | ".join(forms) + " |")
     print("|---|---|---|---|" + "---|" * len(forms))
+    drift = session_drift(gpu)
+    calibration = read_points(CALIBRATION, gpu)
     for name, points in split_sets(read_points(out_of_sample_path(gpu))).items():
         if not points:
             continue
-        rows = out_of_sample(read_points(CALIBRATION, gpu), points, feats, launches)
+        rows = out_of_sample(calibration, points, feats, launches)
         for r in rows:
             cells = " | ".join(f"{r[f]:.1f} ({_pct(r[f] / r['measured'] - 1)})" for f in forms)
             print(f"| {r['model']} | {r['img_size']} | {r['batch']} | {r['measured']:.1f} | {cells} |")
         err = mean_errors(rows, forms)
+        fixed = mean_errors(out_of_sample(calibration, without_drift(points, drift), feats, launches), forms)
+        n_fixed = sum(session_of(p) in drift for p in points)
         print(f"| **Error medio, {name} ({len(rows)} puntos)** | | | | "
               + " | ".join(f"**{err[f]:.1%}**" for f in forms) + " |")
+        print(f"| Sin el desfase de la sesión ({n_fixed} de {len(points)} puntos corregidos) | | | | "
+              + " | ".join(f"{fixed[f]:.1%}" for f in forms) + " |")
+    for session, (ratio, n) in sorted(drift.items()):
+        print(f"\nDesfase de la sesión {session} en {gpu}: {ratio - 1:+.1%} ({n} puntos de control)")
 
 
 def print_comparison() -> None:

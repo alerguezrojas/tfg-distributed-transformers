@@ -16,7 +16,11 @@
    optimistas, y más cuanto mayor es el lote, y MLP-Mixer sale pesimista en la V100. Medir qué
    tráfico de memoria de las operaciones sin FLOPs (normalizaciones, activaciones, reordenaciones)
    no recoge `A`. Las siete redes de validación de `scripts/fixed_cost_study.py` (ya medidas en las
-   dos GPU) sirven para desarrollarlo, no para validarlo: antes de medir, fijar otro conjunto.
+   dos GPU) sirven para desarrollarlo, no para validarlo: antes de medir, fijar otro conjunto, y
+   medirlo con puntos de control en la misma sesión (la 3060 Ti iba el 19/12 un 5,7 % más lenta
+   que al calibrarla; §8). Un candidato que probar: un *roofline* por operación (máximo de
+   FLOPs/pico y bytes/ancho de banda de cada operación). Ojo: el contador de FLOPs de PyTorch infla
+   el backward de las convoluciones agrupadas y *depthwise*; hay que contarlas a partir de las formas.
 2. **Primer entrenamiento conjunto real de MatViT**, con datos.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
