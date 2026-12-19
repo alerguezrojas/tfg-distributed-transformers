@@ -20,17 +20,25 @@
    `a·F + b·A + k·K/B` (11,9 %). **Siguiente:** más arquitecturas de validación (siete dan
    intervalos muy anchos), rasgos sin GPU (*roofline* por clase y kernels) y validación contra el
    benchmark que calibra `THROUGHPUT_FITS`, con puntos de control en la misma sesión.
-2. **Primer entrenamiento conjunto real de MatViT**, con datos.
+2. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
+   [estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)). Tres
+   semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
+   las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
+   cuesta ensanchar el FFN. Un entrenamiento da los cuatro anchos por la cuarta parte del coste de
+   entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
+   **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
+   el ancho pequeño, y un dataset menos fácil que PathMNIST.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
 4. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
-**Estado de VERODE (19/12):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus datos
-están en el repo. El worktree `~/paravit-bloques` (de `~/paravit-dic`) está en `develop` sin cambios
+**Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
+datos están en el repo (los de MatViT, en `logs/verode/medmnist_path/`). PathMNIST está en
+`~/datasets/medmnist/pathmnist.npz` (MD5 comprobado). El worktree `~/paravit-bloques` (de `~/paravit-dic`) está en `develop` sin cambios
 locales; sus logs sin versionar se apartaron a
-`~/paravit_runs/{bloques_18122026,kernels_19122026}_sin_versionar` (copias de lo que ya está en el
-repo) y una tanda descartada en FP32 a `~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los
+`~/paravit_runs/{bloques_18122026,kernels_19122026,matvit_19122026}_sin_versionar` (copias de lo
+que ya está en el repo) y una tanda descartada en FP32 a `~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los
 logs originales de HistoEncoder sin versionar y no se le hace checkout encima. DermaMNIST está en
 `~/datasets/medmnist/dermamnist.npz`. Scripts y salidas de Slurm en `~/paravit_runs/`.
 
@@ -249,9 +257,9 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
   propuesto, pendiente de que el tutor lo confirme. **Primera fase implementada** (rama
   `feat/modelos-elasticos`): backbone `matvit_*` con FFN anidado y sus submodelos independientes,
-  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` (hipótesis) y
-  `scripts/elastic_cost_study.py`. Falta medirlo en la 3060 Ti, la T4 y la V100 (§10 de
-  `performance_model.md`) y entrenarlo en PathMNIST.
+  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` y
+  `scripts/elastic_cost_study.py`. Medido en la 3060 Ti y la V100 (§10 de `performance_model.md`) y
+  entrenado en PathMNIST con tres semillas (19/12); falta la T4.
 - **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías

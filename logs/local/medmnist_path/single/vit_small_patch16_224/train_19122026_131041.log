@@ -1,0 +1,53 @@
+2026-12-19 13:10:45 [INFO ] Configuración: modelo=vit_small_patch16_224 | batch=128/GPU (global=128) | epochs=5 | lr=0.0001 | precision=amp | loss=ce | train=89996 | val=10004 | dataset=medmnist_path | seed=42 | freeze_backbone=false | backbone=timm
+2026-12-19 13:10:45 [INFO ] Iniciando entrenamiento — 5 epochs
+2026-12-19 13:10:45 [INFO ] 
+── Epoch 001/005 ────────────────────────────
+2026-12-19 13:13:29 [INFO ]   loss           train=0.4962  val=0.1726
+2026-12-19 13:13:29 [INFO ]   f1             train=0.8366  val=0.9450
+2026-12-19 13:13:29 [INFO ]   accuracy       train=0.8348  val=0.9453
+2026-12-19 13:13:29 [INFO ]   precision      val=0.9444
+2026-12-19 13:13:29 [INFO ]   recall         val=0.9458
+2026-12-19 13:13:29 [INFO ]   auc            val=0.9972
+2026-12-19 13:13:29 [INFO ] [Epoch 001] Checkpoint guardado
+2026-12-19 13:13:29 [INFO ]   ETA: 0h 10m  (158s/epoch, best_auc=0.9972)
+2026-12-19 13:13:29 [INFO ] 
+── Epoch 002/005 ────────────────────────────
+2026-12-19 13:16:07 [INFO ]   loss           train=0.1155  val=0.0657
+2026-12-19 13:16:07 [INFO ]   f1             train=0.9626  val=0.9776
+2026-12-19 13:16:07 [INFO ]   accuracy       train=0.9627  val=0.9780
+2026-12-19 13:16:07 [INFO ]   precision      val=0.9789
+2026-12-19 13:16:07 [INFO ]   recall         val=0.9767
+2026-12-19 13:16:07 [INFO ]   auc            val=0.9995
+2026-12-19 13:16:08 [INFO ] [Epoch 002] Checkpoint guardado
+2026-12-19 13:16:08 [INFO ]   ETA: 0h 08m  (152s/epoch, best_auc=0.9995)
+2026-12-19 13:16:08 [INFO ] 
+── Epoch 003/005 ────────────────────────────
+2026-12-19 13:18:53 [INFO ]   loss           train=0.0455  val=0.0488
+2026-12-19 13:18:53 [INFO ]   f1             train=0.9856  val=0.9850
+2026-12-19 13:18:53 [INFO ]   accuracy       train=0.9856  val=0.9851
+2026-12-19 13:18:53 [INFO ]   precision      val=0.9843
+2026-12-19 13:18:53 [INFO ]   recall         val=0.9858
+2026-12-19 13:18:53 [INFO ]   auc            val=0.9998
+2026-12-19 13:18:54 [INFO ] [Epoch 003] Checkpoint guardado
+2026-12-19 13:18:54 [INFO ]   ETA: 0h 05m  (159s/epoch, best_auc=0.9998)
+2026-12-19 13:18:54 [INFO ] 
+── Epoch 004/005 ────────────────────────────
+2026-12-19 13:21:39 [INFO ]   loss           train=0.0179  val=0.0316
+2026-12-19 13:21:39 [INFO ]   f1             train=0.9942  val=0.9894
+2026-12-19 13:21:39 [INFO ]   accuracy       train=0.9943  val=0.9896
+2026-12-19 13:21:39 [INFO ]   precision      val=0.9896
+2026-12-19 13:21:39 [INFO ]   recall         val=0.9892
+2026-12-19 13:21:39 [INFO ]   auc            val=0.9999
+2026-12-19 13:21:40 [INFO ] [Epoch 004] Checkpoint guardado
+2026-12-19 13:21:40 [INFO ]   ETA: 0h 02m  (159s/epoch, best_auc=0.9999)
+2026-12-19 13:21:40 [INFO ] 
+── Epoch 005/005 ────────────────────────────
+2026-12-19 13:24:25 [INFO ]   loss           train=0.0051  val=0.0293
+2026-12-19 13:24:25 [INFO ]   f1             train=0.9984  val=0.9912
+2026-12-19 13:24:25 [INFO ]   accuracy       train=0.9984  val=0.9913
+2026-12-19 13:24:25 [INFO ]   precision      val=0.9915
+2026-12-19 13:24:25 [INFO ]   recall         val=0.9910
+2026-12-19 13:24:25 [INFO ]   auc            val=0.9999
+2026-12-19 13:24:26 [INFO ] [Epoch 005] Checkpoint guardado
+2026-12-19 13:24:26 [INFO ]   ETA: 0h 00m  (159s/epoch, best_auc=0.9999)
+2026-12-19 13:24:26 [INFO ] Entrenamiento completado — mejor Val AUC: 0.9999

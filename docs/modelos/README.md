@@ -158,8 +158,14 @@ preentrenados y los checkpoints de un `vit_*` cargan con `strict`.
   ancho que se evalúa.
 - **Coste.** `paravit estimate --model matvit_small_patch16_224.ffn25` perfila la red pequeña; el
   coste del entrenamiento conjunto se predice con `predict_joint_training`
-  ([hipótesis pendiente de medir](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026)) y se mide con
-  `scripts/elastic_cost_study.py`.
+  ([§10 del modelo de rendimiento](../performance_model.md#10-entrenamiento-conjunto-de-un-modelo-anidado-15-18122026),
+  medido en la 3060 Ti y la V100) y se mide con `scripts/elastic_cost_study.py` (lotes
+  sintéticos) o con `scripts/matvit_joint_study.py` (entrenamientos reales).
+- **Resultado en PathMNIST** (19/12/2026, `matvit_small_patch16_224`, 5 épocas, tres semillas en dos
+  GPU; [detalle](../research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)): un
+  entrenamiento conjunto da los cuatro anchos con la calidad de las redes independientes en dff/4,
+  dff/2 y dff, y 1,7-2,0 puntos menos de accuracy en dff/8, por la cuarta parte del tiempo y de la
+  energía de entrenar las cuatro.
 
 ## Cómo añadir un modelo
 
