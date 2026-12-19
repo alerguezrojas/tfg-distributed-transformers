@@ -1504,10 +1504,11 @@ no `max(B·(a·F + b·A), d_red)`. La forma con `max` y un `d` por red sigue sin
 
 ## 10. Entrenamiento conjunto de un modelo anidado (15-18/12/2026)
 
-**Estado: calibrado en la RTX 3060 Ti (15/12/2026) y validado fuera de muestra en la V100
-(18/12/2026).** La media de tiempos `Σ p_i · t_i` se cumple en las dos GPU, y con el término de los
-pesos que el ancho no usa (`INACTIVE_PARAM_BYTES`, abajo) el paso conjunto se predice a menos del 1 %
-partiendo de las redes pequeñas independientes.
+**Estado: calibrado en la RTX 3060 Ti (15/12/2026), validado fuera de muestra en la V100
+(18/12/2026) y comprobado con entrenamientos reales en las dos (19/12/2026).** La media de tiempos
+`Σ p_i · t_i` se cumple en las dos GPU, y con el término de los pesos que el ancho no usa
+(`INACTIVE_PARAM_BYTES`, abajo) el paso conjunto se predice a menos del 1 % partiendo de las redes
+pequeñas independientes, también en un entrenamiento real.
 
 Cada submodelo de un ViT con el FFN anidado ([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
 lo mide (`params`, `GFLOPs`, GB guardados) y el predictor ya da su tiempo (tres términos con AMP),
@@ -1624,5 +1625,79 @@ de img/s en el estudio que en el benchmark y ViT-B solo un 4 %. Por eso el error
 cada red suelta se mide contra el benchmark (§8), no contra este estudio; las diferencias entre
 anchos, que comparan dos variantes con el mismo protocolo, no se ven afectadas.
 
-**Siguiente.** El primer entrenamiento conjunto real (con datos), para ver si el término se mantiene
-cuando el paso incluye la carga de datos.
+### Con datos: primer entrenamiento conjunto real (19/12/2026)
+
+**Estado: `Σ p_i · t_i` se cumple en entrenamientos reales en las dos GPU.** Con el paso de las
+redes independientes medido en su propio entrenamiento, la época conjunta se predice a menos del 1 %.
+Estos runs son compatibles con el término de los pesos inactivos, pero no lo distinguen de cero.
+
+**Qué se entrenó.** PathMNIST (89 996 imágenes de entrenamiento, 28 px escaladas a 224), AMP,
+lote 128, 5 épocas, pesos preentrenados de `vit_small_patch16_224` y semillas 42, 43 y 44. Con cada
+semilla hay cinco runs: el conjunto `matvit_small_patch16_224` y la red independiente de cada ancho
+(`.ffn12`, `.ffn25`, `.ffn50` y `vit_small_patch16_224`), todos con las mismas épocas. Son 15 runs en
+la RTX 3060 Ti y otros 15 en la V100
+([`v100_matvit.sh`](../cluster/experiments/v100_matvit.sh)), y el test de cada uno; el conjunto se
+evalúa en sus cuatro anchos con `eval.py --ffn-width all`. Lo analiza
+[`scripts/matvit_joint_study.py`](../scripts/matvit_joint_study.py), que lee los `events_*.jsonl`
+(tiempo de entrenamiento de cada época, img/s, pico de memoria, espera de datos y potencia de las
+muestras `system`), sin la primera época; la memoria se pasa de MiB a GB decimales, la unidad del
+predictor. Datos:
+[`matvit_conjunto_3060ti.csv`](research/datos/matvit_conjunto_3060ti.csv) y
+[`matvit_conjunto_v100.csv`](research/datos/matvit_conjunto_v100.csv). El dataset se lee de
+memoria y la espera de datos no llega al 1 % del paso en ningún run: todo el paso es cómputo, así que
+esto no pone a prueba la E/S.
+
+**La época conjunta, a partir de lo medido.** El sorteo de anchos es determinista
+(`width_at(paso, 0)`: la semilla del modelo es 0 en todos los runs, no la de entrenamiento, así que
+las tres semillas comparten el orden de anchos), y se sabe cuántos pasos `n_i` tuvo cada ancho en
+cada época: entre 153 y 199 de 704, no 176 exactos. La predicción es
+`Σ n_i · (s_i + x_i)`, con `s_i` el paso medido de la red independiente de ese ancho (en su propio
+entrenamiento, con la carga de datos, el recorte del gradiente y las métricas) y `x_i` el término
+de los pesos inactivos.
+
+| GPU | Época conjunta medida | Con `Σ n_i · (s_i + x_i)` | Error por semilla | Sin `x_i` |
+|---|---|---|---|---|
+| RTX 3060 Ti | 127,1 s | 127,7 s | +0,7, −0,1 y +0,9 % | −0,4, −1,1 y −0,1 % |
+| V100 | 85,8 s | 85,9 s | +0,2, −0,3 y +0,5 % | −0,5, −1,1 y −0,3 % |
+
+`x_i` suma 1,3 s por época en la 3060 Ti y 0,7 s en la V100 (un 1 %), del orden de lo que varía la
+época conjunta entre semillas (126,4-127,7 s): con él la media queda algo más cerca de cero, pero
+el término se apoya en el estudio con lotes sintéticos, no en estos runs.
+
+**Desde cero.** `predict_joint_training` con el reparto real y sin nada medido de estos runs se
+equivoca un −6,1 % en la 3060 Ti y un +5,0 % en la V100. El error viene de cada ancho por separado,
+no de lo conjunto: la red independiente sale entre −18 y +4 % en la 3060 Ti y entre −8 y +22 % en
+la V100, y en las dos GPU el error sube con el ancho. Lo medido crece menos con el FFN que lo
+predicho: de dff/8 al ancho completo, ×1,46 en la 3060 Ti y ×1,25 en la V100, frente a ×1,82 y ×1,64.
+Esos FLOPs de más son casi todos GEMM, la clase de operación más eficiente frente a su *roofline*
+(§8, "Tiempo por clase de operación"), y el coeficiente `a` es la media de muchas arquitecturas con
+convoluciones (*interpretación*: no se ha medido el tiempo por clase en estos runs). Para que el
+predictor no ponga el suelo de E/S de BigEarthNet, leído de disco, el estudio le pasa un `r_io` muy
+alto: MedMNIST se lee de memoria.
+
+**Memoria.** El pico del conjunto es el del modelo completo, como se suponía: 4,80 GB en la 3060 Ti y
+4,87 en la V100, los mismos que `vit_small_patch16_224`. El predictor da 4,35 GB, un 9,5 y un
+10,7 % corto. En las redes pequeñas se queda más corto aún: 2,41 GB frente a 2,94 y 2,99 en `.ffn12`
+(−18 y −19 %).
+
+**Coste frente a las redes independientes**, por época de entrenamiento y media de las tres
+semillas:
+
+| GPU | Conjunto | Ancho completo solo | Las cuatro redes independientes |
+|---|---|---|---|
+| RTX 3060 Ti, tiempo | 127,1 s | 158,4 s (el conjunto es el 80 %) | 508,0 s (el 25 %) |
+| RTX 3060 Ti, energía | 6,68 Wh | 8,45 Wh (79 %) | 26,70 Wh (25 %) |
+| V100, tiempo | 85,8 s | 97,3 s (88 %) | 341,9 s (25 %) |
+| V100, energía | 4,62 Wh | 5,58 Wh (83 %) | 18,27 Wh (25 %) |
+
+La potencia media apenas cambia con el ancho en la 3060 Ti (184-192 W), como supone el predictor;
+en la V100 sí: de 178-185 W en `.ffn12` a 204-210 W en el ancho completo (el conjunto, 190-197 W).
+
+**Calidad.** Por ancho, el conjunto empata con la red independiente salvo en dff/8, donde pierde
+1,7-2,0 puntos de accuracy en test. El detalle está en el
+[estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026) y en
+[modelos/README.md](modelos/README.md#matvit-ffn-anidado-modelo-elástico).
+
+**Siguiente.** Medir la T4, que no tiene ningún run conjunto; ver si el error de `a` con el ancho del
+FFN se corrige con el tiempo por clase de operación antes de tocar `THROUGHPUT_FITS`; y revisar la
+memoria de los ViT con FFN estrecho, donde el predictor se queda un 18-19 % corto.

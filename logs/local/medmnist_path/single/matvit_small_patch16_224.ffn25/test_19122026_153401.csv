@@ -1,0 +1,12 @@
+class_idx,class_name,f1,precision,recall
+0,adipose,0.9622,0.9844,0.941
+1,background,0.9781,0.9571,1.0
+2,debris,0.6785,0.5661,0.8466
+3,lymphocytes,0.9545,0.9196,0.9921
+4,mucus,0.9346,0.984,0.8899
+5,smooth muscle,0.7249,0.7357,0.7145
+6,normal colon mucosa,0.8654,0.9106,0.8246
+7,cancer-associated stroma,0.535,0.7748,0.4086
+8,colorectal adenocarcinoma epithelium,0.8885,0.8297,0.9562
+
+# aggregate,loss=0.496288,f1_t05=0.8357,accuracy=0.8813,precision=0.8513,recall=0.8415,auc=0.9848

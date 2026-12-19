@@ -28,6 +28,15 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   el error del 15,1 al 10,5 % (3060 Ti) y del 18,0 al 13,4 % (V100), pero con siete redes el
   intervalo de la ganancia incluye el cero y en la V100 la supera el término por kernel solo. Un
   indicio, sin adoptar.
+- **Primer entrenamiento conjunto real de MatViT** (`scripts/matvit_joint_study.py`,
+  [`docs/performance_model.md`](docs/performance_model.md) §10 y
+  [estudio](docs/research/modelos_elasticos.md)): `matvit_small_patch16_224` y una red independiente
+  por ancho del FFN en PathMNIST, 5 épocas, tres semillas en la 3060 Ti y en la V100
+  (`cluster/experiments/v100_matvit.sh`). La época conjunta se predice a menos del 1 % a partir de
+  las redes independientes medidas en su propio entrenamiento; desde cero, a −6 y +5 %. El predictor
+  se queda un 10 % corto en la memoria del ancho completo y un 18-19 % en el más estrecho.
+  Un entrenamiento da los cuatro anchos por la cuarta parte del tiempo y de la energía de entrenar
+  los cuatro, con la misma calidad en dff/4, dff/2 y dff y 1,7-2,0 puntos menos de accuracy en dff/8.
 
 ## [1.14.0] - 2026-12-19
 

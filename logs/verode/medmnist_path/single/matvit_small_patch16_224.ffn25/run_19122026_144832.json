@@ -1,0 +1,71 @@
+{
+  "v": 1,
+  "type": "run_manifest",
+  "source": "training",
+  "run_id": "19122026_144832",
+  "dataset": "medmnist_path",
+  "task": "multiclass",
+  "classes": [
+    "adipose",
+    "background",
+    "debris",
+    "lymphocytes",
+    "mucus",
+    "smooth muscle",
+    "normal colon mucosa",
+    "cancer-associated stroma",
+    "colorectal adenocarcinoma epithelium"
+  ],
+  "model": "matvit_small_patch16_224.ffn25",
+  "mode": "single",
+  "world_size": 1,
+  "select_metric": "auc",
+  "ordinal": false,
+  "config": {
+    "data": {
+      "name": "medmnist_path",
+      "size": 28,
+      "num_workers": 4,
+      "root": "<data_root:medmnist>"
+    },
+    "model": {
+      "name": "matvit_small_patch16_224.ffn25",
+      "pretrained": true,
+      "dropout": 0.1
+    },
+    "training": {
+      "epochs": 5,
+      "batch_size": 128,
+      "lr": 0.0001,
+      "lr_min": 1e-06,
+      "weight_decay": 0.05,
+      "warmup_epochs": 1,
+      "llrd_decay": 0.75,
+      "grad_clip": 1.0,
+      "early_stopping_patience": 5,
+      "log_batch_every": 10,
+      "seed": 43,
+      "select_by": "auc",
+      "precision": "amp"
+    },
+    "checkpoint": {
+      "dir": "checkpoints/verode"
+    },
+    "output": {
+      "env": "verode"
+    }
+  },
+  "env": {
+    "host": "verode",
+    "python": "3.12.13",
+    "torch": "2.7.1+cu118",
+    "timm": "1.0.26",
+    "git_commit": "4c6186a",
+    "git_dirty": false,
+    "devices": [
+      "Tesla V100-PCIE-32GB"
+    ]
+  },
+  "epochs": 5,
+  "command": "train_single_gpu.py --config configs/medmnist_path_local.yaml --set model.name=matvit_small_patch16_224.ffn25 --set training.precision=amp --set training.seed=43"
+}
