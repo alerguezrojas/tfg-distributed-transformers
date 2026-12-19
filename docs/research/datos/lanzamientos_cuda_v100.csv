@@ -1,0 +1,27 @@
+gpu,model,img_size,launches,ops
+Tesla V100-PCIE-32GB,coatnet_0_rw_224,224,1255,626
+Tesla V100-PCIE-32GB,convnext_small,512,2444,760
+Tesla V100-PCIE-32GB,convnext_tiny,224,954,400
+Tesla V100-PCIE-32GB,deit3_small_patch16_224,224,843,476
+Tesla V100-PCIE-32GB,densenet121,224,2586,1463
+Tesla V100-PCIE-32GB,edgenext_small,224,1356,657
+Tesla V100-PCIE-32GB,efficientnet_b0,224,1559,631
+Tesla V100-PCIE-32GB,efficientnet_b3,224,1764,1013
+Tesla V100-PCIE-32GB,eva02_small_patch14_224,224,1614,838
+Tesla V100-PCIE-32GB,focalnet_tiny_srf,224,1763,833
+Tesla V100-PCIE-32GB,hrnet_w18_small_v2,224,3132,1327
+Tesla V100-PCIE-32GB,maxvit_tiny_tf_512,512,2811,1820
+Tesla V100-PCIE-32GB,mixer_b16_224,224,853,389
+Tesla V100-PCIE-32GB,mobilevitv2_100,224,1279,502
+Tesla V100-PCIE-32GB,poolformer_s24,224,1673,671
+Tesla V100-PCIE-32GB,pvt_v2_b2,224,1724,698
+Tesla V100-PCIE-32GB,regnety_032,224,1702,838
+Tesla V100-PCIE-32GB,resnet50,224,904,410
+Tesla V100-PCIE-32GB,swin_tiny_patch4_window7_224,224,1393,811
+Tesla V100-PCIE-32GB,swinv2_tiny_window8_256,512,2273,1484
+Tesla V100-PCIE-32GB,tf_efficientnetv2_s,224,2390,1338
+Tesla V100-PCIE-32GB,twins_svt_small,224,1861,886
+Tesla V100-PCIE-32GB,vit_base_patch16_224,224,757,380
+Tesla V100-PCIE-32GB,vit_small_patch16_224,224,748,380
+Tesla V100-PCIE-32GB,vit_tiny_patch16_224,224,795,380
+Tesla V100-PCIE-32GB,xcit_small_12_p16_224,512,2409,1444

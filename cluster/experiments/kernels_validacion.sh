@@ -15,7 +15,7 @@ BATCHES=${BATCHES:-"32 64 128"}
 MODELS=${MODELS:-"mixer_b16_224 densenet121 twins_svt_small mobilevitv2_100 focalnet_tiny_srf
                   edgenext_small hrnet_w18_small_v2 pvt_v2_b2 poolformer_s24 regnety_032 coatnet_0_rw_224"}
 COUNT_KERNELS=${COUNT_KERNELS:-1}
-COMMON=(--config configs/medmnist_derma_local.yaml --set model.pretrained=false --set training.precision=amp)
+COMMON=(--config configs/medmnist_derma_local.yaml --set model.pretrained=false --precision amp)
 cd "$WT" || exit 1
 nvidia-smi --query-gpu=name,utilization.gpu,memory.used --format=csv,noheader
 if [ "$COUNT_KERNELS" = 1 ]; then
