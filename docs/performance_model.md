@@ -965,7 +965,7 @@ dan un 3-5 % menos que el 26/11: es la variación entre días del propio benchma
   benchmark copia cada lote desde la CPU, y esa copia obliga a la CPU a esperar a la GPU en cada paso,
   como en un entrenamiento real.
 
-**Coste fijo por kernel (18/12/2026), candidato sin adoptar.** El coste fijo `d` es el mismo para
+**Coste fijo por kernel (18-19/12/2026), probado y no adoptado.** El coste fijo `d` es el mismo para
 todas las redes. Pero un paso de ViT lanza unos 730 kernels y uno de MaxViT o EfficientNetV2 unos
 2300-2700, y cada lanzamiento cuesta tiempo de CPU. La prueba sustituye `d/B` por `k·S/B`, con `S`
 el número de operaciones del paso de cada red, y mantiene tres parámetros por GPU. Ajuste por
@@ -1024,7 +1024,7 @@ Para predecirlas se usa el ajuste de la 3060 Ti con sus 45 puntos.
   la 3060 Ti se usa también en la T4 y la V100, donde la atención va por otros kernels. Antes de
   tocar `THROUGHPUT_FITS` hay que contar los kernels en la propia V100 y repetir la validación
   fuera de muestra en una segunda GPU, con lotes grandes (64), y con arquitecturas que no se hayan
-  usado para elegir la forma.
+  usado para elegir la forma. Hecho el 19/12: "Validación limpia en dos GPU", más abajo.
 - **Límites de la comparación.** Los kernels se contaron a la resolución menor de cada red y se
   aplican a las demás. En Swin el número de operaciones cambia con el tamaño: 811 a 224 px y 860 a
   384 y 512 px. Además, ViT-Ti, ViT-S y ViT-B tienen la misma cuenta y son grupos distintos: al dejar
@@ -1033,6 +1033,144 @@ Para predecirlas se usa el ajuste de la 3060 Ti con sus 45 puntos.
   en vez de `head_hidden_size`. Se arregló en `src/models/vit.py`. CaiT no se puede perfilar: el
   contador de FLOPs falla con su atención de clase. Por eso queda fuera de la tabla, aunque su
   benchmark está medido (`logs/local/benchmark/benchmark_18122026_130749.*`).
+
+**Validación limpia en dos GPU (19/12/2026): mejora modesta, no se adopta.** Se hizo lo que pedía
+el punto anterior. Primero se fijaron en el código siete arquitecturas que no se habían usado para
+elegir la forma (`VALIDATION` en `scripts/fixed_cost_study.py`: MLP-Mixer-B/16, DenseNet-121,
+Twins-SVT-S, MobileViTv2, FocalNet-T, EdgeNeXt-S y HRNet-W18-small), con el protocolo de antes:
+cada forma ajustada con toda la calibración de su GPU. Después se midieron a 224 px en la 3060 Ti
+(lotes 32 y 64) y en la V100 (32, 64 y 128), y se contaron los kernels en la propia V100
+([`lanzamientos_cuda_v100.csv`](research/datos/lanzamientos_cuda_v100.csv); experimento en
+`cluster/experiments/kernels_validacion.sh`; datos en
+[`throughput_fuera_muestra_3060ti.csv`](research/datos/throughput_fuera_muestra_3060ti.csv) y
+[`throughput_fuera_muestra_v100.csv`](research/datos/throughput_fuera_muestra_v100.csv)).
+
+| Error medio, siete redes nuevas | Puntos | `d/B` | `k·ops/B` | `k·kernels/B` |
+|---|---|---|---|---|
+| RTX 3060 Ti, lote 32 | 7 | 23,4 % | 17,7 % | 11,7 % |
+| RTX 3060 Ti, lote 64 | 7 | 29,8 % | 25,7 % | 21,5 % |
+| **RTX 3060 Ti, total** | 14 | **26,6 %** | **21,7 %** | **16,6 %** |
+| Tesla V100, lote 32 | 7 | 17,5 % | 11,5 % | 14,3 % |
+| Tesla V100, lote 64 | 7 | 21,2 % | 20,0 % | 14,5 % |
+| Tesla V100, lote 128 | 7 | 26,6 % | 31,0 % | 25,3 % |
+| **Tesla V100, total** | 21 | **21,8 %** | **20,8 %** | **18,1 %** |
+
+- **El coste por kernel sigue ganando, pero menos.** En la 3060 Ti mejora 10 de los 14 puntos; en
+  la V100, 12 de 21. Cuatro de las redes del 18/12 medidas en la V100 (todas menos XCiT, 12 puntos)
+  no ganan nada (9,9 → 9,8 %).
+- **Con lotes grandes la ganancia casi desaparece**, como se espera de un término dividido por `B`:
+  con lote 128 en la V100 queda en 1,3 puntos. No baja de forma regular: en la V100 gana 3,2 puntos
+  con lote 32 y 6,7 con 64, y con lote 32 la cuenta en CPU (`k·ops/B`, 11,5 %) va mejor que los
+  kernels (14,3 %).
+- **Contar los kernels en la propia V100 no ayuda.** La mayoría salen entre un 2 y un 5 % más que en
+  la 3060 Ti. Las excepciones son ConvNeXt-S (2444 frente a 1734, +41 %), EfficientNet-B0 (1559
+  frente a 1053, +48 %) y EVA02-S (1614 frente a 1320, +22 %), con convoluciones *depthwise* o
+  atención sin FlashAttention, y en menor medida FocalNet-T y ViT-Ti (+9 %), ResNet-50 (+7 %) y Swin-T
+  (+5 %). Dejando fuera cada arquitectura dan un 15,5 % de error, frente al 14,3 % con la cuenta de
+  la 3060 Ti y el 15,3 % de `d/B`. Con las redes nuevas, 18,1 % frente a 17,6 %. Los kernels se
+  contaron con lote 4; en esas operaciones el número puede cambiar con el lote.
+- **Lo que domina es coste por imagen que F y A no ven.** Con `d/B`, Twins, EdgeNeXt, FocalNet y HRNet
+  salen optimistas, y más cuanto mayor es el lote (HRNet en la V100: +51, +59 y +73 %). En la 3060 Ti
+  la forma con `d/B` es optimista en 13 de los 14 puntos. En cambio, MLP-Mixer, casi todo GEMM,
+  sale pesimista en la V100 con cualquier lote (un 23-28 % con `d/B`), como ViT-B a 224 px.
+- **Decisión: `THROUGHPUT_FITS` no cambia.** Adoptar `k·kernels/B` exigiría medir en una GPU los
+  kernels de cada red para una ganancia de 4 a 10 puntos que desaparece con lotes grandes. El
+  siguiente paso del predictor es el coste por imagen: qué tráfico de memoria de las operaciones sin
+  FLOPs (normalizaciones, activaciones, reordenaciones) no recoge `A`. Para ese estudio, estas
+  siete redes pasan a ser de desarrollo: antes de medir habrá que fijar otro conjunto de validación.
+- **Un fallo de medida, corregido.** La primera tanda de benchmarks salió en FP32: con
+  `paravit benchmark`, la precisión se elige con `--precision amp`, no con
+  `--set training.precision=amp`. Se descartó entera y se repitió; todos los ficheros usados dicen
+  `#precision,amp`.
+- **Desfase entre sesiones: la 3060 Ti iba un 5,7 % más lenta.** Para separar el error del modelo
+  del estado de la sesión de medida, se volvieron a medir en la misma sesión redes de la calibración (puntos
+  de control: ViT-S, ResNet-50, EfficientNet-B0, ConvNeXt-T y Swin-T con lotes de 16 a 64, y en la
+  V100 también ViT-B). En la 3060 Ti todas salieron entre un 3,5 y un 6,8 % más lentas que el 23/11
+  (media −5,7 %, 15 puntos, igual con todos los lotes). Entre las dos fechas cambiaron la ficha de
+  dataset (`panda` el 23/11, `medmnist_derma` el 19/12) y algunas dependencias (timm 1.0.31 →
+  1.0.32; torch es el mismo); como los controles se midieron igual que las redes nuevas, el factor
+  recoge todo eso. En la V100, igual
+  que en su calibración (−0,3 %, 18 puntos; los de lote 16 van de −7 a +11 % porque ahí manda la CPU).
+  Descontado el desfase, las siete redes nuevas en la 3060 Ti dan un 20,9 % con `d/B` y un 12,4 %
+  con `k·kernels/B` (siguen un 19 % optimistas con `d/B`); la conclusión no cambia. Desde ahora,
+  cada tanda fuera de muestra lleva sus puntos de control: `scripts/fixed_cost_study.py` calcula el
+  desfase de cada sesión (`session_drift`) y da los errores con y sin él. Las tandas anteriores (las
+  cinco redes del 18/12) no tienen control.
+
+**Tiempo por clase de operación (19/12/2026): un indicio, sin adoptar.** Para saber en qué se va
+el coste por imagen que F y A no ven, `scripts/op_class_study.py` mide en la GPU un paso de
+entrenamiento real (AMP, AdamW, datos sintéticos, lotes 32 y 64) repartido por clase de operación.
+Con `torch.profiler`, cada kernel se carga a la operación con clase más externa que lo lanza. Las
+clases son GEMM, convolución densa, convolución agrupada o *depthwise*, atención, normalización, el
+paso del optimizador y el resto, sobre todo elementales. Cada clase se compara con su *roofline*,
+calculado con los totales de la clase: `max(FLOPs/pico, bytes/ancho de banda)` con los FLOPs y bytes
+de todas sus operaciones (tipos reales) y el pico en AMP y el ancho de banda de `GPU_TABLE`. No es el
+*roofline* operación a operación: cuando una clase mezcla operaciones limitadas por cómputo y por
+memoria, sale más bajo y el cociente medido/*roofline*, más alto. El pico de `GPU_TABLE` es una
+eficacia medida, no un techo físico, así que un cociente puede bajar de 1 (GEMM en la V100). El
+contador de FLOPs de PyTorch infla el backward de las convoluciones agrupadas (un paso de
+EfficientNet o ConvNeXt sumaba de 17 a 89 veces los FLOPs del forward, frente a unas 6), así que las
+convoluciones se cuentan a partir de sus formas. Datos en
+[`tiempo_por_clase_3060ti.csv`](research/datos/tiempo_por_clase_3060ti.csv) y
+[`tiempo_por_clase_v100.csv`](research/datos/tiempo_por_clase_v100.csv).
+
+| Medido / *roofline*, 3060 Ti | Calibración | Redes del 18/12 | Redes del 19/12 | Validación 2 |
+|---|---|---|---|---|
+| GEMM | 1,4× | 1,6× | 1,7× | 1,7× |
+| Convolución densa | 2,9× | 2,5× | 3,2× | 2,4× |
+| Convolución agrupada | 4,3× | 3,7× | 3,7× | 4,9× |
+| Atención | 3,4× | 4,1× | 21,1× | 5,9× |
+| Normalización | 2,0× | 2,2× | 2,5× | 2,4× |
+| Resto (elementales) | 1,3× | 1,3× | 1,3× | 1,3× |
+| Paso del optimizador | 1,7× | 1,6× | 1,7× | 1,7× |
+
+- **Casi todas las clases rinden parecido en todas las redes; lo que cambia es la mezcla.** En la
+  calibración la GEMM es el 30 % del tiempo de kernels, y en las redes nuevas, entre el 11 y el
+  20 %; las convoluciones densas pasan del 13 % al 24-27 %. Un FLOP de convolución cuesta unas dos
+  veces lo que uno de GEMM, y `a·F` los cobra igual: por eso las redes convolucionales nuevas
+  salían optimistas. En la V100 pasa lo mismo, con la agrupada de 4,8 a 6×, la normalización de 3,8
+  a 5,9× y la GEMM de 0,8 a 1,5×.
+- **La excepción es la atención**, que pesa poco (2-4 % del tiempo en la 3060 Ti) pero varía mucho: 21× en las
+  redes del 19/12 de la 3060 Ti y 23,5× en la V100, por Twins. En Twins la GEMM va a 2,3× (1,4× en la
+  V100) y su atención, a 21×.
+- **Lo que queda son operaciones pequeñas.** Las convoluciones de 18-36 canales de HRNet tardan 4-5
+  veces su *roofline* (4,7× en la 3060 Ti, 4,0× en la V100). Es donde ayuda el término por kernel.
+- **Forma candidata.** El tiempo por imagen es el *roofline* de cuatro grupos de clases, cada uno
+  con su eficiencia (GEMM y atención, convoluciones, normalización y resto, paso del optimizador),
+  más `k·K/B`, con `K` los kernels del paso. Son cinco parámetros por GPU, ajustados con las redes
+  de calibración. Se eligió mirando las redes del 18 y el 19/12; esas primeras medidas no están en el
+  repo: las de los ficheros se repitieron todas juntas después de congelar la forma.
+
+**Validación.** La forma (`FROZEN_FORM`) y siete arquitecturas nuevas (`VALIDATION_2`:
+MobileNetV3-L, GhostNet, DLA-34, Visformer-S, DaViT-T, GCViT-T y CSPResNet-50, ninguna medida antes
+en el repo) quedaron fijadas en el código antes de medirlas (commit `a3c30aa`). Son 13 puntos en la
+3060 Ti (GCViT no cabe con lote 64) y 14 en la V100. Error medio del tiempo por imagen; todas las
+formas se ajustan igual, con el paso medido en la GPU de las redes de calibración:
+
+| Forma | 3060 Ti: sin la arquitectura | 3060 Ti: validación 2 | V100: sin la arquitectura | V100: validación 2 |
+|---|---|---|---|---|
+| `a·F + b·A + d/B` (la forma de `THROUGHPUT_FITS`, reajustada) | 10,7 % | 15,1 % | 14,4 % | 18,0 % |
+| `a·F + b·A + k·K/B` | 8,5 % | 14,5 % | 11,9 % | 11,9 % |
+| **4 grupos + `k·K/B` (congelada)** | **6,0 %** | **10,5 %** | **13,3 %** | **13,4 %** |
+| 4 grupos + `d/B` | 8,8 % | 9,2 % | 20,6 % | 21,2 % |
+
+- **La congelada mejora a `a·F + b·A + d/B` en media**, unos 4,6 puntos en cada GPU, **pero no es
+  concluyente.** Por arquitectura gana en 6 de 7 en la 3060 Ti (MobileNetV3 empeora 16 puntos) y en
+  4 de 7 en la V100 (empeoran DaViT, MobileNetV3 y Visformer; la media la sostienen CSPResNet y
+  GCViT). Con un *bootstrap* por arquitectura, el intervalo del 90 % de la ganancia es [−1,3; +11,6]
+  puntos en la 3060 Ti y [−3,1; +12,4] en la V100: los dos incluyen el cero.
+- **Tampoco es la mejor forma en ninguna GPU.** En la 3060 Ti los cuatro grupos sin término por
+  kernel dan menos error (9,2 %). En la V100, el término por kernel con F y A (11,9 %) es mejor que
+  la congelada, y los cuatro grupos sin él van mal (21 %). Allí, con lote 32, muchas redes las
+  limita la CPU del nodo (el paso dura 1,8 veces la suma de kernels en EfficientNetV2-S y el doble en
+  ViT-Ti), que es lo que recoge `k·K/B`. El ajuste de la congelada en la V100 da además un
+  coeficiente negativo al grupo del optimizador (−0,62), sin sentido físico. Con las redes del 19/12,
+  en la V100 empeora (14,8 → 20,6 %).
+- **Qué queda.** Un indicio de que separar las convoluciones de la GEMM ayuda en la 3060 Ti, y de que
+  en la V100 lo que más pesa es el coste de lanzar kernels. Las medidas son el paso en la GPU con
+  datos sintéticos, no el benchmark con el que se calibra `THROUGHPUT_FITS`, y los rasgos (*roofline*
+  por clase y kernels) se sacan hoy con una GPU. Para seguir: más arquitecturas de validación
+  (siete dan intervalos muy anchos), rasgos sin GPU y validación contra el benchmark.
 
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
@@ -1366,10 +1504,11 @@ no `max(B·(a·F + b·A), d_red)`. La forma con `max` y un `d` por red sigue sin
 
 ## 10. Entrenamiento conjunto de un modelo anidado (15-18/12/2026)
 
-**Estado: calibrado en la RTX 3060 Ti (15/12/2026) y validado fuera de muestra en la V100
-(18/12/2026).** La media de tiempos `Σ p_i · t_i` se cumple en las dos GPU, y con el término de los
-pesos que el ancho no usa (`INACTIVE_PARAM_BYTES`, abajo) el paso conjunto se predice a menos del 1 %
-partiendo de las redes pequeñas independientes.
+**Estado: calibrado en la RTX 3060 Ti (15/12/2026), validado fuera de muestra en la V100
+(18/12/2026) y comprobado con entrenamientos reales en las dos (19/12/2026).** La media de tiempos
+`Σ p_i · t_i` se cumple en las dos GPU, y con el término de los pesos que el ancho no usa
+(`INACTIVE_PARAM_BYTES`, abajo) el paso conjunto se predice a menos del 1 % partiendo de las redes
+pequeñas independientes, también en un entrenamiento real.
 
 Cada submodelo de un ViT con el FFN anidado ([MatViT](modelos/README.md#matvit-ffn-anidado-modelo-elástico)) es otro `ModelSpec`: el perfilador
 lo mide (`params`, `GFLOPs`, GB guardados) y el predictor ya da su tiempo (tres términos con AMP),
@@ -1486,5 +1625,79 @@ de img/s en el estudio que en el benchmark y ViT-B solo un 4 %. Por eso el error
 cada red suelta se mide contra el benchmark (§8), no contra este estudio; las diferencias entre
 anchos, que comparan dos variantes con el mismo protocolo, no se ven afectadas.
 
-**Siguiente.** El primer entrenamiento conjunto real (con datos), para ver si el término se mantiene
-cuando el paso incluye la carga de datos.
+### Con datos: primer entrenamiento conjunto real (19/12/2026)
+
+**Estado: `Σ p_i · t_i` se cumple en entrenamientos reales en las dos GPU.** Con el paso de las
+redes independientes medido en su propio entrenamiento, la época conjunta se predice a menos del 1 %.
+Estos runs son compatibles con el término de los pesos inactivos, pero no lo distinguen de cero.
+
+**Qué se entrenó.** PathMNIST (89 996 imágenes de entrenamiento, 28 px escaladas a 224), AMP,
+lote 128, 5 épocas, pesos preentrenados de `vit_small_patch16_224` y semillas 42, 43 y 44. Con cada
+semilla hay cinco runs: el conjunto `matvit_small_patch16_224` y la red independiente de cada ancho
+(`.ffn12`, `.ffn25`, `.ffn50` y `vit_small_patch16_224`), todos con las mismas épocas. Son 15 runs en
+la RTX 3060 Ti y otros 15 en la V100
+([`v100_matvit.sh`](../cluster/experiments/v100_matvit.sh)), y el test de cada uno; el conjunto se
+evalúa en sus cuatro anchos con `eval.py --ffn-width all`. Lo analiza
+[`scripts/matvit_joint_study.py`](../scripts/matvit_joint_study.py), que lee los `events_*.jsonl`
+(tiempo de entrenamiento de cada época, img/s, pico de memoria, espera de datos y potencia de las
+muestras `system`), sin la primera época; la memoria se pasa de MiB a GB decimales, la unidad del
+predictor. Datos:
+[`matvit_conjunto_3060ti.csv`](research/datos/matvit_conjunto_3060ti.csv) y
+[`matvit_conjunto_v100.csv`](research/datos/matvit_conjunto_v100.csv). El dataset se lee de
+memoria y la espera de datos no llega al 1 % del paso en ningún run: todo el paso es cómputo, así que
+esto no pone a prueba la E/S.
+
+**La época conjunta, a partir de lo medido.** El sorteo de anchos es determinista
+(`width_at(paso, 0)`: la semilla del modelo es 0 en todos los runs, no la de entrenamiento, así que
+las tres semillas comparten el orden de anchos), y se sabe cuántos pasos `n_i` tuvo cada ancho en
+cada época: entre 153 y 199 de 704, no 176 exactos. La predicción es
+`Σ n_i · (s_i + x_i)`, con `s_i` el paso medido de la red independiente de ese ancho (en su propio
+entrenamiento, con la carga de datos, el recorte del gradiente y las métricas) y `x_i` el término
+de los pesos inactivos.
+
+| GPU | Época conjunta medida | Con `Σ n_i · (s_i + x_i)` | Error por semilla | Sin `x_i` |
+|---|---|---|---|---|
+| RTX 3060 Ti | 127,1 s | 127,7 s | +0,7, −0,1 y +0,9 % | −0,4, −1,1 y −0,1 % |
+| V100 | 85,8 s | 85,9 s | +0,2, −0,3 y +0,5 % | −0,5, −1,1 y −0,3 % |
+
+`x_i` suma 1,3 s por época en la 3060 Ti y 0,7 s en la V100 (un 1 %), del orden de lo que varía la
+época conjunta entre semillas (126,4-127,7 s): con él la media queda algo más cerca de cero, pero
+el término se apoya en el estudio con lotes sintéticos, no en estos runs.
+
+**Desde cero.** `predict_joint_training` con el reparto real y sin nada medido de estos runs se
+equivoca un −6,1 % en la 3060 Ti y un +5,0 % en la V100. El error viene de cada ancho por separado,
+no de lo conjunto: la red independiente sale entre −18 y +4 % en la 3060 Ti y entre −8 y +22 % en
+la V100, y en las dos GPU el error sube con el ancho. Lo medido crece menos con el FFN que lo
+predicho: de dff/8 al ancho completo, ×1,46 en la 3060 Ti y ×1,25 en la V100, frente a ×1,82 y ×1,64.
+Esos FLOPs de más son casi todos GEMM, la clase de operación más eficiente frente a su *roofline*
+(§8, "Tiempo por clase de operación"), y el coeficiente `a` es la media de muchas arquitecturas con
+convoluciones (*interpretación*: no se ha medido el tiempo por clase en estos runs). Para que el
+predictor no ponga el suelo de E/S de BigEarthNet, leído de disco, el estudio le pasa un `r_io` muy
+alto: MedMNIST se lee de memoria.
+
+**Memoria.** El pico del conjunto es el del modelo completo, como se suponía: 4,80 GB en la 3060 Ti y
+4,87 en la V100, los mismos que `vit_small_patch16_224`. El predictor da 4,35 GB, un 9,5 y un
+10,7 % corto. En las redes pequeñas se queda más corto aún: 2,41 GB frente a 2,94 y 2,99 en `.ffn12`
+(−18 y −19 %).
+
+**Coste frente a las redes independientes**, por época de entrenamiento y media de las tres
+semillas:
+
+| GPU | Conjunto | Ancho completo solo | Las cuatro redes independientes |
+|---|---|---|---|
+| RTX 3060 Ti, tiempo | 127,1 s | 158,4 s (el conjunto es el 80 %) | 508,0 s (el 25 %) |
+| RTX 3060 Ti, energía | 6,68 Wh | 8,45 Wh (79 %) | 26,70 Wh (25 %) |
+| V100, tiempo | 85,8 s | 97,3 s (88 %) | 341,9 s (25 %) |
+| V100, energía | 4,62 Wh | 5,58 Wh (83 %) | 18,27 Wh (25 %) |
+
+La potencia media apenas cambia con el ancho en la 3060 Ti (184-192 W), como supone el predictor;
+en la V100 sí: de 178-185 W en `.ffn12` a 204-210 W en el ancho completo (el conjunto, 190-197 W).
+
+**Calidad.** Por ancho, el conjunto empata con la red independiente salvo en dff/8, donde pierde
+1,7-2,0 puntos de accuracy en test. El detalle está en el
+[estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026) y en
+[modelos/README.md](modelos/README.md#matvit-ffn-anidado-modelo-elástico).
+
+**Siguiente.** Medir la T4, que no tiene ningún run conjunto; ver si el error de `a` con el ancho del
+FFN se corrige con el tiempo por clase de operación antes de tocar `THROUGHPUT_FITS`; y revisar la
+memoria de los ViT con FFN estrecho, donde el predictor se queda un 18-19 % corto.

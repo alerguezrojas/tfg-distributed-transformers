@@ -4,6 +4,50 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-19
+
+Validación del coste fijo por kernel en dos GPU (no se adopta), puntos de control por sesión, el
+tiempo por clase de operación medido en la GPU y el primer entrenamiento conjunto real de MatViT.
+
+### Añadido
+
+- **Validación limpia del coste fijo por kernel en dos GPU** ([`docs/performance_model.md`](docs/performance_model.md)
+  §8): siete arquitecturas fijadas antes de medirlas (MLP-Mixer, DenseNet, Twins, MobileViTv2,
+  FocalNet, EdgeNeXt y HRNet), medidas en la 3060 Ti y la V100 con lotes de 32 a 128, y los kernels
+  contados también en la V100. El coste por kernel baja el error del 26,6 % al 16,6 % en la 3060 Ti y
+  del 21,8 % al 18,1 % en la V100, pero la ganancia se pierde con lotes grandes y contar en la
+  propia V100 no ayuda: **no se adopta** y `THROUGHPUT_FITS` no cambia. Lo que domina es coste por
+  imagen que FLOPs y bytes guardados no ven. `scripts/fixed_cost_study.py` guarda ahora los kernels
+  y los puntos nuevos por GPU (modo `collect`, recuentos incrementales) y separa el conjunto que
+  eligió la forma del de validación; experimento en `cluster/experiments/kernels_validacion.sh`.
+- **Puntos de control por sesión en el estudio del coste fijo** (`session_drift` en
+  `scripts/fixed_cost_study.py`): redes de la calibración medidas de nuevo junto a las nuevas. El
+  19/12 la 3060 Ti iba un 5,7 % más lenta que al calibrarla y la V100 igual (−0,3 %); descontado el
+  desfase, las redes nuevas en la 3060 Ti dan un 20,9 % con `d/B` y un 12,4 % con kernels.
+- **Tiempo por clase de operación** (`scripts/op_class_study.py`,
+  [`docs/performance_model.md`](docs/performance_model.md) §8): el paso de entrenamiento medido en
+  la GPU y repartido por clase (GEMM, convolución densa y agrupada, atención, normalización, paso del
+  optimizador y resto) frente a su *roofline*, en la 3060 Ti y la V100. Cada clase rinde parecido en
+  casi todas las redes; un FLOP de convolución cuesta unas dos veces uno de GEMM. Una forma con el
+  *roofline* de cuatro grupos y `k·K/B`, congelada antes de medir siete redes nuevas, baja en media
+  el error del 15,1 al 10,5 % (3060 Ti) y del 18,0 al 13,4 % (V100), pero con siete redes el
+  intervalo de la ganancia incluye el cero y en la V100 la supera el término por kernel solo. Un
+  indicio, sin adoptar.
+- **Primer entrenamiento conjunto real de MatViT** (`scripts/matvit_joint_study.py`,
+  [`docs/performance_model.md`](docs/performance_model.md) §10 y
+  [estudio](docs/research/modelos_elasticos.md)): `matvit_small_patch16_224` y una red independiente
+  por ancho del FFN en PathMNIST, 5 épocas, tres semillas en la 3060 Ti y en la V100
+  (`cluster/experiments/v100_matvit.sh`). La época conjunta se predice a menos del 1 % a partir de
+  las redes independientes medidas en su propio entrenamiento; desde cero, a −6 y +5 %. El predictor
+  se queda un 10 % corto en la memoria del ancho completo y un 18-19 % en el más estrecho.
+  Un entrenamiento da los cuatro anchos por la cuarta parte del tiempo y de la energía de entrenar
+  los cuatro, con la misma calidad en dff/4, dff/2 y dff y 1,7-2,0 puntos menos de accuracy en dff/8.
+
+### Dependencias
+
+- Ocho paquetes al día (PR #426 de Dependabot): fastapi 0.168.1, uvicorn 0.58.0, transformers
+  5.27.1, pyyaml 6.0.5, tifffile 2026.12.12, tqdm 4.70.2, nvidia-ml-py 13.620.70 y ruff 0.17.7.
+
 ## [1.14.0] - 2026-12-19
 
 Estudios del predictor en la V100 (atención sin FlashAttention y tiempo bloque a bloque), un
@@ -1751,7 +1795,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0

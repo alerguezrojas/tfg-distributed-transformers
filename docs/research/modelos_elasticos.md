@@ -290,6 +290,40 @@ estudio que **prediga** tiempo, memoria y energía de la familia de submodelos e
 antes de entrenar. Esto no está comprobado como ausencia en la literatura: *no verificado*; hay
 que buscarlo con más profundidad antes de afirmarlo en un artículo.
 
+### Resultado del experimento mínimo (19/12/2026)
+
+Hecho con tres semillas (42, 43, 44) en la RTX 3060 Ti y en la V100: PathMNIST a 224 px, AMP, lote
+128, 5 épocas, pesos preentrenados de `vit_small_patch16_224`, el conjunto y una red independiente
+por ancho con las mismas épocas. El coste (tiempo, memoria, energía y su predicción) está en
+[`performance_model.md` §10](../performance_model.md#con-datos-primer-entrenamiento-conjunto-real-19122026);
+aquí, la calidad. Accuracy y AUC macro en test (%), media de las tres semillas en la 3060 Ti, y la
+diferencia conjunto − independiente con su rango entre semillas en cada GPU:
+
+| Ancho | Independiente: acc / AUC | Conjunto: acc / AUC | Diferencia de acc, 3060 Ti | Diferencia de acc, V100 | Diferencia de AUC (las dos GPU) |
+|---|---|---|---|---|---|
+| dff/8 | 86,83 / 98,70 | 84,82 / 98,08 | −2,01 [−3,60; −1,17] | −1,68 [−2,56; −1,23] | −0,62 y −0,58 (todas las semillas < 0) |
+| dff/4 | 87,71 / 98,57 | 88,25 / 98,76 | +0,54 [−0,29; +1,20] | +0,65 [+0,19; +1,13] | +0,19 y +0,20 (todas > 0) |
+| dff/2 | 91,35 / 99,29 | 91,41 / 99,26 | +0,07 [−0,31; +0,39] | −0,11 [−0,52; +0,52] | −0,03 y −0,02 |
+| dff | 94,56 / 99,59 | 94,69 / 99,65 | +0,14 [−0,34; +0,60] | −0,04 [−0,26; +0,13] | +0,06 y +0,06 |
+
+- **Un solo entrenamiento da los cuatro modelos** con la calidad de los independientes en dff/4,
+  dff/2 y dff, por la cuarta parte del tiempo y de la energía de entrenar los cuatro (§10).
+- **El ancho más pequeño pierde algo**: 1,7-2,0 puntos de accuracy y 0,6 de AUC, con las tres
+  semillas del mismo signo en las dos GPU. En el conjunto cada ancho recibe una cuarta parte de los
+  pasos, y dff/8 es el que más se aleja de los pesos preentrenados del ancho completo
+  (*interpretación*: no se ha probado a darle más pasos ni la regla *sandwich* de las redes
+  *slimmable*).
+- **La misma semilla en las dos GPU da casi lo mismo** (por ejemplo, `.ffn12` con la semilla 43:
+  87,4 y 87,3 %): son tres réplicas, no seis. Y el orden de anchos del conjunto es el mismo en las
+  tres (la semilla del sorteo es la del modelo, 0), así que la variación entre semillas no incluye
+  el orden. Con tres semillas solo se puede decir que las
+  diferencias de dff/2 y dff están dentro de la variación entre semillas, no que sean cero.
+- **Límites.** Un dataset fácil (la AUC pasa del 98 % en todos los anchos), un tamaño (ViT-S), 5
+  épocas y muestreo uniforme. MatFormer y HydraViT entrenan mucho más; esto no compara con ellos.
+- **Predicción para otra GPU.** El paso 3 del diseño se hizo con la V100: el conjunto a partir de las
+  redes independientes medidas allí se predice a menos del 1 %, y desde cero, a +5,0 %. La T4 queda
+  sin medir.
+
 ## 5. Riesgos y límites
 
 - **Pesos preentrenados.** Un ViT de timm no se entrenó con FFN anidados: recortar el FFN sin

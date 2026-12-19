@@ -11,23 +11,36 @@
 
 **Para retomar (19/12/2026), en este orden:**
 
-1. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
-   `scripts/fixed_cost_study.py` escribe hoy solo `lanzamientos_cuda_3060ti.csv`: hace falta una
-   salida por GPU) y validar fuera de muestra en una segunda GPU con lotes de 64 y arquitecturas
-   nuevas. Opcional: probar `max(GPU, d_red)` con un `d` por red. Solo entonces, con revisión del
-   agente revisor, decidir si cambia `THROUGHPUT_FITS`.
-2. **Primer entrenamiento conjunto real de MatViT**, con datos.
+1. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
+   operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
+   *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
+   dos veces uno de GEMM. La forma congelada (*roofline* de cuatro grupos de clases + `k·K/B`) baja
+   en media el error con siete redes nuevas (15,1 → 10,5 % en la 3060 Ti, 18,0 → 13,4 % en la V100),
+   pero el intervalo del 90 % de la ganancia incluye el cero en las dos GPU y en la V100 la supera
+   `a·F + b·A + k·K/B` (11,9 %). **Siguiente:** más arquitecturas de validación (siete dan
+   intervalos muy anchos), rasgos sin GPU (*roofline* por clase y kernels) y validación contra el
+   benchmark que calibra `THROUGHPUT_FITS`, con puntos de control en la misma sesión.
+2. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
+   [estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)). Tres
+   semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
+   las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
+   cuesta ensanchar el FFN; en memoria se queda un 10 % corto (18-19 % en el ancho más estrecho). Un entrenamiento da los cuatro anchos por la cuarta parte del coste de
+   entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
+   **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
+   el ancho pequeño, y un dataset menos fácil que PathMNIST.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
-4. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
-   `--trace deep` con la radiografía, importar runs desde Dataset, Grad-CAM multietiqueta) sigue
-   en "Siguiente", más abajo.
+4. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
+   desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
-**Estado de VERODE (19/12):** los trabajos lanzados el 18/12 terminaron y sus datos están en el
-repo. Los runs del estudio por bloques están en el worktree `~/paravit-bloques` (de `~/paravit-dic`,
-en `origin/develop`); `~/paravit-dic` conserva los logs originales de HistoEncoder sin versionar y
-no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`. Scripts y
-salidas de Slurm en `~/paravit_runs/`.
+**Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
+datos están en el repo (los de MatViT, en `logs/verode/medmnist_path/`). PathMNIST está en
+`~/datasets/medmnist/pathmnist.npz` (MD5 comprobado). El worktree `~/paravit-bloques` (de `~/paravit-dic`) está en `develop` sin cambios
+locales; sus logs sin versionar se apartaron a
+`~/paravit_runs/{bloques_18122026,kernels_19122026,matvit_19122026}_sin_versionar` (copias de lo
+que ya está en el repo) y una tanda descartada en FP32 a `~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los
+logs originales de HistoEncoder sin versionar y no se le hace checkout encima. DermaMNIST está en
+`~/datasets/medmnist/dermamnist.npz`. Scripts y salidas de Slurm en `~/paravit_runs/`.
 
 **En curso (18/12/2026), a petición del autor:**
 
@@ -56,14 +69,14 @@ salidas de Slurm en `~/paravit_runs/`.
   7-17 ms fuera de los bloques). Con lotes pequeños manda la CPU (suelo de 42-49 ms por paso), y
   la radiografía alarga esos pasos un 37-51 %. De aquí sale el estudio del coste fijo por kernel
   (entrada siguiente).
-- **Coste fijo por kernel, candidato** (18/12, §8). Se probó la suma con un coste por kernel CUDA
-  de cada red (`k·kernels/B`); la forma `max` con un `d` por red sigue sin probarse. Con cinco
-  arquitecturas nuevas medidas en la 3060 Ti, el error baja del 20,9 % al 10,7 %, aunque en
-  PoolFormer y RegNetY es en parte compensación de errores y depende del lote. Dejando fuera cada
-  arquitectura gana 1-2 puntos en las tres GPU. Con la cuenta en CPU (`op_count`, sin GPU) solo
-  llega al 15,8 %. **Pendiente de decidir** (recomendación: seguir con los kernels medidos): contar
-  los kernels en la V100 y validar en una segunda GPU, con lotes de 64 y arquitecturas nuevas,
-  antes de cambiar `THROUGHPUT_FITS`.
+- **Coste fijo por kernel, probado y no adoptado** (18-19/12, §8). Se probó a sustituir el coste
+  fijo único `d/B` por un coste por kernel CUDA de cada red (`k·kernels/B`). Con las cinco redes que
+  eligieron la forma bajaba del 20,9 % al 10,7 %, en parte por compensación de errores. La
+  **validación limpia** del 19/12, con siete arquitecturas fijadas antes de medirlas, da una mejora
+  menor: del 26,6 % al 16,6 % en la 3060 Ti y del 21,8 % al 18,1 % en la V100, que se pierde con
+  lotes grandes (con 128, 1,3 puntos). Contar los kernels en la propia V100 no ayuda. **Decisión:
+  `THROUGHPUT_FITS` no cambia**; lo que domina es coste por imagen que F y A no ven ("Para
+  retomar", punto 1). La forma `max` con un `d` por red sigue sin probarse.
 - **Modelos elásticos, coste del entrenamiento conjunto en el predictor** (MatViT, PR #407; término
   nuevo el 18/12). Medido en la 3060 Ti y validado en la V100 ([`performance_model.md`](performance_model.md)
   §10): el paso conjunto es la media de los pasos de cada ancho, más lo que cuesta en cada paso cada
@@ -78,6 +91,10 @@ salidas de Slurm en `~/paravit_runs/`.
   ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.15.0 (19/12/2026):** la validación del coste fijo por kernel en dos GPU (no se
+adopta), los puntos de control por sesión, el tiempo por clase de operación y el primer
+entrenamiento conjunto real de MatViT.
 
 **Publicado en la 1.14.0 (19/12/2026):** la hipótesis de FlashAttention en la V100 medida y
 descartada, el estudio bloque a bloque en la V100, el candidato a coste fijo por kernel (sin
@@ -244,9 +261,9 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   [estudio](research/modelos_elasticos.md)): encajan MatViT y HydraViT; experimento mínimo
   propuesto, pendiente de que el tutor lo confirme. **Primera fase implementada** (rama
   `feat/modelos-elasticos`): backbone `matvit_*` con FFN anidado y sus submodelos independientes,
-  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` (hipótesis) y
-  `scripts/elastic_cost_study.py`. Falta medirlo en la 3060 Ti, la T4 y la V100 (§10 de
-  `performance_model.md`) y entrenarlo en PathMNIST.
+  perfilador de backbones registrados, `eval --ffn-width`, `predict_joint_training` y
+  `scripts/elastic_cost_study.py`. Medido en la 3060 Ti y la V100 (§10 de `performance_model.md`) y
+  entrenado en PathMNIST con tres semillas (19/12); falta la T4.
 - **PANDA frente al concurso** ([estudio](research/panda_soluciones_y_datasets.md), PR #294): el
   hueco honesto con los ganadores ronda 0,01-0,03 de QWK; el 0,94 de Kaggle no es comparable.
 - **Skills de terceros** ([revisión](research/skills_terceros.md)): ninguna se instala; las guías

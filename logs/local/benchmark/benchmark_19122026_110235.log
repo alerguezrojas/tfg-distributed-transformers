@@ -1,0 +1,63 @@
+════════════════════════════════════════════════════════════════════════
+  ANÁLISIS DE VIABILIDAD — medmnist_derma (resnet50)
+  19/12/2026 11:02:41
+════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────────────────  MODELO
+  Nombre:               resnet50
+  Parámetros totales:   23,522,375 (23.5M)
+  FLOPs/imagen:         4087.2 MFLOPs
+  Memoria estática:     0.37 GB
+
+────────────────────────────────────────────────────────────────────────  GPU
+  NVIDIA GeForce RTX 3060 Ti  |  VRAM: 8.2 GB total / 8.2 GB libre
+  Compute Capability: 8.6  (Ampere)
+  38 SMs  |  4,864 CUDA cores  |  152 Tensor cores
+  Precisión del benchmark: amp (Tensor cores)
+
+────────────────────────────────────────────────────────────────────────  CPU / SISTEMA
+  Núcleos: 16 lógicos / 8 físicos
+  Frecuencia: 4496 MHz
+  RAM: 16.7 GB total / 10.5 GB libre
+
+────────────────────────────────────────────────────────────────────────  DISCO / DATASET I/O
+  Tipo: SSD  |  NFS: no
+
+────────────────────────────────────────────────────────────────────────  MEMORIA POR BATCH SIZE
+  Batch         VRAM     Fuente      Estado
+     16       1.07 GB     medido          OK
+     32       1.79 GB     medido          OK
+     64       3.22 GB     medido          OK
+
+────────────────────────────────────────────────────────────────────────  BENCHMARK  (8 batches sintéticos)
+  Batch  Modo      imgs/s(train)  imgs/s(eval)     VRAM
+     16  off             319.8      1010.5   1.07 GB
+     32  off             384.0      1150.9   1.79 GB
+     64  off             422.7      1221.2   3.22 GB
+
+────────────────────────────────────────────────────────────────────────  ESTIMACIONES DE TIEMPO
+
+  15 epochs:
+  Batch  Modo      Train/ep  Eval/ep  Total/ep     TOTAL
+     16  off         0h 00m   0h 00m    0h 00m    0h 05m
+     32  off         0h 00m   0h 00m    0h 00m    0h 04m
+     64  off         0h 00m   0h 00m    0h 00m    0h 04m
+
+────────────────────────────────────────────────────────────────────────  ANÁLISIS DDP — DISTRIBUCIÓN DE RECURSOS
+  GPUs  Batch/GPU  Global batch  Workers  Speedup   Efic.    Cuello
+     1         64            64        8    1.00×  100.0%   compute
+     2         64           128        8    1.86×   92.8%   compute
+     4         64           256        4    3.71×   92.6%   compute
+     8         64           512        2    7.41×   92.6%   compute
+
+  Configuración recomendada: 8 GPU(s) con batch=64/GPU
+
+────────────────────────────────────────────────────────────────────────  PREDICCIÓN DE RENDIMIENTO (empírica)
+  Sin prior calibrado para el dataset 'medmnist_derma' (otra métrica que el F1 de BigEarthNet); la predicción empírica de calidad solo existe para BigEarthNet.
+
+────────────────────────────────────────────────────────────────────────  RECOMENDACIONES
+  Batch size óptimo: 64 (422.7 imgs/s)
+  → --trace off      15 epochs: ~0h 04m
+
+  Nota: En Verode (NFS), usa --nfs-factor 1.3 para estimaciones más precisas
+

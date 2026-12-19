@@ -18,3 +18,10 @@ NVIDIA GeForce RTX 3060 Ti,vit_base_patch16_224,224,730,380
 NVIDIA GeForce RTX 3060 Ti,vit_small_patch16_224,224,730,380
 NVIDIA GeForce RTX 3060 Ti,vit_tiny_patch16_224,224,729,380
 NVIDIA GeForce RTX 3060 Ti,xcit_small_12_p16_224,512,2358,1444
+NVIDIA GeForce RTX 3060 Ti,densenet121,224,2470,1463
+NVIDIA GeForce RTX 3060 Ti,edgenext_small,224,1299,657
+NVIDIA GeForce RTX 3060 Ti,focalnet_tiny_srf,224,1616,833
+NVIDIA GeForce RTX 3060 Ti,hrnet_w18_small_v2,224,3052,1327
+NVIDIA GeForce RTX 3060 Ti,mixer_b16_224,224,825,389
+NVIDIA GeForce RTX 3060 Ti,mobilevitv2_100,224,1221,502
+NVIDIA GeForce RTX 3060 Ti,twins_svt_small,224,1801,886
