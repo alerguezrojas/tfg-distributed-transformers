@@ -109,7 +109,7 @@ def test_table_models_resolve_to_table_entry(name):
 # The AMP VRAM changed on 19/12/2026 (saved bytes counted under autocast, "Bajo autocast" in §3.1):
 # vit_base on the T4 was 4.4947 GB.
 _PINNED = [
-    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.7194, 2.1549)),
+    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.6237, 2.1549)),
     (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.6116, 2.5748)),
     (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 17.2692, 23.6915)),
     (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9424, 2.8058)),
@@ -427,3 +427,28 @@ def test_saved_activation_gb_under_autocast_matches_the_table():
     amp = saved_activation_gb("vit_tiny_patch16_224", 3, 19, 224, amp=True)
     assert amp == pytest.approx(MODEL_TABLE["vit_tiny_patch16_224"].saved_amp_gb_per_img, abs=1e-4)
     assert 0.5 < amp / saved_activation_gb("vit_tiny_patch16_224", 3, 19, 224) < 0.6
+
+
+def test_autocast_count_follows_the_cuda_fp32_policy():
+    """CUDA autocast runs LayerNorm in fp32 and CPU autocast does not: the count casts its input to
+    fp32 as on the GPU, so the LayerNorm after a linear saves 4 B per value (the linear, 2 B), plus
+    the mean and the inverse deviation of its row (4 B each)."""
+    import torch.nn as nn
+
+    net = nn.Sequential(nn.Flatten(), nn.Linear(3 * 8 * 8, 16), nn.LayerNorm(16)).train()
+    assert model_profile._count_saved_bytes(net, 3, 8, amp=True) == 3 * 8 * 8 * 2 + 16 * 4 + 2 * 4
+
+
+def test_frozen_parameters_do_not_hide_activations():
+    """A frozen bias is cast on every call and freed (autocast caches only leaves that need grad);
+    its address must not be reused to leave an activation out."""
+    import torch.nn as nn
+
+    def mlp(frozen: bool) -> nn.Module:
+        layers = [nn.Linear(48 if i == 0 else 16, 16) for i in range(6)]
+        for layer in layers:
+            layer.bias.requires_grad_(not frozen)
+        return nn.Sequential(nn.Flatten(), *layers).train()
+
+    trainable = model_profile._count_saved_bytes(mlp(False), 3, 4, amp=True)
+    assert model_profile._count_saved_bytes(mlp(True), 3, 4, amp=True) == trainable

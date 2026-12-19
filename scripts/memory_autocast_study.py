@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -46,12 +47,15 @@ CALIBRATION = DATA / "memoria_bytes_guardados.csv"
 VALIDATION = DATA / "memoria_autocast_validacion.csv"
 PROBE = DATA / "sonda_memoria_1536_v100.csv"
 KAGGLE = DATA / "estrategias_t4_kaggle.csv"
+ELASTIC = ("costes_elasticos_3060ti.csv", "costes_elasticos_v100.csv")
 AMP_COLUMN = "saved_amp_gb_per_img"
+SUBMODEL = re.compile(r"\.ffn\d+$")      # matvit_*.ffn25: a network of its own, not a weights tag
 MIB_TO_GB = 1024**2 / 1e9
 GIB_TO_GB = 1024**3 / 1e9
 BENCHMARK_CLASSES = 19      # the benchmark CSVs of the calibration train a 19-class head
 
-# Real runs (AMP, single GPU, no --xray: its hooks hold extra tensors). HistoEncoder prostate_s is
+# Real runs (AMP, single GPU; run_peak drops those with the monitor or --xray, whose hooks hold extra
+# tensors, and those with gradient checkpointing). HistoEncoder prostate_s is
 # an XCiT-S/16 and is measured as one (same blocks; its peaks equal those of the XCiT runs).
 VALIDATION_RUNS: dict[str, str] = {
     "logs/*/medmnist_path/single/vit_small_patch16_224": "vit_small_patch16_224",
@@ -68,12 +72,17 @@ VALIDATION_FIELDS = ["gpu", "model", "arch", "strategy", "img_size", "batch", "o
 # per GPU and ZeRO-1 splits Adam's state among them.
 KAGGLE_STRATEGIES = {("single", "plain"), ("ddp", "plain"), ("ddp", "zero1")}
 KAGGLE_CLASSES = 7
+# The standalone networks of the elastic-cost study (synthetic batches, AdamW, AMP, peak of
+# max_memory_allocated in GB): ViT-Ti/S/B and their MatViT FFN widths on the 3060 Ti and the V100.
+ELASTIC_KIND = "independent"
+ELASTIC_CLASSES = 7          # elastic_cost_study.py --num-classes (default, used in both campaigns)
 
 
 # ── Pure part ─────────────────────────────────────────────────────────────────────────────────
 
 def family(model: str) -> str:
-    return model.split(".", 1)[0]
+    """Architecture without the weights tag; the FFN-width submodels keep their suffix."""
+    return model if SUBMODEL.search(model) else model.split(".", 1)[0]
 
 
 def read_csv(path: Path) -> list[dict]:
@@ -96,6 +105,28 @@ def fit_k(points: list[dict], static_b: float = pm.BYTES_PER_PARAM_GRAD_OPT) -> 
         num += x * y / peak**2
         den += x * x / peak**2
     return num / den
+
+
+def fit_free(points: list[dict], column: str = AMP_COLUMN) -> tuple[float, float]:
+    """(B per parameter, K) of ``c·P + K · saved · batch`` with both free, least squares on the
+    relative error."""
+    a = np.array([[float(r["params_m"]) / 1e3, float(r[column]) * int(r["batch"])] for r in points])
+    peak = np.array([float(r["peak_gb"]) for r in points])
+    c, k = np.linalg.lstsq(a / peak[:, None], np.ones(len(points)), rcond=None)[0]
+    return float(c), float(k)
+
+
+def family_slopes(rows: list[dict], column: str) -> dict[str, float]:
+    """Per family with at least three distinct ``saved · batch``: the slope of the peak against
+    ``saved · batch`` (ordinary least squares with an intercept), the share alive at the peak."""
+    out = {}
+    for fam in sorted({family(r["model"]) for r in rows}):
+        pts = [r for r in rows if family(r["model"]) == fam]
+        x = np.array([float(r[column]) * int(r["batch"]) for r in pts])
+        if len(set(np.round(x, 6))) < 3:
+            continue
+        out[fam] = float(np.polyfit(x, [float(r["peak_gb"]) for r in pts], 1)[0])
+    return out
 
 
 def spec_of(r: dict, autocast: bool) -> pm.ModelSpec:
@@ -134,8 +165,16 @@ def summary(errors: list[float]) -> str:
 
 def print_report(calibration: list[dict], validation: list[dict]) -> None:
     pts = amp_points(calibration)
-    print(f"K fitted on {len(pts)} AMP points (static 16 B/param): {fit_k(pts):.4f}"
-          f"  (in the predictor: {pm.K_SAVED_AUTOCAST})")
+    amp_rows = [r for r in calibration if r["precision"] == "amp"]
+    print("Share of the fp32 saved bytes alive at the peak, per family (slope with intercept):")
+    for fam, k in family_slopes(amp_rows, "saved_gb_per_img").items():
+        print(f"  {fam:34s} {k:.3f}")
+    print("Same with the autocast count:")
+    for fam, k in family_slopes(pts, AMP_COLUMN).items():
+        print(f"  {fam:34s} {k:.3f}")
+    c_free, k_free = fit_free(pts)
+    print(f"\nK fitted on {len(pts)} AMP points (static 16 B/param): {fit_k(pts):.4f}"
+          f"  (in the predictor: {pm.K_SAVED_AUTOCAST}); both free: {c_free:.1f} B/param, K {k_free:.3f}")
     print("\nCalibration (in-sample), AMP:")
     print(f"  before (fp32 saved bytes, K 0.52/0.64): {summary([rel_error(r, False) for r in pts])}")
     print(f"  after  (saved bytes under autocast)   : {summary([rel_error(r, True) for r in pts])}")
@@ -207,7 +246,11 @@ def run_peak(events: Path) -> tuple[dict, float] | None:
             start = e
         elif e.get("type") == "epoch_end" and (e.get("train") or {}).get("gpu_peak_alloc_mb"):
             peaks.append(e["train"]["gpu_peak_alloc_mb"])
-    if not start or not peaks or start["config"]["training"].get("precision") != "amp":
+    if not start or not peaks:
+        return None
+    cfg = start["config"]
+    if (cfg["training"].get("precision") != "amp" or (cfg.get("monitor") or {}).get("enabled")
+            or cfg["training"].get("grad_checkpointing")):
         return None
     return start, max(peaks) * MIB_TO_GB
 
@@ -217,8 +260,26 @@ def _gpu(device: str) -> str:
     return spec.name if spec else device
 
 
-def validation_rows(root: Path = ROOT) -> list[dict]:
-    from src.model_profile import _saved_gb_at, profile_model
+def _row(gpu: str, model: str, arch: str, img: int, batch: int, peak, params_m, saved, ncls: int,
+         source: str, strategy: str = "single", shards: int = 1) -> dict:
+    """A validation row; ``saved`` is the fp32 count (None: measured here) and the autocast count
+    is always measured here."""
+    from src.model_profile import _saved_gb_at
+    if saved is None:
+        saved = round(_saved_gb_at(arch, 3, ncls, img), 4)
+    return {"gpu": gpu, "model": model, "arch": arch, "strategy": strategy, "img_size": img,
+            "batch": batch, "optimizer_shards": shards, "peak_gb": peak, "params_m": params_m,
+            "saved_gb_per_img": saved, AMP_COLUMN: round(_saved_gb_at(arch, 3, ncls, img, amp=True), 4),
+            "source": source}
+
+
+def _params_m(arch: str, ncls: int, img: int) -> float:
+    from src.model_profile import profile_model
+    name = arch if "matvit" in arch else arch.split(".")[0]
+    return round(profile_model(name, 3, ncls, img).params_m, 3)
+
+
+def _run_rows(root: Path) -> list[dict]:
     rows = []
     for pattern, arch in VALIDATION_RUNS.items():
         for events in sorted(root.glob(f"{pattern}/events_*.jsonl")):
@@ -229,43 +290,61 @@ def validation_rows(root: Path = ROOT) -> list[dict]:
             cfg = start["config"]
             img = int(cfg["data"].get("image_size") or cfg["model"].get("img_size") or 224)
             ncls = len(start["classes"])
-            rows.append({
-                "gpu": _gpu(start["env"]["devices"][0]), "model": start["model"], "arch": arch,
-                "strategy": "single", "img_size": img, "batch": cfg["training"]["batch_size"],
-                "optimizer_shards": 1, "peak_gb": round(peak, 3),
-                "params_m": round(profile_model(arch.split(".")[0] if "matvit" not in arch else arch,
-                                                3, ncls, img).params_m, 3),
-                "saved_gb_per_img": round(_saved_gb_at(arch, 3, ncls, img), 4),
-                AMP_COLUMN: round(_saved_gb_at(arch, 3, ncls, img, amp=True), 4),
-                "source": events.relative_to(root).as_posix(),
-            })
+            rows.append(_row(_gpu(start["env"]["devices"][0]), start["model"], arch, img,
+                             cfg["training"]["batch_size"], round(peak, 3), _params_m(arch, ncls, img),
+                             None, ncls, events.relative_to(root).as_posix()))
+    return rows
+
+
+def _probe_rows() -> list[dict]:
+    rows = []
     for r in read_csv(PROBE):
         if r["checkpointing"] != "False":
             continue
-        img, ncls = int(r["img_size"]), int(r["num_classes"])
-        rows.append({
-            "gpu": _gpu(r["gpu"]), "model": r["model"], "arch": r["model"], "strategy": "single",
-            "img_size": img, "batch": int(r["batch"]), "optimizer_shards": 1,
-            "peak_gb": "" if r["peak_gib"] == "OOM" else round(float(r["peak_gib"]) * GIB_TO_GB, 3),
-            "params_m": r["params_m"], "saved_gb_per_img": r["saved_gb_per_img"],
-            AMP_COLUMN: round(_saved_gb_at(r["model"], 3, ncls, img, amp=True), 4),
-            "source": PROBE.relative_to(ROOT).as_posix(),
-        })
+        peak = "" if r["peak_gib"] == "OOM" else round(float(r["peak_gib"]) * GIB_TO_GB, 3)
+        rows.append(_row(_gpu(r["gpu"]), r["model"], r["model"], int(r["img_size"]), int(r["batch"]),
+                         peak, r["params_m"], r["saved_gb_per_img"], int(r["num_classes"]),
+                         PROBE.relative_to(ROOT).as_posix()))
+    return rows
+
+
+def _kaggle_rows() -> list[dict]:
+    rows = []
     for r in read_csv(KAGGLE):
         if (r["strategy"], r["variant"]) not in KAGGLE_STRATEGIES:
             continue
         gpus, arch = int(r["gpus"]), r["model"]
-        rows.append({
-            "gpu": "Tesla T4", "model": arch, "arch": arch, "strategy": r["strategy"], "img_size": 224,
-            "batch": int(r["global_batch"]) // gpus,
-            "optimizer_shards": gpus if r["variant"] == "zero1" else 1,
-            "peak_gb": round(int(r["peak_alloc_mib"]) * MIB_TO_GB, 3),
-            "params_m": round(profile_model(arch, 3, KAGGLE_CLASSES, 224).params_m, 3),
-            "saved_gb_per_img": round(_saved_gb_at(arch, 3, KAGGLE_CLASSES, 224), 4),
-            AMP_COLUMN: round(_saved_gb_at(arch, 3, KAGGLE_CLASSES, 224, amp=True), 4),
-            "source": r["run_manifest"],
-        })
+        rows.append(_row("Tesla T4", arch, arch, 224, int(r["global_batch"]) // gpus,
+                         round(int(r["peak_alloc_mib"]) * MIB_TO_GB, 3),
+                         _params_m(arch, KAGGLE_CLASSES, 224), None, KAGGLE_CLASSES, r["run_manifest"],
+                         strategy=r["strategy"], shards=gpus if r["variant"] == "zero1" else 1))
     return rows
+
+
+def _elastic_rows() -> list[dict]:
+    rows = []
+    for name in ELASTIC:
+        for r in read_csv(DATA / name):
+            if r["kind"] != ELASTIC_KIND or r["status"] != "ok" or r["precision"] != "amp":
+                continue
+            rows.append(_row(_gpu(r["gpu"]), r["model"], r["model"], int(r["img_size"]),
+                             int(r["batch"]), round(float(r["vram_gb"]), 4), r["params_m"],
+                             r["saved_gb"], ELASTIC_CLASSES, f"docs/research/datos/{name}"))
+    return rows
+
+
+def config_key(r: dict) -> tuple:
+    """(GPU, architecture without the weights tag, px, batch): two rows with the same key measured
+    the same setup."""
+    return r["gpu"], family(r.get("arch") or r["model"]), int(r["img_size"]), int(r["batch"])
+
+
+def validation_rows(root: Path = ROOT) -> list[dict]:
+    """Every validation row whose setup is not in the calibration (the elastic study measured again
+    some setups of the calibration benchmark: those would leak)."""
+    calibrated = {config_key(r) for r in read_csv(CALIBRATION) if r["precision"] == "amp"}
+    rows = _run_rows(root) + _probe_rows() + _kaggle_rows() + _elastic_rows()
+    return [r for r in rows if config_key(r) not in calibrated]
 
 
 def write_validation(path: Path = VALIDATION) -> None:

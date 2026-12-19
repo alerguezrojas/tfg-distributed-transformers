@@ -25,17 +25,18 @@
    semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
    las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
    cuesta ensanchar el FFN. La memoria, que se quedaba un 10 % corta (18-19 % en el ancho más
-   estrecho), ya sale a ±2 % (punto 3). Un entrenamiento da los cuatro anchos por la cuarta parte
+   estrecho), sale ahora entre −2 y −5 % (punto 3). Un entrenamiento da los cuatro anchos por la cuarta parte
    del coste de entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
    **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
    el ancho pequeño, y un dataset menos fácil que PathMNIST.
 3. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, §3.1 "Bajo autocast").
-   `K = 0,52` era la misma fracción de los bytes fp32 para todas las redes; contándolos bajo
-   autocast en CPU sale una sola `K = 1,05` para todas las familias, Swin incluida. Calibración:
-   3,7 → 3,1 % de error medio (máximo 10,0 → 7,0 %). Fuera de muestra, en una GPU (15
-   configuraciones: MatViT, ViT-S, XCiT a 512/1024 px, sonda de 1536 px, ViT-B en la T4): 11,8 →
-   1,6 % (máximo 6,7 %). **Con DDP no mejora** (8 configuraciones de Kaggle, 5,7 → 5,8 %, todas
-   cortas). **Siguiente:** modelar lo que DDP añade al pico, con medidas de un paso en una máquina.
+   `K = 0,52` era la misma fracción de los bytes fp32 para todas las redes; contándolos bajo el
+   autocast de CPU, con la política fp32 de CUDA emulada, sale una sola `K = 1,02` para todas las
+   familias, Swin incluida. Calibración: 3,7 → 1,2 % de error medio (máximo 10,0 → 5,0 %). Fuera de
+   muestra en una GPU (47 configuraciones): 12,1 → 3,7 %, casi siempre corto y más en redes pequeñas
+   (ViT-Ti, que no está en la calibración, de −6 a −12 %). **Con DDP empeora** (8 configuraciones de
+   Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
+   pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 4. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
 5. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
@@ -63,7 +64,7 @@ logs originales de HistoEncoder sin versionar y no se le hace checkout encima. D
   apartado en el artículo (transferencia desigual de un modelo de base entre centros).
 - **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
   igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8;
-  un 2,7 % desde el 19/12, con los bytes guardados bajo autocast).
+  un 5,0 % desde el 19/12, con los bytes guardados bajo autocast).
 - **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
   anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
   entrenamientos reales (13 %). ViT-B a 224 px sigue un 25 % pesimista.

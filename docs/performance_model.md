@@ -183,7 +183,7 @@ K    = 0,99 (fp32/tf32) · 0,52 (AMP/bf16) · 0,64 (AMP, familia Swin)
 ```
 
 > **19/12/2026:** en AMP/bf16, si el modelo tiene los bytes guardados **contados bajo autocast**
-> (`saved_amp_gb_per_img`), el pico es `16·P + 1,05 · saved_amp · lote`, con una sola `K` para
+> (`saved_amp_gb_per_img`), el pico es `16·P + 1,02 · saved_amp · lote`, con una sola `K` para
 > todas las familias; ver [«Bajo autocast»](#bajo-autocast-19122026) al final de esta sección. La
 > fórmula de arriba queda para fp32 y para los modelos sin esa medida (maxvit).
 
@@ -342,83 +342,109 @@ memoria de sin él, que es una cota segura).
 #### Bajo autocast (19/12/2026)
 
 **Por qué.** Con AMP, `K = 0,52` supone que la misma fracción de los bytes guardados en fp32 sigue
-viva en el pico para cualquier red. Ajustada red a red (pico = c + K·saved·lote, por mínimos
-cuadrados), esa fracción va de 0,50-0,52 en ResNet y EfficientNet a 0,57-0,59 en ViT, DeiT y
-ConvNeXt y 0,67 en Swin: depende de qué operaciones guardan su entrada en 2 B y cuáles siguen en
-fp32 (LayerNorm y softmax sí; BatchNorm no). La `K` común coincide con la de las CNN, así que los
+viva en el pico para cualquier red. Ajustada familia a familia (pendiente del pico frente a
+`saved · lote`, con término independiente), esa fracción va de 0,50-0,52 en ResNet y EfficientNet a
+0,55-0,59 en ViT, DeiT, EVA-02 y ConvNeXt y 0,67 en Swin: depende de qué operaciones guardan su
+entrada en 2 B y cuáles siguen en fp32. La `K` común coincide con la de las CNN, así que los
 transformers se quedan cortos, y más con lotes grandes: el primer entrenamiento conjunto de MatViT
-(§10) salió un 10 % corto con ViT-S a lote 128 y un 18-19 % con el FFN más estrecho. La
-extrapolación de la recta medida de ViT-S en la calibración (lotes 8-64) da 4,83 GB a lote 128, y
-el entrenamiento real midió 4,80: no es que el entrenamiento gaste más que el *benchmark*, es la `K`.
+(§10) salió un 10 % corto con ViT-S a lote 128 y un 18-19 % con el FFN más estrecho. La recta
+medida de ViT-S en la calibración (lotes 8-64), extrapolada a lote 128, da 4,83 GB, y el
+entrenamiento real midió 4,80: no es que el entrenamiento gaste más que el *benchmark*, es la `K`.
 
 **Qué se mide.** `saved_activation_gb(..., amp=True)` cuenta los mismos bytes con la pasada hacia
-delante dentro de `torch.autocast("cpu", dtype=torch.bfloat16)`, sin las copias en 2 B de los
-pesos (se hacen una vez por lote, como los pesos; se reconocen por ser `_to_copy` de un parámetro).
-bf16 y fp16 dan el mismo recuento. Contado así en una pasada coincide (±1,7 %) con contarlo como
-diferencia entre lotes de 2 y 1 imagen. Con ViT-S es 0,0334 GB por imagen frente a 0,0594 en fp32
-(0,56); con ResNet-50, 0,0442 frente a 0,0863 (0,51). Si la atención no puede ir por el *kernel*
-flash en CPU (maxvit: su sesgo de posición relativa es un parámetro y flash no tiene gradiente
-para la máscara), el *kernel* por defecto guarda la matriz N×N, que la GPU no guarda: contado así
-maxvit saldría un 44 % alto, así que la medida se rechaza y el modelo sigue con la fórmula de fp32 ×
-0,52.
+delante dentro de `torch.autocast("cpu", dtype=torch.bfloat16)`, con dos ajustes:
+
+- **La política de CUDA.** El autocast de CPU deja en bf16 operaciones que el de CUDA pasa a fp32:
+  según la tabla de *dispatch* de torch, LayerNorm, GroupNorm, RMSNorm, softmax, log_softmax, exp,
+  log, pow, rsqrt, sum, las normas y la interpolación, entre otras, tienen un *kernel* de autocast
+  en CUDA y ninguno en CPU. El recuento pasa sus entradas a fp32 (un `TorchFunctionMode`, por encima
+  de autograd), así que guarda la copia en fp32, como en la GPU. Sin esto, Swin salía con un 12 %
+  menos de bytes y ConvNeXt con un 9 % menos (sus LayerNorm reciben la salida de una lineal o de una
+  convolución); en ViT no cambia nada, porque su flujo residual ya está en fp32. Lo detectó la
+  revisión del PR #437.
+- **Sin las copias de los pesos.** Las copias en 2 B de los parámetros se hacen una vez por lote,
+  como los pesos, y no cuentan; se reconocen por ser `_to_copy` de un parámetro y se mantienen
+  vivas durante el recuento para que su dirección no la reutilice una activación.
+
+Con ViT-S sale 0,0334 GB por imagen frente a 0,0594 en fp32 (0,56); con ResNet-50, 0,0442 frente a
+0,0863 (0,51); con Swin-T, 0,0700 frente a 0,1072 (0,65). Si la atención no puede ir por el *kernel*
+flash en CPU (maxvit: su sesgo de posición relativa es un parámetro y flash no tiene gradiente para
+la máscara), el *kernel* por defecto guarda la matriz N×N, que la GPU no guarda: la medida se
+rechaza (`NoFlashAttention`) y el modelo sigue con la fórmula de fp32 × 0,52. *Comprobaciones
+puntuales, hechas antes de añadir la política de CUDA y que el script no repite:* contar en una
+pasada coincide (±1,7 %) con contar la
+diferencia entre lotes de 2 y 1 imagen; bf16 y fp16 dan el mismo recuento; maxvit, contado sin
+flash, saldría un 44 % alto.
 
 **Fórmula** (`vram_terms`/`estimate_vram_gb`, AMP o bf16 con `saved_amp_gb_per_img`):
 
 ```
-pico = 16·P  +  K_SAVED_AUTOCAST · saved_amp_gb_per_img · lote        K_SAVED_AUTOCAST = 1,05
+pico = 16·P  +  K_SAVED_AUTOCAST · saved_amp_gb_per_img · lote        K_SAVED_AUTOCAST = 1,02
 ```
 
-El término fijo es el de fp32 (16 B por parámetro), sin la copia fp16 de 2 B: con `c` libre el
-ajuste da 16,2. `K` es el ajuste de mínimos cuadrados sobre el error relativo con los 109 puntos
-AMP de la calibración sin maxvit (1,0523). Es algo mayor que 1 porque los búferes transitorios del
-paso hacia atrás se suman a lo guardado. ZeRO-1 y `stages` se aplican igual que antes.
+El término fijo es el de fp32 (16 B por parámetro), sin la copia fp16 de 2 B: con los dos libres el
+ajuste da 15,8 B por parámetro y `K` = 1,026. `K` es el ajuste de mínimos cuadrados sobre el error
+relativo con los 109 puntos AMP de la calibración sin maxvit (1,0232). Por familia, la pendiente
+con el recuento bajo autocast va de 1,00 a 1,05 (frente a 0,50-0,67 con el de fp32): algo más que
+lo guardado, por los búferes transitorios del paso hacia atrás. ZeRO-1 y `stages` se aplican igual
+que antes.
 
 **Calibración (in-sample) y familia fuera.** Error absoluto medio / máximo sobre los 109 puntos:
 
 | | Antes (fp32 × 0,52 / 0,64) | Bajo autocast (una `K`) |
 |---|---|---|
-| Calibración | 3,7 % / 10,0 % | **3,1 % / 7,0 %** |
-| Con la `K` ajustada sin la familia de cada punto | (Swin tenía su propia `K`) | **3,5 % / 7,7 %** |
+| Calibración | 3,7 % / 10,0 % | **1,2 % / 5,0 %** |
+| Con la `K` ajustada sin la familia de cada punto | (Swin tenía su propia `K`) | **1,4 % / 5,2 %** |
 
-Dejando fuera cada familia, `K` se mueve entre 1,042 (sin Swin) y 1,058 (sin ResNet). Por familia,
-ViT-S pasa de −5,0 a +0,2 %, DeiT de −6,4 a +0,6 % y EVA-02 de −4,4 a +2,7 %; Swin y SwinV2, que
-antes tenían una `K` ajustada solo con ellos, pasan de ±0,2 a −5 %, y ViT-B de −1,6 a +3,5 %.
+Dejando fuera cada familia, `K` se mueve entre 1,020 (sin ViT-S) y 1,026 (sin Swin). Por familia,
+el error medio queda entre −1,9 % (ViT-S) y +1,8 % (EfficientNetV2-S); antes iba de −6,4 % (DeiT)
+a +4,5 %.
 
 **Validación (out-of-sample).** Ninguno de estos puntos se usó para ajustar `K`
-(`docs/research/datos/memoria_autocast_validacion.csv`). Cada configuración cuenta una vez (las
-semillas de una misma configuración dan el mismo pico):
+(`docs/research/datos/memoria_autocast_validacion.csv`; se quitan las configuraciones de GPU, red,
+resolución y lote que ya están en la calibración: el estudio elástico repitió cuatro). Cada
+configuración cuenta una vez (las semillas o repeticiones de una configuración dan el mismo pico):
 
-| Configuración | Medido | Antes | Bajo autocast |
+| Fuente | Configuraciones | Antes | Bajo autocast |
 |---|---|---|---|
-| ViT-S, lote 128, 3060 Ti / V100 (3 semillas) | 4,80 / 4,87 GB | −9,6 / −10,8 % | **+0,7 / −0,7 %** |
-| MatViT conjunto, lote 128 | 4,80 / 4,87 GB | −10,0 / −11,2 % | **+0,7 / −0,7 %** |
-| MatViT `.ffn50` / `.ffn25` / `.ffn12`, 3060 Ti | 3,72 / 3,20 / 2,94 GB | −13 / −16 / −18 % | **+0,5 / +0,1 / −0,3 %** |
-| MatViT `.ffn50` / `.ffn25` / `.ffn12`, V100 | 3,79 / 3,25 / 2,99 GB | −15 / −18 / −19 % | **−1,3 / −1,6 / −1,9 %** |
-| XCiT-S (y HistoEncoder), 512 px, lote 16, 3060 Ti | 6,09 GB | −11,8 % | **−2,7 %** |
-| XCiT-S (y HistoEncoder), 1024 px, lote 16, V100 | 22,49 GB | −10,7 % | **−0,2 %** |
-| Sonda de 1536 px, lote 8, V100: ConvNeXt-T / EfficientNet-B0 | 24,05 / 17,07 GB | −9,2 / +1,5 % | −6,7 / +2,5 % |
-| ViT-B, lote 64, T4 (Kaggle) | 5,65 GB | −3,1 % | +3,2 % |
-| **Una GPU, 15 configuraciones** | | **11,8 % / 19,3 %** | **1,6 % / 6,7 %** |
-| DDP en 2 × T4 (Kaggle), ViT-B y ViT-L, con y sin ZeRO-1: 8 configuraciones | 3,5-11,3 GB | 5,7 % / 8,4 % | 5,8 % / 7,9 % |
+| Entrenamientos reales: ViT-S y MatViT a lote 128 (3 semillas, 3060 Ti y V100), XCiT-S a 512/1024 px | 12 | 13,6 % / 19,3 % | **3,2 % / 5,0 %** |
+| Estudio elástico (lotes sintéticos): ViT-Ti/S/B y sus anchos de FFN, 3060 Ti y V100 | 32 | 12,2 % / 23,8 % | **4,1 % / 11,8 %** |
+| Sonda de 1536 px, V100: ConvNeXt-T y EfficientNet-B0 | 2 | 5,3 % / 9,2 % | **1,0 % / 1,5 %** |
+| ViT-B, lote 64, T4 (Kaggle) | 1 | 3,1 % | **1,0 %** |
+| **Una GPU, todo** | **47** | **12,1 % / 23,8 %** | **3,7 % / 11,8 %** |
+| Una GPU sin la familia ViT-Ti | 34 | 10,4 % / 19,3 % | 2,5 % / 5,6 % |
+| Familia ViT-Ti (ViT-Ti y MatViT-Ti), una GPU | 13 | 16,6 % / 23,8 % | 6,7 % / 11,8 % |
+| DDP en 2 × T4 (Kaggle), ViT-B y ViT-L, con y sin ZeRO-1 | 8 | 5,7 % / 8,4 % | **7,3 % / 9,0 %** (peor) |
 
-SwinV2-T a 1536 px con lote 8 sigue saliendo OOM, como se midió (32,5 GB frente a 29,4
-utilizables; antes 34,0).
+Con datos concretos: ViT-S y MatViT a lote 128, 4,71 GB frente a 4,80 / 4,87 medidos (−2,0 / −3,4 %;
+antes 4,35); `.ffn12`, 2,85 frente a 2,94 / 2,99 (−3,0 / −4,6 %; antes 2,41); XCiT-S, −5,0 % a 512 px
+y −2,7 % a 1024 px (antes −11,8 y −10,7 %). SwinV2-T a 1536 px con lote 8 sigue saliendo OOM, como se
+midió (34,2 GB frente a 29,4 utilizables).
 
-**Lectura.** En una GPU el error medio baja del 11,8 % al 1,6 %, pero la validación está
-concentrada: 10 de las 15 configuraciones son ViT-S o sus anchos de FFN, que comparten familia con
-la calibración. Lo más nuevo es XCiT (−2,7 y −0,2 %, antes −11,8 y −10,7 %) y la sonda de 1536 px,
-donde mejora ConvNeXt y empeora algo EfficientNet. **Con DDP no mejora:** las ocho
-configuraciones se quedan cortas con las dos fórmulas (4-8 %), y en ViT-L con lotes pequeños el
-modelo nuevo queda algo peor, porque el término fijo baja de 18 a 16 B por parámetro. Lo que DDP
-añade al pico (probablemente los *buckets* del reductor) no está modelado; es el siguiente paso de
-la memoria, con medidas de un paso con DDP en una sola máquina.
+**Lectura.**
+
+- **En una GPU** el error medio baja del 12,1 % al 3,7 %, y donde más es en los entrenamientos
+  reales (13,6 → 3,2 %), que eran el motivo del cambio.
+- **Fuera de muestra el modelo se queda corto:** casi todos los errores son negativos, y más cuanto
+  más pequeña es la red: ViT-Ti de −6 a −12 %, ViT-S de −2 a −5 %, ViT-B entre −2 y +4 %. La
+  calibración no tiene ninguna ViT-Ti en AMP, así que ahí el modelo extrapola. Una `K` algo mayor
+  (1,05, la del recuento sin la política de CUDA) daba mejor validación, pero elegirla por eso sería
+  ajustar con los datos de validación: se queda la de la calibración.
+- **Con DDP empeora** (5,7 → 7,3 %): las ocho configuraciones se quedan cortas con las dos
+  fórmulas, y la nueva baja además el término fijo de 18 a 16 B por parámetro. Lo que DDP añade al
+  pico (probablemente los *buckets* del reductor, del orden de 4 B por parámetro) no está modelado;
+  es el siguiente paso de la memoria, con medidas de un paso con DDP en una máquina.
 
 **Qué cambia en el código.** `ModelSpec.saved_amp_gb_per_img` (medido en `MODEL_TABLE`, en
 `resolve_model_spec` para los modelos perfilados y en `src/models/sheets.json` para la página
 Modelos), `K_SAVED_AUTOCAST` y `vram_terms`, el desglose que usan `estimate_vram_gb`, la CLI
-(`paravit predict`) y la tabla de memoria de la web. Sin `saved_amp_gb_per_img` (maxvit, entradas
-antiguas de la caché de perfiles de la web) el cálculo es el de antes. Se reproduce con
-`python scripts/memory_autocast_study.py measure` (CPU, unos 10 minutos) y `... report` (puro).
+(`paravit predict`) y la tabla de memoria de la web. Sin `saved_amp_gb_per_img` (maxvit) el cálculo
+es el de antes. La caché de perfiles de la web v2 pasa a la versión 2
+(`src/api/profiles.py`, `MODEL_PROFILE_VERSION`): las entradas anteriores, sin el campo, se vuelven a
+perfilar. Las columnas `pred_vram_gb` de `costes_elasticos_*.csv` son las del predictor de cuando se
+midieron (no se regeneran: hacen falta las GPU); las de `matvit_conjunto_*.csv` sí se regeneraron.
+Se reproduce con `python scripts/memory_autocast_study.py measure` (CPU, unos 15 minutos) y
+`... report` (puro).
 
 ### 3.2 ZeRO-1: el estado de Adam repartido (14/12/2026)
 
@@ -1396,7 +1422,8 @@ en lugar de entre parches: es una prueba fuera de muestra con una familia distin
   memoria de las dos son casi iguales (25 GFLOPs y 0,59 GB por imagen) y su velocidad medida también.
 - **No es la máquina:** los controles repiten las medidas del 23/11 (92,8 y 57,1 img/s).
 - **La memoria se queda un 10 % corta** con lote 16 (con los bytes guardados bajo autocast, del 19/12,
-  un 2,7 % en los entrenamientos reales a 512 px: §3.1, [«Bajo autocast»](#bajo-autocast-19122026)).
+  un 5,0 % en los entrenamientos reales a 512 px y un 2,7 % a 1024 px: §3.1,
+  [«Bajo autocast»](#bajo-autocast-19122026)).
 - **En los entrenamientos reales** de PANDA, cinco de los seis runs dan entre 158 y 165 s por época
   (mediana, sin la primera). El sexto, con 205 s, coincidió con otras tareas en el mismo PC y no se usa.
 
@@ -1766,8 +1793,8 @@ alto: MedMNIST se lee de memoria.
 4,87 en la V100, los mismos que `vit_small_patch16_224`. El predictor da 4,35 GB, un 9,5 y un
 10,7 % corto. En las redes pequeñas se queda más corto aún: 2,41 GB frente a 2,94 y 2,99 en `.ffn12`
 (−18 y −19 %). Corregido el mismo día contando los bytes guardados bajo autocast (§3.1,
-[«Bajo autocast»](#bajo-autocast-19122026)): 4,86 GB para el conjunto y 2,95 para `.ffn12`, entre
-−1,9 y +0,7 % en todos los anchos y las dos GPU.
+[«Bajo autocast»](#bajo-autocast-19122026)): 4,71 GB para el conjunto y 2,85 para `.ffn12`, entre
+−4,6 y −1,9 % en todos los anchos y las dos GPU (aún algo cortos).
 
 **Coste frente a las redes independientes**, por época de entrenamiento y media de las tres
 semillas:
@@ -1789,4 +1816,4 @@ en la V100 sí: de 178-185 W en `.ffn12` a 204-210 W en el ancho completo (el co
 
 **Siguiente.** Medir la T4, que no tiene ningún run conjunto; ver si el error de `a` con el ancho del
 FFN se corrige con el tiempo por clase de operación antes de tocar `THROUGHPUT_FITS`. La memoria
-de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, ya está resuelta (§3.1).
+de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, baja a −3/−5 % (§3.1).

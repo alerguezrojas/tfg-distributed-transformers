@@ -1,10 +1,10 @@
 gpu,model,img_size,batch,precision,peak_gb,params_m,saved_gb_per_img,saved_amp_gb_per_img,source
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,8,amp,0.94,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,16,amp,1.41,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,32,amp,2.42,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,64,amp,4.44,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,384,16,amp,3.39,27.835,0.3208,0.1637,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,512,16,amp,5.66,27.835,0.5703,0.2911,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,8,amp,0.94,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,16,amp,1.41,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,32,amp,2.42,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,64,amp,4.44,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,384,16,amp,3.39,27.835,0.3208,0.1781,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,512,16,amp,5.66,27.835,0.5703,0.3166,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,deit3_small_patch16_224.fb_in22k_ft_in1k,224,16,amp,0.95,21.682,0.0667,0.0370,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,deit3_small_patch16_224.fb_in22k_ft_in1k,384,16,amp,2.19,21.682,0.1953,0.1084,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,deit3_small_patch16_224.fb_in22k_ft_in1k,512,16,amp,3.54,21.682,0.3469,0.1926,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -26,12 +26,12 @@ RTX 3060 Ti,resnet50,224,32,amp,1.79,23.547,0.0863,0.0442,docs/research/datos/th
 RTX 3060 Ti,resnet50,224,64,amp,3.22,23.547,0.0863,0.0442,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,resnet50,384,16,amp,2.45,23.547,0.2529,0.1290,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,resnet50,512,16,amp,4.11,23.547,0.4492,0.2290,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,8,amp,0.99,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,16,amp,1.55,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,32,amp,2.69,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,64,amp,4.95,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,384,16,amp,3.97,27.534,0.3311,0.1958,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,512,16,amp,6.73,27.534,0.5915,0.3501,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,8,amp,0.99,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,16,amp,1.55,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,32,amp,2.69,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,64,amp,4.95,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,384,16,amp,3.97,27.534,0.3311,0.2177,docs/research/datos/throughput_arquitecturas_amp.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,512,16,amp,6.73,27.534,0.5915,0.3890,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,tf_efficientnetv2_s,224,16,amp,1.55,20.202,0.1555,0.0784,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,tf_efficientnetv2_s,384,16,amp,3.97,20.202,0.4538,0.2275,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,tf_efficientnetv2_s,512,16,amp,6.8,20.202,0.8055,0.4034,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -44,12 +44,12 @@ RTX 3060 Ti,vit_small_patch16_224,224,32,amp,1.45,21.673,0.0594,0.0334,docs/rese
 RTX 3060 Ti,vit_small_patch16_224,224,64,amp,2.58,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,vit_small_patch16_224,384,16,amp,2.01,21.673,0.174,0.0978,docs/research/datos/throughput_arquitecturas_amp.csv
 RTX 3060 Ti,vit_small_patch16_224,512,16,amp,3.25,21.673,0.3091,0.1737,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_small.fb_in22k,512,16,amp,8.95,49.469,0.9101,0.4611,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_tiny.fb_in22k,224,8,amp,0.95,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_tiny.fb_in22k,224,16,amp,1.43,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_tiny.fb_in22k,224,32,amp,2.43,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_tiny.fb_in22k,224,64,amp,4.45,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,convnext_tiny.fb_in22k,512,16,amp,5.68,27.835,0.5703,0.2911,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_small.fb_in22k,512,16,amp,8.95,49.469,0.9101,0.5008,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_tiny.fb_in22k,224,8,amp,0.95,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_tiny.fb_in22k,224,16,amp,1.43,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_tiny.fb_in22k,224,32,amp,2.43,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_tiny.fb_in22k,224,64,amp,4.45,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,convnext_tiny.fb_in22k,512,16,amp,5.68,27.835,0.5703,0.3166,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,deit3_small_patch16_224.fb_in22k_ft_in1k,512,16,amp,3.55,21.682,0.3469,0.1926,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,efficientnet_b0,224,8,amp,0.44,4.032,0.0885,0.0444,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,efficientnet_b0,224,16,amp,0.8,4.032,0.0885,0.0444,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -64,12 +64,12 @@ Tesla T4,resnet50,224,16,amp,1.1,23.547,0.0863,0.0442,docs/research/datos/throug
 Tesla T4,resnet50,224,32,amp,1.81,23.547,0.0863,0.0442,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,resnet50,224,64,amp,3.28,23.547,0.0863,0.0442,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,resnet50,512,16,amp,4.1,23.547,0.4492,0.2290,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swin_tiny_patch4_window7_224,224,8,amp,1.01,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swin_tiny_patch4_window7_224,224,32,amp,2.7,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swin_tiny_patch4_window7_224,224,64,amp,4.97,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swin_tiny_patch4_window7_224,512,16,amp,6.76,27.534,0.5915,0.3501,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4239,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swin_tiny_patch4_window7_224,224,8,amp,1.01,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swin_tiny_patch4_window7_224,224,32,amp,2.7,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swin_tiny_patch4_window7_224,224,64,amp,4.97,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swin_tiny_patch4_window7_224,512,16,amp,6.76,27.534,0.5915,0.3890,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4601,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,tf_efficientnetv2_s,512,16,amp,6.82,20.202,0.8055,0.4034,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_base_patch16_224.augreg2_in21k_ft_in1k,512,16,amp,6.97,85.813,0.6148,0.3456,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_small_patch16_224,224,8,amp,0.63,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -77,12 +77,12 @@ Tesla T4,vit_small_patch16_224,224,16,amp,0.91,21.673,0.0594,0.0334,docs/researc
 Tesla T4,vit_small_patch16_224,224,32,amp,1.47,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_small_patch16_224,224,64,amp,2.59,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_small_patch16_224,512,16,amp,3.26,21.673,0.3091,0.1737,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_small.fb_in22k,512,16,amp,8.95,49.469,0.9101,0.4611,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_tiny.fb_in22k,224,8,amp,0.95,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_tiny.fb_in22k,224,16,amp,1.43,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_tiny.fb_in22k,224,32,amp,2.43,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_tiny.fb_in22k,224,64,amp,4.45,27.835,0.1092,0.0557,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,convnext_tiny.fb_in22k,512,16,amp,5.68,27.835,0.5703,0.2911,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_small.fb_in22k,512,16,amp,8.95,49.469,0.9101,0.5008,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_tiny.fb_in22k,224,8,amp,0.95,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_tiny.fb_in22k,224,16,amp,1.43,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_tiny.fb_in22k,224,32,amp,2.43,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_tiny.fb_in22k,224,64,amp,4.45,27.835,0.1092,0.0606,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,convnext_tiny.fb_in22k,512,16,amp,5.68,27.835,0.5703,0.3166,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,deit3_small_patch16_224.fb_in22k_ft_in1k,512,16,amp,3.58,21.682,0.3469,0.1926,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,efficientnet_b0,224,8,amp,0.44,4.032,0.0885,0.0444,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,efficientnet_b0,224,16,amp,0.8,4.032,0.0885,0.0444,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -97,12 +97,12 @@ Tesla V100,resnet50,224,16,amp,1.1,23.547,0.0863,0.0442,docs/research/datos/thro
 Tesla V100,resnet50,224,32,amp,1.81,23.547,0.0863,0.0442,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,resnet50,224,64,amp,3.24,23.547,0.0863,0.0442,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,resnet50,512,16,amp,4.1,23.547,0.4492,0.2290,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swin_tiny_patch4_window7_224,224,8,amp,1.01,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swin_tiny_patch4_window7_224,224,32,amp,2.71,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swin_tiny_patch4_window7_224,224,64,amp,4.99,27.534,0.1072,0.0625,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swin_tiny_patch4_window7_224,512,16,amp,6.77,27.534,0.5915,0.3501,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4239,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swin_tiny_patch4_window7_224,224,8,amp,1.01,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swin_tiny_patch4_window7_224,224,32,amp,2.71,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swin_tiny_patch4_window7_224,224,64,amp,4.99,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swin_tiny_patch4_window7_224,512,16,amp,6.77,27.534,0.5915,0.3890,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4601,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,tf_efficientnetv2_s,512,16,amp,6.82,20.202,0.8055,0.4034,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_base_patch16_224.augreg2_in21k_ft_in1k,512,16,amp,7.03,85.813,0.6148,0.3456,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_small_patch16_224,224,8,amp,0.62,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -110,9 +110,9 @@ Tesla V100,vit_small_patch16_224,224,16,amp,0.92,21.673,0.0594,0.0334,docs/resea
 Tesla V100,vit_small_patch16_224,224,32,amp,1.49,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_small_patch16_224,224,64,amp,2.6,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_small_patch16_224,512,16,amp,3.29,21.673,0.3091,0.1737,docs/research/datos/throughput_arquitecturas_amp.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,8,fp32,1.25,27.835,0.1092,0.0557,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,16,fp32,2.12,27.835,0.1092,0.0557,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,convnext_tiny.fb_in22k,224,32,fp32,3.89,27.835,0.1092,0.0557,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,8,fp32,1.25,27.835,0.1092,0.0606,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,16,fp32,2.12,27.835,0.1092,0.0606,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,convnext_tiny.fb_in22k,224,32,fp32,3.89,27.835,0.1092,0.0606,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,deit3_small_patch16_224.fb_in22k_ft_in1k,512,16,fp32,5.92,21.682,0.3469,0.1926,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,efficientnet_b0,224,8,fp32,0.77,4.032,0.0885,0.0444,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,efficientnet_b0,224,16,fp32,1.49,4.032,0.0885,0.0444,docs/research/datos/throughput_fp32_3060ti.csv
@@ -122,9 +122,9 @@ RTX 3060 Ti,resnet50,224,8,fp32,1.05,23.547,0.0863,0.0442,docs/research/datos/th
 RTX 3060 Ti,resnet50,224,16,fp32,1.74,23.547,0.0863,0.0442,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,resnet50,224,32,fp32,3.12,23.547,0.0863,0.0442,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,resnet50,224,64,fp32,5.87,23.547,0.0863,0.0442,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,8,fp32,1.24,27.534,0.1072,0.0625,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,16,fp32,2.09,27.534,0.1072,0.0625,docs/research/datos/throughput_fp32_3060ti.csv
-RTX 3060 Ti,swin_tiny_patch4_window7_224,224,32,fp32,3.81,27.534,0.1072,0.0625,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,8,fp32,1.24,27.534,0.1072,0.0700,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,16,fp32,2.09,27.534,0.1072,0.0700,docs/research/datos/throughput_fp32_3060ti.csv
+RTX 3060 Ti,swin_tiny_patch4_window7_224,224,32,fp32,3.81,27.534,0.1072,0.0700,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_base_patch16_224,224,32,fp32,4.94,85.813,0.1182,0.0664,logs/local/benchmark/benchmark_18062026_171804.csv
 RTX 3060 Ti,vit_small_patch16_224,224,8,fp32,0.76,21.673,0.0594,0.0334,docs/research/datos/throughput_fp32_3060ti.csv
 RTX 3060 Ti,vit_small_patch16_224,224,16,fp32,1.25,21.673,0.0594,0.0334,docs/research/datos/throughput_fp32_3060ti.csv

@@ -28,6 +28,11 @@ _TABLE_SHAPE = (3, 224)          # channels and pixels of the curated table
 #: Answer of a lookup that is not cached when computing is off.
 PENDING = object()
 
+#: Version of the cached model profiles: bump it when ``ModelSpec`` gains a measured field, so the
+#: cards cached before are profiled again instead of being read without it. 2 = with
+#: ``saved_amp_gb_per_img`` (19/12/2026).
+MODEL_PROFILE_VERSION = 2
+
 
 def default_cache_path() -> Path:
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
@@ -103,7 +108,7 @@ class ProfileStore:
             return spec
         if not _SAFE_NAME.fullmatch(name):
             return None
-        key = f"model|{name}|{in_chans}|{num_classes}|{img_size}"
+        key = f"model|v{MODEL_PROFILE_VERSION}|{name}|{in_chans}|{num_classes}|{img_size}"
         cached = self._get(key)
         if cached is _MISSING:
             if not compute:

@@ -230,10 +230,56 @@ def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int,
 # See docs/performance_model.md, "Arquitecturas distintas de ViT".
 
 
+class NoFlashAttention(ValueError):
+    """The autocast count needs the flash attention kernel (see :func:`_count_saved_bytes`)."""
+
+
+# Functions CUDA autocast runs in fp32 and CPU autocast leaves in the input's dtype: in torch's
+# dispatch table (torch 2.15) these ops have an AutocastCUDA kernel with the fp32 policy and fall
+# through on AutocastCPU. Under CPU autocast a LayerNorm fed bf16 would save its bf16 input, while on
+# the GPU it saves an fp32 copy (Swin and ConvNeXt, whose norms take the output of a linear or a
+# convolution: +12 % and +9 % of saved bytes). Python names, as ``__torch_function__`` sees them.
+_CUDA_FP32_FUNCS: frozenset[str] = frozenset({
+    "layer_norm", "group_norm", "rms_norm", "softmax", "log_softmax", "logsumexp",
+    "exp", "expm1", "log", "log10", "log1p", "log2", "reciprocal", "rsqrt", "pow", "__pow__",
+    "__rpow__", "acos", "asin", "cosh", "sinh", "tan", "erfinv", "softplus",
+    "sum", "cumsum", "cumprod", "norm", "vector_norm", "matrix_norm", "renorm", "dist", "pdist",
+    "cosine_similarity", "interpolate",
+})
+
+
+def _cuda_fp32_policy():
+    """Function mode that casts the half-precision tensor inputs of ``_CUDA_FP32_FUNCS`` to fp32,
+    as CUDA autocast does. It acts above autograd, so what the op saves is the fp32 copy."""
+    import torch
+    from torch.overrides import TorchFunctionMode
+
+    low = (torch.bfloat16, torch.float16)
+
+    def up(a):
+        if isinstance(a, torch.Tensor) and a.dtype in low:
+            return a.float()
+        if isinstance(a, (list, tuple)):
+            return type(a)(up(b) for b in a)
+        return a
+
+    class _CudaFp32Policy(TorchFunctionMode):
+        def __torch_function__(self, func, types, args=(), kwargs=None):
+            kwargs = kwargs or {}
+            if getattr(func, "__name__", "") in _CUDA_FP32_FUNCS:
+                args = tuple(up(a) for a in args)
+                kwargs = {k: up(v) for k, v in kwargs.items()}
+            return func(*args, **kwargs)
+
+    return _CudaFp32Policy()
+
+
 def _param_cast_tracker(params: set[int]):
     """Dispatch mode that records the storages of the low-precision copies autocast makes of the
     parameters (``aten._to_copy`` of a parameter). Those copies are made once per BATCH, like the
-    parameters themselves, so the per-image count leaves them out."""
+    parameters themselves, so the per-image count leaves them out. Each copy is kept alive until
+    the count ends: one that autocast does not cache (a frozen parameter, an explicit ``.to()``)
+    would be freed and its address reused by an activation, which would then be left out."""
     import torch
     from torch.utils._python_dispatch import TorchDispatchMode
 
@@ -241,18 +287,31 @@ def _param_cast_tracker(params: set[int]):
         def __init__(self):
             super().__init__()
             self.casts: set[int] = set()
+            self.alive: list = []
 
         def __torch_dispatch__(self, func, types, args=(), kwargs=None):
             out = func(*args, **(kwargs or {}))
             if (func.overloadpacket is torch.ops.aten._to_copy and isinstance(args[0], torch.Tensor)
                     and args[0].untyped_storage().data_ptr() in params):
                 self.casts.add(out.untyped_storage().data_ptr())
+                self.alive.append(out)
             return out
+
+        def clear(self) -> None:
+            self.casts.clear()
+            self.alive.clear()
 
     return _CastTracker()
 
 
 def _count_saved_bytes(model, in_chans: int, img_size: int, amp: bool = False) -> int:
+    """Bytes autograd saves for the backward of one image (see :func:`saved_activation_gb`).
+
+    ``amp``: under CPU autocast in bf16 (2 B, like fp16: both gave identical counts on the
+    calibration models) with CUDA's fp32 policy emulated (``_cuda_fp32_policy``), without the
+    half-precision copies of the parameters. It raises :class:`NoFlashAttention` when the model
+    runs only without the flash kernel: the default CPU kernel keeps the N×N attention matrix,
+    which the GPU's masked kernel does not (maxvit would come out 44 % high)."""
     import torch
 
     # Parameters are excluded: they are read once per BATCH, not once per image. Under ``amp``
@@ -283,31 +342,35 @@ def _count_saved_bytes(model, in_chans: int, img_size: int, amp: bool = False) -
     from torch.nn.attention import SDPBackend, sdpa_kernel
 
     def forward(flash: bool) -> None:
-        # CPU autocast in bf16: the same 2 B as fp16 (both gave identical counts on the
-        # calibration models), and the dtype CPU autocast supports in every torch version used.
         with contextlib.ExitStack() as stack:
             if amp:
                 stack.enter_context(torch.autocast("cpu", dtype=torch.bfloat16))
                 stack.enter_context(tracker)
+                stack.enter_context(_cuda_fp32_policy())
             if flash:
                 stack.enter_context(sdpa_kernel(SDPBackend.FLASH_ATTENTION))
             stack.enter_context(torch.autograd.graph.saved_tensors_hooks(pack, unpack))
             model(x).float().sum()
 
+    def reset() -> None:
+        nonlocal total
+        seen.clear()
+        keep.clear()
+        if tracker is not None:
+            tracker.clear()
+        total = 0
+
     x = torch.zeros(1, in_chans, img_size, img_size)
     try:
         forward(flash=True)
     except RuntimeError as exc:     # e.g. a learned attention bias, which flash cannot differentiate
+        reset()
+        forward(flash=False)        # another error (a wrong input size) propagates as it is
         if amp:
-            # The default CPU kernel keeps the N×N attention matrix, which the GPU's masked kernel
-            # does not: the autocast count would over-predict (maxvit: +44 %), so the AMP memory
-            # falls back to the fp32 count × K_SAVED_AMP.
-            raise ValueError("autocast count needs the flash attention kernel") from exc
-        seen.clear()
-        keep.clear()
-        total = 0
-        forward(flash=False)
+            raise NoFlashAttention("the autocast count needs the flash attention kernel") from exc
     keep.clear()
+    if tracker is not None:
+        tracker.clear()
     return total
 
 
@@ -320,19 +383,24 @@ def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
     parameters it saves by reference (those are read once per batch, not per image).
     ``amp=True`` counts them under CPU autocast (bf16), without the half-precision copies of
     the parameters: what each operation really keeps in 2 B and what stays in 4 B (LayerNorm,
-    softmax), the activation term of the AMP memory estimate (docs/performance_model.md §3.1).
-    It raises ``ValueError`` when the attention cannot run through the flash kernel.
+    softmax, with CUDA's fp32 policy emulated), the activation term of the AMP memory estimate
+    (docs/performance_model.md §3.1). It raises :class:`NoFlashAttention` (a ``ValueError``) when
+    the attention cannot run through the flash kernel.
     Raises ``ValueError`` if timm does not know the model or it cannot run on CPU."""
     if not _is_known(name):
         raise ValueError(f"unknown timm model or registered backbone: {name}")
     model = _build(name, "cpu", in_chans, num_classes, None).train()
     try:
         return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
+    except NoFlashAttention:
+        raise                       # rebuilding the model would not change the kernel
     except (AssertionError, RuntimeError, ValueError) as first:
         # Fixed-resolution models (ViT/Swin at 224) reject other sizes: rebuild them.
         try:
             model = _build(name, "cpu", in_chans, num_classes, img_size).train()
             return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
+        except NoFlashAttention:
+            raise
         except Exception as exc:  # timm raises TypeError for models without img_size
             raise ValueError(f"could not measure {name} at {img_size} px: {first} | {exc}") from exc
 
