@@ -187,12 +187,16 @@ def resolve_model_spec(name: str, in_chans: int = 3, num_classes: int = 19,
                              img_size=img_size)
     except (ValueError, ImportError):
         return None
+    saved = saved_amp = None
     try:        # feature of the three-term throughput model; optional (falls back to MFU)
         saved = round(_saved_gb_at(_base_name(name), in_chans, num_classes, img_size), 4)
+        # activation term of the AMP memory estimate; optional (falls back to K_SAVED_AMP)
+        saved_amp = round(_saved_gb_at(_base_name(name), in_chans, num_classes, img_size, amp=True), 4)
     except (ValueError, ImportError):
-        saved = None
+        pass
     return spec_from_profile(prof.name, round(prof.params_m, 2), round(prof.gflops_fwd, 3),
-                             convolutional=prof.convolutional, saved_gb_per_img=saved)
+                             convolutional=prof.convolutional, saved_gb_per_img=saved,
+                             saved_amp_gb_per_img=saved_amp)
 
 
 # Above this resolution the saved activations are measured at it and scaled by the pixel
@@ -203,12 +207,13 @@ def resolve_model_spec(name: str, in_chans: int = 3, num_classes: int = 19,
 SAVED_MEASURE_MAX_PX: int = 512
 
 
-def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int) -> float:
+def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int,
+                 amp: bool = False) -> float:
     """``saved_activation_gb`` at ``img_size``, measured at ``SAVED_MEASURE_MAX_PX`` and scaled
     by the pixel ratio when the requested size is larger."""
     if img_size <= SAVED_MEASURE_MAX_PX:
-        return saved_activation_gb(name, in_chans, num_classes, img_size)
-    base = saved_activation_gb(name, in_chans, num_classes, SAVED_MEASURE_MAX_PX)
+        return saved_activation_gb(name, in_chans, num_classes, img_size, amp)
+    base = saved_activation_gb(name, in_chans, num_classes, SAVED_MEASURE_MAX_PX, amp)
     return base * (img_size / SAVED_MEASURE_MAX_PX) ** 2
 
 
@@ -225,10 +230,33 @@ def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int) -> f
 # See docs/performance_model.md, "Arquitecturas distintas de ViT".
 
 
-def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
+def _param_cast_tracker(params: set[int]):
+    """Dispatch mode that records the storages of the low-precision copies autocast makes of the
+    parameters (``aten._to_copy`` of a parameter). Those copies are made once per BATCH, like the
+    parameters themselves, so the per-image count leaves them out."""
+    import torch
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class _CastTracker(TorchDispatchMode):
+        def __init__(self):
+            super().__init__()
+            self.casts: set[int] = set()
+
+        def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+            out = func(*args, **(kwargs or {}))
+            if (func.overloadpacket is torch.ops.aten._to_copy and isinstance(args[0], torch.Tensor)
+                    and args[0].untyped_storage().data_ptr() in params):
+                self.casts.add(out.untyped_storage().data_ptr())
+            return out
+
+    return _CastTracker()
+
+
+def _count_saved_bytes(model, in_chans: int, img_size: int, amp: bool = False) -> int:
     import torch
 
-    # Parameters are excluded: they are read once per BATCH, not once per image.
+    # Parameters are excluded: they are read once per BATCH, not once per image. Under ``amp``
+    # so are their half-precision copies (``_param_cast_tracker``).
     params = {p.untyped_storage().data_ptr() for p in model.parameters()}
     seen: set[tuple[int, int]] = set()
     # The saved tensors stay alive here until the forward ends (so no address is reused and
@@ -237,12 +265,14 @@ def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
     # every model profiled leaked all its activations (~0.5-1 GB each at 512 px).
     keep: list = []
     total = 0
+    tracker = _param_cast_tracker(params) if amp else None
 
     def pack(t):
         nonlocal total
         storage = t.untyped_storage()
         key = (storage.data_ptr(), storage.nbytes())
-        if key not in seen and key[0] not in params:   # views of one tensor: stored once
+        excluded = key[0] in params or (tracker is not None and key[0] in tracker.casts)
+        if key not in seen and not excluded:   # views of one tensor: stored once
             seen.add(key)
             total += storage.nbytes()
         keep.append(t)
@@ -252,39 +282,57 @@ def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
 
     from torch.nn.attention import SDPBackend, sdpa_kernel
 
+    def forward(flash: bool) -> None:
+        # CPU autocast in bf16: the same 2 B as fp16 (both gave identical counts on the
+        # calibration models), and the dtype CPU autocast supports in every torch version used.
+        with contextlib.ExitStack() as stack:
+            if amp:
+                stack.enter_context(torch.autocast("cpu", dtype=torch.bfloat16))
+                stack.enter_context(tracker)
+            if flash:
+                stack.enter_context(sdpa_kernel(SDPBackend.FLASH_ATTENTION))
+            stack.enter_context(torch.autograd.graph.saved_tensors_hooks(pack, unpack))
+            model(x).float().sum()
+
     x = torch.zeros(1, in_chans, img_size, img_size)
     try:
-        with sdpa_kernel(SDPBackend.FLASH_ATTENTION), \
-                torch.autograd.graph.saved_tensors_hooks(pack, unpack):
-            model(x).sum()
-    except RuntimeError:            # e.g. an attention mask the flash kernel rejects
+        forward(flash=True)
+    except RuntimeError as exc:     # e.g. a learned attention bias, which flash cannot differentiate
+        if amp:
+            # The default CPU kernel keeps the N×N attention matrix, which the GPU's masked kernel
+            # does not: the autocast count would over-predict (maxvit: +44 %), so the AMP memory
+            # falls back to the fp32 count × K_SAVED_AMP.
+            raise ValueError("autocast count needs the flash attention kernel") from exc
         seen.clear()
         keep.clear()
         total = 0
-        with torch.autograd.graph.saved_tensors_hooks(pack, unpack):
-            model(x).sum()
+        forward(flash=False)
     keep.clear()
     return total
 
 
 @lru_cache(maxsize=64)
 def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
-                        img_size: int = 224) -> float:
+                        img_size: int = 224, amp: bool = False) -> float:
     """GB that autograd saves for the backward pass of ONE ``img_size``² image (fp32).
 
     Everything the graph keeps per image (activations, attention maps, masks), without the
     parameters it saves by reference (those are read once per batch, not per image).
+    ``amp=True`` counts them under CPU autocast (bf16), without the half-precision copies of
+    the parameters: what each operation really keeps in 2 B and what stays in 4 B (LayerNorm,
+    softmax), the activation term of the AMP memory estimate (docs/performance_model.md §3.1).
+    It raises ``ValueError`` when the attention cannot run through the flash kernel.
     Raises ``ValueError`` if timm does not know the model or it cannot run on CPU."""
     if not _is_known(name):
         raise ValueError(f"unknown timm model or registered backbone: {name}")
     model = _build(name, "cpu", in_chans, num_classes, None).train()
     try:
-        return _count_saved_bytes(model, in_chans, img_size) / 1e9
+        return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
     except (AssertionError, RuntimeError, ValueError) as first:
         # Fixed-resolution models (ViT/Swin at 224) reject other sizes: rebuild them.
         try:
             model = _build(name, "cpu", in_chans, num_classes, img_size).train()
-            return _count_saved_bytes(model, in_chans, img_size) / 1e9
+            return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
         except Exception as exc:  # timm raises TypeError for models without img_size
             raise ValueError(f"could not measure {name} at {img_size} px: {first} | {exc}") from exc
 

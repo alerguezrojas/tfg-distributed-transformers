@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from src.i18n import is_es, tr
 
 from src.performance_model import (
-    BYTES_PER_PARAM_GRAD_OPT, CUDA_OVERHEAD_GB, MFU, SYNC_FORMULA, THROUGHPUT_MEASURED,
+    CUDA_OVERHEAD_GB, MFU, SYNC_FORMULA, THROUGHPUT_MEASURED,
     THROUGHPUT_THREE_TERM, GpuSpec, ModelSpec, eval_power_fraction_for, estimate_rio,
-    precision_factor, saved_bytes_factor, uses_saved_memory_model,
+    precision_factor, vram_terms,
 )
 
 
@@ -68,25 +68,26 @@ def memory_rows(spec: ModelSpec | None, gpu: GpuSpec | None, precision: str, p) 
     if not (spec and gpu):
         return []
     amp = precision in ("amp", "bf16")
-    wo = (BYTES_PER_PARAM_GRAD_OPT * spec.params_m * 1e6 / 1e9
-          + (2 * spec.params_m * 1e6 / 1e9 if amp else 0))
-    if uses_saved_memory_model(spec):
-        k = saved_bytes_factor(spec, precision)
-        act = k * spec.saved_gb_per_img * p.batch_per_gpu
-        act_formula = (f"{p.batch_per_gpu} × {k:.2f} × {spec.saved_gb_per_img:.3f} GB/img "
-                       + tr("(saved bytes)", "(bytes guardados)"))
-        overhead = Row(tr("CUDA overhead", "Sobrecarga de CUDA"), "-",
-                       tr("none, fitted on the allocator peak", "ninguna, ajustada al pico del allocator"))
-    else:
-        act = spec.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
-        act_formula = (f"{p.batch_per_gpu} × {spec.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
+    shards = getattr(p, "optimizer_shards", 1)
+    t = vram_terms(spec, p.batch_per_gpu, precision, shards)
+    act = t.act_gb
+    if t.source == "rule":
+        act_formula = (f"{p.batch_per_gpu} × {spec.act_gb_per_img:.3f} GB/img"
+                       + (" × 0.6" if amp else "")
                        + ("" if spec.calibrated else tr(" (estimated by rule)", " (estimado por regla)")))
         overhead = Row(tr("CUDA overhead", "Sobrecarga de CUDA"), f"{CUDA_OVERHEAD_GB:.2f} GB",
                        tr("context + cudnn", "contexto + cudnn"))
+    else:
+        label = (tr("(saved bytes under autocast)", "(bytes guardados con autocast)")
+                 if t.source == "autocast" else tr("(saved bytes)", "(bytes guardados)"))
+        act_formula = f"{p.batch_per_gpu} × {t.k:.2f} × {t.saved_gb:.3f} GB/img {label}"
+        overhead = Row(tr("CUDA overhead", "Sobrecarga de CUDA"), "-",
+                       tr("none, fitted on the allocator peak", "ninguna, ajustada al pico del allocator"))
+    static = f"16 B × {spec.params_m:.0f}M" + (tr(" + fp16 copy", " + copia fp16") if t.fp16_copy else "")
+    if shards > 1:
+        static += f" − (1 − 1/{shards}) × 8 B × {spec.params_m:.0f}M (ZeRO-1)"
     return [
-        Row(tr("Weights+grad+Adam", "Pesos+gradientes+Adam"), f"{wo:.2f} GB",
-            f"16 B × {spec.params_m:.0f}M" + tr(" + fp16 copy", " + copia fp16") if amp
-            else f"16 B × {spec.params_m:.0f}M"),
+        Row(tr("Weights+grad+Adam", "Pesos+gradientes+Adam"), f"{t.weights_opt_gb:.2f} GB", static),
         Row(tr("Activations", "Activaciones"), f"{act:.2f} GB", act_formula),
         overhead,
         Row("Total", f"{p.vram_per_gpu_gb:.1f} GB",

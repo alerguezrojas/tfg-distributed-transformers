@@ -106,8 +106,10 @@ def test_table_models_resolve_to_table_entry(name):
 # con los bytes guardados" of docs/performance_model.md): was 4.8228, 10.6096, 15.504, 2.9952
 # and 3.5648 GB. Time and energy did not move. The new figures are closer to what was measured
 # (resnet50 fp32 b96 on a T4: 8.64 GB measured, 10.61 before, 8.61 now).
+# The AMP VRAM changed on 19/12/2026 (saved bytes counted under autocast, "Bajo autocast" in §3.1):
+# vit_base on the T4 was 4.4947 GB.
 _PINNED = [
-    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.4947, 2.1549)),
+    (("vit_base_patch16_224", "Tesla T4", "ddp", 2, "amp"), (42.9528, 4.7194, 2.1549)),
     (("resnet50", "Tesla V100", "single", 1, "fp32"), (38.4615, 8.6116, 2.5748)),
     (("vit_large_patch16_224", "Tesla T4", "model_parallel", 2, "fp32"), (673.0313, 17.2692, 23.6915)),
     (("vit_tiny_patch16_224", "RTX 3060 Ti", "single", 1, "fp32"), (38.4615, 2.9424, 2.8058)),
@@ -305,7 +307,7 @@ def test_saved_activations_above_512_px_are_measured_at_512_and_scaled(monkeypat
     scaled by the pixel count (vit_large at 1024 px would hold ~6.5 GB in the web process)."""
     calls = []
 
-    def fake(name, in_chans, num_classes, img_size):
+    def fake(name, in_chans, num_classes, img_size, amp=False):
         calls.append(img_size)
         return 1.0
 
@@ -380,3 +382,48 @@ def test_op_count_of_a_vit_does_not_depend_on_the_image_size():
     assert n == op_count("vit_tiny_patch16_224", 3, 6, 384) > 300
     with pytest.raises(ValueError):
         op_count("not_a_model_xyz")
+
+
+# ── Saved bytes under autocast (AMP memory, 19/12/2026) ──────────────────────────────────
+
+def test_autocast_count_keeps_the_half_precision_input_and_drops_the_weight_cast():
+    """A linear layer saves its input and its weight. In fp32 the input counts (4 B) and the weight
+    is a parameter; under autocast the input is saved in 2 B and the weight's bf16 copy, made once
+    per batch, does not count."""
+    import torch.nn as nn
+
+    net = nn.Sequential(nn.Flatten(), nn.Linear(3 * 8 * 8, 4)).train()
+    assert model_profile._count_saved_bytes(net, 3, 8) == 3 * 8 * 8 * 4
+    assert model_profile._count_saved_bytes(net, 3, 8, amp=True) == 3 * 8 * 8 * 2
+
+
+def test_autocast_count_refuses_attention_without_the_flash_kernel():
+    """An attention with a learned bias (MaxViT's relative positions) cannot run through the flash
+    kernel, which has no gradient for the mask; on CPU it goes through the kernel that keeps the N×N
+    matrix, which the GPU's masked kernel does not keep: the autocast count refuses it (the fp32
+    one falls back)."""
+    import torch
+    import torch.nn as nn
+
+    class Masked(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.proj = nn.Linear(8, 8)
+            self.bias = nn.Parameter(torch.zeros(9, 9))
+
+        def forward(self, x):
+            t = self.proj(x.flatten(2).transpose(1, 2))            # (1, 9, 8) tokens
+            return nn.functional.scaled_dot_product_attention(t, t, t, attn_mask=self.bias)
+
+    net = Masked().train()
+    assert model_profile._count_saved_bytes(net, 8, 3) > 0
+    with pytest.raises(ValueError, match="flash"):
+        model_profile._count_saved_bytes(net, 8, 3, amp=True)
+
+
+def test_saved_activation_gb_under_autocast_matches_the_table():
+    from src.model_profile import saved_activation_gb
+
+    amp = saved_activation_gb("vit_tiny_patch16_224", 3, 19, 224, amp=True)
+    assert amp == pytest.approx(MODEL_TABLE["vit_tiny_patch16_224"].saved_amp_gb_per_img, abs=1e-4)
+    assert 0.5 < amp / saved_activation_gb("vit_tiny_patch16_224", 3, 19, 224) < 0.6

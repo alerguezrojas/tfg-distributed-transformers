@@ -1,0 +1,55 @@
+gpu,model,arch,strategy,img_size,batch,optimizer_shards,peak_gb,params_m,saved_gb_per_img,saved_amp_gb_per_img,source
+RTX 3060 Ti,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.804,21.669,0.0594,0.0334,logs/local/medmnist_path/single/vit_small_patch16_224/events_19122026_131041.jsonl
+RTX 3060 Ti,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.804,21.669,0.0594,0.0334,logs/local/medmnist_path/single/vit_small_patch16_224/events_19122026_141105.jsonl
+RTX 3060 Ti,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.804,21.669,0.0594,0.0334,logs/local/medmnist_path/single/vit_small_patch16_224/events_19122026_150823.jsonl
+Tesla V100,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.872,21.669,0.0594,0.0334,logs/verode/medmnist_path/single/vit_small_patch16_224/events_19122026_132619.jsonl
+Tesla V100,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.872,21.669,0.0594,0.0334,logs/verode/medmnist_path/single/vit_small_patch16_224/events_19122026_142429.jsonl
+Tesla V100,vit_small_patch16_224,vit_small_patch16_224,single,224,128,1,4.872,21.669,0.0594,0.0334,logs/verode/medmnist_path/single/vit_small_patch16_224/events_19122026_152010.jsonl
+RTX 3060 Ti,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.801,21.669,0.0591,0.0334,logs/local/medmnist_path/single/matvit_small_patch16_224/events_19122026_125929.jsonl
+RTX 3060 Ti,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.804,21.669,0.0591,0.0334,logs/local/medmnist_path/single/matvit_small_patch16_224/events_19122026_135912.jsonl
+RTX 3060 Ti,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.801,21.669,0.0591,0.0334,logs/local/medmnist_path/single/matvit_small_patch16_224/events_19122026_145629.jsonl
+Tesla V100,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.869,21.669,0.0591,0.0334,logs/verode/medmnist_path/single/matvit_small_patch16_224/events_19122026_131328.jsonl
+Tesla V100,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.872,21.669,0.0591,0.0334,logs/verode/medmnist_path/single/matvit_small_patch16_224/events_19122026_141141.jsonl
+Tesla V100,matvit_small_patch16_224,matvit_small_patch16_224,single,224,128,1,4.869,21.669,0.0591,0.0334,logs/verode/medmnist_path/single/matvit_small_patch16_224/events_19122026_150739.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.722,14.582,0.0446,0.0261,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_132429.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.722,14.582,0.0446,0.0261,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_142514.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.722,14.582,0.0446,0.0261,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_152235.jsonl
+Tesla V100,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.789,14.582,0.0446,0.0261,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_133932.jsonl
+Tesla V100,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.789,14.582,0.0446,0.0261,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_143739.jsonl
+Tesla V100,matvit_small_patch16_224.ffn50,matvit_small_patch16_224.ffn50,single,224,128,1,3.789,14.582,0.0446,0.0261,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn50/events_19122026_153320.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.196,11.038,0.0373,0.0225,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_133542.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.196,11.038,0.0373,0.0225,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_143641.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.196,11.038,0.0373,0.0225,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_153401.jsonl
+Tesla V100,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.253,11.038,0.0373,0.0225,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_135028.jsonl
+Tesla V100,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.253,11.038,0.0373,0.0225,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_144832.jsonl
+Tesla V100,matvit_small_patch16_224.ffn25,matvit_small_patch16_224.ffn25,single,224,128,1,3.253,11.038,0.0373,0.0225,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn25/events_19122026_154416.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.94,9.267,0.0337,0.0207,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_134540.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.94,9.267,0.0337,0.0207,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_144650.jsonl
+RTX 3060 Ti,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.94,9.267,0.0337,0.0207,logs/local/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_154411.jsonl
+Tesla V100,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.987,9.267,0.0337,0.0207,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_140007.jsonl
+Tesla V100,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.987,9.267,0.0337,0.0207,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_145820.jsonl
+Tesla V100,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,224,128,1,2.987,9.267,0.0337,0.0207,logs/verode/medmnist_path/single/matvit_small_patch16_224.ffn12/events_19122026_155405.jsonl
+RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_165025.jsonl
+RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_180028.jsonl
+RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_193749.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_180437.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_214955.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_16122026_013502.jsonl
+RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/histoencoder_prostate_s/events_15122026_160715.jsonl
+RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/histoencoder_prostate_s/events_15122026_173258.jsonl
+RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.328,logs/local/panda/single/histoencoder_prostate_s/events_15122026_185335.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_161225.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_195717.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3119,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_234249.jsonl
+Tesla V100,convnext_tiny.fb_in22k,convnext_tiny.fb_in22k,single,1536,8,1,24.052,27.835,5.132,2.6197,docs/research/datos/sonda_memoria_1536_v100.csv
+Tesla V100,efficientnet_b0,efficientnet_b0,single,1536,8,1,17.072,4.032,4.147,2.0748,docs/research/datos/sonda_memoria_1536_v100.csv
+Tesla V100,swinv2_tiny_window8_256,swinv2_tiny_window8_256,single,1536,8,1,,27.593,6.543,3.8152,docs/research/datos/sonda_memoria_1536_v100.csv
+Tesla T4,vit_base_patch16_224,vit_base_patch16_224,single,224,64,1,5.653,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_222425.json
+Tesla T4,vit_base_patch16_224,vit_base_patch16_224,ddp,224,32,1,3.8,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/ddp/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_222823.json
+Tesla T4,vit_base_patch16_224,vit_base_patch16_224,ddp,224,32,2,3.457,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/ddp/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_223047.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,16,1,8.368,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_224900.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,16,2,7.155,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_225212.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,24,1,9.824,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_230254.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,24,2,8.605,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_230546.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,32,1,11.249,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_231529.json
+Tesla T4,vit_large_patch16_224,vit_large_patch16_224,ddp,224,32,2,10.042,303.309,0.3124,0.1758,logs/kaggle/medmnist_derma/ddp/vit_large_patch16_224.augreg_in21k_ft_in1k/run_12122026_231811.json

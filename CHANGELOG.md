@@ -4,6 +4,22 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Memoria en AMP con los bytes guardados bajo autocast** (`src/performance_model.py`,
+  `src/model_profile.py`, [`docs/performance_model.md`](docs/performance_model.md) §3.1, «Bajo
+  autocast»). `saved_activation_gb(..., amp=True)` cuenta lo que autograd guarda con la pasada
+  hacia delante dentro del autocast de CPU, sin las copias en 2 B de los pesos, y
+  `ModelSpec.saved_amp_gb_per_img` lo lleva al predictor: en AMP el pico es
+  `16·P + 1,05 · saved_amp · lote`, con una sola `K` para todas las familias (antes, fp32 × 0,52 y
+  × 0,64 para Swin). Calibración (109 puntos): error medio 3,7 → 3,1 %, máximo 10,0 → 7,0 %. Fuera
+  de muestra en una GPU (15 configuraciones, `docs/research/datos/memoria_autocast_validacion.csv`):
+  11,8 → 1,6 %, con MatViT y ViT-S a lote 128 (antes de −10 a −19 %) y XCiT a 512/1024 px. Con DDP en
+  2 × T4 no mejora (5,7 → 5,8 %, todas cortas). Si la atención no puede ir por el *kernel* flash
+  en CPU (maxvit), la medida se rechaza y sigue la fórmula anterior. `vram_terms` da el desglose
+  que usan la CLI y la web (que ahora descuenta también ZeRO-1); `sheets.json` lleva
+  `saved_amp_gb` para la página Modelos. Estudio en `scripts/memory_autocast_study.py`.
+
 ## [1.15.0] - 2026-12-19
 
 Validación del coste fijo por kernel en dos GPU (no se adopta), puntos de control por sesión, el

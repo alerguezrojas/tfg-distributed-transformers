@@ -94,7 +94,8 @@ def weights_label(card: ModelCard, tag: str) -> str:
 def spec_of(card: ModelCard, sheet: dict) -> ModelSpec:
     """The predictor's card: the curated entry if there is one, else the measures of the sheet."""
     return table_spec(card.id, 3, sheet["img_size"]) or spec_from_profile(
-        card.id, sheet["params"] / 1e6, sheet["gflops"], sheet["convolutional"], sheet["saved_gb"])
+        card.id, sheet["params"] / 1e6, sheet["gflops"], sheet["convolutional"], sheet["saved_gb"],
+        sheet.get("saved_amp_gb"))
 
 
 def full_view(sheet: dict) -> int | None:
