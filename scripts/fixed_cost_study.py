@@ -37,9 +37,12 @@ from src.analysis.throughput_model import (fit_with_step_cost,  # noqa: E402
 DATA = Path(__file__).resolve().parent.parent / "docs" / "research" / "datos"
 CALIBRATION = DATA / "throughput_arquitecturas_amp.csv"
 FEATURES = DATA / "rasgos_arquitecturas.csv"
-GPUS = ("RTX 3060 Ti", "Tesla T4", "Tesla V100")
-GPU_TAGS = {"RTX 3060 Ti": "3060ti", "Tesla T4": "t4", "Tesla V100": "v100"}
-REFERENCE_GPU = "RTX 3060 Ti"           # its kernel counts stand in for a GPU that has none
+RTX_3060_TI, TESLA_T4, TESLA_V100 = "RTX 3060 Ti", "Tesla T4", "Tesla V100"
+GPUS = (RTX_3060_TI, TESLA_T4, TESLA_V100)
+GPU_TAGS = {RTX_3060_TI: "3060ti", TESLA_T4: "t4", TESLA_V100: "v100"}
+REFERENCE_GPU = RTX_3060_TI             # its kernel counts stand in for a GPU that has none
+ONE_COST, PER_OP, PER_KERNEL = "d/B", "k·ops/B", "k·kernels/B"     # the forms of the fixed cost
+LOGS = Path(__file__).resolve().parent.parent / "logs"
 FORM_SELECTION = frozenset({"pvt_v2_b2", "poolformer_s24", "regnety_032", "coatnet_0_rw_224",
                             "xcit_small_12_p16_224"})
 VALIDATION = ("mixer_b16_224", "densenet121", "twins_svt_small", "mobilevitv2_100",
@@ -56,7 +59,7 @@ def base_name(model: str) -> str:
 
 def gpu_name(device_name: str) -> str:
     """Name of the study (``GPUS``) for what CUDA or the benchmark call the device."""
-    for key, gpu in (("3060 Ti", "RTX 3060 Ti"), ("V100", "Tesla V100"), ("T4", "Tesla T4")):
+    for key, gpu in (("3060 Ti", RTX_3060_TI), ("V100", TESLA_V100), ("T4", TESLA_T4)):
         if key in device_name:
             return gpu
     raise ValueError(f"GPU without calibration in this study: {device_name!r}")
@@ -128,9 +131,9 @@ def arrays(points: list[dict], feats: dict, launches: dict | None = None) -> dic
 
 def _forms(c: dict) -> list[tuple[str, np.ndarray]]:
     """Fixed cost per step: one ``d``, ``k`` per CPU operation and, with the CUDA counts, ``k`` per kernel."""
-    forms = [("d/B", np.ones(len(c["ips"]))), ("k·ops/B", c["ops"])]
+    forms = [(ONE_COST, np.ones(len(c["ips"]))), (PER_OP, c["ops"])]
     if c["kernels"] is not None:
-        forms.append(("k·kernels/B", c["kernels"]))
+        forms.append((PER_KERNEL, c["kernels"]))
     return forms
 
 
@@ -250,8 +253,18 @@ def write_cuda_launches(path: Path | None = None) -> None:
             w.writerows(rows.values())
 
 
+def benchmark_path(path: Path) -> Path:
+    """``path`` resolved, if it is a ``benchmark_*.csv`` inside the repository's ``logs/``."""
+    resolved = Path(path).resolve()
+    if not resolved.is_relative_to(LOGS) or not (resolved.name.startswith("benchmark_")
+                                                 and resolved.suffix == ".csv"):
+        raise ValueError(f"not a benchmark CSV under logs/: {path}")
+    return resolved
+
+
 def read_benchmark(path: Path) -> tuple[str, str, list[dict]]:
     """(model, device, rows without tracing and without OOM) of a ``benchmark_*.csv``."""
+    path = benchmark_path(path)
     meta: dict[str, list[str]] = {}
     table: list[str] = []
     with path.open(newline="") as f:
@@ -296,34 +309,42 @@ def _pct(x: float) -> str:
     return f"{x * 100:+.0f} %"
 
 
+def _forms_for(launches: dict | None) -> list[str]:
+    return [ONE_COST, PER_OP] + ([PER_KERNEL] if launches else [])
+
+
+def _print_out_of_sample(gpu: str, feats: dict) -> None:
+    """Table of the new architectures measured on ``gpu``, by set, with each set's mean error."""
+    launches, source = launches_for(gpu)
+    forms = _forms_for(launches)
+    print(f"\n| Red (fuera de muestra, {gpu}, kernels de {source}) | Tamaño | Lote | Medido (img/s) | "
+          + " | ".join(forms) + " |")
+    print("|---|---|---|---|" + "---|" * len(forms))
+    for name, points in split_sets(read_points(out_of_sample_path(gpu))).items():
+        if not points:
+            continue
+        rows = out_of_sample(read_points(CALIBRATION, gpu), points, feats, launches)
+        for r in rows:
+            cells = " | ".join(f"{r[f]:.1f} ({_pct(r[f] / r['measured'] - 1)})" for f in forms)
+            print(f"| {r['model']} | {r['img_size']} | {r['batch']} | {r['measured']:.1f} | {cells} |")
+        err = mean_errors(rows, forms)
+        print(f"| **Error medio, {name} ({len(rows)} puntos)** | | | | "
+              + " | ".join(f"**{err[f]:.1%}**" for f in forms) + " |")
+
+
 def print_comparison() -> None:
     feats = read_features()
-    print("| GPU | Puntos | Arquitecturas | Kernels de | d/B: dentro / sin la arquitectura | k·ops/B | k·kernels/B |")
+    print(f"| GPU | Puntos | Arquitecturas | Kernels de | {ONE_COST}: dentro / sin la arquitectura | "
+          f"{PER_OP} | {PER_KERNEL} |")
     print("|---|---|---|---|---|---|---|")
     for gpu in GPUS:
         launches, source = launches_for(gpu)
-        forms = ["d/B", "k·ops/B"] + (["k·kernels/B"] if launches else [])
         res = compare_gpu(read_points(CALIBRATION, gpu), feats, launches)
-        cells = " | ".join(f"{res[f]['in']:.1%} / {res[f]['loo']:.1%}" for f in forms)
-        print(f"| {gpu} | {res['d/B']['n']} | {res['d/B']['archs']} | {source} | {cells} |")
+        cells = " | ".join(f"{res[f]['in']:.1%} / {res[f]['loo']:.1%}" for f in _forms_for(launches))
+        print(f"| {gpu} | {res[ONE_COST]['n']} | {res[ONE_COST]['archs']} | {source} | {cells} |")
     for gpu in GPUS:
-        if not out_of_sample_path(gpu).exists():
-            continue
-        launches, source = launches_for(gpu)
-        forms = ["d/B", "k·ops/B"] + (["k·kernels/B"] if launches else [])
-        print(f"\n| Red (fuera de muestra, {gpu}, kernels de {source}) | Tamaño | Lote | Medido (img/s) | "
-              + " | ".join(forms) + " |")
-        print("|---|---|---|---|" + "---|" * len(forms))
-        for name, points in split_sets(read_points(out_of_sample_path(gpu))).items():
-            if not points:
-                continue
-            rows = out_of_sample(read_points(CALIBRATION, gpu), points, feats, launches)
-            for r in rows:
-                cells = " | ".join(f"{r[f]:.1f} ({_pct(r[f] / r['measured'] - 1)})" for f in forms)
-                print(f"| {r['model']} | {r['img_size']} | {r['batch']} | {r['measured']:.1f} | {cells} |")
-            err = mean_errors(rows, forms)
-            print(f"| **Error medio, {name} ({len(rows)} puntos)** | | | | "
-                  + " | ".join(f"**{err[f]:.1%}**" for f in forms) + " |")
+        if out_of_sample_path(gpu).exists():
+            _print_out_of_sample(gpu, feats)
 
 
 def main(argv=None) -> int:

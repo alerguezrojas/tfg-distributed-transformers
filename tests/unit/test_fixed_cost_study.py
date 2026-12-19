@@ -112,7 +112,8 @@ def test_a_gpu_without_its_own_counts_uses_the_reference_ones():
     assert launches == study.read_launches()
 
 
-def test_benchmark_csv_keeps_untraced_points_without_oom(tmp_path):
+def test_benchmark_csv_keeps_untraced_points_without_oom(tmp_path, monkeypatch):
+    monkeypatch.setattr(study, "LOGS", tmp_path)
     path = tmp_path / "benchmark_19122026_000000.csv"
     path.write_bytes((                                   # CRLF, as the benchmark writes it
         "#meta,model_name,hardware_name\r\n"
@@ -151,6 +152,7 @@ def test_counting_the_kernels_on_the_v100_itself_does_not_help():
 
 def test_collect_replaces_a_point_measured_again_whatever_its_tag(tmp_path, monkeypatch):
     monkeypatch.setattr(study, "DATA", tmp_path)
+    monkeypatch.setattr(study, "LOGS", tmp_path)
     out = study.out_of_sample_path("Tesla V100")
     out.write_text("gpu,model,img_size,batch,train_ips,source\n"
                    "Tesla V100,xcit_small_12_p16_224.fb_in1k,224,32,100.0,old.csv\n")
@@ -160,3 +162,9 @@ def test_collect_replaces_a_point_measured_again_whatever_its_tag(tmp_path, monk
     study.collect([bench])
     points = study.read_points(out)
     assert [(p["batch"], p["train_ips"]) for p in points] == [("32", "120.0"), ("64", "130.0")]
+
+
+@pytest.mark.parametrize("path", ["/etc/passwd", "logs/../pyproject.toml", "logs/local/notas.csv"])
+def test_collect_only_reads_benchmark_csvs_under_logs(path):
+    with pytest.raises(ValueError):
+        study.benchmark_path(ROOT / path)
