@@ -15,6 +15,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   imagen que FLOPs y bytes guardados no ven. `scripts/fixed_cost_study.py` guarda ahora los kernels
   y los puntos nuevos por GPU (modo `collect`, recuentos incrementales) y separa el conjunto que
   eligió la forma del de validación; experimento en `cluster/experiments/kernels_validacion.sh`.
+- **Puntos de control por sesión en el estudio del coste fijo** (`session_drift` en
+  `scripts/fixed_cost_study.py`): redes de la calibración medidas de nuevo junto a las nuevas. El
+  19/12 la 3060 Ti iba un 5,7 % más lenta que al calibrarla y la V100 igual (−0,3 %); descontado el
+  desfase, las redes nuevas en la 3060 Ti dan un 20,9 % con `d/B` y un 12,4 % con kernels.
 
 ## [1.14.0] - 2026-12-19
 

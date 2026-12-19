@@ -1082,6 +1082,17 @@ cada forma ajustada con toda la calibración de su GPU. Después se midieron a 2
   `paravit benchmark`, la precisión se elige con `--precision amp`, no con
   `--set training.precision=amp`. Se descartó entera y se repitió; todos los ficheros usados dicen
   `#precision,amp`.
+- **Desfase entre sesiones: la 3060 Ti iba un 5,7 % más lenta.** Para separar el error del modelo
+  del estado de la máquina, se volvieron a medir en la misma sesión redes de la calibración (puntos
+  de control: ViT-S, ResNet-50, EfficientNet-B0, ConvNeXt-T y Swin-T con lotes de 16 a 64, y en la
+  V100 también ViT-B). En la 3060 Ti todas salieron entre un 3,5 y un 6,8 % más lentas que el 23/11
+  (media −5,7 %, 15 puntos; el driver y torch son los mismos y timm pasó de 1.0.31 a 1.0.32). En la V100, igual
+  que en su calibración (−0,3 %, 18 puntos; los de lote 16 van de −7 a +11 % porque ahí manda la CPU).
+  Descontado el desfase, las siete redes nuevas en la 3060 Ti dan un 20,9 % con `d/B` y un 12,4 %
+  con `k·kernels/B` (siguen un 19 % optimistas con `d/B`); la conclusión no cambia. Desde ahora,
+  cada tanda fuera de muestra lleva sus puntos de control: `scripts/fixed_cost_study.py` calcula el
+  desfase de cada sesión (`session_drift`) y da los errores con y sin él. Las tandas anteriores (las
+  cinco redes del 18/12) no tienen control.
 
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y

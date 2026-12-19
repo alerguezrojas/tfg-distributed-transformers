@@ -168,3 +168,28 @@ def test_collect_replaces_a_point_measured_again_whatever_its_tag(tmp_path, monk
 def test_collect_only_reads_benchmark_csvs_under_logs(path):
     with pytest.raises(ValueError):
         study.benchmark_path(ROOT / path)
+
+
+@pytest.mark.parametrize("gpu, drift, controls", [("RTX 3060 Ti", -0.057, 15), ("Tesla V100", -0.003, 18)])
+def test_drift_of_the_19_12_session(gpu, drift, controls):
+    """Calibration architectures measured again on 19/12/2026: the 3060 Ti ran 5.7 % slower than
+    when it was calibrated (23/11), the V100 as fast."""
+    ratio, n = study.session_drift(gpu)["19122026"]
+    assert n == controls
+    assert ratio - 1 == pytest.approx(drift, abs=0.002)
+
+
+def test_without_the_drift_the_kernels_still_win_on_the_3060_ti(data):
+    feats, launches = data
+    points = study.split_sets(study.read_points(study.OUT_OF_SAMPLE))["validación"]
+    fixed = study.without_drift(points, study.session_drift("RTX 3060 Ti"))
+    rows = study.out_of_sample(study.read_points(study.CALIBRATION, "RTX 3060 Ti"), fixed, feats, launches)
+    mean = study.mean_errors(rows, ["d/B", "k·kernels/B"])
+    assert mean["d/B"] == pytest.approx(0.209, abs=0.003)
+    assert mean["k·kernels/B"] == pytest.approx(0.124, abs=0.003)
+
+
+def test_points_without_a_dated_source_keep_their_value():
+    point = {"source": "docs/research/datos/throughput_xcit_3060ti.csv", "train_ips": "50.0"}
+    assert study.session_of(point) == "?"
+    assert study.without_drift([point], {"19122026": (0.9, 5)})[0]["train_ips"] == "50.0"
