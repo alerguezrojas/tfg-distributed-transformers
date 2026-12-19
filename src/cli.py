@@ -577,8 +577,7 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     from src.performance_model import (
         predict as _predict, predict_quality, gpu_spec,
         estimate_rio, SYNC_FORMULA, NOT_MODELLED,
-        BYTES_PER_PARAM_GRAD_OPT, ADAM_STATE_BYTES_PER_PARAM, CUDA_OVERHEAD_GB, eval_power_fraction,
-        saved_bytes_factor, uses_saved_memory_model)
+        CUDA_OVERHEAD_GB, eval_power_fraction, vram_terms)
     nfs = disk == "nfs"
     try:
         strat = get_strategy(strategy).name
@@ -636,32 +635,25 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     # ── VRAM: the memory formula with the values plugged in ──────────────────────
     if ms and gs:
         amp = precision in ("amp", "bf16")
-        wo = BYTES_PER_PARAM_GRAD_OPT * ms.params_m * 1e6 / 1e9 + (2 * ms.params_m * 1e6 / 1e9 if amp else 0)
-        zero_saved = (1 - 1 / p.optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * ms.params_m * 1e6 / 1e9
-        wo -= zero_saved
-        saved = uses_saved_memory_model(ms)
-        if saved:
-            k = saved_bytes_factor(ms, precision)
-            act = k * ms.saved_gb_per_img * p.batch_per_gpu
-        else:
-            act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
+        vt = vram_terms(ms, p.batch_per_gpu, precision, p.optimizer_shards)
         mt = Table(title="VRAM / GPU = weights+grad+optimizer + activations + overhead",
                    border_style="cyan")
         mt.add_column("Term", style="bold"); mt.add_column("Value", justify="right")
         mt.add_column("Formula", style="dim")
-        mt.add_row("Weights+grad+Adam", f"{wo:.2f} GB",
-                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")
+        mt.add_row("Weights+grad+Adam", f"{vt.weights_opt_gb:.2f} GB",
+                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if vt.fp16_copy else "")
                    + (f" − (1 − 1/{p.optimizer_shards}) × 8 B × {ms.params_m:.0f}M (ZeRO-1)"
                       if p.optimizer_shards > 1 else ""))
-        if saved:
-            mt.add_row("Activations", f"{act:.2f} GB",
-                       f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)")
-            mt.add_row("CUDA overhead", "—", "none: fitted on the allocator peak")
-        else:
-            mt.add_row("Activations", f"{act:.2f} GB",
+        if vt.source == "rule":
+            mt.add_row("Activations", f"{vt.act_gb:.2f} GB",
                        f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
                        + ("" if ms.calibrated else " (estimated by rule)"))
             mt.add_row("CUDA overhead", f"{CUDA_OVERHEAD_GB:.2f} GB", "context + cudnn")
+        else:
+            label = "saved bytes under autocast" if vt.source == "autocast" else "saved bytes"
+            mt.add_row("Activations", f"{vt.act_gb:.2f} GB",
+                       f"{p.batch_per_gpu} × {vt.k:.2f} × {vt.saved_gb:.3f} GB/img ({label})")
+            mt.add_row("CUDA overhead", "—", "none: fitted on the allocator peak")
         mt.add_row("Total", f"{p.vram_per_gpu_gb:.1f} GB",
                    f"vs {gs.vram_gb:.0f} GB → {'fits' if p.fits_in_memory else 'OOM'} · "
                    f"max batch {p.recommended_batch}")

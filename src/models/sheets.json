@@ -5,6 +5,7 @@
   "features": 192,
   "gflops": 1.2535,
   "saved_gb": 0.03,
+  "saved_amp_gb": 0.0169,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -55,6 +56,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0594,
+  "saved_amp_gb": 0.0334,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -121,6 +123,7 @@
   "features": 768,
   "gflops": 17.5631,
   "saved_gb": 0.1182,
+  "saved_amp_gb": 0.0664,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -178,6 +181,7 @@
   "features": 1024,
   "gflops": 61.5537,
   "saved_gb": 0.3124,
+  "saved_amp_gb": 0.1758,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -237,6 +241,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0591,
+  "saved_amp_gb": 0.0334,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -284,6 +289,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0667,
+  "saved_amp_gb": 0.037,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -339,6 +345,7 @@
   "features": 384,
   "gflops": 6.1236,
   "saved_gb": 0.1035,
+  "saved_amp_gb": 0.0566,
   "patch": 14,
   "convolutional": false,
   "stages": [
@@ -394,6 +401,7 @@
   "features": 1280,
   "gflops": 166.6227,
   "saved_gb": 0.6737,
+  "saved_amp_gb": 0.3798,
   "patch": 14,
   "convolutional": false,
   "stages": [
@@ -461,6 +469,7 @@
   "features": 384,
   "gflops": 4.7954,
   "saved_gb": 0.1144,
+  "saved_amp_gb": 0.0645,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -522,6 +531,7 @@
   "features": 384,
   "gflops": 4.7954,
   "saved_gb": 0.1141,
+  "saved_amp_gb": 0.0645,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -580,6 +590,7 @@
   "features": 512,
   "gflops": 16.0831,
   "saved_gb": 0.2813,
+  "saved_amp_gb": 0.1599,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -650,6 +661,7 @@
   "features": 768,
   "gflops": 4.4898,
   "saved_gb": 0.1072,
+  "saved_amp_gb": 0.07,
   "patch": 4,
   "convolutional": false,
   "stages": [
@@ -743,6 +755,7 @@
   "features": 768,
   "gflops": 5.9389,
   "saved_gb": 0.1875,
+  "saved_amp_gb": 0.1185,
   "patch": 4,
   "convolutional": false,
   "stages": [
@@ -820,6 +833,7 @@
   "features": 512,
   "gflops": 5.5513,
   "saved_gb": 0.3133,
+  "saved_amp_gb": null,
   "patch": null,
   "convolutional": false,
   "stages": [
@@ -896,6 +910,7 @@
   "features": 768,
   "gflops": 4.4548,
   "saved_gb": 0.1092,
+  "saved_amp_gb": 0.0606,
   "patch": 4,
   "convolutional": true,
   "stages": [
@@ -994,6 +1009,7 @@
   "features": 768,
   "gflops": 8.6829,
   "saved_gb": 0.1742,
+  "saved_amp_gb": 0.0959,
   "patch": 4,
   "convolutional": true,
   "stages": [
@@ -1095,6 +1111,7 @@
   "features": 2048,
   "gflops": 4.0871,
   "saved_gb": 0.0863,
+  "saved_amp_gb": 0.0442,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1191,6 +1208,7 @@
   "features": 1280,
   "gflops": 0.3845,
   "saved_gb": 0.0885,
+  "saved_amp_gb": 0.0444,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1323,6 +1341,7 @@
   "features": 1536,
   "gflops": 0.9612,
   "saved_gb": 0.1711,
+  "saved_amp_gb": 0.0859,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1455,6 +1474,7 @@
   "features": 1280,
   "gflops": 2.8486,
   "saved_gb": 0.1555,
+  "saved_amp_gb": 0.0784,
   "patch": null,
   "convolutional": true,
   "stages": [

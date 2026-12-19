@@ -294,7 +294,8 @@ class Predictor:
         if spec is None:
             return math.nan
         if elastic and self.specs[1.0] is not None:
-            spec = replace(self.specs[1.0], saved_gb_per_img=spec.saved_gb_per_img)
+            spec = replace(self.specs[1.0], saved_gb_per_img=spec.saved_gb_per_img,
+                           saved_amp_gb_per_img=spec.saved_amp_gb_per_img)
         return estimate_vram_gb(spec, self.batch, self.precision)
 
     def joint_ips(self, widths: dict[float, float]) -> float:
