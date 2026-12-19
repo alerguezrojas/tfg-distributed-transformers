@@ -50,6 +50,8 @@ GROUPS = {"gemm": ("gemm", "attention"), "conv": ("conv_dense", "conv_grouped"),
 VALIDATION_2 = ("mobilenetv3_large_100", "ghostnet_100", "dla34", "visformer_small", "davit_tiny",
                 "gcvit_tiny", "cspresnet50")
 FROZEN_FORM = "4 grupos + k·K/B"
+CAL, SEL, VAL1, VAL2 = "calibración", "elección 18/12", "validación 19/12", "validación 2"
+SEP = "---|"
 GEMM = {"mm", "addmm", "bmm", "baddbmm", "addbmm", "_addmm_activation"}
 CONV_GROUPS_ARG = {"convolution": 8, "convolution_backward": 9}
 ATTENTION = ("_scaled_dot_product", "_efficient_attention", "_flash_attention", "scaled_dot_product")
@@ -119,7 +121,7 @@ def _build(model: str, size: int):
 
 def _step_fn(net, batch: int, size: int):
     import torch
-    opt = torch.optim.AdamW(net.parameters(), lr=1e-4)
+    opt = torch.optim.AdamW(net.parameters(), lr=1e-4, weight_decay=0.01)
     scaler = torch.amp.GradScaler()
     x = torch.randn(batch, 3, size, size, device="cuda")
     y = torch.randint(0, NUM_CLASSES, (batch,), device="cuda")
@@ -282,12 +284,12 @@ def read_rows(path: Path) -> list[dict]:
 
 def group_of(model: str) -> str:
     if model in VALIDATION_2:
-        return "validación 2"
+        return VAL2
     if model in fcs.VALIDATION:
-        return "validación 19/12"
+        return VAL1
     if model in fcs.FORM_SELECTION:
-        return "elección 18/12"
-    return "calibración"
+        return SEL
+    return CAL
 
 
 def efficiency_by_class(rows: list[dict]) -> dict[tuple[str, str], tuple[float, float]]:
@@ -303,10 +305,10 @@ def efficiency_by_class(rows: list[dict]) -> dict[tuple[str, str], tuple[float, 
 def print_report(gpu_name: str = fcs.RTX_3060_TI) -> None:
     rows = read_rows(data_path(gpu_name))
     eff = efficiency_by_class(rows)
-    groups = ["calibración", "elección 18/12", "validación 19/12", "validación 2"]
+    groups = [CAL, SEL, VAL1, VAL2]
     print(f"Medido / roofline por clase ({gpu_name}; tiempo medido de la clase entre el de su roofline)")
     print("| Clase | " + " | ".join(groups) + " |")
-    print("|---|" + "---|" * len(groups))
+    print("|" + SEP + SEP * len(groups))
     for cls in CLASSES:
         cells = []
         for g in groups:
@@ -315,7 +317,7 @@ def print_report(gpu_name: str = fcs.RTX_3060_TI) -> None:
         print(f"| {cls} | " + " | ".join(cells) + " |")
     print("\nReparto del tiempo de kernels por grupo")
     print("| Clase | " + " | ".join(groups) + " |")
-    print("|---|" + "---|" * len(groups))
+    print("|" + SEP + SEP * len(groups))
     totals = {g: sum(eff.get((g, c), (0.0, 0.0))[0] for c in CLASSES) for g in groups}
     for cls in CLASSES:
         print(f"| {cls} | " + " | ".join(f"{eff.get((g, cls), (0.0, 0.0))[0] / totals[g]:.0%}"
@@ -361,7 +363,7 @@ def compare_forms(rows: list[dict]) -> dict[str, dict[str, float]]:
     """Mean |error| per form: in the calibration, leaving out each of its architectures, and on
     each group of new ones (fitted on the whole calibration)."""
     points = points_of(rows)
-    cal = [p for p in points if group_of(p["model"]) == "calibración"]
+    cal = [p for p in points if group_of(p["model"]) == CAL]
     out = {}
     for name, form in FORMS.items():
         coef = _fit(cal, form)
@@ -371,7 +373,7 @@ def compare_forms(rows: list[dict]) -> dict[str, dict[str, float]]:
             rest = [p for p in cal if p["model"] != model]
             loo += list(np.abs(relative_errors([p for p in cal if p["model"] == model], form, _fit(rest, form))))
         res["sin la arquitectura"] = float(np.mean(loo))
-        for group in ("elección 18/12", "validación 19/12", "validación 2"):
+        for group in (SEL, VAL1, VAL2):
             new = [p for p in points if group_of(p["model"]) == group]
             if new:
                 err = relative_errors(new, form, coef)
@@ -383,11 +385,11 @@ def compare_forms(rows: list[dict]) -> dict[str, dict[str, float]]:
 
 def print_comparison(gpu_name: str = fcs.RTX_3060_TI) -> None:
     res = compare_forms(read_rows(data_path(gpu_name)))
-    cols = [c for c in ("dentro", "sin la arquitectura", "elección 18/12", "validación 19/12", "validación 2")
+    cols = [c for c in ("dentro", "sin la arquitectura", SEL, VAL1, VAL2)
             if c in next(iter(res.values()))]
     print(f"Error medio del tiempo por imagen ({gpu_name}; ajuste con las redes de calibración)")
     print("| Forma | " + " | ".join(cols) + " |")
-    print("|---|" + "---|" * len(cols))
+    print("|" + SEP + SEP * len(cols))
     for name, r in res.items():
         print(f"| {name} | " + " | ".join(f"{r[c]:.1%}" for c in cols) + " |")
 
