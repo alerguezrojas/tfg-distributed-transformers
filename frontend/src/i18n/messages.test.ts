@@ -106,6 +106,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "pred.q.hGpu",
   "pred.q.hRuns",
   "pred.r.hRun",
+  "console.batch",
+  "console.runBar",
   "pred.r.hError",
   "pred.c.batchTip",
   "pred.c.hBatch",

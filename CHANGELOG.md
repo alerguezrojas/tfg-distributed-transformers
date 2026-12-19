@@ -20,7 +20,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   las dos fórmulas). Si la atención no puede ir por el *kernel* flash en CPU (maxvit), la medida se
   rechaza y sigue la fórmula anterior. `vram_terms` da el desglose que usan la CLI y la web (que
   ahora descuenta también ZeRO-1); `sheets.json` lleva `saved_amp_gb` para la página Modelos y la
-  caché de perfiles de la web v2 pasa a la versión 2. Estudio en `scripts/memory_autocast_study.py`.
+  caché de perfiles de la web v2 pasa a la versión 3. Estudio en `scripts/memory_autocast_study.py`.
+
+### Añadido
+
+- **Consola en directo de un run en la web v2** (pestaña *Console*, `/runs/:id/console`;
+  [`docs/web_v2.md`](docs/web_v2.md), "Flujo en directo"). Nueva ruta de solo lectura
+  `GET /api/runs/{id}/stream` (Server-Sent Events, `src/api/live_stream.py`): sigue por posición
+  en bytes el fichero de eventos y el log del run y envía cada segundo lo añadido, sin repetir ni
+  perder nada al reconectar (`Last-Event-ID`), y cierra cuando el run termina o deja de escribir.
+  La página muestra la época y el batch en curso, el tiempo transcurrido y el restante, el mejor
+  valor de la métrica de selección, barras de progreso y la GPU; una línea de tiempo filtrable
+  (épocas con su métrica, alertas, registros de inspección, parada y final) y el log a medida que
+  se escribe, con pausa y filtro de anomalías. Probada con dos entrenamientos reales en la 3060 Ti
+  (cifras contrastadas con el fichero de eventos).
 
 ## [1.15.0] - 2026-12-19
 

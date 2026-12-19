@@ -37,12 +37,13 @@
    (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
-4. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). Sustituir el
-   sondeo cada 5 s por un flujo SSE de solo lectura (eventos y log por posición en el fichero,
-   reanudable con `Last-Event-ID`) y una consola del run: cabecera con época, batch, ETA y mejor
-   valor, línea de tiempo filtrable de eventos y log en vivo. Fase 1 en dos PR (consola; después
-   gráficas por batch, GPU y predicho frente a medido); luego una vista de todo lo que se está
-   ejecutando con avisos del navegador.
+4. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
+   hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
+   fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
+   línea de tiempo filtrable y log en directo ([`web_v2.md`](web_v2.md), "Flujo en directo").
+   **Siguiente:** gráficas por batch en directo (pérdida, LR, img/s, espera de datos), panel de GPU
+   y predicho frente a medido; después, una vista de todo lo que se está ejecutando con avisos del
+   navegador y el desglose del paso en directo.
 5. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
 6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
