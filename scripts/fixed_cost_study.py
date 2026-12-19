@@ -7,12 +7,18 @@ kernels a step launches (``torch.profiler``). Checked on the calibration points 
 (leaving out each architecture) and on architectures the fits never saw.
 
     python scripts/fixed_cost_study.py features   # F, A and ops per (model, size), CPU, slow
-    python scripts/fixed_cost_study.py cuda        # CUDA kernels per step (torch.profiler, GPU)
-    python scripts/fixed_cost_study.py compare     # the two forms, in and out of sample
+    python scripts/fixed_cost_study.py cuda        # CUDA kernels per step on this GPU (torch.profiler)
+    python scripts/fixed_cost_study.py collect logs/.../benchmark_*.csv   # new architectures, measured
+    python scripts/fixed_cost_study.py compare     # the forms, in and out of sample
 
 Data in docs/research/datos/: ``throughput_arquitecturas_amp.csv`` (calibration),
-``throughput_fuera_muestra_3060ti.csv`` (new architectures), ``rasgos_arquitecturas.csv`` and
-``lanzamientos_cuda_3060ti.csv`` (written by the first two modes). Results in §8.
+``throughput_fuera_muestra_<gpu>.csv`` (new architectures, written by ``collect``),
+``rasgos_arquitecturas.csv`` and ``lanzamientos_cuda_<gpu>.csv`` (written by ``features`` and
+``cuda``; both only add what is missing). Results in §8.
+
+Two sets of new architectures: ``FORM_SELECTION`` chose the form (18/12/2026), so it is not a clean
+validation of it; ``VALIDATION`` was fixed here before measuring it (19/12/2026), with the protocol
+of ``out_of_sample``: each form fitted on the whole calibration of the GPU, kernels of that GPU.
 """
 from __future__ import annotations
 
@@ -30,10 +36,18 @@ from src.analysis.throughput_model import (fit_with_step_cost,  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "docs" / "research" / "datos"
 CALIBRATION = DATA / "throughput_arquitecturas_amp.csv"
-OUT_OF_SAMPLE = DATA / "throughput_fuera_muestra_3060ti.csv"
 FEATURES = DATA / "rasgos_arquitecturas.csv"
-CUDA_LAUNCHES = DATA / "lanzamientos_cuda_3060ti.csv"
-GPUS = ("RTX 3060 Ti", "Tesla T4", "Tesla V100")
+RTX_3060_TI, TESLA_T4, TESLA_V100 = "RTX 3060 Ti", "Tesla T4", "Tesla V100"
+GPUS = (RTX_3060_TI, TESLA_T4, TESLA_V100)
+GPU_TAGS = {RTX_3060_TI: "3060ti", TESLA_T4: "t4", TESLA_V100: "v100"}
+REFERENCE_GPU = RTX_3060_TI             # its kernel counts stand in for a GPU that has none
+ONE_COST, PER_OP, PER_KERNEL = "d/B", "k·ops/B", "k·kernels/B"     # the forms of the fixed cost
+LOGS = Path(__file__).resolve().parent.parent / "logs"
+FORM_SELECTION = frozenset({"pvt_v2_b2", "poolformer_s24", "regnety_032", "coatnet_0_rw_224",
+                            "xcit_small_12_p16_224"})
+VALIDATION = ("mixer_b16_224", "densenet121", "twins_svt_small", "mobilevitv2_100",
+              "focalnet_tiny_srf", "edgenext_small", "hrnet_w18_small_v2")
+VALIDATION_SIZE = 224
 NUM_CLASSES = 6
 LAUNCH_EVENTS = ("cudaLaunchKernel", "cudaLaunchKernelExC", "cuLaunchKernel", "cuLaunchKernelEx")
 
@@ -41,6 +55,26 @@ LAUNCH_EVENTS = ("cudaLaunchKernel", "cudaLaunchKernelExC", "cuLaunchKernel", "c
 def base_name(model: str) -> str:
     """timm name without the pretrained tag."""
     return model.split(".", 1)[0]
+
+
+def gpu_name(device_name: str) -> str:
+    """Name of the study (``GPUS``) for what CUDA or the benchmark call the device."""
+    for key, gpu in (("3060 Ti", RTX_3060_TI), ("V100", TESLA_V100), ("T4", TESLA_T4)):
+        if key in device_name:
+            return gpu
+    raise ValueError(f"GPU without calibration in this study: {device_name!r}")
+
+
+def launches_path(gpu: str) -> Path:
+    return DATA / f"lanzamientos_cuda_{GPU_TAGS[gpu]}.csv"
+
+
+def out_of_sample_path(gpu: str) -> Path:
+    return DATA / f"throughput_fuera_muestra_{GPU_TAGS[gpu]}.csv"
+
+
+CUDA_LAUNCHES = launches_path(REFERENCE_GPU)
+OUT_OF_SAMPLE = out_of_sample_path(REFERENCE_GPU)
 
 
 def read_points(path: Path, gpu: str | None = None) -> list[dict]:
@@ -56,9 +90,29 @@ def read_features(path: Path = FEATURES) -> dict[tuple[str, int], tuple[float, f
 
 
 def read_launches(path: Path = CUDA_LAUNCHES) -> dict[str, int]:
-    """``{base model: CUDA kernels one training step launches}`` (RTX 3060 Ti, ``cuda`` mode)."""
+    """``{base model: CUDA kernels one training step launches}`` (``cuda`` mode)."""
     with path.open(newline="") as f:
         return {r["model"]: int(r["launches"]) for r in csv.DictReader(f)}
+
+
+def launches_for(gpu: str) -> tuple[dict[str, int] | None, str | None]:
+    """The kernel counts of ``gpu`` if they were measured there, else those of ``REFERENCE_GPU``,
+    and the GPU they come from (``(None, None)`` with no counts at all)."""
+    for source in (gpu, REFERENCE_GPU):
+        if launches_path(source).exists():
+            return read_launches(launches_path(source)), source
+    return None, None
+
+
+def split_sets(points: list[dict]) -> dict[str, list[dict]]:
+    """New points by set: the architectures that chose the form and those fixed to validate it."""
+    return {"elección": [p for p in points if base_name(p["model"]) in FORM_SELECTION],
+            "validación": [p for p in points if base_name(p["model"]) in VALIDATION]}
+
+
+def mean_errors(rows: list[dict], forms: list[str]) -> dict[str, float]:
+    """Mean |error| of each form over the rows of ``out_of_sample``."""
+    return {f: float(np.mean([abs(r[f] / r["measured"] - 1) for r in rows])) for f in forms}
 
 
 def arrays(points: list[dict], feats: dict, launches: dict | None = None) -> dict[str, np.ndarray]:
@@ -77,9 +131,9 @@ def arrays(points: list[dict], feats: dict, launches: dict | None = None) -> dic
 
 def _forms(c: dict) -> list[tuple[str, np.ndarray]]:
     """Fixed cost per step: one ``d``, ``k`` per CPU operation and, with the CUDA counts, ``k`` per kernel."""
-    forms = [("d/B", np.ones(len(c["ips"]))), ("k·ops/B", c["ops"])]
+    forms = [(ONE_COST, np.ones(len(c["ips"]))), (PER_OP, c["ops"])]
     if c["kernels"] is not None:
-        forms.append(("k·kernels/B", c["kernels"]))
+        forms.append((PER_KERNEL, c["kernels"]))
     return forms
 
 
@@ -112,19 +166,30 @@ def out_of_sample(calibration: list[dict], new: list[dict], feats: dict,
 
 # ── modes that need torch ─────────────────────────────────────────────────────────────────────
 
+def feature_keys() -> set[tuple[str, int]]:
+    """Every (model, size) the study needs: calibration, measured new points and ``VALIDATION``."""
+    sources = [CALIBRATION] + [out_of_sample_path(g) for g in GPUS if out_of_sample_path(g).exists()]
+    keys = {(base_name(p["model"]), int(p["img_size"])) for src in sources for p in read_points(src)}
+    return keys | {(m, VALIDATION_SIZE) for m in VALIDATION}
+
+
 def write_features(path: Path = FEATURES) -> None:
+    """Adds the rows of ``feature_keys`` that ``path`` lacks (the old ones are kept as they are)."""
     from src.model_profile import op_count, profile_model, saved_activation_gb
-    keys = sorted({(base_name(p["model"]), int(p["img_size"]))
-                   for src in (CALIBRATION, OUT_OF_SAMPLE) for p in read_points(src)})
+    rows = {}
+    if path.exists():
+        with path.open(newline="") as f:
+            rows = {(r["model"], int(r["img_size"])): r for r in csv.DictReader(f)}
+    for model, size in sorted(feature_keys() - set(rows)):
+        prof = profile_model(model, 3, NUM_CLASSES, size)
+        rows[(model, size)] = {"model": model, "img_size": size, "gflops_fwd": round(prof.gflops_fwd, 3),
+                               "saved_gb": round(saved_activation_gb(model, 3, NUM_CLASSES, size), 4),
+                               "ops": op_count(model, 3, NUM_CLASSES, size)}
+        print(rows[(model, size)], flush=True)
     with path.open("w", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["model", "img_size", "gflops_fwd", "saved_gb", "ops"])
-        for model, size in keys:
-            prof = profile_model(model, 3, NUM_CLASSES, size)
-            row = [model, size, round(prof.gflops_fwd, 3),
-                   round(saved_activation_gb(model, 3, NUM_CLASSES, size), 4), op_count(model, 3, NUM_CLASSES, size)]
-            w.writerow(row)
-            print(row, flush=True)
+        w = csv.DictWriter(f, ["model", "img_size", "gflops_fwd", "saved_gb", "ops"], lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows[k] for k in sorted(rows))
 
 
 def _count_launches(net, size: int) -> int:
@@ -154,60 +219,146 @@ def _count_launches(net, size: int) -> int:
     return sum(1 for e in prof.events() if e.name in LAUNCH_EVENTS)
 
 
-def write_cuda_launches(path: Path = CUDA_LAUNCHES) -> None:
-    """Kernels one training step launches (AMP, AdamW, GradScaler), batch 4, per architecture."""
+def write_cuda_launches(path: Path | None = None) -> None:
+    """Kernels one training step launches (AMP, AdamW, GradScaler), batch 4, per architecture, on
+    this GPU, into ``lanzamientos_cuda_<gpu>.csv``; only the architectures it lacks are counted."""
     import timm
     import torch
 
+    device = torch.cuda.get_device_name(0)
+    path = path or launches_path(gpu_name(device))
     feats = read_features()
     sizes: dict[str, int] = {}
     for model, size in sorted(feats):
         sizes.setdefault(model, size)          # the smallest size of each architecture
-    with path.open("w", newline="") as f:
-        w = csv.writer(f, lineterminator="\n")
-        w.writerow(["gpu", "model", "img_size", "launches", "ops"])
-        for model, size in sizes.items():
-            try:
-                net = timm.create_model(model, pretrained=False, num_classes=NUM_CLASSES, img_size=size)
-            except TypeError:
-                net = timm.create_model(model, pretrained=False, num_classes=NUM_CLASSES)
-            launches = _count_launches(net.cuda().train(), size)
-            row = [torch.cuda.get_device_name(0), model, size, launches, feats[(model, size)][2]]
-            w.writerow(row)
-            print(row, flush=True)
-            torch.cuda.empty_cache()
+    rows = {}
+    if path.exists():
+        with path.open(newline="") as f:
+            rows = {r["model"]: r for r in csv.DictReader(f)}
+    for model, size in sizes.items():
+        if model in rows:
+            continue
+        try:
+            net = timm.create_model(model, pretrained=False, num_classes=NUM_CLASSES, img_size=size)
+        except TypeError:
+            net = timm.create_model(model, pretrained=False, num_classes=NUM_CLASSES)
+        rows[model] = {"gpu": device, "model": model, "img_size": size,
+                       "launches": _count_launches(net.cuda().train(), size), "ops": feats[(model, size)][2]}
+        print(rows[model], flush=True)
+        del net
+        torch.cuda.empty_cache()
+        with path.open("w", newline="") as f:      # after each model: a crash keeps what was counted
+            w = csv.DictWriter(f, ["gpu", "model", "img_size", "launches", "ops"], lineterminator="\n")
+            w.writeheader()
+            w.writerows(rows.values())
+
+
+def benchmark_path(path: Path) -> Path:
+    """``path`` resolved, if it is a ``benchmark_*.csv`` inside the repository's ``logs/``."""
+    resolved = Path(path).resolve()
+    if not resolved.is_relative_to(LOGS) or not (resolved.name.startswith("benchmark_")
+                                                 and resolved.suffix == ".csv"):
+        raise ValueError(f"not a benchmark CSV under logs/: {path}")
+    return resolved
+
+
+def read_benchmark(path: Path) -> tuple[str, str, list[dict]]:
+    """(model, device, rows without tracing and without OOM) of a ``benchmark_*.csv``."""
+    path = benchmark_path(path)
+    meta: dict[str, list[str]] = {}
+    table: list[str] = []
+    with path.open(newline="") as f:
+        for line in f:
+            if line.startswith("#"):
+                meta.setdefault(line.split(",", 1)[0], []).append(line.rstrip("\r\n"))
+            else:
+                table.append(line)
+    head, values = (row.split(",") for row in meta["#meta"][:2])
+    info = dict(zip(head, values))
+    rows = [r for r in csv.DictReader(table) if r["trace_mode"] == "off" and r["oom"] == "no"]
+    return info["model_name"], info["hardware_name"], rows
+
+
+def collect(files: list[Path], img_size: int = VALIDATION_SIZE) -> None:
+    """Adds the measured points of benchmark CSVs to the out-of-sample file of their GPU (a point
+    measured again replaces the old one, whatever its pretrained tag). The benchmark CSV does not
+    record the image size: every file is taken at ``img_size``."""
+    by_gpu: dict[str, dict[tuple[str, int, int], dict]] = {}
+    for path in files:
+        model, device, rows = read_benchmark(path)
+        gpu = gpu_name(device)
+        if gpu not in by_gpu:
+            out = out_of_sample_path(gpu)
+            old = read_points(out) if out.exists() else []
+            by_gpu[gpu] = {(base_name(p["model"]), int(p["img_size"]), int(p["batch"])): p for p in old}
+        for r in rows:
+            batch = int(r["batch_size"])
+            by_gpu[gpu][(base_name(model), img_size, batch)] = {
+                "gpu": gpu, "model": model, "img_size": img_size, "batch": batch,
+                "train_ips": r["imgs_per_s_train"], "source": str(path)}
+    for gpu, points in by_gpu.items():
+        with out_of_sample_path(gpu).open("w", newline="") as f:
+            w = csv.DictWriter(f, ["gpu", "model", "img_size", "batch", "train_ips", "source"],
+                               lineterminator="\n")
+            w.writeheader()
+            w.writerows(points.values())
+        print(f"{out_of_sample_path(gpu).name}: {len(points)} puntos (nuevos a {img_size} px)")
 
 
 def _pct(x: float) -> str:
     return f"{x * 100:+.0f} %"
 
 
+def _forms_for(launches: dict | None) -> list[str]:
+    return [ONE_COST, PER_OP] + ([PER_KERNEL] if launches else [])
+
+
+def _print_out_of_sample(gpu: str, feats: dict) -> None:
+    """Table of the new architectures measured on ``gpu``, by set, with each set's mean error."""
+    launches, source = launches_for(gpu)
+    forms = _forms_for(launches)
+    print(f"\n| Red (fuera de muestra, {gpu}, kernels de {source}) | Tamaño | Lote | Medido (img/s) | "
+          + " | ".join(forms) + " |")
+    print("|---|---|---|---|" + "---|" * len(forms))
+    for name, points in split_sets(read_points(out_of_sample_path(gpu))).items():
+        if not points:
+            continue
+        rows = out_of_sample(read_points(CALIBRATION, gpu), points, feats, launches)
+        for r in rows:
+            cells = " | ".join(f"{r[f]:.1f} ({_pct(r[f] / r['measured'] - 1)})" for f in forms)
+            print(f"| {r['model']} | {r['img_size']} | {r['batch']} | {r['measured']:.1f} | {cells} |")
+        err = mean_errors(rows, forms)
+        print(f"| **Error medio, {name} ({len(rows)} puntos)** | | | | "
+              + " | ".join(f"**{err[f]:.1%}**" for f in forms) + " |")
+
+
 def print_comparison() -> None:
     feats = read_features()
-    launches = read_launches() if CUDA_LAUNCHES.exists() else None
-    forms = ["d/B", "k·ops/B"] + (["k·kernels/B"] if launches else [])
-    print("| GPU | Puntos | Arquitecturas | " + " | ".join(f"{f}: dentro / sin la arquitectura" for f in forms) + " |")
-    print("|---|---|---|" + "---|" * len(forms))
+    print(f"| GPU | Puntos | Arquitecturas | Kernels de | {ONE_COST}: dentro / sin la arquitectura | "
+          f"{PER_OP} | {PER_KERNEL} |")
+    print("|---|---|---|---|---|---|---|")
     for gpu in GPUS:
+        launches, source = launches_for(gpu)
         res = compare_gpu(read_points(CALIBRATION, gpu), feats, launches)
-        cells = " | ".join(f"{res[f]['in']:.1%} / {res[f]['loo']:.1%}" for f in forms)
-        print(f"| {gpu} | {res['d/B']['n']} | {res['d/B']['archs']} | {cells} |")
-    print("\n| Red (fuera de muestra, RTX 3060 Ti) | Tamaño | Lote | Medido (img/s) | " + " | ".join(forms) + " |")
-    print("|---|---|---|---|" + "---|" * len(forms))
-    rows = out_of_sample(read_points(CALIBRATION, "RTX 3060 Ti"), read_points(OUT_OF_SAMPLE), feats, launches)
-    for r in rows:
-        cells = " | ".join(f"{r[f]:.1f} ({_pct(r[f] / r['measured'] - 1)})" for f in forms)
-        print(f"| {r['model']} | {r['img_size']} | {r['batch']} | {r['measured']:.1f} | {cells} |")
-    for form in forms:
-        err = np.mean([abs(r[form] / r["measured"] - 1) for r in rows])
-        print(f"\nError medio fuera de muestra, {form}: {err:.1%}")
+        cells = " | ".join(f"{res[f]['in']:.1%} / {res[f]['loo']:.1%}" for f in _forms_for(launches))
+        print(f"| {gpu} | {res[ONE_COST]['n']} | {res[ONE_COST]['archs']} | {source} | {cells} |")
+    for gpu in GPUS:
+        if out_of_sample_path(gpu).exists():
+            _print_out_of_sample(gpu, feats)
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("mode", choices=["features", "cuda", "compare"])
+    p.add_argument("mode", choices=["features", "cuda", "collect", "compare"])
+    p.add_argument("files", nargs="*", type=Path, help="benchmark_*.csv (collect)")
+    p.add_argument("--img-size", type=int, default=VALIDATION_SIZE, help="size of the benchmarks (collect)")
     args = p.parse_args(argv)
-    {"features": write_features, "cuda": write_cuda_launches, "compare": print_comparison}[args.mode]()
+    if args.mode == "collect":
+        if not args.files:
+            p.error("collect needs the benchmark CSVs")
+        collect(args.files, args.img_size)
+    else:
+        {"features": write_features, "cuda": write_cuda_launches, "compare": print_comparison}[args.mode]()
     return 0
 
 

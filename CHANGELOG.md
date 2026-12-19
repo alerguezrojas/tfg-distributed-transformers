@@ -4,6 +4,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Validación limpia del coste fijo por kernel en dos GPU** ([`docs/performance_model.md`](docs/performance_model.md)
+  §8): siete arquitecturas fijadas antes de medirlas (MLP-Mixer, DenseNet, Twins, MobileViTv2,
+  FocalNet, EdgeNeXt y HRNet), medidas en la 3060 Ti y la V100 con lotes de 32 a 128, y los kernels
+  contados también en la V100. El coste por kernel baja el error del 26,6 % al 16,6 % en la 3060 Ti y
+  del 21,8 % al 18,1 % en la V100, pero la ganancia se pierde con lotes grandes y contar en la
+  propia V100 no ayuda: **no se adopta** y `THROUGHPUT_FITS` no cambia. Lo que domina es coste por
+  imagen que FLOPs y bytes guardados no ven. `scripts/fixed_cost_study.py` guarda ahora los kernels
+  y los puntos nuevos por GPU (modo `collect`, recuentos incrementales) y separa el conjunto que
+  eligió la forma del de validación; experimento en `cluster/experiments/kernels_validacion.sh`.
+
 ## [1.14.0] - 2026-12-19
 
 Estudios del predictor en la V100 (atención sin FlashAttention y tiempo bloque a bloque), un

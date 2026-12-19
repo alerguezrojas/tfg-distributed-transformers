@@ -1,0 +1,63 @@
+════════════════════════════════════════════════════════════════════════
+  ANÁLISIS DE VIABILIDAD — medmnist_derma (hrnet_w18_small_v2)
+  19/12/2026 10:32:29
+════════════════════════════════════════════════════════════════════════
+
+────────────────────────────────────────────────────────────────────────  MODELO
+  Nombre:               hrnet_w18_small_v2
+  Parámetros totales:   13,562,807 (13.6M)
+  FLOPs/imagen:         2594.2 MFLOPs
+  Memoria estática:     0.21 GB
+
+────────────────────────────────────────────────────────────────────────  GPU
+  Tesla V100-PCIE-32GB  |  VRAM: 34.1 GB total / 34.1 GB libre
+  Compute Capability: 7.0  (Volta)
+  80 SMs  |  5,120 CUDA cores  |  640 Tensor cores
+  Precisión del benchmark: amp (Tensor cores)
+
+────────────────────────────────────────────────────────────────────────  CPU / SISTEMA
+  Núcleos: 40 lógicos / 40 físicos
+  Frecuencia: 2233 MHz
+  RAM: 270.0 GB total / 257.0 GB libre
+
+────────────────────────────────────────────────────────────────────────  DISCO / DATASET I/O
+  Tipo: NFS  |  NFS: sí
+
+────────────────────────────────────────────────────────────────────────  MEMORIA POR BATCH SIZE
+  Batch         VRAM     Fuente      Estado
+     32       1.53 GB     medido          OK
+     64       2.80 GB     medido          OK
+    128       5.34 GB     medido          OK
+
+────────────────────────────────────────────────────────────────────────  BENCHMARK  (8 batches sintéticos)
+  Batch  Modo      imgs/s(train)  imgs/s(eval)     VRAM
+     32  off             339.1      1302.2   1.53 GB
+     64  off             433.3      1506.1   2.80 GB
+    128  off             480.1      1639.8   5.34 GB
+
+────────────────────────────────────────────────────────────────────────  ESTIMACIONES DE TIEMPO
+
+  15 epochs:
+  Batch  Modo      Train/ep  Eval/ep  Total/ep     TOTAL
+     32  off         0h 00m   0h 00m    0h 00m    0h 05m
+     64  off         0h 00m   0h 00m    0h 00m    0h 04m
+    128  off         0h 00m   0h 00m    0h 00m    0h 03m
+
+────────────────────────────────────────────────────────────────────────  ANÁLISIS DDP — DISTRIBUCIÓN DE RECURSOS
+  GPUs  Batch/GPU  Global batch  Workers  Speedup   Efic.    Cuello
+     1        128           128        8    1.00×  100.0%   compute
+     2        128           256        8    2.00×   99.9%   compute
+     4        128           512        8    4.00×   99.9%   compute
+     8        128          1024        5    7.99×   99.9%   compute
+
+  Configuración recomendada: 8 GPU(s) con batch=128/GPU
+
+────────────────────────────────────────────────────────────────────────  PREDICCIÓN DE RENDIMIENTO (empírica)
+  Sin prior calibrado para el dataset 'medmnist_derma' (otra métrica que el F1 de BigEarthNet); la predicción empírica de calidad solo existe para BigEarthNet.
+
+────────────────────────────────────────────────────────────────────────  RECOMENDACIONES
+  Batch size óptimo: 128 (480.1 imgs/s)
+  → --trace off      15 epochs: ~0h 03m
+
+  Nota: En Verode (NFS), usa --nfs-factor 1.3 para estimaciones más precisas
+
