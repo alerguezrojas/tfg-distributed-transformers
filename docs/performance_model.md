@@ -1083,10 +1083,13 @@ cada forma ajustada con toda la calibración de su GPU. Después se midieron a 2
   `--set training.precision=amp`. Se descartó entera y se repitió; todos los ficheros usados dicen
   `#precision,amp`.
 - **Desfase entre sesiones: la 3060 Ti iba un 5,7 % más lenta.** Para separar el error del modelo
-  del estado de la máquina, se volvieron a medir en la misma sesión redes de la calibración (puntos
+  del estado de la sesión de medida, se volvieron a medir en la misma sesión redes de la calibración (puntos
   de control: ViT-S, ResNet-50, EfficientNet-B0, ConvNeXt-T y Swin-T con lotes de 16 a 64, y en la
   V100 también ViT-B). En la 3060 Ti todas salieron entre un 3,5 y un 6,8 % más lentas que el 23/11
-  (media −5,7 %, 15 puntos; el driver y torch son los mismos y timm pasó de 1.0.31 a 1.0.32). En la V100, igual
+  (media −5,7 %, 15 puntos, igual con todos los lotes). Entre las dos fechas cambiaron la ficha de
+  dataset (`panda` el 23/11, `medmnist_derma` el 19/12) y algunas dependencias (timm 1.0.31 →
+  1.0.32; torch es el mismo); como los controles se midieron igual que las redes nuevas, el factor
+  recoge todo eso. En la V100, igual
   que en su calibración (−0,3 %, 18 puntos; los de lote 16 van de −7 a +11 % porque ahí manda la CPU).
   Descontado el desfase, las siete redes nuevas en la 3060 Ti dan un 20,9 % con `d/B` y un 12,4 %
   con `k·kernels/B` (siguen un 19 % optimistas con `d/B`); la conclusión no cambia. Desde ahora,
