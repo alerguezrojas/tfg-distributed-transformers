@@ -302,7 +302,7 @@ def efficiency_by_class(rows: list[dict]) -> dict[tuple[str, str], tuple[float, 
 def print_report(gpu_name: str = fcs.RTX_3060_TI) -> None:
     rows = read_rows(data_path(gpu_name))
     eff = efficiency_by_class(rows)
-    groups = ["calibración", "elección 18/12", "validación 19/12"]
+    groups = ["calibración", "elección 18/12", "validación 19/12", "validación 2"]
     print(f"Medido / roofline por clase ({gpu_name}; tiempo medido de la clase entre el de su roofline)")
     print("| Clase | " + " | ".join(groups) + " |")
     print("|---|" + "---|" * len(groups))

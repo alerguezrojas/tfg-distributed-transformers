@@ -1097,6 +1097,62 @@ cada forma ajustada con toda la calibración de su GPU. Después se midieron a 2
   desfase de cada sesión (`session_drift`) y da los errores con y sin él. Las tandas anteriores (las
   cinco redes del 18/12) no tienen control.
 
+**Tiempo por clase de operación (19/12/2026), candidato sin adoptar.** Para saber en qué se va el
+coste por imagen que F y A no ven, `scripts/op_class_study.py` mide en la GPU un paso de
+entrenamiento real (AMP, AdamW, datos sintéticos, lotes 32 y 64) repartido por clase de operación.
+Con `torch.profiler`, cada kernel se carga a la operación con clase más externa que lo lanza. Las
+clases son GEMM, convolución densa, convolución agrupada o *depthwise*, atención, normalización, el
+paso del optimizador y el resto, sobre todo elementales. Cada clase se compara con su *roofline*:
+`max(FLOPs/pico, bytes/ancho de banda)` por operación, con los tipos reales y el pico en AMP y el
+ancho de banda de `GPU_TABLE`. El contador de FLOPs de PyTorch infla el backward de las
+convoluciones agrupadas (un paso de EfficientNet o ConvNeXt sumaba de 17 a 89 veces los FLOPs del
+  forward, frente a unas 6), así que las
+convoluciones se cuentan a partir de sus formas. Datos en
+[`tiempo_por_clase_3060ti.csv`](research/datos/tiempo_por_clase_3060ti.csv) y
+[`tiempo_por_clase_v100.csv`](research/datos/tiempo_por_clase_v100.csv).
+
+| Medido / *roofline*, 3060 Ti | Calibración | Redes del 18/12 | Redes del 19/12 | Validación 2 |
+|---|---|---|---|---|
+| GEMM | 1,4× | 1,6× | 1,7× | 1,7× |
+| Convolución densa | 2,9× | 2,5× | 3,2× | 2,4× |
+| Convolución agrupada | 4,3× | 3,7× | 3,7× | 4,9× |
+| Normalización | 2,0× | 2,2× | 2,5× | 2,4× |
+| Resto (elementales) | 1,3× | 1,3× | 1,3× | 1,3× |
+| Paso del optimizador | 1,7× | 1,6× | 1,7× | 1,7× |
+
+- **Cada clase rinde parecido en todas las redes; lo que cambia es la mezcla.** En la calibración
+  la GEMM es el 30 % del tiempo de kernels, y en las redes nuevas, entre el 11 y el 20 %; las
+  convoluciones densas pasan del 13 % al 24-27 %. Un FLOP de convolución cuesta unas dos veces lo que
+  uno de GEMM, y `a·F` los cobra igual: por eso las redes convolucionales nuevas salían optimistas.
+  En la V100 pasa lo mismo, con la agrupada de 4,8 a 6× y la normalización de 3,8 a 5,9×.
+- **Lo que queda son operaciones pequeñas.** Las convoluciones de 18-36 canales de HRNet tardan 5
+  veces su *roofline*; las GEMM pequeñas de Twins, 3,3. Es donde ayuda el término por kernel.
+- **Forma candidata.** El tiempo por imagen es el *roofline* de cuatro grupos de clases, cada uno
+  con su eficiencia (GEMM y atención, convoluciones, normalización y resto, paso del optimizador),
+  más `k·K/B`, con `K` los kernels del paso. Son cinco parámetros por GPU, ajustados con las redes
+  de calibración.
+
+**Validación limpia.** La forma (`FROZEN_FORM`) y siete arquitecturas nuevas (`VALIDATION_2`:
+MobileNetV3-L, GhostNet, DLA-34, Visformer-S, DaViT-T, GCViT-T y CSPResNet-50) quedaron fijadas en
+el código antes de medirlas (commit `a3c30aa`). Las redes del 18 y el 19/12 sirvieron para
+desarrollarla. Error medio del tiempo por imagen, ajuste con las redes de calibración de cada GPU:
+
+| Forma | 3060 Ti: sin la arquitectura | 3060 Ti: validación 2 | V100: sin la arquitectura | V100: validación 2 |
+|---|---|---|---|---|
+| `a·F + b·A + d/B` (la de `THROUGHPUT_FITS`) | 10,7 % | 15,1 % | 14,4 % | 18,0 % |
+| **4 grupos + `k·K/B` (congelada)** | **6,0 %** | **10,5 %** | **13,3 %** | **13,4 %** |
+| 4 grupos + `d/B` | 8,8 % | 9,2 % | 20,6 % | 21,2 % |
+
+- **Con redes nuevas gana en las dos GPU**, unos 4,6 puntos.
+- **No en todo.** En la V100, con las redes del 19/12, empeora (14,8 → 20,6 %). Sin el término por
+  kernel, en la 3060 Ti saca algo menos que la congelada, pero en la V100 va mal. Allí, con lote 32,
+  muchas redes las limita la CPU del nodo (el paso dura 1,8 veces la suma de kernels en
+  EfficientNetV2-S y el doble en ViT-Ti), y ese coste de lanzar operaciones es lo que recoge `k·K/B`.
+- **Por qué no se adopta todavía.** Estas medidas son el paso en la GPU con datos sintéticos, no
+  el benchmark con el que se calibra `THROUGHPUT_FITS`. Además, hoy los rasgos (*roofline* por
+  clase y kernels) se sacan con una GPU. Antes de llevarlo al predictor hay que calcularlos sin GPU
+  y repetir la validación contra el benchmark.
+
 **Validación con runs largos (26-27/11/2026).** Doce entrenamientos de hasta 15 épocas (dos
 pararon antes por *early stopping*) de PANDA en la misma V100, que no intervienen en ningún ajuste: Swin-T con 16 tiles a 512 px, 36 tiles a 768 y
 1024 px y 64 tiles a 768 px, ViT-B y SwinV2-T con 36 tiles a 768 px (`docs/datasets/panda.md`,

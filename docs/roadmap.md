@@ -11,16 +11,15 @@
 
 **Para retomar (19/12/2026), en este orden:**
 
-1. **Coste por imagen en el predictor** (siguiente paso del predictor tras descartar el coste por
-   kernel el 19/12): con `d/B`, Twins, EdgeNeXt, FocalNet, HRNet, PoolFormer y RegNetY salen
-   optimistas, y más cuanto mayor es el lote, y MLP-Mixer sale pesimista en la V100. Medir qué
-   tráfico de memoria de las operaciones sin FLOPs (normalizaciones, activaciones, reordenaciones)
-   no recoge `A`. Las siete redes de validación de `scripts/fixed_cost_study.py` (ya medidas en las
-   dos GPU) sirven para desarrollarlo, no para validarlo: antes de medir, fijar otro conjunto, y
-   medirlo con puntos de control en la misma sesión (la 3060 Ti iba el 19/12 un 5,7 % más lenta
-   que al calibrarla; §8). Un candidato que probar: un *roofline* por operación (máximo de
-   FLOPs/pico y bytes/ancho de banda de cada operación). Ojo: el contador de FLOPs de PyTorch infla
-   el backward de las convoluciones agrupadas y *depthwise*; hay que contarlas a partir de las formas.
+1. **Coste por imagen en el predictor: candidato prometedor** (19/12, §8, "Tiempo por clase de
+   operación"). Medido en la GPU, cada clase de operación rinde parecido respecto a su *roofline*
+   en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas dos veces
+   uno de GEMM. La forma con el *roofline* de cuatro grupos de clases y `k·K/B`, congelada antes de
+   medir siete redes nuevas, baja el error del 15,1 al 10,5 % en la 3060 Ti y del 18,0 al 13,4 % en
+   la V100 (en la V100 empeora con las redes del 19/12). **Siguiente:** calcular sus rasgos sin GPU
+   (*roofline* por clase y kernels) y repetir la validación contra el benchmark que calibra
+   `THROUGHPUT_FITS`, con redes nuevas y puntos de control en la misma sesión; solo entonces, con
+   revisión, decidir si se adopta.
 2. **Primer entrenamiento conjunto real de MatViT**, con datos.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
