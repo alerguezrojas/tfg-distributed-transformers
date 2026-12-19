@@ -11,17 +11,15 @@
 
 **Para retomar (19/12/2026), en este orden:**
 
-1. **Versión 1.14.0:** `develop` tiene sin publicar los PR #422-#425 (FlashAttention en la V100,
-   bloques en la V100, cabeza de MobileNetV3 y coste fijo por kernel). Cortarla como las anteriores.
-2. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
+1. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
    `scripts/fixed_cost_study.py` escribe hoy solo `lanzamientos_cuda_3060ti.csv`: hace falta una
    salida por GPU) y validar fuera de muestra en una segunda GPU con lotes de 64 y arquitecturas
    nuevas. Opcional: probar `max(GPU, d_red)` con un `d` por red. Solo entonces, con revisión del
    agente revisor, decidir si cambia `THROUGHPUT_FITS`.
-3. **Primer entrenamiento conjunto real de MatViT**, con datos.
-4. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
+2. **Primer entrenamiento conjunto real de MatViT**, con datos.
+3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
-5. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
+4. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
    `--trace deep` con la radiografía, importar runs desde Dataset, Grad-CAM multietiqueta) sigue
    en "Siguiente", más abajo.
 
@@ -80,6 +78,10 @@ salidas de Slurm en `~/paravit_runs/`.
   ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.14.0 (19/12/2026):** la hipótesis de FlashAttention en la V100 medida y
+descartada, el estudio bloque a bloque en la V100, el candidato a coste fijo por kernel (sin
+adoptar) y el arreglo de la cabeza de MobileNetV3.
 
 **Publicado en la 1.13.0 (18/12/2026):** página Modelos, HistoEncoder en PANDA (512 y 1024 px),
 pesos inactivos de los modelos elásticos en el predictor, calibración de la V100 ampliada y la web

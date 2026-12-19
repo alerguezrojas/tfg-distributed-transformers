@@ -1,6 +1,6 @@
 [project]
 name = "tfg-distributed-transformers"
-version = "1.13.0"
+version = "1.14.0"
 description = "ParaViT-Lab: distributed training of Vision Transformers and analytic prediction of its time, memory and energy"
 readme = "README.md"
 license = "GPL-3.0-or-later"

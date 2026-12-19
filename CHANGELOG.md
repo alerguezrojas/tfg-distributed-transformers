@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-19
+
+Estudios del predictor en la V100 (atención sin FlashAttention y tiempo bloque a bloque), un
+candidato a coste fijo por kernel que baja el error fuera de muestra y el arreglo de la cabeza de
+MobileNetV3.
+
 ### Añadido
 
 - **Estudio de la atención sola por *backend*** (`scripts/attention_backend_study.py`): mide fwd+bwd
@@ -1745,7 +1751,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.10.0...v1.11.0
