@@ -47,7 +47,7 @@ def test_new_architectures_out_of_sample(data):
     """Five architectures the fit never saw, ten points on the 3060 Ti: mean error 20.9 % with
     one fixed cost, 15.8 % with the CPU operations and 10.7 % with the CUDA kernels."""
     chosen = [p for p in study.split_sets(study.read_points(study.OUT_OF_SAMPLE))["elección"]
-              if int(p["batch"]) <= 32]                 # the points of 18/12, before batch 64
+              if "19122026" not in p["source"]]         # the points of 18/12, before batch 64
     rows = study.out_of_sample(study.read_points(study.CALIBRATION, "RTX 3060 Ti"), chosen, *data)
     assert len(rows) == 10
     mean = {f: np.mean([abs(r[f] / r["measured"] - 1) for r in rows]) for f in ("d/B", "k·ops/B", "k·kernels/B")}
@@ -114,12 +114,12 @@ def test_a_gpu_without_its_own_counts_uses_the_reference_ones():
 
 def test_benchmark_csv_keeps_untraced_points_without_oom(tmp_path):
     path = tmp_path / "benchmark_19122026_000000.csv"
-    path.write_text(
-        "#meta,model_name,total_params_M,flops_mflops,hardware_name,total_vram_gb,free_vram_gb\n"
-        "#meta,densenet121,7.0,2830.0,Tesla V100-PCIE-32GB,32.0,31.5\n"
-        "#precision,mode\n#precision,amp\n"
-        "batch_size,trace_mode,imgs_per_s_train,oom\n"
-        "32,off,390.1,no\n64,simple,500.0,no\n128,off,0,yes\n")
+    path.write_bytes((                                   # CRLF, as the benchmark writes it
+        "#meta,model_name,hardware_name\r\n"
+        "#meta,densenet121,Tesla V100-PCIE-32GB\r\n"
+        "#precision,mode\r\n#precision,amp\r\n"
+        "batch_size,trace_mode,imgs_per_s_train,oom\r\n"
+        "32,off,390.1,no\r\n64,simple,500.0,no\r\n128,off,0,yes\r\n").encode())
     model, device, rows = study.read_benchmark(path)
     assert (model, device) == ("densenet121", "Tesla V100-PCIE-32GB")
     assert [(r["batch_size"], r["imgs_per_s_train"]) for r in rows] == [("32", "390.1")]
@@ -147,3 +147,16 @@ def test_counting_the_kernels_on_the_v100_itself_does_not_help():
     own = study.compare_gpu(cal, feats, study.read_launches(study.launches_path("Tesla V100")))
     assert own["k·kernels/B"]["loo"] == pytest.approx(0.155, abs=0.002)
     assert own["k·kernels/B"]["loo"] >= own["d/B"]["loo"]
+
+
+def test_collect_replaces_a_point_measured_again_whatever_its_tag(tmp_path, monkeypatch):
+    monkeypatch.setattr(study, "DATA", tmp_path)
+    out = study.out_of_sample_path("Tesla V100")
+    out.write_text("gpu,model,img_size,batch,train_ips,source\n"
+                   "Tesla V100,xcit_small_12_p16_224.fb_in1k,224,32,100.0,old.csv\n")
+    bench = tmp_path / "benchmark_19122026_000001.csv"
+    bench.write_text("#meta,model_name,hardware_name\n#meta,xcit_small_12_p16_224,Tesla V100-PCIE-32GB\n"
+                     "batch_size,trace_mode,imgs_per_s_train,oom\n32,off,120.0,no\n64,off,130.0,no\n")
+    study.collect([bench])
+    points = study.read_points(out)
+    assert [(p["batch"], p["train_ips"]) for p in points] == [("32", "120.0"), ("64", "130.0")]

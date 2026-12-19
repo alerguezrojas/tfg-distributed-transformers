@@ -15,8 +15,8 @@
    kernel el 19/12): con `d/B`, Twins, EdgeNeXt, FocalNet, HRNet, PoolFormer y RegNetY salen
    optimistas, y más cuanto mayor es el lote, y MLP-Mixer sale pesimista en la V100. Medir qué
    tráfico de memoria de las operaciones sin FLOPs (normalizaciones, activaciones, reordenaciones)
-   no recoge `A`, con las redes de validación de `scripts/fixed_cost_study.py`, que ya están medidas
-   en las dos GPU.
+   no recoge `A`. Las siete redes de validación de `scripts/fixed_cost_study.py` (ya medidas en las
+   dos GPU) sirven para desarrollarlo, no para validarlo: antes de medir, fijar otro conjunto.
 2. **Primer entrenamiento conjunto real de MatViT**, con datos.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.

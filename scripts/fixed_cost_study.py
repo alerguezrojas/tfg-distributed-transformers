@@ -257,7 +257,7 @@ def read_benchmark(path: Path) -> tuple[str, str, list[dict]]:
     with path.open(newline="") as f:
         for line in f:
             if line.startswith("#"):
-                meta.setdefault(line.split(",", 1)[0], []).append(line.rstrip("\n"))
+                meta.setdefault(line.split(",", 1)[0], []).append(line.rstrip("\r\n"))
             else:
                 table.append(line)
     head, values = (row.split(",") for row in meta["#meta"][:2])
@@ -268,7 +268,8 @@ def read_benchmark(path: Path) -> tuple[str, str, list[dict]]:
 
 def collect(files: list[Path], img_size: int = VALIDATION_SIZE) -> None:
     """Adds the measured points of benchmark CSVs to the out-of-sample file of their GPU (a point
-    measured again replaces the old one)."""
+    measured again replaces the old one, whatever its pretrained tag). The benchmark CSV does not
+    record the image size: every file is taken at ``img_size``."""
     by_gpu: dict[str, dict[tuple[str, int, int], dict]] = {}
     for path in files:
         model, device, rows = read_benchmark(path)
@@ -276,10 +277,10 @@ def collect(files: list[Path], img_size: int = VALIDATION_SIZE) -> None:
         if gpu not in by_gpu:
             out = out_of_sample_path(gpu)
             old = read_points(out) if out.exists() else []
-            by_gpu[gpu] = {(p["model"], int(p["img_size"]), int(p["batch"])): p for p in old}
+            by_gpu[gpu] = {(base_name(p["model"]), int(p["img_size"]), int(p["batch"])): p for p in old}
         for r in rows:
             batch = int(r["batch_size"])
-            by_gpu[gpu][(model, img_size, batch)] = {
+            by_gpu[gpu][(base_name(model), img_size, batch)] = {
                 "gpu": gpu, "model": model, "img_size": img_size, "batch": batch,
                 "train_ips": r["imgs_per_s_train"], "source": str(path)}
     for gpu, points in by_gpu.items():
@@ -288,7 +289,7 @@ def collect(files: list[Path], img_size: int = VALIDATION_SIZE) -> None:
                                lineterminator="\n")
             w.writeheader()
             w.writerows(points.values())
-        print(f"{out_of_sample_path(gpu).name}: {len(points)} puntos")
+        print(f"{out_of_sample_path(gpu).name}: {len(points)} puntos (nuevos a {img_size} px)")
 
 
 def _pct(x: float) -> str:

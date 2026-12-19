@@ -1056,21 +1056,28 @@ cada forma ajustada con toda la calibración de su GPU. Después se midieron a 2
 | **Tesla V100, total** | 21 | **21,8 %** | **20,8 %** | **18,1 %** |
 
 - **El coste por kernel sigue ganando, pero menos.** En la 3060 Ti mejora 10 de los 14 puntos; en
-  la V100, 12 de 21. Las cinco redes del 18/12 medidas en la V100 no ganan nada (9,9 → 9,8 %).
-- **La ganancia se pierde con el lote**, como se esperaba de un término dividido por `B`: con lote
-  128 en la V100 queda en 1,3 puntos.
-- **Contar los kernels en la propia V100 no ayuda.** Salen entre un 2 y un 5 % más que en la 3060 Ti,
-  salvo ConvNeXt-S (2444 frente a 1734) y EfficientNet-B0 (1559 frente a 1053), y dejando fuera cada
-  arquitectura dan un 15,5 % de error, frente al 14,3 % con la cuenta de la 3060 Ti y el 15,3 % de
-  `d/B`. Con las redes nuevas, 18,1 % frente a 17,6 %.
+  la V100, 12 de 21. Cuatro de las redes del 18/12 medidas en la V100 (todas menos XCiT, 12 puntos)
+  no ganan nada (9,9 → 9,8 %).
+- **Con lotes grandes la ganancia casi desaparece**, como se espera de un término dividido por `B`:
+  con lote 128 en la V100 queda en 1,3 puntos. No baja de forma regular: en la V100 gana 3,2 puntos
+  con lote 32 y 6,7 con 64, y con lote 32 la cuenta en CPU (`k·ops/B`, 11,5 %) va mejor que los
+  kernels (14,3 %).
+- **Contar los kernels en la propia V100 no ayuda.** La mayoría salen entre un 2 y un 5 % más que en
+  la 3060 Ti. Las excepciones son ConvNeXt-S (2444 frente a 1734, +41 %), EfficientNet-B0 (1559
+  frente a 1053, +48 %) y EVA02-S (1614 frente a 1320, +22 %), con convoluciones *depthwise* o
+  atención sin FlashAttention, y en menor medida FocalNet-T y ViT-Ti (+9 %), ResNet-50 (+7 %) y Swin-T
+  (+5 %). Dejando fuera cada arquitectura dan un 15,5 % de error, frente al 14,3 % con la cuenta de
+  la 3060 Ti y el 15,3 % de `d/B`. Con las redes nuevas, 18,1 % frente a 17,6 %. Los kernels se
+  contaron con lote 4; en esas operaciones el número puede cambiar con el lote.
 - **Lo que domina es coste por imagen que F y A no ven.** Con `d/B`, Twins, EdgeNeXt, FocalNet y HRNet
   salen optimistas, y más cuanto mayor es el lote (HRNet en la V100: +51, +59 y +73 %). En la 3060 Ti
   la forma con `d/B` es optimista en 13 de los 14 puntos. En cambio, MLP-Mixer, casi todo GEMM,
-  sale un 23 % pesimista en la V100 con cualquier lote, como ViT-B a 224 px.
+  sale pesimista en la V100 con cualquier lote (un 23-28 % con `d/B`), como ViT-B a 224 px.
 - **Decisión: `THROUGHPUT_FITS` no cambia.** Adoptar `k·kernels/B` exigiría medir en una GPU los
   kernels de cada red para una ganancia de 4 a 10 puntos que desaparece con lotes grandes. El
   siguiente paso del predictor es el coste por imagen: qué tráfico de memoria de las operaciones sin
-  FLOPs (normalizaciones, activaciones, reordenaciones) no recoge `A`.
+  FLOPs (normalizaciones, activaciones, reordenaciones) no recoge `A`. Para ese estudio, estas
+  siete redes pasan a ser de desarrollo: antes de medir habrá que fijar otro conjunto de validación.
 - **Un fallo de medida, corregido.** La primera tanda de benchmarks salió en FP32: con
   `paravit benchmark`, la precisión se elige con `--precision amp`, no con
   `--set training.precision=amp`. Se descartó entera y se repitió; todos los ficheros usados dicen
