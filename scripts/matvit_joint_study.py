@@ -52,7 +52,6 @@ FIELDS = ["gpu", "seed", "model", "kind", "width", "run_id", "epochs", "steps_ep
           "ips", "data_wait_pct", "peak_gb", "pred_vram_gb", "power_w", "energy_wh_epoch", "best_val_auc",
           "test_accuracy", "test_f1", "test_auc", "pred_train_s_epoch", "err_pct"]
 _TRAIN_SIZE = re.compile(r"\btrain=(\d+)\b")
-_AGGREGATE = re.compile(r"(\w+)=([-\d.]+)")
 JOINT_KIND, STANDALONE_KIND = "conjunto", "independiente"
 FROM_MEASURED, FROM_MEASURED_NO_X = "conjunto_desde_medidas", "conjunto_desde_medidas_sin_x"
 #: r_io (img/s) passed to the predictor: MedMNIST is read from memory (an ``.npz``) and the measured
@@ -171,6 +170,19 @@ def load_run(model_dir: Path, seed: int = DEFAULT_RUN_SEED) -> Run | None:
     return run
 
 
+def aggregate_values(line: str) -> dict[str, float]:
+    """``key=number`` pairs of an ``eval.py`` ``# aggregate`` line (other fields are skipped)."""
+    out = {}
+    for item in line.split(","):
+        key, sep, value = item.partition("=")
+        if sep:
+            try:
+                out[key.strip()] = float(value)
+            except ValueError:
+                pass
+    return out
+
+
 def test_metrics(model_dir: Path, run_id: str, width: float | None = None) -> dict[str, float]:
     """``accuracy``, ``f1`` (at the default rule) and ``auc`` from the ``# aggregate`` line of the
     test CSV that ``eval.py --output`` writes for the run (``test_<run_id>.csv``, or
@@ -180,7 +192,7 @@ def test_metrics(model_dir: Path, run_id: str, width: float | None = None) -> di
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("# aggregate"):
-                vals = {k: float(v) for k, v in _AGGREGATE.findall(line)}
+                vals = aggregate_values(line)
                 return {"accuracy": vals.get("accuracy", math.nan),
                         "f1": vals.get("f1_t05", math.nan), "auc": vals.get("auc", math.nan)}
     return {}
