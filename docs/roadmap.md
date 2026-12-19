@@ -29,7 +29,7 @@
    del coste de entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
    **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
    el ancho pequeño, y un dataset menos fácil que PathMNIST.
-3. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, §3.1 "Bajo autocast").
+3. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, PR #437, §3.1 "Bajo autocast").
    `K = 0,52` era la misma fracción de los bytes fp32 para todas las redes; contándolos bajo el
    autocast de CPU, con la política fp32 de CUDA emulada, sale una sola `K = 1,02` para todas las
    familias, Swin incluida. Calibración: 3,7 → 1,2 % de error medio (máximo 10,0 → 5,0 %). Fuera de
@@ -37,9 +37,15 @@
    (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
-4. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
+4. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). Sustituir el
+   sondeo cada 5 s por un flujo SSE de solo lectura (eventos y log por posición en el fichero,
+   reanudable con `Last-Event-ID`) y una consola del run: cabecera con época, batch, ETA y mejor
+   valor, línea de tiempo filtrable de eventos y log en vivo. Fase 1 en dos PR (consola; después
+   gráficas por batch, GPU y predicho frente a medido); luego una vista de todo lo que se está
+   ejecutando con avisos del navegador.
+5. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.
-5. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
+6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
 **Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
