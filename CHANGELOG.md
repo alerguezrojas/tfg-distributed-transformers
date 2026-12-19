@@ -4,6 +4,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-19
+
+Validación del coste fijo por kernel en dos GPU (no se adopta), puntos de control por sesión, el
+tiempo por clase de operación medido en la GPU y el primer entrenamiento conjunto real de MatViT.
+
 ### Añadido
 
 - **Validación limpia del coste fijo por kernel en dos GPU** ([`docs/performance_model.md`](docs/performance_model.md)
@@ -37,6 +42,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   se queda un 10 % corto en la memoria del ancho completo y un 18-19 % en el más estrecho.
   Un entrenamiento da los cuatro anchos por la cuarta parte del tiempo y de la energía de entrenar
   los cuatro, con la misma calidad en dff/4, dff/2 y dff y 1,7-2,0 puntos menos de accuracy en dff/8.
+
+### Dependencias
+
+- Ocho paquetes al día (PR #426 de Dependabot): fastapi 0.168.1, uvicorn 0.58.0, transformers
+  5.27.1, pyyaml 6.0.5, tifffile 2026.12.12, tqdm 4.70.2, nvidia-ml-py 13.620.70 y ruff 0.17.7.
 
 ## [1.14.0] - 2026-12-19
 
@@ -1785,7 +1795,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.11.0...v1.12.0
