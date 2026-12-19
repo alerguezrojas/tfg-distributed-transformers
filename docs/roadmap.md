@@ -34,7 +34,7 @@
    autocast de CPU, con la política fp32 de CUDA emulada, sale una sola `K = 1,02` para todas las
    familias, Swin incluida. Calibración: 3,7 → 1,2 % de error medio (máximo 10,0 → 5,0 %). Fuera de
    muestra en una GPU (47 configuraciones): 12,1 → 3,7 %, casi siempre corto y más en redes pequeñas
-   (ViT-Ti, que no está en la calibración, de −6 a −12 %). **Con DDP empeora** (8 configuraciones de
+   (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 4. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el

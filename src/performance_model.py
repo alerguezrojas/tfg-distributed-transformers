@@ -578,14 +578,14 @@ WINDOWED_PREFIXES: tuple[str, ...] = ("swin_", "swinv2")
 # AMP/bf16 with the saved bytes counted under autocast (ModelSpec.saved_amp_gb_per_img, 19/12/2026;
 # docs/performance_model.md §3.1, "Bajo autocast"; CPU autocast with CUDA's fp32 policy emulated):
 # Peak = 16·P + K · saved_amp · batch, with the static term BYTES_PER_PARAM_GRAD_OPT and no fp16
-# copy term (both free: 15.8 B/param, K 1.026). One K for every family, Swin included: least squares
+# copy term (both free: 15.8 B/param, K 1.025). One K for every family, Swin included: least squares
 # on the relative error over the 109 AMP points of docs/research/datos/memoria_bytes_guardados.csv
-# without maxvit (fit 1.0232; mean |error| 1.2 %, max 5.0 %; with K fitted leaving out each family,
+# without maxvit (fit 1.0231; mean |error| 1.2 %, max 5.0 %; with K fitted leaving out each family,
 # 1.4 % / 5.2 %). Per family the slope is 1.00-1.05: what is saved plus the backward's transient
 # buffers. Out-of-sample (docs/research/datos/memoria_autocast_validacion.csv, each configuration
 # once): on one GPU (47: real runs of ViT-S, MatViT and XCiT-S, the elastic-cost study, the 1536 px
 # V100 probe, ViT-B on a T4) the mean |error| drops from 12.1 % to 3.7 % (max 11.8 %), mostly short
-# and more so for small networks (ViT-Ti -6 to -12 %, not in the calibration); with DDP on 2 × T4
+# and more so for small networks (ViT-Ti -2.5 to -11.8 %, not in the calibration); with DDP on 2 × T4
 # (8) it goes from 5.7 % to 7.3 %, short in both: what DDP adds is not modelled.
 # scripts/memory_autocast_study.py. maxvit gets no autocast figure (saved_activation_gb refuses it:
 # its masked attention would keep the N×N matrix in the CPU count, not on the GPU).

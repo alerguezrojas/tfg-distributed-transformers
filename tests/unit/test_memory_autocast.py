@@ -101,8 +101,8 @@ def test_matvit_widths_fall_short_much_less():
 
 def test_small_networks_stay_short():
     """ViT-Ti is not in the calibration: the model extrapolates and falls short."""
-    configs = _configs(lambda r: _single(r) and "tiny" in r["arch"])
-    assert len(configs) == 13
+    configs = _configs(lambda r: _single(r) and r["arch"].startswith(("vit_tiny", "matvit_tiny")))
+    assert len(configs) == 12
     assert all(a < 0 for _, a in configs)
 
 

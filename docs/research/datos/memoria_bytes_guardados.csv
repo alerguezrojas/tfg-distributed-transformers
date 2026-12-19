@@ -69,7 +69,7 @@ Tesla T4,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0700,docs/
 Tesla T4,swin_tiny_patch4_window7_224,224,32,amp,2.7,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,swin_tiny_patch4_window7_224,224,64,amp,4.97,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,swin_tiny_patch4_window7_224,512,16,amp,6.76,27.534,0.5915,0.3890,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla T4,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4601,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla T4,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4620,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,tf_efficientnetv2_s,512,16,amp,6.82,20.202,0.8055,0.4034,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_base_patch16_224.augreg2_in21k_ft_in1k,512,16,amp,6.97,85.813,0.6148,0.3456,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla T4,vit_small_patch16_224,224,8,amp,0.63,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv
@@ -102,7 +102,7 @@ Tesla V100,swin_tiny_patch4_window7_224,224,16,amp,1.56,27.534,0.1072,0.0700,doc
 Tesla V100,swin_tiny_patch4_window7_224,224,32,amp,2.71,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,swin_tiny_patch4_window7_224,224,64,amp,4.99,27.534,0.1072,0.0700,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,swin_tiny_patch4_window7_224,512,16,amp,6.77,27.534,0.5915,0.3890,docs/research/datos/throughput_arquitecturas_amp.csv
-Tesla V100,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4601,docs/research/datos/throughput_arquitecturas_amp.csv
+Tesla V100,swinv2_tiny_window8_256,512,16,amp,7.96,27.593,0.727,0.4620,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,tf_efficientnetv2_s,512,16,amp,6.82,20.202,0.8055,0.4034,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_base_patch16_224.augreg2_in21k_ft_in1k,512,16,amp,7.03,85.813,0.6148,0.3456,docs/research/datos/throughput_arquitecturas_amp.csv
 Tesla V100,vit_small_patch16_224,224,8,amp,0.62,21.673,0.0594,0.0334,docs/research/datos/throughput_arquitecturas_amp.csv

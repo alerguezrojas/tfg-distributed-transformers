@@ -590,7 +590,7 @@
   "features": 512,
   "gflops": 16.0831,
   "saved_gb": 0.2813,
-  "saved_amp_gb": 0.1598,
+  "saved_amp_gb": 0.1599,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -755,7 +755,7 @@
   "features": 768,
   "gflops": 5.9389,
   "saved_gb": 0.1875,
-  "saved_amp_gb": 0.1181,
+  "saved_amp_gb": 0.1185,
   "patch": 4,
   "convolutional": false,
   "stages": [

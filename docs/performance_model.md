@@ -383,8 +383,8 @@ pico = 16·P  +  K_SAVED_AUTOCAST · saved_amp_gb_per_img · lote        K_SAVED
 ```
 
 El término fijo es el de fp32 (16 B por parámetro), sin la copia fp16 de 2 B: con los dos libres el
-ajuste da 15,8 B por parámetro y `K` = 1,026. `K` es el ajuste de mínimos cuadrados sobre el error
-relativo con los 109 puntos AMP de la calibración sin maxvit (1,0232). Por familia, la pendiente
+ajuste da 15,8 B por parámetro y `K` = 1,025. `K` es el ajuste de mínimos cuadrados sobre el error
+relativo con los 109 puntos AMP de la calibración sin maxvit (1,0231). Por familia, la pendiente
 con el recuento bajo autocast va de 1,00 a 1,05 (frente a 0,50-0,67 con el de fp32): algo más que
 lo guardado, por los búferes transitorios del paso hacia atrás. ZeRO-1 y `stages` se aplican igual
 que antes.
@@ -396,7 +396,7 @@ que antes.
 | Calibración | 3,7 % / 10,0 % | **1,2 % / 5,0 %** |
 | Con la `K` ajustada sin la familia de cada punto | (Swin tenía su propia `K`) | **1,4 % / 5,2 %** |
 
-Dejando fuera cada familia, `K` se mueve entre 1,020 (sin ViT-S) y 1,026 (sin Swin). Por familia,
+Dejando fuera cada familia, `K` se mueve entre 1,020 (sin ViT-S) y 1,025 (sin Swin o sin ResNet-50). Por familia,
 el error medio queda entre −1,9 % (ViT-S) y +1,8 % (EfficientNetV2-S); antes iba de −6,4 % (DeiT)
 a +4,5 %.
 
@@ -412,8 +412,8 @@ configuración cuenta una vez (las semillas o repeticiones de una configuración
 | Sonda de 1536 px, V100: ConvNeXt-T y EfficientNet-B0 | 2 | 5,3 % / 9,2 % | **1,0 % / 1,5 %** |
 | ViT-B, lote 64, T4 (Kaggle) | 1 | 3,1 % | **1,0 %** |
 | **Una GPU, todo** | **47** | **12,1 % / 23,8 %** | **3,7 % / 11,8 %** |
-| Una GPU sin la familia ViT-Ti | 34 | 10,4 % / 19,3 % | 2,5 % / 5,6 % |
-| Familia ViT-Ti (ViT-Ti y MatViT-Ti), una GPU | 13 | 16,6 % / 23,8 % | 6,7 % / 11,8 % |
+| Una GPU sin la familia ViT-Ti | 35 | 10,3 % / 19,3 % | 2,5 % / 5,6 % |
+| Familia ViT-Ti (ViT-Ti y sus anchos de MatViT), una GPU | 12 | 17,2 % / 23,8 % | 7,2 % / 11,8 % |
 | DDP en 2 × T4 (Kaggle), ViT-B y ViT-L, con y sin ZeRO-1 | 8 | 5,7 % / 8,4 % | **7,3 % / 9,0 %** (peor) |
 
 Con datos concretos: ViT-S y MatViT a lote 128, 4,71 GB frente a 4,80 / 4,87 medidos (−2,0 / −3,4 %;
@@ -426,13 +426,14 @@ midió (34,2 GB frente a 29,4 utilizables).
 - **En una GPU** el error medio baja del 12,1 % al 3,7 %, y donde más es en los entrenamientos
   reales (13,6 → 3,2 %), que eran el motivo del cambio.
 - **Fuera de muestra el modelo se queda corto:** casi todos los errores son negativos, y más cuanto
-  más pequeña es la red: ViT-Ti de −6 a −12 %, ViT-S de −2 a −5 %, ViT-B entre −2 y +4 %. La
+  más pequeña es la red: ViT-Ti de −2,5 a −11,8 %, ViT-S de −1 a −6 %, ViT-B entre −2 y +4 %. La
   calibración no tiene ninguna ViT-Ti en AMP, así que ahí el modelo extrapola. Una `K` algo mayor
   (1,05, la del recuento sin la política de CUDA) daba mejor validación, pero elegirla por eso sería
   ajustar con los datos de validación: se queda la de la calibración.
 - **Con DDP empeora** (5,7 → 7,3 %): las ocho configuraciones se quedan cortas con las dos
   fórmulas, y la nueva baja además el término fijo de 18 a 16 B por parámetro. Lo que DDP añade al
-  pico (probablemente los *buckets* del reductor, del orden de 4 B por parámetro) no está modelado;
+  pico no está modelado: lo que falta son unos 2-3 B por parámetro (0,65 GB en ViT-L, unos 2,1 B;
+  0,26 GB en ViT-B, unos 3 B), que encaja con los *buckets* del reductor, aunque no está medido;
   es el siguiente paso de la memoria, con medidas de un paso con DDP en una máquina.
 
 **Qué cambia en el código.** `ModelSpec.saved_amp_gb_per_img` (medido en `MODEL_TABLE`, en

@@ -234,44 +234,78 @@ class NoFlashAttention(ValueError):
     """The autocast count needs the flash attention kernel (see :func:`_count_saved_bytes`)."""
 
 
-# Functions CUDA autocast runs in fp32 and CPU autocast leaves in the input's dtype: in torch's
-# dispatch table (torch 2.15) these ops have an AutocastCUDA kernel with the fp32 policy and fall
-# through on AutocastCPU. Under CPU autocast a LayerNorm fed bf16 would save its bf16 input, while on
-# the GPU it saves an fp32 copy (Swin and ConvNeXt, whose norms take the output of a linear or a
-# convolution: +12 % and +9 % of saved bytes). Python names, as ``__torch_function__`` sees them.
-_CUDA_FP32_FUNCS: frozenset[str] = frozenset({
-    "layer_norm", "group_norm", "rms_norm", "softmax", "log_softmax", "logsumexp",
-    "exp", "expm1", "log", "log10", "log1p", "log2", "reciprocal", "rsqrt", "pow", "__pow__",
-    "__rpow__", "acos", "asin", "cosh", "sinh", "tan", "erfinv", "softplus",
-    "sum", "cumsum", "cumprod", "norm", "vector_norm", "matrix_norm", "renorm", "dist", "pdist",
-    "cosine_similarity", "interpolate",
-})
+# CUDA autocast's fp32 policies for the ops whose CPU autocast does nothing (torch 2.15:
+# AT_FORALL_FP32 and AT_FORALL_FP32_SET_OPT_DTYPE of ATen/autocast_mode.h, keeping the ops that have
+# a kernel on AutocastCUDA and fall through on AutocastCPU). Under CPU autocast a LayerNorm fed bf16
+# would save its bf16 input, while on the GPU it saves an fp32 copy (Swin and ConvNeXt, whose norms
+# take the output of a linear or a convolution: +12 % and +9 % of saved bytes).
+# FP32: the half-precision inputs are cast to fp32 (the op saves the fp32 copy).
+_CUDA_FP32_OPS: tuple[str, ...] = (
+    "acos", "asin", "cosh", "erfinv", "exp", "expm1", "log", "log10", "log2", "log1p", "reciprocal",
+    "rsqrt", "sinh", "tan", "pow.Tensor_Scalar", "pow.Tensor_Tensor", "pow.Scalar", "softplus",
+    "layer_norm", "native_layer_norm", "rms_norm", "group_norm", "frobenius_norm.dim",
+    "nuclear_norm", "nuclear_norm.dim", "cosine_similarity", "dist", "pdist", "renorm", "logsumexp",
+    "upsample_nearest1d", "_upsample_nearest_exact1d", "upsample_nearest2d",
+    "_upsample_nearest_exact2d", "upsample_nearest3d", "_upsample_nearest_exact3d",
+    "upsample_linear1d", "upsample_bilinear2d", "_upsample_bilinear2d_aa", "upsample_trilinear3d",
+    "upsample_bicubic2d", "_upsample_bicubic2d_aa",
+)
+# FP32_SET_OPT_DTYPE: with a half-precision input and no dtype given, the op runs with dtype=fp32 and
+# the input is not copied (a norm saves its input in 2 B and its result in 4 B).
+_CUDA_FP32_DTYPE_OPS: tuple[str, ...] = (
+    "softmax.int", "log_softmax.int", "cumprod", "cumsum", "linalg_vector_norm", "linalg_matrix_norm",
+    "linalg_matrix_norm.str_ord", "sum", "sum.dim_IntList",
+)
 
 
+@contextlib.contextmanager
 def _cuda_fp32_policy():
-    """Function mode that casts the half-precision tensor inputs of ``_CUDA_FP32_FUNCS`` to fp32,
-    as CUDA autocast does. It acts above autograd, so what the op saves is the fp32 copy."""
+    """CUDA autocast's fp32 policies as AutocastCPU kernels, registered only inside the block. They
+    act at the dispatcher, like CUDA's, so they reach the ops a composite function calls inside
+    (the norm of ``F.normalize`` in XCiT and SwinV2)."""
     import torch
-    from torch.overrides import TorchFunctionMode
 
     low = (torch.bfloat16, torch.float16)
+    no_autocast = torch._C.DispatchKeySet(torch._C.DispatchKey.AutocastCPU)
+
+    def is_low(a) -> bool:
+        return isinstance(a, torch.Tensor) and a.dtype in low
 
     def up(a):
-        if isinstance(a, torch.Tensor) and a.dtype in low:
+        if is_low(a):
             return a.float()
         if isinstance(a, (list, tuple)):
             return type(a)(up(b) for b in a)
         return a
 
-    class _CudaFp32Policy(TorchFunctionMode):
-        def __torch_function__(self, func, types, args=(), kwargs=None):
-            kwargs = kwargs or {}
-            if getattr(func, "__name__", "") in _CUDA_FP32_FUNCS:
-                args = tuple(up(a) for a in args)
-                kwargs = {k: up(v) for k, v in kwargs.items()}
-            return func(*args, **kwargs)
+    def overload(name: str):
+        base, _, over = name.partition(".")
+        return getattr(getattr(torch.ops.aten, base), over or "default")
 
-    return _CudaFp32Policy()
+    def fp32_kernel(op):
+        def kernel(*args, **kwargs):
+            with torch._C._ExcludeDispatchKeyGuard(no_autocast):
+                return op(*(up(a) for a in args), **{k: up(v) for k, v in kwargs.items()})
+        return kernel
+
+    def dtype_kernel(op):
+        names = [a.name for a in op._schema.arguments]
+        at = names.index("dtype")
+
+        def kernel(*args, **kwargs):
+            given = len(args) > at and args[at] is not None or kwargs.get("dtype") is not None
+            if not given and any(is_low(a) for a in args):
+                kwargs = {**kwargs, "dtype": torch.float32}
+            with torch._C._ExcludeDispatchKeyGuard(no_autocast):
+                return op(*args, **kwargs)
+        return kernel
+
+    with torch.library._scoped_library("aten", "IMPL") as lib:
+        for name in _CUDA_FP32_OPS:
+            lib.impl(name, fp32_kernel(overload(name)), "AutocastCPU")
+        for name in _CUDA_FP32_DTYPE_OPS:
+            lib.impl(name, dtype_kernel(overload(name)), "AutocastCPU")
+        yield
 
 
 def _param_cast_tracker(params: set[int]):

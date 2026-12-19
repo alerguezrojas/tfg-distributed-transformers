@@ -32,18 +32,18 @@ Tesla V100,matvit_small_patch16_224.ffn12,matvit_small_patch16_224.ffn12,single,
 RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_165025.jsonl
 RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_180028.jsonl
 RTX 3060 Ti,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_193749.jsonl
-Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_180437.jsonl
-Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_214955.jsonl
-Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_16122026_013502.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_180437.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_15122026_214955.jsonl
+Tesla V100,xcit_small_12_p16_224.fb_in1k,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/xcit_small_12_p16_224.fb_in1k/events_16122026_013502.jsonl
 RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/histoencoder_prostate_s/events_15122026_160715.jsonl
 RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/histoencoder_prostate_s/events_15122026_173258.jsonl
 RTX 3060 Ti,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,512,16,1,6.086,25.871,0.5893,0.3288,logs/local/panda/single/histoencoder_prostate_s/events_15122026_185335.jsonl
-Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_161225.jsonl
-Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_195717.jsonl
-Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3151,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_234249.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_161225.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_195717.jsonl
+Tesla V100,histoencoder_prostate_s,xcit_small_12_p16_224.fb_in1k,single,1024,16,1,22.489,25.871,2.3571,1.3152,logs/verode/panda/single/histoencoder_prostate_s/events_15122026_234249.jsonl
 Tesla V100,convnext_tiny.fb_in22k,convnext_tiny.fb_in22k,single,1536,8,1,24.052,27.835,5.132,2.8497,docs/research/datos/sonda_memoria_1536_v100.csv
 Tesla V100,efficientnet_b0,efficientnet_b0,single,1536,8,1,17.072,4.032,4.147,2.0748,docs/research/datos/sonda_memoria_1536_v100.csv
-Tesla V100,swinv2_tiny_window8_256,swinv2_tiny_window8_256,single,1536,8,1,,27.593,6.543,4.1408,docs/research/datos/sonda_memoria_1536_v100.csv
+Tesla V100,swinv2_tiny_window8_256,swinv2_tiny_window8_256,single,1536,8,1,,27.593,6.543,4.1576,docs/research/datos/sonda_memoria_1536_v100.csv
 Tesla T4,vit_base_patch16_224,vit_base_patch16_224,single,224,64,1,5.653,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/single/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_222425.json
 Tesla T4,vit_base_patch16_224,vit_base_patch16_224,ddp,224,32,1,3.8,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/ddp/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_222823.json
 Tesla T4,vit_base_patch16_224,vit_base_patch16_224,ddp,224,32,2,3.457,85.804,0.1182,0.0664,logs/kaggle/medmnist_derma/ddp/vit_base_patch16_224.augreg2_in21k_ft_in1k/run_12122026_223047.json

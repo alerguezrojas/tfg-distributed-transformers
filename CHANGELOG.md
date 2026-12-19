@@ -16,7 +16,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   × 0,64 para Swin). Calibración (109 puntos): error medio 3,7 → 1,2 %, máximo 10,0 → 5,0 %. Fuera de
   muestra en una GPU (47 configuraciones, `docs/research/datos/memoria_autocast_validacion.csv`):
   12,1 → 3,7 % (entrenamientos reales de MatViT, ViT-S y XCiT: 13,6 → 3,2 %), casi siempre corto y
-  más en las redes pequeñas (ViT-Ti de −6 a −12 %). Con DDP en 2 × T4 empeora (5,7 → 7,3 %, corto con
+  más en las redes pequeñas (ViT-Ti de −2,5 a −11,8 %). Con DDP en 2 × T4 empeora (5,7 → 7,3 %, corto con
   las dos fórmulas). Si la atención no puede ir por el *kernel* flash en CPU (maxvit), la medida se
   rechaza y sigue la fórmula anterior. `vram_terms` da el desglose que usan la CLI y la web (que
   ahora descuenta también ZeRO-1); `sheets.json` lleva `saved_amp_gb` para la página Modelos y la
