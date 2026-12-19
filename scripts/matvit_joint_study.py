@@ -54,11 +54,15 @@ FIELDS = ["gpu", "seed", "model", "kind", "width", "run_id", "epochs", "steps_ep
 _TRAIN_SIZE = re.compile(r"\btrain=(\d+)\b")
 _AGGREGATE = re.compile(r"(\w+)=([-\d.]+)")
 JOINT_KIND, STANDALONE_KIND = "conjunto", "independiente"
+FROM_MEASURED, FROM_MEASURED_NO_X = "conjunto_desde_medidas", "conjunto_desde_medidas_sin_x"
 #: r_io (img/s) passed to the predictor: MedMNIST is read from memory (an ``.npz``) and the measured
 #: data wait is under 1 % of the step in every run, so I/O never limits. Without it the predictor
 #: applies the disk floor calibrated on BigEarthNet's TIFFs (~130 img/s) and every width would
 #: come out I/O-bound at the same time.
 IN_MEMORY_RIO = 1e6
+#: ``gpu_peak_alloc_mb`` of the events is in MiB (``src/training/throughput.py``); the predictor's
+#: memory is in decimal GB (its constants were fitted on ``max_memory_allocated / 1e9``).
+MIB_TO_GB = 1024 ** 2 / 1e9
 DEFAULT_RUN_SEED = 42
 
 
@@ -76,6 +80,8 @@ class Run:
     model: str
     run_id: str
     steps: int
+    train_size: int = 0
+    batch: int = 0
     epochs: list[Epoch] = field(default_factory=list)
     best: float = math.nan
 
@@ -112,13 +118,18 @@ def latest_events(model_dir: Path, seed: int = DEFAULT_RUN_SEED) -> Path | None:
     return best
 
 
-def steps_per_epoch(log_path: Path, batch: int) -> int:
-    """Training steps of one epoch: ``ceil(train / batch)`` (the single-GPU loader keeps the last,
-    smaller batch), with the train size from the log's ``Configuración:`` line."""
+def train_size_of(log_path: Path) -> int:
+    """Training images of the run, from the log's ``Configuración:`` line."""
     for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
         if "Configuración:" in line and (m := _TRAIN_SIZE.search(line)):
-            return math.ceil(int(m.group(1)) / batch)
+            return int(m.group(1))
     raise ValueError(f"sin 'train=' en la línea Configuración: de {log_path}")
+
+
+def steps_per_epoch(log_path: Path, batch: int) -> int:
+    """Training steps of one epoch: ``ceil(train / batch)`` (the single-GPU loader keeps the last,
+    smaller batch)."""
+    return math.ceil(train_size_of(log_path) / batch)
 
 
 def parse_run(model: str, events: list[dict], steps: int) -> Run:
@@ -139,7 +150,7 @@ def parse_run(model: str, events: list[dict], steps: int) -> Run:
             run.epochs.append(Epoch(
                 train_s=train["time"], ips=train.get("samples_per_s", math.nan),
                 data_wait=train.get("data_wait_frac", math.nan),
-                peak_gb=train.get("gpu_peak_alloc_mb", math.nan) / 1024,
+                peak_gb=train.get("gpu_peak_alloc_mb", math.nan) * MIB_TO_GB,
                 power_w=statistics.fmean(power) if power else math.nan))
             if e.get("best") is not None:
                 run.best = e["best"]
@@ -154,8 +165,10 @@ def load_run(model_dir: Path, seed: int = DEFAULT_RUN_SEED) -> Run | None:
     start = next(e for e in events if e["type"] == "run_start")
     log = events_path.with_name(events_path.name.replace("events_", "train_")
                                 .replace(".jsonl", ".log"))
-    steps = steps_per_epoch(log, start["config"]["training"]["batch_size"])
-    return parse_run(model_dir.name, events, steps)
+    batch = start["config"]["training"]["batch_size"]
+    run = parse_run(model_dir.name, events, steps_per_epoch(log, batch))
+    run.train_size, run.batch = train_size_of(log), batch
+    return run
 
 
 def test_metrics(model_dir: Path, run_id: str, width: float | None = None) -> dict[str, float]:
@@ -238,9 +251,7 @@ def build_rows(root: Path, gpu_name: str, seed: int = DEFAULT_RUN_SEED) -> list[
         missing = [m for w, m in STANDALONE.items() if standalone[w] is None]
         raise SystemExit(f"faltan runs de la semilla {seed} en {root}: "
                          f"{[JOINT] if joint is None else []} {missing}")
-    batch = 128
-    train_size = joint.steps * batch
-    pred = predicted_epochs(gpu_name, joint, train_size, batch)
+    pred = predicted_epochs(gpu_name, joint, joint.train_size, joint.batch)
     measured_joint = joint_from_measured(joint, standalone, inactive_s(gpu_name))
     rows = []
 
@@ -268,11 +279,14 @@ def build_rows(root: Path, gpu_name: str, seed: int = DEFAULT_RUN_SEED) -> list[
                      "pred_train_s_epoch": pred["joint"][0], "pred_vram_gb": pred["joint"][1],
                      "err_pct": err_pct(pred["joint"][0], joint.mean("train_s"))})
     skip = slice(SKIP_EPOCHS, None) if len(joint.epochs) > SKIP_EPOCHS else slice(None)
-    from_measured = statistics.fmean(measured_joint[skip])
-    rows.append({"gpu": gpu_name, "model": JOINT, "kind": "conjunto_desde_medidas", "width": "",
-                 **cost(joint), "test_accuracy": "", "test_f1": "", "test_auc": "",
-                 "pred_train_s_epoch": from_measured, "pred_vram_gb": "",
-                 "err_pct": err_pct(from_measured, joint.mean("train_s"))})
+    # With and without x_i: whether these runs can tell the inactive-weights term from zero.
+    for kind, epochs in ((FROM_MEASURED, measured_joint),
+                         (FROM_MEASURED_NO_X, joint_from_measured(joint, standalone, {}))):
+        from_measured = statistics.fmean(epochs[skip])
+        rows.append({"gpu": gpu_name, "model": JOINT, "kind": kind, "width": "",
+                     **cost(joint), "test_accuracy": "", "test_f1": "", "test_auc": "",
+                     "pred_train_s_epoch": from_measured, "pred_vram_gb": "",
+                     "err_pct": err_pct(from_measured, joint.mean("train_s"))})
     return rows
 
 
@@ -330,7 +344,7 @@ def print_summary(rows: list[dict]) -> None:
         for w, d in diffs.items():
             print(f"  ancho {w:<5g} {scale * statistics.fmean(d):+6.2f} "
                   f"[{scale * min(d):+.2f}; {scale * max(d):+.2f}]  n={len(d)}")
-    for kind in ("conjunto_desde_medidas", JOINT_KIND):
+    for kind in (FROM_MEASURED, FROM_MEASURED_NO_X, JOINT_KIND):
         errs = [r["err_pct"] for r in rows if r["kind"] == kind and r["width"] in ("", 1.0)]
         if errs:
             print(f"error de la época conjunta ({kind}): " + ", ".join(f"{e:+.1f} %" for e in errs))

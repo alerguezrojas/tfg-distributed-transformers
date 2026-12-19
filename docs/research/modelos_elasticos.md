@@ -314,12 +314,14 @@ diferencia conjunto − independiente con su rango entre semillas en cada GPU:
   (*interpretación*: no se ha probado a darle más pasos ni la regla *sandwich* de las redes
   *slimmable*).
 - **La misma semilla en las dos GPU da casi lo mismo** (por ejemplo, `.ffn12` con la semilla 43:
-  87,4 y 87,3 %): son tres réplicas, no seis. Con tres semillas solo se puede decir que las
+  87,4 y 87,3 %): son tres réplicas, no seis. Y el orden de anchos del conjunto es el mismo en las
+  tres (la semilla del sorteo es la del modelo, 0), así que la variación entre semillas no incluye
+  el orden. Con tres semillas solo se puede decir que las
   diferencias de dff/2 y dff están dentro de la variación entre semillas, no que sean cero.
 - **Límites.** Un dataset fácil (la AUC pasa del 98 % en todos los anchos), un tamaño (ViT-S), 5
   épocas y muestreo uniforme. MatFormer y HydraViT entrenan mucho más; esto no compara con ellos.
 - **Predicción para otra GPU.** El paso 3 del diseño se hizo con la V100: el conjunto a partir de las
-  redes independientes medidas allí se predice a menos del 1 %, y desde cero, a +5 %. La T4 queda
+  redes independientes medidas allí se predice a menos del 1 %, y desde cero, a +5,0 %. La T4 queda
   sin medir.
 
 ## 5. Riesgos y límites

@@ -24,7 +24,7 @@
    [estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)). Tres
    semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
    las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
-   cuesta ensanchar el FFN. Un entrenamiento da los cuatro anchos por la cuarta parte del coste de
+   cuesta ensanchar el FFN; en memoria se queda un 10 % corto (18-19 % en el ancho más estrecho). Un entrenamiento da los cuatro anchos por la cuarta parte del coste de
    entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
    **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
    el ancho pequeño, y un dataset menos fácil que PathMNIST.

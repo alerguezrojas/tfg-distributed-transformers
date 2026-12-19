@@ -63,7 +63,8 @@ def test_parse_run_averages_power_only_while_training(tmp_path):
     run = mjs.parse_run("m", events, steps=10)
     assert len(run.epochs) == 2
     assert run.epochs[0].power_w == pytest.approx(150.0)
-    assert run.epochs[0].peak_gb == pytest.approx(2.0)
+    # 2048 MiB de los eventos = 2,147 GB decimales, la unidad del predictor.
+    assert run.epochs[0].peak_gb == pytest.approx(2048 * 1024 ** 2 / 1e9)
     assert run.best == pytest.approx(0.92)
     assert run.step_s == pytest.approx(1.0)
 
