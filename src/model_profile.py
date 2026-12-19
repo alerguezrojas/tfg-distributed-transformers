@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import contextlib
 import re
+import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -238,7 +239,10 @@ class NoFlashAttention(ValueError):
 # AT_FORALL_FP32 and AT_FORALL_FP32_SET_OPT_DTYPE of ATen/autocast_mode.h, keeping the ops that have
 # a kernel on AutocastCUDA and fall through on AutocastCPU). Under CPU autocast a LayerNorm fed bf16
 # would save its bf16 input, while on the GPU it saves an fp32 copy (Swin and ConvNeXt, whose norms
-# take the output of a linear or a convolution: +12 % and +9 % of saved bytes).
+# take the output of a linear or a convolution: +12 % and +9 % of saved bytes). Left out on purpose:
+# norm.Scalar/norm.ScalarOpt_dim (torch.norm and Tensor.norm go to linalg_vector_norm) and the ops
+# that already have an AutocastCPU kernel (prod, cdist, the losses). The lists follow torch 2.15; an
+# op missing in another version is skipped (warning), not fatal.
 # FP32: the half-precision inputs are cast to fp32 (the op saves the fp32 copy).
 _CUDA_FP32_OPS: tuple[str, ...] = (
     "acos", "asin", "cosh", "erfinv", "exp", "expm1", "log", "log10", "log2", "log1p", "reciprocal",
@@ -301,10 +305,15 @@ def _cuda_fp32_policy():
         return kernel
 
     with torch.library._scoped_library("aten", "IMPL") as lib:
-        for name in _CUDA_FP32_OPS:
-            lib.impl(name, fp32_kernel(overload(name)), "AutocastCPU")
-        for name in _CUDA_FP32_DTYPE_OPS:
-            lib.impl(name, dtype_kernel(overload(name)), "AutocastCPU")
+        for names, make in ((_CUDA_FP32_OPS, fp32_kernel), (_CUDA_FP32_DTYPE_OPS, dtype_kernel)):
+            for name in names:
+                try:
+                    op = overload(name)
+                except AttributeError:
+                    warnings.warn(f"aten.{name} does not exist in this torch: its CUDA fp32 policy "
+                                  "is not emulated", stacklevel=2)
+                    continue
+                lib.impl(name, make(op), "AutocastCPU")
         yield
 
 

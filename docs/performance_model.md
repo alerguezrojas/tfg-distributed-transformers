@@ -419,7 +419,7 @@ configuración cuenta una vez (las semillas o repeticiones de una configuración
 Con datos concretos: ViT-S y MatViT a lote 128, 4,71 GB frente a 4,80 / 4,87 medidos (−2,0 / −3,4 %;
 antes 4,35); `.ffn12`, 2,85 frente a 2,94 / 2,99 (−3,0 / −4,6 %; antes 2,41); XCiT-S, −5,0 % a 512 px
 y −2,7 % a 1024 px (antes −11,8 y −10,7 %). SwinV2-T a 1536 px con lote 8 sigue saliendo OOM, como se
-midió (34,2 GB frente a 29,4 utilizables).
+midió (34,4 GB frente a 29,4 utilizables).
 
 **Lectura.**
 

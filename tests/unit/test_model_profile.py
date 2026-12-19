@@ -439,6 +439,37 @@ def test_autocast_count_follows_the_cuda_fp32_policy():
     assert model_profile._count_saved_bytes(net, 3, 8, amp=True) == 3 * 8 * 8 * 2 + 16 * 4 + 2 * 4
 
 
+def test_the_policy_reaches_ops_inside_composite_functions():
+    """F.normalize calls linalg_vector_norm inside: on the GPU the norm runs with dtype=fp32, so it
+    saves its bf16 input (2 B, shared with the division) and its fp32 result, and the clamped
+    denominator is fp32 too (4 B each); the linear saves its input in 2 B."""
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    class Normed(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.linear = nn.Linear(3 * 8 * 8, 16)
+
+        def forward(self, x):
+            return F.normalize(self.linear(x.flatten(1)), dim=-1)
+
+    count = model_profile._count_saved_bytes(Normed().train(), 3, 8, amp=True)
+    assert count == 3 * 8 * 8 * 2 + 16 * 2 + 4 + 4
+
+
+def test_the_policy_is_gone_after_the_block():
+    import torch
+    import torch.nn.functional as F
+
+    x = torch.randn(4, 8).bfloat16()
+    with torch.autocast("cpu", torch.bfloat16):
+        with model_profile._cuda_fp32_policy():
+            inside = F.layer_norm(x, (8,)).dtype
+        after = F.layer_norm(x, (8,)).dtype
+    assert (inside, after) == (torch.float32, torch.bfloat16)
+
+
 def test_frozen_parameters_do_not_hide_activations():
     """A frozen bias is cast on every call and freed (autocast caches only leaves that need grad);
     its address must not be reused to leave an activation out."""

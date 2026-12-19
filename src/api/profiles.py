@@ -31,7 +31,7 @@ PENDING = object()
 #: Version of the cached model profiles: bump it when ``ModelSpec`` gains a measured field, so the
 #: cards cached before are profiled again instead of being read without it. 2 = with
 #: ``saved_amp_gb_per_img`` (19/12/2026).
-MODEL_PROFILE_VERSION = 2
+MODEL_PROFILE_VERSION = 3
 
 
 def default_cache_path() -> Path:
