@@ -57,10 +57,31 @@ def test_roofline_takes_the_slower_of_compute_and_memory():
 
 
 def test_the_sets_do_not_overlap():
+    """No architecture of VALIDATION_2 is in any earlier data of the predictor studies."""
     import fixed_cost_study as fcs
     assert not set(study.VALIDATION_2) & (set(fcs.VALIDATION) | fcs.FORM_SELECTION)
-    cal = {fcs.base_name(p["model"]) for p in fcs.read_points(fcs.CALIBRATION)}
-    assert not set(study.VALIDATION_2) & cal
+    seen = {fcs.base_name(p["model"]) for p in fcs.read_points(fcs.CALIBRATION)}
+    seen |= {m for m, _ in fcs.read_features()}
+    for gpu in fcs.GPUS:
+        if fcs.out_of_sample_path(gpu).exists():
+            seen |= {fcs.base_name(p["model"]) for p in fcs.read_points(fcs.out_of_sample_path(gpu))}
+        if fcs.launches_path(gpu).exists():
+            seen |= set(fcs.read_launches(fcs.launches_path(gpu)))
+    assert not set(study.VALIDATION_2) & seen
+
+
+@pytest.mark.parametrize("groups", [1, 4])
+def test_convolution_flops_from_the_shapes(groups):
+    """2·out·(Cin/g·kh·kw) forward; the backward, the same per gradient asked for."""
+    import torch
+    x, w = torch.randn(2, 8, 10, 10), torch.randn(16, 8 // groups, 3, 3)
+    conv = torch.ops.aten.convolution.default
+    args = (x, w, None, [1, 1], [1, 1], [1, 1], False, [0, 0], groups)
+    out = conv(*args)
+    assert study._op_flops(conv, args, {}, out) == 2 * out.numel() * (8 // groups) * 9
+    bwd = torch.ops.aten.convolution_backward.default
+    bargs = (torch.randn_like(out), x, w, None, [1, 1], [1, 1], [1, 1], False, [0, 0], groups, [True, True, False])
+    assert study._op_flops(bwd, bargs, {}, bwd(*bargs)) == 2 * 2 * out.numel() * (8 // groups) * 9
 
 
 @pytest.fixture(scope="module")

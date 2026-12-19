@@ -23,10 +23,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   [`docs/performance_model.md`](docs/performance_model.md) §8): el paso de entrenamiento medido en
   la GPU y repartido por clase (GEMM, convolución densa y agrupada, atención, normalización, paso del
   optimizador y resto) frente a su *roofline*, en la 3060 Ti y la V100. Cada clase rinde parecido en
-  todas las redes; un FLOP de convolución cuesta unas dos veces uno de GEMM. Una forma con el
-  *roofline* de cuatro grupos y `k·K/B`, congelada antes de medir siete redes nuevas, baja el error
-  del 15,1 al 10,5 % (3060 Ti) y del 18,0 al 13,4 % (V100). Candidato sin adoptar: sus rasgos se
-  miden hoy con GPU y falta validarla contra el benchmark.
+  casi todas las redes; un FLOP de convolución cuesta unas dos veces uno de GEMM. Una forma con el
+  *roofline* de cuatro grupos y `k·K/B`, congelada antes de medir siete redes nuevas, baja en media
+  el error del 15,1 al 10,5 % (3060 Ti) y del 18,0 al 13,4 % (V100), pero con siete redes el
+  intervalo de la ganancia incluye el cero y en la V100 la supera el término por kernel solo. Un
+  indicio, sin adoptar.
 
 ## [1.14.0] - 2026-12-19
 

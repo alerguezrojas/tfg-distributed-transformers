@@ -11,15 +11,15 @@
 
 **Para retomar (19/12/2026), en este orden:**
 
-1. **Coste por imagen en el predictor: candidato prometedor** (19/12, §8, "Tiempo por clase de
-   operación"). Medido en la GPU, cada clase de operación rinde parecido respecto a su *roofline*
-   en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas dos veces
-   uno de GEMM. La forma con el *roofline* de cuatro grupos de clases y `k·K/B`, congelada antes de
-   medir siete redes nuevas, baja el error del 15,1 al 10,5 % en la 3060 Ti y del 18,0 al 13,4 % en
-   la V100 (en la V100 empeora con las redes del 19/12). **Siguiente:** calcular sus rasgos sin GPU
-   (*roofline* por clase y kernels) y repetir la validación contra el benchmark que calibra
-   `THROUGHPUT_FITS`, con redes nuevas y puntos de control en la misma sesión; solo entonces, con
-   revisión, decidir si se adopta.
+1. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
+   operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
+   *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
+   dos veces uno de GEMM. La forma congelada (*roofline* de cuatro grupos de clases + `k·K/B`) baja
+   en media el error con siete redes nuevas (15,1 → 10,5 % en la 3060 Ti, 18,0 → 13,4 % en la V100),
+   pero el intervalo del 90 % de la ganancia incluye el cero en las dos GPU y en la V100 la supera
+   `a·F + b·A + k·K/B` (11,9 %). **Siguiente:** más arquitecturas de validación (siete dan
+   intervalos muy anchos), rasgos sin GPU (*roofline* por clase y kernels) y validación contra el
+   benchmark que calibra `THROUGHPUT_FITS`, con puntos de control en la misma sesión.
 2. **Primer entrenamiento conjunto real de MatViT**, con datos.
 3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
    artículo. A petición del autor: explicación de cada página de la web para el tutor.

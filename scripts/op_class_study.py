@@ -5,8 +5,9 @@ bytes of the activations it saves. New architectures run slower than that predic
 limpia en dos GPU"). This study measures, on the GPU, the time of one AMP training step split by
 class of operation (GEMM, dense convolution, grouped or depthwise convolution, attention,
 normalisation, the optimizer step and the rest, mostly elementwise) and sets it against the roofline
-of the same operations: ``max(FLOPs / peak, bytes / bandwidth)`` per operation, with the peak and the
-bandwidth of ``GPU_TABLE``. The ratio says which class runs far from what its FLOPs and bytes allow.
+of the class: ``max(FLOPs / peak, bytes / bandwidth)`` of the totals of all its operations (not the
+sum of per-operation rooflines), with the peak and the bandwidth of ``GPU_TABLE``. The ratio says
+which class runs far from what its FLOPs and bytes allow.
 
     python scripts/op_class_study.py measure [--batches 32 64] [--models m1 m2 ...]   # GPU
     python scripts/op_class_study.py report                                          # no GPU
