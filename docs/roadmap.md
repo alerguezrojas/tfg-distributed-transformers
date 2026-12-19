@@ -24,12 +24,12 @@
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
 **Estado de VERODE (19/12):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus datos
-están en el repo. El worktree `~/paravit-bloques` (de `~/paravit-dic`) quedó en la rama del estudio
-de kernels; sus logs sin versionar del 18/12 se apartaron a
-`~/paravit_runs/bloques_18122026_sin_versionar` y una tanda descartada en FP32 a
-`~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los logs originales de HistoEncoder sin
-versionar y no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`.
-Scripts y salidas de Slurm en `~/paravit_runs/`.
+están en el repo. El worktree `~/paravit-bloques` (de `~/paravit-dic`) está en `develop` sin cambios
+locales; sus logs sin versionar se apartaron a
+`~/paravit_runs/{bloques_18122026,kernels_19122026}_sin_versionar` (copias de lo que ya está en el
+repo) y una tanda descartada en FP32 a `~/paravit_runs/fp32_19122026`. `~/paravit-dic` conserva los
+logs originales de HistoEncoder sin versionar y no se le hace checkout encima. DermaMNIST está en
+`~/datasets/medmnist/dermamnist.npz`. Scripts y salidas de Slurm en `~/paravit_runs/`.
 
 **En curso (18/12/2026), a petición del autor:**
 
