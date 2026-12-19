@@ -92,6 +92,10 @@ logs originales de HistoEncoder sin versionar y no se le hace checkout encima. D
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
 
+**Publicado en la 1.15.0 (19/12/2026):** la validación del coste fijo por kernel en dos GPU (no se
+adopta), los puntos de control por sesión, el tiempo por clase de operación y el primer
+entrenamiento conjunto real de MatViT.
+
 **Publicado en la 1.14.0 (19/12/2026):** la hipótesis de FlashAttention en la V100 medida y
 descartada, el estudio bloque a bloque en la V100, el candidato a coste fijo por kernel (sin
 adoptar) y el arreglo de la cabeza de MobileNetV3.
