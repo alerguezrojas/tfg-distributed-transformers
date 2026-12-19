@@ -6,8 +6,30 @@
 
 ## Estado actual
 
-> Actualizado el 18/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 19/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
+
+**Para retomar (19/12/2026), en este orden:**
+
+1. **Versión 1.14.0:** `develop` tiene sin publicar los PR #422-#425 (FlashAttention en la V100,
+   bloques en la V100, cabeza de MobileNetV3 y coste fijo por kernel). Cortarla como las anteriores.
+2. **Coste fijo por kernel:** contar los kernels CUDA en la propia V100 (el modo `cuda` de
+   `scripts/fixed_cost_study.py` escribe hoy solo `lanzamientos_cuda_3060ti.csv`: hace falta una
+   salida por GPU) y validar fuera de muestra en una segunda GPU con lotes de 64 y arquitecturas
+   nuevas. Opcional: probar `max(GPU, d_red)` con un `d` por red. Solo entonces, con revisión del
+   agente revisor, decidir si cambia `THROUGHPUT_FITS`.
+3. **Primer entrenamiento conjunto real de MatViT**, con datos.
+4. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
+   artículo. A petición del autor: explicación de cada página de la web para el tutor.
+5. El resto de líneas abiertas (FSDP con `N=4`, coste por imagen de Swin/XCiT/PoolFormer,
+   `--trace deep` con la radiografía, importar runs desde Dataset, Grad-CAM multietiqueta) sigue
+   en "Siguiente", más abajo.
+
+**Estado de VERODE (19/12):** los trabajos lanzados el 18/12 terminaron y sus datos están en el
+repo. Los runs del estudio por bloques están en el worktree `~/paravit-bloques` (de `~/paravit-dic`,
+en `origin/develop`); `~/paravit-dic` conserva los logs originales de HistoEncoder sin versionar y
+no se le hace checkout encima. DermaMNIST está en `~/datasets/medmnist/dermamnist.npz`. Scripts y
+salidas de Slurm en `~/paravit_runs/`.
 
 **En curso (18/12/2026), a petición del autor:**
 
@@ -34,9 +56,8 @@
   predicen dentro del 10 % (error de forma 1-2 %). El pesimismo de los ViT a 224 px está fuera de
   los bloques: el coste fijo `d` (32 ms) se suma, pero con la GPU ocupada se solapa con ella (quedan
   7-17 ms fuera de los bloques). Con lotes pequeños manda la CPU (suelo de 42-49 ms por paso), y
-  la radiografía alarga esos pasos un 37-51 %. **Siguiente paso propuesto:** contar los núcleos que
-  lanza cada red por paso y probar `max(GPU, d_red)` con un `d` por red, validado dejando fuera cada
-  arquitectura, antes de tocar `THROUGHPUT_FITS`.
+  la radiografía alarga esos pasos un 37-51 %. De aquí sale el estudio del coste fijo por kernel
+  (entrada siguiente).
 - **Coste fijo por kernel, candidato** (18/12, §8). Se probó la suma con un coste por kernel CUDA
   de cada red (`k·kernels/B`); la forma `max` con un `d` por red sigue sin probarse. Con cinco
   arquitecturas nuevas medidas en la 3060 Ti, el error baja del 20,9 % al 10,7 %, aunque en
