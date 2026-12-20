@@ -344,6 +344,82 @@ def test_a_run_without_its_gpu_says_what_is_missing(client):
     assert client.get("/api/runs/01012026_000000/prediction").status_code == 404
 
 
+# ── The live console: the predictor's answer without the measurements ──────────────────────
+
+def test_the_live_estimate_is_the_predictors_answer_for_the_runs_setup(client):
+    est = client.get(f"/api/runs/{DAY}_100000/estimate").json()
+    spec = client.app.state.predictor.profiles.model(MODEL, 3, 6, 224)
+    p = predict("single", MODEL, "Tesla T4", n_gpus=1, dataset_size=5000, batch=32,
+                precision="fp32", epochs=1, val_size=2500, model=spec)
+    assert est["available"] is True and est["reason"] == ""
+    assert (est["gpu"], est["n_gpus"], est["batch_per_gpu"], est["img_size"]) == ("Tesla T4", 1, 32, 224)
+    assert est["epoch_s"] == pytest.approx(p.time_per_epoch_total_s)
+    assert est["train_epoch_s"] == pytest.approx(p.time_per_epoch_train_s)
+    assert est["eval_epoch_s"] == pytest.approx(p.time_per_epoch_eval_s)
+    assert est["compute_samples_per_s"] == pytest.approx(p.train_ips_per_gpu)
+    # One process, disk out of the way: the whole epoch over compute + sync.
+    assert est["train_samples_per_s"] == pytest.approx(5000 / (p.t_compute_s + p.t_sync_s))
+    assert est["vram_gb"] == pytest.approx(p.vram_per_gpu_gb)
+    assert est["energy_epoch_wh"] == pytest.approx(p.energy_per_epoch_wh)
+    assert est["bottleneck"] == p.bottleneck and est["kind"] == OUT_OF_SAMPLE
+    # The same number the comparison against real runs uses for that run.
+    run = client.app.state.store.get(f"{DAY}_100000")
+    assert est["epoch_s"] == pytest.approx(client.app.state.predictor.engine.predict_run(run, []).predicted_s)
+
+
+def test_the_live_rate_of_a_data_parallel_run_is_per_process_and_pays_the_sync(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_180000", mode="ddp", batch=16)
+    log = next((root / "logs").rglob(f"train_{stamp}.log"))
+    log.write_text(log.read_text(encoding="utf-8").replace("global=16", "global=32"), encoding="utf-8")
+    manifest = next((root / "logs").rglob(f"run_{stamp}.json"))
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["world_size"] = 2
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    est = client.get(f"/api/runs/{stamp}/estimate").json()
+    spec = client.app.state.predictor.profiles.model(MODEL, 3, 6, 224)
+    p = predict("ddp", MODEL, "Tesla T4", n_gpus=2, dataset_size=5000, batch=32,
+                precision="fp32", epochs=1, val_size=2500, model=spec)
+    assert p.t_sync_s > 0
+    assert est["train_samples_per_s"] == pytest.approx(2500 / (p.t_compute_s + p.t_sync_s))
+    assert est["train_samples_per_s"] < est["compute_samples_per_s"]
+
+
+def test_the_process_rate_keeps_the_strategys_overhead_and_drops_the_disk():
+    from types import SimpleNamespace
+    from src.web.run_estimate import _process_rate
+    # Disk-bound epoch (t_io 100 s > compute 10 s) with a x2 barrier factor: 2 * (100 + 5).
+    p = SimpleNamespace(t_compute_s=10.0, t_io_s=100.0, t_sync_s=5.0, time_per_epoch_train_s=210.0)
+    assert _process_rate(p, 3000, 2) == pytest.approx(1500 / 30.0)        # 2 * (10 + 5)
+    # One process drives a split model: the whole epoch, bubble already in t_compute.
+    q = SimpleNamespace(t_compute_s=40.0, t_io_s=1.0, t_sync_s=2.0, time_per_epoch_train_s=42.0)
+    assert _process_rate(q, 4200, 1) == pytest.approx(100.0)
+    assert _process_rate(SimpleNamespace(t_compute_s=0.0, t_io_s=0.0, t_sync_s=0.0,
+                                         time_per_epoch_train_s=0.0), 10, 1) is None
+
+
+def test_a_run_still_training_has_its_estimate(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_150000")
+    next((root / "logs").rglob(f"epoch_metrics_{stamp}.csv")).unlink()   # no epoch finished yet
+    est = client.get(f"/api/runs/{stamp}/estimate").json()
+    assert est["available"] is True and est["epoch_s"] > 0 and est["vram_gb"] > 0
+
+
+def test_the_live_estimate_says_what_the_run_did_not_record(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_160000", gpu=None, config_line=False)
+    probe = _make_run(root, f"{DAY}_170000")
+    log = next((root / "logs").rglob(f"train_{probe}.log"))
+    log.write_text(log.read_text(encoding="utf-8").replace("| dataset=panda", "| dataset=panda | freeze_backbone=true"),
+                   encoding="utf-8")
+    est = client.get(f"/api/runs/{stamp}/estimate").json()
+    assert est["available"] is False and "GPU" in est["reason"] and est["epoch_s"] is None
+    est = client.get(f"/api/runs/{probe}/estimate").json()
+    assert est["available"] is False and "linear probe" in est["reason"]
+    assert client.get("/api/runs/01012026_000000/estimate").status_code == 404
+
+
 # ── Profiles ───────────────────────────────────────────────────────────────────────────────
 
 def test_the_profile_cache_survives_a_new_process(tmp_path):

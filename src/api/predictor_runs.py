@@ -25,7 +25,7 @@ from src.performance_model import gpu_spec
 from src.run_manifest import read_config_line, read_manifest
 from src.i18n import get_lang, use_lang
 from src.web.benchmark_parser import parse_benchmark_csv
-from src.web.run_estimate import estimate_run, inputs_from_run
+from src.web.run_estimate import RunEstimate, RunEstimateInputs, estimate_run, inputs_from_run
 from src.web.run_prediction import (
     benchmark_gpu, is_linear_probe, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
 )
@@ -127,22 +127,36 @@ class RunEngine:
 
     # ── one run ─────────────────────────────────────────────────────────────────
 
-    def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
-        """The prediction of ``run`` (None for a linear probe)."""
+    def _inputs(self, run: RunInfo, reports: Sequence) -> RunEstimateInputs | None:
+        """What the predictor needs about ``run``, as it recorded it (None for a linear probe)."""
         config = read_config_line(run.log_path)
         if is_linear_probe(config):
             return None
         meta, _table = select_benchmark(reports, run.env, run.model, run_batch(config))
-        inputs = inputs_from_run(
+        return inputs_from_run(
             model=run.model, dataset=run.dataset, mode=run.mode,
             precision=run.precision or "fp32", manifest=read_manifest(run.manifest_path),
             config_line=config, fallback_sizes=run_sizes(config, meta),
             fallback_gpu=benchmark_gpu(meta),
             dataset_info=lambda name: self._profiles.dataset(name) or None)
+
+    def _estimate(self, inputs: RunEstimateInputs, times: Sequence) -> RunEstimate:
+        return estimate_run(inputs, times, resolve=lambda n, c, k, s: self._profiles.model(n, c, k, s))
+
+    def live_estimate(self, run: RunInfo) -> tuple[RunEstimateInputs, RunEstimate] | None:
+        """The predictor's answer for ``run`` without its measurements, for a run that may still
+        be training (the live console compares it with what arrives). None for a linear probe."""
+        inputs = self._inputs(run, self._benchmark_reports())
+        return None if inputs is None else (inputs, self._estimate(inputs, []))
+
+    def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
+        """The prediction of ``run`` (None for a linear probe)."""
+        inputs = self._inputs(run, reports)
+        if inputs is None:
+            return None
         frame = self._store.frame(run)
         times = frame["epoch_time"].tolist() if "epoch_time" in frame.columns else []
-        estimate = estimate_run(
-            inputs, times, resolve=lambda n, c, k, s: self._profiles.model(n, c, k, s))
+        estimate = self._estimate(inputs, times)
         known = gpu_spec(inputs.gpu) if inputs.gpu else None
         gpu = known.name if known else inputs.gpu
         return RunPrediction(

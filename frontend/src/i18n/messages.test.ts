@@ -107,6 +107,7 @@ export const SAME_IN_SPANISH = new Set<string>([
   "pred.q.hRuns",
   "pred.r.hRun",
   "console.batch",
+  "console.lr",
   "console.runBar",
   "pred.r.hError",
   "pred.c.batchTip",

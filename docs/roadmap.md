@@ -6,12 +6,28 @@
 
 ## Estado actual
 
-> Actualizado el 19/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 20/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Para retomar (19/12/2026), en este orden:**
+**Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
+artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
+que sirvan a la herramienta.
 
-1. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
+**Para retomar (20/12/2026), en este orden:**
+
+1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
+   hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
+   fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
+   línea de tiempo filtrable y log en directo ([`web_v2.md`](web_v2.md), "Flujo en directo").
+   **Segundo PR hecho (20/12):** gráficas por batch en directo (pérdida, LR, img/s, paso y espera
+   de datos), panel de GPU con su historia y predicho frente a medido (`/api/runs/{id}/estimate`:
+   tiempo por época, img/s por GPU y pico de memoria). **Hallazgo:** el predictor no sabe si el
+   dataset está en memoria y aplica el límite de disco (130 img/s en SSD) a MedMNIST: en DermaMNIST
+   acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Siguiente:**
+   que la `DatasetSpec` declare si el dataset vive en memoria y el predictor quite entonces el
+   límite de disco (cambio del núcleo: validar con los runs de MedMNIST medidos y revisión); una
+   vista de todo lo que se está ejecutando con avisos del navegador; el desglose del paso en directo.
+2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
    dos veces uno de GEMM. La forma congelada (*roofline* de cuatro grupos de clases + `k·K/B`) baja
@@ -20,16 +36,16 @@
    `a·F + b·A + k·K/B` (11,9 %). **Siguiente:** más arquitecturas de validación (siete dan
    intervalos muy anchos), rasgos sin GPU (*roofline* por clase y kernels) y validación contra el
    benchmark que calibra `THROUGHPUT_FITS`, con puntos de control en la misma sesión.
-2. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
+3. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
    [estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)). Tres
    semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
    las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
    cuesta ensanchar el FFN. La memoria, que se quedaba un 10 % corta (18-19 % en el ancho más
-   estrecho), sale ahora entre −2 y −5 % (punto 3). Un entrenamiento da los cuatro anchos por la cuarta parte
+   estrecho), sale ahora entre −2 y −5 % (punto 4). Un entrenamiento da los cuatro anchos por la cuarta parte
    del coste de entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
    **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
    el ancho pequeño, y un dataset menos fácil que PathMNIST.
-3. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, PR #437, §3.1 "Bajo autocast").
+4. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, PR #437, §3.1 "Bajo autocast").
    `K = 0,52` era la misma fracción de los bytes fp32 para todas las redes; contándolos bajo el
    autocast de CPU, con la política fp32 de CUDA emulada, sale una sola `K = 1,02` para todas las
    familias, Swin incluida. Calibración: 3,7 → 1,2 % de error medio (máximo 10,0 → 5,0 %). Fuera de
@@ -37,15 +53,8 @@
    (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
-4. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
-   hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
-   fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
-   línea de tiempo filtrable y log en directo ([`web_v2.md`](web_v2.md), "Flujo en directo").
-   **Siguiente:** gráficas por batch en directo (pérdida, LR, img/s, espera de datos), panel de GPU
-   y predicho frente a medido; después, una vista de todo lo que se está ejecutando con avisos del
-   navegador y el desglose del paso en directo.
-5. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
-   artículo. A petición del autor: explicación de cada página de la web para el tutor.
+5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
+   HistoEncoder por hospital se decide cuando se retome el artículo.
 6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 

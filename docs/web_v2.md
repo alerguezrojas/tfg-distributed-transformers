@@ -312,6 +312,7 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
 | `GET /api/runs/{id}/prediction` | `PredictionSetup`: el formulario de un run (o por qué no se puede), para el enlace "Predict this configuration" |
+| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía, cuello de botella y si es calibración o validación), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
 
 Todos los parámetros se validan con listas blancas o rangos (422 si no). El nombre de una GPU tal
 como lo registra un run (`Tesla V100-PCIE-32GB`) se resuelve a su entrada de la tabla. La API sigue
@@ -469,10 +470,29 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `EventSource` en `lib/consoleStream.ts`): el run según ocurre, del flujo `/stream`. *Progress*:
   época y batch, transcurrido, tiempo restante (época media × lo que falta, descontando la parte
   hecha de la época en curso; sin ninguna época terminada, el ritmo de la actual), mejor valor de
-  la métrica de selección y su época, barras del run y de la época y la última muestra de cada GPU
-  (solo mientras sigue vivo). Dice si la conexión está en directo, reintentando, cerrada o rechazada
+  la métrica de selección y su época y barras del run y de la época. Dice si la conexión está en directo, reintentando, cerrada o rechazada
   por el servidor (un error HTTP: no se inventa un final), y avisa si el run lleva más de 75 s sin
-  escribir nada. Un run sin eventos lo dice en vez de quedarse esperando. *Timeline*: lo más reciente arriba, con filtros
+  escribir nada. Un run sin eventos lo dice en vez de quedarse esperando. *Training signals*
+  (`components/console/LiveCharts.tsx`, datos en `lib/consoleCharts.ts`): con los eventos `batch`
+  (`--layers batch-monitor`), pérdida del batch y media de la época, learning rate, muestras por
+  segundo y tiempo del paso apilado con la espera del DataLoader, sobre la época fraccionaria
+  (`epoch − 1 + batch / n_batches`) y con las mismas gráficas que la pestaña Training; sin ellos,
+  la pérdida de entrenamiento y validación por época y el aviso de la opción. *GPUs*: la muestra
+  actual de cada GPU (solo mientras sigue vivo) y su historia de uso, memoria, potencia y
+  temperatura, con las gráficas y tablas de la vista System. Cada serie guarda como mucho 3000
+  puntos: al pasar, se queda uno de cada dos y de los nuevos uno de cada `stride`, así que todo el
+  run sigue dibujado con la misma densidad. *Predicted and measured*: `/estimate` frente a lo
+  medido, con las reglas de la comparación con runs reales: tiempo por época (mediana sin la
+  primera época), imágenes por segundo de entrenamiento por proceso (mediana de
+  `epoch_end.train.samples_per_s` sin la primera; antes de acabar una época, mediana de los 50
+  eventos de batch más recientes) frente a su parte de la época entre el tiempo de cómputo más el de
+  sincronización del predictor (por GPU en paralelismo de datos; el proceso único con el modelo
+  repartido, burbuja incluida) y pico de memoria (máximo de `gpu_peak_alloc_mb`, MiB, pasado a GB
+  decimales; con el modelo repartido es la GPU más llena y el predictor da la media por etapa, y la
+  consola lo avisa). Avisa cuando el predictor toma la
+  época como limitada por el disco (no sabe si el dataset está en memoria: con MedMNIST su tiempo
+  por época es una cota superior), cuando el run guarda inspección (su coste entra en lo medido) y,
+  con varias GPU, que lo medido es del proceso 0. *Timeline*: lo más reciente arriba, con filtros
   (épocas, alertas, registros de inspección); cada época con su métrica, pérdida de validación,
   duración y si es la mejor. *Live log*: sobre la placa oscura, sigue el final salvo que se suba;
   *Pause* congela la vista y cuenta las líneas que llegan debajo; filtro de anomalías. Guarda las
@@ -532,7 +552,7 @@ una pregunta:
 | Pestaña | Ruta | Pregunta |
 |---|---|---|
 | Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
-| Console | `/runs/:id/console` | ¿Por dónde va ahora? Progreso, línea de tiempo y log en directo |
+| Console | `/runs/:id/console` | ¿Por dónde va ahora? Progreso, gráficas por batch y de GPU, predicho frente a medido, línea de tiempo y log en directo |
 | Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, reproducción, ritmo, sistema |
 | Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
 | Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (hecha) |

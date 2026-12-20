@@ -107,6 +107,15 @@ class RunEstimate:
     throughput_model: str = ""
     gpu: str | None = None
     skipped: str = ""                  # why there is no estimate ("" when there is)
+    # The rest of the answer, for the live console (src/api/predictor.py, ``run_live_estimate``):
+    train_s: float | None = None       # training part of ``predicted_s``
+    eval_s: float | None = None        # validation part
+    train_ips_per_gpu: float | None = None
+    # Training images per second of ONE process when the data do not hold it back (what its
+    # ``StepTimer`` measures): its share of the epoch over the compute + sync time.
+    process_rate: float | None = None
+    vram_gb: float | None = None       # peak per GPU, decimal GB (max_memory_allocated)
+    bottleneck: str = ""               # compute | io | sync
     notes: tuple[str, ...] = field(default_factory=tuple)
 
     @property
@@ -231,9 +240,24 @@ def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],
         return skip(tr("the predictor does not model this configuration",
                        "el predictor no modela esta configuración"))
     notes = (*inp.notes, *p.notes)
+    process_rate = _process_rate(p, inp.n_train, inp.n_gpus if inp.strategy in _DATA_PARALLEL else 1)
     if inp.gpu_source != _FROM_MANIFEST:
         notes = (*notes, tr("GPU name taken from the {s}", "nombre de la GPU tomado de: {s}",
                             s=cat(inp.gpu_source, _SOURCE_ES)))
     return RunEstimate(predicted_s=p.time_per_epoch_total_s, measured_s=measured,
                        energy_wh=p.energy_per_epoch_wh, throughput_model=p.throughput_model,
-                       gpu=inp.gpu, notes=notes)
+                       gpu=inp.gpu, notes=notes, train_s=p.time_per_epoch_train_s,
+                       eval_s=p.time_per_epoch_eval_s, train_ips_per_gpu=p.train_ips_per_gpu,
+                       vram_gb=p.vram_per_gpu_gb, bottleneck=p.bottleneck,
+                       process_rate=process_rate)
+
+
+def _process_rate(p, n_train: int, processes: int) -> float | None:
+    """Images per second of one process with the disk out of the way: the predicted training
+    time with ``max(t_compute, t_io)`` replaced by ``t_compute`` (any overhead factor of the
+    strategy kept), and each process's share of the epoch. Data-parallel processes split the
+    data; one process drives every stage of a split model (bubble and transfers included)."""
+    busy, bound = p.t_compute_s + p.t_sync_s, max(p.t_compute_s, p.t_io_s) + p.t_sync_s
+    if not (busy > 0 and bound > 0 and p.time_per_epoch_train_s > 0):
+        return None
+    return (n_train / max(1, processes)) / (p.time_per_epoch_train_s * busy / bound)
