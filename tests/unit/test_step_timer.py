@@ -130,3 +130,10 @@ def test_phases_are_recomputed_on_every_batch(clock):
     _phased(t, clock, {"prep": 1.0, "fwd": 1.0, "bwd": 1.0, "opt": 1.0})
     out = _phased(t, clock, {"prep": 0.1, "fwd": 0.1, "bwd": 0.1, "opt": 0.1})
     assert out["prep_time_s"] == pytest.approx(0.1) and out["other_time_s"] == pytest.approx(0.0)
+
+
+def test_several_cuda_devices_disable_the_phases(clock, monkeypatch):
+    monkeypatch.setattr(throughput, "_cuda_devices", lambda devices: ["cuda:0", "cuda:1"])
+    t = StepTimer(["cuda:0", "cuda:1"], phases=True)
+    out = _phased(t, clock, {"prep": 0.1, "fwd": 0.1, "bwd": 0.1, "opt": 0.1})
+    assert not PHASE_KEYS & set(out) and t._marks == []

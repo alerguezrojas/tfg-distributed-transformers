@@ -145,7 +145,7 @@ describe("Console charts and prediction", () => {
     const charts = screen.getAllByTestId("chart").map((c) => c.textContent);
     expect(charts).toEqual(expect.arrayContaining(["Loss per batch", "Learning rate per batch", "GPU utilisation over time", "GPU memory used over time"]));
     expect(screen.getByText("1 batch events (1 drawn)")).toBeInTheDocument();
-    expect(screen.getByText(/no per-phase split of the step/)).toBeInTheDocument();
+    expect(screen.getByText(/does not record the split of the step/)).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "Predicted and measured cost of the run" });
     const rows = within(table).getAllByRole("row").map((r) => r.textContent);
     expect(rows[1]).toContain("769 s");
@@ -171,7 +171,7 @@ describe("Console charts and prediction", () => {
     });
     expect(screen.getAllByTestId("chart").map((c) => c.textContent)).toContain("Where the step goes");
     expect(screen.getByText("Backward (+ gradient sync)")).toBeInTheDocument();
-    expect(screen.queryByText(/no per-phase split/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/does not record the split/)).not.toBeInTheDocument();
   });
 
   it("warns that a split model's peak is the fullest GPU's and tells a finished run without GPU samples", async () => {

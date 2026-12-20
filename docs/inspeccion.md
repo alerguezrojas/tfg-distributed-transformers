@@ -107,7 +107,7 @@ monitor de predicciones (`monitor.every`). La muestra sale del panel de Grad-CAM
   `epoch_end.train` solas; el CSV de épocas no cambia. Los `batch` solo se escriben con el monitor
   de batches (sin él no se calculan métricas por batch). Los cuatro bucles lo comparten: `Trainer`
   (también DDP y paralelismo de modelo), heterogéneo y el bucle de `--trace deep` con `batch-table`.
-  - Con algún *batch hook* el bucle común de `Trainer` (no el heterogéneo ni `--trace deep`) también
+  - Con algún *batch hook* el bucle común de `Trainer` (no el heterogéneo ni `--trace deep` con `batch-table`, ni con varias GPU en el proceso) también
     reparte `step_time_s` en `prep`, `fwd`, `bwd`, `opt` y `other` (`*_time_s`) con eventos CUDA
     sin sincronizar; definición de cada fase en [eventos.md](eventos.md).
   - En DDP las cifras son **por rank** (el flujo lo escribe el rank 0): la capacidad global es

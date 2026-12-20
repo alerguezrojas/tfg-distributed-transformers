@@ -523,7 +523,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   la mediana de los últimos 50 batches (espera de datos, preparación, *forward*, *backward*,
   optimizador y otros, en % y ms; los porcentajes reparten la suma de las medianas) y, debajo, cada
   batch apilado en ms. Con más de un proceso la etiqueta del *backward* dice "+ sincronización de
-  gradientes". Un run anterior al desglose conserva solo la gráfica de espera y paso y lo avisa. La
+  gradientes". Un run sin desglose (anterior, heterogéneo, varias GPU en model-parallel o `--trace deep` con `batch-table`) conserva solo la gráfica de espera y paso y lo avisa. La
   API (`PaceBatches` en `/training`) expone las mismas cinco series, `None` en un run antiguo. *GPUs*: la muestra
   actual de cada GPU (solo mientras sigue vivo) y su historia de uso, memoria, potencia y
   temperatura, con las gráficas y tablas de la vista System. Cada serie guarda como mucho 3000

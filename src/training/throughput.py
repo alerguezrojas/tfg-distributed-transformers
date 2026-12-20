@@ -22,7 +22,9 @@ With ``phases=True`` the step is also split in ``prep`` / ``fwd`` / ``bwd`` / ``
 phase. On CUDA the marks are ``torch.cuda.Event`` s recorded in the current stream (no
 synchronisation: the ``loss.item()`` that closes the step already waits for them), reused between
 batches; on CPU they are ``perf_counter`` readings. ``other`` is ``step_time_s`` minus the four
-phases, so the five always add up to ``step_time_s``.
+phases (floored at 0 if rounding made it negative), so the five add up to ``step_time_s``.
+With more than one CUDA device (model/pipeline parallel) the phases are not measured: the marks
+live in one device's stream and the split would be wrong.
 
 In DDP the figures are per rank (the event stream is written by rank 0): the global
 throughput is about ``samples_per_s × world_size``.
@@ -84,7 +86,7 @@ class StepTimer:
 
     def __init__(self, devices: Iterable | None = None, phases: bool = False):
         self._cuda = _cuda_devices(devices)
-        self._phases = phases
+        self._phases = phases and len(self._cuda) <= 1
         self._marks: list[tuple[str, object]] = []   # (phase, event | perf_counter) of this batch
         self._events: list = []                      # pool of CUDA events, reused across batches
         self._n_events = 0
