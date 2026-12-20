@@ -3,9 +3,9 @@ import { useMemo } from "react";
 import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { api, type RunLiveEstimate } from "../../lib/api";
-import { fmtValue, lineOption, themeFor } from "../../lib/charts";
+import { fmtValue, lineOption, themeFor, type ChartTheme } from "../../lib/charts";
 import { compareRows, type CompareRow, type ConsoleState } from "../../lib/console";
-import { batchSeries, batchTable, epochLossTable, gpuSeries, hasValues, lrFmt } from "../../lib/consoleCharts";
+import { batchSeries, batchTable, epochLossTable, gpuSeries, hasPhases, hasValues, lrFmt, STEP_PARTS, stepPartsMs, stepSplit, type StepPart } from "../../lib/consoleCharts";
 import { fmtInt } from "../../lib/format";
 import { useTheme } from "../../lib/theme";
 import { GPU_CHARTS, gpuHas, gpuTable } from "../../lib/training";
@@ -16,6 +16,81 @@ import { EmptyState, NoteList, TD, TH, type Tone } from "../ui/primitives";
 
 const HEIGHT = 220;
 const GRID = "grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2";
+
+const PART_LABEL: Record<StepPart, MessageKey> = {
+  wait: "step.wait",
+  prep: "step.prep",
+  fwd: "step.fwd",
+  bwd: "step.bwd",
+  opt: "step.opt",
+  other: "step.other",
+};
+
+/** One colour per part of the step, from the project's categorical series; the remainder is grey. */
+export function stepColors(theme: ChartTheme): Record<StepPart, string> {
+  const s = theme.series;
+  return { wait: s[1] ?? theme.ink2, prep: s[5] ?? theme.ink2, fwd: s[0] ?? theme.accent, bwd: s[2] ?? theme.accent, opt: s[3] ?? theme.accent, other: theme.ruleStrong };
+}
+
+/** Where the step goes: the median split of the latest batches as one bar, and every batch stacked
+ * below it. A run that predates the split keeps only the wait/step chart and says why. */
+function StepBreakdown({ state, b }: { state: ConsoleState; b: ReturnType<typeof batchSeries> }) {
+  const t = useT();
+  const { dark } = useTheme();
+  const theme = themeFor(dark);
+  const synced = (state.header?.worldSize ?? 1) > 1;
+  const label = (p: StepPart) => (p === "bwd" && synced ? t("step.bwdSync") : t(PART_LABEL[p]));
+  const split = useMemo(() => stepSplit(b), [b]);
+  const colors = useMemo(() => stepColors(theme), [theme]);
+  const parts = useMemo(() => stepPartsMs(b), [b]);
+  const option = useMemo(
+    () =>
+      batchLines(
+        b.x,
+        STEP_PARTS.map((p) => ({ name: p === "bwd" && synced ? t("step.bwdSync") : t(PART_LABEL[p]), color: colors[p], data: parts[p] })),
+        theme,
+        { stacked: true, showLegend: true, unit: "ms", fmt: (v) => `${v.toFixed(1)} ms` },
+      ),
+    [b.x, parts, colors, theme, synced, t],
+  );
+  if (!hasPhases(b) || !split) {
+    return hasValues(b.step) ? <p className="m-0 text-ui text-ink-2 lg:col-span-2">{t("step.oldRun")}</p> : null;
+  }
+  const bar = (
+    <div className="pt-3">
+      <div role="img" aria-label={t("step.barLabel", { n: split.n })} className="flex h-7 w-full overflow-hidden rounded-sm">
+        {split.parts.map((s) => (
+          <div key={s.part} style={{ width: `${s.pct}%`, backgroundColor: colors[s.part] }} title={`${label(s.part)}: ${s.pct.toFixed(1)} %`} />
+        ))}
+      </div>
+      <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-ui text-ink-2">
+        {split.parts.map((s) => (
+          <li key={s.part} className="flex items-center gap-1.5 tabular-nums">
+            <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: colors[s.part] }} />
+            <span className="text-ink">{label(s.part)}</span>
+            {s.pct.toFixed(s.pct < 10 ? 1 : 0)} % · {s.ms.toFixed(s.ms < 10 ? 1 : 0)} ms
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <div className="lg:col-span-2">
+      <ChartCard
+        title={t("step.title")}
+        note={t("step.note", { n: split.n })}
+        option={option}
+        label={t("step.title")}
+        height={HEIGHT}
+        header={bar}
+        table={batchTable(
+          b,
+          STEP_PARTS.map((p) => ({ header: `${label(p)} (ms)`, values: parts[p], fmt: (v) => (v == null ? NO_VALUE : v.toFixed(2)) })),
+        )}
+      />
+    </div>
+  );
+}
 
 /** Loss, learning rate, images per second and the time of each step, from the ``batch`` events.
  * Without them (no ``--layers batch-monitor``), the loss of each finished epoch. */
@@ -116,6 +191,7 @@ export function LiveSignals({ state }: { state: ConsoleState }) {
           ])}
         />
       )}
+      <StepBreakdown state={state} b={b} />
     </div>
   );
 }

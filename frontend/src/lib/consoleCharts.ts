@@ -4,12 +4,25 @@
 import type { TableData } from "../components/ValueTable";
 import { t as tr } from "../i18n";
 import type { SystemGpu } from "./api";
-import type { BatchPoint, ConsoleState, SystemPoint, Thinned } from "./console";
+import { RATE_WINDOW, type BatchPoint, type ConsoleState, type SystemPoint, type Thinned } from "./console";
 import { NO_VALUE } from "./utils";
 
 type Value = number | null;
 
-export type BatchSeries = { x: number[]; loss: Value[]; running: Value[]; lr: Value[]; rate: Value[]; step: Value[]; wait: Value[] };
+export type BatchSeries = {
+  x: number[];
+  loss: Value[];
+  running: Value[];
+  lr: Value[];
+  rate: Value[];
+  step: Value[];
+  wait: Value[];
+  prep: Value[];
+  fwd: Value[];
+  bwd: Value[];
+  opt: Value[];
+  other: Value[];
+};
 
 export function batchSeries(batches: Thinned<BatchPoint>): BatchSeries {
   const p = batches.points;
@@ -21,9 +34,51 @@ export function batchSeries(batches: Thinned<BatchPoint>): BatchSeries {
     rate: p.map((b) => b.rate),
     step: p.map((b) => b.step),
     wait: p.map((b) => b.wait),
+    prep: p.map((b) => b.prep),
+    fwd: p.map((b) => b.fwd),
+    bwd: p.map((b) => b.bwd),
+    opt: p.map((b) => b.opt),
+    other: p.map((b) => b.other),
   };
 }
 
+/** The parts of a step, in the order they are stacked: the wait for the DataLoader, then the five
+ * phases that add up to the step (``prep`` to ``other``, see docs/eventos.md). */
+export const STEP_PARTS = ["wait", "prep", "fwd", "bwd", "opt", "other"] as const;
+export type StepPart = (typeof STEP_PARTS)[number];
+
+/** Whether the run recorded the split (the five phases of at least one batch). */
+export const hasPhases = (b: BatchSeries): boolean => [b.prep, b.fwd, b.bwd, b.opt, b.other].every((xs) => xs.some((v) => v != null));
+
+/** One part of the step per batch, in milliseconds (null where it was not measured). */
+export function stepPartsMs(b: BatchSeries): Record<StepPart, Value[]> {
+  const ms = (xs: Value[]) => xs.map((v) => (v == null ? null : v * 1000));
+  return { wait: ms(b.wait), prep: ms(b.prep), fwd: ms(b.fwd), bwd: ms(b.bwd), opt: ms(b.opt), other: ms(b.other) };
+}
+
+const medianOf = (xs: number[]): number => {
+  const v = [...xs].sort((a, c) => a - c);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
+};
+
+export type StepSplit = { n: number; parts: { part: StepPart; ms: number; pct: number }[] };
+
+/** Where the step goes: the median of each part over the last ``window`` batches that carry the whole
+ * split, in ms and as a share of the sum of those medians (so the shares add up to 100). ``null``
+ * when no batch has it. */
+export function stepSplit(b: BatchSeries, window: number = RATE_WINDOW): StepSplit | null {
+  const ms = stepPartsMs(b);
+  const rows: number[] = [];
+  for (let i = 0; i < b.x.length; i++) {
+    if (STEP_PARTS.every((k) => ms[k][i] != null)) rows.push(i);
+  }
+  const last = rows.slice(-window);
+  if (!last.length) return null;
+  const med = STEP_PARTS.map((k) => medianOf(last.map((i) => ms[k][i]!)));
+  const total = med.reduce((a, c) => a + c, 0);
+  return { n: last.length, parts: STEP_PARTS.map((part, j) => ({ part, ms: med[j]!, pct: total > 0 ? (100 * med[j]!) / total : 0 })) };
+}
 export const hasValues = (xs: Value[]): boolean => xs.some((v) => v != null);
 
 /** The GPU samples as the System view's ``SystemGpu``: one per GPU index, ``t_s`` in seconds since

@@ -667,6 +667,12 @@ class PaceBatches(BaseModel):
     samples_per_s: list[float | None]
     step_time_s: list[float | None]
     data_time_s: list[float | None]
+    # Split of ``step_time_s`` (docs/eventos.md); all None in a run that predates it.
+    prep_time_s: list[float | None]
+    fwd_time_s: list[float | None]
+    bwd_time_s: list[float | None]
+    opt_time_s: list[float | None]
+    other_time_s: list[float | None]
 
 
 class PaceKpis(BaseModel):

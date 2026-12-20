@@ -44,7 +44,8 @@ def _model() -> nn.Module:
 
 
 # Wall-clock figures (non-deterministic by nature): compared in test_throughput.py.
-_TIMING_KEYS = {"time", "samples_per_s", "data_wait_frac", "data_time_s", "step_time_s"}
+_TIMING_KEYS = {"time", "samples_per_s", "data_wait_frac", "data_time_s", "step_time_s",
+                "prep_time_s", "fwd_time_s", "bwd_time_s", "opt_time_s", "other_time_s"}
 
 
 def _round(d: dict) -> dict:

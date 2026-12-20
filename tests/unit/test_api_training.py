@@ -95,6 +95,24 @@ def test_pace_per_epoch_and_per_batch(full):
     assert pace["diagnosis"]["level"] == "ok" and pace["batch_hint"] == ""
 
 
+def test_pace_phases_none_in_an_old_run_and_series_in_a_new_one(full, tmp_path_factory):
+    # `full` predates the split: the five series exist and are all None.
+    b = full.get(f"/api/runs/{STAMP}/training").json()["pace"]["batches"]
+    for k in ("prep", "fwd", "bwd", "opt", "other"):
+        assert b[f"{k}_time_s"] == [None] * 5
+    root = tmp_path_factory.mktemp("phases")
+    phases = {"prep_time_s": 0.01, "fwd_time_s": 0.02, "bwd_time_s": 0.04, "opt_time_s": 0.0,
+              "other_time_s": 0.03}
+    evs = [_start(), _ev("epoch_start", epoch=1, epochs=1)]
+    evs += [_ev("batch", epoch=1, batch=i, n_batches=2,
+                metrics={"samples_per_s": 90.0, "step_time_s": 0.1, "data_time_s": 0.01, **phases})
+            for i in (1, 2)]
+    evs += [_epoch(1), _ev("run_end", status="completed", total_time_s=5.0)]
+    _write(root, evs)
+    b = _client(root).get(f"/api/runs/{STAMP}/training").json()["pace"]["batches"]
+    assert b["bwd_time_s"] == pytest.approx([0.04, 0.04]) and b["opt_time_s"] == [0.0, 0.0]
+
+
 def test_system_series_and_summary(full):
     s = full.get(f"/api/runs/{STAMP}/training").json()["system"]
     assert s["available"] and s["n_samples"] == 4 and s["thinned"] is False

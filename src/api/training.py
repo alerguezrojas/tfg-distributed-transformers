@@ -141,7 +141,9 @@ def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
         pace_batches = schemas.PaceBatches(
             n_events=len(batches), progress=[float(batches["progress"].iloc[i]) for i in idx],
             samples_per_s=_col(batches, "samples_per_s", idx), step_time_s=_col(batches, "step_time_s", idx),
-            data_time_s=_col(batches, "data_time_s", idx))
+            data_time_s=_col(batches, "data_time_s", idx),
+            **{f"{ph}_time_s": _col(batches, f"{ph}_time_s", idx)
+               for ph in ("prep", "fwd", "bwd", "opt", "other")})
     return schemas.TrainingPace(
         available=True, needs=_needs(NEEDS_PACE), epochs=pace_epochs, batches=pace_batches, kpis=kpis,
         diagnosis=schemas.PaceDiagnosis(level=level, text=text),

@@ -145,6 +145,7 @@ describe("Console charts and prediction", () => {
     const charts = screen.getAllByTestId("chart").map((c) => c.textContent);
     expect(charts).toEqual(expect.arrayContaining(["Loss per batch", "Learning rate per batch", "GPU utilisation over time", "GPU memory used over time"]));
     expect(screen.getByText("1 batch events (1 drawn)")).toBeInTheDocument();
+    expect(screen.getByText(/does not record the split of the step/)).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "Predicted and measured cost of the run" });
     const rows = within(table).getAllByRole("row").map((r) => r.textContent);
     expect(rows[1]).toContain("769 s");
@@ -155,6 +156,22 @@ describe("Console charts and prediction", () => {
     expect(rows[3]).toContain("-4.5 %");
     expect(screen.getByText(/limited by the disk/)).toBeInTheDocument();
     expect(screen.getByText("Prediction for 1 × Tesla V100, batch 128 per GPU, 224 px, amp.")).toBeInTheDocument();
+  });
+
+  it("shows where the step goes, with the gradient sync in the backward label under DDP", async () => {
+    renderConsole();
+    await screen.findByRole("heading", { name: "Console", level: 1 });
+    const source = FakeSource.last!;
+    source.send("update", {
+      events: [
+        ev("run_start", 0, { model: "vit_small_patch16_224", epochs: 3, select_metric: "auc", world_size: 2 }),
+        ev("batch", 20, { epoch: 1, batch: 50, n_batches: 100, metrics: { step_time_s: 0.2, data_time_s: 0.1, prep_time_s: 0.02, fwd_time_s: 0.06, bwd_time_s: 0.08, opt_time_s: 0.03, other_time_s: 0.01 } }),
+      ],
+      log: [],
+    });
+    expect(screen.getAllByTestId("chart").map((c) => c.textContent)).toContain("Where the step goes");
+    expect(screen.getByText("Backward (+ gradient sync)")).toBeInTheDocument();
+    expect(screen.queryByText(/does not record the split/)).not.toBeInTheDocument();
   });
 
   it("warns that a split model's peak is the fullest GPU's and tells a finished run without GPU samples", async () => {
