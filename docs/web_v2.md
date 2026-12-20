@@ -517,7 +517,14 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   (`--layers batch-monitor`), pérdida del batch y media de la época, learning rate, muestras por
   segundo y tiempo del paso apilado con la espera del DataLoader, sobre la época fraccionaria
   (`epoch − 1 + batch / n_batches`) y con las mismas gráficas que la pestaña Training; sin ellos,
-  la pérdida de entrenamiento y validación por época y el aviso de la opción. *GPUs*: la muestra
+  la pérdida de entrenamiento y validación por época y el aviso de la opción. *En qué se va el paso*
+  (`StepBreakdown`, funciones puras `stepSplit`/`stepPartsMs` en `lib/consoleCharts.ts`): con las
+  claves `prep/fwd/bwd/opt/other_time_s` del evento `batch` ([desglose](eventos.md)), una barra con
+  la mediana de los últimos 50 batches (espera de datos, preparación, *forward*, *backward*,
+  optimizador y otros, en % y ms; los porcentajes reparten la suma de las medianas) y, debajo, cada
+  batch apilado en ms. Con más de un proceso la etiqueta del *backward* dice "+ sincronización de
+  gradientes". Un run sin desglose (anterior, heterogéneo, varias GPU en model-parallel o `--trace deep` con `batch-table`) conserva solo la gráfica de espera y paso y lo avisa. La
+  API (`PaceBatches` en `/training`) expone las mismas cinco series, `None` en un run antiguo. *GPUs*: la muestra
   actual de cada GPU (solo mientras sigue vivo) y su historia de uso, memoria, potencia y
   temperatura, con las gráficas y tablas de la vista System. Cada serie guarda como mucho 3000
   puntos: al pasar, se queda uno de cada dos y de los nuevos uno de cada `stride`, así que todo el

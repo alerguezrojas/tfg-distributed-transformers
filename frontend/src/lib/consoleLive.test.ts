@@ -20,6 +20,8 @@ const start = ev("run_start", 0, { model: "vit_small_patch16_224", epochs: 3, se
 const batch = (epoch: number, b: number, n: number, m: Record<string, number>, dt = 1) => ev("batch", dt, { epoch, batch: b, n_batches: n, metrics: m });
 const gpu = (util: number, mem: number) => ({ index: 0, name: "RTX 3060 Ti", util_pct: util, mem_used_mb: mem, mem_total_mb: 8192, power_w: 180, temp_c: 60 });
 
+const NO_PHASES = { prep: null, fwd: null, bwd: null, opt: null, other: null };
+
 describe("series of the live charts", () => {
   it("places each batch at its fractional epoch with its metrics", () => {
     const s = applyUpdate(EMPTY, {
@@ -31,8 +33,8 @@ describe("series of the live charts", () => {
       log: [],
     });
     expect(s.batches.points).toEqual([
-      { x: 0.5, loss: 0.7, running: 0.8, lr: 1e-4, rate: 900, step: 0.07, wait: 0.001 },
-      { x: 2, loss: 0.4, running: null, lr: null, rate: null, step: null, wait: null },
+      { x: 0.5, loss: 0.7, running: 0.8, lr: 1e-4, rate: 900, step: 0.07, wait: 0.001, ...NO_PHASES },
+      { x: 2, loss: 0.4, running: null, lr: null, rate: null, step: null, wait: null, ...NO_PHASES },
     ]);
     const b = batchSeries(s.batches);
     expect(b.x).toEqual([0.5, 2]);

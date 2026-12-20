@@ -4373,13 +4373,23 @@ export interface components {
          * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
          */
         PaceBatches: {
+            /** Bwd Time S */
+            bwd_time_s: (number | null)[];
             /** Data Time S */
             data_time_s: (number | null)[];
+            /** Fwd Time S */
+            fwd_time_s: (number | null)[];
             /**
              * N Events
              * @description Batch events kept by the server (the most recent ones).
              */
             n_events: number;
+            /** Opt Time S */
+            opt_time_s: (number | null)[];
+            /** Other Time S */
+            other_time_s: (number | null)[];
+            /** Prep Time S */
+            prep_time_s: (number | null)[];
             /**
              * Progress
              * @description Fractional epoch: (epoch - 1) + batch / n_batches.

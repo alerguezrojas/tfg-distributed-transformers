@@ -118,6 +118,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "pred.c.no",
   "pred.c.errorTip",
   "xray.fwd",
+  "step.fwd",
+  "step.bwd",
   "xray.bwd",
 ]);
 

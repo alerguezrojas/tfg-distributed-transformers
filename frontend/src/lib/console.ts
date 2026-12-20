@@ -50,6 +50,12 @@ export type BatchPoint = {
   rate: number | null;
   step: number | null;
   wait: number | null;
+  /** Split of ``step`` (seconds); null in a run that predates it. */
+  prep: number | null;
+  fwd: number | null;
+  bwd: number | null;
+  opt: number | null;
+  other: number | null;
 };
 
 /** One ``system`` sample: ``t`` is the event time (Unix seconds). */
@@ -216,6 +222,11 @@ function foldEvent(s: ConsoleState, ev: StreamEvent, push: (item: Omit<TimelineI
           rate: num(m.samples_per_s),
           step: num(m.step_time_s),
           wait: num(m.data_time_s),
+          prep: num(m.prep_time_s),
+          fwd: num(m.fwd_time_s),
+          bwd: num(m.bwd_time_s),
+          opt: num(m.opt_time_s),
+          other: num(m.other_time_s),
         });
       }
       return out;
