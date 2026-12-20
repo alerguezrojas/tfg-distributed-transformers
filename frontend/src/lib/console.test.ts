@@ -59,7 +59,7 @@ describe("applyUpdate", () => {
   });
 
   it("keeps the last log lines and counts anomalies", () => {
-    const lines = Array.from({ length: MAX_LOG_LINES + 10 }, (_, k) => ({ n: k + 1, text: `l${k + 1}`, anomaly: k === 3 }));
+    const lines = Array.from({ length: MAX_LOG_LINES + 10 }, (_, k) => ({ n: k + 1, text: `l${k + 1}`, anomaly: k === 3 || k === MAX_LOG_LINES + 5 }));
     const s = applyUpdate(EMPTY, { events: [], log: lines });
     expect(s.log).toHaveLength(MAX_LOG_LINES);
     expect(s.log[0]!.n).toBe(11);
@@ -128,5 +128,22 @@ describe("filterTimeline", () => {
     expect(kinds({ epochs: false, alerts: false, inspect: false })).toEqual(["start", "end"]);
     expect(kinds({ epochs: true, alerts: true, inspect: false })).toEqual(["start", "epoch", "alert", "end"]);
     expect(kinds({ epochs: false, alerts: false, inspect: true })).toEqual(["start", "inspect", "end"]);
+  });
+});
+
+describe("reset and anomalies", () => {
+  it("starts the events over when the file was replaced, keeping the log", () => {
+    const a = applyUpdate(EMPTY, { events: [start, ev("epoch_start", 1, { epoch: 1 })], log: [{ n: 1, text: "x", anomaly: true }] });
+    const b = applyUpdate(a, { events: [ev("run_start", 100, { epochs: 2 })], log: [], reset: true });
+    expect(b.timeline.map((i) => i.kind)).toEqual(["start"]);
+    expect(b.epoch).toBeNull();
+    expect(b.epochs).toBe(2);
+    expect(b.log).toHaveLength(1);
+  });
+
+  it("counts the anomalies of the lines it keeps", () => {
+    const first = applyUpdate(EMPTY, { events: [], log: [{ n: 1, text: "OOM", anomaly: true }] });
+    const lines = Array.from({ length: MAX_LOG_LINES }, (_, k) => ({ n: k + 2, text: "ok", anomaly: false }));
+    expect(applyUpdate(first, { events: [], log: lines }).anomalies).toBe(0);
   });
 });

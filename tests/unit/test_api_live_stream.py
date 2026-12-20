@@ -63,7 +63,7 @@ def files(tmp_path):
 def test_cursor_round_trip_and_rejects_anything_else():
     c = ls.Cursor(120, 4096, 31)
     assert ls.Cursor.parse(str(c)) == c
-    for bad in (None, "", "1.2", "a.b.c", "1.2.3.4", "-1.2.3", "1" * 16 + ".0.1"):
+    for bad in (None, "", "1.2", "a.b.c", "1.2.3.4", "-1.2.3", "1" * 16 + ".0.1", "\u00b2.0.1", "\u0661.0.1"):
         assert ls.Cursor.parse(bad) is None
 
 
@@ -196,7 +196,31 @@ def test_a_run_without_events_streams_its_log(files):
     log.write_text("only a log\n", encoding="utf-8")
     msgs = _parse(_collect(None, log, clock=lambda: log.stat().st_mtime + 10_000))
     assert msgs[1][2] == {"events": [], "log": [{"n": 1, "text": "only a log", "anomaly": False}]}
-    assert msgs[-1][1] == "end"
+    assert msgs[-1][1:] == ("end", {"status": "unknown"})
+
+
+def test_a_log_only_run_ends_with_the_run_pages_state(files):
+    """103 of the repo's runs have no events: a finished one must not read as stalled."""
+    _, log = files
+    log.write_text("Entrenamiento completado\n", encoding="utf-8")
+    msgs = _parse(_collect(None, log, known_status="completed", clock=lambda: log.stat().st_mtime + 10_000))
+    assert msgs[-1][1:] == ("end", {"status": "completed"})
+
+
+def test_a_known_state_that_is_not_final_still_gives_stalled(files):
+    events, log = files
+    _write(events, [_ev("run_start")])
+    msgs = _parse(_collect(events, log, known_status="running", clock=lambda: events.stat().st_mtime + 10_000))
+    assert msgs[-1][1:] == ("end", {"status": "stalled"})
+
+
+def test_a_replaced_events_file_tells_the_client_to_start_over(files):
+    events, log = files
+    _write(events, [_ev("run_start"), _ev("epoch_start", epoch=1)])
+    cursor = ls.Cursor(events.stat().st_size + 500, 0, 1)
+    msgs = _parse(_collect(events, log, cursor, limit=2, clock=lambda: events.stat().st_mtime))
+    assert msgs[1][2]["reset"] is True
+    assert [e["type"] for e in msgs[1][2]["events"]] == ["run_start", "epoch_start"]
 
 
 # ── route ──────────────────────────────────────────────────────────────────────────────────────
@@ -219,6 +243,11 @@ def test_route_resumes_from_last_event_id(make_client):  # noqa: F811
     last_id = first[-1].split("\n")[0].removeprefix("id: ")
     again = client.get(f"/api/runs/{STAMP}/stream", headers={"Last-Event-ID": last_id}).text
     assert "event: update" not in again and "event: end" in again
+
+
+def test_route_rejects_a_cursor_with_unicode_digits(make_client):  # noqa: F811
+    r = make_client().get(f"/api/runs/{STAMP}/stream", params={"cursor": "\u00b2.0.1"})
+    assert r.status_code == 200 and "event: end" in r.text
 
 
 def test_route_unknown_run_is_404(make_client):  # noqa: F811

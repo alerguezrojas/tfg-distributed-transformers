@@ -4,7 +4,8 @@
 /** One event of the run as the stream sends it (docs/eventos.md; inspection events without payload). */
 export type StreamEvent = { v: number; type: string; time: number } & Record<string, unknown>;
 export type LogLine = { n: number; text: string; anomaly: boolean };
-export type StreamUpdate = { events: StreamEvent[]; log: LogLine[] };
+/** ``reset``: the events file was replaced; the events start over (the log is kept). */
+export type StreamUpdate = { events: StreamEvent[]; log: LogLine[]; reset?: boolean };
 
 /** What the timeline shows. ``inspect`` marks the inspection events (layers, histograms, x-ray...). */
 export type TimelineKind = "start" | "epoch" | "alert" | "stop" | "end" | "inspect";
@@ -87,7 +88,8 @@ const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 /** The state after one update of the stream. Returns a new object (the old one is not touched). */
-export function applyUpdate(state: ConsoleState, update: StreamUpdate): ConsoleState {
+export function applyUpdate(previous: ConsoleState, update: StreamUpdate): ConsoleState {
+  const state = update.reset ? { ...EMPTY, log: previous.log, anomalies: previous.anomalies } : previous;
   let s: ConsoleState = { ...state };
   const items: TimelineItem[] = [];
   let next = state.timeline.length ? state.timeline[state.timeline.length - 1]!.key + 1 : 0;
@@ -98,7 +100,7 @@ export function applyUpdate(state: ConsoleState, update: StreamUpdate): ConsoleS
   if (items.length) s.timeline = [...state.timeline, ...items].slice(-MAX_TIMELINE);
   if (update.log.length) {
     s.log = [...state.log, ...update.log].slice(-MAX_LOG_LINES);
-    s.anomalies = state.anomalies + update.log.filter((l) => l.anomaly).length;
+    s.anomalies = s.log.filter((l) => l.anomaly).length; // of the lines kept, as the filter shows
   }
   return s;
 }

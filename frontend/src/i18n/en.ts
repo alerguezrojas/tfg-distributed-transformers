@@ -1941,6 +1941,10 @@ export const en = {
   "console.kept": "last {n} lines",
   "console.noIssues": "No line reports an anomaly.",
   "console.noLog": "The log has no lines yet.",
+  "console.status.error": "The server refused the stream",
+  "console.errorHint": "Reload the page to try again.",
+  "console.final.unknown": "The run's end is not recorded",
+  "console.noStream": "This run has no event stream: the console only shows its log.",
 } as const;
 
 export type MessageKey = keyof typeof en;

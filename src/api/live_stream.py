@@ -3,11 +3,14 @@
 Read-only and without torch. The stream follows two files by byte offset, the run's
 ``events_*.jsonl`` and its ``train_*.log``, and sends what was appended since the last read:
 
-- ``update``: ``{"events": [...], "log": [{"n", "text", "anomaly"}, ...]}``. The heavy inspection
+- ``update``: ``{"events": [...], "log": [{"n", "text", "anomaly"}, ...]}``, with ``"reset": true``
+  if the events file was replaced (the client starts its events over). The heavy inspection
   events (layers, histograms, xray...) go without their payload: the console only places them on
   the timeline, and their pages read them in full.
 - ``end``: ``{"status"}``, once the run has ended (``run_end`` or nothing written for
-  ``DEFAULT_STALLED_AFTER_S``) and everything written was sent. The client closes then.
+  ``DEFAULT_STALLED_AFTER_S``) and everything written was sent. Without ``run_end`` the status is
+  the Run page's when it is a final one (a run that only has a log), else ``stalled`` or
+  ``unknown``. The client closes then.
 - A comment (``: ping``) every ``PING_S`` with nothing new, so that proxies and the browser keep
   the connection and the server notices a closed tab.
 
@@ -21,11 +24,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from starlette.concurrency import run_in_threadpool
 
 from src.web.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
 from src.web.log_anomalies import is_anomaly
@@ -44,6 +50,7 @@ FULL_TYPES = frozenset({"epoch_start", "batch", "epoch_end", "early_stop", "hear
 _RUN_START_KEYS = ("run_id", "dataset", "task", "model", "mode", "world_size", "epochs",
                    "select_metric", "job_id")
 _SLIM_KEYS = ("v", "type", "time", "epoch", "kind", "level")
+_CURSOR = re.compile(r"\d{1,15}\.\d{1,15}\.\d{1,15}", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -62,10 +69,9 @@ class Cursor:
         """The cursor of an id sent by the stream, or None if it is not one."""
         if not text:
             return None
-        parts = text.strip().split(".")
-        if len(parts) != 3 or not all(p.isdigit() and len(p) <= 15 for p in parts):
+        if not _CURSOR.fullmatch(text.strip()):
             return None
-        events, log, line = (int(p) for p in parts)
+        events, log, line = (int(p) for p in text.strip().split("."))
         return cls(events, log, max(line, 1))
 
 
@@ -73,8 +79,8 @@ def read_lines(path: Path | None, offset: int,
                limit: int | None = None) -> tuple[list[bytes], int, bool]:
     """The complete lines appended to ``path`` after ``offset`` (at most ``limit`` bytes), the
     offset after the last one and whether the file was read again from the start (it is shorter
-    than ``offset``: replaced). A line longer than ``limit`` is skipped, so it cannot stop the
-    stream."""
+    than ``offset``: replaced). The first ``limit`` bytes of a longer line are dropped, so it cannot
+    stop the stream; its rest arrives as a line of its own."""
     if path is None:
         return [], offset, False
     limit = limit or CHUNK_BYTES
@@ -165,8 +171,11 @@ def log_entries(lines: list[bytes], first: int) -> list[dict[str, Any]]:
 
 
 def _final_status(events_path: Path | None, log_path: Path | None, run_end: dict | None,
-                  now: float, stalled_after_s: float) -> str | None:
-    """The run's final state, or None while it may still write."""
+                  known_status: str | None, now: float, stalled_after_s: float) -> str | None:
+    """The run's final state, or None while it may still write. Without a ``run_end`` and with
+    nothing written for ``stalled_after_s``: the state the Run page gives (``known_status``, from
+    the log for a run without events) if it is a final one; else ``stalled`` for a run whose events
+    stopped and ``unknown`` for a run that only has a log."""
     if run_end is not None:
         status = run_end.get("status")
         return status if status in FINAL_STATES else "completed"
@@ -177,9 +186,12 @@ def _final_status(events_path: Path | None, log_path: Path | None, run_end: dict
                 mtimes.append(path.stat().st_mtime)
         except OSError:
             pass
-    if not mtimes or now - max(mtimes) > stalled_after_s:
-        return "stalled"
-    return None
+    if mtimes and now - max(mtimes) <= stalled_after_s:
+        return None
+    if known_status in FINAL_STATES:
+        return known_status
+    has_events = events_path is not None and events_path.is_file()
+    return "stalled" if has_events else "unknown"
 
 
 def _message(event: str, data: dict[str, Any], cursor: Cursor | None = None) -> str:
@@ -187,40 +199,71 @@ def _message(event: str, data: dict[str, Any], cursor: Cursor | None = None) -> 
     return f"{head}event: {event}\ndata: {json.dumps(data, separators=(',', ':'), allow_nan=False)}\n\n"
 
 
-async def stream(events_path: Path | None, log_path: Path | None, cursor: Cursor | None,
-                 disconnected: Callable[[], Awaitable[bool]], *, poll_s: float = POLL_S,
-                 ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
-                 stalled_after_s: float = DEFAULT_STALLED_AFTER_S,
-                 clock: Callable[[], float] = time.time) -> AsyncIterator[str]:
-    """The SSE messages of one run from ``cursor`` (None: first connection) until it ends, the
-    client goes away or ``max_s`` passes."""
+@dataclass
+class _Tick:
+    """What one read of the two files gave."""
+
+    events: list[dict[str, Any]]
+    log: list[dict[str, Any]]
+    cursor: Cursor
+    run_end: dict | None
+    reset: bool          # the events file was replaced: the client starts over
+    more: bool           # a complete line is still unread (a backlog): read on without waiting
+
+
+def _read_tick(events_path: Path | None, log_path: Path | None, cursor: Cursor) -> _Tick:
+    """One read of both files from ``cursor`` (blocking: the stream runs it in a thread)."""
+    raw_events, ev_offset, ev_restarted = read_lines(events_path, cursor.events)
+    raw_log, log_offset, log_restarted = read_lines(log_path, cursor.log)
+    first_line = 1 if log_restarted else cursor.line
+    events, run_end = [], None
+    for raw in raw_events:
+        ev = parse_event(raw)
+        if ev is None:
+            continue
+        if ev["type"] == "run_end":
+            run_end = ev
+        events.append(slim_event(ev))
+    entries = log_entries(raw_log, first_line)
+    return _Tick(events, entries, Cursor(ev_offset, log_offset, first_line + len(raw_log)), run_end,
+                 ev_restarted, _more_waiting(events_path, ev_offset, log_path, log_offset))
+
+
+def _start(events_path: Path | None, log_path: Path | None,
+           cursor: Cursor | None) -> tuple[Cursor, dict | None]:
+    """Where the stream starts and the ``run_end`` already sent before it (blocking)."""
     if cursor is None:
         log_offset, line = tail_start(log_path)
         cursor = Cursor(0, log_offset, line)
+    return cursor, sent_run_end(events_path, cursor.events)
+
+
+async def stream(events_path: Path | None, log_path: Path | None, cursor: Cursor | None,
+                 disconnected: Callable[[], Awaitable[bool]], *, known_status: str | None = None,
+                 poll_s: float = POLL_S, ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
+                 stalled_after_s: float = DEFAULT_STALLED_AFTER_S,
+                 clock: Callable[[], float] = time.time) -> AsyncIterator[str]:
+    """The SSE messages of one run from ``cursor`` (None: first connection) until it ends, the
+    client goes away or ``max_s`` passes. ``known_status`` is the run's state as the Run page
+    gives it, for the end of a run without ``run_end``. The file reads run in a worker thread, so
+    a long backlog does not hold up the rest of the API."""
+    cursor, run_end = await run_in_threadpool(_start, events_path, log_path, cursor)
     yield f"retry: {RETRY_MS}\n\n"
     started = last_sent = clock()
-    run_end = sent_run_end(events_path, cursor.events)
     while True:
-        raw_events, ev_offset, _ = read_lines(events_path, cursor.events)
-        raw_log, log_offset, restarted = read_lines(log_path, cursor.log)
-        first_line = 1 if restarted else cursor.line
-        events = []
-        for raw in raw_events:
-            ev = parse_event(raw)
-            if ev is None:
-                continue
-            if ev["type"] == "run_end":
-                run_end = ev
-            events.append(slim_event(ev))
-        entries = log_entries(raw_log, first_line)
-        cursor = Cursor(ev_offset, log_offset, first_line + len(raw_log))
+        tick = await run_in_threadpool(_read_tick, events_path, log_path, cursor)
+        cursor = tick.cursor
+        run_end = tick.run_end or (None if tick.reset else run_end)
         now = clock()
-        if events or entries:
-            yield _message("update", {"events": events, "log": entries}, cursor)
+        if tick.events or tick.log or tick.reset:
+            data: dict[str, Any] = {"events": tick.events, "log": tick.log}
+            if tick.reset:
+                data["reset"] = True
+            yield _message("update", data, cursor)
             last_sent = now
-        if _more_waiting(events_path, ev_offset, log_path, log_offset):
+        if tick.more and now - started <= max_s:
             continue                                    # a backlog: read on without waiting
-        status = _final_status(events_path, log_path, run_end, now, stalled_after_s)
+        status = _final_status(events_path, log_path, run_end, known_status, now, stalled_after_s)
         if status is not None:
             yield _message("end", {"status": status})
             return

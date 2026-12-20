@@ -1,9 +1,9 @@
 import { useEffect, useReducer, useState } from "react";
 import { EMPTY, applyUpdate, type ConsoleState, type StreamUpdate } from "./console";
 
-/** Where the connection is: opening, following the run, trying again after a cut, or over (the run
- * ended and everything was received). */
-export type StreamStatus = "connecting" | "live" | "reconnecting" | "ended";
+/** Where the connection is: opening, following the run, trying again after a cut, over (the run
+ * ended and everything was received) or refused by the server (an HTTP error: the browser gives up). */
+export type StreamStatus = "connecting" | "live" | "reconnecting" | "ended" | "error";
 
 function reducer(state: ConsoleState, update: StreamUpdate): ConsoleState {
   return applyUpdate(state, update);
@@ -32,7 +32,7 @@ export function useRunStream(runId: string): { state: ConsoleState; status: Stre
     });
     source.onerror = () => {
       // CONNECTING: the browser is already trying again; CLOSED: it gave up (a 404, say).
-      setStatus((s) => (s === "ended" ? s : source.readyState === EventSource.CLOSED ? "ended" : "reconnecting"));
+      setStatus((s) => (s === "ended" ? s : source.readyState === EventSource.CLOSED ? "error" : "reconnecting"));
     };
     return () => source.close();
   }, [runId]);

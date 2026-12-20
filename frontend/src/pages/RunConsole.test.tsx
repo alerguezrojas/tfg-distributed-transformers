@@ -99,3 +99,25 @@ describe("Console", () => {
     expect(screen.getByText("CUDA out of memory")).toBeInTheDocument();
   });
 });
+
+describe("Console errors", () => {
+  it("says the server refused the stream instead of inventing an end", async () => {
+    renderConsole();
+    await screen.findByRole("heading", { name: "Console", level: 1 });
+    const source = FakeSource.last!;
+    source.readyState = FakeSource.CLOSED;
+    act(() => source.onerror?.());
+    expect(screen.getByText("The server refused the stream")).toBeInTheDocument();
+    expect(screen.queryByText("Run finished")).not.toBeInTheDocument();
+  });
+
+  it("tells a run without events from one still starting", async () => {
+    renderConsole();
+    await screen.findByRole("heading", { name: "Console", level: 1 });
+    const source = FakeSource.last!;
+    source.send("update", { events: [], log: [{ n: 1, text: "Entrenamiento completado", anomaly: false }] });
+    source.send("end", { status: "completed" });
+    expect(screen.getByText("This run has no event stream: the console only shows its log.")).toBeInTheDocument();
+    expect(screen.getByText("Run finished")).toBeInTheDocument();
+  });
+});

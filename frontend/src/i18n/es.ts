@@ -1942,4 +1942,8 @@ export const es: Record<MessageKey, string> = {
   "console.kept": "últimas {n} líneas",
   "console.noIssues": "Ninguna línea avisa de una anomalía.",
   "console.noLog": "El log aún no tiene líneas.",
+  "console.status.error": "El servidor rechazó el flujo",
+  "console.errorHint": "Recarguen la página para volver a intentarlo.",
+  "console.final.unknown": "El final del run no está registrado",
+  "console.noStream": "Este run no tiene flujo de eventos: la consola solo muestra su log.",
 };

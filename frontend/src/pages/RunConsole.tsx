@@ -34,7 +34,8 @@ export function RunConsole() {
 function Console({ runId }: { runId: string }) {
   const t = useT();
   const { state, status, finalStatus } = useRunStream(runId);
-  const now = useNow(status === "ended" ? null : 1000);
+  const over = status === "ended" || status === "error";
+  const now = useNow(over ? null : 1000);
   return (
     <Page className="flex flex-col gap-8 md:gap-10">
       <header className="flex flex-col gap-1.5">
@@ -42,13 +43,13 @@ function Console({ runId }: { runId: string }) {
         <p className="m-0 max-w-2xl text-base text-ink-2">{t("console.lead")}</p>
       </header>
       <Section title={t("console.progress")} description={<Connection status={status} finalStatus={finalStatus} state={state} now={now} />}>
-        <Progress state={state} now={now} live={status !== "ended"} />
+        <Progress state={state} now={now} live={!over} />
       </Section>
       <Section title={t("console.timeline")} description={t("console.timelineDesc")}>
         <Timeline state={state} />
       </Section>
       <Section title={t("console.log")} description={t("console.logDesc")}>
-        <LiveLog state={state} live={status !== "ended"} />
+        <LiveLog state={state} live={!over} />
       </Section>
     </Page>
   );
@@ -65,14 +66,23 @@ function useNow(ms: number | null): number {
   return now;
 }
 
-const STATUS_TONE: Record<StreamStatus, Tone> = { connecting: "info", live: "ok", reconnecting: "warn", ended: "neutral" };
+const STATUS_TONE: Record<StreamStatus, Tone> = { connecting: "info", live: "ok", reconnecting: "warn", ended: "neutral", error: "error" };
 
 function Connection({ status, finalStatus, state, now }: { status: StreamStatus; finalStatus: string | null; state: ConsoleState; now: number }) {
   const t = useT();
   const quiet = silenceSeconds(state, now);
   if (status === "ended") {
-    const key = `console.final.${finalStatus ?? "completed"}` as MessageKey;
+    // The end message names how the run ended; without one, only that the stream closed.
+    const key = (finalStatus ? `console.final.${finalStatus}` : "console.status.ended") as MessageKey;
     return <StatePill tone="neutral">{t(key)}</StatePill>;
+  }
+  if (status === "error") {
+    return (
+      <span className="flex flex-col gap-1">
+        <StatePill tone="error">{t("console.status.error")}</StatePill>
+        <span className="text-ui text-ink-2">{t("console.errorHint")}</span>
+      </span>
+    );
   }
   return (
     <span className="flex flex-col gap-1">
@@ -111,7 +121,7 @@ function Bar({ label, frac }: { label: string; frac: number | null }) {
 function Progress({ state, now, live }: { state: ConsoleState; now: number; live: boolean }) {
   const t = useT();
   const s = state;
-  if (!s.header && s.timeline.length === 0) return <p className="m-0 text-ui text-ink-2">{t("console.waiting")}</p>;
+  if (!s.header && s.timeline.length === 0) return <p className="m-0 text-ui text-ink-2">{t(live ? "console.waiting" : "console.noStream")}</p>;
   // Elapsed up to the end, or to now while the run is followed live (a stalled run: its last event).
   const until = s.end ? s.end.time : live ? Math.max(now, s.lastTime ?? now) : s.lastTime;
   const elapsed = s.startTime != null && until != null ? until - s.startTime : null;

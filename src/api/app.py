@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
@@ -137,10 +138,14 @@ async def get_stream(run_id: str, request: Request,
                      store: RunStore = Depends(get_store)) -> StreamingResponse:
     """What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).
     It resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without
-    either, it starts with the whole events file and the tail of the log. It ends when the run does."""
+    either, it starts with the whole events file and the tail of the log. It ends when the run does
+    (a run without ``run_end``: with the state the Run page gives it)."""
     run = _run_or_404(store, run_id)
     start = live_stream.Cursor.parse(last_event_id) or live_stream.Cursor.parse(cursor)
-    body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected)
+    # The Run page's state: how a run without run_end (one that only has a log) ended.
+    known = (await run_in_threadpool(store.summary, run)).state
+    body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected,
+                              known_status=known)
     return StreamingResponse(body, media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
