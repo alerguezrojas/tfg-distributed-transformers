@@ -161,7 +161,7 @@ cómputo más sincronización. En el formulario del predictor y en la CLI es el 
 ("dataset en memoria").
 
 **Validación (fuera de muestra: no se ajusta nada).** Los 82 runs de MedMNIST de `logs/` con todo
-lo que el predictor necesita (DermaMNIST, PathMNIST y ChestMNIST; 3060 Ti, V100 y T4; ViT, DeiT,
+lo que el predictor necesita (DermaMNIST 38, PathMNIST 34, ChestMNIST 5 y BreastMNIST 5; 3060 Ti, V100 y T4; ViT, DeiT,
 Swin, ConvNeXt, ResNet-50 y MatViT), comparando la época predicha con la medida (mediana sin la
 primera época), como en `/predictor/runs`:
 

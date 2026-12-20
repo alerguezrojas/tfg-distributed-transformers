@@ -52,6 +52,12 @@ DatasetInput = Callable[[str], "tuple[int, int] | None"]
 SpecResolver = Callable[[str, int, int, int], "ModelSpec | None"]
 
 
+def disk_of(dataset: str | None) -> str:
+    """The predictor's disk for ``dataset``: ``"ram"`` when its card says it is loaded whole into
+    memory (no disk floor), ``"ssd"`` otherwise (also for an unknown or missing name)."""
+    return "ram" if dataset and card_of(dataset).in_memory else "ssd"
+
+
 def dataset_input(name: str) -> tuple[int, int] | None:
     """``(in_chans, num_classes)`` of a registered dataset, or None if it is unknown.
 
@@ -207,7 +213,7 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     gpu, source = _device_name(manifest), _FROM_MANIFEST
     if gpu is None:
         gpu, source = fallback_gpu if fallback_gpu else (None, "")
-    disk = "ram" if card_of(dataset).in_memory else "ssd"
+    disk = disk_of(dataset)
     if disk == "ram":
         notes.append(tr("dataset held in memory: no disk floor",
                         "dataset cargado en memoria: sin suelo de disco"))

@@ -530,6 +530,7 @@ def test_a_dataset_in_memory_has_no_disk_floor():
     from src.performance_model import DISK_RIO, estimate_rio, predict
     assert math.isinf(DISK_RIO["ram"]) and math.isinf(estimate_rio("ram"))
     assert estimate_rio("ram", measured=500.0) == 500.0               # a real probe still wins
+    assert math.isinf(estimate_rio("ram", nfs=True))                   # in memory: NFS does not apply
     for strategy, n in (("single", 1), ("ddp", 2)):
         p = predict(strategy, "vit_small_patch16_224", "Tesla T4", n_gpus=n, dataset_size=10000,
                     batch=64, precision="amp", epochs=1, disk_type="ram")
