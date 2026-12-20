@@ -6,6 +6,33 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Desglose del paso de entrenamiento en directo** ([`docs/eventos.md`](docs/eventos.md),
+  "Desglose del paso"; [`docs/web_v2.md`](docs/web_v2.md)). Cada evento `batch` lleva cinco claves
+  más que suman `step_time_s`: preparación (copia a la GPU, mixup), *forward*, *backward* (en DDP,
+  con la sincronización de gradientes que no se solapa), optimizador y otros. En CUDA se miden con
+  eventos de la GPU sin sincronizar; solo con hooks de batch (monitor de batches o `--monitor`), y
+  no con varias GPU en un proceso. La consola en directo lo muestra en el panel "En qué se va el
+  paso": reparto mediano y área apilada por batch. Comprobado en la 3060 Ti (ViT-S, DermaMNIST,
+  AMP): forward 61 ms, backward 148 ms, optimizador 7 ms y preparación 7 ms de 224 ms; el coste de
+  medir no se nota (224,0 frente a 223,7 ms por paso). Los números del test *golden* no cambian.
+- **`paravit sync`: seguir desde la web los runs de un clúster** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`cluster/README.md`](cluster/README.md)). Trae por `ssh` + `rsync` solo los logs recientes del
+  remoto (sección `remote:` del perfil de máquina, `configs/machines/verode.yaml`), reutilizando la
+  conexión SSH que abre el autor: nunca pide ni guarda contraseñas, nunca borra (`--update`,
+  `--no-links`, sin `--delete`) y el usuario y el host van por la línea de comandos o el entorno,
+  no en el repo. Escribe un estado en `jobs/remote/<perfil>.json` (última sincronización, errores,
+  desfase de reloj y cola de Slurm) que la página *Active* muestra en "Clústeres remotos"; los runs
+  remotos aparecen en directo con la hora corregida por el desfase. Probado con un `rsync` real y
+  un `ssh` simulado; queda la prueba contra VERODE.
+- **Cola de trabajos y "relanzar con cambios"** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`docs/guia_de_uso.md`](docs/guia_de_uso.md)). En Launch, "Añadir a la cola" (y
+  `paravit train --queue`, `paravit jobs queue`): un trabajador aparte (instancia única con
+  `flock`) lanza las entradas de una en una cuando no hay ningún trabajo en marcha ni la GPU está
+  ocupada, revalida cada entrada antes de lanzarla y nunca lanza dos veces la misma; se puede
+  pausar, reordenar y quitar. "Relanzar con cambios", en un run o un trabajo, abre el formulario
+  relleno desde su `job.json` o su manifiesto (`GET /api/launch/prefill`), dice lo que no se pudo
+  trasladar y marca lo que se cambia. Probado en la web real: tres entrenamientos encolados
+  lanzados en orden sin solaparse y el trabajador cerrado al vaciarse la cola.
 - **Página *Active* (*En curso*) en la web v2, con avisos del navegador**
   ([`docs/web_v2.md`](docs/web_v2.md), "Lo que está en curso"). Una vista de todo lo que se está
   ejecutando: cada run con su barra (por batches si hay monitor de batch), tiempo transcurrido, fin
