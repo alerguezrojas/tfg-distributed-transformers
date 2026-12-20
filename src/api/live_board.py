@@ -13,7 +13,8 @@ consulta vuelve a plegar su fichero de eventos entero (unos 0,1 s por cada 10 MB
 
 "Entrenando" pide aquí además un evento reciente: el estado de la web mira la fecha del fichero, y una
 copia de logs sin conservarla (``cp``, ``scp`` sin ``-p``) haría pasar por vivo, unos minutos, a un run
-muerto. Los runs sin eventos (``--trace off``) salen mientras escriben su log, sin pasar por
+muerto. Un run copiado de un clúster (``paravit sync``) trae la hora del reloj del clúster: se le
+aplica el desfase medido al sincronizar (``clock_offset_s``). Los runs sin eventos (``--trace off``) salen mientras escriben su log, sin pasar por
 "terminados" ni dar avisos: sin ``run_end`` no hay cómo saber cuándo acabaron.
 """
 from __future__ import annotations
@@ -26,6 +27,7 @@ from typing import Any
 from src.api import launch, launch_schemas as ls, schemas
 from src.api.service import RunStore, _count, _num, live_progress, state_label
 from src.jobs import runner
+from src.remote import state as remote_state
 from src.web.events_reader import (COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FAILED,
                                    INTERRUPTED, RUNNING, STALLED, WAITING, RunState)
 from src.web.run_registry import RunInfo
@@ -105,10 +107,23 @@ def _state_now(summary_state: str, run: RunInfo, state: RunState | None, now: fl
     return summary_state
 
 
+def _remotes(jobs_dir: Path) -> list[schemas.RemoteSync]:
+    """The remote clusters' state files (``paravit sync``); never touches the network."""
+    out = []
+    for raw in remote_state.read_states(jobs_dir):
+        try:
+            out.append(schemas.RemoteSync.model_validate(raw))
+        except ValueError:
+            continue
+    return out
+
+
 def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
-             written_at: float | None = None, now: float | None = None) -> schemas.LiveRun:
-    """One run as the page Active shows it."""
-    now = time.time() if now is None else now
+             written_at: float | None = None, now: float | None = None,
+             clock_offset: float = 0.0) -> schemas.LiveRun:
+    """One run as the page Active shows it. ``clock_offset``: the clock of the machine that wrote it
+    minus this one (a run synced from a cluster stamps its events with the cluster's clock)."""
+    now = (time.time() if now is None else now) + clock_offset
     s = store.summary(run)
     state = store.state(run)
     row = store.row(run, s)
@@ -155,6 +170,8 @@ def _ended_recently(item: schemas.LiveRun, now: float) -> bool:
 def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = None) -> schemas.LiveBoard:
     """What is running now, what went silent, what ended in the last hours and the jobs with no run."""
     now = time.time() if now is None else now
+    remotes = _remotes(jobs_dir)
+    offsets = {r.env: r.clock_offset_s or 0.0 for r in remotes}
     jobs = _jobs(store, jobs_dir, logs_dir, now)
     job_of = {j.run_id: j.id for j in jobs if j.run_id}
     horizon = now - max(ACTIVE_HOURS, RECENT_HOURS) * 3600
@@ -163,14 +180,15 @@ def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = N
         written = _newest_write(run)
         if written < horizon:
             continue
-        item = live_run(store, run, job_of.get(run.run_id), written, now)
-        if _is_active(item, now):
+        offset = offsets.get(run.env, 0.0)
+        item = live_run(store, run, job_of.get(run.run_id), written, now, offset)
+        if _is_active(item, now + offset):
             active.append(item)
-        elif _ended_recently(item, now):
+        elif _ended_recently(item, now + offset):
             ended.append(item)
     active.sort(key=lambda i: i.started_at or 0.0, reverse=True)
     ended.sort(key=lambda i: i.ended_at or 0.0, reverse=True)
     waiting = [j for j in jobs if j.run_id is None]
     return schemas.LiveBoard(now=now, active=active, ended=ended[:MAX_ENDED], jobs=waiting,
-                             recent_hours=RECENT_HOURS)
+                             recent_hours=RECENT_HOURS, remotes=remotes)
 

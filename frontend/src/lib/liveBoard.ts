@@ -1,6 +1,6 @@
 // What the page Live shows and what it warns about (pure: no React, no browser API).
 import { t } from "../i18n";
-import type { JobRow, LiveBoard, LiveRun } from "./api";
+import type { JobRow, LiveBoard, LiveRun, RemoteSync } from "./api";
 import { runHeading } from "./names";
 import { fmtMetric } from "./utils";
 
@@ -110,4 +110,17 @@ export function noticesBetween(prev: LiveBoard | undefined, next: LiveBoard): No
   const running = new Set(prev.jobs.filter((j) => j.status === "running").map((j) => j.id));
   for (const job of next.jobs) if (running.has(job.id) && job.status === "failed") out.push(jobNotice(job));
   return out;
+}
+
+/** A remote with no good sync for this long is flagged (``paravit sync --every`` runs far more often). */
+export const REMOTE_STALE_S = 300;
+
+export type RemoteHealth = "ok" | "failed" | "stale" | "never";
+
+/** How a remote cluster's sync stands: the latest attempt failed, the last good one is too old, or
+ * it never worked. A failed attempt wins over an old one: it says why. */
+export function remoteHealth(r: RemoteSync, now: number): RemoteHealth {
+  if (r.last_ok == null) return r.ok ? "stale" : "never";
+  if (!r.ok) return "failed";
+  return now - r.last_ok > REMOTE_STALE_S ? "stale" : "ok";
 }

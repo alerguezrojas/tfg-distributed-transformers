@@ -959,6 +959,43 @@ def dashboard(
 
 
 @app.command()
+def sync(
+    machine: Optional[str] = typer.Option(None, "--machine", help="Profile of the remote cluster "
+                                          "(its `remote:` section lists the log folders), e.g. verode."),
+    host: Optional[str] = typer.Option(None, "--host", help="user@host or an ~/.ssh/config alias "
+                                       "(else $PARAVIT_SYNC_HOST). Never stored in the repo."),
+    ssh_option: Optional[List[str]] = typer.Option(None, "--ssh-option", help="Extra ssh option, e.g. "
+                                                   "'-o ControlPath=~/.ssh/cm-verode' (repeatable; "
+                                                   "else $PARAVIT_SYNC_SSH_OPTS)."),
+    since_hours: float = typer.Option(24.0, "--since-hours", help="Only files modified in the last N hours."),
+    every: Optional[float] = typer.Option(None, "--every", help="Repeat every S seconds (Ctrl+C stops)."),
+) -> None:
+    """Copy the logs of a remote cluster into logs/<env>/ so the web shows its runs live.
+    Reuses an SSH connection you opened (BatchMode: never asks a password, never opens one)."""
+    from src.jobs import runner
+    from src.machine import load_profile
+    from src.remote import sync as rs
+
+    name = machine or os.environ.get("PARAVIT_MACHINE")
+    if not name:
+        console.print("[red]Missing --machine (the profile of the remote cluster, e.g. verode).[/red]")
+        raise typer.Exit(2)
+    profile = load_profile(name)
+    try:
+        config = rs.remote_config(profile.remote)
+        opts = rs.resolve_options(host, ssh_option, since_hours)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2)
+    if every is not None and every <= 0:
+        console.print("[red]--every must be greater than 0.[/red]")
+        raise typer.Exit(2)
+    env = profile.env or profile.name
+    console.print(f"Syncing {profile.name} -> logs/{env}/ (state: {runner.JOBS_DIR / 'remote' / (profile.name + '.json')})")
+    raise typer.Exit(rs.run_sync(profile.name, env, config, opts, every=every, echo=console.print))
+
+
+@app.command()
 def web(
     port: int = typer.Option(8600, help="Port of the web v2 server (always on 127.0.0.1)."),
     no_token: bool = typer.Option(False, "--no-token", help="Do not ask for the write token (any "

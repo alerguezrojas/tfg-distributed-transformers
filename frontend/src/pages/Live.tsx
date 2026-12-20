@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { useT } from "../i18n";
-import type { JobRow, LiveGpu, LiveRun } from "../lib/api";
-import { IDLE_MS, isTraining, runFraction, secondsSince } from "../lib/liveBoard";
+import { useT, type TFunction } from "../i18n";
+import type { MessageKey } from "../i18n/en";
+import type { JobRow, LiveGpu, LiveRun, RemoteSync } from "../lib/api";
+import { IDLE_MS, isTraining, REMOTE_STALE_S, remoteHealth, runFraction, secondsSince } from "../lib/liveBoard";
 import { LIVE_MS, liveText } from "../lib/live";
 import { NOTIFY_FLAG, notifyPermission, useLiveBoard, type NotifyPermission } from "../lib/liveHooks";
 import { runHeading } from "../lib/names";
@@ -48,6 +49,15 @@ export function LivePage() {
           {data.jobs.length > 0 && (
             <Section title={t("live.jobs")} description={t("live.jobsLead")}>
               <Jobs jobs={data.jobs} now={data.now} />
+            </Section>
+          )}
+          {(data.remotes ?? []).length > 0 && (
+            <Section title={t("live.remotes")} description={t("live.remotesLead")}>
+              <ul className="m-0 flex list-none flex-col gap-6 p-0">
+                {(data.remotes ?? []).map((r) => (
+                  <Remote key={r.name} remote={r} now={data.now} />
+                ))}
+              </ul>
             </Section>
           )}
           <Section title={t("live.ended")} description={t("live.endedLead", { h: data.recent_hours })}>
@@ -259,6 +269,96 @@ function Ended({ items }: { items: LiveRun[] }) {
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Slurm's own state name, translated when it is a known one. */
+function slurmState(state: string, t: TFunction): string {
+  return SLURM_STATES.has(state) ? t(`live.slurm.${state}` as MessageKey) : state;
+}
+const SLURM_STATES = new Set(["PENDING", "RUNNING", "COMPLETING", "SUSPENDED", "FAILED", "CANCELLED", "TIMEOUT"]);
+const SYNC_ERRORS = new Set(["no_connection", "timeout", "remote_failed", "rsync_failed", "no_rsync"]);
+
+function fmtSize(bytes: number): string {
+  if (bytes < 1024) return `${fmtInt(bytes)} B`;
+  return bytes < 1024 * 1024 ? `${fmtInt(bytes / 1024, 1)} KiB` : `${fmtInt(bytes / 1024 / 1024, 1)} MiB`;
+}
+
+/** One remote cluster: how fresh its copy of the logs is and what its scheduler holds. */
+function Remote({ remote: r, now }: { remote: RemoteSync; now: number }) {
+  const t = useT();
+  const health = remoteHealth(r, now);
+  const since = secondsSince(r.last_ok, now);
+  const reason = r.error_code && SYNC_ERRORS.has(r.error_code) ? t(`live.remote.error.${r.error_code}` as MessageKey) : (r.error ?? "");
+  const offset = r.clock_offset_s != null && Math.abs(r.clock_offset_s) >= 5 ? r.clock_offset_s : null;
+  return (
+    <li className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className="font-semibold">{r.name}</span>
+          <span className="text-ui text-ink-2 tabular-nums">
+            {since == null ? t("live.remote.never") : t("live.remote.synced", { time: fmtDuration(since) })}
+          </span>
+        </div>
+        <StatePill tone={health === "ok" ? "ok" : health === "failed" || health === "never" ? "error" : "warn"}>{t(`live.remote.health.${health}`)}</StatePill>
+      </div>
+      {r.ok && <p className="m-0 text-xs text-ink-2">{t("live.remote.files", { n: r.files_copied, size: fmtSize(r.bytes) })}</p>}
+      {!r.ok && (
+        <p className="m-0 flex items-start gap-2 text-ui">
+          <LevelIcon level="error" className="mt-0.5" />
+          <span>{t("live.remote.failed", { reason })}</span>
+        </p>
+      )}
+      {health !== "ok" && (
+        <p className="m-0 text-ui">
+          {t("live.remote.stale", { min: REMOTE_STALE_S / 60 })} <code className="font-mono">paravit sync --machine {r.name} --every 30</code>
+        </p>
+      )}
+      {offset != null && <p className="m-0 text-xs text-ink-2">{t("live.remote.offset", { s: fmtInt(offset) })}</p>}
+      <Queue remote={r} now={now} />
+    </li>
+  );
+}
+
+function Queue({ remote: r, now }: { remote: RemoteSync; now: number }) {
+  const t = useT();
+  if (r.queue == null) return <p className="m-0 text-ui text-ink-2">{t("live.remote.noQueue")}</p>;
+  const age = secondsSince(r.queue_at, now);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="m-0 text-xs text-ink-2">
+        {t("live.remote.queue")}
+        {age != null && `, ${t("live.remote.queueAt", { time: fmtDuration(age) })}`}
+      </p>
+      {r.queue.length === 0 ? (
+        <p className="m-0 text-ui text-ink-2">{t("live.remote.queueEmpty")}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-ui">
+            <thead>
+              <tr>
+                <th className={TH}>{t("live.col.jobId")}</th>
+                <th className={TH}>{t("live.col.name")}</th>
+                <th className={TH}>{t("live.col.state")}</th>
+                <th className={TH}>{t("live.col.elapsed")}</th>
+                <th className={TH}>{t("live.col.where")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.queue.map((q) => (
+                <tr key={q.id} className="group">
+                  <td className={`${TD} tabular-nums`}>{q.id}</td>
+                  <td className={TD}>{q.name}</td>
+                  <td className={TD}>{slurmState(q.state, t)}</td>
+                  <td className={`${TD} tabular-nums`}>{q.elapsed}</td>
+                  <td className={TD}>{q.where}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

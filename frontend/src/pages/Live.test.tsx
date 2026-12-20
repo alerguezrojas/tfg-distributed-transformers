@@ -29,6 +29,16 @@ const BOARD: LiveBoard = {
   ended: [item({ progress: null, ended_at: NOW - 3600, job_id: null }, { id: "20122026_080000", state: "failed", state_label: "Failed", tone: "error", best_val: null, duration_s: 300 })],
   jobs: [{ id: "20122026_100100_bb22", status: "running", started: NOW - 30, gpus: [0], strategy: "single", config: "configs/x.yaml", model: "vit_tiny_patch16_224", command_short: "paravit train", exit_code: null, run_id: null }],
   recent_hours: 12,
+  remotes: [],
+};
+
+const REMOTE = {
+  name: "verode", env: "verode", last_try: NOW - 10, last_ok: NOW - 10, ok: true, error: null, error_code: null,
+  files_copied: 3, bytes: 2048, runs: [], clock_offset_s: -42, queue_at: NOW - 10,
+  queue: [
+    { id: "4711", name: "vit_base", state: "RUNNING", elapsed: "0:12:03", where: "nodo01" },
+    { id: "4712", name: "vit_large", state: "PENDING", elapsed: "0:00", where: "Resources" },
+  ],
 };
 
 function mockApi(routes: Record<string, unknown>) {
@@ -151,5 +161,38 @@ describe("Live", () => {
     renderAt("/live");
     expect(await screen.findByRole("button", { name: "Notify me" })).toBeDisabled();
     expect(screen.getByText(/blocks notifications for this site/)).toBeInTheDocument();
+  });
+
+  it("has no section about remote clusters when none is configured", async () => {
+    mockApi({ "/api/live": BOARD });
+    renderAt("/live");
+    await screen.findByRole("heading", { name: "Training" });
+    expect(screen.queryByRole("heading", { name: "Remote clusters" })).not.toBeInTheDocument();
+  });
+
+  it("shows how fresh a remote's logs are, its clock offset and its queue", async () => {
+    mockApi({ "/api/live": { ...BOARD, remotes: [REMOTE] } });
+    renderAt("/live");
+    const section = (await screen.findByRole("heading", { name: "Remote clusters" })).closest("section")!;
+    expect(within(section).getByText("Last sync 10 s ago")).toBeInTheDocument();
+    expect(within(section).getByText("Up to date")).toBeInTheDocument();
+    expect(within(section).getByText("Cluster clock -42 s from this one")).toBeInTheDocument();
+    const rows = within(section).getAllByRole("row");
+    expect(within(rows[1]!).getByText("Running")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("nodo01")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("Pending")).toBeInTheDocument();
+    expect(within(rows[2]!).getByText("Resources")).toBeInTheDocument();
+    expect(within(section).queryByText(/--every 30/)).not.toBeInTheDocument();
+  });
+
+  it("warns, with the command to relaunch it, when a sync fails or is old", async () => {
+    const failed = { ...REMOTE, ok: false, error: "x", error_code: "no_connection", last_ok: NOW - 900, queue: null };
+    mockApi({ "/api/live": { ...BOARD, remotes: [failed] } });
+    renderAt("/live");
+    const section = (await screen.findByRole("heading", { name: "Remote clusters" })).closest("section")!;
+    expect(within(section).getByText("Failing")).toBeInTheDocument();
+    expect(within(section).getByText(/no SSH connection/)).toBeInTheDocument();
+    expect(within(section).getByText("paravit sync --machine verode --every 30")).toBeInTheDocument();
+    expect(within(section).getByText("Queue not available.")).toBeInTheDocument();
   });
 });

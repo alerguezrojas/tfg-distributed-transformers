@@ -28,7 +28,7 @@ NO_PROFILE = "none"
 DEFAULT_DATASET = "bigearthnet"      # config without data.name (same default as the registry)
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
-_PROFILE_KEYS = {"env", "data_roots", "checkpoint_dir", "num_workers", "hosts"}
+_PROFILE_KEYS = {"env", "data_roots", "checkpoint_dir", "num_workers", "hosts", "remote"}
 _FAMILY_KEY = "medmnist"             # one data_roots entry serves every medmnist_<subset>
 
 
@@ -40,6 +40,7 @@ class MachineProfile:
     checkpoint_dir: str | None = None
     num_workers: int | None = None
     hosts: tuple[str, ...] = ()
+    remote: dict = field(default_factory=dict)       # lo no personal de ``paravit sync`` (src/remote)
 
 
 @dataclass(frozen=True)
@@ -113,8 +114,11 @@ def parse_profile(name: str, raw: Mapping) -> MachineProfile:
     if workers is not None and (not isinstance(workers, int) or isinstance(workers, bool)
                                 or workers < 0):
         raise SystemExit(f"ERROR: perfil '{name}': num_workers debe ser un entero >= 0")
+    remote = raw.get("remote") or {}
+    if not isinstance(remote, dict):
+        raise SystemExit(f"ERROR: perfil '{name}': remote debe ser un diccionario")
     return MachineProfile(
-        name=name, env=raw.get("env"), data_roots=expanded_roots,
+        name=name, env=raw.get("env"), remote=remote, data_roots=expanded_roots,
         checkpoint_dir=_expanded_path(name, "checkpoint_dir", raw.get("checkpoint_dir"),
                                       absolute=False), num_workers=workers,
         hosts=tuple(str(h) for h in hosts))

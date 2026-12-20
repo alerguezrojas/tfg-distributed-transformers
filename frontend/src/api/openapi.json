@@ -6330,6 +6330,15 @@
             "description": "How far back `ended` and `jobs` look.",
             "title": "Recent Hours",
             "type": "number"
+          },
+          "remotes": {
+            "default": [],
+            "description": "Remote clusters synced into `logs/` (`paravit sync`); empty when none was ever configured.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteSync"
+            },
+            "title": "Remotes",
+            "type": "array"
           }
         },
         "required": [
@@ -9120,6 +9129,43 @@
         "title": "QualityView",
         "type": "object"
       },
+      "QueueJob": {
+        "description": "One line of a remote cluster's queue (Slurm `squeue`).",
+        "properties": {
+          "elapsed": {
+            "description": "Time used, as the scheduler prints it (0:12:03).",
+            "title": "Elapsed",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "description": "Slurm state: PENDING, RUNNING, COMPLETING...",
+            "title": "State",
+            "type": "string"
+          },
+          "where": {
+            "description": "Node while running, reason while pending.",
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "elapsed",
+          "where"
+        ],
+        "title": "QueueJob",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "code": {
@@ -9153,6 +9199,136 @@
           "message"
         ],
         "title": "Reading",
+        "type": "object"
+      },
+      "RemoteSync": {
+        "description": "A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "clock_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remote clock minus this one (s); applied to the age of the events of its runs.",
+            "title": "Clock Offset S"
+          },
+          "env": {
+            "description": "Folder of `logs/` its runs land in; the `env` of those runs.",
+            "title": "Env",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short reason of the failure (no host or user).",
+            "title": "Error"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "files_copied": {
+            "default": 0,
+            "title": "Files Copied",
+            "type": "integer"
+          },
+          "last_ok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest good sync.",
+            "title": "Last Ok"
+          },
+          "last_try": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest attempt.",
+            "title": "Last Try"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "description": "The latest attempt worked.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QueueJob"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not configured or unreadable.",
+            "title": "Queue"
+          },
+          "queue_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue At"
+          },
+          "runs": {
+            "default": [],
+            "description": "Run ids touched by the latest sync.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "env",
+          "ok"
+        ],
+        "title": "RemoteSync",
         "type": "object"
       },
       "ReplaySamples": {

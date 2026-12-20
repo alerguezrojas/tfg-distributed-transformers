@@ -481,3 +481,11 @@ def test_metadata_file_expands_the_user_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "m.parquet").write_bytes(b"x")
     assert _metadata_file({"metadata": "~/m.parquet"}) == str(tmp_path / "m.parquet")
+
+
+def test_profile_remote_section():
+    p = parse_profile("x", {"remote": {"logs_dirs": ["~/logs/x"], "queue_cmd": "squeue"}})
+    assert p.remote["logs_dirs"] == ["~/logs/x"]
+    assert parse_profile("x", {}).remote == {}
+    with pytest.raises(SystemExit, match="remote"):
+        parse_profile("x", {"remote": ["a"]})

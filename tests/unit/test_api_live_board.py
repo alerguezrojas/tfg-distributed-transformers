@@ -27,8 +27,8 @@ def _ev(kind: str, t: float, **fields) -> dict:
 
 
 def _run(root: Path, stamp: str, events: list[dict], *, written: float | None = None,
-         model: str = "vit_tiny_patch16_224") -> None:
-    folder = root / "logs" / "local" / "toydata" / "single" / model
+         model: str = "vit_tiny_patch16_224", env: str = "local") -> None:
+    folder = root / "logs" / env / "toydata" / "single" / model
     folder.mkdir(parents=True, exist_ok=True)
     log = folder / f"train_{stamp}.log"
     ev = folder / f"events_{stamp}.jsonl"
@@ -193,3 +193,46 @@ def test_the_route_answers_and_launches_nothing(tmp_path):
     assert [i["run"]["id"] for i in data["active"]] == ["20122026_100000"]
     assert data["recent_hours"] == live_board.RECENT_HOURS and data["jobs"] == []
     assert client.post("/api/live").status_code == 405
+
+
+def _remote_state(root: Path, name: str = "verode", **over) -> None:
+    folder = root / "jobs" / "remote"
+    folder.mkdir(parents=True, exist_ok=True)
+    state = {"name": name, "env": "verode", "last_try": NOW - 5, "last_ok": NOW - 5, "ok": True,
+             "error": None, "files_copied": 3, "bytes": 1200, "runs": ["20122026_100000"],
+             "queue": [{"id": "4711", "name": "vit", "state": "RUNNING", "elapsed": "0:12:03",
+                        "where": "nodo01"}], "queue_at": NOW - 5, **over}
+    (folder / f"{name}.json").write_text(json.dumps(state))
+
+
+def test_remotes_come_from_their_state_files_and_without_any_there_are_none(tmp_path):
+    assert _board(tmp_path).remotes == []
+    _remote_state(tmp_path)
+    (tmp_path / "jobs" / "remote" / "roto.json").write_text("{no json")
+    remotes = _board(tmp_path).remotes
+    assert [r.name for r in remotes] == ["verode"]
+    assert remotes[0].queue[0].where == "nodo01" and remotes[0].files_copied == 3
+    assert runner.list_jobs(tmp_path / "jobs") == []          # the folder is not a job
+
+
+def test_a_failed_sync_is_reported_with_its_short_error(tmp_path):
+    _remote_state(tmp_path, ok=False, error="No SSH connection", error_code="no_connection", queue=None)
+    r = _board(tmp_path).remotes[0]
+    assert (r.ok, r.error_code, r.queue) == (False, "no_connection", None)
+
+
+def test_the_clock_offset_of_a_remote_decides_if_its_run_is_alive(tmp_path):
+    # The cluster's clock is 10 min behind: its latest event looks 12 min old here, 2 min old there.
+    t = NOW - 600 - 120
+    _run(tmp_path, "20122026_100000", _start(t - 60) + _epoch(t - 60, 1, 0.5), env="verode")
+    assert _board(tmp_path).active[0].run.state == "stalled"
+    _remote_state(tmp_path, clock_offset_s=-600.0)
+    item = _board(tmp_path).active[0]
+    assert item.run.state in ("running", "waiting") and item.run.env == "verode"
+
+
+def test_the_route_returns_the_remotes(tmp_path):
+    _remote_state(tmp_path)
+    client = TestClient(create_app(tmp_path, dist=tmp_path / "nodist", read_only=True),
+                        base_url="http://127.0.0.1")
+    assert client.get("/api/live").json()["remotes"][0]["queue"][0]["state"] == "RUNNING"
