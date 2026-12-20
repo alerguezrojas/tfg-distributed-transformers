@@ -472,6 +472,25 @@ describe("Queue", () => {
     await waitFor(() => expect(screen.queryByText(/The queue is paused/)).toBeNull());
   });
 
+  it("offers Resume when entries wait and no worker runs, and starts it", async () => {
+    let view = queueView({ worker: "stopped", pending: [queueItem()] });
+    mockApi({ ...BASE, "/api/queue": () => view, "POST /api/queue/resume": () => (view = { ...view, worker: "running" }) });
+    renderAt("/launch");
+    expect(await screen.findByText(/nothing will launch: Resume the queue starts one/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pause the queue" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Resume the queue" }));
+    expect(await screen.findByText("Worker running")).toBeInTheDocument();
+    expect(sent("POST", "/api/queue/resume")).toHaveLength(1);
+  });
+
+  it("says so when a retried add finds its entry already taken", async () => {
+    mockApi({ ...BASE, "POST /api/queue": { ...ADDED, item: queueItem({ position: 0 }), already_queued: true } });
+    renderAt("/launch");
+    await screen.findByText("Time per epoch");
+    await userEvent.click(screen.getByRole("button", { name: "Add to queue" }));
+    expect(await screen.findByText(/already left the queue/)).toBeInTheDocument();
+  });
+
   it("says when the queue is empty and speaks Spanish", async () => {
     mockApi(BASE);
     setCurrentLang("es");

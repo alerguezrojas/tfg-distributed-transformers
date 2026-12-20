@@ -6,6 +6,7 @@ trabajador de la cola no arranca (``job_queue.ensure_worker`` falso).
 from __future__ import annotations
 
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -70,10 +71,59 @@ def test_the_same_key_with_another_form_is_a_conflict(started):
     assert r.status_code == 409 and "idempotency" in r.json()["detail"]
 
 
-def test_a_key_of_an_entry_already_taken_does_not_queue_it_again(started):
+def test_a_retry_after_the_entry_left_the_queue_gets_that_entry_back(started):
+    first = add(started).json()["item"]["id"]
+    jobs = started.app.state.launch.jobs_dir
+    q.finish(q.claim_next(jobs), job_id="06122026_100000_ab12", jobs_dir=jobs)
+    again = add(started)
+    assert again.status_code == 200 and again.json()["already_queued"] is True
+    assert again.json()["item"]["id"] == first and again.json()["item"]["position"] == 0
+    assert queue(started)["pending"] == []
+
+
+def test_a_retry_after_the_entry_was_removed_is_a_conflict(started):
+    first = add(started).json()["item"]["id"]
+    started.client.delete(f"/api/queue/{first}", headers=QUEUE)
+    assert add(started).status_code == 409
+
+
+def test_a_running_job_on_the_gpu_explains_its_memory_but_a_stranger_does_not(started):
+    started.gpus[:] = [_gpu(0, used=9000)]
+    running = [{"id": "06122026_100000_ab12", "status": runner.RUNNING, "state": "started", "started": time.time(), "gpus": [0]}]
+    started.mp.setattr(runner, "list_jobs", lambda d=None: running)
+    check = post(started, "/api/launch/check", form(), {**GOOD, "X-Paravit-Action": "check"}).json()
+    assert check["queue_needs_confirmation"] is False and check["needs_confirmation"] is True
+    assert add(started).status_code == 200                      # no warning to confirm
+    running.clear()
+    assert post(started, "/api/launch/check", form(), {**GOOD, "X-Paravit-Action": "check"}).json()["queue_needs_confirmation"] is True
+
+
+def test_entries_damaged_by_hand_do_not_break_the_read(started):
+    jobs = started.app.state.launch.jobs_dir
     add(started)
-    q.claim_next(started.app.state.launch.jobs_dir)
-    assert add(started).status_code == 409 and queue(started)["pending"] == []
+    (jobs / "queue" / "999999999999999_bbbbbbbb.json").write_text(json.dumps({"id": "bbbbbbbb", "spec": ["x"], "queued": 1}))
+    (jobs / "queue" / "999999999999998_cccccccc.json").write_text("{not json")
+    assert len(queue(started)["pending"]) == 1
+
+
+def test_the_fixed_reason_of_an_interrupted_entry_is_translated(started):
+    jobs = started.app.state.launch.jobs_dir
+    _enq(jobs, 1)
+    q.claim_next(jobs)
+    q.mark_interrupted(jobs)
+    es = started.client.get("/api/queue", headers={"X-Paravit-Lang": "es"}).json()["done"][0]
+    assert es["state"] == "interrupted" and "trabajador" in es["reason"]
+    assert "worker ended" in started.client.get("/api/queue").json()["done"][0]["reason"]
+
+
+def test_without_fcntl_the_queue_refuses_writes_with_503_but_reads_and_the_web_work(started):
+    started.mp.setitem(__import__("sys").modules, "fcntl", None)
+    r = add(started)
+    assert r.status_code == 503 and "fcntl" in r.json()["detail"]
+    assert started.client.delete("/api/queue/aaaaaaaa", headers=QUEUE).status_code == 503
+    assert queue(started)["worker"] == "stopped"
+    check = post(started, "/api/launch/check", form(), {**GOOD, "X-Paravit-Action": "check"}).json()
+    assert check["can_launch"] is True and check["can_queue"] is False
 
 
 def test_the_launch_key_and_the_queue_key_do_not_collide(started):

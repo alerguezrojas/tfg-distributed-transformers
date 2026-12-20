@@ -139,6 +139,30 @@ biblioteca estándar.
   estaba lanzando ya se había movido a `done/` como `launching` **antes** de lanzar, así que al
   arrancar el siguiente trabajador pasa a `interrupted` y no se reintenta (como mucho una vez, nunca
   dos). El resto sigue pendiente hasta que se encole algo o se reanude (`ensure_worker`).
+- *Sin entradas huérfanas:* un trabajador que arranca reintenta el cerrojo 2 s (puede coincidir con
+  otro que sale) y, al soltarlo, vuelve a mirar `pending()` y `paused`: si queda algo, retoma el
+  cerrojo y sigue. Si aun así no hay trabajador (murió, o el servidor cayó antes de arrancarlo), la
+  página muestra «Resume» con entradas pendientes, y `resume` arranca uno.
+- *Esperar no es descartar:* el trabajador mira la primera entrada **sin tomarla** y espera (sondeo
+  de 5 s) si una GPU elegida tiene memoria ocupada por algo que no es un job (otro usuario, un
+  `paravit train` en primer plano), si un `--detach` se coló entre `busy()` y la toma, o si
+  `nvidia-smi` devolvió una lista vacía (un parpadeo; tras 60 sondeos seguidos se descarta con
+  motivo). Solo se descarta lo que no puede arreglarse esperando (spec inválido, config o dataset
+  que ya no están, GPU inexistente). Al encolar, el aviso «GPU en uso» solo sale si la memoria
+  ocupada no la explica un job de ParaViT en marcha.
+- *Entradas dañadas:* una entrada editada a mano (`spec` que no es un dict, `queued` no numérico) se
+  ignora al leer la cola (`GET /api/queue` y `paravit jobs queue` no fallan); una que pasa ese filtro
+  pero lanza cualquier excepción se descarta con su motivo y la cola sigue.
+- *Sin `/proc`* (macOS) `runner.status` siempre devuelve `unknown`: el trabajador cuenta como
+  ocupado todo job `unknown` lanzado hace menos de 6 h, así que no los lanza en tanda; un job
+  caído sin `exit.json` bloquea la cola hasta entonces (quitarlo de `jobs/` o esperar).
+- *Sin `fcntl`* (Windows) la cola queda desactivada: `fcntl` se importa al usarlo, `paravit web`
+  arranca igual, las lecturas funcionan, `check` da `can_queue: false` y las escrituras responden
+  503 (`--queue` y `jobs queue` dan un error con el motivo). `train --detach` sigue valiendo.
+- *Motivos del histórico:* los fijos del trabajador (entrada interrumpida) salen en el idioma de la
+  petición; los que vienen de `JobSpec.validate` o del preflight se muestran tal cual, en inglés.
+  Reintentar un `POST /api/queue` con la misma clave cuando la entrada ya salió devuelve esa
+  entrada (`position: 0`, `already_queued`); si se quitó a mano, 409.
 - *Pausa:* el fichero `jobs/queue/paused`; el trabajador acaba el job en curso y sale sin tomar
   más. `resume` lo borra y, si hay pendientes, arranca otro trabajador.
 - *Al encolar:* el chequeo ignora «ningún job en las mismas GPU» (para eso está la cola), pero no

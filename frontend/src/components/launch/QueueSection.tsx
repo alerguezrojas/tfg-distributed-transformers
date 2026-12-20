@@ -28,6 +28,9 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
   });
   const frozen = readOnly || locked || change.isPending;
   const q = queue.data;
+  // A queue with entries and no worker (it died, or the server did before starting it) restarts the
+  // same way a paused one does: the server's resume starts a worker.
+  const idle = q != null && (q.worker === "paused" || (q.worker === "stopped" && q.pending.length > 0));
   return (
     <section aria-labelledby="queue-title" className="flex flex-col gap-3 border-t border-ink pt-3.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -35,12 +38,12 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
           {t("launch.queue.title")}
         </h2>
         {q && <StatePill tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StatePill>}
-        {q && !readOnly && !locked && q.worker === "paused" && (
+        {q && !readOnly && !locked && idle && (
           <Button type="button" disabled={frozen} onClick={() => change.mutate(api.queueResume)}>
             {t("launch.queue.resume")}
           </Button>
         )}
-        {q && !readOnly && !locked && q.worker !== "paused" && (
+        {q && !readOnly && !locked && !idle && (
           <Button type="button" disabled={frozen} onClick={() => change.mutate(api.queuePause)}>
             {t("launch.queue.pause")}
           </Button>

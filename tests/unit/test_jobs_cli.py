@@ -144,3 +144,25 @@ def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
     c.invoke(cli.app, ["jobs", "queue", "--resume"])
     assert not job_queue.is_paused() and started
     assert c.invoke(cli.app, ["jobs", "queue", "--pause", "--resume"]).exit_code != 0
+
+
+def test_queue_errors_name_the_queue_option_not_detach():
+    import typer
+    import pytest
+    opts = {**cli._NOT_DETACHABLE, "queue": True, "detach": False, "resume": "x"}
+    with pytest.raises(typer.BadParameter, match="^--queue does not support --resume"):
+        cli._detach_train(opts)
+    with pytest.raises(typer.BadParameter, match="^--detach does not support --resume"):
+        cli._detach_train({**opts, "queue": False, "detach": True})
+
+
+def test_jobs_queue_survives_damaged_entries_and_a_missing_fcntl(monkeypatch, tmp_path):
+    job_queue, _ = _queue_env(monkeypatch, tmp_path)
+    c = CliRunner()
+    c.invoke(cli.app, ["train", "--config", CONFIG, "--queue"])
+    (tmp_path / "queue" / "999999999999999_bbbbbbbb.json").write_text('{"id": "bbbbbbbb", "spec": ["x"], "queued": "x"}')
+    assert "pending: 1" in c.invoke(cli.app, ["jobs", "queue"]).output
+    monkeypatch.setitem(sys.modules, "fcntl", None)
+    out = c.invoke(cli.app, ["jobs", "queue", "--remove", "aaaaaaaa"])
+    assert out.exit_code != 0 and "fcntl" in out.output
+    assert c.invoke(cli.app, ["train", "--config", CONFIG, "--queue"]).exit_code != 0

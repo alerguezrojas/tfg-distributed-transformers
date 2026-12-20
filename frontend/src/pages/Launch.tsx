@@ -111,7 +111,7 @@ function Launcher({ options, prefill }: { options: LaunchOptions; prefill: Prefi
     onSuccess: (r) => {
       client.setQueryData(["queue"], r.queue);
       void client.invalidateQueries({ queryKey: ["queue"] });
-      setQueued(t(r.worker_started ? "launch.queue.addedWorker" : "launch.queue.added", { n: r.item.position }));
+      setQueued(r.item.position === 0 ? t("launch.queue.alreadyLeft") : t(r.worker_started ? "launch.queue.addedWorker" : "launch.queue.added", { n: r.item.position }));
     },
   });
 

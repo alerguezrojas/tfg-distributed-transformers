@@ -21,7 +21,7 @@ from src.api import launch, launch_schemas as ls, live_board, prefill, schemas, 
 from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
-from src.jobs import runner
+from src.jobs import job_queue, runner
 
 ACTION_HEADER = "X-Paravit-Action"
 _REMEMBERED = 256                     # idempotency keys kept (the oldest are forgotten)
@@ -200,7 +200,7 @@ def check(form: ls.LaunchForm, state: LaunchState = Depends(get_state),
         env=env, command_text=text, logging=launch._preset_view(a.logging),
         can_launch=not errors and bool(argv) and not state.read_only,
         needs_confirmation=bool(a.warnings), overhead=launch.overhead(a, store),
-        can_queue=not a.queue_errors and bool(argv) and not state.read_only,
+        can_queue=not a.queue_errors and bool(argv) and not state.read_only and job_queue.queue_available(),
         queue_needs_confirmation=bool(a.queue_warnings))
 
 

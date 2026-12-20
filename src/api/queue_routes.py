@@ -21,6 +21,15 @@ _GUARD = [Depends(write_guard("queue"))]
 EntryId = PathParam(pattern=ls.ENTRY_ID_PATTERN, description="Queue entry id (8 hex digits).")
 
 
+def _reason(text: str | None) -> str | None:
+    """Fixed reasons of the worker in the request's language; those that come from the validation
+    or the preflight (``JobSpec.validate``) stay in English."""
+    if text == job_queue.REASON_INTERRUPTED:
+        return tr("The worker ended before it launched this entry.",
+                  "El trabajador terminó antes de lanzar esta entrada.")
+    return text
+
+
 def _fields(entry: dict) -> dict:
     spec = entry.get("spec") or {}
     argv = _short(spec)
@@ -47,7 +56,7 @@ def view(state: LaunchState) -> ls.QueueView:
         worker=job_queue.worker_state(state.jobs_dir),
         pending=[_item(e, i) for i, e in enumerate(job_queue.pending(state.jobs_dir), 1)],
         done=[ls.QueueDone(queued=float(e.get("queued", 0)), state=e.get("state", "launching"),
-                           finished=e.get("finished"), job_id=e.get("job_id"), reason=e.get("reason"),
+                           finished=e.get("finished"), job_id=e.get("job_id"), reason=_reason(e.get("reason")),
                            **_fields(e)) for e in done])
 
 
@@ -77,9 +86,12 @@ def add(body: ls.LaunchRequest, state: LaunchState = Depends(get_state)) -> ls.Q
                 position = [e["id"] for e in job_queue.pending(state.jobs_dir)].index(entry["id"]) + 1
                 return ls.QueueAdded(item=_item(entry, position), already_queued=True,
                                      worker_started=False, queue=view(state))
-            # Already taken by the worker (or removed): it is not queued again.
-            raise HTTPException(status_code=409, detail=tr(
-                "That entry already left the queue.", "Esa entrada ya salió de la cola."))
+            # Already taken by the worker: the retry gets that entry back, nothing is queued again.
+            gone = next((e for e in job_queue.history(state.jobs_dir, job_queue.HISTORY_KEPT) if e["id"] == seen[1]), None)
+            if gone is None:
+                raise HTTPException(status_code=409, detail=tr(
+                    "That entry was removed from the queue.", "Esa entrada se quitó de la cola."))
+            return ls.QueueAdded(item=_item(gone, 0), already_queued=True, worker_started=False, queue=view(state))
         a = launch.assess(body, state.jobs_dir)
         if a.queue_errors:
             raise HTTPException(status_code=422, detail=" ".join(c.detail for c in a.queue_errors))
@@ -89,6 +101,8 @@ def add(body: ls.LaunchRequest, state: LaunchState = Depends(get_state)) -> ls.Q
                 "Hay avisos y la petición no se confirmó: {w}", w=" ".join(c.detail for c in a.queue_warnings)))
         try:
             entry = job_queue.enqueue(a.spec, state.jobs_dir, source="web")
+        except job_queue.QueueUnavailable as err:
+            raise HTTPException(status_code=503, detail=str(err)) from err
         except ValueError as err:
             raise HTTPException(status_code=422, detail=str(err)) from err
         state.remember(key, fingerprint, entry["id"])
@@ -96,6 +110,14 @@ def add(body: ls.LaunchRequest, state: LaunchState = Depends(get_state)) -> ls.Q
     position = len(job_queue.pending(state.jobs_dir))
     return ls.QueueAdded(item=_item(entry, position), already_queued=False, worker_started=started,
                          queue=view(state))
+
+
+def _unavailable(call, *args):
+    """``call(*args)``; a platform without ``fcntl`` is a 503 with the reason, not a crash."""
+    try:
+        return call(*args)
+    except job_queue.QueueUnavailable as err:
+        raise HTTPException(status_code=503, detail=str(err)) from err
 
 
 def _missing() -> HTTPException:
@@ -107,7 +129,7 @@ def _missing() -> HTTPException:
                dependencies=_GUARD)
 def remove(entry_id: str = EntryId, state: LaunchState = Depends(get_state)) -> ls.QueueView:
     with state.lock:
-        if not job_queue.remove(entry_id, state.jobs_dir):
+        if not _unavailable(job_queue.remove, entry_id, state.jobs_dir):
             raise _missing()
     return view(state)
 
@@ -120,7 +142,7 @@ def move(body: ls.MoveRequest, entry_id: str = EntryId, state: LaunchState = Dep
         ids = [e["id"] for e in job_queue.pending(state.jobs_dir)]
         if entry_id not in ids:
             raise _missing()
-        if not job_queue.move(entry_id, body.direction, state.jobs_dir):
+        if not _unavailable(job_queue.move, entry_id, body.direction, state.jobs_dir):
             raise HTTPException(status_code=409, detail=tr(
                 "It is already at that end of the queue.", "Ya está en ese extremo de la cola."))
     return view(state)

@@ -127,6 +127,9 @@ class Assessment:
     problems: list[str]
     checks: list[ls.CheckItem]
     gpus: list[hardware.GpuInfo]
+    # Memory in use on the chosen GPUs that no running job of ours explains (another user, a
+    # foreground training): the only busy GPU the queue warns about.
+    foreign_busy: bool = True
 
     @property
     def errors(self) -> list[ls.CheckItem]:
@@ -143,7 +146,8 @@ class Assessment:
 
     @property
     def queue_warnings(self) -> list[ls.CheckItem]:
-        return [c for c in self.warnings if c.id not in QUEUE_IGNORED]
+        return [c for c in self.warnings
+                if c.id not in QUEUE_IGNORED and (c.id != "gpus-free" or self.foreign_busy)]
 
 
 def _logging_of(form: ls.LaunchForm) -> lf.Logging:
@@ -231,6 +235,15 @@ def _check_item(c: preflight.Check) -> ls.CheckItem:
     return ls.CheckItem(id=c.name.replace(" ", "-"), level=level, label=label, detail=detail)
 
 
+def _foreign_busy(spec: JobSpec, gpus: list[hardware.GpuInfo], jobs_dir: Path) -> bool:
+    """Is a chosen GPU taken by something other than a running job of ParaViT?"""
+    taken = {g.index for g in gpus if g.index in spec.gpus and g.memory_used_mb >= preflight.MAX_BUSY_MB}
+    if not taken:
+        return False
+    ours = {i for j in runner.list_jobs(jobs_dir) if preflight.occupies(j) for i in j["gpus"]}
+    return bool(taken - ours)
+
+
 def assess(form: ls.LaunchForm, jobs_dir: Path, gpus: list[hardware.GpuInfo] | None = None) -> Assessment:
     """Read a form the way the server will launch it: every rule is applied here, so the
     launch never trusts an earlier check."""
@@ -255,7 +268,8 @@ def assess(form: ls.LaunchForm, jobs_dir: Path, gpus: list[hardware.GpuInfo] | N
     if not problems:
         checks += [_check_item(c) for c in preflight.preflight(spec, gpus, jobs_dir)
                    if c.name != "spec"]
-    return Assessment(form, config, values, spec, logging, problems, checks, gpus)
+    return Assessment(form, config, values, spec, logging, problems, checks, gpus,
+                      _foreign_busy(spec, gpus, jobs_dir))
 
 
 # ── Measured cost of recording ──────────────────────────────────────────────────────────────

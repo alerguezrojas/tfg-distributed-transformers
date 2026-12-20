@@ -441,7 +441,7 @@ def _detach_train(opts: Mapping) -> None:
         raise typer.BadParameter("--queue and --detach are alternatives: the queue detaches each job")
     used = [k for k, default in _NOT_DETACHABLE.items() if opts[k] != default]
     if used:
-        raise typer.BadParameter("--detach does not support --" + ", --".join(
+        raise typer.BadParameter(f"{'--queue' if opts['queue'] else '--detach'} does not support --" + ", --".join(
             k.replace("_", "-") for k in used))
     gpu_ids = _parse_gpus(opts["gpus"])
     strat = get_strategy(opts["strategy"]) if opts["strategy"] in available_strategies() else None
@@ -466,7 +466,7 @@ def _detach_train(opts: Mapping) -> None:
             _enqueue(spec, job_queue)
             return
         record = runner.launch(spec)
-    except ValueError as err:
+    except (ValueError, job_queue.QueueUnavailable) as err:
         raise typer.BadParameter(str(err)) from None
     console.print(f"[green]Job {record.id} started[/] (pid {record.pid}).")
     console.print(f"  follow it:  paravit jobs log {record.id} --tail 50\n"
@@ -520,18 +520,21 @@ def jobs_queue(remove: Optional[str] = typer.Option(None, "--remove", help="Remo
     from src.jobs import job_queue
     if sum(bool(x) for x in (remove, pause, resume)) > 1:
         raise typer.BadParameter("use only one of --remove, --pause, --resume")
-    if remove:
-        if not job_queue.remove(remove):
-            console.print(f"[red]No pending entry {remove}.[/]")
-            raise typer.Exit(1)
-        console.print(f"Removed {remove}.")
-    elif pause:
-        job_queue.pause()
-        console.print("Queue paused: nothing new is launched until `paravit jobs queue --resume`.")
-    elif resume:
-        job_queue.resume()
-        started = job_queue.ensure_worker() if job_queue.pending() else False
-        console.print("Queue resumed" + (", worker started." if started else "."))
+    try:
+        if remove:
+            if not job_queue.remove(remove):
+                console.print(f"[red]No pending entry {remove}.[/]")
+                raise typer.Exit(1)
+            console.print(f"Removed {remove}.")
+        elif pause:
+            job_queue.pause()
+            console.print("Queue paused: nothing new is launched until `paravit jobs queue --resume`.")
+        elif resume:
+            job_queue.resume()
+            started = job_queue.ensure_worker() if job_queue.pending() else False
+            console.print("Queue resumed" + (", worker started." if started else "."))
+    except job_queue.QueueUnavailable as err:
+        raise typer.BadParameter(str(err)) from None
     waiting, done = job_queue.pending(), job_queue.history()
     console.print(f"worker: [bold]{job_queue.worker_state()}[/]  pending: {len(waiting)}")
     if waiting:
