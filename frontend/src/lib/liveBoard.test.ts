@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { JobRow, LiveBoard, LiveRun } from "./api";
-import { liveCount, noticesBetween, runFraction, secondsSince } from "./liveBoard";
+import type { JobRow, LiveBoard, LiveRun, RemoteSync } from "./api";
+import { liveCount, noticesBetween, REMOTE_STALE_S, remoteHealth, runFraction, secondsSince } from "./liveBoard";
 import { runRow } from "../test/fixtures";
 
 function item(over: Partial<LiveRun> = {}, run: Parameters<typeof runRow>[0] = {}): LiveRun {
@@ -17,7 +17,7 @@ function job(over: Partial<JobRow> = {}): JobRow {
 }
 
 function board(over: Partial<LiveBoard> = {}): LiveBoard {
-  return { now: 2000, active: [], ended: [], jobs: [], recent_hours: 12, ...over };
+  return { now: 2000, active: [], ended: [], jobs: [], recent_hours: 12, remotes: [], ...over };
 }
 
 describe("live board", () => {
@@ -90,5 +90,17 @@ describe("notices", () => {
     expect(out).toEqual([{ tag: "job:20122026_100000_ab12", title: "Job failed before training", body: "vit_tiny_patch16_224, exit code 1. Open the job to read its output.", path: "/launch/jobs/20122026_100000_ab12" }]);
     const stopped = noticesBetween(board({ jobs: [job()] }), board({ jobs: [job({ status: "failed", exit_code: -9 })] }));
     expect(stopped[0]?.title).toBe("Job stopped before training");
+  });
+});
+
+describe("remoteHealth", () => {
+  const base = { name: "v", env: "v", ok: true, last_ok: 1000, last_try: 1000, files_copied: 0, bytes: 0, runs: [], error: null, queue: null } as RemoteSync;
+  it("is ok within five minutes of a good sync", () => {
+    expect(remoteHealth(base, 1000 + REMOTE_STALE_S)).toBe("ok");
+    expect(remoteHealth(base, 1000 + REMOTE_STALE_S + 1)).toBe("stale");
+  });
+  it("puts a failed attempt before an old sync, and never-synced apart", () => {
+    expect(remoteHealth({ ...base, ok: false }, 1010)).toBe("failed");
+    expect(remoteHealth({ ...base, ok: false, last_ok: null }, 1010)).toBe("never");
   });
 });
