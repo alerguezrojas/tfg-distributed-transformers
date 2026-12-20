@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -71,10 +72,10 @@ def test_find_command_is_recent_only_without_checkpoints_and_quoted(fake, tmp_pa
 def test_rsync_keeps_dates_updates_only_and_never_deletes(fake, tmp_path):
     state = _sync(tmp_path)
     cmd, kw = fake.calls[1]
-    assert cmd[:4] == ["rsync", "-a", "--update", "--files-from=-"]
+    assert cmd[:6] == ["rsync", "-a", "--no-links", "--update", "--files-from=-", "--protect-args"]
     assert "--delete" not in cmd and not any(c.startswith("--delete") for c in cmd)
     assert "BatchMode=yes" in cmd[cmd.index("-e") + 1]
-    assert cmd[-2] == "alguien@clusterX:~/paravit-bloques/logs/verode/"
+    assert cmd[-2] == "alguien@clusterX:paravit-bloques/logs/verode/"      # relative to the remote home
     assert cmd[-1] == f"{tmp_path / 'logs' / 'verode'}/"
     assert kw["input"] == "vit/train_20122026_100000.log\nvit/events_20122026_100000.jsonl\n"
     assert (state["files_copied"], state["bytes"], state["runs"]) == (2, 200, ["20122026_100000"])
@@ -196,3 +197,54 @@ def test_the_versioned_profile_has_no_personal_data():
     assert remote_state.state_path("verode", Path("j")).name == "verode.json"
     with pytest.raises(ValueError):
         remote_state.state_path("../x", Path("j"))
+
+
+def test_rsync_code_24_is_a_partial_success(monkeypatch, tmp_path):
+    monkeypatch.setattr(subprocess, "run", Fake(rsync=_cp("120|vit/train_20122026_100000.log\n", 24)))
+    state = _sync(tmp_path)
+    assert state["ok"] is True and state["files_copied"] == 1
+
+
+def test_an_oserror_or_odd_output_is_a_failed_state_and_not_a_dead_loop(monkeypatch, tmp_path):
+    def boom(cmd, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(subprocess, "run", boom)
+    state = _sync(tmp_path)
+    assert state["ok"] is False and state["error_code"] == "unexpected"
+    assert (tmp_path / "jobs" / "remote" / "verode.json").is_file()
+
+
+def test_the_output_is_decoded_leniently(fake, tmp_path):
+    _sync(tmp_path)
+    assert all(kw["errors"] == "replace" for _, kw in fake.calls)
+
+
+FAKE_SSH = """#!/bin/sh
+# ssh de mentira: descarta las opciones -o y el host y ejecuta el resto en local, con HOME falso.
+while [ "$1" = "-o" ] || [ "$1" = "-l" ]; do shift 2; done
+shift
+cd "$FAKE_HOME" && HOME="$FAKE_HOME" exec sh -c "$*"
+"""
+
+
+@pytest.mark.skipif(shutil.which("rsync") is None, reason="needs rsync")
+@pytest.mark.parametrize("folder", ["logs/verode", "logs con espacios/verode"])
+def test_the_real_rsync_copies_from_a_tilde_path_and_from_one_with_spaces(tmp_path, monkeypatch, folder):
+    home = tmp_path / "home"
+    run = home / folder / "bigearthnet" / "ddp" / "vit"
+    run.mkdir(parents=True)
+    (run / "train_20122026_100000.log").write_text("hola\n")
+    (run / "events_20122026_100000.jsonl").write_text("{}\n")
+    (run / "weights.pt").write_text("no")
+    fake = tmp_path / "fakessh"
+    fake.write_text(FAKE_SSH)
+    fake.chmod(0o755)
+    monkeypatch.setenv("FAKE_HOME", str(home))
+    monkeypatch.setattr(rs, "SSH", str(fake))
+    cfg = rs.RemoteConfig((f"~/{folder}",), None)
+    state = rs.sync_once("verode", "verode", cfg, rs.SyncOptions("alguien@clusterX", []),
+                         logs_dir=tmp_path / "logs", jobs_dir=tmp_path / "jobs")
+    assert state["ok"] is True, state
+    got = sorted(p.name for p in (tmp_path / "logs" / "verode").rglob("*") if p.is_file())
+    assert got == ["events_20122026_100000.jsonl", "train_20122026_100000.log"]
+    assert state["runs"] == ["20122026_100000"]

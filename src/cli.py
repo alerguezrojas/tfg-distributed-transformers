@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -991,6 +992,9 @@ def sync(
         console.print("[red]--every must be greater than 0.[/red]")
         raise typer.Exit(2)
     env = profile.env or profile.name
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", env):
+        console.print(f"[red]Invalid env in the profile: {env!r}[/red]")
+        raise typer.Exit(2)
     console.print(f"Syncing {profile.name} -> logs/{env}/ (state: {runner.JOBS_DIR / 'remote' / (profile.name + '.json')})")
     raise typer.Exit(rs.run_sync(profile.name, env, config, opts, every=every, echo=console.print))
 

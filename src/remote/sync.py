@@ -42,6 +42,7 @@ ERRORS = {
     "remote_failed": "The remote command failed (does the logs folder exist?)",
     "rsync_failed": "rsync failed copying the logs",
     "no_rsync": "rsync or ssh is not installed on this machine",
+    "unexpected": "Unexpected error while syncing",
 }
 
 
@@ -115,9 +116,22 @@ def remote_path(path: str) -> str:
     return shlex.quote(path)
 
 
+SSH = "ssh"
+
+
+def rsync_path(path: str) -> str:
+    """A path for rsync's source: with ``--files-from`` (so ``-R``) and ``--protect-args`` rsync
+    sends it as is, so no quoting; the remote working directory already is the home (a leading
+    ``~/`` would be escaped by rsync >= 3.2.4 and not found)."""
+    check_remote_path(path)
+    if path == "~":
+        return "."
+    return path[2:] if path.startswith("~/") else path
+
+
 def ssh_base(opts: SyncOptions) -> list[str]:
     """``ssh`` without the destination. Ours go first (ssh keeps the first value of an option)."""
-    return ["ssh", "-o", "BatchMode=yes", "-o", "ControlMaster=no",
+    return [SSH, "-o", "BatchMode=yes", "-o", "ControlMaster=no",
             "-o", f"ConnectTimeout={CONNECT_TIMEOUT_S}", "-o", "ServerAliveInterval=15",
             *opts.ssh_options]
 
@@ -133,7 +147,8 @@ def find_command(directory: str, since_hours: float) -> str:
 def _run(cmd: list[str], *, timeout: float, input_text: str | None = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(cmd, input=input_text, stdin=None if input_text is not None else subprocess.DEVNULL,
-                              capture_output=True, text=True, timeout=timeout, check=False)
+                              capture_output=True, text=True, errors="replace", timeout=timeout,
+                              check=False)
     except subprocess.TimeoutExpired as exc:
         raise SyncError("timeout") from exc
     except FileNotFoundError as exc:
@@ -165,9 +180,10 @@ def list_recent(opts: SyncOptions, directory: str) -> tuple[float, list[str]]:
 
 def rsync_command(opts: SyncOptions, directory: str, dest: Path) -> list[str]:
     # NEVER --delete: what the cluster erased stays here. --update: a newer local file is kept.
-    return ["rsync", "-a", "--update", "--files-from=-", f"--timeout={CONNECT_TIMEOUT_S * 6}",
-            "--out-format=%l|%n", "-e", shlex.join(ssh_base(opts)),
-            f"{opts.host}:{remote_path(directory)}/", f"{dest}/"]
+    # --no-links: a symlink the cluster planted is not followed nor copied.
+    return ["rsync", "-a", "--no-links", "--update", "--files-from=-", "--protect-args",
+            f"--timeout={CONNECT_TIMEOUT_S * 6}", "--out-format=%l|%n", "-e", shlex.join(ssh_base(opts)),
+            f"{opts.host}:{rsync_path(directory)}/", f"{dest}/"]
 
 
 def copy_files(opts: SyncOptions, directory: str, dest: Path, files: list[str]) -> list[tuple[str, int]]:
@@ -175,7 +191,7 @@ def copy_files(opts: SyncOptions, directory: str, dest: Path, files: list[str]) 
     dest.mkdir(parents=True, exist_ok=True)
     proc = _run(rsync_command(opts, directory, dest), timeout=RSYNC_TIMEOUT_S,
                 input_text="\n".join(files) + "\n")
-    if proc.returncode != 0:
+    if proc.returncode not in (0, 24):      # 24: files vanished meanwhile (a log rotated): partial success
         raise _failure(proc, "rsync_failed")
     out = []
     for line in proc.stdout.splitlines():
@@ -239,6 +255,9 @@ def sync_once(name: str, env: str, config: RemoteConfig, opts: SyncOptions, *,
         state.update(ok=True, last_ok=now())
     except SyncError as exc:
         state.update(error=str(exc), error_code=exc.code)
+    except (OSError, ValueError):      # e.g. a full disk: the --every loop must not die
+        state.update(error=ERRORS["unexpected"], error_code="unexpected")
+
     state.update(files_copied=len(copied), bytes=sum(s for _, s in copied),
                  runs=run_ids([n for n, _ in copied]))
     if state["ok"] and config.queue_cmd:

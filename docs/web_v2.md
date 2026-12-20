@@ -329,10 +329,13 @@ Alternativa: un alias en `~/.ssh/config` (`Host verode` con `ControlPath`, y `Co
 quieren que la primera sesión la abra) y `paravit sync --machine verode --host verode`.
 
 **Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`,
-`run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --update
---files-from=-`: conserva la fecha, copia solo lo que cambió, no pisa un fichero local más nuevo y no
-usa nunca `--delete` (lo que se borre en el clúster se queda aquí). Las rutas remotas se pasan con
-`shlex.quote`.
+`run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --no-links
+--update --files-from=- --protect-args`: conserva la fecha, copia solo lo que cambió, no pisa un
+fichero local más nuevo, no sigue enlaces simbólicos y no usa nunca `--delete` (lo que se borre en el
+clúster se queda aquí). El `find` por ssh lleva las rutas con `shlex.quote` (y la tilde sin comillas,
+para que el remoto la expanda); a rsync se le pasa la ruta sin comillas y sin el `~/` inicial (con
+`--protect-args` rsync no deja que el remoto la interprete, y su directorio de trabajo ya es el home).
+Un código 24 de rsync (ficheros que desaparecen entre el listado y la copia) cuenta como éxito.
 
 **Estado para la web**, `jobs/remote/<perfil>.json` (`jobs/` está ignorado; escritura atómica;
 `runner.list_jobs` ignora la carpeta porque no tiene forma de id de trabajo):
@@ -354,12 +357,14 @@ usa nunca `--delete` (lo que se borre en el clúster se queda aquí). Las rutas 
 pasaron más de 5 minutos, y la cola de Slurm. Los runs sincronizados salen en *Training* con su `env`
 (`verode`).
 
-**Desfase de reloj.** Los eventos de un run remoto llevan la hora del clúster, y "entrenando" exige un
-evento de menos de 180 s. Cada pasada mide `date +%s` remoto frente al local (`clock_offset_s`) y
-`/api/live` lo suma a la hora con la que juzga los runs de ese `env`. El estado `running` que calcula
-`RunStore` mira la fecha del fichero (conservada) con el reloj local, así que un desfase de varios
-minutos puede mostrar un run como `stalled` hasta el siguiente refresco de su fichero; el criterio de
-*Active* es el de los eventos, ya corregido.
+**Desfase de reloj.** Los eventos y las fechas de fichero de un run remoto llevan la hora del clúster
+(`rsync -a` conserva el mtime), y "entrenando" exige un evento de menos de 180 s. Cada pasada mide
+`date +%s` remoto frente al local (`clock_offset_s`). Para los runs de ese `env`, `/api/live` decide el
+estado con la hora del clúster (hora local + desfase): sin `run_end`, un último evento de menos de
+180 s es `running` (o `waiting`) y uno más viejo, `stalled`, sea cual sea el estado que calculó
+`RunStore` con el reloj local. Los tiempos que devuelve (inicio, último evento, fin, muestra de GPU) se
+pasan a la hora de este equipo, así que *Elapsed* y *Last event* de la página son correctos. Los runs
+locales no cambian.
 
 ### Endpoints de la pestaña Errors
 
