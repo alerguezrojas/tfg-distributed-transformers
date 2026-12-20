@@ -174,7 +174,7 @@ Opciones principales:
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
-| `--detach`, `--gpus` | | Lanza en segundo plano como un job (ver abajo) |
+| `--detach`, `--queue`, `--gpus` | | Lanza en segundo plano como un job, o lo pone en la cola (ver abajo) |
 
 Los scripts de `scripts/` (`train_single_gpu.py`, `train_ddp.py`, `train_model_parallel.py`,
 `train_heterogeneous_ddp.py`) pueden ejecutarse también directamente: son envoltorios del mismo
@@ -205,6 +205,27 @@ lanzar, o con la variable `PARAVIT_JOB_ID` del job). El job inyecta esa variable
 como `job_id` en su manifiesto: así `jobs status` enlaza el job con su run sin adivinar. Con `--detach` los valores se validan contra una lista blanca (la config debe
 estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten `--data-root`,
 `--resume`, `--launcher` ni las opciones multinodo; para eso, sin `--detach`.
+
+### Cola de trabajos: `--queue` y `paravit jobs queue`
+
+```bash
+# En vez de lanzar, se añade a la cola; arranca solo cuando no hay ningún job en marcha
+uv run paravit.py train --strategy single --config configs/train.yaml --epochs 20 --queue
+uv run paravit.py train --strategy ddp --config configs/train.yaml --gpus 0,1 --queue
+
+uv run paravit.py jobs queue             # pendientes en orden, estado del trabajador y últimos lanzados
+uv run paravit.py jobs queue --remove <id>
+uv run paravit.py jobs queue --pause     # no se lanza nada nuevo (el job en curso sigue)
+uv run paravit.py jobs queue --resume
+```
+
+`--queue` valida igual que `--detach` (misma lista blanca y mismas opciones no admitidas) y deja la
+entrada en `jobs/queue/`. Un trabajador aparte (se arranca solo al encolar si no hay uno vivo; solo
+puede haber uno) toma la primera entrada cuando ningún job corre, la revalida, la lanza como un job
+normal (`jobs list`, `jobs log`…) y espera a que acabe; cuando la cola se vacía, sale. Un job de la
+cola que falla no detiene la cola, y una entrada que ya no pasa la validación (por ejemplo, su
+config desapareció) se descarta con su motivo, visible en `jobs queue` y en la página Launch. La
+web (Launch, «Add to queue») usa la misma cola.
 
 ### `eval` — el número honesto final
 

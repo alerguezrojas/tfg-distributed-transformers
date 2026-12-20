@@ -49,6 +49,12 @@ afterEach(() => {
 const detail = { ...runDetail(), has_layers: false };
 
 describe("run tabs", () => {
+  it("offers to relaunch the run with changes", async () => {
+    mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView() });
+    renderAt(`/runs/${ID}/training`);
+    expect(await screen.findByRole("link", { name: "Relaunch with changes" })).toHaveAttribute("href", `/launch?from=run:${detail.run.id}`);
+  });
+
   it("offers Overview, Console, Training, Errors, Inside the model and Log", async () => {
     mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView() });
     renderAt(`/runs/${ID}/training`);

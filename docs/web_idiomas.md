@@ -38,6 +38,7 @@ español por alguien del campo, no como una traducción automática:
 | batch | batch (m.) | "batch por GPU", "batch global" |
 | step | paso | |
 | dataset | dataset (m.) | |
+| queue / relaunch | cola / relanzar | «Añadir a la cola», «Relanzar con cambios»; el trabajador de la cola es un proceso, no una persona |
 | training / validation / test | entrenamiento / validación / test | "conjunto de test", "split de validación" |
 | loss | pérdida | "pérdida de validación" |
 | train loss / val loss | pérdida de entrenamiento / de validación | En leyendas cortas: "Entrenamiento", "Validación" |

@@ -55,22 +55,30 @@ interface Props {
   readOnly: boolean;
   locked: boolean;
   epochs: number | null;
-  confirming: boolean;
+  /** Which action waits for the confirmation of the warnings, if any. */
+  confirming: "launch" | "queue" | null;
   launching: boolean;
   launchError: string | null;
   onLaunch: () => void;
   onCancel: () => void;
+  /** Adding to the queue: the same checks, but a job already running on the GPUs is no obstacle. */
+  onQueue: () => void;
+  queuing: boolean;
+  queueError: string | null;
+  queued: string | null;
 }
 
 /** The right column: what the predictor says, the checks, the exact command and the button. */
-export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, epochs, confirming, launching, launchError, onLaunch, onCancel }: Props) {
+export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, epochs, confirming, launching, launchError, onLaunch, onCancel, onQueue, queuing, queueError, queued }: Props) {
   const t = useT();
   const warnings = check?.checks.filter((c) => c.level === "warn") ?? [];
   // What needs a look stays in view; what passed, the command and the cost of recording are folded
   // below the button, so that the panel fits on the screen while it is sticky.
   const problems = check?.checks.filter((c) => c.level !== "ok") ?? [];
   const passed = check?.checks.filter((c) => c.level === "ok") ?? [];
-  const canLaunch = !!check?.can_launch && !stale && !invalid && !readOnly && !locked && !launching;
+  const idle = !stale && !invalid && !readOnly && !locked && !launching && !queuing;
+  const canLaunch = !!check?.can_launch && idle;
+  const canQueue = !!check?.can_queue && idle;
   let why = "";
   if (readOnly) why = t("launch.why.readOnly");
   else if (locked) why = t("launch.why.locked");
@@ -101,16 +109,16 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
       )}
       {stale && check && <p role="status" className="m-0 text-xs text-ink-2">{t("launch.updating")}</p>}
       {confirming && warnings.length > 0 && (
-        <div role="alertdialog" aria-label={t("launch.confirmTitle")} className="flex flex-col gap-3 rounded-[2px] bg-warning-soft px-4 py-3">
-          <p className="m-0 text-ui font-medium">{t("launch.confirmTitle")}</p>
+        <div role="alertdialog" aria-label={t(confirming === "queue" ? "launch.queue.confirmTitle" : "launch.confirmTitle")} className="flex flex-col gap-3 rounded-[2px] bg-warning-soft px-4 py-3">
+          <p className="m-0 text-ui font-medium">{t(confirming === "queue" ? "launch.queue.confirmTitle" : "launch.confirmTitle")}</p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-ui">
             {warnings.map((w) => (
               <li key={w.id}>{w.detail}</li>
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <Button primary type="button" onClick={onLaunch} disabled={launching}>
-              {t("launch.confirmGo")}
+            <Button primary type="button" onClick={confirming === "queue" ? onQueue : onLaunch} disabled={launching || queuing}>
+              {t(confirming === "queue" ? "launch.queue.confirmGo" : "launch.confirmGo")}
             </Button>
             <Button type="button" onClick={onCancel}>
               {t("common.cancel")}
@@ -119,8 +127,10 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
         </div>
       )}
       {launchError && <p role="alert" className="m-0 text-ui text-critical">{t("launch.launchError", { message: launchError })}</p>}
+      {queueError && <p role="alert" className="m-0 text-ui text-critical">{t("launch.queue.error", { message: queueError })}</p>}
+      {queued && <p role="status" className="m-0 text-ui">{queued}</p>}
       <div className="flex flex-col gap-2">
-        <Button primary type="button" disabled={!canLaunch || confirming} onClick={onLaunch} aria-describedby={why ? "launch-why" : undefined} className="justify-center">
+        <Button primary type="button" disabled={!canLaunch || !!confirming} onClick={onLaunch} aria-describedby={why ? "launch-why" : undefined} className="justify-center">
           {launching ? t("launch.launching") : t("launch.launch")}
         </Button>
         {why && (
@@ -128,7 +138,10 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
             {why}
           </p>
         )}
-        <p className="m-0 text-xs text-ink-2">{t("launch.detached")}</p>
+        <Button type="button" disabled={!canQueue || !!confirming} onClick={onQueue} className="justify-center">
+          {queuing ? t("launch.queue.adding") : t("launch.queue.add")}
+        </Button>
+        <p className="m-0 text-xs text-ink-2">{t("launch.detached")} {t("launch.queue.hint")}</p>
       </div>
       {check && (passed.length > 0 || check.command_text || check.overhead) && (
         <div className="flex flex-col gap-3 border-t border-rule-soft pt-4">

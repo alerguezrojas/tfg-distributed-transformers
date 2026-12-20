@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
-import { CommandBox, JobStatus, RunLink, startedText } from "../components/launch/common";
+import { CommandBox, JobStatus, RelaunchLink, RunLink, startedText } from "../components/launch/common";
 import { Button, PageTitle, Panel } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { ApiError, api } from "../lib/api";
@@ -58,8 +58,9 @@ export function LaunchJobPage() {
                 {j.exit_code != null && j.status === "failed" ? `, ${t("launch.job.exit", { code: j.exit_code })}` : ""}
               </span>
             </div>
-            <p className="m-0 text-base">
+            <p className="m-0 flex flex-wrap items-center gap-x-5 gap-y-2 text-base">
               <RunLink job={j} />
+              <RelaunchLink kind="job" id={j.id} />
             </p>
           </header>
 

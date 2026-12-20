@@ -1428,6 +1428,12 @@
             "title": "Can Launch",
             "type": "boolean"
           },
+          "can_queue": {
+            "default": false,
+            "description": "Like can_launch, but a job running on the same GPUs does not block it.",
+            "title": "Can Queue",
+            "type": "boolean"
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/CheckItem"
@@ -1479,6 +1485,11 @@
             },
             "title": "Problems",
             "type": "array"
+          },
+          "queue_needs_confirmation": {
+            "default": false,
+            "title": "Queue Needs Confirmation",
+            "type": "boolean"
           }
         },
         "required": [
@@ -7631,6 +7642,24 @@
         "title": "MonitorCostView",
         "type": "object"
       },
+      "MoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "title": "MoveRequest",
+        "type": "object"
+      },
       "OperatingResult": {
         "properties": {
           "auc": {
@@ -9097,6 +9126,58 @@
         "title": "PredictorTrust",
         "type": "object"
       },
+      "PrefillResult": {
+        "description": "The form of an earlier run or job, rebuilt; ``notes`` says what could not be carried over.",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/LaunchForm"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PrefillSource"
+          }
+        },
+        "required": [
+          "source",
+          "form",
+          "notes"
+        ],
+        "title": "PrefillResult",
+        "type": "object"
+      },
+      "PrefillSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "job"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "PrefillSource",
+        "type": "object"
+      },
       "QualityPoint": {
         "properties": {
           "epoch": {
@@ -9204,6 +9285,189 @@
         "title": "QualityView",
         "type": "object"
       },
+      "QueueAdded": {
+        "properties": {
+          "already_queued": {
+            "title": "Already Queued",
+            "type": "boolean"
+          },
+          "item": {
+            "$ref": "#/components/schemas/QueueItem"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueView"
+          },
+          "worker_started": {
+            "title": "Worker Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "item",
+          "already_queued",
+          "worker_started",
+          "queue"
+        ],
+        "title": "QueueAdded",
+        "type": "object"
+      },
+      "QueueDone": {
+        "description": "An entry the worker already took: its job, or why it was not launched.",
+        "properties": {
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "launching",
+              "launched",
+              "discarded",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "queued",
+          "finished",
+          "job_id",
+          "reason",
+          "strategy",
+          "config",
+          "model",
+          "command_short"
+        ],
+        "title": "QueueDone",
+        "type": "object"
+      },
+      "QueueItem": {
+        "description": "A pending entry: ``position`` counts from 1 (the next to launch).",
+        "properties": {
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "number"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "queued",
+          "user",
+          "gpus",
+          "strategy",
+          "config",
+          "model",
+          "command_short"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
       "QueueJob": {
         "description": "One line of a remote cluster's queue (Slurm `squeue`).",
         "properties": {
@@ -9239,6 +9503,40 @@
           "where"
         ],
         "title": "QueueJob",
+        "type": "object"
+      },
+      "QueueView": {
+        "properties": {
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/QueueDone"
+            },
+            "title": "Done",
+            "type": "array"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "worker": {
+            "enum": [
+              "running",
+              "paused",
+              "stopped"
+            ],
+            "title": "Worker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "pending",
+          "done"
+        ],
+        "title": "QueueView",
         "type": "object"
       },
       "Reading": {
@@ -13276,6 +13574,78 @@
         ]
       }
     },
+    "/api/launch/prefill": {
+      "get": {
+        "description": "Rebuilds the Launch form to run something again with changes. Nothing is launched. Exactly\none of ``run`` or ``job``. ``notes`` lists what the form could not carry over.",
+        "operationId": "get_prefill_api_launch_prefill_get",
+        "parameters": [
+          {
+            "description": "Run id.",
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Run id.",
+              "title": "Run"
+            }
+          },
+          {
+            "description": "Job id.",
+            "in": "query",
+            "name": "job",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Job id.",
+              "title": "Job"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrefillResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The form of an earlier run or job",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
     "/api/live": {
       "get": {
         "description": "Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,\nfor the page Active (polled; see ``src/api/live_board.py``).",
@@ -14154,6 +14524,252 @@
         "summary": "Scaling with the number of GPUs and cloud cost",
         "tags": [
           "predictor"
+        ]
+      }
+    },
+    "/api/queue": {
+      "get": {
+        "description": "Pending entries in launch order, the worker's state (running, paused or stopped) and the\nlast ten entries already taken, each with its job or the reason it was not launched.",
+        "operationId": "get_queue_api_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The queue of trainings",
+        "tags": [
+          "queue"
+        ]
+      },
+      "post": {
+        "description": "Validates the form like ``/launch`` (a job running on the same GPUs is no obstacle: that is\nwhat the queue is for), stores the entry and starts the worker if none is alive. Warnings need\n``confirm_warnings``. The same ``idempotency_key`` returns the first entry and adds nothing.",
+        "operationId": "add_api_queue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a training to the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/pause": {
+      "post": {
+        "description": "Nothing new is launched; the job that runs is not touched.",
+        "operationId": "pause_api_queue_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/resume": {
+      "post": {
+        "operationId": "resume_api_queue_resume_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/{entry_id}": {
+      "delete": {
+        "operationId": "remove_api_queue__entry_id__delete",
+        "parameters": [
+          {
+            "description": "Queue entry id (8 hex digits).",
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "description": "Queue entry id (8 hex digits).",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a pending entry",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/{entry_id}/move": {
+      "post": {
+        "description": "One place ``up`` (earlier) or ``down``; 409 if it is already at that end.",
+        "operationId": "move_api_queue__entry_id__move_post",
+        "parameters": [
+          {
+            "description": "Queue entry id (8 hex digits).",
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "description": "Queue entry id (8 hex digits).",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move a pending entry",
+        "tags": [
+          "queue"
         ]
       }
     },

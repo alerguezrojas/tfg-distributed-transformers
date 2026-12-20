@@ -12,6 +12,9 @@ from src.jobs.spec import JobSpec
 
 STARTING_GRACE_S = 60       # a job 'starting' for longer than this crashed while launching
 MAX_BUSY_MB = 500            # a GPU with more memory in use is taken by someone else
+# Checks that only warn: the launch is possible, but the person should know (they confirm it).
+WARN_ONLY = frozenset({"gpus free"})
+CLASH = "no clash with other jobs"
 
 
 @dataclass(frozen=True)
@@ -56,7 +59,7 @@ def _check_gpus(spec: JobSpec, gpus_info: list[GpuInfo]) -> list[Check]:
     return checks
 
 
-def _occupies(job: dict) -> bool:
+def occupies(job: dict) -> bool:
     """Running, or just launched and not yet visible as a process (``starting``)."""
     starting = (job.get("state") == "starting" and job["status"] == runner.UNKNOWN
                 and time.time() - job["started"] < STARTING_GRACE_S)
@@ -66,8 +69,8 @@ def _occupies(job: dict) -> bool:
 def _check_jobs(spec: JobSpec, jobs_dir: Path | None) -> Check:
     mine = set(spec.gpus)
     clash = [j["id"] for j in runner.list_jobs(jobs_dir)
-             if _occupies(j) and mine & set(j["gpus"])]
-    return Check("no clash with other jobs", not clash,
+             if occupies(j) and mine & set(j["gpus"])]
+    return Check(CLASH, not clash,
                  "none running on these GPUs" if not clash
                  else f"already running on them: {', '.join(clash)}")
 
