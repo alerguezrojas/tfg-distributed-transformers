@@ -12,7 +12,7 @@ import { splitTitle } from "../lib/runs";
 import { cn } from "../lib/utils";
 
 /** The run's own bar (title, state, tabs) and the page under it: ``/runs/:id`` is the Overview,
- * then ``/training``, ``/inside`` (Inside the model) and ``/log``. */
+ * then ``/console`` (the run live), ``/training``, ``/errors``, ``/inside`` (Inside the model) and ``/log``. */
 export function RunPage() {
   const { id = "" } = useParams();
   const t = useT();
@@ -62,6 +62,7 @@ const TAB = "flex min-h-11 items-center border-b-2 text-ui";
 
 const TABS: { to: string; label: MessageKey; end: boolean }[] = [
   { to: "", label: "run.tab.overview", end: true },
+  { to: "console", label: "run.tab.console", end: false },
   { to: "training", label: "run.tab.training", end: false },
   { to: "errors", label: "run.tab.errors", end: false },
   { to: "inside", label: "run.tab.inside", end: false },

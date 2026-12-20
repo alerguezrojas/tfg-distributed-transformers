@@ -226,6 +226,40 @@ resumen y la energía usan todas las muestras. La energía es la integral trapez
 muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
 mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
 
+### Flujo en directo (consola)
+
+Módulo `src/api/live_stream.py` (sin torch). Una sola ruta, de solo lectura:
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/stream` | `text/event-stream` (Server-Sent Events). Sigue por posición en bytes el `events_*.jsonl` y el `train_*.log` del run y envía lo añadido desde la última lectura. Mensajes: `update` (`{"events": [...], "log": [{"n", "text", "anomaly"}]}`, con `"reset": true` si el fichero de eventos se sustituyó), `end` (`{"status"}`: `completed`, `early_stopped`, `failed`, `interrupted`, `stalled` o `unknown`) y un comentario `: ping` cada 15 s sin novedades |
+
+- **Reanudable.** Cada `update` lleva `id: <bytes de eventos>.<bytes del log>.<línea siguiente>`; el
+  navegador lo devuelve en `Last-Event-ID` al reconectar (o se pasa `?cursor=`) y el flujo sigue
+  ahí, sin repetir ni perder nada. Si el `run_end` ya se envió antes del cursor, responde `end` al
+  momento.
+- **Primera conexión:** todo el fichero de eventos y los últimos 64 KB del log (desde una línea
+  entera, con su número real). Más de 1 MB por fichero se envía en varios `update` seguidos, sin
+  esperar entre ellos.
+- **Solo líneas completas:** una línea a medio escribir espera a la siguiente lectura; de una línea
+  de más de 1 MB se descarta el primer MB para que no detenga el flujo (el resto llega como una
+  línea más); un fichero más corto que el cursor se ha sustituido y se vuelve a leer desde el
+  principio (si es el de eventos, el `update` lleva `reset` y el cliente empieza sus eventos de
+  nuevo).
+- **Eventos aligerados:** los del bucle (`epoch_start`, `batch`, `epoch_end`, `early_stop`,
+  `heartbeat`, `system`, `alert`, `run_end`) van enteros; `run_start` sin la configuración (con los
+  dispositivos de `env.devices`) y los de inspección (`layers`, `histograms`, `xray`...) solo con
+  tipo, momento y época: sus páginas los leen enteros.
+- **Final:** tras el `run_end`, o si nada se ha escrito en `DEFAULT_STALLED_AFTER_S` (180 s; un run
+  vivo escribe al menos el `heartbeat` cada 30 s), el servidor envía `end` y el cliente cierra. Sin
+  `run_end`, el estado es el que da la página Run si es final (los runs que solo tienen log: 103 de
+  los 271 del repositorio el 19/12/2026); si no, `stalled` para un run con eventos que se cortó y
+  `unknown` para uno solo con log. La lectura y el parseo van en un hilo aparte
+  (`run_in_threadpool`): un fichero de eventos grande no frena al resto de la API. A
+  los 30 min el servidor cierra la conexión y el navegador reconecta con su id (ninguna conexión
+  queda abierta indefinidamente). Lee los ficheros una vez por segundo y deja de leer en cuanto
+  el cliente se va.
+
 ### Endpoints de la pestaña Errors
 
 Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
@@ -431,6 +465,19 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   (se quedan las líneas que coinciden, con el texto marcado), aviso de anomalías, descarga de lo
   que se ve y, si el servidor solo envió la cola, el aviso y un botón para cargar hasta 20 000
   líneas.
+- **Console** (`/runs/:id/console`, `pages/RunConsole.tsx`; lógica pura en `lib/console.ts`, el
+  `EventSource` en `lib/consoleStream.ts`): el run según ocurre, del flujo `/stream`. *Progress*:
+  época y batch, transcurrido, tiempo restante (época media × lo que falta, descontando la parte
+  hecha de la época en curso; sin ninguna época terminada, el ritmo de la actual), mejor valor de
+  la métrica de selección y su época, barras del run y de la época y la última muestra de cada GPU
+  (solo mientras sigue vivo). Dice si la conexión está en directo, reintentando, cerrada o rechazada
+  por el servidor (un error HTTP: no se inventa un final), y avisa si el run lleva más de 75 s sin
+  escribir nada. Un run sin eventos lo dice en vez de quedarse esperando. *Timeline*: lo más reciente arriba, con filtros
+  (épocas, alertas, registros de inspección); cada época con su métrica, pérdida de validación,
+  duración y si es la mejor. *Live log*: sobre la placa oscura, sigue el final salvo que se suba;
+  *Pause* congela la vista y cuenta las líneas que llegan debajo; filtro de anomalías. Guarda las
+  últimas 5000 líneas y 2000 elementos de la línea de tiempo. Un run terminado muestra lo mismo
+  con su historia completa y el final del log.
 - **Refresco en directo** (`lib/live.ts`): mientras `run.state === "running"` todas las consultas
   de la página de un run (Overview, Training, Inside the model, Log) usan `refetchInterval` de 5 s
   (`useLiveMs`, que comparte la consulta `["run", id]` y no añade peticiones); al terminar el run
@@ -485,6 +532,7 @@ una pregunta:
 | Pestaña | Ruta | Pregunta |
 |---|---|---|
 | Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
+| Console | `/runs/:id/console` | ¿Por dónde va ahora? Progreso, línea de tiempo y log en directo |
 | Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, reproducción, ritmo, sistema |
 | Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
 | Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (hecha) |

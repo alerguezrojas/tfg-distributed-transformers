@@ -13,15 +13,17 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import Response
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, model_catalog, model_routes,
+from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, live_stream, model_catalog,
+                     model_routes,
                      monitor_views,
                      predictor, predictor_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
@@ -124,6 +126,28 @@ def get_log(run_id: str, lines: int = Query(default=training.DEFAULT_LOG_LINES, 
     can say it is showing the tail) and the lines that report an anomaly. A log over
     ``PARAVIT_WEB_MAX_BYTES`` is not read."""
     return training.log_view(_run_or_404(store, run_id), lines)
+
+
+@router.get("/runs/{run_id}/stream", summary="Live stream of events and log (SSE)",
+            response_class=StreamingResponse,
+            responses={200: {"content": {"text/event-stream": {}},
+                             "description": "Server-Sent Events: update, end"}})
+async def get_stream(run_id: str, request: Request,
+                     last_event_id: str | None = Header(default=None, max_length=64),
+                     cursor: str | None = Query(default=None, max_length=64),
+                     store: RunStore = Depends(get_store)) -> StreamingResponse:
+    """What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).
+    It resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without
+    either, it starts with the whole events file and the tail of the log. It ends when the run does
+    (a run without ``run_end``: with the state the Run page gives it)."""
+    run = _run_or_404(store, run_id)
+    start = live_stream.Cursor.parse(last_event_id) or live_stream.Cursor.parse(cursor)
+    # The Run page's state: how a run without run_end (one that only has a log) ended.
+    known = (await run_in_threadpool(store.summary, run)).state
+    body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected,
+                              known_status=known)
+    return StreamingResponse(body, media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.get("/runs/{run_id}/layers", response_model=schemas.RunLayers, summary="Layer heatmaps")

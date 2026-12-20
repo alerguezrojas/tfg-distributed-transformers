@@ -19,6 +19,7 @@ const LaunchPage = lazy(() => import("./pages/Launch").then((m) => ({ default: m
 const LaunchJobPage = lazy(() => import("./pages/LaunchJob").then((m) => ({ default: m.LaunchJobPage })));
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
 const RunLog = lazy(() => import("./pages/RunLog").then((m) => ({ default: m.RunLog })));
+const RunConsole = lazy(() => import("./pages/RunConsole").then((m) => ({ default: m.RunConsole })));
 const RunInside = lazy(() => import("./pages/RunInside").then((m) => ({ default: m.RunInside })));
 
 export function createQueryClient(): QueryClient {
@@ -44,6 +45,14 @@ export function AppRoutes() {
             element={
               <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
                 <RunOverview />
+              </Suspense>
+            }
+          />
+          <Route
+            path="console"
+            element={
+              <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+                <RunConsole />
               </Suspense>
             }
           />

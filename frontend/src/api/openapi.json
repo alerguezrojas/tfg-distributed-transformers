@@ -15649,6 +15649,79 @@
         ]
       }
     },
+    "/api/runs/{run_id}/stream": {
+      "get": {
+        "description": "What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).\nIt resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without\neither, it starts with the whole events file and the tail of the log. It ends when the run does\n(a run without ``run_end``: with the state the Run page gives it).",
+        "operationId": "get_stream_api_runs__run_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Server-Sent Events: update, end"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live stream of events and log (SSE)",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/training": {
       "get": {
         "description": "What the Training tab adds to ``/runs/{id}``: the learning rate per epoch (if the epoch\ntable has it), seconds and samples per second per epoch and per batch, and the GPU and host\nsamples of the ``system`` events. Each part says whether it is available and, if not, the\noption that produces it.",
