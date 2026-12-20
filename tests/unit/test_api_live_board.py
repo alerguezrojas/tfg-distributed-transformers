@@ -221,14 +221,27 @@ def test_a_failed_sync_is_reported_with_its_short_error(tmp_path):
     assert (r.ok, r.error_code, r.queue) == (False, "no_connection", None)
 
 
-def test_the_clock_offset_of_a_remote_decides_if_its_run_is_alive(tmp_path):
-    # The cluster's clock is 10 min behind: its latest event looks 12 min old here, 2 min old there.
-    t = NOW - 600 - 120
-    _run(tmp_path, "20122026_100000", _start(t - 60) + _epoch(t - 60, 1, 0.5), env="verode")
-    assert _board(tmp_path).active[0].run.state == "stalled"
-    _remote_state(tmp_path, clock_offset_s=-600.0)
+@pytest.mark.parametrize("offset", [-600.0, 600.0])
+def test_the_clock_offset_of_a_remote_decides_if_its_run_is_alive(tmp_path, offset):
+    # Events 2 min old on the cluster's clock; rsync -a leaves the files with the cluster's mtime.
+    t = NOW + offset - 120
+    _run(tmp_path, "20122026_100000", _start(t - 60) + _epoch(t - 60, 1, 0.5), env="verode",
+         written=t + 10)
+    _remote_state(tmp_path, clock_offset_s=offset)
     item = _board(tmp_path).active[0]
     assert item.run.state in ("running", "waiting") and item.run.env == "verode"
+    assert item.last_event_at == pytest.approx(NOW - 120 - 50)      # shown on this machine's clock
+    assert item.started_at == pytest.approx(NOW - 180)
+
+
+def test_a_remote_run_silent_on_the_cluster_clock_is_stalled_and_a_local_one_is_unchanged(tmp_path):
+    t = NOW - 700
+    _run(tmp_path, "20122026_100000", _start(t - 60) + _epoch(t - 60, 1, 0.5), env="verode", written=t)
+    _remote_state(tmp_path, clock_offset_s=0.0)
+    assert _board(tmp_path).active[0].run.state == "stalled"
+    _run(tmp_path, "20122026_110000", _start(NOW - 60) + _epoch(NOW - 60, 1, 0.5))
+    states = {i.run.id: i.run.state for i in _board(tmp_path).active}
+    assert states["20122026_110000"] == "running"
 
 
 def test_the_route_returns_the_remotes(tmp_path):

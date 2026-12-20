@@ -14,7 +14,8 @@ consulta vuelve a plegar su fichero de eventos entero (unos 0,1 s por cada 10 MB
 "Entrenando" pide aquí además un evento reciente: el estado de la web mira la fecha del fichero, y una
 copia de logs sin conservarla (``cp``, ``scp`` sin ``-p``) haría pasar por vivo, unos minutos, a un run
 muerto. Un run copiado de un clúster (``paravit sync``) trae la hora del reloj del clúster: se le
-aplica el desfase medido al sincronizar (``clock_offset_s``). Los runs sin eventos (``--trace off``) salen mientras escriben su log, sin pasar por
+juzga con ese reloj (desfase medido al sincronizar, ``clock_offset_s``) y sus tiempos se devuelven en
+el de este equipo. Los runs sin eventos (``--trace off``) salen mientras escriben su log, sin pasar por
 "terminados" ni dar avisos: sin ``run_end`` no hay cómo saber cuándo acabaron.
 """
 from __future__ import annotations
@@ -96,9 +97,19 @@ def _alerts(state: RunState) -> dict[str, Any]:
             "last_critical": _alert(critical[-1] if critical else None)}
 
 
-def _state_now(summary_state: str, run: RunInfo, state: RunState | None, now: float) -> str:
+def _state_now(summary_state: str, run: RunInfo, state: RunState | None, now: float,
+               remote: bool = False) -> str:
     """The run's state for this page. Training needs a recent event besides a recent file (a copy
-    without its dates would look alive); a run too large to read is placed by its file alone."""
+    without its dates would look alive); a run too large to read is placed by its file alone.
+    ``remote``: ``now`` is on the clock of the cluster that wrote the run (``RunStore`` judged it
+    with this machine's clock, so its running/stalled is not to be trusted): the latest event
+    decides, unless the run already ended."""
+    if remote and state is not None and not state.too_large and state.run_end is None:
+        seen = state.last_event_time
+        if seen is not None and summary_state in (RUNNING, WAITING, STALLED):
+            if now - seen <= DEFAULT_STALLED_AFTER_S:
+                return RUNNING if state.n_events else WAITING
+            return STALLED
     if summary_state == "unknown":
         return run_state(run, now)
     seen = state.last_event_time if state is not None else None
@@ -120,14 +131,20 @@ def _remotes(jobs_dir: Path) -> list[schemas.RemoteSync]:
 
 def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
              written_at: float | None = None, now: float | None = None,
-             clock_offset: float = 0.0) -> schemas.LiveRun:
-    """One run as the page Active shows it. ``clock_offset``: the clock of the machine that wrote it
-    minus this one (a run synced from a cluster stamps its events with the cluster's clock)."""
-    now = (time.time() if now is None else now) + clock_offset
+             clock_offset: float | None = None) -> schemas.LiveRun:
+    """One run as the page Active shows it. ``clock_offset``: the clock of the cluster that wrote it
+    minus this one (None: a local run). A synced run stamps its events and files with the cluster's
+    clock: its state is judged on that clock and its times are shown on this machine's."""
+    now = time.time() if now is None else now
+    remote = clock_offset is not None
+    shift = clock_offset or 0.0
+    now_there = now + shift
+    if written_at is not None:
+        written_at -= shift
     s = store.summary(run)
     state = store.state(run)
     row = store.row(run, s)
-    key = _state_now(s.state, run, state, now)
+    key = _state_now(s.state, run, state, now_there, remote)
     if key != row.state:
         row = row.model_copy(update={"state": key, "state_label": state_label(key)})
     training = key in (RUNNING, WAITING)
@@ -136,15 +153,19 @@ def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
                           last_event_at=written_at, job_id=job_id)
     if state is None or state.too_large:
         return out
+
+    def here(t: float | None) -> float | None:
+        return None if t is None else t - shift
+
     gpus, gpus_at = _gpus(state)
     return out.model_copy(update={
         **_alerts(state),
         "progress": live_progress(state, training),
-        "started_at": _time_of(state.run_start),
-        "last_event_at": state.last_event_time or written_at,
-        "ended_at": _time_of(state.run_end),
+        "started_at": here(_time_of(state.run_start)),
+        "last_event_at": here(state.last_event_time) or written_at,
+        "ended_at": here(_time_of(state.run_end)),
         "samples_per_s": _samples_per_s(state),
-        "gpus": gpus, "gpus_at": gpus_at})
+        "gpus": gpus, "gpus_at": here(gpus_at)})
 
 
 def _jobs(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float) -> list[ls.JobRow]:
@@ -171,20 +192,20 @@ def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = N
     """What is running now, what went silent, what ended in the last hours and the jobs with no run."""
     now = time.time() if now is None else now
     remotes = _remotes(jobs_dir)
-    offsets = {r.env: r.clock_offset_s or 0.0 for r in remotes}
+    offsets = {r.env: r.clock_offset_s or 0.0 for r in remotes}     # cluster clock minus ours
     jobs = _jobs(store, jobs_dir, logs_dir, now)
     job_of = {j.run_id: j.id for j in jobs if j.run_id}
     horizon = now - max(ACTIVE_HOURS, RECENT_HOURS) * 3600
     active, ended = [], []
     for run in store.runs():
-        written = _newest_write(run)
+        offset = offsets.get(run.env)
+        written = _newest_write(run) - (offset or 0.0)
         if written < horizon:
             continue
-        offset = offsets.get(run.env, 0.0)
-        item = live_run(store, run, job_of.get(run.run_id), written, now, offset)
-        if _is_active(item, now + offset):
+        item = live_run(store, run, job_of.get(run.run_id), written + (offset or 0.0), now, offset)
+        if _is_active(item, now):
             active.append(item)
-        elif _ended_recently(item, now + offset):
+        elif _ended_recently(item, now):
             ended.append(item)
     active.sort(key=lambda i: i.started_at or 0.0, reverse=True)
     ended.sort(key=lambda i: i.ended_at or 0.0, reverse=True)

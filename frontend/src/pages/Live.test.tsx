@@ -192,7 +192,7 @@ describe("Live", () => {
     const section = (await screen.findByRole("heading", { name: "Remote clusters" })).closest("section")!;
     expect(within(section).getByText("Failing")).toBeInTheDocument();
     expect(within(section).getByText(/no SSH connection/)).toBeInTheDocument();
-    expect(within(section).getByText("paravit sync --machine verode --every 30")).toBeInTheDocument();
+    expect(within(section).getByText("paravit sync --machine verode --host <user@host> --every 30")).toBeInTheDocument();
     expect(within(section).getByText("Queue not available.")).toBeInTheDocument();
   });
 });

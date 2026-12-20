@@ -312,7 +312,7 @@ function Remote({ remote: r, now }: { remote: RemoteSync; now: number }) {
       )}
       {health !== "ok" && (
         <p className="m-0 text-ui">
-          {t("live.remote.stale", { min: REMOTE_STALE_S / 60 })} <code className="font-mono">paravit sync --machine {r.name} --every 30</code>
+          {t("live.remote.stale", { min: REMOTE_STALE_S / 60 })} <code className="font-mono">paravit sync --machine {r.name} --host &lt;user@host&gt; --every 30</code>
         </p>
       )}
       {offset != null && <p className="m-0 text-xs text-ink-2">{t("live.remote.offset", { s: fmtInt(offset) })}</p>}
