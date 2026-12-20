@@ -98,9 +98,10 @@ export function Layout() {
               >
                 {t(label)}
                 {to === "/live" && running > 0 && (
-                  <span className="ml-1.5 inline-flex items-center gap-1 tabular-nums" aria-label={t("nav.liveCount", { n: running })}>
+                  <span className="ml-1.5 inline-flex items-center gap-1 tabular-nums">
                     <span aria-hidden className="size-1.5 rounded-full bg-serious motion-safe:animate-pulse" />
                     <span aria-hidden>{running}</span>
+                    <span className="sr-only">{t("nav.liveCount", { n: running })}</span>
                   </span>
                 )}
               </NavLink>

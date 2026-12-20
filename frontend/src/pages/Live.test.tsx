@@ -17,6 +17,7 @@ function item(over: Partial<LiveRun> = {}, run: Parameters<typeof runRow>[0] = {
     samples_per_s: 512.4, gpus: [{ name: "RTX 3060 Ti", util_pct: 97, mem_used_mb: 5120, mem_total_mb: 8192, power_w: 180, temp_c: 66 }],
     gpus_at: NOW - 5, warnings: 1, criticals: 0,
     last_alert: { level: "warning", code: "dataloader_bound", message: "The GPU waits for data", epoch: 1 },
+    last_critical: null,
     job_id: "20122026_095950_aa11",
     ...over,
   };
@@ -112,7 +113,7 @@ describe("Live", () => {
     mockApi({ "/api/live": BOARD, "/api/runs": [], "/api/runs/best": [] });
     renderAt("/runs");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(await within(nav).findByLabelText("2 training now")).toBeInTheDocument();
+    expect(await within(nav).findByText("2 training now")).toBeInTheDocument();
   });
 
   it("turns notifications on after the browser allows them, and remembers it", async () => {

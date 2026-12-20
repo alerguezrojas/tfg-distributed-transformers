@@ -48,27 +48,31 @@ function bestText(item: LiveRun): string {
     : "";
 }
 
+const END_TITLE = { failed: "live.notice.failed", interrupted: "live.notice.stopped" } as const;
+
 function endNotice(item: LiveRun): Notice {
-  const failed = item.run.state === "failed" || item.run.state === "interrupted";
+  const key = END_TITLE[item.run.state as keyof typeof END_TITLE] ?? "live.notice.ended";
   return {
     tag: `end:${item.run.id}`,
-    title: t(failed ? "live.notice.failed" : "live.notice.ended", { name: name(item) }),
+    title: t(key, { name: name(item) }),
     body: [item.run.state_label, bestText(item)].filter(Boolean).join(". "),
     path: `/runs/${item.run.id}`,
   };
 }
 
 function jobNotice(job: JobRow): Notice {
+  // A negative exit code is a signal: the Stop button (-9) or another kill, not a crash of the code.
+  const stopped = job.exit_code != null && job.exit_code < 0;
   return {
     tag: `job:${job.id}`,
-    title: t("live.notice.jobFailed"),
+    title: t(stopped ? "live.notice.jobStopped" : "live.notice.jobFailed"),
     body: t("live.notice.jobBody", { model: job.model ?? job.config, code: job.exit_code ?? "?" }),
     path: `/launch/jobs/${job.id}`,
   };
 }
 
 /** What changed from ``prev`` to ``next`` that the reader wants to hear of: a run that ended
- * (finished, stopped early, failed or interrupted), one that went silent, a new critical alert
+ * (finished, stopped early, failed or stopped by hand), one that went silent, a new critical alert
  * and a web job that failed before its run started. Nothing on the first answer (``prev``
  * undefined): opening the page does not replay what already happened. */
 export function noticesBetween(prev: LiveBoard | undefined, next: LiveBoard): Notice[] {
@@ -95,11 +99,11 @@ export function noticesBetween(prev: LiveBoard | undefined, next: LiveBoard): No
   }
   for (const item of next.active) {
     const old = before.get(item.run.id);
-    if (item.criticals > (old?.criticals ?? 0) && item.last_alert?.level === "critical")
+    if (item.criticals > (old?.criticals ?? 0) && item.last_critical)
       out.push({
         tag: `alert:${item.run.id}:${item.criticals}`,
         title: t("live.notice.critical", { name: name(item) }),
-        body: item.last_alert.message,
+        body: item.last_critical.message,
         path: `/runs/${item.run.id}/console`,
       });
   }

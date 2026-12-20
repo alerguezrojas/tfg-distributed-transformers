@@ -3722,6 +3722,8 @@ export interface components {
              */
             job_id?: string | null;
             last_alert?: components["schemas"]["LiveAlert"] | null;
+            /** @description Latest alert of level critical. */
+            last_critical?: components["schemas"]["LiveAlert"] | null;
             /**
              * Last Event At
              * @description Unix time of its latest event (or of its latest write when it has no events).

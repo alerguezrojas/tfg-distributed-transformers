@@ -5,9 +5,16 @@ terminar, más los trabajos lanzados desde la web que aún no tienen run. La pá
 segundos en lugar de abrir un flujo SSE por run (el navegador limita las conexiones por origen) y
 avisa al usuario comparando una respuesta con la anterior.
 
-Solo lee: el registro y los estados salen de ``RunStore`` (con su caché por versión de fichero) y los
-trabajos, de ``src/api/launch``. Primero descarta por fecha de escritura, con un ``stat``, los runs
-que no se han tocado en ``RECENT_HOURS``: con cientos de runs en ``logs/`` el coste es el de los vivos.
+Los estados salen de ``RunStore`` (con su caché por versión de fichero) y los trabajos, de
+``src/api/launch`` (como en ``GET /api/jobs``, eso puede anotar en ``job.json`` el run de un trabajo
+recién lanzado). Primero descarta por fecha de escritura, con un ``stat``, los runs que no se han
+tocado en el último día; los que quedan se leen como en la página Runs: mientras un run escribe, cada
+consulta vuelve a plegar su fichero de eventos entero (unos 0,1 s por cada 10 MB).
+
+"Entrenando" pide aquí además un evento reciente: el estado de la web mira la fecha del fichero, y una
+copia de logs sin conservarla (``cp``, ``scp`` sin ``-p``) haría pasar por vivo, unos minutos, a un run
+muerto. Los runs sin eventos (``--trace off``) salen mientras escriben su log, sin pasar por
+"terminados" ni dar avisos: sin ``run_end`` no hay cómo saber cuándo acabaron.
 """
 from __future__ import annotations
 
@@ -17,11 +24,12 @@ from pathlib import Path
 from typing import Any
 
 from src.api import launch, launch_schemas as ls, schemas
-from src.api.service import RunStore, _count, _num, live_progress
+from src.api.service import RunStore, _count, _num, live_progress, state_label
 from src.jobs import runner
-from src.web.events_reader import (COMPLETED, EARLY_STOPPED, FAILED, INTERRUPTED, RUNNING, STALLED,
-                                   WAITING, RunState)
+from src.web.events_reader import (COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FAILED,
+                                   INTERRUPTED, RUNNING, STALLED, WAITING, RunState)
 from src.web.run_registry import RunInfo
+from src.web.run_status import run_state
 
 RECENT_HOURS = 12.0          # how far back "ended" and the failed jobs look
 ACTIVE_HOURS = 24.0          # a silent run (stalled) is listed while its latest event is this recent
@@ -72,35 +80,56 @@ def _gpus(state: RunState) -> tuple[list[schemas.LiveGpu], float | None]:
     return out, _time_of(sample)
 
 
-def _alerts(state: RunState) -> tuple[int, int, schemas.LiveAlert | None]:
+def _alert(event: Mapping[str, Any] | None) -> schemas.LiveAlert | None:
+    return None if event is None else schemas.LiveAlert(
+        level=str(event.get("level") or "warning"), code=str(event.get("code") or ""),
+        message=str(event.get("message") or ""), epoch=_count(event.get("epoch")))
+
+
+def _alerts(state: RunState) -> dict[str, Any]:
     levels = [a.get("level") for a in state.alerts]
-    last = state.alerts[-1] if state.alerts else None
-    alert = None if last is None else schemas.LiveAlert(
-        level=str(last.get("level") or "warning"), code=str(last.get("code") or ""),
-        message=str(last.get("message") or ""), epoch=_count(last.get("epoch")))
-    return levels.count("warning"), levels.count("critical"), alert
+    critical = [a for a in state.alerts if a.get("level") == "critical"]
+    return {"warnings": levels.count("warning"), "criticals": len(critical),
+            "last_alert": _alert(state.alerts[-1] if state.alerts else None),
+            "last_critical": _alert(critical[-1] if critical else None)}
+
+
+def _state_now(summary_state: str, run: RunInfo, state: RunState | None, now: float) -> str:
+    """The run's state for this page. Training needs a recent event besides a recent file (a copy
+    without its dates would look alive); a run too large to read is placed by its file alone."""
+    if summary_state == "unknown":
+        return run_state(run, now)
+    seen = state.last_event_time if state is not None else None
+    if summary_state in (RUNNING, WAITING) and seen is not None and now - seen > DEFAULT_STALLED_AFTER_S:
+        return STALLED
+    return summary_state
 
 
 def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
-             written_at: float | None = None) -> schemas.LiveRun:
+             written_at: float | None = None, now: float | None = None) -> schemas.LiveRun:
     """One run as the page Active shows it."""
+    now = time.time() if now is None else now
     s = store.summary(run)
     state = store.state(run)
-    out = schemas.LiveRun(run=store.row(run, s), best_epoch=s.best_epoch,
-                          eta=s.eta.isoformat(timespec="seconds") if s.eta else None,
+    row = store.row(run, s)
+    key = _state_now(s.state, run, state, now)
+    if key != row.state:
+        row = row.model_copy(update={"state": key, "state_label": state_label(key)})
+    training = key in (RUNNING, WAITING)
+    out = schemas.LiveRun(run=row, best_epoch=s.best_epoch,
+                          eta=s.eta.isoformat(timespec="seconds") if s.eta and training else None,
                           last_event_at=written_at, job_id=job_id)
     if state is None or state.too_large:
         return out
     gpus, gpus_at = _gpus(state)
-    warnings, criticals, last_alert = _alerts(state)
     return out.model_copy(update={
-        "progress": live_progress(state, s.running),
+        **_alerts(state),
+        "progress": live_progress(state, training),
         "started_at": _time_of(state.run_start),
         "last_event_at": state.last_event_time or written_at,
         "ended_at": _time_of(state.run_end),
         "samples_per_s": _samples_per_s(state),
-        "gpus": gpus, "gpus_at": gpus_at,
-        "warnings": warnings, "criticals": criticals, "last_alert": last_alert})
+        "gpus": gpus, "gpus_at": gpus_at})
 
 
 def _jobs(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float) -> list[ls.JobRow]:
@@ -134,7 +163,7 @@ def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = N
         written = _newest_write(run)
         if written < horizon:
             continue
-        item = live_run(store, run, job_of.get(run.run_id), written)
+        item = live_run(store, run, job_of.get(run.run_id), written, now)
         if _is_active(item, now):
             active.append(item)
         elif _ended_recently(item, now):

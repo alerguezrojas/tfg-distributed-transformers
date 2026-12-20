@@ -6552,6 +6552,17 @@
               }
             ]
           },
+          "last_critical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveAlert"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest alert of level critical."
+          },
           "last_event_at": {
             "anyOf": [
               {

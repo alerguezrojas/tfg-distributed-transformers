@@ -1250,6 +1250,7 @@ class LiveRun(BaseModel):
     warnings: int = Field(default=0, description="Health alerts of level warning so far.")
     criticals: int = Field(default=0, description="Health alerts of level critical so far.")
     last_alert: LiveAlert | None = None
+    last_critical: LiveAlert | None = Field(default=None, description="Latest alert of level critical.")
     job_id: str | None = Field(default=None, description="The web job that launched it, if any.")
 
 

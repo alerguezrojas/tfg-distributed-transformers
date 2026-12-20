@@ -139,6 +139,32 @@ def test_a_silent_run_stays_listed_for_a_day(tmp_path):
     assert b.active[0].progress is None and b.active[0].eta is None
 
 
+def test_a_copy_with_fresh_dates_is_not_taken_for_a_live_run(tmp_path):
+    # Copied without its dates (cp, scp without -p): the files are new, the events are not.
+    _run(tmp_path, "20122026_060000", _start(NOW - 3 * HOUR) + _epoch(NOW - 3 * HOUR, 1, 0.5))
+    _run(tmp_path, "18122026_060000", _start(NOW - 30 * HOUR) + _epoch(NOW - 30 * HOUR, 1, 0.5))
+    b = _board(tmp_path)
+    assert [(i.run.id, i.run.state, i.run.state_label) for i in b.active] == [
+        ("20122026_060000", "stalled", "Stalled")]
+    assert b.active[0].progress is None and b.active[0].eta is None
+
+
+def test_a_run_too_large_to_read_is_placed_by_its_file(tmp_path, monkeypatch):
+    _run(tmp_path, "20122026_100000", _start(NOW - 60) + _epoch(NOW - 60, 1, 0.5))
+    monkeypatch.setenv("PARAVIT_WEB_MAX_BYTES", "10")
+    item = _board(tmp_path).active[0]
+    assert item.run.state == "running" and item.progress is None and item.gpus == []
+
+
+def test_the_latest_critical_alert_is_kept_apart_from_the_latest_alert(tmp_path):
+    events = _start(NOW - 60) + _epoch(NOW - 60, 1, 0.5) + [
+        _ev("alert", NOW - 12, level="critical", code="nan_loss", message="loss is NaN", epoch=1),
+        _ev("alert", NOW - 10, level="warning", code="gpu_temp_high", message="hot", epoch=1)]
+    _run(tmp_path, "20122026_100000", events)
+    item = _board(tmp_path).active[0]
+    assert item.last_alert.code == "gpu_temp_high" and item.last_critical.code == "nan_loss"
+
+
 def test_old_runs_are_skipped_without_reading_them(tmp_path, monkeypatch):
     _run(tmp_path, "10122026_070000", _start(NOW - 240 * HOUR), written=NOW - 240 * HOUR)
     store = RunStore(tmp_path)
@@ -159,7 +185,7 @@ def test_jobs_without_a_run_are_listed_and_the_others_name_their_run(tmp_path):
                                                    ("20122026_090000_cc33", "failed")]
 
 
-def test_the_route_answers_and_is_read_only(tmp_path):
+def test_the_route_answers_and_launches_nothing(tmp_path):
     _run(tmp_path, "20122026_100000", _start(NOW - 60) + _epoch(NOW - 60, 1, 0.5))
     client = TestClient(create_app(tmp_path, dist=tmp_path / "nodist", read_only=True),
                         base_url="http://127.0.0.1")

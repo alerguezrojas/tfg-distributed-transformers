@@ -10,8 +10,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   ([`docs/web_v2.md`](docs/web_v2.md), "Lo que está en curso"). Una vista de todo lo que se está
   ejecutando: cada run con su barra (por batches si hay monitor de batch), tiempo transcurrido, fin
   previsto, mejor valor, img/s, último evento, alertas y la última muestra de cada GPU; los trabajos
-  de la web que aún no tienen run y los runs que terminaron en las últimas 12 h. Ruta de solo
-  lectura `GET /api/live`, que descarta por fecha los runs viejos antes de leerlos. Con los avisos
+  de la web que aún no tienen run y los runs que terminaron en las últimas 12 h. Ruta
+  `GET /api/live`, que descarta por fecha los runs viejos antes de leerlos y solo cuenta como
+  entrenando un run con eventos recientes (una copia de logs con fechas nuevas no pasa por viva). Con los avisos
   activados, el navegador avisa cuando un run termina, falla, se queda en silencio o lanza una
   alerta crítica, y cuando un trabajo falla antes de entrenar, desde cualquier página de la web
   abierta. La cabecera cuenta los runs que entrenan. Comprobado con un entrenamiento real (ViT-S,

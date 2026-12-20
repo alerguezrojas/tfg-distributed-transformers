@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
 import type { JobRow, LiveGpu, LiveRun } from "../lib/api";
-import { isTraining, runFraction, secondsSince } from "../lib/liveBoard";
+import { IDLE_MS, isTraining, runFraction, secondsSince } from "../lib/liveBoard";
 import { LIVE_MS, liveText } from "../lib/live";
 import { NOTIFY_FLAG, notifyPermission, useLiveBoard, type NotifyPermission } from "../lib/liveHooks";
 import { runHeading } from "../lib/names";
@@ -22,7 +22,7 @@ export function LivePage() {
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="flex max-w-prose flex-col gap-1.5">
           <PageTitle>{t("live.title")}</PageTitle>
-          <p className="m-0 text-ink-2">{t("live.lead", { s: LIVE_MS / 1000 })}</p>
+          <p className="m-0 text-ink-2">{t("live.lead", { s: LIVE_MS / 1000, idle: IDLE_MS / 1000 })}</p>
         </div>
         <NotifyControl />
       </header>
