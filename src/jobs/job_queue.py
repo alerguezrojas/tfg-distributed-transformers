@@ -17,7 +17,6 @@ web server and a CLI can edit the queue at once.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import getpass
 import json
 import os
@@ -49,6 +48,32 @@ LAUNCHING, LAUNCHED, DISCARDED, INTERRUPTED = "launching", "launched", "discarde
 RUNNING, PAUSED, STOPPED = "running", "paused", "stopped"
 
 
+class QueueUnavailable(RuntimeError):
+    """The queue needs ``fcntl`` (file locks), which this platform lacks (Windows)."""
+
+
+def _fcntl():
+    """``fcntl``, imported when used so that ``paravit web`` starts on platforms without it."""
+    try:
+        import fcntl
+    except ImportError as err:
+        raise QueueUnavailable("the job queue needs fcntl (POSIX file locks), which this "
+                               "platform does not have; use `train --detach` instead") from err
+    return fcntl
+
+
+def queue_available() -> bool:
+    try:
+        _fcntl()
+    except QueueUnavailable:
+        return False
+    return True
+
+
+# Fixed reasons the web translates (anything else comes from ``JobSpec.validate``/the preflight).
+REASON_INTERRUPTED = "the worker ended before it launched this entry"
+
+
 def queue_dir(jobs_dir: Path | None = None) -> Path:
     return Path(jobs_dir or runner.JOBS_DIR) / QUEUE_DIR
 
@@ -61,6 +86,7 @@ def _ensure(jobs_dir: Path | None) -> Path:
 
 @contextlib.contextmanager
 def _editing(jobs_dir: Path | None) -> Iterator[Path]:
+    fcntl = _fcntl()
     base = _ensure(jobs_dir)
     with open(base / EDIT_LOCK_FILE, "a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -85,9 +111,16 @@ def _entries(folder: Path) -> list[dict]:
     for name in names:
         m = _FILE_RE.match(name)
         data = _read(folder / name) if m else None
-        if data is not None and data.get("id") == m.group(2):
+        if data is not None and data.get("id") == m.group(2) and _sane(data):
             out.append({**data, "seq": int(m.group(1)), "file": name})
     return out
+
+
+def _sane(data: dict) -> bool:
+    """A hand-edited or damaged entry is left out instead of breaking every reader."""
+    queued = data.get("queued")
+    return (isinstance(data.get("spec"), dict) and isinstance(queued, (int, float))
+            and not isinstance(queued, bool))
 
 
 def _name(seq: int, entry_id: str) -> str:
@@ -161,14 +194,16 @@ def move(entry_id: str, direction: str, jobs_dir: Path | None = None) -> bool:
     return True
 
 
-def claim_next(jobs_dir: Path | None = None) -> dict | None:
-    """Take the first pending entry: it moves to ``done/`` as ``launching`` BEFORE it is launched,
+def claim_next(jobs_dir: Path | None = None, expect: str | None = None) -> dict | None:
+    """Take the first pending entry (``None`` if the first is no longer ``expect``): it moves to ``done/`` as ``launching`` BEFORE it is launched,
     so a worker that dies in between never launches it twice (it stays there, ``interrupted``)."""
     with _editing(jobs_dir) as base:
         items = _entries(base)
         if not items:
             return None
         first = items[0]
+        if expect is not None and first["id"] != expect:
+            return None                                   # removed or moved since it was looked at
         data = {k: v for k, v in first.items() if k not in ("seq", "file")}
         data.update(state=LAUNCHING, taken=time.time())
         _write(base / DONE_DIR / first["file"], data)
@@ -195,7 +230,7 @@ def mark_interrupted(jobs_dir: Path | None = None) -> int:
             if e.get("state") == LAUNCHING:
                 data = {k: v for k, v in e.items() if k not in ("seq", "file")}
                 data.update(state=INTERRUPTED, finished=time.time(),
-                            reason="the worker ended before it launched this entry")
+                            reason=REASON_INTERRUPTED)
                 _write(base / DONE_DIR / e["file"], data)
                 n += 1
     return n
@@ -225,6 +260,7 @@ def resume(jobs_dir: Path | None = None) -> None:
 
 def acquire_worker_lock(jobs_dir: Path | None = None):
     """Take the single-worker lock; the open file (keep it open) or ``None`` if one is alive."""
+    fcntl = _fcntl()
     f = open(_ensure(jobs_dir) / LOCK_FILE, "a+")
     try:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -236,7 +272,7 @@ def acquire_worker_lock(jobs_dir: Path | None = None):
 
 def worker_alive(jobs_dir: Path | None = None) -> bool:
     """A reader (the web in read-only mode too) never creates files: no lock file, no worker."""
-    if not (queue_dir(jobs_dir) / LOCK_FILE).exists():
+    if not queue_available() or not (queue_dir(jobs_dir) / LOCK_FILE).exists():
         return False
     lock = acquire_worker_lock(jobs_dir)
     if lock is None:
@@ -254,7 +290,7 @@ def worker_state(jobs_dir: Path | None = None) -> str:
 def ensure_worker(jobs_dir: Path | None = None, spawn=subprocess.Popen) -> bool:
     """Start the worker if none is alive and the queue is not paused. True if it was started.
     Two callers may both start one: the second finds the lock taken and exits at once."""
-    if is_paused(jobs_dir) or worker_alive(jobs_dir):
+    if not queue_available() or is_paused(jobs_dir) or worker_alive(jobs_dir):
         return False
     base = _ensure(jobs_dir)
     fd = os.open(base / WORKER_LOG, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)

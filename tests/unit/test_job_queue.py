@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from src.jobs import job_queue as q, preflight, queue_worker as w, runner
+from src.jobs import hardware, job_queue as q, preflight, queue_worker as w, runner
 from src.jobs.preflight import Check
 from src.jobs.spec import JobSpec
 
@@ -175,16 +175,161 @@ def test_worker_revalidates_and_discards_with_the_reason(jobs, monkeypatch):
     assert good["state"] == q.LAUNCHED
 
 
-def test_worker_discards_when_the_preflight_fails_but_not_for_warnings(jobs, monkeypatch):
+def test_worker_discards_when_the_preflight_fails(jobs, monkeypatch):
     q.enqueue(spec(seed=1), jobs)
     q.enqueue(spec(seed=2), jobs)
-    answers = iter([[Check("dataset", False, "data.root not found: /x")], [Check("gpus free", False, "in use: 0")]])
+    answers = iter([[Check("dataset", False, "data.root not found: /x")], []])
     monkeypatch.setattr(preflight, "preflight", lambda s, g, d=None: next(answers))
     fake = Fake(jobs)
     assert fake.run() == 1
     bad, good = reversed(q.history(jobs))
     assert bad["state"] == q.DISCARDED and "data.root not found" in bad["reason"]
     assert good["state"] == q.LAUNCHED
+
+
+def _answers(monkeypatch, *rounds):
+    it = iter(rounds)
+    monkeypatch.setattr(preflight, "preflight", lambda s, g, d=None: next(it, []))
+
+
+@pytest.mark.parametrize("check", [Check("gpus free", False, "in use: 0 (9000 MB)"),
+                                   Check(preflight.CLASH, False, "already running on them: x")])
+def test_a_busy_gpu_or_a_job_that_slipped_in_means_wait_not_discard(jobs, monkeypatch, check):
+    q.enqueue(spec(seed=1), jobs)
+    _answers(monkeypatch, [check], [check], [])
+    slept = []
+    fake = Fake(jobs)
+    n = w.run(jobs, poll_s=5, sleep=slept.append, launch=fake.launch, status=fake.status, gpus=lambda: [])
+    assert n == 1 and slept[:2] == [5, 5]
+    assert [e["state"] for e in q.history(jobs)] == [q.LAUNCHED]
+
+
+def test_an_empty_nvidia_smi_answer_waits_and_only_gives_up_after_many_polls(jobs, monkeypatch):
+    q.enqueue(spec(seed=1, gpus=(0,)), jobs)
+    one = hardware.GpuInfo(0, "Tesla T4", 15360, 100, 0, (), "GPU-0")
+    lists = iter([[], one])
+    fake = Fake(jobs)
+    slept = []
+    n = w.run(jobs, poll_s=5, sleep=slept.append, launch=fake.launch, status=fake.status,
+              gpus=lambda: [] if (x := next(lists)) == [] else [x])
+    assert n == 1 and slept == [5, 5][:len(slept)] and q.history(jobs)[0]["state"] == q.LAUNCHED
+    monkeypatch.setattr(w, "BLIND_POLLS", 3)                    # a machine that never shows a GPU
+    q.enqueue(spec(seed=3, gpus=(0,)), jobs)
+    assert Fake(jobs).run() == 0
+    last = q.history(jobs)[0]
+    assert last["state"] == q.DISCARDED and "nvidia-smi" in last["reason"]
+
+
+def test_a_hand_edited_entry_is_discarded_and_the_queue_goes_on(jobs):
+    for i in range(3):
+        q.enqueue(spec(seed=i), jobs)
+    first, second = q.pending(jobs)[:2]
+    for entry, patch in ((first, {"spec": {"model": 123, "config": CONFIG}}), (second, {"spec": {"epochs": "x"}})):
+        path = jobs / "queue" / entry["file"]
+        data = json.loads(path.read_text())
+        data.update(patch)
+        path.write_text(json.dumps(data))
+    fake = Fake(jobs)
+    assert fake.run() == 1
+    states = [e["state"] for e in reversed(q.history(jobs))]
+    assert states == [q.DISCARDED, q.DISCARDED, q.LAUNCHED]
+
+
+def test_a_failing_launch_with_any_exception_is_discarded(jobs):
+    q.enqueue(spec(), jobs)
+    q.enqueue(spec(seed=2), jobs)
+
+    fake = Fake(jobs)
+
+    def boom(s, jobs_dir=None):
+        if s.seed is None:
+            raise AttributeError("'list' object has no attribute 'get'")
+        return fake.launch(s, jobs_dir)
+
+    n = w.run(jobs, poll_s=0, sleep=lambda s: None, launch=boom, status=fake.status, gpus=lambda: [])
+    assert n == 1 and "has no attribute" in q.history(jobs)[1]["reason"]
+
+
+def test_damaged_entries_are_left_out_of_every_reader(jobs):
+    good = q.enqueue(spec(seed=1), jobs)
+    for i, bad in enumerate(({"id": "aaaaaaa1", "spec": ["x"], "queued": 1},
+                             {"id": "aaaaaaa2", "spec": {}, "queued": "yesterday"},
+                             {"id": "aaaaaaa3", "spec": {}, "queued": True},
+                             {"id": "aaaaaaa4", "queued": 1})):
+        (jobs / "queue" / f"{999999999999990 + i}_{bad['id']}.json").write_text(json.dumps(bad))
+    assert ids(jobs) == [good["id"]]
+    assert q.history(jobs) == []
+
+
+def test_claim_next_only_takes_the_entry_that_was_looked_at(jobs):
+    a, b = (q.enqueue(spec(seed=i), jobs)["id"] for i in range(2))
+    assert q.claim_next(jobs, expect=b) is None and ids(jobs) == [a, b]
+    assert q.claim_next(jobs, expect=a)["id"] == a
+
+
+def test_a_worker_that_starts_while_another_leaves_waits_for_the_lock(jobs):
+    """Race: the lock is taken when the new worker starts and freed a moment later."""
+    q.enqueue(spec(), jobs)
+    held = q.acquire_worker_lock(jobs)
+    tries = []
+
+    def sleep(s):
+        tries.append(s)
+        if len(tries) == 3:
+            held.close()
+
+    fake = Fake(jobs)
+    assert w.run(jobs, poll_s=0, sleep=sleep, launch=fake.launch, status=fake.status, gpus=lambda: []) == 1
+    assert len(tries) >= 3 and q.pending(jobs) == []
+
+
+def test_a_worker_gives_up_when_the_lock_never_comes_free(jobs):
+    q.enqueue(spec(), jobs)
+    held = q.acquire_worker_lock(jobs)
+    slept = []
+    assert w.run(jobs, sleep=slept.append) == 0 and len(q.pending(jobs)) == 1
+    assert sum(slept) >= w.LOCK_WAIT_S - 0.2
+    held.close()
+
+
+def test_an_entry_added_while_the_worker_leaves_is_picked_up(jobs, monkeypatch):
+    """Race: the queue looked empty, then something was added before the lock was released."""
+    real, calls = q.pending, []
+
+    def pending(jobs_dir=None):
+        calls.append(1)
+        out = real(jobs_dir)
+        if len(calls) == 1:
+            q.enqueue(spec(seed=5), jobs_dir)               # arrives right after the look
+        return out
+
+    monkeypatch.setattr(q, "pending", pending)
+    fake = Fake(jobs)
+    assert fake.run() == 1
+    assert [s.seed for _, s in fake.launched] == [5] and real(jobs) == []
+
+
+def test_without_fcntl_the_queue_is_off_with_a_clear_message(jobs, monkeypatch):
+    monkeypatch.setitem(sys.modules, "fcntl", None)             # import fcntl -> ImportError
+    assert not q.queue_available() and not q.worker_alive(jobs)
+    assert not q.ensure_worker(jobs, spawn=lambda *a, **k: pytest.fail("no worker without fcntl"))
+    with pytest.raises(q.QueueUnavailable, match="fcntl"):
+        q.enqueue(spec(), jobs)
+    assert q.pending(jobs) == [] and q.history(jobs) == []      # reading still works
+    assert w.main(["--jobs-dir", str(jobs)]) == 1
+
+
+def test_without_proc_a_recent_unknown_job_counts_as_running(jobs, monkeypatch):
+    now = time.time()
+    rows = [{"status": runner.UNKNOWN, "state": "started", "started": now - 60}]
+    monkeypatch.setattr(runner, "list_jobs", lambda d=None: rows)
+    monkeypatch.setattr(runner, "_PROC", jobs / "no-proc")
+    assert w.busy(jobs)
+    rows[0]["started"] = now - w.UNKNOWN_BUSY_S - 10
+    assert not w.busy(jobs)
+    monkeypatch.setattr(runner, "_PROC", Path("/proc"))
+    rows[0]["started"] = now - 60
+    assert not w.busy(jobs) or not Path("/proc").exists()       # with /proc, unknown = gone
 
 
 def test_a_paused_queue_launches_nothing(jobs):
