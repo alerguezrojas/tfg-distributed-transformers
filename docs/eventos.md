@@ -66,7 +66,7 @@ dejara negativa):
 
 Cada marca se cierra al acabar su fase. En CUDA son tiempos de GPU medidos con `torch.cuda.Event`
 en el *stream* actual (sin sincronizar: el `loss.item()` posterior ya espera); en CPU,
-`perf_counter`. Solo se miden con algún *batch hook* (monitor de batches o eventos); sin él no hay
+`perf_counter`. Solo se miden con algún *batch hook* (monitor de batches o `--monitor`); sin él no hay
 coste. Existen solo en el bucle común de `Trainer` (`single`, `ddp`, `fsdp`, paralelismo de modelo
 con una GPU); no en el heterogéneo, en `--trace deep` con `batch-table`, ni con varias GPU en el
 proceso (las marcas irían en el *stream* de una sola), ni en runs anteriores. El CSV de batches
