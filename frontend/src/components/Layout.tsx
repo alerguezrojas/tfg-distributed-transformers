@@ -2,6 +2,8 @@ import { Monitor, Moon, Search, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
+import { liveCount } from "../lib/liveBoard";
+import { useLiveBoard, useLiveNotices } from "../lib/liveHooks";
 import { isMac, isPaletteKey } from "../lib/palette";
 import { useScrollRestoration } from "../lib/scrollHooks";
 import { useStickyHeight } from "../lib/stickyHooks";
@@ -25,6 +27,7 @@ function classicUrl(): string {
 /** The pages of the dashboard, the five of Streamlit and the models. */
 const NAV = [
   { to: "/runs", label: "nav.runs" },
+  { to: "/live", label: "nav.live" },
   { to: "/compare", label: "nav.compare" },
   { to: "/launch", label: "nav.launch" },
   { to: "/predictor", label: "nav.predictor" },
@@ -56,6 +59,10 @@ export function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   useScrollRestoration();
   const bar = useStickyHeight<HTMLElement>("nav-h");
+  // What trains now: the number beside "Live" and the notifications, from any page.
+  const { data: board } = useLiveBoard();
+  useLiveNotices(board);
+  const running = liveCount(board);
 
   // Ctrl+K (Cmd+K on a Mac) opens the palette from any page, and closes it when it is open.
   useEffect(() => {
@@ -90,6 +97,12 @@ export function Layout() {
                 className={({ isActive }) => cn("py-1", isActive ? "font-medium text-ink" : "text-ink-2 hover:text-ink")}
               >
                 {t(label)}
+                {to === "/live" && running > 0 && (
+                  <span className="ml-1.5 inline-flex items-center gap-1 tabular-nums" aria-label={t("nav.liveCount", { n: running })}>
+                    <span aria-hidden className="size-1.5 rounded-full bg-serious motion-safe:animate-pulse" />
+                    <span aria-hidden>{running}</span>
+                  </span>
+                )}
               </NavLink>
             ))}
           </div>

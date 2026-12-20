@@ -26,8 +26,14 @@ que sirvan a la herramienta.
    acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Arreglado
    (20/12):** la ficha del dataset dice si se carga en memoria (`DatasetCard.in_memory`) y el
    predictor quita entonces el suelo de disco; en los 82 runs de MedMNIST el error mediano del
-   tiempo por época baja de 366 % a 18,5 % (§2, "Dataset en memoria"). **Siguiente:** una vista de
-   todo lo que se está ejecutando con avisos del navegador; el desglose del paso en directo.
+   tiempo por época baja de 366 % a 18,5 % (§2, "Dataset en memoria"). **Hecha (20/12):** página
+   *Active* / *En curso* (`GET /api/live`) con todo lo que se está ejecutando, los trabajos sin run
+   y lo terminado en las últimas 12 h, contador en la cabecera y avisos del navegador (fin, fallo,
+   silencio, alerta crítica) desde cualquier página abierta ([`web_v2.md`](web_v2.md), "Lo que
+   está en curso"). **Siguiente:** el desglose del paso en directo; seguir desde la web los runs de
+   VERODE. **Decisión pendiente del autor:** qué ideas de la lista del 20/12 siguen (propuesta: cola
+   de trabajos y relanzar con cambios; notas y etiquetas en los runs con diff de configuración;
+   recomendador de configuración con el predictor).
 2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas

@@ -29,6 +29,11 @@ export function writeFlag(storage: Pick<Storage, "setItem"> | null, key: string,
   }
 }
 
+/** The flag saved under ``key`` in this browser, read now (outside React). */
+export function storedFlag(key: string, fallback: boolean): boolean {
+  return readFlag(store(), key, fallback);
+}
+
 /** ``[value, set]`` like ``useState``, remembered in ``localStorage`` under ``key``. */
 export function useStoredFlag(key: string, fallback: boolean): [boolean, (value: boolean) => void] {
   const [value, setValue] = useState(() => readFlag(store(), key, fallback));

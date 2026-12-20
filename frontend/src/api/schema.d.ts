@@ -235,6 +235,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is running now
+         * @description Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,
+         *     for the page Active (polled; see ``src/api/live_board.py``).
+         */
+        get: operations["live_api_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -3573,6 +3594,72 @@ export interface components {
             run_id: string;
         };
         /**
+         * LiveAlert
+         * @description The latest health alert of a run (event `alert`, docs/eventos.md).
+         */
+        LiveAlert: {
+            /** Code */
+            code: string;
+            /** Epoch */
+            epoch?: number | null;
+            /**
+             * Level
+             * @description warning | critical
+             */
+            level: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * LiveBoard
+         * @description Everything running on this machine's logs now, for the page Active (polled).
+         */
+        LiveBoard: {
+            /**
+             * Active
+             * @description Runs `running` or `stalled` whose latest event is less than a day old, newest first.
+             */
+            active: components["schemas"]["LiveRun"][];
+            /**
+             * Ended
+             * @description Runs that ended (`run_end`) in the last hours, newest first.
+             */
+            ended: components["schemas"]["LiveRun"][];
+            /**
+             * Jobs
+             * @description Web jobs with no run yet: still starting, or ended recently without producing one (they failed before training).
+             */
+            jobs: components["schemas"]["JobRow"][];
+            /**
+             * Now
+             * @description Server time (Unix), to measure ages against.
+             */
+            now: number;
+            /**
+             * Recent Hours
+             * @description How far back `ended` and `jobs` look.
+             */
+            recent_hours: number;
+        };
+        /**
+         * LiveGpu
+         * @description One GPU in the latest `system` event of a run.
+         */
+        LiveGpu: {
+            /** Mem Total Mb */
+            mem_total_mb?: number | null;
+            /** Mem Used Mb */
+            mem_used_mb?: number | null;
+            /** Name */
+            name: string;
+            /** Power W */
+            power_w?: number | null;
+            /** Temp C */
+            temp_c?: number | null;
+            /** Util Pct */
+            util_pct?: number | null;
+        };
+        /**
          * LiveProgress
          * @description Where a run that is still training is (only for state `running`).
          */
@@ -3594,6 +3681,71 @@ export interface components {
             epochs?: number | null;
             /** N Batches */
             n_batches?: number | null;
+        };
+        /**
+         * LiveRun
+         * @description A run that is training, went silent or ended a short while ago.
+         */
+        LiveRun: {
+            /** Best Epoch */
+            best_epoch?: number | null;
+            /**
+             * Criticals
+             * @description Health alerts of level critical so far.
+             * @default 0
+             */
+            criticals: number;
+            /**
+             * Ended At
+             * @description Unix time of `run_end`, once it ended.
+             */
+            ended_at?: number | null;
+            /**
+             * Eta
+             * @description Expected end, ISO 8601 (local time), while running.
+             */
+            eta?: string | null;
+            /**
+             * Gpus
+             * @description Latest `system` sample (inspection on).
+             * @default []
+             */
+            gpus: components["schemas"]["LiveGpu"][];
+            /**
+             * Gpus At
+             * @description Unix time of that sample.
+             */
+            gpus_at?: number | null;
+            /**
+             * Job Id
+             * @description The web job that launched it, if any.
+             */
+            job_id?: string | null;
+            last_alert?: components["schemas"]["LiveAlert"] | null;
+            /**
+             * Last Event At
+             * @description Unix time of its latest event (or of its latest write when it has no events).
+             */
+            last_event_at?: number | null;
+            /** @description Only while it is `running`. */
+            progress?: components["schemas"]["LiveProgress"] | null;
+            run: components["schemas"]["RunRow"];
+            /**
+             * Samples Per S
+             * @description Training images per second of one process: latest batch event, else the latest epoch.
+             */
+            samples_per_s?: number | null;
+            /**
+             * Started At
+             * @description Unix time of `run_start`.
+             */
+            started_at?: number | null;
+            /**
+             * Warnings
+             * @description Health alerts of level warning so far.
+             * @default 0
+             */
+            warnings: number;
         };
         /**
          * LlrdStudy
@@ -6397,6 +6549,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchOptions"];
+                };
+            };
+        };
+    };
+    live_api_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBoard"];
                 };
             };
         };
