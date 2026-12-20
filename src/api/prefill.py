@@ -178,9 +178,28 @@ def from_job(job_id: str, jobs_dir: Path) -> ls.PrefillResult | None:
                             form=form, notes=notes)
 
 
+#: ``--set`` keys that the scripts write for the form's own fields (``--epochs 3`` is recorded as
+#: ``--set training.epochs=3``): they go back to their field, not to the overrides.
+_SET_FIELDS = {"training.epochs": "epochs", "model.name": "model", "training.seed": "seed",
+               "training.batch_size": "batch_size", "training.precision": "precision"}
+
+
+def _fields_from_sets(values: dict) -> None:
+    rest = []
+    for item in values["overrides"]:
+        key, _, value = str(item).partition("=")
+        field = _SET_FIELDS.get(key)
+        if field is None:
+            rest.append(item)
+        elif values.get(field) in (None, ""):
+            values[field] = value
+    values["overrides"] = rest
+
+
 def _spec_from_manifest(manifest: Mapping, notes: list[str]) -> JobSpec:
     cfg = manifest.get("config") if isinstance(manifest.get("config"), Mapping) else {}
     values, ignored = parse_command(str(manifest.get("command") or ""))
+    _fields_from_sets(values)
     if ignored:
         notes.append(tr("These options of the original command are not in the form and were left out: {o}.",
                         "Estas opciones del comando original no están en el formulario y se omiten: {o}.",

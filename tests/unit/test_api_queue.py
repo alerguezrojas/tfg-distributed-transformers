@@ -334,6 +334,21 @@ def test_prefill_from_a_run_reads_its_command_and_manifest(started, tmp_path):
     assert "data.root" in notes and "--resume" in notes
 
 
+def test_prefill_puts_the_sets_the_scripts_record_back_in_their_fields(started, tmp_path):
+    # As a real manifest records it: the CLI turns --epochs/--model/... into --set.
+    command = ("train_single_gpu.py --config configs/train.yaml --set training.epochs=3 "
+               "--set model.name=vit_small_patch16_224 --set training.batch_size=128 "
+               "--set training.precision=amp --set training.seed=7 --set training.lr=0.002 --trace simple")
+    run = run_with(tmp_path, {"mode": "single", "command": command, "config": {"training": {"epochs": 99}}})
+    started.mp.setattr(started.app.state.store, "get", lambda rid: run)
+    out = started.client.get("/api/launch/prefill", params={"run": run.run_id}).json()
+    f = out["form"]
+    assert (f["model"], f["epochs"], f["batch_size"], f["precision"], f["seed"]) == (
+        "vit_small_patch16_224", 3, 128, "amp", 7)
+    assert f["overrides"] == {"training.lr": "0.002"}
+    assert not any("--set" in n for n in out["notes"])
+
+
 def test_prefill_from_a_run_prefers_its_job_when_job_json_exists(started, tmp_path):
     jobs = started.app.state.launch.jobs_dir
     job = _fake_job(jobs, JobSpec(config=TRAIN, model="vit_tiny_patch16_224", epochs=4, gpus=(0,)))
