@@ -68,6 +68,11 @@ export type GpuView = components["schemas"]["GpuView"];
 export type StrategyChoice = components["schemas"]["StrategyChoice"];
 export type ConfigChoice = components["schemas"]["ConfigChoice"];
 export type LoggingPreset = components["schemas"]["LoggingPreset"];
+export type QueueView = components["schemas"]["QueueView"];
+export type QueueItem = components["schemas"]["QueueItem"];
+export type QueueDone = components["schemas"]["QueueDone"];
+export type QueueAdded = components["schemas"]["QueueAdded"];
+export type PrefillResult = components["schemas"]["PrefillResult"];
 export type JobRow = components["schemas"]["JobRow"];
 export type JobDetail = components["schemas"]["JobDetail"];
 export type FormulaRow = components["schemas"]["FormulaRow"];
@@ -127,11 +132,13 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export async function postJson<T>(path: string, action: "check" | "launch" | "stop", body: unknown): Promise<T> {
+export type WriteAction = "check" | "launch" | "stop" | "queue";
+
+export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
-    body: JSON.stringify(body),
+    body: method === "DELETE" ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -189,6 +196,13 @@ export const api = {
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
   launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),
+  prefill: (from: { kind: "run" | "job"; id: string }) => getJson<PrefillResult>("/api/launch/prefill" + query({ [from.kind]: from.id })),
+  queue: () => getJson<QueueView>("/api/queue"),
+  queueAdd: (req: LaunchRequest) => postJson<QueueAdded>("/api/queue", "queue", req),
+  queueRemove: (id: string) => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}`, "queue", null, "DELETE"),
+  queueMove: (id: string, direction: "up" | "down") => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}/move`, "queue", { direction }),
+  queuePause: () => postJson<QueueView>("/api/queue/pause", "queue", {}),
+  queueResume: () => postJson<QueueView>("/api/queue/resume", "queue", {}),
   jobs: () => getJson<JobRow[]>("/api/jobs"),
   live: () => getJson<LiveBoard>("/api/live"),
   job: (id: string) => getJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),

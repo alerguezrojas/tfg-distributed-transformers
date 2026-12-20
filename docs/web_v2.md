@@ -112,6 +112,52 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | `POST /api/launch` | Revalida todo y lanza; devuelve el job (idempotente por clave) |
 | `GET /api/jobs`, `GET /api/jobs/{id}` | Lista y detalle (estado, cola de la salida, `run_id` cuando existe su manifiesto) |
 | `POST /api/jobs/{id}/stop` | SIGTERM y luego SIGKILL, solo a lo que `runner` verifica como suyo |
+| `GET /api/launch/prefill?run=<id>` (o `?job=<id>`) | Sin efectos: el formulario de un run o un job reconstruido, con `notes` y `source` (ver «Relanzar con cambios») |
+| `GET /api/queue` | La cola: pendientes en orden, estado del trabajador (`running`, `paused`, `stopped`) y los 10 últimos que salieron, con su `job_id` o el motivo |
+| `POST /api/queue` | Mismo cuerpo que `/launch` (clave de idempotencia y `confirm_warnings`); revalida y añade al final; arranca el trabajador si no hay uno vivo |
+| `DELETE /api/queue/{id}`, `POST /api/queue/{id}/move` | Quitar un pendiente (404 si ya salió); subir o bajar un puesto (`{"direction": "up" \| "down"}`; 409 si ya está en el extremo) |
+| `POST /api/queue/pause`, `POST /api/queue/resume` | Pausar o reanudar (reanudar arranca el trabajador si hay pendientes) |
+
+**Cola de trabajos (`src/jobs/job_queue.py`, `queue_worker.py`).** Una entrada de la cola no es un
+job: son ficheros `jobs/queue/<seq>_<id>.json` con el `JobSpec` validado, quién y cuándo, y su
+orden es el del nombre (mover es intercambiar dos `seq`). Un trabajador (`python -m
+src.jobs.queue_worker`, proceso aparte con `start_new_session` y salida en
+`jobs/queue/worker.log`) toma la primera entrada **solo cuando ningún job está en marcha** (sondeo
+cada 5 s; cuentan también los jobs que no vienen de la cola), la revalida (`JobSpec.validate` y
+preflight: con errores la descarta, con el motivo, y sigue; un aviso como «GPU en uso» no la
+descarta porque la persona ya lo confirmó), la lanza con `runner.launch` y espera a que termine.
+La entrada pasa a `jobs/queue/done/` (se guardan 50) con el `job_id` resultante o el motivo. Un
+job de la cola que falla **no detiene** la cola. El módulo se llama `job_queue` y no `queue` porque
+`wrap.py` se ejecuta como script con esta carpeta primera en `sys.path` y taparía el `queue` de la
+biblioteca estándar.
+
+- *Instancia única:* el trabajador toma `flock(LOCK_EX | LOCK_NB)` sobre `jobs/queue/.lock` y lo
+  mantiene mientras vive; si ya hay otro, sale en el acto. El núcleo suelta el cerrojo si el
+  proceso muere, así que un trabajador caído nunca bloquea al siguiente. `worker_alive` prueba el
+  mismo cerrojo; las lecturas no crean ficheros (tampoco con `--read-only`).
+- *Si muere a mitad:* los jobs en marcha no se tocan (tienen su propia sesión). La entrada que
+  estaba lanzando ya se había movido a `done/` como `launching` **antes** de lanzar, así que al
+  arrancar el siguiente trabajador pasa a `interrupted` y no se reintenta (como mucho una vez, nunca
+  dos). El resto sigue pendiente hasta que se encole algo o se reanude (`ensure_worker`).
+- *Pausa:* el fichero `jobs/queue/paused`; el trabajador acaba el job en curso y sale sin tomar
+  más. `resume` lo borra y, si hay pendientes, arranca otro trabajador.
+- *Al encolar:* el chequeo ignora «ningún job en las mismas GPU» (para eso está la cola), pero no
+  el resto ni los avisos; `check` devuelve `can_queue` y `queue_needs_confirmation` aparte de
+  `can_launch`. Las claves de idempotencia de la cola llevan el prefijo `queue:`, así que no chocan
+  con las de `/launch`.
+
+**Relanzar con cambios (`src/api/prefill.py`).** `GET /api/launch/prefill` devuelve el formulario
+de un run (`?run=`) o de un job (`?job=`); nada se lanza. De un job sale su `spec` (lo que se
+lanzó); de un run, del job que lo lanzó si su `job.json` sigue ahí y, si no, de su manifiesto
+`run_<sello>.json` (`mode` da la estrategia, `command` se lee con `shlex`: `--config`, `--model`,
+`--epochs`, `--seed`, `--batch-size`, `--precision`, `--set`, opciones de registro; lo que falta
+sale de la `config` del manifiesto). Lo que no cabe en el formulario va a `notes` y no se inventa:
+config que ya no existe, opciones (`--xray`, `--resume`, `--set` de claves no permitidas, perfil de
+máquina), GPU que esta máquina no tiene, run de otro entorno (rutas y GPU) o sin manifiesto. La web
+abre `/launch?from=run:<id>` (o `job:<id>`) desde la cabecera del run y del detalle del job, muestra
+«Based on run …», las notas y un diff de lo que se cambia respecto al original («Changed: epochs
+10 → 20»; los campos cambiados llevan un filo de acento). Se pide una sola vez: el punto de partida
+no se mueve mientras se edita.
 
 **Coste medido del registro (`overhead`).** Si el formulario activa el monitor o `--trace deep`,
 `check` devuelve `overhead` con lo que esas opciones costaron en runs anteriores, nunca una
@@ -141,7 +187,7 @@ Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
 | Amenaza | Defensa |
 |---|---|
-| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch` o `stop`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
+| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop` o `queue`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
 | DNS rebinding | `TrustedHostMiddleware` (el nombre del `Host` solo puede ser `127.0.0.1` o `localhost`) y el chequeo de `Origin`; el servidor escucha solo en 127.0.0.1 |
 | Otro usuario de la misma máquina (puede llegar a 127.0.0.1) | Token de escritura al estilo Jupyter: `paravit web` genera `secrets.token_urlsafe(32)` al arrancar, lo guarda en `~/.cache/paravit/web_token` (0600, el fichero se recrea sin seguir enlaces) e imprime `http://127.0.0.1:<puerto>/?token=...`. Pedir cualquier página con el token correcto (comparación en tiempo constante) pone la cookie `paravit_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`) y redirige a la URL sin el token. `write_guard` exige la cookie en las rutas que escriben (403 con la instrucción si falta); las lecturas siguen abiertas y `check` no la exige. `paravit web --no-token` lo desactiva: entonces cualquier usuario local que alcance el puerto puede lanzar y parar jobs; úsese solo en una máquina de un solo usuario. El token llega ya generado a `create_app(token=...)`: no se lee el fichero en cada petición. Con `--read-only` no hay token (nada escribe) |
 | Doble clic o reintento | Clave de idempotencia generada por el cliente (16 a 64 caracteres), guardada con la huella del formulario: la misma clave devuelve el mismo job y no lanza otro; con otro formulario, 409. Un cerrojo cubre validar y lanzar, así que dos peticiones no pasan a la vez el preflight; el botón se desactiva y se ignora el segundo clic |

@@ -235,6 +235,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/launch/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The form of an earlier run or job
+         * @description Rebuilds the Launch form to run something again with changes. Nothing is launched. Exactly
+         *     one of ``run`` or ``job``. ``notes`` lists what the form could not carry over.
+         */
+        get: operations["get_prefill_api_launch_prefill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live": {
         parameters: {
             query?: never;
@@ -427,6 +448,107 @@ export interface paths {
         get: operations["get_scaling_api_predictor_scaling_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The queue of trainings
+         * @description Pending entries in launch order, the worker's state (running, paused or stopped) and the
+         *     last ten entries already taken, each with its job or the reason it was not launched.
+         */
+        get: operations["get_queue_api_queue_get"];
+        put?: never;
+        /**
+         * Add a training to the queue
+         * @description Validates the form like ``/launch`` (a job running on the same GPUs is no obstacle: that is
+         *     what the queue is for), stores the entry and starts the worker if none is alive. Warnings need
+         *     ``confirm_warnings``. The same ``idempotency_key`` returns the first entry and adds nothing.
+         */
+        post: operations["add_api_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause the queue
+         * @description Nothing new is launched; the job that runs is not touched.
+         */
+        post: operations["pause_api_queue_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume the queue */
+        post: operations["resume_api_queue_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a pending entry */
+        delete: operations["remove_api_queue__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{entry_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a pending entry
+         * @description One place ``up`` (earlier) or ``down``; 409 if it is already at that end.
+         */
+        post: operations["move_api_queue__entry_id__move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1746,6 +1868,12 @@ export interface components {
         CheckResponse: {
             /** Can Launch */
             can_launch: boolean;
+            /**
+             * Can Queue
+             * @description Like can_launch, but a job running on the same GPUs does not block it.
+             * @default false
+             */
+            can_queue: boolean;
             /** Checks */
             checks: components["schemas"]["CheckItem"][];
             /** Command */
@@ -1763,6 +1891,11 @@ export interface components {
             overhead?: components["schemas"]["OverheadView"] | null;
             /** Problems */
             problems: string[];
+            /**
+             * Queue Needs Confirmation
+             * @default false
+             */
+            queue_needs_confirmation: boolean;
         };
         /** ClassCounts */
         ClassCounts: {
@@ -4250,6 +4383,14 @@ export interface components {
              */
             scope: "model" | "family" | "other";
         };
+        /** MoveRequest */
+        MoveRequest: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+        };
         /** OperatingResult */
         OperatingResult: {
             /** Auc */
@@ -4793,6 +4934,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * PrefillResult
+         * @description The form of an earlier run or job, rebuilt; ``notes`` says what could not be carried over.
+         */
+        PrefillResult: {
+            form: components["schemas"]["LaunchForm"];
+            /** Notes */
+            notes: string[];
+            source: components["schemas"]["PrefillSource"];
+        };
+        /** PrefillSource */
+        PrefillSource: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "run" | "job";
+            /** Label */
+            label: string;
+        };
         /** QualityPoint */
         QualityPoint: {
             /** Epoch */
@@ -4836,6 +4999,80 @@ export interface components {
             running: boolean;
             /** Total */
             total: number;
+        };
+        /** QueueAdded */
+        QueueAdded: {
+            /** Already Queued */
+            already_queued: boolean;
+            item: components["schemas"]["QueueItem"];
+            queue: components["schemas"]["QueueView"];
+            /** Worker Started */
+            worker_started: boolean;
+        };
+        /**
+         * QueueDone
+         * @description An entry the worker already took: its job, or why it was not launched.
+         */
+        QueueDone: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Finished */
+            finished: number | null;
+            /** Id */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Model */
+            model: string | null;
+            /** Queued */
+            queued: number;
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "launching" | "launched" | "discarded" | "interrupted";
+            /** Strategy */
+            strategy: string;
+        };
+        /**
+         * QueueItem
+         * @description A pending entry: ``position`` counts from 1 (the next to launch).
+         */
+        QueueItem: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Position */
+            position: number;
+            /** Queued */
+            queued: number;
+            /** Strategy */
+            strategy: string;
+            /** User */
+            user: string;
+        };
+        /** QueueView */
+        QueueView: {
+            /** Done */
+            done: components["schemas"]["QueueDone"][];
+            /** Pending */
+            pending: components["schemas"]["QueueItem"][];
+            /**
+             * Worker
+             * @enum {string}
+             */
+            worker: "running" | "paused" | "stopped";
         };
         /** Reading */
         Reading: {
@@ -6555,6 +6792,40 @@ export interface operations {
             };
         };
     };
+    get_prefill_api_launch_prefill_get: {
+        parameters: {
+            query?: {
+                /** @description Run id. */
+                run?: string | null;
+                /** @description Job id. */
+                job?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrefillResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     live_api_live_get: {
         parameters: {
             query?: never;
@@ -6844,6 +7115,193 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PredictorScalingView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_queue_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+        };
+    };
+    add_api_queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_api_queue_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_queue_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_queue__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queue entry id (8 hex digits). */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_queue__entry_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queue entry id (8 hex digits). */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
                 };
             };
             /** @description Validation Error */

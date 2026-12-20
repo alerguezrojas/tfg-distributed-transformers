@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { launchOptions } from "../test/launchFixtures";
-import { badNumbers, initialForm, jobInterval, newKey, toBody, toggleGpu, withConfig, withStrategy } from "./launch";
+import { launchOptions, prefillResult } from "../test/launchFixtures";
+import { applyPrefill, badNumbers, diffForm, initialForm, jobInterval, newKey, parseFrom, relaunchPath, toBody, toggleGpu, withConfig, withStrategy } from "./launch";
 
 const options = launchOptions();
 
@@ -80,5 +80,51 @@ describe("keys and polling", () => {
     expect(jobInterval("unknown", now / 1000 - 500, now)).toBe(false);
     expect(jobInterval("finished", now / 1000, now)).toBe(false);
     expect(jobInterval(undefined, undefined, now)).toBe(false);
+  });
+});
+
+describe("relaunch with changes", () => {
+  it("reads ?from= as run or job and nothing else", () => {
+    expect(parseFrom("run:01122026_100000")).toEqual({ kind: "run", id: "01122026_100000" });
+    expect(parseFrom("job:06122026_100000_ab12")).toEqual({ kind: "job", id: "06122026_100000_ab12" });
+    for (const bad of [null, "", "run:", "x:1", "run"]) expect(parseFrom(bad)).toBeNull();
+    expect(relaunchPath("run", "a b")).toBe("/launch?from=run:a%20b");
+  });
+
+  it("fills the form from the original on top of the defaults", () => {
+    const f = applyPrefill(options, prefillResult().form);
+    expect(f).toMatchObject({ config: "configs/train.yaml", model: "vit_small_patch16_224", epochs: "10", seed: "7", batch: "16", precision: "bf16", strategy: "single", gpus: [0], preset: "basic", overrides: { "training.lr": "0.002" } });
+  });
+
+  it("keeps the default for what the server could not rebuild (config gone, strategy unknown, no GPUs)", () => {
+    const f = applyPrefill(options, { ...prefillResult().form, config: "", strategy: "nope", epochs: null, gpus: [] });
+    expect(f).toMatchObject({ config: "configs/train.yaml", strategy: "single", epochs: "15", gpus: [0] });
+  });
+
+  it("carries custom logging", () => {
+    const form = { ...prefillResult().form, logging: { preset: "custom" as const, monitor: true, trace: "deep", layers: ["plot"], fn: ["timing"], inspect: [] } };
+    expect(applyPrefill(options, form)).toMatchObject({ preset: "custom", custom: { monitor: true, trace: "deep", layers: ["plot"], fn: ["timing"], inspect: [] } });
+  });
+
+  it("lists what changed since the original, field by field", () => {
+    const base = applyPrefill(options, prefillResult().form);
+    expect(diffForm(base, base)).toEqual([]);
+    const now = { ...base, epochs: "20", precision: "amp", seed: "", gpus: [0, 1], overrides: { "training.lr": "0.003" }, preset: "full" as const };
+    expect(diffForm(base, now)).toEqual([
+      { key: "epochs", from: "10", to: "20" },
+      { key: "seed", from: "7", to: "-" },
+      { key: "precision", from: "bf16", to: "amp" },
+      { key: "gpus", from: "0", to: "0, 1" },
+      { key: "preset", from: "basic", to: "full" },
+      { key: "overrides", from: "training.lr=0.002", to: "training.lr=0.003" },
+    ]);
+  });
+
+  it("ignores whitespace and compares custom logging only when both are custom", () => {
+    const base = applyPrefill(options, prefillResult().form);
+    expect(diffForm(base, { ...base, model: " vit_small_patch16_224 ", epochs: "10 " })).toEqual([]);
+    const custom = { ...base, preset: "custom" as const };
+    expect(diffForm(custom, { ...custom, custom: { ...custom.custom, layers: ["plot"] } }).map((c) => c.key)).toEqual(["custom"]);
+    expect(diffForm(base, { ...base, custom: { ...base.custom, layers: ["plot"] } })).toEqual([]);
   });
 });

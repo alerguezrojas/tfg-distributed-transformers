@@ -1,4 +1,4 @@
-import type { CheckResponse, EstimateView, OverheadView, GpuView, JobDetail, JobRow, LaunchOptions } from "../lib/api";
+import type { CheckResponse, EstimateView, OverheadView, GpuView, JobDetail, JobRow, LaunchOptions, PrefillResult, QueueItem, QueueView } from "../lib/api";
 
 export function gpu(over: Partial<GpuView> = {}): GpuView {
   return { index: 0, name: "Tesla T4", memory_total_gb: 15, memory_used_gb: 0.1, free_gb: 14.9, utilization_pct: 0, processes: 0, free: true, ...over };
@@ -63,6 +63,8 @@ export function checkResponse(over: Partial<CheckResponse> = {}): CheckResponse 
     logging: { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] },
     can_launch: true,
     needs_confirmation: false,
+    can_queue: true,
+    queue_needs_confirmation: false,
     ...over,
   };
 }
@@ -85,5 +87,22 @@ export function overheadView(over: Partial<OverheadView> = {}): OverheadView {
   return {
     monitor_on: true, deep_on: false, model_runs: false, monitor: null, deep: null,
     reference_monitor_pct: 9, reference_deep_factor: 3, reference_source: "docs/research/datos/sobrecoste_inspeccion.csv", ...over,
+  };
+}
+
+export function queueItem(over: Partial<QueueItem> = {}): QueueItem {
+  return { id: "a1b2c3d4", position: 1, queued: 1_796_551_200, user: "ale", gpus: [0], strategy: "single", config: "configs/train.yaml", model: "vit_tiny_patch16_224", command_short: "src.cli train --strategy single --model vit_tiny_patch16_224", ...over };
+}
+
+export function queueView(over: Partial<QueueView> = {}): QueueView {
+  return { worker: "stopped", pending: [], done: [], ...over };
+}
+
+export function prefillResult(over: Partial<PrefillResult> = {}): PrefillResult {
+  return {
+    source: { kind: "run", id: "01122026_100000", label: "1 Dec 10:00 vit_small, AMP" },
+    form: { strategy: "single", config: "configs/train.yaml", model: "vit_small_patch16_224", epochs: 10, seed: 7, batch_size: 16, precision: "bf16", gpus: [0], logging: { preset: "basic", monitor: false, trace: "simple", layers: [], fn: [], inspect: [] }, overrides: { "training.lr": "0.002" } },
+    notes: [],
+    ...over,
   };
 }

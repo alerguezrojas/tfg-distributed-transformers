@@ -2,7 +2,7 @@ import { useId } from "react";
 import { t as tt, useT } from "../../i18n";
 import type { GpuView, LaunchOptions, LoggingPreset } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
-import { badNumbers, configOf, strategyAllowed, strategyOf, toggleGpu, withConfig, withStrategy, type FormState, type Preset } from "../../lib/launch";
+import { badNumbers, configOf, type DiffKey, strategyAllowed, strategyOf, toggleGpu, withConfig, withStrategy, type FormState, type Preset } from "../../lib/launch";
 import { modelName } from "../../lib/names";
 import { cn } from "../../lib/utils";
 import { Check, Input, Segmented, Select } from "../ui/primitives";
@@ -24,9 +24,12 @@ function Step({ title, lead, children }: { title: string; lead?: string; childre
   );
 }
 
-function Labelled({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** A field the person changed from the run being relaunched: a rule on its left edge. */
+const CHANGED = "border-l-2 border-accent pl-2.5";
+
+function Labelled({ label, hint, children, changed }: { label: string; hint?: string; children: React.ReactNode; changed?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-ui">
+    <div className={cn("flex min-w-0 flex-col gap-1 text-ui", changed && CHANGED)} data-changed={changed || undefined}>
       <label className="flex min-w-0 flex-col gap-1">
         <span className="text-ink-2">{label}</span>
         {children}
@@ -39,8 +42,9 @@ function Labelled({ label, hint, children }: { label: string; hint?: string; chi
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-x-5 gap-y-4";
 
 /** The four steps of the form. Everything the form holds is in ``form``; the page owns it. */
-export function LaunchFormView({ options, form, onChange, preset }: { options: LaunchOptions; form: FormState; onChange: Change; preset: LoggingPreset }) {
+export function LaunchFormView({ options, form, onChange, preset, changed }: { options: LaunchOptions; form: FormState; onChange: Change; preset: LoggingPreset; changed?: ReadonlySet<DiffKey> }) {
   const t = useT();
+  const is = (k: DiffKey) => changed?.has(k) ?? false;
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => onChange({ ...form, [key]: value });
   const bad = new Set(badNumbers(form));
   const cfg = configOf(options, form.config);
@@ -54,7 +58,7 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
     <div className="flex min-w-0 flex-col gap-9">
       <Step title={t("launch.step.what")} lead={t("launch.step.whatLead")}>
         <div className={GRID}>
-          <Labelled label={t("launch.config")} hint={t("launch.configHint", { dataset: cfg.dataset })}>
+          <Labelled changed={is("config")} label={t("launch.config")} hint={t("launch.configHint", { dataset: cfg.dataset })}>
             <Select aria-label={t("launch.config")} value={form.config} onChange={(e) => onChange(withConfig(form, options, e.target.value))}>
               {options.configs.map((c) => (
                 <option key={c.path} value={c.path}>
@@ -63,7 +67,7 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
               ))}
             </Select>
           </Labelled>
-          <Labelled label={t("launch.model")} hint={t("launch.modelHint")}>
+          <Labelled changed={is("model")} label={t("launch.model")} hint={t("launch.modelHint")}>
             <Input aria-label={t("launch.model")} list={listId} value={form.model} onChange={(e) => set("model", e.target.value)} className="w-full" autoComplete="off" spellCheck={false} />
             <datalist id={listId}>
               {models.map((m) => (
@@ -71,8 +75,8 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
               ))}
             </datalist>
           </Labelled>
-          <WholeInput label={t("launch.epochs")} value={form.epochs} onChange={(v) => set("epochs", v)} invalid={bad.has("epochs")} hint={t("launch.range", { a: fmtInt(options.limits.epochs[0]), b: fmtInt(options.limits.epochs[1]) })} />
-          <WholeInput label={t("launch.seed")} value={form.seed} onChange={(v) => set("seed", v)} invalid={bad.has("seed")} placeholder={t("launch.seedDefault")} />
+          <WholeInput changed={is("epochs")} label={t("launch.epochs")} value={form.epochs} onChange={(v) => set("epochs", v)} invalid={bad.has("epochs")} hint={t("launch.range", { a: fmtInt(options.limits.epochs[0]), b: fmtInt(options.limits.epochs[1]) })} />
+          <WholeInput changed={is("seed")} label={t("launch.seed")} value={form.seed} onChange={(v) => set("seed", v)} invalid={bad.has("seed")} placeholder={t("launch.seedDefault")} />
         </div>
       </Step>
 
@@ -126,8 +130,8 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
 
       <Step title={t("launch.step.how")} lead={t("launch.step.howLead")}>
         <div className={GRID}>
-          <WholeInput label={t("launch.batch")} value={form.batch} onChange={(v) => set("batch", v)} invalid={bad.has("batch")} disabled={strat.fixed_batch_precision} hint={strat.fixed_batch_precision ? strat.note : t("launch.batchHint")} />
-          <Labelled label={t("launch.precision")} hint={strat.fixed_batch_precision ? strat.note : t("launch.precisionHint")}>
+          <WholeInput changed={is("batch")} label={t("launch.batch")} value={form.batch} onChange={(v) => set("batch", v)} invalid={bad.has("batch")} disabled={strat.fixed_batch_precision} hint={strat.fixed_batch_precision ? strat.note : t("launch.batchHint")} />
+          <Labelled changed={is("precision")} label={t("launch.precision")} hint={strat.fixed_batch_precision ? strat.note : t("launch.precisionHint")}>
             <Select aria-label={t("launch.precision")} value={form.precision} disabled={strat.fixed_batch_precision} onChange={(e) => set("precision", e.target.value)}>
               {options.precisions.map((p) => (
                 <option key={p} value={p}>
@@ -136,7 +140,7 @@ export function LaunchFormView({ options, form, onChange, preset }: { options: L
               ))}
             </Select>
           </Labelled>
-          {form.strategy === "pipeline" && <WholeInput label={t("launch.micro")} value={form.micro} onChange={(v) => set("micro", v)} invalid={bad.has("micro")} placeholder={t("launch.microDefault")} />}
+          {form.strategy === "pipeline" && <WholeInput changed={is("micro")} label={t("launch.micro")} value={form.micro} onChange={(v) => set("micro", v)} invalid={bad.has("micro")} placeholder={t("launch.microDefault")} />}
         </div>
         <details className="group rounded-[2px] bg-surface-2 px-4 py-3">
           <summary className="cursor-pointer text-ui font-medium">{t("launch.advanced")}</summary>

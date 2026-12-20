@@ -36,6 +36,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "launch.log.monitor",
   "launch.est.total",
   "launch.job.title",
+  "launch.diff.micro",
+  "launch.queue.position",
   "lang.en",
   "lang.es",
   "runs.title",

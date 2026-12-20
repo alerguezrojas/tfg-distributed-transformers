@@ -3,24 +3,26 @@ import { useId, useState, type InputHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { CheckItem, JobRow } from "../../lib/api";
-import { JOB_TONE } from "../../lib/launch";
+import { JOB_TONE, relaunchPath, type From } from "../../lib/launch";
 import { cn } from "../../lib/utils";
 import { fmtDateTime } from "../../lib/format";
 import { Button, Input, StatePill, type Tone } from "../ui/primitives";
 
 /** A numeric text box: it keeps what is typed and flags what is not a whole number. */
-export function WholeInput({ label, hint, value, onChange, disabled, placeholder, invalid, ...rest }: {
+export function WholeInput({ label, hint, value, onChange, disabled, placeholder, invalid, changed, ...rest }: {
   label: string;
   hint?: string;
   value: string;
   onChange: (v: string) => void;
   invalid?: boolean;
+  /** Differs from the run being relaunched. */
+  changed?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
   const t = useT();
   const hintId = useId();
   const note = invalid ? t("launch.wholeNumber") : hint;
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-ui">
+    <div className={cn("flex min-w-0 flex-col gap-1 text-ui", changed && "border-l-2 border-accent pl-2.5")} data-changed={changed || undefined}>
       <label className="flex min-w-0 flex-col gap-1">
         <span className={cn("text-ink-2", disabled && "opacity-60")}>{label}</span>
         <Input
@@ -130,4 +132,14 @@ export function RunLink({ job, className }: { job: Pick<JobRow, "run_id" | "stat
     );
   }
   return <span className={cn("text-ink-2", className)}>{job.status === "running" ? t("launch.runPending") : t("launch.noRun")}</span>;
+}
+
+/** "Relaunch with changes": opens Launch with the form filled from this run or job. */
+export function RelaunchLink({ kind, id, className }: { kind: From["kind"]; id: string; className?: string }) {
+  const t = useT();
+  return (
+    <Link to={relaunchPath(kind, id)} className={cn("inline-flex h-8 items-center rounded-control border border-rule-strong bg-surface px-2.5 text-ui text-ink no-underline hover:bg-surface-2", className)}>
+      {t("launch.relaunch")}
+    </Link>
+  );
 }

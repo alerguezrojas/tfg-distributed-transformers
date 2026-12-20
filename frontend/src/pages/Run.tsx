@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { RelaunchLink } from "../components/launch/common";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { EmptyState, StatePill, toneOf } from "../components/ui/primitives";
@@ -85,6 +86,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
           </div>
           <StatePill tone={toneOf(run.tone)}>{run.state_label}</StatePill>
           {run.state === "running" && <LiveBadge text={liveText(detail.live)} />}
+          <RelaunchLink kind="run" id={run.id} />
           <nav aria-label={t("run.pages")} className="ml-auto flex gap-4 sm:gap-6">
             {TABS.map(({ to, label, end }) => (
               <NavLink
