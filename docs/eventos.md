@@ -49,6 +49,29 @@ aunque una época dure una hora. `best` es `null` mientras no ha terminado ningu
 Escribir eventos nunca detiene el entrenamiento: un error de escritura (disco lleno, NFS caído)
 se convierte en un aviso.
 
+### Desglose del paso
+
+`data_time_s` es la espera del DataLoader, `step_time_s` el resto del paso y `samples_per_s` las
+muestras del batch / (`data_time_s` + `step_time_s`). Con el desglose, cinco claves más en
+`batch.metrics`, en segundos, suman `step_time_s` (`other` tiene suelo en 0 si el redondeo la
+dejara negativa):
+
+| Clave | Qué incluye |
+|---|---|
+| `prep_time_s` | Desde que el batch está en mano hasta justo antes del *forward*: copia a la GPU, mixup, suavizado de etiquetas |
+| `fwd_time_s` | *Forward* y pérdida |
+| `bwd_time_s` | *Backward*. En DDP/FSDP incluye la sincronización de gradientes que no se solapa con el cálculo |
+| `opt_time_s` | Recorte del gradiente, paso del optimizador y *scaler*; 0 en los micro-lotes que no cierran un grupo de acumulación |
+| `other_time_s` | `step_time_s` menos las cuatro anteriores (lecturas de métricas, `.item()`, `.cpu()`, sobrecarga del *host*) |
+
+Cada marca se cierra al acabar su fase. En CUDA son tiempos de GPU medidos con `torch.cuda.Event`
+en el *stream* actual (sin sincronizar: el `loss.item()` posterior ya espera); en CPU,
+`perf_counter`. Solo se miden con algún *batch hook* (monitor de batches o eventos); sin él no hay
+coste. Existen solo en el bucle común de `Trainer` (`single`, `ddp`, `fsdp`, paralelismo de modelo
+con una GPU); no en el heterogéneo, en `--trace deep` con `batch-table`, ni con varias GPU en el
+proceso (las marcas irían en el *stream* de una sola), ni en runs anteriores. El CSV de batches
+(`batch_metrics_*.csv`) conserva sus columnas fijas y no las incluye.
+
 ### Ejemplo
 
 ```json
