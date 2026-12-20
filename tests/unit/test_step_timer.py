@@ -68,3 +68,65 @@ def test_zero_time_batch_does_not_divide_by_zero(clock):
     t.start()
     out = _iteration(t, clock, 0.0, 0.0, 0.0)
     assert out["samples_per_s"] == 0.0
+
+
+# ── Fases del paso (reloj simulado) ───────────────────────────────────────────
+
+PHASE_KEYS = {"prep_time_s", "fwd_time_s", "bwd_time_s", "opt_time_s", "other_time_s"}
+
+
+def _phased(timer, clock, durations, tail=0.0, mark=("prep", "fwd", "bwd", "opt")):
+    timer.batch_ready()
+    for name in mark:
+        clock[0] += durations[name]
+        timer.mark(name)
+    clock[0] += tail
+    return timer.step_done(8)
+
+
+def test_phases_add_up_to_the_step(clock):
+    t = StepTimer(phases=True)
+    t.start()
+    clock[0] += 0.1
+    d = {"prep": 0.05, "fwd": 0.2, "bwd": 0.4, "opt": 0.1}
+    out = _phased(t, clock, d, tail=0.15)
+    assert out["prep_time_s"] == pytest.approx(0.05) and out["fwd_time_s"] == pytest.approx(0.2)
+    assert out["bwd_time_s"] == pytest.approx(0.4) and out["opt_time_s"] == pytest.approx(0.1)
+    assert out["other_time_s"] == pytest.approx(0.15)
+    total = sum(out[k] for k in PHASE_KEYS)
+    assert total == pytest.approx(out["step_time_s"]) and out["step_time_s"] == pytest.approx(0.9)
+
+
+def test_opt_is_zero_in_a_micro_batch_that_does_not_close_the_group(clock):
+    t = StepTimer(phases=True)
+    t.start()
+    out = _phased(t, clock, {"prep": 0.1, "fwd": 0.2, "bwd": 0.3}, tail=0.1,
+                  mark=("prep", "fwd", "bwd"))
+    assert out["opt_time_s"] == 0.0
+    assert out["other_time_s"] == pytest.approx(0.1)
+
+
+def test_other_is_never_negative(clock):
+    t = StepTimer(phases=True)
+    t.start()
+    t.batch_ready()
+    clock[0] += 0.5
+    t.mark("prep")
+    t._ready += 0.6                       # el paso resulta más corto que sus fases
+    out = t.step_done(8)
+    assert out["other_time_s"] == 0.0
+
+
+def test_without_phases_nothing_is_measured(clock):
+    t = StepTimer()
+    t.start()
+    out = _phased(t, clock, {"prep": 0.1, "fwd": 0.1, "bwd": 0.1, "opt": 0.1})
+    assert not PHASE_KEYS & set(out) and t._marks == []
+
+
+def test_phases_are_recomputed_on_every_batch(clock):
+    t = StepTimer(phases=True)
+    t.start()
+    _phased(t, clock, {"prep": 1.0, "fwd": 1.0, "bwd": 1.0, "opt": 1.0})
+    out = _phased(t, clock, {"prep": 0.1, "fwd": 0.1, "bwd": 0.1, "opt": 0.1})
+    assert out["prep_time_s"] == pytest.approx(0.1) and out["other_time_s"] == pytest.approx(0.0)

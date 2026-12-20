@@ -17,6 +17,13 @@ When the timer is given CUDA devices it also records the peak GPU memory of the 
 (``gpu_peak_alloc_mb`` / ``gpu_peak_reserved_mb``, MB): the peak counters are reset in ``start()``
 and read in ``epoch_stats()``. Without CUDA the fields do not appear.
 
+With ``phases=True`` the step is also split in ``prep`` / ``fwd`` / ``bwd`` / ``opt`` / ``other``
+(``prep_time_s`` … ``other_time_s``, see :meth:`StepTimer.mark`); the loop marks the end of each
+phase. On CUDA the marks are ``torch.cuda.Event`` s recorded in the current stream (no
+synchronisation: the ``loss.item()`` that closes the step already waits for them), reused between
+batches; on CPU they are ``perf_counter`` readings. ``other`` is ``step_time_s`` minus the four
+phases, so the five always add up to ``step_time_s``.
+
 In DDP the figures are per rank (the event stream is written by rank 0): the global
 throughput is about ``samples_per_s × world_size``.
 """
@@ -24,6 +31,9 @@ import time
 from collections.abc import Iterable
 
 _MB = 1024 ** 2
+
+# Phases of a step in loop order; ``other`` is the remainder up to ``step_time_s``.
+PHASES = ("prep", "fwd", "bwd", "opt")
 
 
 def _cuda_devices(devices: Iterable | None) -> list:
@@ -72,8 +82,12 @@ class StepTimer:
         result.update(timer.epoch_stats())                    # samples_per_s, data_wait_frac
     """
 
-    def __init__(self, devices: Iterable | None = None):
+    def __init__(self, devices: Iterable | None = None, phases: bool = False):
         self._cuda = _cuda_devices(devices)
+        self._phases = phases
+        self._marks: list[tuple[str, object]] = []   # (phase, event | perf_counter) of this batch
+        self._events: list = []                      # pool of CUDA events, reused across batches
+        self._n_events = 0
         self.data_s = 0.0
         self.step_s = 0.0
         self.samples = 0
@@ -93,6 +107,43 @@ class StepTimer:
         """The loader has handed over the next batch."""
         self._ready = time.perf_counter()
         self._data_batch = self._ready - self._mark
+        if self._phases:
+            self._marks = []
+            self._n_events = 0
+            self._stamp("")                          # origin of the first phase
+
+    def _stamp(self, name: str) -> None:
+        if not self._cuda:
+            self._marks.append((name, time.perf_counter()))
+            return
+        import torch
+        if self._n_events == len(self._events):
+            self._events.append(torch.cuda.Event(enable_timing=True))
+        event = self._events[self._n_events]
+        self._n_events += 1
+        event.record(torch.cuda.current_stream(self._cuda[0]))
+        self._marks.append((name, event))
+
+    def mark(self, phase: str) -> None:
+        """The loop finished ``phase`` (one of :data:`PHASES`). No-op without ``phases=True``.
+
+        A phase that is never marked (``opt`` in a micro-batch that does not close the
+        accumulation group) lasts 0."""
+        if self._phases:
+            self._stamp(phase)
+
+    def _phase_times(self, step: float) -> dict:
+        """``{phase}_time_s`` for the four phases and ``other_time_s`` = rest of ``step``."""
+        marks = self._marks
+        if self._cuda and marks:
+            marks[-1][1].synchronize()               # already done after the loop's sync; cheap
+        times = dict.fromkeys(PHASES, 0.0)
+        for (_, before), (name, after) in zip(marks, marks[1:]):
+            times[name] = (before.elapsed_time(after) / 1000.0 if self._cuda
+                           else after - before)
+        out = {f"{k}_time_s": v for k, v in times.items()}
+        out["other_time_s"] = max(0.0, step - sum(times.values()))
+        return out
 
     def step_done(self, n_samples: int) -> dict:
         """The step finished (after the GPU sync); returns this batch's figures."""
@@ -101,11 +152,14 @@ class StepTimer:
         self.step_s += step
         self.samples += int(n_samples)
         total = self._data_batch + step
-        return {
+        out = {
             "data_time_s": self._data_batch,
             "step_time_s": step,
             "samples_per_s": n_samples / total if total > 0 else 0.0,
         }
+        if self._phases and self._marks:
+            out.update(self._phase_times(step))
+        return out
 
     def iteration_end(self) -> None:
         """After the batch hooks: the next data wait is counted from here."""

@@ -17,6 +17,7 @@ from torch.utils.data import DataLoader, Dataset, TensorDataset
 
 from src.training.decorators import DeepTracingDecorator
 from src.training.ddp_trainer import DDPTrainer
+from src.training import throughput as throughput_module
 from src.training.events import public_metrics
 from src.training.heterogeneous_ddp_trainer import HeterogeneousDDPTrainer
 from src.training.model_parallel_trainer import ModelParallelTrainer
@@ -181,3 +182,56 @@ def test_the_epoch_csv_keeps_its_columns(tmp_path):
     tr.fit(_loader(), _loader(), epochs=1)
     cols = list(pd.read_csv(csv).columns)
     assert not {"samples_per_s", "data_wait_frac", "data_time_s", "step_time_s"} & set(cols)
+
+
+# ── Desglose del paso (prep / fwd / bwd / opt / other) ────────────────────────
+
+PHASE_KEYS = {"prep_time_s", "fwd_time_s", "bwd_time_s", "opt_time_s", "other_time_s"}
+
+
+def _seen(trainer):
+    seen = []
+    trainer.register_batch_hook(lambda e, b, n, mtr: seen.append(dict(mtr)))
+    return seen
+
+
+@pytest.mark.parametrize("make", [_single, _model_parallel, _ddp], ids=lambda f: f.__name__.strip("_"))
+def test_the_common_loop_splits_the_step_exactly(tmp_path, gloo, make):
+    trainer = make(tmp_path)
+    seen = _seen(trainer)
+    trainer.train_epoch(_loader())
+    assert len(seen) == N // BS
+    for mtr in seen:
+        assert PHASE_KEYS <= set(mtr)
+        assert all(mtr[k] >= 0 for k in PHASE_KEYS)
+        assert mtr["fwd_time_s"] > 0 and mtr["bwd_time_s"] > 0
+        assert sum(mtr[k] for k in PHASE_KEYS) == pytest.approx(mtr["step_time_s"], rel=1e-6)
+
+
+def test_micro_batches_without_optimizer_step_have_zero_opt(tmp_path):
+    trainer = _base(Trainer, tmp_path, grad_accum_steps=2)
+    seen = _seen(trainer)
+    trainer.train_epoch(_loader())
+    # Cuatro batches, grupos de dos: el optimizador solo actúa al cerrar cada grupo.
+    assert [m["opt_time_s"] == 0.0 for m in seen] == [True, False, True, False]
+
+
+def test_the_other_loops_keep_their_keys(tmp_path, gloo):
+    for make in (_hetero, _deep):
+        trainer = make(tmp_path)
+        seen = _seen(getattr(trainer, "_trainer", trainer))
+        trainer.train_epoch(_loader())
+        assert seen and not PHASE_KEYS & set(seen[0])
+
+
+def test_without_hooks_the_timer_does_not_measure(tmp_path, monkeypatch):
+    made = []
+    real = throughput_module.StepTimer
+
+    def spy(*a, **kw):
+        made.append(kw.get("phases"))
+        return real(*a, **kw)
+
+    monkeypatch.setattr("src.training.trainer.StepTimer", spy)
+    _single(tmp_path).train_epoch(_loader())
+    assert made == [False]
