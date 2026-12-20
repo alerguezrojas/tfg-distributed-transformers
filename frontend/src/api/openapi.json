@@ -7939,6 +7939,20 @@
       "PaceBatches": {
         "description": "Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.",
         "properties": {
+          "bwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Bwd Time S",
+            "type": "array"
+          },
           "data_time_s": {
             "items": {
               "anyOf": [
@@ -7953,10 +7967,66 @@
             "title": "Data Time S",
             "type": "array"
           },
+          "fwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Fwd Time S",
+            "type": "array"
+          },
           "n_events": {
             "description": "Batch events kept by the server (the most recent ones).",
             "title": "N Events",
             "type": "integer"
+          },
+          "opt_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Opt Time S",
+            "type": "array"
+          },
+          "other_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Other Time S",
+            "type": "array"
+          },
+          "prep_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Prep Time S",
+            "type": "array"
           },
           "progress": {
             "description": "Fractional epoch: (epoch - 1) + batch / n_batches.",
@@ -8000,7 +8070,12 @@
           "progress",
           "samples_per_s",
           "step_time_s",
-          "data_time_s"
+          "data_time_s",
+          "prep_time_s",
+          "fwd_time_s",
+          "bwd_time_s",
+          "opt_time_s",
+          "other_time_s"
         ],
         "title": "PaceBatches",
         "type": "object"

@@ -17,12 +17,14 @@ interface Props {
   /** The values behind the chart: its table twin and the CSV of the download button. */
   table: TableData;
   height?: number;
+  /** Between the title and the drawing (a summary bar, for example). */
+  header?: ReactNode;
   children?: ReactNode;
 }
 
 /** A chart on its surface with the two alternatives to the drawing: the values as a table and a
  * small button that saves them as CSV (the file is built in the browser). */
-export function ChartCard({ title, note, option, label, table, height = 280, children }: Props) {
+export function ChartCard({ title, note, option, label, table, height = 280, header, children }: Props) {
   const t = useT();
   return (
     <Plate className="flex flex-col pb-2">
@@ -41,6 +43,7 @@ export function ChartCard({ title, note, option, label, table, height = 280, chi
           CSV
         </Button>
       </div>
+      {header}
       <div className="pt-3">
         <EChart option={option} height={height} label={label} />
       </div>
