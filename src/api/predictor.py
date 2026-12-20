@@ -17,7 +17,7 @@ from pathlib import Path
 from src.api import schemas
 from src.i18n import cat, fmt_int, tr
 from src.api.predictor_runs import (
-    IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, typical_abs_error,
+    IN_SAMPLE, OUT_OF_SAMPLE, RunEngine, error_groups, kind_of, typical_abs_error,
 )
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore
@@ -519,6 +519,30 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
         disk="ssd", dataset=dataset, train=inputs.n_train or 0, val=inputs.n_val, batch=batch,
         epochs=epochs, img_size=img or DEFAULT_IMG_SIZE, in_chans=3, num_classes=19, rc=None)
     return schemas.PredictionSetup(available=True, params=params, notes=notes)
+
+
+def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEstimate:
+    """The predictor's answer for ``run`` as it was set up (manifest, then the ``Configuración:``
+    line; nothing guessed), for the live console. A model outside the curated table is profiled in
+    a child process the first time, which can take a few seconds."""
+    found = predictor.engine.live_estimate(run)
+    if found is None:
+        return schemas.RunLiveEstimate(available=False, reason=tr(
+            "The predictor models full fine-tuning, not a linear probe.",
+            "El predictor modela el ajuste completo, no una sonda lineal."))
+    inputs, est = found
+    known = gpu_spec(inputs.gpu) if inputs.gpu else None
+    gpu = known.name if known else inputs.gpu
+    common = dict(gpu=gpu, n_gpus=inputs.n_gpus, batch_per_gpu=inputs.batch_per_gpu,
+                  img_size=inputs.img_size, precision=inputs.precision, notes=list(est.notes))
+    if est.predicted_s is None:
+        return schemas.RunLiveEstimate(available=False, reason=est.skipped, **common)
+    return schemas.RunLiveEstimate(
+        available=True, epoch_s=est.predicted_s, train_epoch_s=est.train_s,
+        eval_epoch_s=est.eval_s, train_samples_per_s=est.train_ips_per_gpu, vram_gb=est.vram_gb,
+        energy_epoch_wh=est.energy_wh, throughput=describe_throughput(est.throughput_model),
+        bottleneck=est.bottleneck,
+        kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu), **common)
 
 
 def _epochs_of(manifest: Mapping | None, config: Mapping[str, str]) -> int:

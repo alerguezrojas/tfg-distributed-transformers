@@ -1050,6 +1050,34 @@ class PredictionSetup(BaseModel):
     notes: list[str] = []
 
 
+class RunLiveEstimate(BaseModel):
+    """What the predictor says for a run's own setup, without its measurements: the live console
+    sets it next to what the run measures while it trains."""
+
+    available: bool
+    reason: str = Field(default="", description="Why there is no estimate (what the run did not record).")
+    gpu: str | None = None
+    n_gpus: int | None = None
+    batch_per_gpu: int | None = None
+    img_size: int | None = None
+    precision: str | None = None
+    epoch_s: float | None = Field(default=None, description="Training and validation of one epoch, seconds.")
+    train_epoch_s: float | None = None
+    eval_epoch_s: float | None = None
+    train_samples_per_s: float | None = Field(
+        default=None, description="Compute capacity: training images per second per GPU (compare "
+                                  "with `epoch_end.train.samples_per_s`, per rank). With "
+                                  "`bottleneck` io the epoch time is set by the disk instead.")
+    bottleneck: str = Field(default="", description="What sets the predicted epoch time: compute | io | sync.")
+    vram_gb: float | None = Field(
+        default=None, description="Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` "
+                                  "(compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).")
+    energy_epoch_wh: float | None = None
+    throughput: str = Field(default="", description="Where the predicted throughput comes from, in words.")
+    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
+    notes: list[str] = []
+
+
 # ── Radiograph of a run (docs/diseno_radiografia.md) ───────────────────────────────────────
 
 class XraySampleInfo(BaseModel):

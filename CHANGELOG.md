@@ -34,6 +34,20 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   (épocas con su métrica, alertas, registros de inspección, parada y final) y el log a medida que
   se escribe, con pausa y filtro de anomalías. Probada con dos entrenamientos reales en la 3060 Ti
   (cifras contrastadas con el fichero de eventos).
+- **Gráficas en directo, GPU y predicho frente a medido en la consola** (secciones *Training
+  signals*, *GPUs* y *Predicted and measured*). Con el monitor de batches, la pérdida del batch y
+  la media de la época, el learning rate, las muestras por segundo y el tiempo del paso frente a la
+  espera del DataLoader se dibujan según llegan (sin él, la pérdida por época); la historia de uso,
+  memoria, potencia y temperatura de cada GPU, con las mismas gráficas, tablas y CSV que la pestaña
+  Training. Cada serie se limita a 3000 puntos sin perder el principio del run. Nueva ruta de solo
+  lectura `GET /api/runs/{id}/estimate` (`RunLiveEstimate`): lo que dice el predictor para la
+  configuración registrada del run, también mientras entrena. La consola lo pone junto a lo medido
+  con las reglas de la comparación con runs reales: tiempo por época, imágenes por segundo y GPU y
+  pico de memoria (`max_memory_allocated`), con avisos cuando el predictor toma la época como
+  limitada por el disco, cuando el run guarda inspección o con varias GPU. Probado con un
+  entrenamiento real de ViT-S en DermaMNIST en la 3060 Ti: imágenes por segundo −3,1 %, memoria
+  −1,9 %; el tiempo por época sale +365 % porque el predictor aplica el límite de disco a un dataset
+  que está en memoria (pendiente, ver el roadmap).
 
 ## [1.15.0] - 2026-12-19
 

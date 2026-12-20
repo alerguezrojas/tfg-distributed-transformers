@@ -127,7 +127,7 @@ export function batchLines(
   progress: number[],
   lines: { name: string; color: string; data: Point[] }[],
   t: ChartTheme,
-  opts: { stacked?: boolean; fmt?: (v: number) => string; showLegend?: boolean; unit?: string } = {},
+  opts: { stacked?: boolean; fmt?: (v: number) => string; showLegend?: boolean; unit?: string; axisFmt?: (v: number) => string } = {},
 ): EChartsCoreOption {
   const fmt = opts.fmt ?? ((v: number) => fmtValue(v, 3));
   return {
@@ -150,12 +150,21 @@ export function batchLines(
       ...axisName(t),
       min: "dataMin",
       max: "dataMax",
-      axisLabel: axisLabel(t, { formatter: (v: number) => String(Math.round(v * 100) / 100) }),
+      // The ends are wherever the first and last batch fell (0.18...): their labels would crowd the
+      // round ticks next to them.
+      axisLabel: axisLabel(t, { formatter: (v: number) => String(Math.round(v * 100) / 100), showMinLabel: false, showMaxLabel: false }),
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
     },
-    yAxis: { type: "value", ...unitName(t, opts.unit ?? ""), axisLabel: axisLabel(t), axisLine: { show: false }, axisTick: { show: false }, ...gridLines(t) },
+    yAxis: {
+      type: "value",
+      ...unitName(t, opts.unit ?? ""),
+      axisLabel: axisLabel(t, opts.axisFmt ? { formatter: opts.axisFmt } : {}),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      ...gridLines(t),
+    },
     series: lines.map((l) => ({
       type: "line",
       name: l.name,
@@ -217,7 +226,8 @@ export function timeLines(lines: { name: string; color: string; t: number[]; dat
       ...axisName(t),
       min: 0,
       max: "dataMax",
-      axisLabel: axisLabel(t, { formatter: (v: number) => fmtClock(v) }),
+      // The last sample falls anywhere: its label would crowd the round tick before it.
+      axisLabel: axisLabel(t, { formatter: (v: number) => fmtClock(v), showMaxLabel: false }),
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },

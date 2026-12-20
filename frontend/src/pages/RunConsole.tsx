@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useOutletContext } from "react-router-dom";
+import { LiveGpus, LivePrediction, LiveSignals } from "../components/console/LiveCharts";
 import { Page } from "../components/Layout";
 import { Check, LevelIcon, PageTitle, Panel, Section, StatePill, type Tone } from "../components/ui/primitives";
 import { useT } from "../i18n";
@@ -36,6 +37,8 @@ function Console({ runId }: { runId: string }) {
   const { state, status, finalStatus } = useRunStream(runId);
   const over = status === "ended" || status === "error";
   const now = useNow(over ? null : 1000);
+  // Charts and the comparison need the event stream: a run with only its log has neither.
+  const hasStream = state.header != null || state.timeline.length > 0;
   return (
     <Page className="flex flex-col gap-8 md:gap-10">
       <header className="flex flex-col gap-1.5">
@@ -45,6 +48,19 @@ function Console({ runId }: { runId: string }) {
       <Section title={t("console.progress")} description={<Connection status={status} finalStatus={finalStatus} state={state} now={now} />}>
         <Progress state={state} now={now} live={!over} />
       </Section>
+      {hasStream && (
+        <>
+          <Section title={t("console.signals")} description={t("console.signalsDesc")}>
+            <LiveSignals state={state} />
+          </Section>
+          <Section title={t("console.gpus")} description={t("console.gpusDesc")}>
+            <LiveGpus state={state} live={!over} />
+          </Section>
+          <Section title={t("console.prediction")} description={t("console.predictionDesc")}>
+            <LivePrediction runId={runId} state={state} />
+          </Section>
+        </>
+      )}
       <Section title={t("console.timeline")} description={t("console.timelineDesc")}>
         <Timeline state={state} />
       </Section>
@@ -145,23 +161,6 @@ function Progress({ state, now, live }: { state: ConsoleState; now: number; live
         <Bar label={t("console.runBar")} frac={runProgress(s)} />
         {live && !s.end && <Bar label={s.epoch != null ? t("console.epochBar", { n: s.epoch }) : t("console.epoch")} frac={epochFrac} />}
       </div>
-      {/* The GPUs as they are now: once the run is over, the last sample would read as current. */}
-      {live && !s.end && s.gpus.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-ui text-ink-2">
-          {s.gpus.map((g, i) => (
-            <li key={i} className="tabular-nums">
-              <span className="text-ink">{g.name}</span>{" "}
-              {t("console.gpu", {
-                util: g.util == null ? "-" : fmtInt(g.util),
-                mem: g.memUsedMb == null ? "-" : fmtInt(g.memUsedMb / 1024, 1),
-                total: g.memTotalMb == null ? "-" : fmtInt(g.memTotalMb / 1024, 1),
-                power: g.powerW == null ? "-" : fmtInt(g.powerW),
-                temp: g.tempC == null ? "-" : fmtInt(g.tempC),
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
       {s.end?.error && <p className="m-0 text-ui text-critical">{s.end.error}</p>}
     </div>
   );

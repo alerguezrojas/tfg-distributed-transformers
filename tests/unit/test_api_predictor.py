@@ -344,6 +344,49 @@ def test_a_run_without_its_gpu_says_what_is_missing(client):
     assert client.get("/api/runs/01012026_000000/prediction").status_code == 404
 
 
+# ── The live console: the predictor's answer without the measurements ──────────────────────
+
+def test_the_live_estimate_is_the_predictors_answer_for_the_runs_setup(client):
+    est = client.get(f"/api/runs/{DAY}_100000/estimate").json()
+    spec = client.app.state.predictor.profiles.model(MODEL, 3, 6, 224)
+    p = predict("single", MODEL, "Tesla T4", n_gpus=1, dataset_size=5000, batch=32,
+                precision="fp32", epochs=1, val_size=2500, model=spec)
+    assert est["available"] is True and est["reason"] == ""
+    assert (est["gpu"], est["n_gpus"], est["batch_per_gpu"], est["img_size"]) == ("Tesla T4", 1, 32, 224)
+    assert est["epoch_s"] == pytest.approx(p.time_per_epoch_total_s)
+    assert est["train_epoch_s"] == pytest.approx(p.time_per_epoch_train_s)
+    assert est["eval_epoch_s"] == pytest.approx(p.time_per_epoch_eval_s)
+    assert est["train_samples_per_s"] == pytest.approx(p.train_ips_per_gpu)
+    assert est["vram_gb"] == pytest.approx(p.vram_per_gpu_gb)
+    assert est["energy_epoch_wh"] == pytest.approx(p.energy_per_epoch_wh)
+    assert est["bottleneck"] == p.bottleneck and est["kind"] == OUT_OF_SAMPLE
+    # The same number the comparison against real runs uses for that run.
+    run = client.app.state.store.get(f"{DAY}_100000")
+    assert est["epoch_s"] == pytest.approx(client.app.state.predictor.engine.predict_run(run, []).predicted_s)
+
+
+def test_a_run_still_training_has_its_estimate(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_150000")
+    next((root / "logs").rglob(f"epoch_metrics_{stamp}.csv")).unlink()   # no epoch finished yet
+    est = client.get(f"/api/runs/{stamp}/estimate").json()
+    assert est["available"] is True and est["epoch_s"] > 0 and est["vram_gb"] > 0
+
+
+def test_the_live_estimate_says_what_the_run_did_not_record(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_160000", gpu=None, config_line=False)
+    probe = _make_run(root, f"{DAY}_170000")
+    log = next((root / "logs").rglob(f"train_{probe}.log"))
+    log.write_text(log.read_text(encoding="utf-8").replace("| dataset=panda", "| dataset=panda | freeze_backbone=true"),
+                   encoding="utf-8")
+    est = client.get(f"/api/runs/{stamp}/estimate").json()
+    assert est["available"] is False and "GPU" in est["reason"] and est["epoch_s"] is None
+    est = client.get(f"/api/runs/{probe}/estimate").json()
+    assert est["available"] is False and "linear probe" in est["reason"]
+    assert client.get("/api/runs/01012026_000000/estimate").status_code == 404
+
+
 # ── Profiles ───────────────────────────────────────────────────────────────────────────────
 
 def test_the_profile_cache_survives_a_new_process(tmp_path):

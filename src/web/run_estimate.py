@@ -107,6 +107,12 @@ class RunEstimate:
     throughput_model: str = ""
     gpu: str | None = None
     skipped: str = ""                  # why there is no estimate ("" when there is)
+    # The rest of the answer, for the live console (src/api/predictor.py, ``run_live_estimate``):
+    train_s: float | None = None       # training part of ``predicted_s``
+    eval_s: float | None = None        # validation part
+    train_ips_per_gpu: float | None = None
+    vram_gb: float | None = None       # peak per GPU, decimal GB (max_memory_allocated)
+    bottleneck: str = ""               # compute | io | sync
     notes: tuple[str, ...] = field(default_factory=tuple)
 
     @property
@@ -236,4 +242,6 @@ def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],
                             s=cat(inp.gpu_source, _SOURCE_ES)))
     return RunEstimate(predicted_s=p.time_per_epoch_total_s, measured_s=measured,
                        energy_wh=p.energy_per_epoch_wh, throughput_model=p.throughput_model,
-                       gpu=inp.gpu, notes=notes)
+                       gpu=inp.gpu, notes=notes, train_s=p.time_per_epoch_train_s,
+                       eval_s=p.time_per_epoch_eval_s, train_ips_per_gpu=p.train_ips_per_gpu,
+                       vram_gb=p.vram_per_gpu_gb, bottleneck=p.bottleneck)

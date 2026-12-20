@@ -871,6 +871,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The predictor's answer for a run's own setup (live console)
+         * @description Epoch time, images per second, peak memory and energy the predictor gives for the run's
+         *     recorded setup, without its measurements. Read-only; it may profile the model the first time.
+         */
+        get: operations["get_run_estimate_api_runs__run_id__estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -4849,6 +4870,75 @@ export interface components {
             run_id: string;
         };
         /**
+         * RunLiveEstimate
+         * @description What the predictor says for a run's own setup, without its measurements: the live console
+         *     sets it next to what the run measures while it trains.
+         */
+        RunLiveEstimate: {
+            /** Available */
+            available: boolean;
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /**
+             * Bottleneck
+             * @description What sets the predicted epoch time: compute | io | sync.
+             * @default
+             */
+            bottleneck: string;
+            /** Energy Epoch Wh */
+            energy_epoch_wh?: number | null;
+            /**
+             * Epoch S
+             * @description Training and validation of one epoch, seconds.
+             */
+            epoch_s?: number | null;
+            /** Eval Epoch S */
+            eval_epoch_s?: number | null;
+            /** Gpu */
+            gpu?: string | null;
+            /** Img Size */
+            img_size?: number | null;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             * @default
+             */
+            kind: string;
+            /** N Gpus */
+            n_gpus?: number | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Precision */
+            precision?: string | null;
+            /**
+             * Reason
+             * @description Why there is no estimate (what the run did not record).
+             * @default
+             */
+            reason: string;
+            /**
+             * Throughput
+             * @description Where the predicted throughput comes from, in words.
+             * @default
+             */
+            throughput: string;
+            /** Train Epoch S */
+            train_epoch_s?: number | null;
+            /**
+             * Train Samples Per S
+             * @description Compute capacity: training images per second per GPU (compare with `epoch_end.train.samples_per_s`, per rank). With `bottleneck` io the epoch time is set by the disk instead.
+             */
+            train_samples_per_s?: number | null;
+            /**
+             * Vram Gb
+             * @description Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` (compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).
+             */
+            vram_gb?: number | null;
+        };
+        /**
          * RunLog
          * @description The tail of a run's training log.
          */
@@ -7330,6 +7420,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubgroupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_estimate_api_runs__run_id__estimate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLiveEstimate"];
                 };
             };
             /** @description Validation Error */
