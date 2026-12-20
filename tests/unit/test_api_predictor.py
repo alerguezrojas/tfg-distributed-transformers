@@ -344,6 +344,20 @@ def test_a_run_without_its_gpu_says_what_is_missing(client):
     assert client.get("/api/runs/01012026_000000/prediction").status_code == 404
 
 
+def test_a_run_on_a_dataset_in_memory_fills_in_the_ram_disk(client):
+    root = client.app.state.store.root
+    stamp = _make_run(root, f"{DAY}_190000")
+    manifest = next((root / "logs").rglob(f"run_{stamp}.json"))
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["dataset"] = "medmnist_derma"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    p = client.get(f"/api/runs/{stamp}/prediction").json()["params"]
+    assert p["disk"] == "ram"
+    assert client.get("/api/predictor/estimate", params={k: v for k, v in p.items() if v is not None}).status_code == 200
+    assert client.get(f"/api/runs/{stamp}/estimate").json()["bottleneck"] != "io"
+    assert "ram" in client.get("/api/predictor/options").json()["disks"]
+
+
 # ── The live console: the predictor's answer without the measurements ──────────────────────
 
 def test_the_live_estimate_is_the_predictors_answer_for_the_runs_setup(client):

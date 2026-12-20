@@ -98,3 +98,11 @@ def test_only_a_bare_file_name_is_ever_joined_to_a_mosaic_folder(tmp_path):
     folder.mkdir()
     assert local._mosaic(folder, "../../etc/passwd") == folder / "passwd.jpg"
     assert local._mosaic(folder, "abc") == folder / "abc.jpg"
+
+
+def test_only_the_datasets_loaded_whole_into_memory_say_so():
+    """MedMNIST reads its .npz into arrays (``MedMNISTDataset``); the rest read a file per image,
+    so the predictor keeps their disk floor."""
+    from src.data.cards import CARDS
+    assert {n for n, c in CARDS.items() if c.in_memory} == {
+        "medmnist_breast", "medmnist_derma", "medmnist_path", "medmnist_chest"}

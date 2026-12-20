@@ -143,7 +143,7 @@ def run_menu() -> None:
                 dataset_size=resolve_dataset_n(
                     Prompt.ask("Dataset", choices=["subset", "full"], default="subset")),
                 epochs=IntPrompt.ask("Epochs", default=15),
-                disk=Prompt.ask("Disk", choices=["ssd", "nvme", "hdd", "nfs"], default="ssd"))
+                disk=Prompt.ask("Disk", choices=["ssd", "nvme", "hdd", "nfs", "ram"], default="ssd"))
         elif choice == "2":
             strat = Prompt.ask("Strategy", choices=list(STRATEGIES), default="single")
             spec = get_strategy(strat)

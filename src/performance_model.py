@@ -176,8 +176,12 @@ GPU_TABLE: dict[str, GpuSpec] = {
 
 # Disk throughput in IMAGES/second (includes TIFF decode + transform), calibrated
 # from the real I/O probes: Kaggle SSD ≈ 130 img/s. Override with a real measure.
+# "ram": a dataset loaded whole into memory (the MedMNIST .npz; DatasetCard.in_memory) reads no
+# file per image, so there is no disk floor. Not fitted: checked out of sample on the 82 MedMNIST
+# runs of logs/ (3060 Ti and V100, 20/12/2026), whose median |epoch-time error| was 366 % with the
+# SSD floor and is 18.5 % without it (docs/performance_model.md, section 2, "Dataset en memoria").
 DISK_RIO: dict[str, float] = {
-    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "unknown": 130.0,
+    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "ram": math.inf, "unknown": 130.0,
 }
 
 # Nominal interconnect bandwidth in bytes/s, used as the all-reduce bus bandwidth when a GPU

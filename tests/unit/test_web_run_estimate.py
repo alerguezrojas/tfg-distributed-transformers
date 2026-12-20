@@ -20,7 +20,7 @@ _PANDA = {
 
 
 def _info(name: str):
-    return {"panda": (3, 6), "bigearthnet": (3, 19)}.get(name)
+    return {"panda": (3, 6), "bigearthnet": (3, 19), "medmnist_derma": (3, 7)}.get(name)
 
 
 def _inputs(manifest=_PANDA, mode="single", cfg=None, model=_MODEL, precision="amp", **kw):
@@ -139,3 +139,26 @@ def test_split_strategies_count_their_cuda_devices_not_world_size():
     assert inp.n_gpus == 2 and inp.micro_batches == 4
     assert _inputs(manifest={**_PANDA, "world_size": 1}, mode="model_parallel",
                    cfg={"devices": "cuda:0+cuda:0"}).n_gpus == 1
+
+
+# ── A dataset held in memory has no disk floor (DatasetCard.in_memory, DISK_RIO["ram"]) ──
+
+_DERMA = {**_PANDA, "dataset": "medmnist_derma", "classes": list("abcdefg"), "n_train": 7007,
+          "n_val": 1003, "config": {"model": {"img_size": 224},
+                                    "training": {"batch_size": 128, "precision": "amp"}}}
+
+
+def test_a_dataset_in_memory_is_read_without_a_disk_floor():
+    from src.performance_model import predict
+    inp = _inputs(manifest=_DERMA, model="vit_small_patch16_224")
+    assert inp.disk == "ram" and any("memory" in n for n in inp.notes)
+    assert _inputs().disk == "ssd"                                   # PANDA reads files from disk
+    spec = MODEL_TABLE["vit_small_patch16_224"]
+    est = estimate_run(inp, [14.0, 13.2], resolve=lambda *a: spec)
+    ram = predict("single", "vit_small_patch16_224", "NVIDIA GeForce RTX 3060 Ti", dataset_size=7007,
+                  batch=128, precision="amp", epochs=1, val_size=1003, model=spec, disk_type="ram")
+    ssd = predict("single", "vit_small_patch16_224", "NVIDIA GeForce RTX 3060 Ti", dataset_size=7007,
+                  batch=128, precision="amp", epochs=1, val_size=1003, model=spec)
+    assert est.predicted_s == pytest.approx(ram.time_per_epoch_total_s)
+    assert est.bottleneck == "compute" and ssd.bottleneck == "io"
+    assert est.predicted_s < ssd.time_per_epoch_total_s

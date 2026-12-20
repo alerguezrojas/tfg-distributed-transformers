@@ -149,6 +149,37 @@ Gustafson on the predicted curve.
   Ceiling `S ≤ 1 + r_CPU/r_GPU ≈ 1.02×`; in practice 0.12× from the synchronous
   barrier + gloo/Ethernet overhead. Imbalanced hardware penalizes.
 
+### Dataset en memoria (20/12/2026)
+
+`r_io` mide leer y decodificar **un fichero por imagen** (los TIFF de BigEarthNet: unas 130 img/s
+en SSD). Un dataset que se carga entero en memoria no hace eso: MedMNIST lee su `.npz` una vez y
+cada `__getitem__` toma una fila de un array. Hasta ahora el predictor le ponía igualmente el suelo
+de SSD y daba la época por limitada por el disco. La ficha del dataset
+(`DatasetCard.in_memory`, `src/data/cards.py`) dice ahora si se carga en memoria; entonces
+`run_estimate` pasa `disk_type="ram"`, que en `DISK_RIO` es `inf`: sin suelo de disco, la época es
+cómputo más sincronización. En el formulario del predictor y en la CLI es el disco `ram`
+("dataset en memoria").
+
+**Validación (fuera de muestra: no se ajusta nada).** Los 82 runs de MedMNIST de `logs/` con todo
+lo que el predictor necesita (DermaMNIST, PathMNIST y ChestMNIST; 3060 Ti, V100 y T4; ViT, DeiT,
+Swin, ConvNeXt, ResNet-50 y MatViT), comparando la época predicha con la medida (mediana sin la
+primera época), como en `/predictor/runs`:
+
+| | Runs | \|error\| mediano, con el suelo de SSD | Sin suelo | Error con signo, mediana |
+|---|---|---|---|---|
+| Todos | 82 | 366 % | **18,5 %** | −8,4 % |
+| V100 | 24 | | 8,5 % | −3,1 % |
+| 3060 Ti | 52 | | 19,0 % | −17,8 % |
+| T4 | 6 | | 24,7 % | +24,7 % |
+
+46 de los 82 quedan a menos del 20 %. Lo que queda es sobre todo **corto en la 3060 Ti y en redes
+pequeñas** (ViT-Ti en fp32, −20 a −30 %; cuatro runs de ViT-Ti en AMP con la inspección completa
+—monitor, capas, arquitectura y activaciones—, −85 a −89 %, porque sus épocas medidas incluyen ese
+coste): el coste fijo por paso y el de preparar cada imagen
+(`ToTensor` y redimensionar de 28-224 px a 224 px en los procesos de carga) no son cero aunque los
+datos estén en memoria. MatViT conjunto sale +27 a +36 % por lo ya visto en §10 (el predictor
+exagera lo que cuesta ensanchar el FFN). Los 148 runs de otros datasets no cambian.
+
 ---
 
 ## 3. Memory model (OOM prediction)

@@ -38,7 +38,11 @@ reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con un
 un dataset ("Mejor por dataset" y página Dataset). Es una por dataset, la del benchmark o el reto
 (QWK en PANDA y los externos de próstata, F1 macro en BigEarthNet, AUC en MedMNIST) y no afecta
 al entrenamiento: cada run sigue eligiendo su mejor época con `select_by`. Un dataset nuevo debe
-fijarla en su ficha; sin ella la web usa la métrica más frecuente de sus runs.
+fijarla en su ficha; sin ella la web usa la métrica más frecuente de sus runs. La ficha dice
+también si el dataset **se carga entero en memoria** (`in_memory=True`, como los `.npz` de MedMNIST):
+entonces no se lee un fichero por imagen y el predictor no le pone el suelo de disco
+([`performance_model.md`](../performance_model.md), "Dataset en memoria"). Un dataset que lee
+una imagen del disco en cada `__getitem__` lo deja en `False`.
 
 **La tarea** (`src/training/tasks.py`) dice cómo se aprende y se mide ese tipo de problema:
 

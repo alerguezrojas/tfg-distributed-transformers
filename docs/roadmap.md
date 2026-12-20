@@ -23,10 +23,11 @@ que sirvan a la herramienta.
    de datos), panel de GPU con su historia y predicho frente a medido (`/api/runs/{id}/estimate`:
    tiempo por época, img/s por GPU y pico de memoria). **Hallazgo:** el predictor no sabe si el
    dataset está en memoria y aplica el límite de disco (130 img/s en SSD) a MedMNIST: en DermaMNIST
-   acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Siguiente:**
-   que la `DatasetSpec` declare si el dataset vive en memoria y el predictor quite entonces el
-   límite de disco (cambio del núcleo: validar con los runs de MedMNIST medidos y revisión); una
-   vista de todo lo que se está ejecutando con avisos del navegador; el desglose del paso en directo.
+   acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Arreglado
+   (20/12):** la ficha del dataset dice si se carga en memoria (`DatasetCard.in_memory`) y el
+   predictor quita entonces el suelo de disco; en los 82 runs de MedMNIST el error mediano del
+   tiempo por época baja de 366 % a 18,5 % (§2, "Dataset en memoria"). **Siguiente:** una vista de
+   todo lo que se está ejecutando con avisos del navegador; el desglose del paso en directo.
 2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas

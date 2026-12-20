@@ -522,3 +522,17 @@ def test_zero1_fits_more_when_memory_is_tight():
     first_oom = next(b for b in range(1, 513) if not fits_in_memory(spec, gpu, b, "amp"))
     assert fits_in_memory(spec, gpu, first_oom, "amp", optimizer_shards=2)
     assert max_batch(spec, gpu, "amp", optimizer_shards=8) >= max_batch(spec, gpu, "amp")
+
+
+def test_a_dataset_in_memory_has_no_disk_floor():
+    """``disk_type="ram"``: no file read per image, so the epoch is compute plus sync."""
+    import math
+    from src.performance_model import DISK_RIO, estimate_rio, predict
+    assert math.isinf(DISK_RIO["ram"]) and math.isinf(estimate_rio("ram"))
+    assert estimate_rio("ram", measured=500.0) == 500.0               # a real probe still wins
+    for strategy, n in (("single", 1), ("ddp", 2)):
+        p = predict(strategy, "vit_small_patch16_224", "Tesla T4", n_gpus=n, dataset_size=10000,
+                    batch=64, precision="amp", epochs=1, disk_type="ram")
+        assert p.t_io_s == 0.0 and p.bottleneck != "io"
+        assert p.time_per_epoch_train_s == pytest.approx(p.t_compute_s + p.t_sync_s)
+        assert math.isfinite(p.time_per_epoch_total_s) and math.isfinite(p.energy_per_epoch_wh)
