@@ -6258,6 +6258,159 @@
         "title": "LayerStudy",
         "type": "object"
       },
+      "LiveAlert": {
+        "description": "The latest health alert of a run (event `alert`, docs/eventos.md).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "level": {
+            "description": "warning | critical",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "code",
+          "message"
+        ],
+        "title": "LiveAlert",
+        "type": "object"
+      },
+      "LiveBoard": {
+        "description": "Everything running on this machine's logs now, for the page Active (polled).",
+        "properties": {
+          "active": {
+            "description": "Runs `running` or `stalled` whose latest event is less than a day old, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LiveRun"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "ended": {
+            "description": "Runs that ended (`run_end`) in the last hours, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LiveRun"
+            },
+            "title": "Ended",
+            "type": "array"
+          },
+          "jobs": {
+            "description": "Web jobs with no run yet: still starting, or ended recently without producing one (they failed before training).",
+            "items": {
+              "$ref": "#/components/schemas/JobRow"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "now": {
+            "description": "Server time (Unix), to measure ages against.",
+            "title": "Now",
+            "type": "number"
+          },
+          "recent_hours": {
+            "description": "How far back `ended` and `jobs` look.",
+            "title": "Recent Hours",
+            "type": "number"
+          }
+        },
+        "required": [
+          "now",
+          "active",
+          "ended",
+          "jobs",
+          "recent_hours"
+        ],
+        "title": "LiveBoard",
+        "type": "object"
+      },
+      "LiveGpu": {
+        "description": "One GPU in the latest `system` event of a run.",
+        "properties": {
+          "mem_total_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Total Mb"
+          },
+          "mem_used_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Used Mb"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power W"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "util_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Pct"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LiveGpu",
+        "type": "object"
+      },
       "LiveProgress": {
         "description": "Where a run that is still training is (only for state `running`).",
         "properties": {
@@ -6310,6 +6463,167 @@
           }
         },
         "title": "LiveProgress",
+        "type": "object"
+      },
+      "LiveRun": {
+        "description": "A run that is training, went silent or ended a short while ago.",
+        "properties": {
+          "best_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Epoch"
+          },
+          "criticals": {
+            "default": 0,
+            "description": "Health alerts of level critical so far.",
+            "title": "Criticals",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of `run_end`, once it ended.",
+            "title": "Ended At"
+          },
+          "eta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected end, ISO 8601 (local time), while running.",
+            "title": "Eta"
+          },
+          "gpus": {
+            "default": [],
+            "description": "Latest `system` sample (inspection on).",
+            "items": {
+              "$ref": "#/components/schemas/LiveGpu"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "gpus_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of that sample.",
+            "title": "Gpus At"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The web job that launched it, if any.",
+            "title": "Job Id"
+          },
+          "last_alert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_critical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveAlert"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest alert of level critical."
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of its latest event (or of its latest write when it has no events).",
+            "title": "Last Event At"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while it is `running`."
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunRow"
+          },
+          "samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training images per second of one process: latest batch event, else the latest epoch.",
+            "title": "Samples Per S"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of `run_start`.",
+            "title": "Started At"
+          },
+          "warnings": {
+            "default": 0,
+            "description": "Health alerts of level warning so far.",
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "LiveRun",
         "type": "object"
       },
       "LlrdStudy": {
@@ -12706,6 +13020,28 @@
           }
         },
         "summary": "What the Launch form offers",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/live": {
+      "get": {
+        "description": "Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,\nfor the page Active (polled; see ``src/api/live_board.py``).",
+        "operationId": "live_api_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What is running now",
         "tags": [
           "launch"
         ]

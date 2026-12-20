@@ -20,6 +20,7 @@ const LaunchJobPage = lazy(() => import("./pages/LaunchJob").then((m) => ({ defa
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
 const RunLog = lazy(() => import("./pages/RunLog").then((m) => ({ default: m.RunLog })));
 const RunConsole = lazy(() => import("./pages/RunConsole").then((m) => ({ default: m.RunConsole })));
+const LivePage = lazy(() => import("./pages/Live").then((m) => ({ default: m.LivePage })));
 const RunInside = lazy(() => import("./pages/RunInside").then((m) => ({ default: m.RunInside })));
 
 export function createQueryClient(): QueryClient {
@@ -89,6 +90,14 @@ export function AppRoutes() {
             }
           />
         </Route>
+        <Route
+          path="live"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <LivePage />
+            </Suspense>
+          }
+        />
         <Route
           path="compare"
           element={

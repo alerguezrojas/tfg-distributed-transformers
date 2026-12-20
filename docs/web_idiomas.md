@@ -87,6 +87,7 @@ español por alguien del campo, no como una traducción automática:
 | Inglés | Español |
 |---|---|
 | Runs | Runs |
+| Active | En curso |
 | Compare | Comparar |
 | Launch | Lanzar |
 | Predictor | Predictor |

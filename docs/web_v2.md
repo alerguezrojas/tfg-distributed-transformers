@@ -260,6 +260,46 @@ Módulo `src/api/live_stream.py` (sin torch). Una sola ruta, de solo lectura:
   queda abierta indefinidamente). Lee los ficheros una vez por segundo y deja de leer en cuanto
   el cliente se va.
 
+### Lo que está en curso (página *Active*)
+
+Módulo `src/api/live_board.py` (sin torch), ruta en `src/api/launch_routes.py`. No lanza ni para
+nada (también responde con `--read-only`); como `GET /api/jobs`, puede anotar en `jobs/<id>/job.json`
+el run de un trabajo recién lanzado:
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/live` | `LiveBoard`: `active` (runs `running` o `waiting` con un evento de los últimos 180 s, y `stalled` cuyo último evento tiene menos de un día), `ended` (runs con `run_end` en las últimas `RECENT_HOURS` = 12 h, como mucho 10), `jobs` (trabajos de la web sin run: arrancando o terminados antes de su primer evento) y `now` |
+
+- Cada run lleva su fila de Runs y lo que necesita la vista de conjunto: época y batch en curso,
+  fin previsto, mejor valor y época, img/s del último evento `batch` (si no, de la última época;
+  por proceso en `ddp`, `fsdp` y `heterogeneous`), la última muestra `system` de cada GPU, el
+  número de alertas por nivel con la última, y el trabajo de la web que lo lanzó.
+- **Entrenando pide un evento reciente**, no solo un fichero reciente: el estado de la web mira la
+  fecha del fichero, y una copia de logs que no la conserva (`cp`, `scp` sin `-p`) haría pasar por
+  vivo a un run muerto (y luego avisaría de que se quedó en silencio). Un run demasiado grande para
+  leerlo se coloca por la fecha y la cola de su fichero (`run_state`). Los runs sin eventos
+  (`--trace off`) salen mientras escriben su log, pero no pasan a terminados ni dan avisos: sin
+  `run_end` no se sabe cuándo acabaron.
+- **Coste:** antes de leer nada descarta, con un `stat`, los runs cuyos eventos y log no se han
+  tocado en el último día (unos 0,15 s con los 271 runs del repositorio al releer el registro). Los
+  que quedan salen de `RunStore` como en la página Runs: mientras un run escribe, cada consulta
+  vuelve a plegar su fichero de eventos entero (unos 0,1 s por cada 10 MB; el mayor del repositorio
+  tiene 9,3 MB). Si llegan runs con ficheros mucho mayores, el siguiente paso es un lector
+  incremental por fichero en `RunStore`.
+- **Una consulta, no un flujo por run:** la página y la cabecera piden la misma consulta
+  (`["live"]`) cada 5 s mientras algo entrena y cada 15 s si no, también con la pestaña en segundo
+  plano (`refetchIntervalInBackground`). El navegador limita las conexiones por origen, así que
+  abrir un SSE por run no escalaría.
+- **Avisos del navegador** (`useLiveNotices`, montado en `Layout`): comparando una respuesta con la
+  anterior, avisa cuando un run termina (con su estado y mejor valor), falla, se detiene a mano, se
+  queda en silencio o lanza una alerta crítica nueva, y cuando un trabajo de la web falla (o se
+  detiene: código de salida negativo) antes de entrenar. Los
+  activa el lector con un botón (el navegador pide permiso; la elección se guarda en
+  `localStorage`), solo funcionan con una pestaña de la web abierta y no repiten lo que ya había
+  pasado al abrirla. Clicar un aviso abre el run o el trabajo.
+- La cabecera muestra junto a *Active* cuántos runs entrenan (más los trabajos arrancando), y el
+  bloque *Running now* de Runs enlaza a la página.
+
 ### Endpoints de la pestaña Errors
 
 Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
@@ -546,8 +586,9 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 
 ### Navegación
 
-Barra superior con seis destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
-**Predictor** y **Dataset**) y **Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
+Barra superior con siete destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
+**Predictor** y **Dataset**), **Active** (lo que está en curso, con avisos del navegador) y
+**Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
 una pregunta:
 
 | Pestaña | Ruta | Pregunta |

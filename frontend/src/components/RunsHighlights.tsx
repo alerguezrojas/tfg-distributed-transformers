@@ -32,6 +32,9 @@ function RunningNow({ runs }: { runs: RunRow[] }) {
         <h2 id="runs-live-title" className="text-base font-semibold tracking-[-0.01em]">
           {t("runs.live.title")}
         </h2>
+        <Link to="/live" className="ml-auto text-ui">
+          {t("runs.live.all")}
+        </Link>
       </div>
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {runs.map((r) => (
