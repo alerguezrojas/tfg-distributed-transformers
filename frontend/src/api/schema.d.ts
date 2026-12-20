@@ -4885,6 +4885,11 @@ export interface components {
              * @default
              */
             bottleneck: string;
+            /**
+             * Compute Samples Per S
+             * @description One GPU's compute capacity with the whole model (r_c at the precision), without sync or bubble.
+             */
+            compute_samples_per_s?: number | null;
             /** Energy Epoch Wh */
             energy_epoch_wh?: number | null;
             /**
@@ -4929,7 +4934,7 @@ export interface components {
             train_epoch_s?: number | null;
             /**
              * Train Samples Per S
-             * @description Compute capacity: training images per second per GPU (compare with `epoch_end.train.samples_per_s`, per rank). With `bottleneck` io the epoch time is set by the disk instead.
+             * @description Training images per second of one process with the disk out of the way (its share of the epoch over compute + sync, bubble and transfers included): what `epoch_end.train.samples_per_s` measures on rank 0. Per GPU in data parallel; the one process of a split model.
              */
             train_samples_per_s?: number | null;
             /**

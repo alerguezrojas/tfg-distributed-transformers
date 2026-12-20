@@ -96,7 +96,8 @@ export const MAX_LOG_LINES = 5000;
 export const MAX_TIMELINE = 2000;
 export const MAX_POINTS = 3000;
 
-const NO_POINTS = { points: [], stride: 1, seen: 0 };
+// Shared by both series of EMPTY: frozen, since updates always work on a copy.
+const NO_POINTS: Thinned<never> = Object.freeze({ points: Object.freeze([]) as unknown as never[], stride: 1, seen: 0 });
 
 export const EMPTY: ConsoleState = {
   header: null,

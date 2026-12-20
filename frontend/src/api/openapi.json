@@ -9228,6 +9228,18 @@
             "title": "Bottleneck",
             "type": "string"
           },
+          "compute_samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One GPU's compute capacity with the whole model (r_c at the precision), without sync or bubble.",
+            "title": "Compute Samples Per S"
+          },
           "energy_epoch_wh": {
             "anyOf": [
               {
@@ -9352,7 +9364,7 @@
                 "type": "null"
               }
             ],
-            "description": "Compute capacity: training images per second per GPU (compare with `epoch_end.train.samples_per_s`, per rank). With `bottleneck` io the epoch time is set by the disk instead.",
+            "description": "Training images per second of one process with the disk out of the way (its share of the epoch over compute + sync, bubble and transfers included): what `epoch_end.train.samples_per_s` measures on rank 0. Per GPU in data parallel; the one process of a split model.",
             "title": "Train Samples Per S"
           },
           "vram_gb": {

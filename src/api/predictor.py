@@ -539,7 +539,8 @@ def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEsti
         return schemas.RunLiveEstimate(available=False, reason=est.skipped, **common)
     return schemas.RunLiveEstimate(
         available=True, epoch_s=est.predicted_s, train_epoch_s=est.train_s,
-        eval_epoch_s=est.eval_s, train_samples_per_s=est.train_ips_per_gpu, vram_gb=est.vram_gb,
+        eval_epoch_s=est.eval_s, train_samples_per_s=est.process_rate,
+        compute_samples_per_s=est.train_ips_per_gpu, vram_gb=est.vram_gb,
         energy_epoch_wh=est.energy_wh, throughput=describe_throughput(est.throughput_model),
         bottleneck=est.bottleneck,
         kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu), **common)

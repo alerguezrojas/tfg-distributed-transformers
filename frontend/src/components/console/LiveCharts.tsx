@@ -127,7 +127,7 @@ export function LiveGpus({ state, live }: { state: ConsoleState; live: boolean }
   const theme = themeFor(dark);
   const gpus = useMemo(() => gpuSeries(state.system, state.startTime), [state.system, state.startTime]);
   const charts = useMemo(() => GPU_CHARTS.filter((c) => gpuHas(gpus, c.field)).map((c) => ({ ...c, option: gpuChart(gpus, c.field, c.unit, theme) })), [gpus, theme]);
-  if (!gpus.length) return <EmptyState>{t("console.noGpu")}</EmptyState>;
+  if (!gpus.length) return <EmptyState>{t(state.end ? "console.noGpuEnded" : "console.noGpu")}</EmptyState>;
   return (
     <div className="flex flex-col gap-4">
       {/* The GPUs as they are now: once the run is over, the last sample would read as current. */}
@@ -155,6 +155,9 @@ export function LiveGpus({ state, live }: { state: ConsoleState; live: boolean }
     </div>
   );
 }
+
+/** Strategies that split one model across GPUs: their measured peak is the fullest GPU's. */
+const SPLIT = new Set(["model_parallel", "pipeline"]);
 
 const ROW_LABEL: Record<CompareRow["kind"], MessageKey> = { epoch: "console.cmp.epoch", rate: "console.cmp.rate", memory: "console.cmp.memory" };
 
@@ -193,6 +196,7 @@ export function LivePrediction({ runId, state }: { runId: string; state: Console
   if (est.bottleneck === "io") notes.push({ level: "warn", text: t("console.cmp.ioBound") });
   if (state.timeline.some((it) => it.kind === "inspect")) notes.push({ level: "info", text: t("console.cmp.inspection") });
   if ((state.header?.worldSize ?? 1) > 1) notes.push({ level: "info", text: t("console.cmp.perRank") });
+  if (SPLIT.has(state.header?.mode ?? "")) notes.push({ level: "info", text: t("console.cmp.splitMemory") });
   notes.push({ level: "info", text: t(est.kind === "calibration" ? "console.cmp.inSample" : "console.cmp.outOfSample") });
   return (
     <div className="flex flex-col gap-4">
@@ -235,6 +239,7 @@ export function LivePrediction({ runId, state }: { runId: string; state: Console
         </table>
       </div>
       <NoteList items={notes} />
+      {est.throughput && <p className="m-0 text-ui text-ink-2">{t("console.cmp.throughput", { what: est.throughput })}</p>}
       {est.notes.length > 0 && (
         <details className="text-ui text-ink-2">
           <summary className="w-fit cursor-pointer py-1 hover:text-ink">{t("console.cmp.notes", { n: est.notes.length })}</summary>
@@ -243,7 +248,6 @@ export function LivePrediction({ runId, state }: { runId: string; state: Console
               <li key={i}>{n}</li>
             ))}
           </ul>
-          {est.throughput && <p className="m-0 mt-2">{t("console.cmp.throughput", { what: est.throughput })}</p>}
         </details>
       )}
     </div>

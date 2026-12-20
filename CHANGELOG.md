@@ -42,9 +42,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   Training. Cada serie se limita a 3000 puntos sin perder el principio del run. Nueva ruta de solo
   lectura `GET /api/runs/{id}/estimate` (`RunLiveEstimate`): lo que dice el predictor para la
   configuración registrada del run, también mientras entrena. La consola lo pone junto a lo medido
-  con las reglas de la comparación con runs reales: tiempo por época, imágenes por segundo y GPU y
-  pico de memoria (`max_memory_allocated`), con avisos cuando el predictor toma la época como
-  limitada por el disco, cuando el run guarda inspección o con varias GPU. Probado con un
+  con las reglas de la comparación con runs reales: tiempo por época, imágenes por segundo por
+  proceso (cómputo más sincronización y burbuja del predictor, sin el límite de disco) y pico de
+  memoria (`max_memory_allocated`), con avisos cuando el predictor toma la época como limitada por
+  el disco, cuando el run guarda inspección, con varias GPU o con el modelo repartido. Probado con un
   entrenamiento real de ViT-S en DermaMNIST en la 3060 Ti: imágenes por segundo −3,1 %, memoria
   −1,9 %; el tiempo por época sale +365 % porque el predictor aplica el límite de disco a un dataset
   que está en memoria (pendiente, ver el roadmap).

@@ -1065,9 +1065,14 @@ class RunLiveEstimate(BaseModel):
     train_epoch_s: float | None = None
     eval_epoch_s: float | None = None
     train_samples_per_s: float | None = Field(
-        default=None, description="Compute capacity: training images per second per GPU (compare "
-                                  "with `epoch_end.train.samples_per_s`, per rank). With "
-                                  "`bottleneck` io the epoch time is set by the disk instead.")
+        default=None, description="Training images per second of one process with the disk out of "
+                                  "the way (its share of the epoch over compute + sync, bubble and "
+                                  "transfers included): what `epoch_end.train.samples_per_s` "
+                                  "measures on rank 0. Per GPU in data parallel; the one process "
+                                  "of a split model.")
+    compute_samples_per_s: float | None = Field(
+        default=None, description="One GPU's compute capacity with the whole model (r_c at the "
+                                  "precision), without sync or bubble.")
     bottleneck: str = Field(default="", description="What sets the predicted epoch time: compute | io | sync.")
     vram_gb: float | None = Field(
         default=None, description="Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` "

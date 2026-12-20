@@ -157,6 +157,25 @@ describe("Console charts and prediction", () => {
     expect(screen.getByText("Prediction for 1 × Tesla V100, batch 128 per GPU, 224 px, amp.")).toBeInTheDocument();
   });
 
+  it("warns that a split model's peak is the fullest GPU's and tells a finished run without GPU samples", async () => {
+    renderConsole({ ...ESTIMATE, bottleneck: "compute" });
+    await screen.findByRole("heading", { name: "Console", level: 1 });
+    const source = FakeSource.last!;
+    source.send("update", {
+      events: [
+        ev("run_start", 0, { mode: "pipeline", world_size: 1, epochs: 1 }),
+        ev("epoch_end", 60, { epoch: 1, epoch_time_s: 60, train: { samples_per_s: 900, gpu_peak_alloc_mb: 3000 }, val: {} }),
+        ev("run_end", 61, { status: "completed" }),
+      ],
+      log: [],
+    });
+    source.send("end", { status: "completed" });
+    expect(await screen.findByText(/the measured peak is that of the fullest GPU/)).toBeInTheDocument();
+    expect(screen.queryByText(/limited by the disk/)).not.toBeInTheDocument();
+    expect(screen.getByText("The run recorded no GPU samples.")).toBeInTheDocument();
+    expect(screen.getByText("Throughput from: three terms.")).toBeInTheDocument();
+  });
+
   it("says why there is no prediction and asks for the batch monitor", async () => {
     renderConsole({ available: false, reason: "The run does not record the GPU.", notes: [] });
     await screen.findByRole("heading", { name: "Console", level: 1 });
