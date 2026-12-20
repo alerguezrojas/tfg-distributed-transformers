@@ -516,7 +516,7 @@ def run_setup(store: RunStore, run: RunInfo) -> schemas.PredictionSetup:
         model=run.model,
         gpu=gpu.name if gpu else "", strategy=inputs.strategy, n_gpus=n_gpus,
         micro_batches=inputs.micro_batches or DEFAULT_MICRO_BATCHES, precision=inputs.precision if inputs.precision in PRECISIONS else "fp32",
-        disk="ssd", dataset=dataset, train=inputs.n_train or 0, val=inputs.n_val, batch=batch,
+        disk=inputs.disk, dataset=dataset, train=inputs.n_train or 0, val=inputs.n_val, batch=batch,
         epochs=epochs, img_size=img or DEFAULT_IMG_SIZE, in_chans=3, num_classes=19, rc=None)
     return schemas.PredictionSetup(available=True, params=params, notes=notes)
 

@@ -7,6 +7,8 @@ memory split, which ``Prediction`` only keeps as a total.
 """
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass
 
 from src.i18n import is_es, tr
@@ -175,9 +177,11 @@ def assumptions(spec: ModelSpec | None, gpu: GpuSpec | None, precision: str, dis
         p.throughput_model,
         tr("FLOPs only, MFU {m} x precision {f:.2f}", "solo FLOPs, MFU {m} x precisión {f:.2f}",
            m=MFU, f=precision_factor(gpu, precision)))
-    return tr("Assumptions: r_c = {rc:.0f} img/s per GPU at {pr} ({src}), r_io = {rio:.0f} img/s "
-              "({disk}{nfs}), {p:.0f}M params.",
-              "Supuestos: r_c = {rc:.0f} img/s por GPU con {pr} ({src}), r_io = {rio:.0f} img/s "
-              "({disk}{nfs}), {p:.0f} M de parámetros.", rc=p.train_ips_per_gpu, pr=precision,
-              src=source, rio=rio, disk=disk_type, nfs=tr(" with NFS", " con NFS") if nfs else "",
+    disk = (tr("dataset in memory, no disk floor", "dataset en memoria, sin suelo de disco")
+            if math.isinf(rio) else
+            tr("r_io = {rio:.0f} img/s ({disk}{nfs})", "r_io = {rio:.0f} img/s ({disk}{nfs})",
+               rio=rio, disk=disk_type, nfs=tr(" with NFS", " con NFS") if nfs else ""))
+    return tr("Assumptions: r_c = {rc:.0f} img/s per GPU at {pr} ({src}), {disk}, {p:.0f}M params.",
+              "Supuestos: r_c = {rc:.0f} img/s por GPU con {pr} ({src}), {disk}, {p:.0f} M de "
+              "parámetros.", rc=p.train_ips_per_gpu, pr=precision, src=source, disk=disk,
               p=spec.params_m)

@@ -191,6 +191,16 @@ def test_estimate_uses_the_zero_optimizer_of_the_config_only_with_ddp():
             == lf.estimate(single, **kw).vram_gb)
 
 
+def test_estimate_has_no_disk_floor_for_a_dataset_in_memory():
+    """The same answer before launching as the console gives once launched (run_estimate.disk_of)."""
+    single = lf.build_spec(lf.FormValues("single", "configs/train.yaml", None, (0,),
+                                         precision="amp"), _cfg())
+    on_disk = lf.estimate(single, **_kw())
+    in_memory = lf.estimate(single, dataset="medmnist_derma", **_kw())
+    assert lf.estimate(single, dataset="bigearthnet", **_kw()).epoch_s == on_disk.epoch_s
+    assert in_memory.epoch_s < on_disk.epoch_s
+
+
 def test_config_option_reads_zero_optimizer(tmp_path):
     cfg = tmp_path / "z.yaml"
     cfg.write_text("data: {name: bigearthnet}\nmodel: {name: vit_tiny_patch16_224}\n"

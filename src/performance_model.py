@@ -176,8 +176,12 @@ GPU_TABLE: dict[str, GpuSpec] = {
 
 # Disk throughput in IMAGES/second (includes TIFF decode + transform), calibrated
 # from the real I/O probes: Kaggle SSD ≈ 130 img/s. Override with a real measure.
+# "ram": a dataset loaded whole into memory (the MedMNIST .npz; DatasetCard.in_memory) reads no
+# file per image, so there is no disk floor. Not fitted: checked out of sample on the 82 MedMNIST
+# runs of logs/ (3060 Ti, V100 and T4, 20/12/2026), whose median |epoch-time error| was 366 % with the
+# SSD floor and is 18.5 % without it (docs/performance_model.md, section 2, "Dataset en memoria").
 DISK_RIO: dict[str, float] = {
-    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "unknown": 130.0,
+    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "ram": math.inf, "unknown": 130.0,
 }
 
 # Nominal interconnect bandwidth in bytes/s, used as the all-reduce bus bandwidth when a GPU
@@ -474,10 +478,11 @@ def train_throughput(model: ModelSpec, gpu: GpuSpec, precision: str, batch_per_g
 
 def estimate_rio(disk_type: str = "ssd", nfs: bool = False,
                  measured: float | None = None) -> float:
-    """Disk throughput r_io (img/s). A measured probe wins; otherwise the table."""
+    """Disk throughput r_io (img/s). A measured probe wins; otherwise the table. A dataset held
+    in memory ("ram") reads no file, wherever the files came from, so NFS does not apply to it."""
     if measured and measured > 0:
         return measured
-    key = "nfs" if nfs else disk_type
+    key = "nfs" if nfs and disk_type != "ram" else disk_type
     return DISK_RIO.get(key, DISK_RIO["unknown"])
 
 
@@ -1070,10 +1075,12 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     if precision != "fp32" and ep.bottleneck == "io":
         notes.append(tr("I/O floor active under this precision: if the dataset is RAM-cached "
                         "the real run stays compute-bound and uses ~half this time/energy — "
-                        "pass a measured throughput (rc/rio) to calibrate.",
+                        "pass a measured throughput (rc/rio) to calibrate, or disk 'ram' if the "
+                        "dataset is loaded whole into memory.",
                         "Límite de E/S activo con esta precisión: si el dataset está en la caché "
                         "de RAM, el run real sigue limitado por cómputo y usa ~la mitad de este "
-                        "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar."))
+                        "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar, o "
+                        "el disco 'ram' si el dataset se carga entero en memoria."))
 
     return Prediction(
         strategy=strategy, model_name=model.name, gpu_name=gpu.name, n_gpus=n_gpus,

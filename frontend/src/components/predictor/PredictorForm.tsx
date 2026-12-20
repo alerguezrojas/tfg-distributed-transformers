@@ -132,7 +132,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
         <Select aria-label={t("pred.form.disk")} value={params.disk} onChange={(e) => set("disk", e.target.value)}>
           {options.disks.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {d === "ram" ? t("pred.form.diskRam") : d}
             </option>
           ))}
         </Select>

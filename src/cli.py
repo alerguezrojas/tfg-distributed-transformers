@@ -551,7 +551,7 @@ def predict(
     dataset: str = typer.Option("subset", help="Dataset size: full (237,871) | subset (5,000)."),
     dataset_size: Optional[int] = typer.Option(None, help="Custom train-image count (overrides --dataset)."),
     epochs: int = typer.Option(15, help="Number of epochs."),
-    disk: str = typer.Option("ssd", help="ssd | nvme | hdd | nfs."),
+    disk: str = typer.Option("ssd", help="ssd | nvme | hdd | nfs | ram (dataset held in memory: no disk floor)."),
     in_chans: int = typer.Option(3, help="Input channels (≠3 profiles the model instead of using its table entry)."),
     num_classes: int = typer.Option(19, help="Output classes (negligible effect on cost; head only)."),
     img_size: int = typer.Option(224, help="Input resolution (≠224 profiles the model instead of using its table entry)."),
@@ -722,8 +722,10 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         rio = estimate_rio(disk, nfs)
         console.print(
             f"[dim]Assumptions: r_c ≈ {p.train_ips_per_gpu:.0f} img/s/GPU at {precision} "
-            f"({_throughput_source(p.throughput_model, gs, precision)}) · r_io ≈ {rio:.0f} img/s "
-            f"({disk}{'+NFS' if nfs else ''}) · {ms.params_m:.0f}M params. "
+            f"({_throughput_source(p.throughput_model, gs, precision)}) · "
+            + ("dataset in memory, no disk floor" if math.isinf(rio)
+               else f"r_io ≈ {rio:.0f} img/s ({disk}{'+NFS' if nfs else ''})")
+            + f" · {ms.params_m:.0f}M params. "
             f"Calibrate with a measured throughput in the Benchmark CLI.[/]")
     if p.calibrated:
         console.print("[green]Calibrated with a measured throughput.[/]")

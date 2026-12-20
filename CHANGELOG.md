@@ -6,6 +6,17 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- **El predictor ya no pone suelo de disco a un dataset cargado en memoria**
+  ([`docs/performance_model.md`](docs/performance_model.md), §2 "Dataset en memoria"). La ficha del
+  dataset dice si se carga entero en memoria (`DatasetCard.in_memory`, MedMNIST); entonces la
+  estimación de cada run usa el disco `ram` (`DISK_RIO["ram"] = inf`) y la época es cómputo más
+  sincronización. Antes, MedMNIST recibía el suelo de SSD de BigEarthNet (130 img/s) y casi todos
+  sus runs salían limitados por el disco. Validación fuera de muestra con los 82 runs de MedMNIST
+  de `logs/` (3060 Ti, V100 y T4): error mediano del tiempo por época 366 % → 18,5 % (V100 8,5 %,
+  3060 Ti 19 %, corto en redes pequeñas); los 148 runs de otros datasets no cambian. El disco `ram`
+  aparece también en el formulario del predictor (rellenado desde el run), en `paravit estimate
+  --disk ram` y en el menú.
+
 - **Memoria en AMP con los bytes guardados bajo autocast** (`src/performance_model.py`,
   `src/model_profile.py`, [`docs/performance_model.md`](docs/performance_model.md) §3.1, «Bajo
   autocast»). `saved_activation_gb(..., amp=True)` cuenta lo que autograd guarda con la pasada

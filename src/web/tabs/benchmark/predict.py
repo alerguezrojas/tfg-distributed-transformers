@@ -92,7 +92,7 @@ def _pick_hardware() -> tuple[str, str, str, int, int, str, str]:
                          if strategy == "pipeline" else DEFAULT_MICRO_BATCHES)
     with c3:
         precision = st.selectbox("Precision", ["fp32", "amp", "tf32", "bf16"])
-        disk_type = st.selectbox("Disk", ["ssd", "nvme", "hdd", "nfs"])
+        disk_type = st.selectbox("Disk", ["ssd", "nvme", "hdd", "nfs", "ram"])
     return (model_name, gpu_name, strategy, 1 if strategy == "single" else int(n_gpus),
             int(micro_batches), precision, disk_type)
 

@@ -237,7 +237,7 @@ def _estimate(gpus, runs, cfg, values, spec, n_train_manual) -> lf.Estimate:
         in_chans=info[0] if info else None, num_classes=info[1] if info else None,
         img_size=img, model_name=values.model, epochs=values.epochs,
         batch_size=values.batch_size or cfg.batch_size, free_gb=free_gb, resolve=_resolve,
-        zero_optimizer=cfg.zero_optimizer)
+        zero_optimizer=cfg.zero_optimizer, dataset=cfg.dataset)
     if est.skipped:
         st.write(f"No estimate. {est.skipped}" + (" Set them in Advanced options." if "training images" in est.skipped else ""))
         return est

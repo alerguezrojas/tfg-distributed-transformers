@@ -490,8 +490,9 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   repartido, burbuja incluida) y pico de memoria (máximo de `gpu_peak_alloc_mb`, MiB, pasado a GB
   decimales; con el modelo repartido es la GPU más llena y el predictor da la media por etapa, y la
   consola lo avisa). Avisa cuando el predictor toma la
-  época como limitada por el disco (no sabe si el dataset está en memoria: con MedMNIST su tiempo
-  por época es una cota superior), cuando el run guarda inspección (su coste entra en lo medido) y,
+  época como limitada por el disco (un fichero por imagen: si están en la caché de memoria del
+  sistema, su tiempo por época es una cota superior; los datasets cargados en memoria no tienen
+  ese suelo), cuando el run guarda inspección (su coste entra en lo medido) y,
   con varias GPU, que lo medido es del proceso 0. *Timeline*: lo más reciente arriba, con filtros
   (épocas, alertas, registros de inspección); cada época con su métrica, pérdida de validación,
   duración y si es la mejor. *Live log*: sobre la placa oscura, sigue el final salvo que se suba;
