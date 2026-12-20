@@ -72,6 +72,10 @@ class StopRequest(_In):
     pass
 
 
+class MoveRequest(_In):
+    direction: Literal["up", "down"]
+
+
 # ── Opciones ────────────────────────────────────────────────────────────────────────────────
 
 class ConfigChoice(_Out):
@@ -221,6 +225,8 @@ class CheckResponse(_Out):
     can_launch: bool
     needs_confirmation: bool
     overhead: OverheadView | None = None
+    can_queue: bool = Field(False, description="Like can_launch, but a job running on the same GPUs does not block it.")
+    queue_needs_confirmation: bool = False
 
 
 # ── Jobs ────────────────────────────────────────────────────────────────────────────────────
@@ -250,3 +256,65 @@ class JobDetail(JobRow):
 class LaunchResult(_Out):
     job: JobDetail
     already_launched: bool
+
+
+# ── Cola ────────────────────────────────────────────────────────────────────────────────────
+
+QueueState = Literal["running", "paused", "stopped"]
+QueueOutcome = Literal["launching", "launched", "discarded", "interrupted"]
+ENTRY_ID_PATTERN = r"^[0-9a-f]{8}$"
+
+
+class QueueItem(_Out):
+    """A pending entry: ``position`` counts from 1 (the next to launch)."""
+    id: str
+    position: int
+    queued: float
+    user: str
+    gpus: list[int]
+    strategy: str
+    config: str
+    model: str | None
+    command_short: str
+
+
+class QueueDone(_Out):
+    """An entry the worker already took: its job, or why it was not launched."""
+    id: str
+    state: QueueOutcome
+    queued: float
+    finished: float | None
+    job_id: str | None
+    reason: str | None
+    strategy: str
+    config: str
+    model: str | None
+    command_short: str
+
+
+class QueueView(_Out):
+    worker: QueueState
+    pending: list[QueueItem]
+    done: list[QueueDone]
+
+
+class QueueAdded(_Out):
+    item: QueueItem
+    already_queued: bool
+    worker_started: bool
+    queue: QueueView
+
+
+# ── Relanzar con cambios ────────────────────────────────────────────────────────────────────
+
+class PrefillSource(_Out):
+    kind: Literal["run", "job"]
+    id: str
+    label: str
+
+
+class PrefillResult(_Out):
+    """The form of an earlier run or job, rebuilt; ``notes`` says what could not be carried over."""
+    source: PrefillSource
+    form: LaunchForm
+    notes: list[str]

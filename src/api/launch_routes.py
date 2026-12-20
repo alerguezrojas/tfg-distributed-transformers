@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Request
 
-from src.api import launch, launch_schemas as ls, live_board, schemas, write_security
+from src.api import launch, launch_schemas as ls, live_board, prefill, schemas, write_security
 from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
@@ -124,6 +124,26 @@ def get_options(request: Request, state: LaunchState = Depends(get_state),
     return launch.options(predictor, state.read_only, write_locked(request, state))
 
 
+@router.get("/launch/prefill", response_model=ls.PrefillResult, summary="The form of an earlier run or job")
+def get_prefill(run: str | None = Query(None, max_length=64, description="Run id."),
+                job: str | None = Query(None, pattern=ls.JOB_ID_PATTERN, description="Job id."),
+                state: LaunchState = Depends(get_state),
+                store: RunStore = Depends(get_store)) -> ls.PrefillResult:
+    """Rebuilds the Launch form to run something again with changes. Nothing is launched. Exactly
+    one of ``run`` or ``job``. ``notes`` lists what the form could not carry over."""
+    if (run is None) == (job is None):
+        raise HTTPException(status_code=422, detail=tr("Give exactly one of run or job.",
+                                                       "Indicar exactamente uno de run o job."))
+    if job is not None:
+        result = prefill.from_job(job, state.jobs_dir)
+    else:
+        found = store.get(run)
+        result = prefill.from_run(found, state.jobs_dir) if found is not None else None
+    if result is None:
+        raise HTTPException(status_code=404, detail=tr("Run or job not found", "Run o job no encontrado"))
+    return result
+
+
 @router.get("/jobs", response_model=list[ls.JobRow], summary="Recent jobs")
 def list_jobs(state: LaunchState = Depends(get_state),
               store: RunStore = Depends(get_store)) -> list[ls.JobRow]:
@@ -179,7 +199,9 @@ def check(form: ls.LaunchForm, state: LaunchState = Depends(get_state),
         problems=a.problems, checks=a.checks, estimate=launch.estimate(a, predictor), command=argv,
         env=env, command_text=text, logging=launch._preset_view(a.logging),
         can_launch=not errors and bool(argv) and not state.read_only,
-        needs_confirmation=bool(a.warnings), overhead=launch.overhead(a, store))
+        needs_confirmation=bool(a.warnings), overhead=launch.overhead(a, store),
+        can_queue=not a.queue_errors and bool(argv) and not state.read_only,
+        queue_needs_confirmation=bool(a.queue_warnings))
 
 
 def _fingerprint(body: ls.LaunchRequest) -> str:

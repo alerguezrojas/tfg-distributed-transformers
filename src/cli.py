@@ -392,11 +392,13 @@ def train(
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
     detach: bool = typer.Option(False, "--detach", help="Run in the background as a job "
                                 "(see `paravit jobs`); it survives closing the terminal."),
+    queue: bool = typer.Option(False, "--queue", help="Add it to the queue instead of launching: "
+                               "a worker starts it when no job is running (see `paravit jobs queue`)."),
     gpus: Optional[str] = typer.Option(None, "--gpus", help="Comma-separated GPU indices (nvidia-smi order) "
                                        "to use: sets CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
-    if detach:
+    if detach or queue:
         _detach_train(locals())
         return
     try:
@@ -433,8 +435,10 @@ _NOT_DETACHABLE = {"data_root": None, "resume": None, "launcher": "local", "nnod
 
 def _detach_train(opts: Mapping) -> None:
     """``train --detach``: validate, start the job in its own session and say how to follow it."""
-    from src.jobs import runner
+    from src.jobs import job_queue, runner
     from src.jobs.spec import JobSpec
+    if opts["queue"] and opts["detach"]:
+        raise typer.BadParameter("--queue and --detach are alternatives: the queue detaches each job")
     used = [k for k, default in _NOT_DETACHABLE.items() if opts[k] != default]
     if used:
         raise typer.BadParameter("--detach does not support --" + ", --".join(
@@ -458,6 +462,9 @@ def _detach_train(opts: Mapping) -> None:
             console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
             console.print("[yellow]--dry-run: not executed.[/]")
             return
+        if opts["queue"]:
+            _enqueue(spec, job_queue)
+            return
         record = runner.launch(spec)
     except ValueError as err:
         raise typer.BadParameter(str(err)) from None
@@ -467,7 +474,19 @@ def _detach_train(opts: Mapping) -> None:
                   f"  stop it:    paravit jobs stop {record.id}")
 
 
-jobs_app = typer.Typer(no_args_is_help=True, help="Trainings launched with `train --detach`.")
+def _enqueue(spec, job_queue) -> None:
+    """``train --queue``: add the spec to the queue and make sure a worker is running it."""
+    entry = job_queue.enqueue(spec, source="cli")
+    started = job_queue.ensure_worker()
+    place = len(job_queue.pending())
+    console.print(f"[green]Queued {entry['id']}[/] (position {place}).")
+    console.print("  worker started." if started else "  "
+                  + ("the queue is paused: `paravit jobs queue --resume`."
+                     if job_queue.is_paused() else "a worker is already running."))
+    console.print("  see the queue:  paravit jobs queue")
+
+
+jobs_app = typer.Typer(no_args_is_help=True, help="Trainings launched with `train --detach` or `--queue`.")
 app.add_typer(jobs_app, name="jobs")
 
 
@@ -490,6 +509,41 @@ def jobs_list() -> None:
                       ",".join(map(str, job["gpus"])) or "all", spec.get("strategy", ""),
                       spec.get("model") or "(config)")
     console.print(table)
+
+
+@jobs_app.command("queue")
+def jobs_queue(remove: Optional[str] = typer.Option(None, "--remove", help="Remove a pending entry by id."),
+               pause: bool = typer.Option(False, "--pause", help="Stop launching entries (the running job is not touched)."),
+               resume: bool = typer.Option(False, "--resume", help="Resume the queue and start its worker.")) -> None:
+    """List the queue (pending entries, worker state, latest launched), or edit it."""
+    from datetime import datetime
+    from src.jobs import job_queue
+    if sum(bool(x) for x in (remove, pause, resume)) > 1:
+        raise typer.BadParameter("use only one of --remove, --pause, --resume")
+    if remove:
+        if not job_queue.remove(remove):
+            console.print(f"[red]No pending entry {remove}.[/]")
+            raise typer.Exit(1)
+        console.print(f"Removed {remove}.")
+    elif pause:
+        job_queue.pause()
+        console.print("Queue paused: nothing new is launched until `paravit jobs queue --resume`.")
+    elif resume:
+        job_queue.resume()
+        started = job_queue.ensure_worker() if job_queue.pending() else False
+        console.print("Queue resumed" + (", worker started." if started else "."))
+    waiting, done = job_queue.pending(), job_queue.history()
+    console.print(f"worker: [bold]{job_queue.worker_state()}[/]  pending: {len(waiting)}")
+    if waiting:
+        table = Table(show_header=True, header_style="bold")
+        for col in ("#", "id", "queued", "strategy", "model", "user"):
+            table.add_column(col)
+        for i, e in enumerate(waiting, 1):
+            table.add_row(str(i), e["id"], datetime.fromtimestamp(e["queued"]).strftime("%d/%m %H:%M:%S"),
+                          e["spec"].get("strategy", ""), e["spec"].get("model") or "(config)", e.get("user", ""))
+        console.print(table)
+    for e in done:
+        console.print(f"  {e['id']}  {e.get('state')}  " + (f"job {e['job_id']}" if e.get("job_id") else e.get("reason") or ""))
 
 
 @jobs_app.command("status")

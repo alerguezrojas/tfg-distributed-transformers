@@ -25,7 +25,7 @@ from starlette.types import Scope
 from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views,
-                     predictor, predictor_routes, replay, schemas, training, xray)
+                     predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api import write_security
 from src.api.service import RunStore
@@ -504,6 +504,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
+    app.include_router(queue_routes.router)
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
 

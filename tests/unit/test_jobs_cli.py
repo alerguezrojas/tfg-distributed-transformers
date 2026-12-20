@@ -95,3 +95,52 @@ def test_foreground_gpus_follow_the_strategy_rules():
                   ["--strategy", "single", "--gpus", "0,1"]):
         result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--dry-run", *extra])
         assert result.exit_code != 0
+
+
+# ── --queue y `paravit jobs queue` ─────────────────────────────────────────────────────────
+
+def _queue_env(monkeypatch, tmp_path):
+    from src.jobs import job_queue
+    monkeypatch.setattr(runner, "JOBS_DIR", tmp_path)
+    started = []
+    monkeypatch.setattr(job_queue, "ensure_worker", lambda *a, **k: started.append(1) or True)
+    return job_queue, started
+
+
+def test_train_queue_enqueues_without_launching(monkeypatch, tmp_path):
+    job_queue, started = _queue_env(monkeypatch, tmp_path)
+    launched = []
+    monkeypatch.setattr(runner, "launch", lambda *a, **k: launched.append(a))
+    result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--epochs", "2", "--queue"])
+    assert result.exit_code == 0 and "Queued" in result.output
+    assert launched == [] and started
+    (entry,) = job_queue.pending()
+    assert entry["spec"]["epochs"] == 2 and entry["source"] == "cli"
+
+
+def test_train_queue_dry_run_and_invalid_spec_queue_nothing(monkeypatch, tmp_path):
+    job_queue, _ = _queue_env(monkeypatch, tmp_path)
+    runner_ = CliRunner()
+    assert runner_.invoke(cli.app, ["train", "--config", CONFIG, "--queue", "--dry-run"]).exit_code == 0
+    assert runner_.invoke(cli.app, ["train", "--config", "../x.yaml", "--queue"]).exit_code != 0
+    assert runner_.invoke(cli.app, ["train", "--config", CONFIG, "--queue", "--detach"]).exit_code != 0
+    assert job_queue.pending() == []
+
+
+def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
+    job_queue, started = _queue_env(monkeypatch, tmp_path)
+    c = CliRunner()
+    c.invoke(cli.app, ["train", "--config", CONFIG, "--queue"])
+    c.invoke(cli.app, ["train", "--config", CONFIG, "--seed", "3", "--queue"])
+    first, second = (e["id"] for e in job_queue.pending())
+    out = c.invoke(cli.app, ["jobs", "queue"]).output
+    assert "pending: 2" in out and first in out and second in out
+    assert c.invoke(cli.app, ["jobs", "queue", "--remove", first]).exit_code == 0
+    assert [e["id"] for e in job_queue.pending()] == [second]
+    assert c.invoke(cli.app, ["jobs", "queue", "--remove", first]).exit_code == 1
+    assert "paused" in c.invoke(cli.app, ["jobs", "queue", "--pause"]).output
+    assert job_queue.is_paused()
+    started.clear()
+    c.invoke(cli.app, ["jobs", "queue", "--resume"])
+    assert not job_queue.is_paused() and started
+    assert c.invoke(cli.app, ["jobs", "queue", "--pause", "--resume"]).exit_code != 0

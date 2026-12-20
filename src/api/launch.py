@@ -34,8 +34,8 @@ _ATTACH_WINDOW_S = 600           # look for the run of a finished job only this 
 _SIZES_TTL_S = 300
 _PRESETS = ("basic", "full")
 _SEED_MAX = RANGES["seed"]
-# Checks that only warn: the launch is possible, but the person should know (they confirm it).
-_WARN_ONLY = {"gpus free"}
+_WARN_ONLY = preflight.WARN_ONLY
+QUEUE_IGNORED = {"no-clash-with-other-jobs"}       # id of the check "no clash with other jobs"
 
 _SIZES: dict[str, tuple[float, lf.DatasetSize | None]] = {}
 
@@ -135,6 +135,15 @@ class Assessment:
     @property
     def warnings(self) -> list[ls.CheckItem]:
         return [c for c in self.checks if c.level == "warn"]
+
+    # The queue launches when the GPUs are free, so a job running on them now is no obstacle.
+    @property
+    def queue_errors(self) -> list[ls.CheckItem]:
+        return [c for c in self.errors if c.id not in QUEUE_IGNORED]
+
+    @property
+    def queue_warnings(self) -> list[ls.CheckItem]:
+        return [c for c in self.warnings if c.id not in QUEUE_IGNORED]
 
 
 def _logging_of(form: ls.LaunchForm) -> lf.Logging:
