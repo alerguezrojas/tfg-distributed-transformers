@@ -6341,6 +6341,15 @@
             "description": "How far back `ended` and `jobs` look.",
             "title": "Recent Hours",
             "type": "number"
+          },
+          "remotes": {
+            "default": [],
+            "description": "Remote clusters synced into `logs/` (`paravit sync`); empty when none was ever configured.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteSync"
+            },
+            "title": "Remotes",
+            "type": "array"
           }
         },
         "required": [
@@ -7968,6 +7977,20 @@
       "PaceBatches": {
         "description": "Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.",
         "properties": {
+          "bwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Bwd Time S",
+            "type": "array"
+          },
           "data_time_s": {
             "items": {
               "anyOf": [
@@ -7982,10 +8005,66 @@
             "title": "Data Time S",
             "type": "array"
           },
+          "fwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Fwd Time S",
+            "type": "array"
+          },
           "n_events": {
             "description": "Batch events kept by the server (the most recent ones).",
             "title": "N Events",
             "type": "integer"
+          },
+          "opt_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Opt Time S",
+            "type": "array"
+          },
+          "other_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Other Time S",
+            "type": "array"
+          },
+          "prep_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Prep Time S",
+            "type": "array"
           },
           "progress": {
             "description": "Fractional epoch: (epoch - 1) + batch / n_batches.",
@@ -8029,7 +8108,12 @@
           "progress",
           "samples_per_s",
           "step_time_s",
-          "data_time_s"
+          "data_time_s",
+          "prep_time_s",
+          "fwd_time_s",
+          "bwd_time_s",
+          "opt_time_s",
+          "other_time_s"
         ],
         "title": "PaceBatches",
         "type": "object"
@@ -9384,6 +9468,43 @@
         "title": "QueueItem",
         "type": "object"
       },
+      "QueueJob": {
+        "description": "One line of a remote cluster's queue (Slurm `squeue`).",
+        "properties": {
+          "elapsed": {
+            "description": "Time used, as the scheduler prints it (0:12:03).",
+            "title": "Elapsed",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "description": "Slurm state: PENDING, RUNNING, COMPLETING...",
+            "title": "State",
+            "type": "string"
+          },
+          "where": {
+            "description": "Node while running, reason while pending.",
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "elapsed",
+          "where"
+        ],
+        "title": "QueueJob",
+        "type": "object"
+      },
       "QueueView": {
         "properties": {
           "done": {
@@ -9451,6 +9572,136 @@
           "message"
         ],
         "title": "Reading",
+        "type": "object"
+      },
+      "RemoteSync": {
+        "description": "A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "clock_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remote clock minus this one (s); applied to the age of the events of its runs.",
+            "title": "Clock Offset S"
+          },
+          "env": {
+            "description": "Folder of `logs/` its runs land in; the `env` of those runs.",
+            "title": "Env",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short reason of the failure (no host or user).",
+            "title": "Error"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "files_copied": {
+            "default": 0,
+            "title": "Files Copied",
+            "type": "integer"
+          },
+          "last_ok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest good sync.",
+            "title": "Last Ok"
+          },
+          "last_try": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest attempt.",
+            "title": "Last Try"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "description": "The latest attempt worked.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QueueJob"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not configured or unreadable.",
+            "title": "Queue"
+          },
+          "queue_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue At"
+          },
+          "runs": {
+            "default": [],
+            "description": "Run ids touched by the latest sync.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "env",
+          "ok"
+        ],
+        "title": "RemoteSync",
         "type": "object"
       },
       "ReplaySamples": {

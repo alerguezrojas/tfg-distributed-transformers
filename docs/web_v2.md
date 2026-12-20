@@ -370,6 +370,72 @@ el run de un trabajo recién lanzado:
 - La cabecera muestra junto a *Active* cuántos runs entrenan (más los trabajos arrancando), y el
   bloque *Running now* de Runs enlaza a la página.
 
+### Seguir un clúster remoto (`paravit sync`)
+
+Los entrenamientos de VERODE (Slurm) escriben sus logs en el clúster. `paravit sync` los copia a
+`logs/<env del perfil>/` (para `verode`, `logs/verode/`) con su fecha original; como están en
+`logs/`, la página *Active* ya los muestra en directo, con su consola. Módulos `src/remote/sync.py` y
+`src/remote/state.py` (sin torch).
+
+**Seguridad.** La web no guarda ni pide contraseñas ni abre conexiones SSH: no llama a nada de esto.
+`paravit sync` solo reutiliza una conexión que abre el autor (`BatchMode=yes`: nunca pregunta una
+contraseña; `ControlMaster=no`: nunca abre una maestra; `ConnectTimeout` corto) y, si no está abierta,
+falla limpiamente y lo deja en el estado. El usuario y el host nunca están en el repositorio: vienen de
+`--host` / `PARAVIT_SYNC_HOST` y las opciones de SSH de `--ssh-option` (repetible) /
+`PARAVIT_SYNC_SSH_OPTS`. Del perfil de máquina (`configs/machines/verode.yaml`, sección `remote:`) sale
+solo lo no personal: `logs_dirs` (rutas relativas al home remoto, sin `..`) y `queue_cmd` (opcional).
+
+```bash
+# 1) En otra terminal, la conexión maestra (pide la contraseña una vez; déjenla abierta)
+ssh -M -N -o ControlPath=$HOME/.ssh/cm-verode usuario@host-verode
+# 2) Comprobarla (sin contraseña)
+ssh -O check -o ControlPath=$HOME/.ssh/cm-verode usuario@host-verode
+# 3) Sincronizar cada 30 s (sin --every, una sola pasada)
+paravit sync --machine verode --host usuario@host-verode \
+    --ssh-option "-o ControlPath=$HOME/.ssh/cm-verode" --every 30
+```
+
+Alternativa: un alias en `~/.ssh/config` (`Host verode` con `ControlPath`, y `ControlMaster auto` si
+quieren que la primera sesión la abra) y `paravit sync --machine verode --host verode`.
+
+**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`,
+`run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --no-links
+--update --files-from=- --protect-args`: conserva la fecha, copia solo lo que cambió, no pisa un
+fichero local más nuevo, no sigue enlaces simbólicos y no usa nunca `--delete` (lo que se borre en el
+clúster se queda aquí). El `find` por ssh lleva las rutas con `shlex.quote` (y la tilde sin comillas,
+para que el remoto la expanda); a rsync se le pasa la ruta sin comillas y sin el `~/` inicial (con
+`--protect-args` rsync no deja que el remoto la interprete, y su directorio de trabajo ya es el home).
+Un código 24 de rsync (ficheros que desaparecen entre el listado y la copia) cuenta como éxito.
+
+**Estado para la web**, `jobs/remote/<perfil>.json` (`jobs/` está ignorado; escritura atómica;
+`runner.list_jobs` ignora la carpeta porque no tiene forma de id de trabajo):
+
+```json
+{"name": "verode", "env": "verode", "last_try": 1766250000.0, "last_ok": 1766250000.0, "ok": true,
+ "error": null, "error_code": null, "files_copied": 3, "bytes": 20480, "runs": ["20122026_100000"],
+ "clock_offset_s": -42, "queue_at": 1766250001.0,
+ "queue": [{"id": "4711", "name": "vit_base", "state": "RUNNING", "elapsed": "0:12:03", "where": "nodo01"}]}
+```
+
+`error` es un texto corto sin host ni usuario (`error_code`: `no_connection`, `timeout`,
+`remote_failed`, `rsync_failed`, `no_rsync`); un fallo conserva el último `last_ok` y la última cola.
+`queue` es `null` si el perfil no tiene `queue_cmd` o no se pudo leer (no hace fallar la sincronización).
+
+**En la web.** `GET /api/live` añade `remotes` (solo lee esos ficheros, no toca la red). La página
+*Active* muestra la sección *Remote clusters / Clústeres remotos* si hay alguno: hace cuánto fue la
+última sincronización buena, el aviso con el comando para relanzarla si el último intento falló o
+pasaron más de 5 minutos, y la cola de Slurm. Los runs sincronizados salen en *Training* con su `env`
+(`verode`).
+
+**Desfase de reloj.** Los eventos y las fechas de fichero de un run remoto llevan la hora del clúster
+(`rsync -a` conserva el mtime), y "entrenando" exige un evento de menos de 180 s. Cada pasada mide
+`date +%s` remoto frente al local (`clock_offset_s`). Para los runs de ese `env`, `/api/live` decide el
+estado con la hora del clúster (hora local + desfase): sin `run_end`, un último evento de menos de
+180 s es `running` (o `waiting`) y uno más viejo, `stalled`, sea cual sea el estado que calculó
+`RunStore` con el reloj local. Los tiempos que devuelve (inicio, último evento, fin, muestra de GPU) se
+pasan a la hora de este equipo, así que *Elapsed* y *Last event* de la página son correctos. Los runs
+locales no cambian.
+
 ### Endpoints de la pestaña Errors
 
 Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
@@ -587,7 +653,14 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   (`--layers batch-monitor`), pérdida del batch y media de la época, learning rate, muestras por
   segundo y tiempo del paso apilado con la espera del DataLoader, sobre la época fraccionaria
   (`epoch − 1 + batch / n_batches`) y con las mismas gráficas que la pestaña Training; sin ellos,
-  la pérdida de entrenamiento y validación por época y el aviso de la opción. *GPUs*: la muestra
+  la pérdida de entrenamiento y validación por época y el aviso de la opción. *En qué se va el paso*
+  (`StepBreakdown`, funciones puras `stepSplit`/`stepPartsMs` en `lib/consoleCharts.ts`): con las
+  claves `prep/fwd/bwd/opt/other_time_s` del evento `batch` ([desglose](eventos.md)), una barra con
+  la mediana de los últimos 50 batches (espera de datos, preparación, *forward*, *backward*,
+  optimizador y otros, en % y ms; los porcentajes reparten la suma de las medianas) y, debajo, cada
+  batch apilado en ms. Con más de un proceso la etiqueta del *backward* dice "+ sincronización de
+  gradientes". Un run sin desglose (anterior, heterogéneo, varias GPU en model-parallel o `--trace deep` con `batch-table`) conserva solo la gráfica de espera y paso y lo avisa. La
+  API (`PaceBatches` en `/training`) expone las mismas cinco series, `None` en un run antiguo. *GPUs*: la muestra
   actual de cada GPU (solo mientras sigue vivo) y su historia de uso, memoria, potencia y
   temperatura, con las gráficas y tablas de la vista System. Cada serie guarda como mucho 3000
   puntos: al pasar, se queda uno de cada dos y de los nuevos uno de cada `stride`, así que todo el

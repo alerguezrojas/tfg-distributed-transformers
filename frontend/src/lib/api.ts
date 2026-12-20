@@ -54,6 +54,7 @@ export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
 export type LiveBoard = components["schemas"]["LiveBoard"];
+export type RemoteSync = components["schemas"]["RemoteSync"];
 export type LiveRun = components["schemas"]["LiveRun"];
 export type LiveGpu = components["schemas"]["LiveGpu"];
 export type LaunchOptions = components["schemas"]["LaunchOptions"];

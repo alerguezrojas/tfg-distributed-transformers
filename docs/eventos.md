@@ -36,7 +36,7 @@ cambiar el significado de un campo sí.
 |---|---|---|
 | `run_start` | `run_id` (el sello), `dataset`, `task` (`multilabel`/`binary`/`multiclass`), `classes`, `model`, `mode` (`single`/`ddp`/`ddp_hetero`/`model_parallel`, como la carpeta de `logs/`), `world_size`, `epochs` (planificadas), `ordinal` (clases ordenadas; solo si la ficha lo dice), `select_metric` (`f1`/`f1_optimal`/`auc`/`qwk`), `config` (YAML efectivo: con `--model`, `model.name` es el modelo realmente entrenado; con las rutas anonimizadas: `<data_root:NOMBRE>/resto` o `<abs>/nombre`), `job_id` (solo si el run lo lanzó `paravit train --detach`: el id del job, de la variable `PARAVIT_JOB_ID`; ausente en cualquier otro caso), `env` (`host`, la etiqueta `output.env`, no el nombre de la máquina; `python`, `torch`, `timm`, `git_commit` o `null`, `git_dirty`, `devices`) | Al empezar `fit()` |
 | `epoch_start` | `epoch`, `epochs` | Al empezar cada época |
-| `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
+| `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`, `data_time_s`, `step_time_s`, `samples_per_s`, y el [desglose del paso](#desglose-del-paso): `prep_time_s`, `fwd_time_s`, `bwd_time_s`, `opt_time_s`, `other_time_s`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
 | `epoch_end` | `epoch`, `epochs`, `train` (métricas), `val` (`loss`, `f1`, `accuracy`, `precision`, `recall`, `auc` y, si la tarea busca umbral, `optimal_threshold` y `f1_at_optimal_threshold`), `epoch_time_s`, `best`, `is_best` | Al terminar cada época |
 | `early_stop` | `epoch`, `best` | Si salta la parada temprana |
 | `heartbeat` | `epoch` (en curso o `null`), `elapsed_s` | Cada 30 s mientras el run está vivo, desde un hilo aparte: no añade trabajo al bucle |
@@ -48,6 +48,29 @@ aunque una época dure una hora. `best` es `null` mientras no ha terminado ningu
 
 Escribir eventos nunca detiene el entrenamiento: un error de escritura (disco lleno, NFS caído)
 se convierte en un aviso.
+
+### Desglose del paso
+
+`data_time_s` es la espera del DataLoader, `step_time_s` el resto del paso y `samples_per_s` las
+muestras del batch / (`data_time_s` + `step_time_s`). Con el desglose, cinco claves más en
+`batch.metrics`, en segundos, suman `step_time_s` (`other` tiene suelo en 0 si el redondeo la
+dejara negativa):
+
+| Clave | Qué incluye |
+|---|---|
+| `prep_time_s` | Desde que el batch está en mano hasta justo antes del *forward*: copia a la GPU, mixup, suavizado de etiquetas |
+| `fwd_time_s` | *Forward* y pérdida |
+| `bwd_time_s` | *Backward*. En DDP/FSDP incluye la sincronización de gradientes que no se solapa con el cálculo |
+| `opt_time_s` | Recorte del gradiente, paso del optimizador y *scaler*; 0 en los micro-lotes que no cierran un grupo de acumulación |
+| `other_time_s` | `step_time_s` menos las cuatro anteriores (lecturas de métricas, `.item()`, `.cpu()`, sobrecarga del *host*) |
+
+Cada marca se cierra al acabar su fase. En CUDA son tiempos de GPU medidos con `torch.cuda.Event`
+en el *stream* actual (sin sincronizar: el `loss.item()` posterior ya espera); en CPU,
+`perf_counter`. Solo se miden con algún *batch hook* (monitor de batches o `--monitor`); sin él no hay
+coste. Existen solo en el bucle común de `Trainer` (`single`, `ddp`, `fsdp`, paralelismo de modelo
+con una GPU); no en el heterogéneo, en `--trace deep` con `batch-table`, ni con varias GPU en el
+proceso (las marcas irían en el *stream* de una sola), ni en runs anteriores. El CSV de batches
+(`batch_metrics_*.csv`) conserva sus columnas fijas y no las incluye.
 
 ### Ejemplo
 

@@ -3773,6 +3773,12 @@ export interface components {
              * @description How far back `ended` and `jobs` look.
              */
             recent_hours: number;
+            /**
+             * Remotes
+             * @description Remote clusters synced into `logs/` (`paravit sync`); empty when none was ever configured.
+             * @default []
+             */
+            remotes: components["schemas"]["RemoteSync"][];
         };
         /**
          * LiveGpu
@@ -4514,13 +4520,23 @@ export interface components {
          * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
          */
         PaceBatches: {
+            /** Bwd Time S */
+            bwd_time_s: (number | null)[];
             /** Data Time S */
             data_time_s: (number | null)[];
+            /** Fwd Time S */
+            fwd_time_s: (number | null)[];
             /**
              * N Events
              * @description Batch events kept by the server (the most recent ones).
              */
             n_events: number;
+            /** Opt Time S */
+            opt_time_s: (number | null)[];
+            /** Other Time S */
+            other_time_s: (number | null)[];
+            /** Prep Time S */
+            prep_time_s: (number | null)[];
             /**
              * Progress
              * @description Fractional epoch: (epoch - 1) + batch / n_batches.
@@ -5062,6 +5078,31 @@ export interface components {
             /** User */
             user: string;
         };
+        /**
+         * QueueJob
+         * @description One line of a remote cluster's queue (Slurm `squeue`).
+         */
+        QueueJob: {
+            /**
+             * Elapsed
+             * @description Time used, as the scheduler prints it (0:12:03).
+             */
+            elapsed: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description Slurm state: PENDING, RUNNING, COMPLETING...
+             */
+            state: string;
+            /**
+             * Where
+             * @description Node while running, reason while pending.
+             */
+            where: string;
+        };
         /** QueueView */
         QueueView: {
             /** Done */
@@ -5087,6 +5128,69 @@ export interface components {
             message: string;
             /** Value */
             value?: number | null;
+        };
+        /**
+         * RemoteSync
+         * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
+         */
+        RemoteSync: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Clock Offset S
+             * @description Remote clock minus this one (s); applied to the age of the events of its runs.
+             */
+            clock_offset_s?: number | null;
+            /**
+             * Env
+             * @description Folder of `logs/` its runs land in; the `env` of those runs.
+             */
+            env: string;
+            /**
+             * Error
+             * @description Short reason of the failure (no host or user).
+             */
+            error?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Files Copied
+             * @default 0
+             */
+            files_copied: number;
+            /**
+             * Last Ok
+             * @description Unix time of the latest good sync.
+             */
+            last_ok?: number | null;
+            /**
+             * Last Try
+             * @description Unix time of the latest attempt.
+             */
+            last_try?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Ok
+             * @description The latest attempt worked.
+             */
+            ok: boolean;
+            /**
+             * Queue
+             * @description Null: not configured or unreadable.
+             */
+            queue?: components["schemas"]["QueueJob"][] | null;
+            /** Queue At */
+            queue_at?: number | null;
+            /**
+             * Runs
+             * @description Run ids touched by the latest sync.
+             * @default []
+             */
+            runs: string[];
         };
         /**
          * ReplaySamples

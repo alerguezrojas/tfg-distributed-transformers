@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -1013,6 +1014,46 @@ def dashboard(
     Compare · Estimate/Benchmark · Dataset). Plan a config without running with `paravit estimate`."""
     cmd = [sys.executable, "-m", "streamlit", "run", "src/web/app.py", "--server.port", str(port)]
     _run(cmd, dry_run)
+
+
+@app.command()
+def sync(
+    machine: Optional[str] = typer.Option(None, "--machine", help="Profile of the remote cluster "
+                                          "(its `remote:` section lists the log folders), e.g. verode."),
+    host: Optional[str] = typer.Option(None, "--host", help="user@host or an ~/.ssh/config alias "
+                                       "(else $PARAVIT_SYNC_HOST). Never stored in the repo."),
+    ssh_option: Optional[List[str]] = typer.Option(None, "--ssh-option", help="Extra ssh option, e.g. "
+                                                   "'-o ControlPath=~/.ssh/cm-verode' (repeatable; "
+                                                   "else $PARAVIT_SYNC_SSH_OPTS)."),
+    since_hours: float = typer.Option(24.0, "--since-hours", help="Only files modified in the last N hours."),
+    every: Optional[float] = typer.Option(None, "--every", help="Repeat every S seconds (Ctrl+C stops)."),
+) -> None:
+    """Copy the logs of a remote cluster into logs/<env>/ so the web shows its runs live.
+    Reuses an SSH connection you opened (BatchMode: never asks a password, never opens one)."""
+    from src.jobs import runner
+    from src.machine import load_profile
+    from src.remote import sync as rs
+
+    name = machine or os.environ.get("PARAVIT_MACHINE")
+    if not name:
+        console.print("[red]Missing --machine (the profile of the remote cluster, e.g. verode).[/red]")
+        raise typer.Exit(2)
+    profile = load_profile(name)
+    try:
+        config = rs.remote_config(profile.remote)
+        opts = rs.resolve_options(host, ssh_option, since_hours)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2)
+    if every is not None and every <= 0:
+        console.print("[red]--every must be greater than 0.[/red]")
+        raise typer.Exit(2)
+    env = profile.env or profile.name
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", env):
+        console.print(f"[red]Invalid env in the profile: {env!r}[/red]")
+        raise typer.Exit(2)
+    console.print(f"Syncing {profile.name} -> logs/{env}/ (state: {runner.JOBS_DIR / 'remote' / (profile.name + '.json')})")
+    raise typer.Exit(rs.run_sync(profile.name, env, config, opts, every=every, echo=console.print))
 
 
 @app.command()

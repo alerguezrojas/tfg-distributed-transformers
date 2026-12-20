@@ -667,6 +667,12 @@ class PaceBatches(BaseModel):
     samples_per_s: list[float | None]
     step_time_s: list[float | None]
     data_time_s: list[float | None]
+    # Split of ``step_time_s`` (docs/eventos.md); all None in a run that predates it.
+    prep_time_s: list[float | None]
+    fwd_time_s: list[float | None]
+    bwd_time_s: list[float | None]
+    opt_time_s: list[float | None]
+    other_time_s: list[float | None]
 
 
 class PaceKpis(BaseModel):
@@ -1254,6 +1260,35 @@ class LiveRun(BaseModel):
     job_id: str | None = Field(default=None, description="The web job that launched it, if any.")
 
 
+class QueueJob(BaseModel):
+    """One line of a remote cluster's queue (Slurm `squeue`)."""
+
+    id: str
+    name: str
+    state: str = Field(description="Slurm state: PENDING, RUNNING, COMPLETING...")
+    elapsed: str = Field(description="Time used, as the scheduler prints it (0:12:03).")
+    where: str = Field(description="Node while running, reason while pending.")
+
+
+class RemoteSync(BaseModel):
+    """A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`)."""
+
+    name: str
+    env: str = Field(description="Folder of `logs/` its runs land in; the `env` of those runs.")
+    last_try: float | None = Field(default=None, description="Unix time of the latest attempt.")
+    last_ok: float | None = Field(default=None, description="Unix time of the latest good sync.")
+    ok: bool = Field(description="The latest attempt worked.")
+    error: str | None = Field(default=None, description="Short reason of the failure (no host or user).")
+    error_code: str | None = None
+    files_copied: int = 0
+    bytes: int = 0
+    runs: list[str] = Field(default=[], description="Run ids touched by the latest sync.")
+    clock_offset_s: float | None = Field(default=None, description="Remote clock minus this one (s); "
+                                         "applied to the age of the events of its runs.")
+    queue: list[QueueJob] | None = Field(default=None, description="Null: not configured or unreadable.")
+    queue_at: float | None = None
+
+
 class LiveBoard(BaseModel):
     """Everything running on this machine's logs now, for the page Active (polled)."""
 
@@ -1264,3 +1299,5 @@ class LiveBoard(BaseModel):
     jobs: list[JobRow] = Field(description="Web jobs with no run yet: still starting, or ended "
                                "recently without producing one (they failed before training).")
     recent_hours: float = Field(description="How far back `ended` and `jobs` look.")
+    remotes: list[RemoteSync] = Field(default=[], description="Remote clusters synced into `logs/` "
+                                      "(`paravit sync`); empty when none was ever configured.")
