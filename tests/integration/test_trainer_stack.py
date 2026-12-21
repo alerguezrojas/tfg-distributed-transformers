@@ -293,6 +293,9 @@ class _ScriptedTrainer:
         return {"loss": 0.1, "accuracy": 0.9, "precision": 0.5, "recall": 0.5,
                 **next(self._val)}
 
+    def stop_request(self):
+        return None
+
     def save_checkpoint(self, epoch, metrics):
         self.saved_epochs.append(epoch)
 
