@@ -115,12 +115,13 @@ def test_an_ema_checkpoint_resumes_without_ema_from_the_training_weights(tmp_pat
     assert _equal(_state(plain), trained)
 
 
-def test_ema_starts_from_a_checkpoint_without_ema(tmp_path):
+def test_ema_starts_from_a_checkpoint_without_ema(tmp_path, capsys):
     plain = _trainer(tmp_path)
     plain.train_epoch(_loader())
     plain.save_last_checkpoint(1, {})
     ema = EMADecorator(_trainer(tmp_path / "other"), decay=0.9)
     ema.load_checkpoint(tmp_path / "last.pt")
+    assert "la media empieza de nuevo" in capsys.readouterr().out
     ema.eval_epoch(_loader())
     assert ema.ema_updates == 0 and _equal(_state(ema), _state(plain))
 
@@ -213,6 +214,23 @@ def test_budget_line_is_read_as_an_early_stop_by_the_web(tmp_path, capsys):
     log = tmp_path / "train_01012026_000000.log"
     log.write_text(out, encoding="utf-8")
     assert read_log_markers(log) == (10, 3)
+    from src.web.run_meta import resolve_meta
+    meta = resolve_meta(manifest=None, run_start=None, log_path=log, dataset="panda")
+    assert meta.budget_stop and meta.log_finished       # it ended well, but not its training
+
+
+@pytest.mark.parametrize("reason,said", [("time_budget", "stopped by its budget at epoch 1"),
+                                         (None, "early stopped at epoch 1")])
+def test_verdict_tells_the_budget_from_the_patience(reason, said):
+    from src.analysis.verdict import verdict
+    from src.web.events_reader import RunState
+    from src.web.verdict_adapters import snapshot_from_state
+    state = RunState()
+    for ev in ({"type": "run_start", "epochs": 5}, {"type": "epoch_end", "epoch": 1, "val": {"f1": 0.5}},
+               {"type": "early_stop", "epoch": 1, **({"reason": reason} if reason else {})},
+               {"type": "run_end", "status": "early_stopped", "total_time_s": 60.0}):
+        state.apply({"v": 1, "time": 1.0, **ev})
+    assert said in verdict(snapshot_from_state(state), 2.0).headline
 
 
 def test_energy_budget_needs_a_counter():

@@ -519,7 +519,8 @@ uv run paravit.py train --config configs/train.yaml --set training.max_hours=8.5
   los pesos del último paso. El entrenamiento no cambia (mismas pérdidas y mismos pasos); cambia lo
   que se evalúa. `best.pt` y `last.pt` llevan la media en `model_state_dict`, así que `eval` y
   `predict` la usan sin hacer nada; `last.pt` añade los pesos de entrenamiento para que `--resume`
-  siga exactamente donde estaba. Cuesta una copia más de los pesos en la GPU (unos 0,35 GB en
+  siga exactamente donde estaba (reanudar desde `best.pt`, o con `checkpoint.keep: all`, que no
+  guarda `last.pt`, parte de la media y avisa). Cuesta una copia más de los pesos en la GPU (unos 0,35 GB en
   ViT-B), que el predictor no cuenta. En runs muy cortos la media va por detrás de los pesos y
   puede validar peor. No se admite con `fsdp` ni con `--trace deep` (batch-table).
 - `training.max_hours: h` y `training.max_energy_wh: e`: **presupuesto** del run. Al acabar cada
@@ -527,7 +528,8 @@ uv run paravit.py train --config configs/train.yaml --set training.max_hours=8.5
   su checkpoint, sus métricas y su log completos, en vez de que lo corte la sesión de Kaggle o el
   `--time` de Slurm. Sigue luego con `--resume` (cada run tiene su propio presupuesto). El tiempo
   cuenta desde que el entrenador está construido: conviene dejar unos minutos de margen para la
-  carga de datos. La primera época se hace siempre. La energía sale del contador de la propia GPU
+  carga de datos. La primera época se hace siempre. La web lo cuenta como
+  «parado por su presupuesto» y Compare no usa su coste como el de un entrenamiento completo. La energía sale del contador de la propia GPU
   (Volta o posterior; suma las de todos los ranks) e incluye a cualquier otro proceso que la use.
 
 ### Memoria: acumulación de gradientes y activation checkpointing

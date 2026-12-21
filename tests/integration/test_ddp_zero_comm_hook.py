@@ -132,7 +132,20 @@ def _ema(tmp, rank, opts):
     return {"w": trained, "ema": _weights(tr), "stop": tr.stop_request().reason}
 
 
-SCENARIOS = {"ema": _ema, "train": _train, "resume": _resume, "saves": _saves}
+def _energy_deep(tmp, rank, opts):
+    """As the builder stacks ``ddp --inspect batch-table``: rank 0 trains in its own loop and never
+    calls the budget's ``train_epoch``; the other rank does."""
+    import logging
+    from src.training.decorators import BudgetDecorator, DeepTracingDecorator, TracingDecorator
+    readings = iter([0.0, 2.0] if rank else [2.0])     # Wh; rank 1 also reads when training starts
+    budget = BudgetDecorator(_trainer(tmp, rank, opts), max_energy_wh=5.0, energy=readings.__next__)
+    ctrl = (DeepTracingDecorator(budget, logging.getLogger("q"), features={"batch-table"})
+            if rank == 0 else TracingDecorator(budget))
+    ctrl.fit(_data(rank), _data(rank), 3)
+    return {"worst": budget._worst["energy"], "steps": int(budget.optimizer.state_dict()["state"][0]["step"])}
+
+
+SCENARIOS = {"energy_deep": _energy_deep, "ema": _ema, "train": _train, "resume": _resume, "saves": _saves}
 
 
 def _run(tmp_path, scenario, opts):
@@ -361,3 +374,10 @@ def test_ema_and_budget_agree_across_ranks(tmp_path, zero):
     last = torch.load(tmp_path / "ck" / "last.pt", weights_only=True)
     flat = torch.cat([v.flatten() for v in last["train_model_state_dict"].values()])
     assert torch.allclose(flat, r[0]["w"])
+
+
+def test_energy_budget_adds_the_ranks_even_with_the_deep_loop(tmp_path):
+    """2 Wh per rank and epoch: 4 spent + 4 of another epoch > 5, so there is only one."""
+    r = _run(tmp_path, "energy_deep", DDPOptions())
+    assert [r[k]["worst"] for k in (0, 1)] == [4.0, 4.0]
+    assert [r[k]["steps"] for k in (0, 1)] == [STEPS, STEPS]

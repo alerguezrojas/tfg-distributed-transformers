@@ -104,4 +104,7 @@ class EMADecorator(TrainerDecorator):
                 if id(live) in average:
                     average[id(live)].copy_(ckpt["model_state_dict"][key])
             self.ema_updates = int(ckpt.get(UPDATES_KEY, 0))
+        elif getattr(self, "rank", 0) == 0:
+            print("[EMA] El checkpoint no trae los pesos de entrenamiento aparte (solo last.pt de un "
+                  "run con EMA los lleva): se sigue desde sus pesos y la media empieza de nuevo")
         return ckpt

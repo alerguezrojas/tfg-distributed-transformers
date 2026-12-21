@@ -52,34 +52,39 @@ class BudgetDecorator(TrainerDecorator):
         self._energy = energy
         self._clock = clock
         self._start = clock()
-        self._mark: dict[str, float] | None = None      # spent when the current epoch began
+        self._mark: tuple[float, float] | None = None   # spent when the current epoch began
         self._worst = {"time": 0.0, "energy": 0.0}      # most expensive epoch so far
 
-    def _spent(self) -> dict[str, float]:
-        """Hours and Wh (of all the ranks) since the start."""
-        spent = {"time": (self._clock() - self._start) / 3600.0, "energy": 0.0}
-        if self._limits["energy"] is not None:
-            spent["energy"] = self._sum_ranks(self._energy())
-        return spent
+    def _spent(self) -> tuple[float, float]:
+        """Hours and Wh spent by this process since the start."""
+        return ((self._clock() - self._start) / 3600.0,
+                self._energy() if self._limits["energy"] is not None else 0.0)
 
-    def _sum_ranks(self, value: float) -> float:
+    def _sum_ranks(self, *values: float) -> list[float]:
         if not (dist.is_available() and dist.is_initialized()):
-            return value
-        total = torch.tensor(value, device=self._trainer.device, dtype=torch.float32)
+            return list(values)
+        total = torch.tensor(values, device=self._trainer.device, dtype=torch.float32)
         dist.all_reduce(total, op=dist.ReduceOp.SUM)
-        return float(total)
+        return total.tolist()
 
     def train_epoch(self, loader: DataLoader) -> dict:
+        # No collectives here: with --trace deep (batch-table) rank 0 trains in its own loop and
+        # never comes through, while the other ranks do. They belong in stop_request.
         if self._mark is None:
             self._mark = self._spent()
         return self._trainer.train_epoch(loader)
 
     def stop_request(self) -> StopRequest | None:
         inner = self._trainer.stop_request()
-        spent = self._spent()
-        for key, value in spent.items():
-            self._worst[key] = max(self._worst[key], value - (self._mark or {}).get(key, 0.0))
-        self._mark = spent
+        hours, wh = now = self._spent()
+        mark_hours, mark_wh = self._mark or (0.0, 0.0)
+        self._mark = now
+        epoch_wh = wh - mark_wh
+        if self._limits["energy"] is not None:
+            wh, epoch_wh = self._sum_ranks(wh, epoch_wh)
+        spent = {"time": hours, "energy": wh}
+        for key, cost in (("time", hours - mark_hours), ("energy", epoch_wh)):
+            self._worst[key] = max(self._worst[key], cost)
         request = [inner or self._exceeded(spent)]
         if dist.is_available() and dist.is_initialized():
             dist.broadcast_object_list(request, src=0)
