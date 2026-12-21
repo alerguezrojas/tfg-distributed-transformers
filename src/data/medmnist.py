@@ -39,6 +39,7 @@ from torchvision import transforms
 
 from src.data.registry import register_dataset
 from src.data.spec import DatasetSpec
+from src.training.fn_decorators import retry
 
 _MEDMNIST_LICENSE = "CC BY 4.0"
 
@@ -132,6 +133,7 @@ def _md5(path: Path) -> str:
     return h.hexdigest()
 
 
+@retry(OSError)          # network errors are OSError (URLError); so is the MD5 mismatch below
 def download(subset: Subset, root: str | Path, size: int = DEFAULT_SIZE) -> Path:
     """Download the subset's .npz into ``root`` (skipped if already valid) and
     check its MD5 against the published one."""

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { t as tt, useT } from "../../i18n";
+import type { MessageKey } from "../../i18n/en";
 import type { GpuView, LaunchOptions, LoggingPreset } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
 import { badNumbers, configOf, type DiffKey, strategyAllowed, strategyOf, toggleGpu, withConfig, withStrategy, type FormState, type Preset } from "../../lib/launch";
@@ -38,6 +39,12 @@ function Labelled({ label, hint, children, changed }: { label: string; hint?: st
     </div>
   );
 }
+
+const OVERRIDE_HINT: Record<string, MessageKey> = {
+  "training.ema_decay": "launch.hint.ema",
+  "training.max_hours": "launch.hint.maxHours",
+  "training.max_energy_wh": "launch.hint.maxEnergy",
+};
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-x-5 gap-y-4";
 
@@ -147,7 +154,7 @@ export function LaunchFormView({ options, form, onChange, preset, changed }: { o
           <p className="m-0 mt-2 text-xs text-ink-2">{t("launch.advancedLead")}</p>
           <div className={cn(GRID, "mt-3")}>
             {options.override_keys.map((k) => (
-              <Labelled key={k} label={k}>
+              <Labelled key={k} label={k} hint={OVERRIDE_HINT[k] && t(OVERRIDE_HINT[k])}>
                 <Input aria-label={k} value={form.overrides[k] ?? ""} onChange={(e) => set("overrides", { ...form.overrides, [k]: e.target.value })} className="w-full" autoComplete="off" spellCheck={false} />
               </Labelled>
             ))}

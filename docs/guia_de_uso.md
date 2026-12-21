@@ -481,6 +481,9 @@ training:
   mixup_alpha: 0.2
   grad_accum_steps: 1                   # opcional: paso del optimizador cada k lotes (ver «Memoria»)
   grad_checkpointing: false             # opcional: activation checkpointing del backbone
+  ema_decay: null                       # opcional: media móvil de los pesos, p. ej. 0.999 (ver «Media de pesos»)
+  max_hours: null                       # opcional: termina bien antes de pasar de estas horas
+  max_energy_wh: null                   # opcional: lo mismo con la energía de la GPU, en Wh
 checkpoint:
   dir: "checkpoints/local"
   keep: best_last                       # best_last (defecto: best.pt + last.pt) | all (uno por época mejorada)
@@ -500,6 +503,32 @@ ordenadas (`ordinal=True` en su ficha, p. ej. un grado de cáncer).
 
 Las claves de `data:` dependen del dataset elegido con `data.name`. Los datasets disponibles y
 cómo añadir uno nuevo están en [`datasets/README.md`](datasets/README.md).
+
+### Media de pesos y presupuesto
+
+Dos decoradores que actúan sobre el entrenamiento, desactivados por defecto. Se activan en el YAML,
+con `--set` o en las opciones avanzadas de Launch:
+
+```bash
+uv run paravit.py train --config configs/medmnist_derma_local.yaml --set training.ema_decay=0.999
+uv run paravit.py train --config configs/train.yaml --set training.max_hours=8.5
+```
+
+- `training.ema_decay: d` (entre 0 y 1, habitual 0,999): guarda una **media móvil de los pesos**
+  (EMA) que se actualiza tras cada paso del optimizador, y **valida y guarda esa media** en vez de
+  los pesos del último paso. El entrenamiento no cambia (mismas pérdidas y mismos pasos); cambia lo
+  que se evalúa. `best.pt` y `last.pt` llevan la media en `model_state_dict`, así que `eval` y
+  `predict` la usan sin hacer nada; `last.pt` añade los pesos de entrenamiento para que `--resume`
+  siga exactamente donde estaba. Cuesta una copia más de los pesos en la GPU (unos 0,35 GB en
+  ViT-B), que el predictor no cuenta. En runs muy cortos la media va por detrás de los pesos y
+  puede validar peor. No se admite con `fsdp` ni con `--trace deep` (batch-table).
+- `training.max_hours: h` y `training.max_energy_wh: e`: **presupuesto** del run. Al acabar cada
+  época suma lo gastado y lo que costó la época más cara; si no cabe otra, el run termina ahí, con
+  su checkpoint, sus métricas y su log completos, en vez de que lo corte la sesión de Kaggle o el
+  `--time` de Slurm. Sigue luego con `--resume` (cada run tiene su propio presupuesto). El tiempo
+  cuenta desde que el entrenador está construido: conviene dejar unos minutos de margen para la
+  carga de datos. La primera época se hace siempre. La energía sale del contador de la propia GPU
+  (Volta o posterior; suma las de todos los ranks) e incluye a cualquier otro proceso que la use.
 
 ### Memoria: acumulación de gradientes y activation checkpointing
 

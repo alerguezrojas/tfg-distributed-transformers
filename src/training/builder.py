@@ -47,6 +47,9 @@ from src.training.decorators import (
     LayerHooksDecorator,
     ConfusionMatrixDecorator,
     BatchMonitorDecorator,
+    BudgetDecorator,
+    EMADecorator,
+    GpuEnergyCounter,
     LossReporter,
     F1Reporter,
     AccuracyReporter,
@@ -66,6 +69,7 @@ class TrainingSessionBuilder:
     The decorator stack is always assembled in this fixed order (inner → outer):
       Trainer
         ← @ function decorators (timed, measure_energy)
+        ← training decorators  (EMA, budget; from the config, on every rank)
         ← aspect decorators    (hooks, plot, confusion, batch-monitor)
         ← metric reporters     (loss, f1, accuracy, precision_recall)
         ← controller           (TracingDecorator or DeepTracingDecorator)
@@ -486,7 +490,7 @@ class TrainingSessionBuilder:
         plot_dir.mkdir(parents=True, exist_ok=True)
 
         # ── 2. Aspect decorators (inner → outer) ──────────────────────────────
-        inner: BaseTrainer = base
+        inner: BaseTrainer = self._with_ema_and_budget(base, cfg["training"])
         if "hooks" in self._layers:
             inner = LayerHooksDecorator(inner)
         if "batch-monitor" in self._layers:
@@ -617,6 +621,39 @@ class TrainingSessionBuilder:
                           RuntimeWarning, stacklevel=2)
 
         return trainer
+
+    # ── Decorators that act on the training (config, every rank) ──────────────
+
+    def _with_ema_and_budget(self, base, train_cfg: dict) -> BaseTrainer:
+        """``training.ema_decay`` and ``training.max_hours`` / ``max_energy_wh``. They come from
+        the config and not from ``--layers`` because they change the run (its weights, its
+        length) and must exist on every rank, whereas the layers only observe on rank 0."""
+        inner: BaseTrainer = base
+        if train_cfg.get("ema_decay") is not None:
+            inner = EMADecorator(inner, decay=train_cfg["ema_decay"])
+        max_hours, max_wh = train_cfg.get("max_hours"), train_cfg.get("max_energy_wh")
+        if max_hours is not None or max_wh is not None:
+            inner = BudgetDecorator(inner, max_hours=max_hours, max_energy_wh=max_wh,
+                                    energy=self._energy_counter() if max_wh is not None else None)
+        return inner
+
+    def _energy_counter(self):
+        """Wh spent by the GPUs of this process (0 on a CPU rank of a heterogeneous run)."""
+        from src.training.config_validator import ConfigError
+        devices = (self._model_parallel[0] if self._model_parallel is not None else [self._device])
+        cuda = [torch.device(d) for d in devices if torch.device(d).type == "cuda"]
+        if not cuda:
+            if self._rank == 0:
+                raise ConfigError("training.max_energy_wh needs a GPU: the energy is read from "
+                                  "its counter. Use training.max_hours on CPU")
+            return lambda: 0.0
+        indices = sorted({torch.cuda.current_device() if d.index is None else d.index for d in cuda})
+        try:
+            return GpuEnergyCounter(indices)
+        except Exception as exc:  # noqa: BLE001 — no pynvml, or a GPU without the counter
+            raise ConfigError("training.max_energy_wh: this GPU's energy counter is not available "
+                              f"({type(exc).__name__}: {exc}); it needs nvidia-ml-py and a Volta "
+                              "GPU or newer. Use training.max_hours") from exc
 
     # ── Inspection (docs/inspeccion.md) ───────────────────────────────────────
 

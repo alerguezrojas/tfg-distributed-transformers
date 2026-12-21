@@ -38,11 +38,11 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/training/fsdp_trainer.py` | Estrategia `fsdp` (FSDP2): `shard_model` (bloques de `xray.block_modules` + raíz, antes del optimizador), `FSDPTrainer`, checkpoints completos desde el rank 0 |
 | `src/training/ddp_options.py` | Opciones solo de `ddp`: ZeRO-1 (`distributed.zero_optimizer`) y compresión del gradiente (`distributed.comm_hook`) |
 | `src/training/strategies.py`, `launch.py` | Registro de estrategias (`StrategySpec`: lanzamiento, entorno, loaders, `with_*`, línea `Configuración:`) y lanzador común (`build_parser`, `main`) que usan los `scripts/train_*.py` y la CLI |
-| `src/training/decorators/` | Decoradores GoF: controladores (`EpochController` → tracing/deep) y aspectos (plot, hooks, confusion, batch-monitor, reporters) |
+| `src/training/decorators/` | Decoradores GoF: controladores (`EpochController` → tracing/deep) y aspectos (plot, hooks, confusion, batch-monitor, reporters); `ema.py` y `budget.py` actúan sobre el entrenamiento (config `training.ema_decay`, `max_hours`, `max_energy_wh`; en todos los ranks) |
 | `src/training/events.py` | Observadores del bucle (`TrainingListener`) y flujo de eventos `events_*.jsonl` ([esquema](docs/eventos.md)) |
 | `src/training/monitor.py`, `xray.py` | Monitores de inspección (`--monitor`: predicciones, capas, arquitectura) y radiografía (`--xray`: una muestra bloque a bloque y un paso módulo a módulo con eventos CUDA; [contrato](docs/diseno_radiografia.md)) |
 | `src/training/checkpoints.py` | Política de checkpoints: carpeta por run, `best.pt`/`last.pt` (`checkpoint.keep`), escritura atómica y `resolve_checkpoint` |
-| `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom` |
+| `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom`, `retry` (fallos pasajeros de red o disco) |
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS`, §8) |
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`, `block_time.py` (modelo de tres términos bloque a bloque contra la radiografía), `inspection_cost.py` (coste medido del monitor y del modo deep que muestra Launch); lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |

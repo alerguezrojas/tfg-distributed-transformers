@@ -38,7 +38,7 @@ cambiar el significado de un campo sí.
 | `epoch_start` | `epoch`, `epochs` | Al empezar cada época |
 | `batch` | `epoch` (la del bucle, como en `epoch_start`, también tras `--resume`), `batch`, `n_batches`, `metrics` (`batch_loss`, `running_loss`, `lr`, `batch_f1`, `batch_acc`, `data_time_s`, `step_time_s`, `samples_per_s`, y el [desglose del paso](#desglose-del-paso): `prep_time_s`, `fwd_time_s`, `bwd_time_s`, `opt_time_s`, `other_time_s`…) | Cada `log_batch_every` batches, si está activo el monitor de batches |
 | `epoch_end` | `epoch`, `epochs`, `train` (métricas), `val` (`loss`, `f1`, `accuracy`, `precision`, `recall`, `auc` y, si la tarea busca umbral, `optimal_threshold` y `f1_at_optimal_threshold`), `epoch_time_s`, `best`, `is_best` | Al terminar cada época |
-| `early_stop` | `epoch`, `best` | Si salta la parada temprana |
+| `early_stop` | `epoch`, `best`, `reason` (`time_budget`/`energy_budget`; no está si fue la paciencia) | Si el run para antes de su última época: parada temprana o presupuesto agotado |
 | `heartbeat` | `epoch` (en curso o `null`), `elapsed_s` | Cada 30 s mientras el run está vivo, desde un hilo aparte: no añade trabajo al bucle |
 | `run_end` | `status` (`completed`/`early_stopped`/`failed`/`interrupted`), `epochs_run`, `best`, `total_time_s`, `error` (si falló o se interrumpió) | Al terminar `fit()`, también si lanza una excepción; `interrupted` es Ctrl-C o `SystemExit` |
 

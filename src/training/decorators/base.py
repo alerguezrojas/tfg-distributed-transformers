@@ -15,7 +15,7 @@ import warnings
 import torch.distributed as dist
 from torch.utils.data import DataLoader
 
-from src.training.base_trainer import BaseTrainer
+from src.training.base_trainer import BaseTrainer, StopRequest
 from src.training.events import TrainingListener
 
 
@@ -44,6 +44,9 @@ class TrainerDecorator(BaseTrainer):
 
     def save_last_checkpoint(self, epoch: int, metrics: dict, extra: dict | None = None):
         return self._trainer.save_last_checkpoint(epoch, metrics, extra)
+
+    def stop_request(self) -> StopRequest | None:
+        return self._trainer.stop_request()
 
     def fit(self, train_loader: DataLoader, val_loader: DataLoader, epochs: int):
         return self._trainer.fit(train_loader, val_loader, epochs)
@@ -141,7 +144,7 @@ class EpochController(TrainerDecorator):
     def _run_epochs(self, train_loader: DataLoader, val_loader: DataLoader, epochs: int,
                     progress: dict) -> bool:
         """The epoch loop. Updates ``progress`` as it goes (so a failure can still be
-        reported) and returns whether early stopping ended it."""
+        reported) and returns whether it ended before its last epoch (patience or budget)."""
         best_f1 = -1.0   # so the first epoch always saves a baseline checkpoint
         epoch_times: list[float] = []
         epochs_no_improve: int = 0
@@ -189,6 +192,12 @@ class EpochController(TrainerDecorator):
                 self._on_early_stop(epoch, best_f1)
                 self._notify("on_early_stop", epoch=epoch, best=best_f1)
                 return True
+            # A layer of the stack may ask to stop (BudgetDecorator); pointless after the last epoch
+            request = self.stop_request() if epoch < epochs else None
+            if request is not None:
+                self._on_stop_request(epoch, best_f1, request)
+                self._notify("on_early_stop", epoch=epoch, best=best_f1, reason=request.reason)
+                return True
         return False
 
     def _should_stop(self, epochs_no_improve: int) -> bool:
@@ -223,4 +232,7 @@ class EpochController(TrainerDecorator):
         pass
 
     def _on_early_stop(self, epoch: int, best_f1: float):  # noqa: ARG002
+        pass
+
+    def _on_stop_request(self, epoch: int, best_f1: float, request: StopRequest):  # noqa: ARG002
         pass

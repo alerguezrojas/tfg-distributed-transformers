@@ -131,7 +131,32 @@ def test_ddp_only_rank_zero_writes(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_atomic_save_leaves_no_partial_file_on_error(tmp_path, monkeypatch):
+@pytest.fixture
+def no_wait(monkeypatch):
+    """The retries of ``atomic_save`` without their waits."""
+    from src.training import fn_decorators
+    monkeypatch.setattr(fn_decorators.time, "sleep", lambda s: None)
+
+
+def test_atomic_save_turns_pytorch_write_errors_into_oserror(tmp_path, monkeypatch, no_wait):
+    """With a full disk ``torch.save`` raises a RuntimeError: without the conversion, a failed
+    ``last.pt`` would abort the run instead of warning (``EpochController._save_last``)."""
+    calls = []
+
+    def full_disk(obj, path):
+        calls.append(path)
+        raise RuntimeError("[enforce fail at inline_container.cc:671] . unexpected pos 704 vs 598")
+
+    monkeypatch.setattr(torch, "save", full_disk)
+    with pytest.raises(OSError, match="best.pt"):
+        atomic_save({"epoch": 1}, tmp_path / "best.pt")
+    assert len(calls) == 3
+    monkeypatch.setattr(torch, "save", lambda *a: (_ for _ in ()).throw(RuntimeError("other")))
+    with pytest.raises(RuntimeError, match="other"):
+        atomic_save({"epoch": 1}, tmp_path / "best.pt")
+
+
+def test_atomic_save_leaves_no_partial_file_on_error(tmp_path, monkeypatch, no_wait):
     target = tmp_path / "best.pt"
     atomic_save({"epoch": 1}, target)
 

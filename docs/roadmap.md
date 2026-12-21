@@ -39,6 +39,11 @@ que sirvan a la herramienta.
    `squeue`. **Siguiente:** verlo con un trabajo de Slurm en marcha (cola con filas y run en directo),
    mostrar la cola en *Active* y, de la lista de ideas del 20/12, notas y etiquetas
    en los runs con diff de configuración y el recomendador de configuración con el predictor.
+   **Hecho (21/12, a petición del autor):** decoradores nuevos: media móvil de los pesos
+   (`training.ema_decay`), presupuesto de tiempo o energía (`training.max_hours`,
+   `training.max_energy_wh`) y `@retry` ([guía](guia_de_uso.md#media-de-pesos-y-presupuesto)).
+   **Falta:** medir en la 3060 Ti cuánto mejora la EMA y cuánto cuesta (la GPU estaba ocupada).
+   **Visto al grabar la demo:** en Errores, *ROC y PR*, la leyenda se solapa con el título del eje.
 2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
