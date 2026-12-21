@@ -23,7 +23,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   no en el repo. Escribe un estado en `jobs/remote/<perfil>.json` (última sincronización, errores,
   desfase de reloj y cola de Slurm) que la página *Active* muestra en "Clústeres remotos"; los runs
   remotos aparecen en directo con la hora corregida por el desfase. Probado con un `rsync` real y
-  un `ssh` simulado; queda la prueba contra VERODE.
+  un `ssh` simulado y, el 21/12, contra VERODE (solo lectura): 122 ficheros de las últimas 72 h en
+  1,1 s, sin cambios en lo versionado, y la segunda pasada no copia nada. Queda verlo con un trabajo
+  en marcha: el clúster estaba vacío.
 - **Cola de trabajos y "relanzar con cambios"** ([`docs/web_v2.md`](docs/web_v2.md),
   [`docs/guia_de_uso.md`](docs/guia_de_uso.md)). En Launch, "Añadir a la cola" (y
   `paravit train --queue`, `paravit jobs queue`): un trabajador aparte (instancia única con
