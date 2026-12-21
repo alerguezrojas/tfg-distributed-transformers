@@ -145,7 +145,7 @@ def test_a_job_running_on_the_same_gpus_does_not_block_queueing(started):
 
 
 def test_warnings_need_confirmation_also_in_the_queue(started):
-    started.gpus[:] = [_gpu(0, used=900)]
+    started.gpus[:] = [_gpu(0, used=900, processes=(123,))]
     check = post(started, "/api/launch/check", form(), {**GOOD, "X-Paravit-Action": "check"}).json()
     assert check["queue_needs_confirmation"] is True
     refused = add(started)

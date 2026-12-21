@@ -237,7 +237,7 @@ def _check_item(c: preflight.Check) -> ls.CheckItem:
 
 def _foreign_busy(spec: JobSpec, gpus: list[hardware.GpuInfo], jobs_dir: Path) -> bool:
     """Is a chosen GPU taken by something other than a running job of ParaViT?"""
-    taken = {g.index for g in gpus if g.index in spec.gpus and g.memory_used_mb >= preflight.MAX_BUSY_MB}
+    taken = {g.index for g in gpus if g.index in spec.gpus and preflight.is_taken(g)}
     if not taken:
         return False
     ours = {i for j in runner.list_jobs(jobs_dir) if preflight.occupies(j) for i in j["gpus"]}

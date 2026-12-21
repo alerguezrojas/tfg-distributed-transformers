@@ -14,7 +14,7 @@ from typing import Sequence
 
 from src.config_io import load_config
 from src.jobs.hardware import GpuInfo
-from src.jobs.preflight import MAX_BUSY_MB
+from src.jobs.preflight import is_taken
 from src.jobs.spec import (CONFIGS_DIR, FNS, INSPECTS, LAYERS, OVERRIDE_KEYS, PRECISIONS, PRESETS,
                            TRACES, JobSpec)
 from src.performance_model import (
@@ -134,7 +134,7 @@ def strategy_options(gpus: Sequence[GpuInfo]) -> list[StrategyOption]:
 
 
 def is_free(gpu: GpuInfo) -> bool:
-    return gpu.memory_used_mb < MAX_BUSY_MB and not gpu.processes
+    return not is_taken(gpu) and not gpu.processes
 
 
 def default_gpus(strategy: str, gpus: Sequence[GpuInfo]) -> list[int]:

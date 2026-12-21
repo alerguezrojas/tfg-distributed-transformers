@@ -153,3 +153,12 @@ def test_gpu_env_pins_pci_order():
 
 def test_trace_off_is_rejected_for_a_detached_job():
     assert "manifest" in " ".join(JobSpec(config=CONFIG, trace="off").validate())
+
+
+@pytest.mark.parametrize("used,processes,taken", [
+    (645, (), False),           # the desktop of the author's PC, nothing training
+    (645, (123,), True), (100, (123,), False), (4300, (), True)])
+def test_the_desktop_does_not_take_the_gpu(used, processes, taken):
+    from src.jobs.hardware import GpuInfo
+    from src.jobs.preflight import is_taken
+    assert is_taken(GpuInfo(0, "NVIDIA GeForce RTX 3060 Ti", 8192, used, 0, processes)) is taken
