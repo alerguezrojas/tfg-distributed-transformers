@@ -11,7 +11,8 @@ from src.jobs.hardware import GpuInfo
 from src.jobs.spec import JobSpec
 
 STARTING_GRACE_S = 60       # a job 'starting' for longer than this crashed while launching
-MAX_BUSY_MB = 500            # a GPU with more memory in use is taken by someone else
+MAX_BUSY_MB = 500            # with compute processes, a GPU with more memory in use is taken
+MAX_DESKTOP_MB = 2000        # without them, up to here it is only the desktop (screen, browser)
 # Checks that only warn: the launch is possible, but the person should know (they confirm it).
 WARN_ONLY = frozenset({"gpus free"})
 CLASH = "no clash with other jobs"
@@ -22,6 +23,13 @@ class Check:
     name: str
     ok: bool
     detail: str
+
+
+def is_taken(gpu: GpuInfo) -> bool:
+    """Is someone else computing on this GPU? The memory alone does not tell: on a PC with a screen
+    the desktop uses several hundred MB, and the queue would wait forever for a free GPU. Many MB
+    without a visible process still count (``nvidia-smi`` hides the ones of other containers)."""
+    return gpu.memory_used_mb >= (MAX_BUSY_MB if gpu.processes else MAX_DESKTOP_MB)
 
 
 def _check_dataset(spec: JobSpec) -> Check:
@@ -53,7 +61,7 @@ def _check_gpus(spec: JobSpec, gpus_info: list[GpuInfo]) -> list[Check]:
     checks = [Check("gpus exist", not missing,
                     "all found" if not missing else f"not found: {missing}")]
     busy = [f"{i} ({by_index[i].memory_used_mb} MB)" for i in spec.gpus
-            if i in by_index and by_index[i].memory_used_mb >= MAX_BUSY_MB]
+            if i in by_index and is_taken(by_index[i])]
     checks.append(Check("gpus free", not busy,
                         "free" if not busy else f"in use: {', '.join(busy)}"))
     return checks

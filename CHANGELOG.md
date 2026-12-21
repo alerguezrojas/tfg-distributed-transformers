@@ -116,6 +116,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- **La cola de trabajos esperaba para siempre en un PC con pantalla**: daba por ocupada una GPU con
+  500 MB en uso y el escritorio ya gasta más (645 MB en la 3060 Ti). Sin procesos de cómputo, el
+  límite sube a 2000 MB; la página Launch y las comprobaciones previas usan la misma regla.
 - **Un disco lleno al escribir `last.pt` abortaba el entrenamiento** en vez de avisar y seguir: el
   escritor de PyTorch lanza un `RuntimeError` y el bucle esperaba un `OSError`. `atomic_save` lo
   convierte (y reintenta dos veces antes de rendirse).
