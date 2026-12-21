@@ -133,6 +133,10 @@ class DeepTracingDecorator(TracingDecorator):
             raise ValueError("--trace deep (batch-table) usa su propio bucle de entrenamiento, "
                              "que no acumula gradientes: quiten training.grad_accum_steps "
                              "o la inspección batch-table")
+        if self._needs_own_train_loop() and getattr(self._trainer, "ema_decay", None):
+            raise ValueError("--trace deep (batch-table) usa su propio bucle de entrenamiento y no "
+                             "recupera los pesos de entrenamiento tras validar con la media: "
+                             "quiten training.ema_decay o la inspección batch-table")
         prec = getattr(self._trainer, "precision", "fp32")
         if self._needs_own_train_loop() and prec not in ("fp32", None):
             self._emit(f"[aviso] --trace deep (batch-table) corre en fp32; la precisión "

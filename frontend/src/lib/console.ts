@@ -20,7 +20,7 @@ export type TimelineItem = {
   loss?: number | null;
   seconds?: number | null;
   best?: boolean;
-  /** alert: warning | critical; end: the run's final status. */
+  /** alert: warning | critical; end: the run's final status. `code`: the alert's, or why it stopped. */
   level?: string;
   code?: string;
   message?: string;
@@ -267,7 +267,7 @@ function foldEvent(s: ConsoleState, ev: StreamEvent, push: (item: Omit<TimelineI
       return out;
     }
     case "early_stop":
-      push({ kind: "stop", time, epoch });
+      push({ kind: "stop", time, epoch, code: str(ev.reason) ?? undefined });
       return out;
     case "alert":
       push({ kind: "alert", time, epoch, level: str(ev.level) ?? "warning", code: str(ev.code) ?? "", message: str(ev.message) ?? "" });

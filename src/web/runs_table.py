@@ -42,7 +42,8 @@ def _value(x: float | None) -> str:
     return NO_VALUE if x is None else f"{x:.3f}"
 
 
-_EARLY_STOP = re.compile(r"early stopped at epoch \d+|parada temprana en la época \d+")
+_EARLY_STOP = re.compile(r"early stopped at epoch \d+|parada temprana en la época \d+|"
+                         r"stopped by its budget at epoch \d+|parado por su presupuesto en la época \d+")
 
 
 def summary_text(s: RunSummary) -> str:

@@ -76,6 +76,13 @@ describe("applyUpdate", () => {
     expect(s.lastTime).toBe(T0 + 60);
   });
 
+  it("keeps why the run stopped early", () => {
+    const stop = (fields: Record<string, unknown>) =>
+      applyUpdate(EMPTY, { events: [start, ev("early_stop", 90, { epoch: 2, best: 0.8, ...fields })], log: [] }).timeline.at(-1);
+    expect(stop({ reason: "time_budget" })).toMatchObject({ kind: "stop", epoch: 2, code: "time_budget" });
+    expect(stop({})?.code).toBeUndefined();
+  });
+
   it("reads the GPUs of the latest system sample", () => {
     const s = applyUpdate(EMPTY, {
       events: [ev("system", 5, { gpus: [{ name: "RTX 3060 Ti", util_pct: 97, mem_used_mb: 5000, mem_total_mb: 8192, power_w: 190, temp_c: 70 }] })],

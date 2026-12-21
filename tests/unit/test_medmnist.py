@@ -64,6 +64,7 @@ class TestFiles:
         def fake_retrieve(url, dest):
             Path(dest).write_bytes(b"not the real file")
         monkeypatch.setattr(mm.urllib.request, "urlretrieve", fake_retrieve)
+        monkeypatch.setattr("src.training.fn_decorators.time.sleep", lambda s: None)
         with pytest.raises(IOError, match="MD5 mismatch"):
             mm.download(mm.SUBSETS["medmnist_breast"], tmp_path)
         assert list(tmp_path.iterdir()) == []          # nothing half-written left

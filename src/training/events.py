@@ -46,8 +46,9 @@ class TrainingListener:
                      best: float, is_best: bool, epoch_time_s: float) -> None:
         """Epoch ``epoch`` ended; ``best`` is the best selection metric so far."""
 
-    def on_early_stop(self, epoch: int, best: float) -> None:
-        """Early stopping ended the run after ``epoch``."""
+    def on_early_stop(self, epoch: int, best: float, reason: str | None = None) -> None:
+        """The run stopped after ``epoch``, before its last one. ``reason`` is the code of the
+        layer that asked for it (``time_budget``…); ``None`` when the patience ran out."""
 
     def on_fit_end(self, best: float, epochs_run: int, early_stopped: bool) -> None:
         """The run finished normally (all epochs or early stopping)."""
@@ -268,8 +269,9 @@ class JsonlEventSink(TrainingListener):
                     train=public_metrics(train_m), val=public_metrics(val_m),
                     epoch_time_s=epoch_time_s, best=_best(best), is_best=is_best)
 
-    def on_early_stop(self, epoch, best):
-        self._write("early_stop", epoch=epoch, best=_best(best))
+    def on_early_stop(self, epoch, best, reason=None):
+        self._write("early_stop", epoch=epoch, best=_best(best),
+                    **({"reason": reason} if reason else {}))
 
     def on_fit_end(self, best, epochs_run, early_stopped):
         self._stop_heartbeat()

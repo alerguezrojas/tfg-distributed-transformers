@@ -143,14 +143,12 @@ def _build_trainer(ctx: LaunchContext):
 def _resume(ctx: LaunchContext, trainer, checkpoint: str) -> None:
     """Restore model, optimizer, scheduler and best-so-far from ``checkpoint`` and train only the
     remaining epochs. Every rank loads the same file, so the replicas start identical (the file
-    is written by rank 0: on several machines it must be reachable from all of them)."""
-    inner = trainer
-    while hasattr(inner, "_trainer"):               # walk the decorator stack to the core Trainer
-        inner = inner._trainer
-    if not hasattr(inner, "load_checkpoint"):
+    is written by rank 0: on several machines it must be reachable from all of them). The call goes
+    down the decorator stack, so a layer with its own state (EMA) restores it too."""
+    if not hasattr(trainer, "load_checkpoint"):
         print("WARN: trainer no soporta load_checkpoint, ignorando --resume")
         return
-    resumed_epoch = inner.load_checkpoint(checkpoint).get("epoch", 0)
+    resumed_epoch = trainer.load_checkpoint(checkpoint).get("epoch", 0)
     remaining = ctx.cfg["training"]["epochs"] - resumed_epoch
     if ctx.is_main:
         print(f"Resumiendo desde epoch {resumed_epoch} — quedan {remaining} epochs")

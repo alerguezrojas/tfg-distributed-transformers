@@ -6,6 +6,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Tres decoradores nuevos** ([`docs/arquitectura.md`](docs/arquitectura.md),
+  [`docs/guia_de_uso.md`](docs/guia_de_uso.md), "Media de pesos y presupuesto"), apagados por
+  defecto. `EMADecorator` (`training.ema_decay`): valida y guarda la media móvil de los pesos sin
+  cambiar el entrenamiento, con `--resume` exacto; en `single`, `ddp` (también con ZeRO-1),
+  `heterogeneous`, `model_parallel` y `pipeline`. `BudgetDecorator` (`training.max_hours`,
+  `training.max_energy_wh`): termina el run entre épocas antes de pasar de un tiempo o una energía
+  (sesiones de Kaggle, `--time` de Slurm), con el motivo en el log, en el evento `early_stop`
+  (`reason`) y en la consola de la web. `@retry`: reintenta fallos pasajeros de red o de disco
+  compartido; lo usan la escritura de checkpoints y la descarga de MedMNIST. Las tres claves de
+  config están en las opciones avanzadas de Launch.
 - **Desglose del paso de entrenamiento en directo** ([`docs/eventos.md`](docs/eventos.md),
   "Desglose del paso"; [`docs/web_v2.md`](docs/web_v2.md)). Cada evento `batch` lleva cinco claves
   más que suman `step_time_s`: preparación (copia a la GPU, mixup), *forward*, *backward* (en DDP,
@@ -103,6 +113,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   entrenamiento real de ViT-S en DermaMNIST en la 3060 Ti: imágenes por segundo −3,1 %, memoria
   −1,9 %; el tiempo por época sale +365 % porque el predictor aplica el límite de disco a un dataset
   que está en memoria (pendiente, ver el roadmap).
+
+### Corregido
+
+- **Un disco lleno al escribir `last.pt` abortaba el entrenamiento** en vez de avisar y seguir: el
+  escritor de PyTorch lanza un `RuntimeError` y el bucle esperaba un `OSError`. `atomic_save` lo
+  convierte (y reintenta dos veces antes de rendirse).
 
 ## [1.15.0] - 2026-12-19
 

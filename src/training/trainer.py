@@ -355,7 +355,9 @@ class Trainer(BaseTrainer):
         """
         ckpt = torch.load(resolve_checkpoint(path, prefer="last"),
                           map_location=self._checkpoint_map_location(), weights_only=True)
-        self._load_model_state(strip_wrapper_prefix(ckpt["model_state_dict"]))
+        # last.pt of a run with EMA: `model_state_dict` is the average, training goes on from these
+        weights = ckpt.get("train_model_state_dict", ckpt["model_state_dict"])
+        self._load_model_state(strip_wrapper_prefix(weights))
         self._load_optimizer_state(ckpt["optimizer_state_dict"])
         if "scheduler_state_dict" in ckpt and self.scheduler is not None:
             self.scheduler.load_state_dict(ckpt["scheduler_state_dict"])

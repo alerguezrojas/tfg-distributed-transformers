@@ -11,6 +11,7 @@ timed             — logs wall-clock execution time
 log_call          — logs when a function starts and finishes
 retry_on_cuda_oom — retries once after clearing the CUDA cache on OOM
 measure_energy    — samples GPU power consumption and reports Joules / Wh
+retry             — retries transient failures (network, shared disk) with growing waits
 """
 
 import functools
@@ -70,7 +71,46 @@ def retry_on_cuda_oom(fn):
     return wrapper
 
 
+# ── retry ─────────────────────────────────────────────────────────────────────
+
+def retry(exceptions, attempts: int = 3, wait_s: float = 1.0, backoff: float = 3.0):
+    """Retry on ``exceptions`` up to ``attempts`` calls, waiting ``wait_s``, ``wait_s * backoff``…
+    between them; the last failure propagates. Only for functions that can safely run again from
+    the start (a download, writing a file): never for a training epoch."""
+    def decorator(fn):
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            wait = wait_s
+            for left in range(attempts - 1, -1, -1):
+                try:
+                    return fn(*args, **kwargs)
+                except exceptions as exc:
+                    if left == 0:
+                        raise
+                    _log(f"[retry] {fn.__qualname__}: {type(exc).__name__}: {exc} — "
+                         f"reintento en {wait:g} s (quedan {left})")
+                time.sleep(wait)
+                wait *= backoff
+        return wrapper
+    return decorator
+
+
 # ── measure_energy ────────────────────────────────────────────────────────────
+
+def nvml_handles(device_indices) -> list:
+    """NVML handles of the given torch ordinals. ``cuda:i`` follows torch's order and NVML numbers
+    by PCI bus, so go through the UUID and only fall back to the index when torch gives none."""
+    import pynvml
+    pynvml.nvmlInit()
+    from src.training.system_sampler import gpu_uuid
+    handles = []
+    for i in device_indices:
+        try:
+            handles.append(pynvml.nvmlDeviceGetHandleByUUID(gpu_uuid(int(i))))
+        except Exception:  # noqa: BLE001 — uuid is None or unknown to NVML
+            handles.append(pynvml.nvmlDeviceGetHandleByIndex(int(i)))
+    return handles
+
 
 class _PowerSampler:
     """Background thread that reads GPU power via pynvml every 100 ms.
@@ -89,18 +129,7 @@ class _PowerSampler:
         self._handles: list = []
         self._error: str | None = None
         try:
-            import pynvml
-            pynvml.nvmlInit()
-            from src.training.system_sampler import gpu_uuid
-            for i in device_indices:
-                # `i` is a torch ordinal (cuda:i); NVML numbers by PCI bus, so go through
-                # the UUID and only fall back to the index when torch cannot give one.
-                uuid = gpu_uuid(int(i))
-                try:
-                    handle = pynvml.nvmlDeviceGetHandleByUUID(uuid)
-                except Exception:  # noqa: BLE001 — uuid is None or unknown to NVML
-                    handle = pynvml.nvmlDeviceGetHandleByIndex(int(i))
-                self._handles.append(handle)
+            self._handles = nvml_handles(device_indices)
         except ImportError:
             self._error = "pynvml no instalado"
         except Exception as e:

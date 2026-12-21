@@ -203,6 +203,9 @@ function Marker({ item }: { item: TimelineItem }) {
   return <span aria-hidden className={cn("size-2 self-center justify-self-center rounded-full", cls)} />;
 }
 
+/** Why the run stopped early (`reason` of the `early_stop` event); without it, the patience ran out. */
+const STOP_TEXT: Record<string, MessageKey> = { time_budget: "console.ev.stopTime", energy_budget: "console.ev.stopEnergy" };
+
 function ItemText({ item, metric }: { item: TimelineItem; metric: string }) {
   const t = useT();
   switch (item.kind) {
@@ -226,7 +229,7 @@ function ItemText({ item, metric }: { item: TimelineItem; metric: string }) {
         </span>
       );
     case "stop":
-      return <span>{t("console.ev.stop", { n: item.epoch ?? "-" })}</span>;
+      return <span>{t(STOP_TEXT[item.code ?? ""] ?? "console.ev.stop", { n: item.epoch ?? "-" })}</span>;
     case "end":
       return <span className="font-medium">{t(`console.final.${item.status ?? "completed"}` as MessageKey)}</span>;
     default:

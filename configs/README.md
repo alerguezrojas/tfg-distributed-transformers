@@ -76,6 +76,11 @@ activan con `--set` sobre cualquier config DDP. Detalle y valores: [guía de uso
 (*activation checkpointing*) están desactivadas por defecto; se activan con `--set` y no tienen
 config propia. Cuándo usarlas y cuánto cuestan: [guía de uso](../docs/guia_de_uso.md).
 
+## Media de pesos y presupuesto (cualquier config)
+
+`training.ema_decay`, `training.max_hours` y `training.max_energy_wh` están desactivadas por defecto;
+se activan con `--set`. Qué hacen: [guía de uso](../docs/guia_de_uso.md#media-de-pesos-y-presupuesto).
+
 ## Otros datasets (`data.name`)
 
 | Config | Dataset | Para qué |

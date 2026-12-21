@@ -60,6 +60,7 @@ def validate_config(cfg: dict, model_parallel: bool = False, strategy: str | Non
     _check_training(cfg["training"], spec, errors, model_parallel)
     _check_distributed(cfg.get("distributed", {}), errors, strategy)
     _check_fsdp(cfg.get("fsdp"), errors, strategy)
+    _check_ema_and_budget(cfg["training"], errors, strategy)
     _check_monitor(cfg.get("monitor") or {}, errors)
     _check_checkpoint(cfg.get("checkpoint") or {}, errors)
 
@@ -347,6 +348,31 @@ def _check_fsdp(section, errors: list, strategy: str | None) -> None:
             errors.append(f"fsdp.reshard_after_forward must be true or false, got {value!r}")
     if section and strategy not in (None, "fsdp"):
         errors.append(f"the fsdp section only applies to the 'fsdp' strategy, not to '{strategy}'")
+
+
+def _check_ema_and_budget(train: dict, errors: list, strategy: str | None) -> None:
+    """``ema_decay`` (EMADecorator) and ``max_hours`` / ``max_energy_wh`` (BudgetDecorator);
+    ``null`` leaves each one off."""
+    def number(key: str) -> float | None:
+        v = train.get(key)
+        if v is None:
+            return None
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            errors.append(f"training.{key} must be a number or null, got {v!r}")
+            return None
+        return float(v)
+
+    decay = number("ema_decay")
+    if decay is not None and not 0.0 < decay < 1.0:
+        errors.append(f"training.ema_decay must be between 0 and 1 (both excluded; typical: "
+                      f"0.999), got {train['ema_decay']!r}")
+    if decay is not None and strategy == "fsdp":
+        errors.append("training.ema_decay is not supported with the 'fsdp' strategy (its weights "
+                      "are sharded across the GPUs); use 'single' or 'ddp'")
+    for key in ("max_hours", "max_energy_wh"):
+        limit = number(key)
+        if limit is not None and limit <= 0:
+            errors.append(f"training.{key} must be positive or null, got {train[key]!r}")
 
 
 def _check_ddp_options(dist: dict, errors: list, strategy: str | None) -> None:

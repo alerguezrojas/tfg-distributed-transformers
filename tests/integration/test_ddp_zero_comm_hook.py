@@ -118,7 +118,34 @@ def _saves(tmp, rank, opts):
     return {"after_first": after_first, "after_second": after_second, "after_refit": len(calls)}
 
 
-SCENARIOS = {"train": _train, "resume": _resume, "saves": _saves}
+def _ema(tmp, rank, opts):
+    """Two epochs with EMA; the evaluated weights must be the same on every rank."""
+    from src.training.decorators import BudgetDecorator, EMADecorator
+    tr = BudgetDecorator(EMADecorator(_trainer(tmp, rank, opts), decay=0.9),
+                         max_hours=1e-9 if rank == 0 else 100)     # only rank 0 is out of time
+    for epoch in (1, 2):
+        tr.train_epoch(_data(rank))
+        trained = _weights(tr)
+        tr.eval_epoch(_data(rank))
+        tr.save_checkpoint(epoch, {})
+        tr.save_last_checkpoint(epoch, {})
+    return {"w": trained, "ema": _weights(tr), "stop": tr.stop_request().reason}
+
+
+def _energy_deep(tmp, rank, opts):
+    """As the builder stacks ``ddp --inspect batch-table``: rank 0 trains in its own loop and never
+    calls the budget's ``train_epoch``; the other rank does."""
+    import logging
+    from src.training.decorators import BudgetDecorator, DeepTracingDecorator, TracingDecorator
+    readings = iter([0.0, 2.0] if rank else [2.0])     # Wh; rank 1 also reads when training starts
+    budget = BudgetDecorator(_trainer(tmp, rank, opts), max_energy_wh=5.0, energy=readings.__next__)
+    ctrl = (DeepTracingDecorator(budget, logging.getLogger("q"), features={"batch-table"})
+            if rank == 0 else TracingDecorator(budget))
+    ctrl.fit(_data(rank), _data(rank), 3)
+    return {"worst": budget._worst["energy"], "steps": int(budget.optimizer.state_dict()["state"][0]["step"])}
+
+
+SCENARIOS = {"energy_deep": _energy_deep, "ema": _ema, "train": _train, "resume": _resume, "saves": _saves}
 
 
 def _run(tmp_path, scenario, opts):
@@ -333,3 +360,24 @@ def test_layer_monitor_update_ratio_uses_only_this_ranks_parameters_with_zero():
     hp = inner.param_groups[0]
     expected = mon._update(own, hp).norm().item() / own.norm().item()
     assert split == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("zero", [False, True])
+def test_ema_and_budget_agree_across_ranks(tmp_path, zero):
+    """EMA: same average on both ranks, different from the trained weights, which are the ones of
+    a run without EMA. Budget: rank 0's decision reaches the other rank."""
+    opts = DDPOptions(zero_optimizer=zero)
+    r = _run(tmp_path, "ema", opts)
+    assert torch.equal(r[0]["ema"], r[1]["ema"]) and torch.equal(r[0]["w"], r[1]["w"])
+    assert not torch.allclose(r[0]["ema"], r[0]["w"])
+    assert r[0]["stop"] == r[1]["stop"] == "time_budget"
+    last = torch.load(tmp_path / "ck" / "last.pt", weights_only=True)
+    flat = torch.cat([v.flatten() for v in last["train_model_state_dict"].values()])
+    assert torch.allclose(flat, r[0]["w"])
+
+
+def test_energy_budget_adds_the_ranks_even_with_the_deep_loop(tmp_path):
+    """2 Wh per rank and epoch: 4 spent + 4 of another epoch > 5, so there is only one."""
+    r = _run(tmp_path, "energy_deep", DDPOptions())
+    assert [r[k]["worst"] for k in (0, 1)] == [4.0, 4.0]
+    assert [r[k]["steps"] for k in (0, 1)] == [STEPS, STEPS]
