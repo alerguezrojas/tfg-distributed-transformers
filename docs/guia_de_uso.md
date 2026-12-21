@@ -522,7 +522,9 @@ uv run paravit.py train --config configs/train.yaml --set training.max_hours=8.5
   siga exactamente donde estaba (reanudar desde `best.pt`, o con `checkpoint.keep: all`, que no
   guarda `last.pt`, parte de la media y avisa). Cuesta una copia más de los pesos en la GPU (unos 0,35 GB en
   ViT-B), que el predictor no cuenta. En runs muy cortos la media va por detrás de los pesos y
-  puede validar peor. No se admite con `fsdp` ni con `--trace deep` (batch-table).
+  puede validar peor. Con un *learning rate* que ya baja hasta casi cero la ganancia puede ser nula:
+  en ViT-Ti sobre DermaMNIST (5 épocas, 3 semillas, `0.99`) el mejor AUC cambió entre −0,0008 y
+  +0,0004, sin coste apreciable de tiempo. No se admite con `fsdp` ni con `--trace deep` (batch-table).
 - `training.max_hours: h` y `training.max_energy_wh: e`: **presupuesto** del run. Al acabar cada
   época suma lo gastado y lo que costó la época más cara; si no cabe otra, el run termina ahí, con
   su checkpoint, sus métricas y su log completos, en vez de que lo corte la sesión de Kaggle o el
