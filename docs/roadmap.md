@@ -6,14 +6,14 @@
 
 ## Estado actual
 
-> Actualizado el 20/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 21/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Para retomar (20/12/2026), en este orden:**
+**Para retomar (21/12/2026), en este orden:**
 
 1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
    hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
@@ -34,8 +34,10 @@ que sirvan a la herramienta.
    (preparación, *forward*, *backward*, optimizador y otros en cada evento `batch` y en la consola,
    PR #442), `paravit sync` para seguir desde la web los runs de VERODE (PR #443) y cola de
    trabajos con "relanzar con cambios" (PR #444); los tres comprobados en la 3060 Ti y la web real.
-   **Siguiente:** probar `paravit sync` contra VERODE de verdad (necesita que el autor abra la
-   conexión SSH), mostrar la cola en *Active* y, de la lista de ideas del 20/12, notas y etiquetas
+   **Probado `paravit sync` contra VERODE** (21/12, solo lectura, con la VPN activa): 122 ficheros en
+   1,1 s, nada versionado cambia y la segunda pasada no copia nada; la cola salió vacía, como
+   `squeue`. **Siguiente:** verlo con un trabajo de Slurm en marcha (cola con filas y run en directo),
+   mostrar la cola en *Active* y, de la lista de ideas del 20/12, notas y etiquetas
    en los runs con diff de configuración y el recomendador de configuración con el predictor.
 2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
@@ -145,6 +147,9 @@ documentación pública. Los experimentos de arriba siguen en marcha y no forman
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
+
+**Informe para la reunión con el tutor del 22/12/2026** en la misma carpeta: HistoEncoder, MatViT,
+predictor y herramienta, con las decisiones pendientes.
 
 
 - **Web v2, navegación cómoda** (PR #396). A petición del autor ("que la
