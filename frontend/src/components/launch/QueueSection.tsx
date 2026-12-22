@@ -4,13 +4,13 @@ import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type QueueDone, type QueueItem, type QueueView } from "../../lib/api";
 import { fmtDateTime } from "../../lib/format";
-import { Button, Panel, StateText } from "../ui/primitives";
+import { Button, Section, StateText } from "../ui/primitives";
 
 const WORKER_TONE = { running: "info", paused: "warn", stopped: "neutral" } as const;
 
 /** The queue of trainings: those waiting (move, remove), the worker's state with pause and resume
  * and the last ones taken, each linking to its job or giving the reason it was not launched. */
-export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: boolean }) {
+export function QueueSection({ readOnly, locked, known = true }: { readOnly: boolean; locked: boolean; known?: boolean }) {
   const t = useT();
   const client = useQueryClient();
   const queue = useQuery({
@@ -31,26 +31,23 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
   // A queue with entries and no worker (it died, or the server did before starting it) restarts the
   // same way a paused one does: the server's resume starts a worker.
   const idle = q != null && (q.worker === "paused" || (q.worker === "stopped" && q.pending.length > 0));
+  const act = known && !readOnly && !locked && q != null;
   return (
-    <section aria-labelledby="queue-title" className="plate flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id="queue-title" className="m-0 text-base font-semibold">
-          {t("launch.queue.title")}
-        </h2>
-        {q && <StateText tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StateText>}
-        {q && !readOnly && !locked && idle && (
-          <Button type="button" disabled={frozen} onClick={() => change.mutate(api.queueResume)}>
-            {t("launch.queue.resume")}
-          </Button>
-        )}
-        {q && !readOnly && !locked && !idle && (
-          <Button type="button" disabled={frozen} onClick={() => change.mutate(api.queuePause)}>
-            {t("launch.queue.pause")}
-          </Button>
-        )}
-      </div>
-      <p className="m-0 max-w-3xl text-ui text-ink-2">{t("launch.queue.lead")}</p>
-      {readOnly && <p className="m-0 text-ui text-ink-2">{t("launch.queue.readOnly")}</p>}
+    <Section
+      title={t("launch.queue.title")}
+      description={t("launch.queue.lead")}
+      actions={
+        <>
+          {q && (q.worker !== "stopped" || q.pending.length > 0) && <StateText tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StateText>}
+          {act && (idle || q.pending.length > 0 || q.worker === "running") && (
+            <Button type="button" disabled={frozen} onClick={() => change.mutate(idle ? api.queueResume : api.queuePause)}>
+              {t(idle ? "launch.queue.resume" : "launch.queue.pause")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {known && readOnly && q && q.pending.length > 0 && <p className="m-0 text-ui text-ink-2">{t("launch.queue.readOnly")}</p>}
       {queue.isPending && <p className="text-ink-2">{t("launch.queue.loading")}</p>}
       {queue.error && <p className="text-ink-2">{t("launch.queue.loadError", { message: queue.error.message })}</p>}
       {change.error && <p role="alert" className="m-0 text-ui text-critical">{t("launch.queue.actionError", { message: change.error.message })}</p>}
@@ -58,13 +55,11 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
       {q && q.worker === "stopped" && q.pending.length > 0 && <p className="m-0 text-ui">{t("launch.queue.stoppedNote")}</p>}
       {q && q.pending.length === 0 && <p className="m-0 text-ink-2">{t("launch.queue.empty")}</p>}
       {q && q.pending.length > 0 && (
-        <Panel>
-          <ol aria-label={t("launch.queue.pending")} className="m-0 flex list-none flex-col p-0">
+        <ol aria-label={t("launch.queue.pending")} className="m-0 flex list-none flex-col p-0">
             {q.pending.map((item) => (
               <Pending key={item.id} item={item} last={q.pending.length} frozen={frozen} act={(run) => change.mutate(run)} />
             ))}
-          </ol>
-        </Panel>
+        </ol>
       )}
       {q && q.done.length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -76,14 +71,14 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
           </ul>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
 function Pending({ item, last, frozen, act }: { item: QueueItem; last: number; frozen: boolean; act: (run: () => Promise<QueueView>) => void }) {
   const t = useT();
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-soft px-6 py-3 last:border-b-0">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule-soft py-3 last:border-b-0">
       <span className="w-6 text-ui tabular-nums text-ink-2">{t("launch.queue.position", { n: item.position })}</span>
       <span className="min-w-0 flex-1 basis-60">
         <span className="font-medium [overflow-wrap:anywhere]">{item.id}</span>

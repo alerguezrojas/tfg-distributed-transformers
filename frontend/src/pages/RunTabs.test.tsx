@@ -55,11 +55,11 @@ describe("run tabs", () => {
     expect(await screen.findByRole("link", { name: "Relaunch with changes" })).toHaveAttribute("href", `/launch?from=run:${detail.run.id}`);
   });
 
-  it("offers Overview, Console, Training, Errors, Inside the model and Log", async () => {
+  it("offers Overview, Training, Errors, Inside the model and Log, and the Console only while it trains", async () => {
     mockApi({ [RUN]: detail, [`${RUN}/training`]: trainingView() });
     renderAt(`/runs/${ID}/training`);
     const nav = within(await screen.findByRole("navigation", { name: "Run pages" }));
-    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Console", "Training", "Errors", "Inside the model", "Log"]);
+    expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Overview", "Training", "Errors", "Inside the model", "Log"]);
     expect(nav.getByRole("link", { name: "Training" })).toHaveAttribute("aria-current", "page");
     expect(nav.getByRole("link", { name: "Log" })).toHaveAttribute("href", `${RUN.replace("/api", "")}/log`);
   });

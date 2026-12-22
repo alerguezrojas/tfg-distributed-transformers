@@ -97,18 +97,12 @@ describe("Live", () => {
     expect(await screen.findByText("per process")).toBeInTheDocument();
   });
 
-  it("lists the jobs still starting and the runs that ended", async () => {
-    mockApi({ "/api/live": BOARD });
+  it("says that a benchmark holds the GPU, with the way to it", async () => {
+    const job = { id: "x", status: "running", stopped: false, model: "vit_tiny_patch16_224", config: "c", precision: "amp", batch_sizes: [16, 32], gpu: 0, started: NOW, step: 1, steps: 2, batch: 16, report: null, error: "", command: "" };
+    mockApi({ "/api/live": { ...BOARD, active: [] }, "/api/benchmarks": [job] });
     renderAt("/live");
-    const jobs = (await screen.findByRole("heading", { name: "Jobs without a run" })).closest("section")!;
-    expect(within(jobs).getByRole("link", { name: "20122026_100100_bb22" })).toHaveAttribute("href", "/launch/jobs/20122026_100100_bb22");
-    expect(within(jobs).getByText("Starting")).toBeInTheDocument();
-    const ended = screen.getByRole("heading", { name: "Ended recently" }).closest("section")!;
-    expect(within(ended).getByText("Runs that ended in the last 12 hours.")).toBeInTheDocument();
-    const row = within(ended).getAllByRole("row")[1]!;
-    expect(within(row).getByRole("link", { name: "ViT-S/16 on DermaMNIST" })).toHaveAttribute("href", "/runs/20122026_080000");
-    expect(within(row).getByText("Failed")).toBeInTheDocument();
-    expect(within(row).getByText("5 min")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Measuring ViT-Ti/16" })).toHaveAttribute("href", "/predictor?view=benchmark");
+    expect(screen.getByText("Batch of 16, measurement 1 of 2")).toBeInTheDocument();
   });
 
   it("says when nothing trains and links to Launch", async () => {
@@ -116,7 +110,6 @@ describe("Live", () => {
     renderAt("/live");
     expect(await screen.findByText("Nothing is training right now.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Launch a run" })).toHaveAttribute("href", "/launch");
-    expect(screen.getByText("No run ended in that time.")).toBeInTheDocument();
   });
 
   it("shows how many runs train beside Live in the header, on any page", async () => {

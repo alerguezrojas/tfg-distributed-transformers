@@ -1,19 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { LiveGpus, LivePrediction, LiveSignals } from "../components/console/LiveCharts";
+import { METRIC, Timeline } from "../components/console/Timeline";
 import { Page } from "../components/Layout";
-import { Check, Level, PageTitle, Panel, Section, StateText, type Tone } from "../components/ui/primitives";
+import { Check, PageTitle, Panel, Section, StateText, type Tone } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import type { RunDetail } from "../lib/api";
 import {
   etaSeconds,
-  filterTimeline,
   runProgress,
   silenceSeconds,
   type ConsoleState,
-  type TimelineFilter,
-  type TimelineItem,
 } from "../lib/console";
 import { useRunStream, type StreamStatus } from "../lib/consoleStream";
 import { fmtInt } from "../lib/format";
@@ -23,10 +21,8 @@ import { cn, fmtDuration, fmtMetric } from "../lib/utils";
 /** Seconds without any event (heartbeats come every 30 s) after which the console says so. */
 const QUIET_S = 75;
 
-const METRIC: Record<string, string> = { f1: "F1", f1_optimal: "F1*", auc: "AUC", qwk: "QWK" };
-
-/** "Console": the run as it happens, from the live stream of its events and its log. A finished run
- * shows the same view of its whole history, with the end of the log. */
+/** "Console": the run as it happens, from the live stream of its events and its log. It has a tab
+ * only while the run trains: afterwards each part of it has its place in the other pages. */
 export function RunConsole() {
   const detail = useOutletContext<RunDetail>();
   return <Console key={detail.run.id} runId={detail.run.id} />;
@@ -161,75 +157,6 @@ function Progress({ state, now, live }: { state: ConsoleState; now: number; live
       {s.end?.error && <p className="m-0 text-ui text-critical">{s.end.error}</p>}
     </div>
   );
-}
-
-function Timeline({ state }: { state: ConsoleState }) {
-  const t = useT();
-  const [filter, setFilter] = useState<TimelineFilter>({ epochs: true, alerts: true, inspect: false });
-  const items = useMemo(() => filterTimeline(state.timeline, filter).slice().reverse(), [state.timeline, filter]);
-  const toggle = (k: keyof TimelineFilter) => (e: ChangeEvent<HTMLInputElement>) => setFilter((f) => ({ ...f, [k]: e.target.checked }));
-  const start = state.startTime;
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-x-5 gap-y-2">
-        <Check label={t("console.f.epochs")} checked={filter.epochs} onChange={toggle("epochs")} />
-        <Check label={t("console.f.alerts")} checked={filter.alerts} onChange={toggle("alerts")} />
-        <Check label={t("console.f.inspect")} checked={filter.inspect} onChange={toggle("inspect")} />
-      </div>
-      {items.length === 0 ? (
-        <p className="m-0 text-ui text-ink-2">{t("console.noEvents")}</p>
-      ) : (
-        <ol className="m-0 flex max-h-[28rem] list-none flex-col overflow-auto p-0" aria-live="polite" aria-relevant="additions">
-          {items.map((it) => (
-            <li key={it.key} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2 border-b border-rule-soft py-1.5 text-ui last:border-b-0">
-              <span className="text-ink-2 tabular-nums">{start != null ? fmtClock(it.time - start) : ""}</span>
-              <ItemText item={it} metric={METRIC[state.header?.selectMetric ?? ""] ?? ""} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
-
-/** Why the run stopped early (`reason` of the `early_stop` event); without it, the patience ran out. */
-const STOP_TEXT: Record<string, MessageKey> = { time_budget: "console.ev.stopTime", energy_budget: "console.ev.stopEnergy" };
-
-function ItemText({ item, metric }: { item: TimelineItem; metric: string }) {
-  const t = useT();
-  switch (item.kind) {
-    case "start":
-      return <span>{t("console.ev.start")}</span>;
-    case "epoch":
-      return (
-        <span className="flex flex-wrap gap-x-4 tabular-nums">
-          <span className="font-medium">{t("console.ev.epoch", { n: item.epoch ?? "-" })}</span>
-          {item.value != null && metric && <span>{`${metric} ${fmtMetric(item.value)}`}</span>}
-          {item.loss != null && <span className="text-ink-2">{t("console.ev.loss", { v: fmtMetric(item.loss) })}</span>}
-          {item.seconds != null && <span className="text-ink-2">{fmtDuration(item.seconds)}</span>}
-          {item.best && <span className="font-medium">{t("console.ev.best")}</span>}
-        </span>
-      );
-    case "alert":
-      return (
-        <span>
-          <Level level={item.level === "critical" ? "error" : "warn"} />
-          {item.message || item.code}
-          {item.epoch != null && <span className="text-ink-2"> {t("console.ev.inEpoch", { n: item.epoch })}</span>}
-        </span>
-      );
-    case "stop":
-      return <span>{t(STOP_TEXT[item.code ?? ""] ?? "console.ev.stop", { n: item.epoch ?? "-" })}</span>;
-    case "end":
-      return <span className="font-medium">{t(`console.final.${item.status ?? "completed"}` as MessageKey)}</span>;
-    default:
-      return (
-        <span className="text-ink-2">
-          {t("console.ev.inspect", { what: item.what ?? "" })}
-          {item.epoch != null && ` ${t("console.ev.inEpoch", { n: item.epoch })}`}
-        </span>
-      );
-  }
 }
 
 /** The log as it is written, on the dark plate. It follows the end unless the reader scrolls up or

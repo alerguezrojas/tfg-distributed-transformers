@@ -1,14 +1,8 @@
-// Logic of "Grade by grade" / "Class by class": the shading of the confusion matrix and the two
+// Logic of "Grade by grade" / "Class by class" and of the shading of the confusion matrix, with the
 // sentences computed from it. Pure; the numbers are the API's.
 import { t } from "../i18n";
 import type { ClassReport } from "./api";
 import { classTag } from "./cases";
-
-/** Share of the row (the true class) that landed in the cell; 0 for an empty row. */
-export function rowShare(row: number[], n: number): number {
-  const total = row.reduce((s, x) => s + x, 0);
-  return total > 0 ? n / total : 0;
-}
 
 /** Shade of a cell, 0 to 85 (percent of the accent over the surface): the row share, saturating
  * at 90%. The diagonal is the usual deep cell of a good model. */
@@ -19,10 +13,16 @@ export function shadePercent(share: number): number {
 /** The cell is dark enough for light text. */
 export const isDeepCell = (share: number): boolean => shadePercent(share) >= 72;
 
-/** Tooltip of a cell: 'Label ISUP 1, predicted ISUP 0: 69 of 400 (17.3%)'. */
-export function cellTitle(classes: string[], i: number, j: number, n: number, total: number): string {
-  const pct = total > 0 ? Math.round((n / total) * 1000) / 10 : 0;
-  return t("classes.cell", { label: classes[i] ?? "", pred: classes[j] ?? "", n, total, pct });
+/** The class that takes most of the mistakes of a row, how many and out of how many. */
+export function topMistake(row: number[], own: number): { to: number; n: number; errors: number } | null {
+  let to = -1;
+  let errors = 0;
+  row.forEach((n, j) => {
+    if (j === own) return;
+    errors += n;
+    if (n > 0 && (to < 0 || n > (row[to] ?? 0))) to = j;
+  });
+  return to < 0 ? null : { to, n: row[to] ?? 0, errors };
 }
 
 /** Label of a matrix row: the class name, with its tag in front when the name is long (the

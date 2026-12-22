@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
                      launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views,
@@ -519,8 +519,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
-                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch and "
-                              "download routes write (docs/web_v2.md); the rest is read-only.")
+                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
+                              "download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -545,6 +545,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)
+    app.include_router(benchmark_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

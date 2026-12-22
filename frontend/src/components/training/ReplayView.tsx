@@ -11,12 +11,10 @@ import { Button, Section, Segmented } from "../ui/primitives";
 import { ReplayCams } from "./ReplayCams";
 import { ReplayCurves } from "./ReplayCurves";
 import { ReplayMatrix } from "./ReplayMatrix";
-import { ReplayProfile } from "./ReplayProfile";
 import { ReplaySample } from "./ReplaySample";
 
 /** The training played back in a few seconds: one clock moves the curves, the monitored samples
- * from answer to answer, the maps of where the model looked and the profile by depth. What the run
- * did not record is left out, with the reason when it is the samples. */
+ * from answer to answer and the maps of where the model looked. What the run did not record is left out, with the reason when it is the samples. */
 export function ReplayView({ detail }: { detail: RunDetail }) {
   const id = detail.run.id;
   const live = useLiveMs(id);
@@ -43,7 +41,6 @@ export function ReplayView({ detail }: { detail: RunDetail }) {
           <ReplayCams runId={id} clock={clock} samples={samples} epochs={epochs} />
         </>
       )}
-      {detail.has_layers && <ReplayProfile runId={id} clock={clock} epochs={epochs} />}
     </div>
   );
 }

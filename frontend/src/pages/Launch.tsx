@@ -1,12 +1,10 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { BeforeLaunch } from "../components/launch/BeforeLaunch";
-import { JobsList } from "../components/launch/JobsList";
 import { LaunchFormView } from "../components/launch/LaunchFormView";
-import { QueueSection } from "../components/launch/QueueSection";
 import { RelaunchBanner } from "../components/launch/RelaunchBanner";
 import { PageHead } from "../components/ui/primitives";
 import { useT } from "../i18n";
@@ -38,14 +36,16 @@ export function LaunchPage() {
   const waiting = from != null && original.isPending;
   return (
     <Page className="flex flex-col gap-4">
-      <PageHead title={t("launch.title")} help={t("launch.lead")} />
+      <PageHead title={t("launch.title")} help={t("launch.lead")}>
+        <Link to="/live" className="text-ui">
+          {t("launch.toLive")}
+        </Link>
+      </PageHead>
       {options.isPending && <p className="text-ink-2">{t("launch.loading")}</p>}
       {options.data && waiting && <p className="text-ink-2">{t("launch.from.loading")}</p>}
       {original.error && <Notice>{t("launch.from.error", { message: original.error.message })}</Notice>}
       {options.error && <Notice>{t("launch.loadError", { message: options.error.message })}</Notice>}
       {options.data && !waiting && (options.data.configs.length === 0 ? <Notice>{t("launch.noConfigs")}</Notice> : <Launcher key={search.toString()} options={options.data} prefill={original.data} start={start} />)}
-      {options.data && <QueueSection readOnly={options.data.read_only} locked={!options.data.read_only && options.data.write_locked} />}
-      <JobsList />
     </Page>
   );
 }

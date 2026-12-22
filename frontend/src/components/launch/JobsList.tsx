@@ -1,13 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
-import { Panel } from "../ui/primitives";
+import { Section, ShowAllButton } from "../ui/primitives";
+import { isFolded, visibleRows } from "../../lib/rows";
 import { JobStatus, RunLink, startedText } from "./common";
+
+/** Jobs listed before the button that shows the rest. */
+const FOLD_AT = 10;
 
 /** The jobs launched from this machine, newest first; it refreshes while any of them runs. */
 export function JobsList() {
   const t = useT();
+  const [all, setAll] = useState(false);
   const jobs = useQuery({
     queryKey: ["jobs"],
     queryFn: api.jobs,
@@ -15,18 +21,15 @@ export function JobsList() {
     refetchInterval: (q) => (q.state.data?.some((j) => j.status === "running") ? 4000 : false),
   });
   return (
-    <section aria-labelledby="jobs-title" className="flex flex-col gap-3">
-      <h2 id="jobs-title" className="m-0 text-base font-semibold">
-        {t("launch.jobs.title")}
-      </h2>
+    <Section title={t("launch.jobs.title")} description={t("launch.jobs.lead")}>
       {jobs.isPending && <p className="text-ink-2">{t("launch.jobs.loading")}</p>}
       {jobs.error && <p className="text-ink-2">{t("launch.jobs.error", { message: jobs.error.message })}</p>}
       {jobs.data && jobs.data.length === 0 && <p className="text-ink-2">{t("launch.jobs.none")}</p>}
       {jobs.data && jobs.data.length > 0 && (
-        <Panel>
+        <div>
           <ul className="m-0 flex list-none flex-col p-0">
-            {jobs.data.map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-soft px-4 py-2.5 last:border-b-0">
+            {visibleRows(jobs.data, all, FOLD_AT).map((j) => (
+              <li key={j.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-soft py-2.5 last:border-b-0">
                 <JobStatus status={j.status} />
                 <span className="min-w-0 flex-1 basis-60">
                   <Link to={`/launch/jobs/${j.id}`} className="font-medium [overflow-wrap:anywhere]">
@@ -44,8 +47,9 @@ export function JobsList() {
               </li>
             ))}
           </ul>
-        </Panel>
+          {isFolded(jobs.data.length, FOLD_AT) && <ShowAllButton expanded={all} total={jobs.data.length} onToggle={() => setAll(!all)} />}
+        </div>
       )}
-    </section>
+    </Section>
   );
 }

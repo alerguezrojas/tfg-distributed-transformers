@@ -5,7 +5,6 @@ import { Page } from "../components/Layout";
 import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
 import { ClassSection } from "../components/overview/ClassSection";
-import { InsideBlock } from "../components/overview/InsideBlock";
 import type { Kpi } from "../components/overview/KpiStrip";
 import { LearningCards } from "../components/overview/LearningCards";
 import { PredictLink } from "../components/predictor/PredictLink";
@@ -16,7 +15,7 @@ import { api, type ClassReport, type RunDetail } from "../lib/api";
 import { fmtEnergy } from "../lib/details";
 import { runHeading } from "../lib/names";
 import { kpiBand } from "../lib/overview";
-import { fmtDate, fmtDuration, fmtMetric } from "../lib/utils";
+import { fmtDate, fmtMetric } from "../lib/utils";
 
 /** The figures of the run (see ``kpiBand``): the first is the main metric. */
 export function runKpis(d: RunDetail, report?: ClassReport | null): Kpi[] {
@@ -42,7 +41,6 @@ export function runFacts(d: RunDetail): [string, string][] {
       run.planned_epochs ? t("overview.epochsOf", { done: run.epochs_done, planned: run.planned_epochs }) : String(run.epochs_done),
     ],
   ];
-  if (run.duration_s != null) facts.push([t("overview.duration"), fmtDuration(run.duration_s)]);
   if (run.energy_kwh != null) facts.push([t("overview.energy"), fmtEnergy(run.energy_kwh)]);
   if (run.test != null) facts.push([t("overview.test", { metric: d.metric_name }), fmtMetric(run.test)]);
   return facts;
@@ -62,7 +60,6 @@ const SECTIONS = [
   ["learned", "secnav.learned"],
   ["case", "secnav.case"],
   ["classes", "secnav.classes"],
-  ["inside", "secnav.inside"],
   ["details", "secnav.details"],
 ] as const;
 
@@ -106,11 +103,7 @@ export function RunOverview() {
 
         <ClassSection runId={run.id} />
 
-        {/* Side by side when the run has both; the details alone take the whole row. */}
-        <div className="grid gap-x-12 lg:grid-cols-2 [&>:only-child]:col-span-full">
-          <InsideBlock runId={run.id} hasLayers={detail.has_layers} />
-          <RunDetailsSection detail={detail} />
-        </div>
+        <RunDetailsSection detail={detail} />
       </Page>
     </>
   );

@@ -4,7 +4,9 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { ThemeProvider } from "../lib/theme";
+import type { BenchmarkJob } from "../lib/api";
 import { runDetail, runRow } from "../test/fixtures";
+import { launchOptions } from "../test/launchFixtures";
 import { benchmark, estimate, options, prediction, quality, runPredictions, scaling } from "../test/predictorFixtures";
 
 // ECharts needs a canvas, which jsdom does not have: the options are checked in predictorCharts.test.ts.
@@ -20,7 +22,7 @@ function mockApi(routes: Record<string, unknown | ((url: URL) => unknown)>) {
   urls = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string) => {
+    vi.fn(async (...[input]: [string, RequestInit?]) => {
       urls.push(input);
       const url = new URL(input, "http://localhost");
       const hit = routes[url.pathname];
@@ -100,25 +102,27 @@ describe("Predictor page", () => {
     mockApi(API);
     renderAt("/predictor?gpu=H100&view=scaling&precision=amp");
     await screen.findByText(/an epoch takes/);
-    expect(screen.getByRole("button", { name: "Scaling and cost", pressed: true })).toBeInTheDocument();
+    // An old link to a view that is now a part of the estimate.
+    expect(screen.getByRole("button", { name: "Estimate", pressed: true })).toBeInTheDocument();
     expect(await screen.findByText(/Speedup against one GPU/)).toBeInTheDocument();
     const call = urls.find((u) => u.startsWith("/api/predictor/estimate"))!;
     expect(new URL(call, "http://x").searchParams.get("precision")).toBe("amp");
-    await userEvent.click(screen.getByRole("button", { name: "Formulas" }));
-    await waitFor(() => expect(screen.getByTestId("where")).not.toHaveTextContent("view="));
+    await userEvent.click(screen.getByRole("button", { name: "How accurate it is" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("view=accuracy"));
     expect(screen.getByTestId("where")).toHaveTextContent("gpu=H100");
   });
 
-  it("shows the formulas, the quality and the record of the predictor", async () => {
+  it("shows the formulas and the F1 to expect under the answer, and the record of the predictor apart", async () => {
     mockApi(API);
     renderAt("/predictor");
     expect(await screen.findByRole("heading", { name: "Time per epoch" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Memory per GPU" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Quality" }));
     expect(await screen.findByText("0.549")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "How accurate it is" }));
+    expect(screen.queryByRole("heading", { name: "Time per epoch" })).toBeNull();
     const table = await screen.findByRole("table", { name: /Error of the predicted epoch time by GPU/ });
-    expect(within(table).getByText("validation (out-of-sample)")).toBeInTheDocument();
-    expect(within(table).getByText("calibration (in-sample)")).toBeInTheDocument();
+    expect(within(table).getByText("Validation")).toBeInTheDocument();
+    expect(within(table).getByText("Calibration")).toBeInTheDocument();
   });
 
   it("sets the predictor against the real runs, one machine at a time", async () => {
@@ -128,7 +132,6 @@ describe("Predictor page", () => {
     const table = await screen.findByRole("table", { name: /Predicted and measured epoch time of every run/ });
     // Chosen GPU first: only its run is listed, and the others are one choice away.
     expect(within(table).getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByText("Within 20 %")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Machine"), "all");
     expect(await screen.findByText(/come from different machines/)).toBeInTheDocument();
     expect(within(screen.getByRole("table", { name: /Predicted and measured epoch time of every run/ })).getAllByRole("row")).toHaveLength(3);
@@ -165,6 +168,58 @@ describe("Predictor page", () => {
     renderAt("/predictor");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(0, 5)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor"]);
+  });
+});
+
+const JOB: BenchmarkJob = {
+  id: "22122026_101010_ab12", status: "running", stopped: false, model: "vit_tiny_patch16_224", config: "configs/train.yaml", precision: "amp",
+  batch_sizes: [16, 32], gpu: 0, started: 1_800_000_000, step: 1, steps: 2, batch: 16, report: null, error: "", command: "python -u scripts/benchmark.py",
+};
+
+describe("Measure this machine", () => {
+  const PAGE = { ...API, "/api/launch/options": launchOptions(), "/api/benchmarks": [] as BenchmarkJob[] };
+  const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+
+  it("asks for the benchmark with the values of the config and the batch sizes in order", async () => {
+    const isPost = () => vi.mocked(fetch).mock.lastCall![1]?.method === "POST";
+    mockApi({ ...PAGE, "/api/benchmarks": () => (isPost() ? JOB : posts().length ? [JOB] : []) });
+    renderAt("/predictor?view=benchmark");
+    const sizes = await screen.findByLabelText(/^Batch sizes/);
+    await userEvent.clear(sizes);
+    await userEvent.type(sizes, "16, x");
+    expect(screen.getByRole("button", { name: "Measure" })).toBeDisabled();
+    await userEvent.clear(sizes);
+    await userEvent.type(sizes, "32 16,16");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Compare with fp32" }));
+    await userEvent.click(screen.getByRole("button", { name: "Measure" }));
+    const [url, init] = posts()[0]!;
+    expect(url).toBe("/api/benchmarks");
+    expect(new Headers(init!.headers).get("X-Paravit-Action")).toBe("benchmark");
+    expect(JSON.parse(String(init!.body))).toMatchObject({ config: launchOptions().configs[0]!.path, batch_sizes: [16, 32], compare_precision: true, tracing: false, gpu: 0 });
+    // The form gives way to the benchmark in course.
+    expect(await screen.findByText("Batch of 16, measurement 1 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Benchmark progress" })).toHaveAttribute("aria-valuenow", "33");
+    expect(screen.queryByRole("button", { name: "Measure" })).toBeNull(); // hidden, with what was typed
+    expect(screen.getByLabelText(/^Batch sizes/)).toHaveValue("32 16,16");
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+  });
+
+  it("opens the new report when it ends", async () => {
+    let job = JOB;
+    mockApi({ ...PAGE, "/api/benchmarks": () => [job] });
+    renderAt("/predictor?view=benchmark");
+    await screen.findByText("Batch of 16, measurement 1 of 2");
+    job = { ...JOB, status: "finished", step: 2, report: "benchmark_04062026_173251" };
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("bench=benchmark_04062026_173251"), { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Measure" })).toBeEnabled();
+  });
+
+  it("says why the last one failed, and only reads in read-only mode", async () => {
+    mockApi({ ...PAGE, "/api/launch/options": launchOptions({ read_only: true }), "/api/benchmarks": [{ ...JOB, status: "failed", error: "[error] no split" }] });
+    renderAt("/predictor?view=benchmark");
+    expect(await screen.findByText("The last benchmark failed: [error] no split")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Measure" })).toBeNull();
+    expect(await screen.findByText("vit_base on T4, measured: up to 71 img/s.")).toBeInTheDocument();
   });
 });
 

@@ -7,18 +7,19 @@ import type { MessageKey } from "../i18n/en";
 import { runHeading } from "./names";
 import { fmtDate, fmtDuration, NO_VALUE } from "./utils";
 
-export type ViewKey = "formulas" | "quality" | "scaling" | "benchmark" | "runs";
+export type ViewKey = "estimate" | "accuracy" | "benchmark";
 
 export const VIEWS: readonly { value: ViewKey; label: MessageKey }[] = [
-  { value: "formulas", label: "pred.view.formulas" },
-  { value: "quality", label: "pred.view.quality" },
-  { value: "scaling", label: "pred.view.scaling" },
+  { value: "estimate", label: "pred.view.estimate" },
+  { value: "accuracy", label: "pred.view.accuracy" },
   { value: "benchmark", label: "pred.view.benchmark" },
-  { value: "runs", label: "pred.view.runs" },
 ];
 
+/** Views that became a part of another one: their links still open the page where it is now. */
+const MOVED: Record<string, ViewKey> = { formulas: "estimate", scaling: "estimate", quality: "accuracy", runs: "accuracy" };
+
 export function chosenView(raw: string | null): ViewKey {
-  return VIEWS.find((v) => v.value === raw)?.value ?? "formulas";
+  return VIEWS.find((v) => v.value === raw)?.value ?? (raw && Object.hasOwn(MOVED, raw) ? MOVED[raw]! : "estimate");
 }
 
 type Kind = "text" | "int" | "float";
@@ -87,7 +88,7 @@ export function predictorSearch(params: PredictorParams, extra: { view?: ViewKey
     else next.set(key, String(v));
   }
   const set = (key: string, v: string | null | undefined) => (v ? next.set(key, v) : next.delete(key));
-  if (extra.view !== undefined) set("view", extra.view === "formulas" ? null : extra.view);
+  if (extra.view !== undefined) set("view", extra.view === "estimate" ? null : extra.view);
   if (extra.bench !== undefined) set("bench", extra.bench);
   if (extra.on !== undefined) set("on", extra.on);
   const text = next.toString();
@@ -172,30 +173,6 @@ export function matchingRuns(rows: RunRow[], preds: RunPredictionRow[], p: Predi
     })
     .flatMap((x) => byId.get(x.run_id) ?? [])
     .sort((a, b) => b.started_at.localeCompare(a.started_at));
-}
-
-export interface ErrorSummary {
-  n: number;
-  /** Median of the absolute error, in percent. */
-  median: number;
-  /** Share (0 to 1) of the runs within 20 % of what they measured. */
-  within: number;
-  /** Mean signed error: positive when the predictor is slower than the runs. */
-  bias: number;
-}
-
-export function errorSummary(rows: RunPredictionRow[]): ErrorSummary | null {
-  const errs = rows.flatMap((r) => (r.error_pct == null ? [] : [r.error_pct]));
-  if (!errs.length) return null;
-  const abs = errs.map(Math.abs).sort((a, b) => a - b);
-  const mid = Math.floor(abs.length / 2);
-  const median = abs.length % 2 ? abs[mid]! : (abs[mid - 1]! + abs[mid]!) / 2;
-  return {
-    n: errs.length,
-    median,
-    within: abs.filter((e) => e <= 20).length / abs.length,
-    bias: errs.reduce((a, b) => a + b, 0) / errs.length,
-  };
 }
 
 /** The GPU the real-runs table starts on: the form's, when some run measured on it. */

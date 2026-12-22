@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, NavLink, Outlet, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { RelaunchLink } from "../components/launch/common";
 import { useT } from "../i18n";
@@ -71,6 +71,9 @@ function RunBar({ detail }: { detail: RunDetail }) {
   const t = useT();
   const { run } = detail;
   const { details } = splitTitle(run.title);
+  // The console follows a run while it trains; its link stays if somebody is on it when the run ends.
+  const onConsole = useLocation().pathname.endsWith("/console");
+  const tabs = TABS.filter((x) => x.to !== "console" || onConsole || run.state === "running");
   const bar = useStickyHeight<HTMLDivElement>("run-bar-h");
   return (
     <>
@@ -92,7 +95,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
             <RelaunchLink kind="run" id={run.id} />
           </span>
           <nav aria-label={t("run.pages")} className="-mb-px flex min-w-0 xl:order-2 gap-6 overflow-x-auto max-xl:basis-full">
-            {TABS.map(({ to, label, end }) => (
+            {tabs.map(({ to, label, end }) => (
               <NavLink
                 key={label}
                 to={to}

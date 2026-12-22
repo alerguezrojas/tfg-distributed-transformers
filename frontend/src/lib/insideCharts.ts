@@ -109,7 +109,7 @@ export function llrdOption(l: LlrdStudy, t: ChartTheme): EChartsCoreOption {
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { left: 64, right: 16, top: 32, bottom: 44 },
+    grid: { left: 64, right: 16, top: 60, bottom: 44 },
     legend: legendStyle(t),
     tooltip: {
       ...tooltipStyle(t),

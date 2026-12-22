@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
-import { InsideBench } from "../components/inside/InsideBench";
 import { NET_ONLY_PARAMS } from "../components/inside/netParams";
 import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
@@ -80,13 +79,7 @@ export function RunInside() {
       ) : mode === "tour" ? (
         <InsideTour runId={id} bestEpoch={best} onBench={() => setMode("bench")} />
       ) : (
-        <>
-          <InsideBench runId={id} bestEpoch={best} />
-          <section aria-labelledby="all-views" className="flex flex-col gap-4 pt-4">
-            <h2 id="all-views" className="m-0 text-base font-semibold">{t("inside.allViews")}</h2>
-            <InsideSection runId={id} hasLayers />
-          </section>
-        </>
+        <InsideSection runId={id} hasLayers bestEpoch={best} />
       )}
     </Page>
   );

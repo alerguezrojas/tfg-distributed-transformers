@@ -16,12 +16,6 @@ const MODES = [
   { value: "dark", label: "theme.dark" },
 ] as const;
 
-/** The Streamlit dashboard, on its usual port of the same machine. */
-function classicUrl(): string {
-  const host = typeof location === "object" && location.hostname ? location.hostname : "127.0.0.1";
-  return `http://${host}:8501`;
-}
-
 /** The pages of the dashboard: what is trained, and what helps to decide what to train. */
 const NAV = [
   [
@@ -108,10 +102,6 @@ export function Layout() {
           ))}
         </nav>
         <div className="flex items-center gap-2 lg:mt-auto lg:flex-wrap lg:px-2">
-          <a href={classicUrl()} target="_blank" rel="noreferrer" className="flex min-h-6 basis-full items-center text-ui text-ink-2 hover:text-ink max-lg:hidden">
-            {t("nav.classic")}
-            <span className="sr-only"> {t("nav.newTab")}</span>
-          </a>
           <Preferences />
           <span className="basis-full text-xs text-ink-2 max-lg:hidden">v{__APP_VERSION__}</span>
         </div>

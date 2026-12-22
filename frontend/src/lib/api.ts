@@ -102,6 +102,8 @@ export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
 export type DownloadState = components["schemas"]["DownloadState"];
+export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
+export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
 export type DownloadKind = components["schemas"]["DownloadRequest"]["kind"];
 export type ExploreModel = components["schemas"]["ExploreModel"];
 export type ExploreModels = components["schemas"]["ExploreModels"];
@@ -148,7 +150,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -235,6 +237,9 @@ export const api = {
   searchModels: (q: string, limit: number, offset: number) => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset })),
   download: (what: { kind: DownloadKind; name: string }) => postJson<DownloadState>("/api/downloads", "download", what),
   stopDownload: (id: string) => postJson<DownloadState>(`/api/downloads/${encodeURIComponent(id)}/stop`, "stop", {}),
+  benchmarkJobs: () => getJson<BenchmarkJob[]>("/api/benchmarks"),
+  startBenchmark: (what: BenchmarkRequest) => postJson<BenchmarkJob>("/api/benchmarks", "benchmark", what),
+  stopBenchmark: (id: string) => postJson<BenchmarkJob>(`/api/benchmarks/${encodeURIComponent(id)}/stop`, "stop", {}),
   models: () => getJson<ModelCatalog>("/api/models"),
   model: (name: string) => getJson<ModelView>(`/api/models/${encodeURIComponent(name)}`),
   speedup: (ids: string[], baseline: string | null) =>

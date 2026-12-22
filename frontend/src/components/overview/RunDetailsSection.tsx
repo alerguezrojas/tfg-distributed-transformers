@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { RunDetail } from "../../lib/api";
 import { detailRows } from "../../lib/details";
@@ -15,7 +16,7 @@ function Row({ name, value }: { name: string; value: string }) {
 const LIST = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] gap-x-10";
 
 /** "Run details": a readable summary in two columns (what was trained, on what, how, where and
- * for how long) and, folded below it, every setting the run recorded and the command. */
+ * for how long). Every setting and the command are in the Log. */
 export function RunDetailsSection({ detail }: { detail: RunDetail }) {
   const t = useT();
   const rows = detailRows(detail);
@@ -29,24 +30,9 @@ export function RunDetailsSection({ detail }: { detail: RunDetail }) {
             ))}
           </dl>
         )}
-        <details className="group">
-          <summary className="w-fit cursor-pointer py-1 text-ui font-medium text-ink hover:underline">
-            {t("details.all")}
-          </summary>
-          <div className="flex flex-col gap-4 pt-3">
-            {detail.command && (
-              <pre className="m-0 rounded-control bg-surface-2 px-4 py-3 text-xs leading-5 break-words whitespace-pre-wrap">
-                {detail.command}
-              </pre>
-            )}
-            <dl className={LIST}>
-              <Row name={t("details.run")} value={detail.run.id} />
-              {detail.settings.map((s) => (
-                <Row key={s.name} name={s.name} value={s.value} />
-              ))}
-            </dl>
-          </div>
-        </details>
+        <Link to="log" className="w-fit text-ui">
+          {t("details.all")}
+        </Link>
       </div>
     </Section>
   );

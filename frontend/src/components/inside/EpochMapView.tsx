@@ -10,11 +10,13 @@ import { ScaleBar } from "../ScaleBar";
 import { Plate, Segmented } from "../ui/primitives";
 import { HowToRead, Notice } from "./common";
 
+/** Layer by epoch. The values block by block are in the "Blocks" view, so this one opens on how far
+ * each layer has moved since the first epoch; the values stay for the layers that are not blocks. */
 export function EpochMapView({ study }: { study: LayerStudy }) {
   const t = useT();
   const { dark } = useTheme();
   const [key, setKey] = useState<string | null>(null);
-  const [mode, setMode] = useState<MapMode>("values");
+  const [mode, setMode] = useState<MapMode>("change");
   const current = study.maps.find((m) => m.key === key) ?? study.maps[0];
   const option = useMemo(() => (current ? epochMapOption(current, mode, themeFor(dark)) : null), [current, mode, dark]);
 

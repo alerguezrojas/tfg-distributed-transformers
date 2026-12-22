@@ -8,7 +8,8 @@ import { translate } from "./index";
  * and the like. Anything else that is equal in both languages is a translation that was forgotten. */
 export const SAME_IN_SPANISH = new Set<string>([
   "live.gpu",
-  "live.col.run",
+  "live.job",
+  "bench.config",
   "cmp.diff.env.gpu",
   "cmp.diff.env.python",
   "cmp.diff.env.torch",

@@ -68,7 +68,7 @@ function StepBreakdown({ state, b }: { state: ConsoleState; b: ReturnType<typeof
           <li key={s.part} className="flex items-center gap-1.5 tabular-nums">
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: colors[s.part] }} />
             <span className="text-ink">{label(s.part)}</span>
-            {s.pct.toFixed(s.pct < 10 ? 1 : 0)} % · {s.ms.toFixed(s.ms < 10 ? 1 : 0)} ms
+            {s.pct.toFixed(s.pct < 10 ? 1 : 0)} %, {s.ms.toFixed(s.ms < 10 ? 1 : 0)} ms
           </li>
         ))}
       </ul>
@@ -93,8 +93,9 @@ function StepBreakdown({ state, b }: { state: ConsoleState; b: ReturnType<typeof
 }
 
 /** Loss, learning rate, images per second and the time of each step, from the ``batch`` events.
- * Without them (no ``--layers batch-monitor``), the loss of each finished epoch. */
-export function LiveSignals({ state }: { state: ConsoleState }) {
+ * Without them (no ``--layers batch-monitor``), the loss of each finished epoch. ``rest`` leaves out
+ * what the Pace view already draws from the CSV (speed and time per batch). */
+export function LiveSignals({ state, rest = false }: { state: ConsoleState; rest?: boolean }) {
   const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
@@ -137,6 +138,7 @@ export function LiveSignals({ state }: { state: ConsoleState }) {
   }, [state.epochPace, theme, t]);
 
   if (b.x.length === 0) {
+    if (rest) return null;
     return (
       <div className="flex flex-col gap-4">
         {state.epochPace.length > 0 && (
@@ -167,7 +169,7 @@ export function LiveSignals({ state }: { state: ConsoleState }) {
       {hasValues(b.lr) && (
         <ChartCard title={t("console.lr")} option={charts.lr} label={t("console.lrLabel")} height={HEIGHT} table={batchTable(b, [{ header: t("console.lr"), values: b.lr, fmt: lrFmt }])} />
       )}
-      {hasValues(b.rate) && (
+      {!rest && hasValues(b.rate) && (
         <ChartCard
           title={t("pace.ratePerBatch")}
           note={state.header?.worldSize && state.header.worldSize > 1 ? t("console.perRank") : undefined}
@@ -177,7 +179,7 @@ export function LiveSignals({ state }: { state: ConsoleState }) {
           table={batchTable(b, [{ header: t("pace.samplesPerS"), values: b.rate, fmt: (v) => (v == null ? NO_VALUE : v.toFixed(1)) }])}
         />
       )}
-      {(hasValues(b.step) || hasValues(b.wait)) && (
+      {!rest && (hasValues(b.step) || hasValues(b.wait)) && (
         <ChartCard
           title={t("pace.timePerBatch")}
           note={t("pace.timePerBatchNote")}

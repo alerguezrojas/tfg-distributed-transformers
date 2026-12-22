@@ -1,21 +1,25 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT, type TFunction } from "../i18n";
 import type { MessageKey } from "../i18n/en";
-import type { JobRow, LiveGpu, LiveRun, RemoteSync } from "../lib/api";
+import { api, type LiveGpu, type LiveRun, type RemoteSync } from "../lib/api";
+import { benchStep } from "../lib/benchmark";
 import { IDLE_MS, isTraining, REMOTE_STALE_S, remoteHealth, runFraction, secondsSince } from "../lib/liveBoard";
 import { LIVE_MS, liveText } from "../lib/live";
 import { NOTIFY_FLAG, notifyPermission, useLiveBoard, type NotifyPermission } from "../lib/liveHooks";
-import { runHeading } from "../lib/names";
+import { modelName, runHeading } from "../lib/names";
 import { splitTitle } from "../lib/runs";
 import { useStoredFlag } from "../lib/storedFlag";
-import { fmtDateTime, fmtInt } from "../lib/format";
+import { fmtInt } from "../lib/format";
 import { fmtDate, fmtDuration, fmtMetric, NO_VALUE } from "../lib/utils";
 import { Page } from "../components/Layout";
-import { EmptyState, Level, PageHead, Section, StateText, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
+import { JobsList } from "../components/launch/JobsList";
+import { QueueSection } from "../components/launch/QueueSection";
+import { EmptyState, Level, PageHead, Section, StateText, TD, TH, Toggle } from "../components/ui/primitives";
 
-/** Everything running on this machine's logs: runs training or gone silent, web jobs still
- * starting and the runs that ended in the last hours, with browser notifications on request. */
+/** What this machine is doing: the runs training or gone silent, the queue, the jobs launched from
+ * the web and the remote clusters, with browser notifications on request. */
 export function LivePage() {
   const t = useT();
   const { data, error, isPending } = useLiveBoard();
@@ -31,6 +35,7 @@ export function LivePage() {
       ) : (
         <>
           <Section title={t("live.training")} description={t("live.trainingLead")}>
+            <Measuring />
             {data.active.length ? (
               <ul className="m-0 flex list-none flex-col p-0">
                 {data.active.map((item) => (
@@ -43,11 +48,8 @@ export function LivePage() {
               </EmptyState>
             )}
           </Section>
-          {data.jobs.length > 0 && (
-            <Section title={t("live.jobs")} description={t("live.jobsLead")}>
-              <Jobs jobs={data.jobs} now={data.now} />
-            </Section>
-          )}
+          <LocalQueue />
+          <JobsList />
           {(data.remotes ?? []).length > 0 && (
             <Section title={t("live.remotes")} description={t("live.remotesLead")}>
               <ul className="m-0 flex list-none flex-col gap-6 p-0">
@@ -57,13 +59,30 @@ export function LivePage() {
               </ul>
             </Section>
           )}
-          <Section title={t("live.ended")} description={t("live.endedLead", { h: data.recent_hours })}>
-            {data.ended.length ? <Ended items={data.ended} /> : <p className="m-0 text-ui text-ink-2">{t("live.noneEnded")}</p>}
-          </Section>
         </>
       )}
     </Page>
   );
+}
+
+/** The benchmark in course, if any: it holds the GPU, so nothing else can start. */
+function Measuring() {
+  const t = useT();
+  const jobs = useQuery({ queryKey: ["benchmark-jobs"], queryFn: api.benchmarkJobs, staleTime: 0, refetchInterval: (q) => (q.state.data?.[0]?.status === "running" ? 4000 : 20_000) });
+  const job = jobs.data?.[0];
+  if (job?.status !== "running") return null;
+  return (
+    <p className="m-0 pb-3">
+      <Link to="/predictor?view=benchmark">{t("bench.measuring", { model: job.model ? modelName(job.model) : job.config })}</Link> <span className="text-ink-2">{benchStep(job)}</span>
+    </p>
+  );
+}
+
+/** The queue of this machine. The options of Launch say whether this page may change it. */
+function LocalQueue() {
+  const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
+  const o = options.data;
+  return <QueueSection readOnly={!o || o.read_only} locked={!!o && !o.read_only && o.write_locked} known={!!o} />;
 }
 
 function NotifyControl() {
@@ -193,81 +212,6 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
         </p>
       )}
     </li>
-  );
-}
-
-function Jobs({ jobs, now }: { jobs: JobRow[]; now: number }) {
-  const t = useT();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-ui">
-        <thead>
-          <tr>
-            <th className={TH}>{t("live.col.job")}</th>
-            <th className={TH}>{t("live.col.model")}</th>
-            <th className={TH}>{t("live.col.state")}</th>
-            <th className={TH}>{t("live.col.launched")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map((j) => (
-            <tr key={j.id} className="group">
-              <td className={TD}>
-                <Link to={`/launch/jobs/${j.id}`}>{j.id}</Link>
-              </td>
-              <td className={TD}>{j.model ?? j.config}</td>
-              <td className={TD}>
-                <StateText tone={j.status === "running" ? "info" : j.status === "failed" ? "error" : "neutral"}>
-                  {j.status === "running" ? t("live.starting") : j.status === "failed" ? t("live.jobFailed", { code: j.exit_code ?? "?" }) : t("live.jobEnded")}
-                </StateText>
-              </td>
-              <td className={`${TD} tabular-nums`}>{t("live.ago", { time: fmtDuration(secondsSince(j.started, now)) })}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Ended({ items }: { items: LiveRun[] }) {
-  const t = useT();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-ui">
-        <thead>
-          <tr>
-            <th className={TH}>{t("live.col.run")}</th>
-            <th className={TH}>{t("live.col.best")}</th>
-            <th className={TH}>{t("live.col.duration")}</th>
-            <th className={TH}>{t("live.col.ended")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const r = item.run;
-            return (
-              <tr key={r.id} className="group">
-                <td className={TD}>
-                  <Link to={`/runs/${r.id}`} className="font-medium" title={r.model || undefined}>
-                    {runHeading(r.model, r.dataset)}
-                  </Link>
-                  <span className="ml-2 text-ink-2">{splitTitle(r.title).details}</span>
-                  {toneOf(r.tone) !== "ok" && (
-                    <span className="ml-2">
-                      <StateText tone={toneOf(r.tone)}>{r.state_label}</StateText>
-                    </span>
-                  )}
-                </td>
-                <td className={`${TD} tabular-nums`}>{r.best_val != null ? `${r.metric_name} ${fmtMetric(r.best_val)}` : NO_VALUE}</td>
-                <td className={`${TD} tabular-nums`}>{fmtDuration(r.duration_s)}</td>
-                <td className={`${TD} tabular-nums`}>{item.ended_at != null ? fmtDateTime(new Date(item.ended_at * 1000)) : NO_VALUE}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }
 

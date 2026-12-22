@@ -165,10 +165,8 @@ const PAGES: [string, string][] = [
   ["Log", `/runs/${ID}/log`],
   ["Compare", "/compare?runs=r1,r2,r3"],
   ["Predictor", "/predictor"],
-  ["Predictor, quality", "/predictor?view=quality"],
-  ["Predictor, scaling", "/predictor?view=scaling"],
+  ["Predictor, accuracy", "/predictor?view=accuracy"],
   ["Predictor, benchmark", "/predictor?view=benchmark"],
-  ["Predictor, real runs", "/predictor?view=runs"],
 ];
 
 describe("every page in Spanish", () => {

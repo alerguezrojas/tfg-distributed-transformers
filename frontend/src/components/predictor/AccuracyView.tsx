@@ -1,29 +1,87 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type RunPredictionRow, type RunRow } from "../../lib/api";
+import { api, type PredictorParams, type QualityView as Quality, type RunPredictionRow, type RunRow } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
-import { KIND_SHORT, defaultOn, errorSummary, fmtError, fmtPct, fmtShare, fmtSpan, gpusWithRuns, runLabel, runsOfGpu } from "../../lib/predictor";
+import { KIND_SHORT, defaultOn, fmtError, fmtPct, fmtShare, fmtSpan, gpusWithRuns, runLabel, runsOfGpu } from "../../lib/predictor";
 import { runsTable, scatterOption } from "../../lib/predictorCharts";
+import { isFolded, visibleRows } from "../../lib/rows";
 import { useTheme } from "../../lib/theme";
 import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { ChartCard } from "../ChartCard";
 import { DownloadCsvButton } from "../compare/ChartPanel";
 import { HowToRead, queryStatus } from "../inside/common";
-import { KpiStrip } from "../overview/KpiStrip";
-import { EmptyState, Select, TD, TH } from "../ui/primitives";
+import { EmptyState, Select, ShowAllButton, TD, TH } from "../ui/primitives";
 import { Block, Field } from "./common";
 
-/** The predictor against every real run of logs/, each with the setup it recorded. */
-export function RunsView({ rows, gpu, on, onOn }: { rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
+/** Runs listed before the button that shows the rest. */
+const FOLD_AT = 12;
+
+/** How far the predictor has been from the runs that measured an epoch: the error by GPU, with the
+ * runs that set a constant (calibration) apart from the ones it never saw (validation), and under it
+ * the runs of one machine, each with the setup it recorded. */
+export function AccuracyView({ params, rows, on, onOn }: { params: PredictorParams; rows: RunRow[]; on: string | null; onOn: (on: string) => void }) {
   const t = useT();
-  const q = useQuery({
+  const quality = useQuery({
+    queryKey: ["predictor-quality", params],
+    queryFn: () => api.predictorQuality(params),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.running ? 4000 : false),
+  });
+  const runs = useQuery({
     queryKey: ["predictor-runs"],
     queryFn: api.runPredictions,
     refetchInterval: (query) => (query.state.data?.running ? 4000 : false),
   });
-  return queryStatus(q, t("pred.r.what")) ?? (q.data && <Body data={q.data.rows} progress={q.data} rows={rows} gpu={gpu} on={on} onOn={onOn} />);
+  return (
+    <>
+      {queryStatus(quality, t("pred.q.what")) ?? (quality.data && <ErrorByGpu q={quality.data} />)}
+      {queryStatus(runs, t("pred.r.what")) ?? (runs.data && <Runs data={runs.data.rows} progress={runs.data} rows={rows} gpu={params.gpu} on={on} onOn={onOn} />)}
+    </>
+  );
+}
+
+function ErrorByGpu({ q }: { q: Quality }) {
+  const t = useT();
+  return (
+    <Block
+      first
+      title={t("pred.q.errTitle")}
+      note={q.running ? `${t("pred.q.errNote")} ${t("pred.q.errRunning", { done: q.done, total: q.total })}` : t("pred.q.errNote")}
+    >
+      {q.groups.length === 0 ? (
+        <EmptyState>{q.running ? t("pred.q.checking") : t("pred.q.noData")}</EmptyState>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-ui">
+            <caption className="sr-only">{t("pred.q.errCaption")}</caption>
+            <thead>
+              <tr>
+                {[t("pred.q.hGpu"), t("pred.q.hKind"), t("pred.q.hRuns"), t("pred.q.hMedian"), t("pred.q.hBias"), t("pred.q.hWithin")].map((h, i) => (
+                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 1 && "text-right", i === 5 && "pr-0")}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {q.groups.map((g) => (
+                <tr key={`${g.gpu}|${g.kind}`} className="group hover:bg-surface-2">
+                  <td className={cn(TD, "pl-0 whitespace-nowrap")}>{g.gpu}</td>
+                  <td className={cn(TD, "whitespace-nowrap")}>{t(g.kind.startsWith("calibration") ? "pred.kind.calibration" : "pred.kind.validation")}</td>
+                  <td className={cn(TD, "text-right tabular-nums")}>{g.n}</td>
+                  <td className={cn(TD, "text-right font-semibold tabular-nums")}>{fmtPct(g.median_abs_pct)}</td>
+                  <td className={cn(TD, "text-right tabular-nums")}>{fmtError(g.mean_signed_pct)}</td>
+                  <td className={cn(TD, "pr-0 text-right tabular-nums")}>{fmtShare(g.within_pct)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Block>
+  );
 }
 
 interface Progress {
@@ -32,7 +90,7 @@ interface Progress {
   running: boolean;
 }
 
-function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[]; progress: Progress; rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
+function Runs({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[]; progress: Progress; rows: RunRow[]; gpu: string; on: string | null; onOn: (on: string) => void }) {
   const t = useT();
   const kindText = (kind: string) => {
     const key = KIND_SHORT[kind];
@@ -45,7 +103,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
   const chosen = on && (on === "all" || gpus.includes(on)) ? on : defaultOn(data, gpu);
   const shown = useMemo(() => runsOfGpu(data, chosen), [data, chosen]);
   const withError = useMemo(() => shown.filter((r) => r.error_pct != null), [shown]);
-  const summary = errorSummary(withError);
+  const [all, setAll] = useState(false);
   const option = useMemo(() => scatterOption(withError, names, theme), [withError, names, theme]);
   const table = useMemo(() => runsTable(shown, names), [shown, names]);
 
@@ -53,7 +111,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
     return <EmptyState>{progress.running ? t("pred.r.checkingN", { done: progress.done, total: progress.total }) : t("pred.r.none")}</EmptyState>;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <Block title={t("pred.r.byRun")} note={t("pred.r.byRunNote")}>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <Field label={t("pred.r.machine")}>
           <Select aria-label={t("pred.r.machine")} value={chosen} onChange={(e) => onOn(e.target.value)}>
@@ -68,17 +126,6 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
         {progress.running && <p className="m-0 pb-2 text-ui text-ink-2">{t("pred.r.checking", { done: progress.done, total: progress.total })}</p>}
       </div>
       {chosen === "all" && <EmptyState>{t("pred.r.mixed")}</EmptyState>}
-
-      {summary && (
-        <KpiStrip
-          label={t("pred.r.errLabel")}
-          items={[
-            { label: t("pred.r.median"), value: fmtPct(summary.median), note: chosen === "all" ? t("pred.r.overAll", { n: summary.n }) : t("pred.r.overOn", { n: summary.n, gpu: chosen }) },
-            { label: t("pred.r.within"), value: fmtShare(summary.within), note: t("pred.r.ofRuns") },
-            { label: t("pred.r.bias"), value: fmtError(summary.bias), note: summary.bias > 0 ? t("pred.r.slower") : t("pred.r.faster") },
-          ]}
-        />
-      )}
 
       {withError.length > 0 && (
         <ChartCard
@@ -103,7 +150,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
         </ChartCard>
       )}
 
-      <Block title={t("pred.r.byRun")} note={t("pred.r.byRunNote")}>
+      <div className="flex flex-col gap-3">
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("pred.r.caption")}</caption>
@@ -117,7 +164,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
               </tr>
             </thead>
             <tbody>
-              {shown.map((r) => (
+              {visibleRows(shown, all, FOLD_AT).map((r) => (
                 <tr key={r.run_id} className={cn("group hover:bg-surface-2", r.error_pct == null && "text-ink-2")}>
                   <td className={cn(TD, "max-w-[360px] pl-0")}>
                     <Link to={`/runs/${encodeURIComponent(r.run_id)}`} className="text-accent [overflow-wrap:anywhere]">
@@ -129,20 +176,31 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
                   <td className={cn(TD, "text-right whitespace-nowrap tabular-nums")}>{r.measured_s != null ? fmtSpan(r.measured_s) : "-"}</td>
                   <td className={cn(TD, "text-right font-semibold whitespace-nowrap tabular-nums")}>{fmtError(r.error_pct)}</td>
                   <td className={cn(TD, "whitespace-nowrap")}>{kindText(r.kind)}</td>
-                  <td className={cn(TD, "max-w-[320px] pr-0 text-ink-2")}>{[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput}</td>
+                  <td className={cn(TD, "max-w-[320px] pr-0 text-ink-2")}>
+                    <Notes text={[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {isFolded(shown.length, FOLD_AT) && <ShowAllButton expanded={all} total={shown.length} onToggle={() => setAll(!all)} />}
         </div>
         <div>
           <DownloadCsvButton filename="predictor_against_runs.csv" data={table} />
         </div>
-      </Block>
+      </div>
+      <HowToRead>{t("pred.r.howto")}</HowToRead>
+    </Block>
+  );
+}
 
-      <HowToRead>
-        {t("pred.r.howto")}
-      </HowToRead>
-    </div>
+/** One line of what the predictor assumed for a run; the rest opens in place. */
+function Notes({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  if (text.length <= 60) return text;
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn("w-full cursor-pointer text-left underline decoration-dotted decoration-1 underline-offset-4 hover:text-ink", !open && "truncate")}>
+      {text}
+    </button>
   );
 }

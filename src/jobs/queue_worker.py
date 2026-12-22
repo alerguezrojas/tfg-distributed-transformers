@@ -61,7 +61,7 @@ def busy(jobs_dir: Path | None) -> bool:
     blind = not runner._PROC.exists()
     return any(preflight.occupies(j) or (blind and j["status"] == runner.UNKNOWN
                                          and time.time() - j["started"] < UNKNOWN_BUSY_S)
-               for j in runner.list_jobs(jobs_dir))
+               for j in preflight.gpu_jobs(jobs_dir))
 
 
 def _lock(jobs_dir: Path | None, sleep: Callable):

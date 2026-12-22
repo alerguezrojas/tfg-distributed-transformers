@@ -99,15 +99,14 @@ describe("Run page", () => {
     expect(screen.getByRole("link", { name: "Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
     // No pages that do not exist yet.
     expect(screen.queryByRole("link", { name: /Evaluate/ })).not.toBeInTheDocument();
-    // The learning cards: the main metric and Accuracy, each with its change since epoch 1. The duration
-    // is in the facts line, not in the band, and there is no test figure while the run has none.
+    // The learning cards: the main metric and Accuracy, each with its change since epoch 1. How long it
+    // took is said once, in the verdict, and there is no test figure while the run has none.
     const band = within(screen.getByRole("region", { name: "How it learned" }));
     expect(band.getByRole("heading", { name: "Validation AUC" })).toBeInTheDocument();
     expect(band.getByText("0.915")).toBeInTheDocument();
     expect(band.getByText("at epoch 3; 0.600 at epoch 1")).toBeInTheDocument();
     expect(band.getByText("Accuracy")).toBeInTheDocument();
-    expect(band.queryByText("2 min")).not.toBeInTheDocument();
-    expect(screen.getByText("2 min")).toBeInTheDocument();
+    expect(screen.queryByText("2 min")).not.toBeInTheDocument();
     expect(screen.queryByText(/^Test AUC/)).not.toBeInTheDocument();
     // Without the monitor's files the case and class sections do not appear.
     expect(screen.queryByRole("heading", { name: "Case by case" })).not.toBeInTheDocument();
@@ -121,9 +120,7 @@ describe("Run page", () => {
       expect.stringContaining("Validation AUC by epoch"),
       expect.stringContaining("Training and validation loss by epoch"),
     ]);
-    expect(screen.getByText("training.lr")).toBeInTheDocument();
-    // Without the monitor there is no dark block.
-    expect(screen.queryByRole("heading", { name: "Inside the model" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Run details" })).toBeInTheDocument();
   });
 
   it("shows the test figure once the run has one", async () => {
@@ -204,7 +201,7 @@ describe("Run page", () => {
     expect(screen.getByText("Misclassified")).toBeInTheDocument();
   });
 
-  it("shows the class cards and the confusion matrix with the sentences computed from them", async () => {
+  it("shows each class with its recall and its most common mistake, and links to the whole matrix", async () => {
     mockApi({
       "/api/runs/01122026_100000": { ...runDetail(), has_layers: false },
       "/api/runs/01122026_100000/cases": caseSet(),
@@ -223,12 +220,12 @@ describe("Run page", () => {
       "src",
       "/api/runs/01122026_100000/cases/0/image?layer=tissue",
     );
-    expect(section.getAllByText(/10 in validation/)).toHaveLength(3);
     expect(section.getByText("Gleason 4+3")).toBeInTheDocument();
-    // The matrix: the diagonal is bold and every cell has its tooltip.
-    const table = within(section.getByRole("table"));
-    expect(table.getByTitle("Label ISUP 1, predicted ISUP 0: 2 of 10 (20%)")).toHaveTextContent("2");
-    expect(table.getByTitle("Label ISUP 1, predicted ISUP 1: 5 of 10 (50%)")).toHaveClass("font-semibold");
+    const row = section.getByRole("rowheader", { name: /^ISUP 1/ }).closest("tr")!;
+    expect(within(row).getByText("10")).toBeInTheDocument();
+    expect(within(row).getByRole("img", { name: "Recall 0.50" })).toBeInTheDocument();
+    expect(within(row).getByText(/of its 5 mistakes/)).toBeInTheDocument();
+    expect(section.getByRole("link", { name: "Whole confusion matrix" })).toHaveAttribute("href", "/runs/01122026_100000/errors?view=confusion");
   });
 
   it("calls the section 'Class by class' and skips the nearby sentence when the classes are not ordered", async () => {
@@ -258,7 +255,7 @@ describe("Run page", () => {
     expect(band.getByText("Accuracy")).toBeInTheDocument();
   });
 
-  it("summarises the run in plain words and keeps every setting under 'All settings'", async () => {
+  it("summarises the run in plain words and leaves every setting to the Log tab", async () => {
     mockApi({
       "/api/runs/01122026_100000": {
         ...runDetail(),
@@ -281,45 +278,8 @@ describe("Run page", () => {
     expect(section.getByText("224 × 224 px")).toBeInTheDocument();
     expect(section.getByText("mixed precision (AMP)")).toBeInTheDocument();
     expect(section.getByText("Tesla V100-PCIE-32GB")).toBeInTheDocument();
-    const all = section.getByText("All settings").closest("details")!;
-    expect(all).not.toHaveAttribute("open");
-    expect(within(all).getByText("training.precision")).toBeInTheDocument();
-    expect(within(all).getByText("train_single_gpu.py --config x.yaml")).toBeInTheDocument();
-  });
-
-  it("draws the block by epoch map of the activation RMS, and links to Inside the model", async () => {
-    const study = layerStudy();
-    study.maps.push({
-      ...study.maps[0]!,
-      key: "act_rms",
-      label: "Activation RMS",
-      epochs: [1, 2, 3],
-      layers: ["blocks.0", "blocks.1"],
-      values: [
-        [0.2, 0.2, 0.2],
-        [0.3, 1.0, 0.5],
-      ],
-    });
-    mockApi({
-      "/api/runs/01122026_100000": runDetail(),
-      "/api/runs/01122026_100000/layer-study": study,
-    });
-    renderAt("/runs/01122026_100000");
-    expect(await screen.findByRole("heading", { name: "Inside the model" })).toBeInTheDocument();
-    expect(screen.getByText(/Block 2 swings the most, peaking at epoch 2/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Heatmap of the activation RMS of 2 blocks/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
-  });
-
-  it("hides the dark block when the model has no activation RMS map", async () => {
-    mockApi({
-      "/api/runs/01122026_100000": runDetail(),
-      "/api/runs/01122026_100000/layer-study": layerStudy(),
-    });
-    renderAt("/runs/01122026_100000");
-    await screen.findByText("Finished in 2 min. Best val AUC 0.915.");
-    await screen.findByText("training.lr");
-    expect(screen.queryByRole("link", { name: "Open Inside the model" })).not.toBeInTheDocument();
+    expect(section.getByRole("link", { name: "All its settings" })).toHaveAttribute("href", "/runs/01122026_100000/log");
+    expect(section.queryByText("training.precision")).not.toBeInTheDocument();
   });
 
   it("shows the layer heatmaps with their reading on Inside the model", async () => {
@@ -361,8 +321,8 @@ describe("Run page", () => {
     expect(await screen.findByText("Lowest effective rank at the end: 0.03.")).toBeInTheDocument();
     expect(screen.getAllByText("Warning:").length).toBeGreaterThan(0);
 
-    expect(await screen.findByRole("button", { name: "Change vs epoch 1" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Change vs epoch 1" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Change since epoch 1" }));
+    expect(await screen.findByRole("button", { name: "Change vs epoch 1" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByText(/log10 ratio vs epoch 1/).length).toBeGreaterThan(0);
 
     await userEvent.click(screen.getByRole("tab", { name: "LLRD check" }));

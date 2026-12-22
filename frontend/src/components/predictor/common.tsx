@@ -5,9 +5,9 @@ import { cn } from "../../lib/utils";
 import { Input, Section, TD, TH } from "../ui/primitives";
 
 /** A part of a view: a panel of the page. */
-export function Block({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
+export function Block({ id, title, note, first, children }: { id?: string; title: string; note?: ReactNode; /** Right under the tabs: no rule above it. */ first?: boolean; children: ReactNode }) {
   return (
-    <Section id={id} title={title} description={note}>
+    <Section id={id} title={title} description={note} className={first ? "mt-0 border-t-0 pt-0" : undefined}>
       {children}
     </Section>
   );

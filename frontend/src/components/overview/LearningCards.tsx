@@ -123,8 +123,8 @@ function Others({ items }: { items: Kpi[] }) {
       <thead>
         <tr className="text-xs text-ink-2">
           <th scope="col" className="pb-1.5 text-left font-normal">{t("learn.others")}</th>
-          {ends && <th scope="col" className="pb-1.5 pl-3 text-right font-normal">{t("inblock.epoch", { n: ends.epoch })}</th>}
-          <th scope="col" className="pb-1.5 pl-3 text-right font-normal">{ends && t("inblock.epoch", { n: ends.at })}</th>
+          {ends && <th scope="col" className="pb-1.5 pl-3 text-right font-normal">{t("chart.epochN", { n: ends.epoch })}</th>}
+          <th scope="col" className="pb-1.5 pl-3 text-right font-normal">{ends && t("chart.epochN", { n: ends.at })}</th>
         </tr>
       </thead>
       <tbody>

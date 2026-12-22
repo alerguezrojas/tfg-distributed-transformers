@@ -16,6 +16,7 @@ import {
 } from "../../lib/cases";
 import { cn } from "../../lib/utils";
 import { Section, Segmented } from "../ui/primitives";
+import { CamStrip } from "./CamStrip";
 
 type Layer = "tissue" | "cam";
 
@@ -124,6 +125,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
             </div>
           </div>
         </figure>
+        {cur.has_cam && <CamStrip runId={runId} k={cur.index} />}
     </Section>
   );
 }

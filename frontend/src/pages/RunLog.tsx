@@ -1,12 +1,15 @@
 import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
+import { Timeline } from "../components/console/Timeline";
 import { LogView } from "../components/log/LogView";
 import { SettingsTable } from "../components/log/SettingsTable";
 import { PageTitle, Section } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
+import { useRunStream } from "../lib/consoleStream";
 
-/** "Log": every setting and the command of the run, and the training log itself. */
+/** "Log": every setting and the command of the run, what happened epoch by epoch and the training
+ * log itself. */
 export function RunLog() {
   const detail = useOutletContext<RunDetail>();
   const t = useT();
@@ -16,9 +19,22 @@ export function RunLog() {
       <Section className="mt-0 border-t-0 pt-0" title={t("logpage.settings")} description={t("logpage.settingsDesc")}>
         <SettingsTable detail={detail} />
       </Section>
+      <RunTimeline key={detail.run.id} runId={detail.run.id} />
       <Section title={t("logpage.log")} description={t("logpage.logDesc")}>
         <LogView runId={detail.run.id} />
       </Section>
     </Page>
+  );
+}
+
+/** The events of the run in order; an old run without them has only its log. */
+function RunTimeline({ runId }: { runId: string }) {
+  const t = useT();
+  const { state } = useRunStream(runId);
+  if (state.timeline.length === 0) return null;
+  return (
+    <Section title={t("console.timeline")} description={t("console.timelineDesc")}>
+      <Timeline state={state} />
+    </Section>
   );
 }

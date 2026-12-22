@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/api/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Benchmarks launched from the web
+         * @description Newest first. The reports they write are in ``/predictor/benchmarks``.
+         */
+        get: operations["list_benchmarks_api_benchmarks_get"];
+        put?: never;
+        /**
+         * Measure this machine
+         * @description Starts it as a detached process, only when nothing else is running: it measures the GPU.
+         */
+        post: operations["start_benchmark_api_benchmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/benchmarks/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a benchmark */
+        post: operations["stop_benchmark_api_benchmarks__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare": {
         parameters: {
             query?: never;
@@ -1649,6 +1690,57 @@ export interface components {
             /** Model */
             model: string;
         };
+        /** BenchmarkJob */
+        BenchmarkJob: {
+            /**
+             * Batch
+             * @description Batch size being measured.
+             */
+            batch?: number | null;
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /** Command */
+            command: string;
+            /** Config */
+            config: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Gpu */
+            gpu: number;
+            /** Id */
+            id: string;
+            /**
+             * Model
+             * @description Empty: the config's.
+             */
+            model: string;
+            /** Precision */
+            precision: string;
+            /**
+             * Report
+             * @description Id of the report it wrote.
+             */
+            report?: string | null;
+            /** Started */
+            started: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "finished" | "failed" | "unknown";
+            /**
+             * Step
+             * @description Measurements started, of ``steps``; 0 while it loads the model.
+             */
+            step: number;
+            /** Steps */
+            steps: number;
+            /** Stopped */
+            stopped: boolean;
+        };
         /** BenchmarkPrecision */
         BenchmarkPrecision: {
             /** Fp32 Img S */
@@ -1659,6 +1751,44 @@ export interface components {
             tc_img_s: number;
             /** Tc Precision */
             tc_precision: string;
+        };
+        /** BenchmarkRequest */
+        BenchmarkRequest: {
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /**
+             * Compare Precision
+             * @description Also fp32 against the best Tensor-core precision.
+             * @default false
+             */
+            compare_precision: boolean;
+            /**
+             * Config
+             * @description Config whose dataset and options are measured.
+             */
+            config: string;
+            /**
+             * Gpu
+             * @default 0
+             */
+            gpu: number;
+            /**
+             * Model
+             * @description None: the config's.
+             */
+            model?: string | null;
+            /**
+             * Precision
+             * @default fp32
+             * @enum {string}
+             */
+            precision: "fp32" | "tf32" | "amp" | "bf16";
+            /**
+             * Tracing
+             * @description Also with trace simple, to see what recording costs.
+             * @default false
+             */
+            tracing: boolean;
         };
         /** BenchmarkRow */
         BenchmarkRow: {
@@ -1677,6 +1807,8 @@ export interface components {
             /** Trace */
             trace: string;
         };
+        /** BenchmarkStop */
+        BenchmarkStop: Record<string, never>;
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -7159,6 +7291,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_benchmarks_api_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"][];
+                };
+            };
+        };
+    };
+    start_benchmark_api_benchmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_benchmark_api_benchmarks__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_compare_api_compare_get: {
         parameters: {
             query: {

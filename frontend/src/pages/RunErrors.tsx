@@ -3,11 +3,11 @@ import { useMemo } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
-import { ErrorsCtx, type ErrorsContext } from "../components/errors/context";
+import { DynamicsView } from "../components/inside/DynamicsView";
+import { ErrorsCtx, useErrors, type ErrorsContext } from "../components/errors/context";
 import { LabelledSelect } from "../components/errors/common";
 import { CalibrationView } from "../components/errors/CalibrationView";
 import { ConfusionView } from "../components/errors/ConfusionView";
-import { MisclassifiedView } from "../components/errors/MisclassifiedView";
 import { OperatingView } from "../components/errors/OperatingView";
 import { PerClassView } from "../components/errors/PerClassView";
 import { RocPrView } from "../components/errors/RocPrView";
@@ -26,10 +26,15 @@ const VIEWS: Record<ViewKey, () => React.JSX.Element> = {
   curves: RocPrView,
   calibration: CalibrationView,
   operating: OperatingView,
-  subgroups: SubgroupsView,
-  misclassified: MisclassifiedView,
   samples: SamplesView,
+  difficulty: Difficulty,
+  subgroups: SubgroupsView,
 };
+
+/** Which samples the model learnt soon, late or never. */
+function Difficulty() {
+  return <DynamicsView runId={useErrors().id} />;
+}
 
 /** "Where and how does it go wrong?": eight views of the model's mistakes. The view, source, epoch,
  * data and threshold live in the URL; the views without data go last, dimmed, and say what they need. */

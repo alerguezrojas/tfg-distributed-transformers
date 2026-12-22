@@ -458,6 +458,114 @@
         "title": "BenchmarkItem",
         "type": "object"
       },
+      "BenchmarkJob": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batch size being measured.",
+            "title": "Batch"
+          },
+          "batch_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Batch Sizes",
+            "type": "array"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "description": "Empty: the config's.",
+            "title": "Model",
+            "type": "string"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the report it wrote.",
+            "title": "Report"
+          },
+          "started": {
+            "title": "Started",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "finished",
+              "failed",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "description": "Measurements started, of ``steps``; 0 while it loads the model.",
+            "title": "Step",
+            "type": "integer"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stopped",
+          "model",
+          "config",
+          "precision",
+          "batch_sizes",
+          "gpu",
+          "started",
+          "step",
+          "steps",
+          "command"
+        ],
+        "title": "BenchmarkJob",
+        "type": "object"
+      },
       "BenchmarkPrecision": {
         "properties": {
           "fp32_img_s": {
@@ -484,6 +592,75 @@
           "speedup"
         ],
         "title": "BenchmarkPrecision",
+        "type": "object"
+      },
+      "BenchmarkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Batch Sizes",
+            "type": "array"
+          },
+          "compare_precision": {
+            "default": false,
+            "description": "Also fp32 against the best Tensor-core precision.",
+            "title": "Compare Precision",
+            "type": "boolean"
+          },
+          "config": {
+            "description": "Config whose dataset and options are measured.",
+            "maxLength": 200,
+            "title": "Config",
+            "type": "string"
+          },
+          "gpu": {
+            "default": 0,
+            "maximum": 63.0,
+            "minimum": 0.0,
+            "title": "Gpu",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the config's.",
+            "title": "Model"
+          },
+          "precision": {
+            "default": "fp32",
+            "enum": [
+              "fp32",
+              "tf32",
+              "amp",
+              "bf16"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "tracing": {
+            "default": false,
+            "description": "Also with trace simple, to see what recording costs.",
+            "title": "Tracing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "batch_sizes"
+        ],
+        "title": "BenchmarkRequest",
         "type": "object"
       },
       "BenchmarkRow": {
@@ -551,6 +728,12 @@
           "oom"
         ],
         "title": "BenchmarkRow",
+        "type": "object"
+      },
+      "BenchmarkStop": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "BenchmarkStop",
         "type": "object"
       },
       "BenchmarkView": {
@@ -13925,12 +14108,133 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch and download routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/benchmarks": {
+      "get": {
+        "description": "Newest first. The reports they write are in ``/predictor/benchmarks``.",
+        "operationId": "list_benchmarks_api_benchmarks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkJob"
+                  },
+                  "title": "Response List Benchmarks Api Benchmarks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Benchmarks launched from the web",
+        "tags": [
+          "benchmarks"
+        ]
+      },
+      "post": {
+        "description": "Starts it as a detached process, only when nothing else is running: it measures the GPU.",
+        "operationId": "start_benchmark_api_benchmarks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Measure this machine",
+        "tags": [
+          "benchmarks"
+        ]
+      }
+    },
+    "/api/benchmarks/{job_id}/stop": {
+      "post": {
+        "operationId": "stop_benchmark_api_benchmarks__job_id__stop_post",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a benchmark",
+        "tags": [
+          "benchmarks"
+        ]
+      }
+    },
     "/api/compare": {
       "get": {
         "description": "Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1\nper class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``\naverages the runs that differ only in the seed (default: when there are some).",
