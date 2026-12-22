@@ -95,6 +95,8 @@ class RunEstimateInputs:
     notes: tuple[str, ...] = ()
     micro_batches: int | None = None   # GPipe micro-batches (pipeline runs)
     variant: str = ""                  # ddp with ZeRO / gradient compression: not modelled
+    grad_checkpointing: bool = False   # memory options: they change the speed (the benchmark has them)
+    grad_accum_steps: int = 1
     disk: str = "ssd"                  # "ram" for a dataset held in memory (no disk floor)
 
     @property
@@ -222,7 +224,8 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
         img_size=img_size, in_chans=in_chans, num_classes=num_classes, n_train=n_train,
         n_val=n_val, batch_per_gpu=batch, n_gpus=n_gpus, gpu=gpu, gpu_source=source,
         notes=tuple(notes), micro_batches=_int(config_line.get("micro_batches")),
-        variant=variant, disk=disk)
+        variant=variant, disk=disk, grad_checkpointing=tcfg.get("grad_checkpointing") is True,
+        grad_accum_steps=_int(tcfg.get("grad_accum_steps")) or 1)
 
 
 def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],

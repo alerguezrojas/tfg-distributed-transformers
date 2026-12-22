@@ -484,6 +484,8 @@ def test_a_run_is_checked_against_its_prediction_and_its_benchmark(client):
     url = f"/api/runs/{DAY}_100000/check"
     body = client.get(url).json()
     assert body["available"] and body["benchmark_id"] is None and body["can_measure"]
+    # Checked before the report exists: the table has to notice it when it arrives.
+    assert next(r for r in _wait(client)["rows"] if r["run_id"] == f"{DAY}_100000")["benchmark_s"] is None
     epoch = body["rows"][0]
     assert epoch["key"] == "epoch" and epoch["measured"] == pytest.approx(100.0)
     assert epoch["benchmark"] is None and epoch["predicted"] > 0

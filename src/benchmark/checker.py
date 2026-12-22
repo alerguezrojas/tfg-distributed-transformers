@@ -111,6 +111,8 @@ class BenchmarkChecker:
             disk_info=disk_info,
             dataset_name=self._spec.name,
             img_size=input_size(model),
+            grad_checkpointing=bool(self._train_cfg.get("grad_checkpointing", False)),
+            grad_accum_steps=int(self._train_cfg.get("grad_accum_steps") or 1),
             in_chans=self._spec.in_channels,
         )
 

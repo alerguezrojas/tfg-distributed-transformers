@@ -50,6 +50,16 @@ def test_another_setup_is_not_taken_for_it_and_says_what_differs(report, word):
     assert got is None and word in why
 
 
+def test_the_memory_options_have_to_be_the_same():
+    plain, saving = _report(), _report("benchmark_02122026_100000", grad_checkpointing=1, grad_accum_steps=1)
+    assert match_benchmark([plain, saving], RUN)[0].report == plain[2]["report_id"]
+    run = dataclasses.replace(RUN, grad_checkpointing=True)
+    assert match_benchmark([plain, saving], run)[0].report == saving[2]["report_id"]
+    got, why = match_benchmark([plain], run)
+    assert got is None and "gradient checkpointing on" in why
+    assert match_benchmark([plain], dataclasses.replace(RUN, grad_accum_steps=4))[0] is None
+
+
 def test_the_latest_report_wins_by_date_not_by_text():
     old, new = _report("benchmark_30112026_100000", ips=100.0), _report("benchmark_02122026_100000")
     assert match_benchmark([new, old], RUN)[0].report == "benchmark_02122026_100000"

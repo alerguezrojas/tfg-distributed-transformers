@@ -30,6 +30,7 @@ from src.web.run_prediction import (
     PRIOR_DATASET, is_linear_probe, machine_gpu, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
 )
 from src.web.run_check import (
+    architecture,
     CheckRow, Measured, check_rows, counts_every_gpu, error_pct, match_benchmark, run_measures,
 )
 from src.web.run_registry import RunInfo, discover_benchmark_csvs
@@ -128,20 +129,28 @@ class RunEngine:
                     meta, table = parse_benchmark_csv(p)
                 except (OSError, ValueError):
                     continue
-                meta["report_id"] = p.stem
+                meta["report_id"], meta["version"] = p.stem, (str(p), _version(p))
                 parsed.append((p.parent.parent.name, meta.get("model_name", "?"), meta, table))
             self._benchmarks = (key, parsed)
         return self._benchmarks[1]
 
     def _pending(self, lang: str) -> list[RunInfo]:
-        runs = self._store.runs()
+        runs, key = self._store.runs(), self._keys()
         with self._lock:
             return [r for r in runs
-                    if self._done.get((lang, r.run_id), (None,))[0] != self._key(r)]
+                    if self._done.get((lang, r.run_id), (None,))[0] != key(r)]
 
-    @staticmethod
-    def _key(run: RunInfo) -> tuple:
-        return _version(run.log_path), _version(run.epoch_csv_path) if run.epoch_csv_path else (0, 0)
+    def _keys(self) -> Callable[[RunInfo], tuple]:
+        """The version of what a run's prediction reads: its log, its epoch table and the benchmark
+        reports of its network (a new report changes what the run is compared with)."""
+        of_network: dict[str, tuple] = {}
+        for _env, model, meta, _table in self._benchmark_reports():
+            of_network[architecture(model)] = (*of_network.get(architecture(model), ()), meta["version"])
+
+        def key(run: RunInfo) -> tuple:
+            return (_version(run.log_path), _version(run.epoch_csv_path) if run.epoch_csv_path else (0, 0),
+                    of_network.get(architecture(run.model), ()))
+        return key
 
     # ── one run ─────────────────────────────────────────────────────────────────
 
@@ -219,10 +228,10 @@ class RunEngine:
         """Predict every run that is new or changed (newest first), with the texts in ``lang``
         (default: the request's). Blocking: tests call it directly, the page lets a thread do it."""
         lang = lang or get_lang()
-        reports = self._benchmark_reports()
+        reports, key_of = self._benchmark_reports(), self._keys()
         with use_lang(lang):
             for run in sorted(self._pending(lang), key=lambda r: r.sort_key, reverse=True):
-                key = self._key(run)
+                key = key_of(run)
                 try:
                     record = self.predict_run(run, reports)
                 except Exception:      # a log that cannot be read must not stop the others

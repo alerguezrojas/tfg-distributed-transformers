@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.data.cards import CARDS
 from src.web import dataset_local
-from src.web.data_paths import dataset_location
+from src.web.data_paths import active_dataset_folder
 
 WEIGHTS = "model.safetensors"        # the file timm looks for first
 _PREFIX = "models--timm--"
@@ -39,9 +39,10 @@ def downloadable_datasets() -> list[str]:
 
 
 def dataset_folder(name: str, environ=None, machines_dir: Path | None = None) -> Path | None:
-    """The folder of the machine's profile where the files of ``name`` go, if there is one."""
-    where = dataset_location(name, environ, machines_dir)
-    return where[1] if where else None
+    """The folder where this machine reads ``name`` from when it trains, whether it exists or not;
+    ``None`` if its profile does not say. It is the only place a download may write to: another
+    profile's folder may exist here and still not be the one the training opens."""
+    return active_dataset_folder(name, environ, machines_dir)
 
 
 def dataset_here(name: str, environ=None, machines_dir: Path | None = None) -> bool:

@@ -310,13 +310,12 @@ def list_jobs(jobs_dir: Path | None = None) -> list[dict]:
     base = Path(jobs_dir or JOBS_DIR)
     if not base.is_dir():
         return []
+    # By when they started: the ids begin with the day of the month, so their names do not sort.
+    records = [r for f in base.iterdir() if _ID_RE.fullmatch(f.name) and (r := load(f.name, base))]
     out = []
-    for folder in sorted(base.iterdir(), reverse=True):
-        if not _ID_RE.fullmatch(folder.name) or load(folder.name, base) is None:
-            continue
-        record = load(folder.name, base)
-        done = exit_info(folder.name, base) or {}
-        out.append({**asdict(record), "status": status(folder.name, base),
+    for record in sorted(records, key=lambda r: (r.started, r.id), reverse=True):
+        done = exit_info(record.id, base) or {}
+        out.append({**asdict(record), "status": status(record.id, base),
                     "exit_code": done.get("exit_code")})
     return out
 

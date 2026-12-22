@@ -206,7 +206,7 @@ describe("Measure this machine", () => {
 
   it("fills the form in with the setup of a run, in fp32 when it recorded no precision", async () => {
     const config = launchOptions().configs.at(-1)!.path;
-    const form = { strategy: "single", config, model: "vit_small_patch16_224", batch_size: 48, precision: null };
+    const form = { strategy: "single", config, model: "vit_small_patch16_224", batch_size: 48, precision: null, overrides: { "model.img_size": "384", "training.lr": "0.1" } };
     mockApi({ ...PAGE, "/api/launch/prefill": { source: { kind: "run", id: "r1", label: "ViT-S on DermaMNIST" }, form, notes: [] } });
     renderAt("/predictor?view=benchmark&measure=r1");
     expect(await screen.findByLabelText(/^Batch sizes/)).toHaveValue("48");
@@ -214,6 +214,7 @@ describe("Measure this machine", () => {
     expect(screen.getByRole("combobox", { name: "Precision" })).toHaveValue("fp32");
     expect(screen.getByLabelText(/^Config/)).toHaveValue(config);
     expect(screen.getByText(/Filled in from ViT-S on DermaMNIST/)).toBeInTheDocument();
+    expect(screen.getByText("With the options that run changed: model.img_size=384.")).toBeInTheDocument();
   });
 
   it("opens the new report when it ends", async () => {

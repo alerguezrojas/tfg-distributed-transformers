@@ -4,7 +4,7 @@ same setup, next to what the run measured (pure: no Streamlit, no torch, no file
 The three sources are independent: the prediction is a formula fed with the run's own setup, the
 benchmark is a few steps timed on the same GPU model, and the run is the whole training. They are
 only set side by side when they talk about the same thing, so ``match_benchmark`` asks for the same
-network, GPU, input size, batch and precision, and says which of them is missing when there is no
+network, GPU, input size, memory options, batch and precision, and says which of them is missing when there is no
 such report instead of taking the closest one.
 """
 from __future__ import annotations
@@ -111,6 +111,18 @@ def _ddp_speedup(meta: Mapping, n_gpus: int) -> float | None:
     return None
 
 
+def _memory_options(meta: Mapping) -> tuple[bool, int]:
+    """``(gradient checkpointing, accumulation steps)`` of a report; those of before 22/12/2026 do
+    not say, and were made with the default configs: none."""
+    return bool(meta.get("grad_checkpointing")), int(meta.get("grad_accum_steps") or 1)
+
+
+def _options_text(inp: RunEstimateInputs) -> str:
+    return tr("gradient checkpointing {c} and {k} accumulation step(s)",
+              "gradient checkpointing {c} y {k} paso(s) de acumulación",
+              c=tr("on", "activado") if inp.grad_checkpointing else tr("off", "desactivado"), k=inp.grad_accum_steps)
+
+
 def _stamp(meta: Mapping) -> tuple:
     """Sort key: the date of a report (``benchmark_DDMMYYYY_HHMMSS``), the latest last."""
     parts = str(meta.get("report_id", "")).split("_")
@@ -141,6 +153,9 @@ def match_benchmark(reports: Sequence[tuple], inp: RunEstimateInputs) -> tuple[M
         (lambda m, t: report_img_size(m) == inp.img_size,
          tr("It has been measured on this GPU, but not with images of {s} px.",
             "Se ha medido en esta GPU, pero no con imágenes de {s} px.", s=inp.img_size)),
+        (lambda m, t: _memory_options(m) == (inp.grad_checkpointing, inp.grad_accum_steps),
+         tr("It has been measured on this GPU, but not with {o}.",
+            "Se ha medido en esta GPU, pero no con {o}.", o=_options_text(inp))),
         (lambda m, t: _precision_factor(m, inp.precision) is not None,
          tr("It has been measured on this GPU, but not in {p}.",
             "Se ha medido en esta GPU, pero no en {p}.", p=inp.precision)),
@@ -182,7 +197,9 @@ def _measured(meta: Mapping, row: Mapping, inp: RunEstimateInputs) -> Measured:
     power = _float(row.get("avg_power_w"))
     energy = None
     if power and one_train is not None and one_eval is not None:
-        # The same work in total whatever the number of GPUs: the energy is not divided.
+        # The same work in total whatever the number of GPUs: the energy is not divided. With several it
+        # is a lower bound (they also draw power while they wait for each other): 10, 28 and 14 % under
+        # in the three runs that can tell, 22/12/2026; too few to fit how much.
         energy = power * (one_train + eval_power_fraction_for(inp.gpu) * one_eval) / 3600.0
     vram = _float(row.get("peak_vram_gb"))
     if str(meta.get("precision") or "fp32") != inp.precision:

@@ -24,7 +24,7 @@ def parse_benchmark_csv(csv_path: Path) -> tuple[dict, pd.DataFrame]:
     sizes: dict = {}
     gpu_info: dict = {}
     precision_mode: str = ""
-    input_size: str = ""
+    input_size: list[str] = []
     precision_cmp: dict = {}
     model_mem: dict = {}
     cpu_info: dict = {}
@@ -84,9 +84,9 @@ def parse_benchmark_csv(csv_path: Path) -> tuple[dict, pd.DataFrame]:
                     sizes = dict(zip(header_sizes, row[1:]))
 
             elif tag == "#input":
-                # row is ["#input","img_size","in_chans"] then ["#input","224","3"]
+                # ["#input","img_size","in_chans","grad_checkpointing","grad_accum_steps"], then the values
                 if row[1:] and row[1] != "img_size":
-                    input_size = row[1]
+                    input_size = row[1:]
 
             elif tag == "#gpu":
                 if not header_gpu:
@@ -203,8 +203,9 @@ def parse_benchmark_csv(csv_path: Path) -> tuple[dict, pd.DataFrame]:
             combined["nfs_factor"] = float(sizes["nfs_factor"])
         except (ValueError, TypeError):
             pass
-    if input_size.isdigit():
-        combined["img_size"] = int(input_size)
+    for key, value in zip(("img_size", "in_chans", "grad_checkpointing", "grad_accum_steps"), input_size):
+        if value.isdigit() and key != "in_chans":
+            combined[key] = int(value)
     if gpu_info:
         for k in ("sm_count", "cuda_cores", "tensor_cores"):
             if k in gpu_info:

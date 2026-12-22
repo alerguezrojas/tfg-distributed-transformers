@@ -134,4 +134,7 @@ class BenchmarkReport:
     prediction_note: str = ""   # why there is no performance prediction (other dataset)
     # input the model was measured at (a run at another resolution is not comparable)
     img_size: int | None = None
+    # memory options it was measured with (they change its speed)
+    grad_checkpointing: bool = False
+    grad_accum_steps: int = 1
     in_chans: int | None = None

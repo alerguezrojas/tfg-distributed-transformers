@@ -638,6 +638,15 @@
             "description": "None: the config's.",
             "title": "Model"
           },
+          "overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Options of a run that change its speed: input size, gradient checkpointing and accumulation.",
+            "maxProperties": 4,
+            "title": "Overrides",
+            "type": "object"
+          },
           "precision": {
             "default": "fp32",
             "enum": [

@@ -113,8 +113,7 @@ def test_list_jobs_newest_first(fake_cmd, tmp_path, started):
     second = runner.launch(JobSpec(config=CONFIG), tmp_path)
     started.append(second)
     ids = [j["id"] for j in runner.list_jobs(tmp_path)]
-    assert set(ids) == {first.id, second.id}
-    assert ids == sorted(ids, reverse=True)
+    assert ids == [second.id, first.id]
 
 
 def test_never_signals_own_group():
@@ -475,3 +474,15 @@ def test_status_reaps_a_job_that_wrote_exit_but_is_still_closing(tmp_path, monke
     assert runner.status(rec.id, tmp_path) == runner.FINISHED
     assert rec.pid not in runner._CHILDREN
     assert child.waited and child.waited[-1] > 0
+
+
+def test_jobs_are_listed_by_date_also_across_the_new_year(tmp_path):
+    from datetime import datetime
+    days = {"31122026_235900_aaaa": datetime(2026, 12, 31, 23, 59), "02012027_100000_bbbb": datetime(2027, 1, 2, 10),
+            "20122026_100000_cccc": datetime(2026, 12, 20, 10)}
+    for job_id, when in days.items():
+        record = runner.JobRecord(id=job_id, command=["x"], pid=0, pgid=0, gpus=[], started=when.timestamp(),
+                                  user="u", git=None, spec={}, state="started")
+        (tmp_path / job_id).mkdir()
+        (tmp_path / job_id / "job.json").write_text(json.dumps(asdict(record)))
+    assert [j["id"][:8] for j in runner.list_jobs(tmp_path)] == ["02012027", "31122026", "20122026"]

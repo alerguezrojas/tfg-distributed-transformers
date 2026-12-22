@@ -43,7 +43,8 @@ def list_benchmarks(state: LaunchState = Depends(get_state)) -> list[bs.Benchmar
 def start_benchmark(body: bs.BenchmarkRequest, state: LaunchState = Depends(get_state)) -> bs.BenchmarkJob:
     """Starts it as a detached process, only when nothing else is running: it measures the GPU."""
     fields = body.model_dump()
-    spec = benchmarks.BenchSpec(**{**fields, "batch_sizes": tuple(fields["batch_sizes"])})
+    spec = benchmarks.BenchSpec(**{**fields, "batch_sizes": tuple(fields["batch_sizes"]),
+                                   "overrides": tuple(f"{k}={v}" for k, v in fields["overrides"].items())})
     try:
         with state.lock:                               # a launch and a benchmark cannot both find the GPU free
             job_id = benchmarks.start(spec, state.jobs_dir)

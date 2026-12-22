@@ -9,6 +9,9 @@ import { WriteNotice, useCanWrite } from "../explore/DownloadAction";
 import { Button, Check, Input, Panel, Select } from "../ui/primitives";
 import { Block, Field } from "./common";
 
+/** Options of a run that change what a step costs (``MEASURED`` in src/jobs/benchmarks.py). */
+const MEASURED = ["model.img_size", "data.image_size", "training.grad_checkpointing", "training.grad_accum_steps"];
+
 const PRECISIONS = ["fp32", "amp", "bf16", "tf32"];
 
 /** Measure this machine: the form, how the benchmark in course goes and why the last one failed. A new
@@ -76,8 +79,11 @@ function Form({ options, from }: { options: LaunchOptions; /** The setup of a ru
   const [tracing, setTracing] = useState(false);
   const [gpu, setGpu] = useState(options.gpus[0]?.index ?? 0);
   const batches = parseSizes(sizes);
+  // They belong to the run's own config: with another one they would mean nothing.
+  const overrides = config === from?.config ? Object.fromEntries(Object.entries(from.overrides ?? {}).filter(([k]) => MEASURED.includes(k))) : {};
+  const changed = Object.entries(overrides).map(([k, v]) => `${k}=${v}`).join(", ");
   const start = useMutation({
-    mutationFn: () => api.startBenchmark({ config, model: model.trim() || null, batch_sizes: batches!, precision: precision as BenchmarkRequest["precision"], compare_precision: compare, tracing, gpu }),
+    mutationFn: () => api.startBenchmark({ config, model: model.trim() || null, batch_sizes: batches!, precision: precision as BenchmarkRequest["precision"], compare_precision: compare, tracing, gpu, overrides }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["benchmark-jobs"] }),
   });
   const pickConfig = (path: string) => {
@@ -135,6 +141,7 @@ function Form({ options, from }: { options: LaunchOptions; /** The setup of a ru
             </Field>
           )}
         </div>
+        {changed && <p className="m-0 text-ui text-ink-2 [overflow-wrap:anywhere]">{t("bench.overrides", { o: changed })}</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <Button primary type="submit" disabled={!batches || start.isPending || options.gpus.length === 0}>
             {t("bench.start")}

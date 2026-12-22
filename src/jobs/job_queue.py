@@ -42,6 +42,7 @@ HISTORY_KEPT = 50                   # entries kept in done/ (the oldest are dele
 ENTRY_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 _FILE_RE = re.compile(r"^(\d{15})_([0-9a-f]{8})\.json$")
 
+LAUNCH_LOCK_FILE = ".launching.lock"
 # State of a finished entry.
 LAUNCHING, LAUNCHED, DISCARDED, INTERRUPTED = "launching", "launched", "discarded", "interrupted"
 # State of the worker.
@@ -91,6 +92,20 @@ def _editing(jobs_dir: Path | None) -> Iterator[Path]:
     with open(base / EDIT_LOCK_FILE, "a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield base
+
+
+@contextlib.contextmanager
+def launching(jobs_dir: Path | None = None) -> Iterator[None]:
+    """Held while somebody checks that the GPU is free and starts a process on it. The web and the
+    queue worker are different processes: without it both could find the same GPU free."""
+    try:
+        fcntl = _fcntl()
+    except QueueUnavailable:         # no worker either on such a platform
+        yield
+        return
+    with open(_ensure(jobs_dir) / LAUNCH_LOCK_FILE, "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
 
 
 def _read(path: Path) -> dict | None:

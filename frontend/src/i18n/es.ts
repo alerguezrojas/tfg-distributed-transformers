@@ -1220,6 +1220,7 @@ export const es: Record<MessageKey, string> = {
   "check.openReport": "Abrir el informe del benchmark",
   "secnav.check": "Previsto y medido",
   "pred.r.hBenchmark": "Benchmark",
+  "bench.overrides": "Con las opciones que cambió ese run: {o}.",
   "bench.fromRun": "Rellenado con los datos de {run}. Al terminar, su página comparará las tres cifras.",
   "bench.title": "Medir esta máquina",
   "bench.lead": "Entrena unos pocos batches con imágenes sintéticas del tamaño que usa el dataset y mide la velocidad, la memoria y hasta qué batch cabe. No entrena nada útil ni guarda pesos: escribe un informe en logs/. Necesita la GPU libre y sigue aunque se cierre la página.",

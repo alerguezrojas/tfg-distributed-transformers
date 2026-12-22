@@ -46,6 +46,8 @@ def target_folder(kind: str, name: str) -> Path:
     if folder is None:
         raise Refused(tr("this machine has no folder for MedMNIST: set data_roots.medmnist in its profile (configs/machines/)",
                          "esta máquina no tiene carpeta para MedMNIST: indiquen data_roots.medmnist en su perfil (configs/machines/)"))
+    if not folder.is_dir() and not folder.parent.is_dir():      # a disk that is not mounted
+        raise Refused(tr("{f} does not exist: is its disk mounted?", "{f} no existe: ¿está montado su disco?", f=folder.parent))
     return folder
 
 
@@ -94,13 +96,15 @@ def _published_sha256(repo: str) -> str:
     """The SHA-256 the server announces for the weights. The name of the file in the cache does not
     serve: with Xet it is another hash."""
     from huggingface_hub import get_hf_file_metadata, hf_hub_url
-    return (get_hf_file_metadata(hf_hub_url(repo, local.WEIGHTS), token=False).etag or "").strip('"')
+    found = (get_hf_file_metadata(hf_hub_url(repo, local.WEIGHTS), token=False).etag or "").strip('"')
+    if not _SHA256.fullmatch(found):
+        raise OSError(tr("the server does not publish the SHA-256 of {n}, so it could not be checked: nothing was downloaded",
+                         "el servidor no publica el SHA-256 de {n} y no se podría comprobar: no se ha descargado nada",
+                         n=local.WEIGHTS))
+    return found
 
 
 def _check_sha256(path: Path, expected: str) -> None:
-    if not _SHA256.fullmatch(expected):
-        raise OSError(tr("the server does not publish the SHA-256 of {n}: the file has not been checked",
-                         "el servidor no publica el SHA-256 de {n}: el fichero queda sin comprobar", n=path.name))
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -115,15 +119,26 @@ def _check_sha256(path: Path, expected: str) -> None:
                          "el SHA-256 no es el publicado: se ha borrado el fichero"))
 
 
+def _weights(name: str, size: int, report: Reporter) -> Path:
+    from huggingface_hub import hf_hub_download
+    repo = catalog.models()[name].repo
+    try:
+        expected = _published_sha256(repo)
+        path = Path(hf_hub_download(repo, local.WEIGHTS, token=False, tqdm_class=_bar(report, size)))
+    except OSError:
+        raise
+    except Exception as err:         # the HTTP client of the hub has its own errors, which are not OSError
+        raise OSError(tr("Hugging Face did not answer: {e}", "Hugging Face no respondió: {e}",
+                         e=str(err) or type(err).__name__)) from err
+    _check_sha256(path, expected)
+    return path
+
+
 def fetch(kind: str, name: str, report: Reporter | None = None) -> Path:
     report = report or Reporter()
     size, folder = check(kind, name)
     if kind == "model":
-        from huggingface_hub import hf_hub_download
-        repo = catalog.models()[name].repo
-        expected = _published_sha256(repo)
-        path = Path(hf_hub_download(repo, local.WEIGHTS, token=False, tqdm_class=_bar(report, size)))
-        _check_sha256(path, expected)
+        path = _weights(name, size, report)
     else:
         from src.data.medmnist import SUBSETS, download
         path = download(SUBSETS[name], folder, progress=report)

@@ -1799,6 +1799,13 @@ export interface components {
              */
             model?: string | null;
             /**
+             * Overrides
+             * @description Options of a run that change its speed: input size, gradient checkpointing and accumulation.
+             */
+            overrides?: {
+                [key: string]: string;
+            };
+            /**
              * Precision
              * @default fp32
              * @enum {string}

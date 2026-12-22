@@ -112,10 +112,13 @@ def _drain(jobs_dir, poll_s, sleep, launch, status, gpus) -> int:
             continue
         if v.wait:
             v = Verdict(reason="nvidia-smi lists no GPU, so the chosen ones cannot be used")
-        entry = job_queue.claim_next(jobs_dir, expect=first["id"])
-        if entry is None:
-            continue                                   # it moved or was removed meanwhile
-        job_id, reason = (None, v.reason) if v.reason else _launch(entry, jobs_dir, launch)
+        with job_queue.launching(jobs_dir):
+            if not v.reason and busy(jobs_dir):
+                continue                               # the web started something since the check
+            entry = job_queue.claim_next(jobs_dir, expect=first["id"])
+            if entry is None:
+                continue                               # it moved or was removed meanwhile
+            job_id, reason = (None, v.reason) if v.reason else _launch(entry, jobs_dir, launch)
         if job_id is None:
             job_queue.finish(entry, reason=reason, jobs_dir=jobs_dir)
             continue

@@ -218,7 +218,7 @@ def launch_job(body: ls.LaunchRequest, state: LaunchState = Depends(get_state),
     (``src/jobs/runner.launch``). Warnings need ``confirm_warnings``. A second request with the
     same ``idempotency_key`` returns the first job and launches nothing."""
     fingerprint = _fingerprint(body)
-    with state.lock:
+    with state.lock, job_queue.launching(state.jobs_dir):
         seen = state.seen.get(body.idempotency_key)
         if seen is not None:
             if seen[0] != fingerprint:

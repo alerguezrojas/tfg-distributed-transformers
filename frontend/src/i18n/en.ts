@@ -1219,6 +1219,7 @@ export const en = {
   "check.openReport": "Open the benchmark report",
   "secnav.check": "Expected and measured",
   "pred.r.hBenchmark": "Benchmark",
+  "bench.overrides": "With the options that run changed: {o}.",
   "bench.fromRun": "Filled in from {run}. When it ends, its page will compare the three figures.",
   "bench.title": "Measure this machine",
   "bench.lead": "Trains a few batches of synthetic images of the dataset's size and measures the speed, the memory and the largest batch that fits. It trains nothing useful and keeps no weights: it writes a report to logs/. It needs the GPU free and goes on if this page is closed.",

@@ -122,9 +122,53 @@ def test_weights_with_another_sha256_are_removed_with_their_blob(tmp_path):
     assert not snap.is_symlink() and not (tmp_path / "blobs" / "xet").exists()
 
 
-def test_weights_are_not_said_to_be_checked_without_a_published_sum(tmp_path):
-    with pytest.raises(OSError, match="not been checked"):
-        fetch._check_sha256(_cached(tmp_path, b"weights"), "not-a-sha")
+def _hub(monkeypatch, etag):
+    """A Hugging Face that announces ``etag`` (or raises it); returns the downloads it is asked for."""
+    import huggingface_hub as hub
+    asked = []
+
+    def metadata(*_a, **_k):
+        if isinstance(etag, Exception):
+            raise etag
+        return type("Meta", (), {"etag": etag})()
+    monkeypatch.setattr(hub, "get_hf_file_metadata", metadata)
+    monkeypatch.setattr(hub, "hf_hub_download", lambda *a, **k: asked.append(a))
+    monkeypatch.setattr(local, "free_bytes", lambda folder: 10 ** 13)
+    return asked
+
+
+def test_weights_without_a_published_sum_are_not_downloaded(monkeypatch):
+    asked = _hub(monkeypatch, '"not-a-sha"')
+    with pytest.raises(OSError, match="nothing was downloaded"):
+        fetch.fetch("model", MODEL)
+    assert asked == []
+
+
+def test_without_network_main_says_so_instead_of_a_traceback(monkeypatch, capsys):
+    _hub(monkeypatch, RuntimeError("connection refused"))        # the hub's HTTP errors are not OSError
+    assert fetch.main(["model", MODEL]) == 1
+    assert capsys.readouterr().err.strip() == "error: Hugging Face did not answer: connection refused"
+
+
+def test_a_dataset_goes_to_the_folder_of_the_active_profile_and_no_other(tmp_path):
+    mine, other = tmp_path / "disk" / "medmnist", tmp_path / "other"
+    other.mkdir()
+    machines = tmp_path / "machines"
+    machines.mkdir()
+    for name, root in (("mine", mine), ("other", other)):
+        (machines / f"{name}.yaml").write_text(yaml.safe_dump({"data_roots": {"medmnist": str(root)}}), encoding="utf-8")
+    env = {"PARAVIT_MACHINE": "mine"}
+    assert local.dataset_folder(BLOOD, env, machines) == mine           # not there yet, and still that one
+    assert not local.dataset_here(BLOOD, env, machines)
+
+
+def test_a_folder_on_a_disk_that_is_not_mounted_is_not_created(tmp_path, monkeypatch):
+    monkeypatch.setattr(local, "dataset_folder", lambda name: tmp_path / "disk" / "medmnist")
+    with pytest.raises(fetch.Refused, match="is its disk mounted"):
+        fetch.check("dataset", BLOOD)
+    (tmp_path / "disk").mkdir()
+    monkeypatch.setattr(local, "free_bytes", lambda folder: 10 ** 13)
+    assert fetch.check("dataset", BLOOD)[1] == tmp_path / "disk" / "medmnist"
 
 
 def test_main_prints_the_reason_in_the_language_asked(capsys):

@@ -12,7 +12,7 @@ import threading
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from src.jobs import hardware, preflight, runner
+from src.jobs import hardware, job_queue, preflight, runner
 from src.jobs.spec import RANGES, JobSpec
 
 EPOCHS = 30                          # only scales the time estimate of the report
@@ -20,6 +20,8 @@ MAX_BATCHES = 8
 SHOWN = 20                           # the newest benchmarks that are looked at
 _STEP = re.compile(r"^Benchmark (\d+)/(\d+): batch=(\d+)", re.MULTILINE)
 _REPORT = re.compile(r"CSV guardado: .*?(benchmark_\d{8}_\d{6})\.csv")
+#: Options of the config that change what a step costs.
+MEASURED = ("model.img_size", "data.image_size", "training.grad_checkpointing", "training.grad_accum_steps")
 _LOCK = threading.Lock()
 
 
@@ -45,9 +47,13 @@ class BenchSpec:
     compare_precision: bool = False
     tracing: bool = False              # measure each batch size with trace simple too
     gpu: int = 0
+    overrides: tuple[str, ...] = ()    # ``key=value`` of MEASURED, to measure the setup of a run
 
     def validate(self) -> list[str]:
-        problems = JobSpec(config=self.config, model=self.model, precision=self.precision, gpus=(self.gpu,)).validate()
+        problems = JobSpec(config=self.config, model=self.model, precision=self.precision, gpus=(self.gpu,),
+                           overrides=self.overrides).validate()
+        problems += [f"override '{o}' does not change a measurement" for o in self.overrides
+                     if o.partition("=")[0] not in MEASURED]
         low, high = RANGES["batch_size"]
         sizes = self.batch_sizes
         if not 1 <= len(sizes) <= MAX_BATCHES:
@@ -62,7 +68,8 @@ class BenchSpec:
         cmd = cli.build_benchmark_cmd(
             [self.model] if self.model else None, sorted(set(self.batch_sizes)), EPOCHS,
             ["off", "simple"] if self.tracing else ["off"], config=self.config,
-            precision=self.precision, compare_precision=self.compare_precision)
+            precision=self.precision, compare_precision=self.compare_precision,
+            overrides=list(self.overrides) or None)
         return [cmd[0], "-u", *cmd[1:]]                # unbuffered: the page follows its lines
 
 
@@ -133,7 +140,7 @@ def start(spec: BenchSpec, jobs_dir: Path | None = None) -> str:
     problems = spec.validate()
     if problems:
         raise Refused("; ".join(problems))
-    with _LOCK:
+    with _LOCK, job_queue.launching(jobs_dir):
         _check_free(spec.gpu, jobs_dir)
         record = runner.start(spec.command(), asdict(spec), (spec.gpu,), jobs_dir=folder(jobs_dir))
     return record.id

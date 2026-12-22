@@ -16,6 +16,9 @@ class BenchmarkRequest(BaseModel):
     compare_precision: bool = Field(default=False, description="Also fp32 against the best Tensor-core precision.")
     tracing: bool = Field(default=False, description="Also with trace simple, to see what recording costs.")
     gpu: int = Field(default=0, ge=0, le=63)
+    overrides: dict[str, str] = Field(default_factory=dict, max_length=4,
+                                      description="Options of a run that change its speed: input size, gradient "
+                                                  "checkpointing and accumulation.")
 
 
 class BenchmarkStop(BaseModel):

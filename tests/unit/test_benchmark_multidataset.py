@@ -118,6 +118,15 @@ def test_convergence_study_works_with_auxiliary_heads():
     assert checker._run_convergence_study(model) is not None
 
 
+def test_the_report_keeps_the_input_and_the_memory_options_it_was_measured_with(tmp_path, monkeypatch):
+    from src.web.benchmark_parser import parse_benchmark_csv
+    monkeypatch.chdir(tmp_path)
+    report, _ = _run({"model": {"img_size": 32}, "training": {"grad_checkpointing": True, "grad_accum_steps": 2}})
+    ReportFormatter().write_csv(report)
+    meta, _table = parse_benchmark_csv(next(tmp_path.rglob("benchmark_*.csv")))
+    assert (meta["img_size"], meta["grad_checkpointing"], meta["grad_accum_steps"]) == (32, 1, 2)
+
+
 def test_task_without_auxiliary_heads_is_unchanged():
     cfg = _gleason_cfg(False)
     checker = BenchmarkChecker(_MODEL, [2], [1], ["off"], 100, 50, config=cfg)

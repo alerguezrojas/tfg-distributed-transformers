@@ -64,6 +64,40 @@ def test_the_command_is_that_of_the_cli_unbuffered():
     assert "--trace-modes off --" in " ".join(_spec(precision="amp").command())
 
 
+def test_the_options_of_a_run_reach_the_command():
+    changed = ("model.img_size=384", "training.grad_checkpointing=true")
+    assert " ".join(_spec(overrides=changed).command()).endswith(
+        "--set model.img_size=384 --set training.grad_checkpointing=true")
+
+
+def test_it_measures_with_the_options_of_a_run_that_change_its_speed(machine):
+    root, _ = machine
+    c = _client(root)
+    body = {"config": CONFIG, "batch_sizes": [16], "overrides": {"model.img_size": "384"}}
+    job = c.post("/api/benchmarks", json=body, headers=MEASURE).json()
+    _wait(root / "jobs", runner.FINISHED)
+    kept = next(j for j in runner.list_jobs(benchmarks.folder(root / "jobs")) if j["id"] == job["id"])
+    assert kept["spec"]["overrides"] == ["model.img_size=384"]
+    for bad in ({"output.env": "x"}, {"training.lr": "1"}, {"model.img_size": "-1"}):
+        assert c.post("/api/benchmarks", json={**body, "overrides": bad}, headers=MEASURE).status_code == 422
+
+
+def test_nobody_starts_on_the_gpu_while_somebody_else_checks_it(machine):
+    import threading
+
+    from src.jobs import job_queue
+    root, _ = machine
+    done = threading.Event()
+
+    def start():
+        benchmarks.start(_spec(), root)
+        done.set()
+    with job_queue.launching(root):
+        threading.Thread(target=start, daemon=True).start()
+        assert not done.wait(0.4)
+    assert done.wait(10)
+
+
 @pytest.mark.parametrize("over", [
     {"config": "../etc/passwd"}, {"config": "configs/no_such.yaml"}, {"model": "--device"}, {"model": "a;b"},
     {"batch_sizes": ()}, {"batch_sizes": (0,)}, {"batch_sizes": tuple(range(1, 10))}, {"precision": "int8"}, {"gpu": -1}])
