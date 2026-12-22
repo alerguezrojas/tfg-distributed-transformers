@@ -115,7 +115,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
                   <span>{t("case.choose")}</span>
                   <span>{countLine(misclassifiedCount(cases), cases.length, ordinal)}</span>
                 </div>
-                <div role="group" aria-label={t("case.chooseLabel")} className="grid grid-cols-8 gap-1.5">
+                <div role="group" aria-label={t("case.chooseLabel")} className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
                   {cases.map((c, i) => (
                     <Thumb key={c.index} runId={runId} c={c} position={i} on={i === sel} classes={classes} onPick={() => setSel(i)} />
                   ))}
@@ -217,7 +217,7 @@ function Thumb({
       />
       <span
         className={cn(
-          "absolute bottom-1 left-1 rounded-full px-1.5 py-[3px] text-[10px] leading-none font-semibold",
+          "absolute bottom-1 left-1 rounded-full px-1.5 py-[3px] text-[10px] leading-none font-semibold whitespace-nowrap",
           wrong ? "bg-serious text-on-accent" : "bg-white/90 text-black",
         )}
       >
