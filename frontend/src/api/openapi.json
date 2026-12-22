@@ -7744,6 +7744,17 @@
             "title": "Batch",
             "type": "integer"
           },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sizes of its blocks, for the 3D figure; null if they are not timm's standard ViT block."
+          },
           "costs": {
             "items": {
               "$ref": "#/components/schemas/ModelGpuCost"

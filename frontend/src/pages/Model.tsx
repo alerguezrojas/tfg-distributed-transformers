@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
@@ -17,9 +17,12 @@ import { datasetName, modelName } from "../lib/names";
 import { fmtGb } from "../lib/predictor";
 import { cn, fmtMetric } from "../lib/utils";
 
+const ModelBlock3D = lazy(() => import("../components/model/ModelBlock3D").then((m) => ({ default: m.ModelBlock3D })));
+
 const SECTIONS = [
   ["summary", "secnav.summary"],
   ["view", "secnav.view"],
+  ["block", "secnav.block"],
   ["stages", "secnav.stages"],
   ["cost", "secnav.cost"],
   ["results", "secnav.results"],
@@ -38,7 +41,7 @@ export function ModelPage() {
   });
   return (
     <>
-      <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
+      <SectionNav items={SECTIONS.filter(([id]) => id !== "block" || q.data?.block).map(([id, label]) => ({ id, label: t(label) }))} />
       <Page className="flex flex-col gap-8">
         <Link to="/models" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
@@ -69,6 +72,13 @@ function Body({ view }: { view: ModelView }) {
       <Block id="view" title={t("md.view.title")} note={view.idea}>
         <SeenFigure view={view} />
       </Block>
+      {view.block && (
+        <Block id="block" title={t("md.block.title")} note={t("md.block.lead")}>
+          <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("net.what") })}</p>}>
+            <ModelBlock3D shape={view.block} />
+          </Suspense>
+        </Block>
+      )}
       <Stages view={view} />
       <Cost view={view} />
       <Results view={view} />

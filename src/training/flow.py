@@ -69,6 +69,19 @@ def unsupported_reason(core: nn.Module) -> str | None:
     return None
 
 
+def shape_of(core: nn.Module) -> dict:
+    """The sizes of a network that :func:`unsupported_reason` accepts: enough to draw every matrix
+    of its blocks to scale."""
+    blocks = [b for _, b in block_modules(core)]
+    backbone = getattr(core, "backbone", core)
+    return {"grid": list(_patch_grid(core)),
+            "n_prefix": int(getattr(backbone, "num_prefix_tokens", 0) or 0),
+            "has_cls": getattr(backbone, "cls_token", None) is not None,
+            "heads": int(blocks[0].attn.num_heads), "dim": int(blocks[0].attn.qkv.in_features),
+            "units": int(blocks[0].mlp.fc2.in_features), "blocks": len(blocks),
+            "params": sum(p.numel() for p in core.parameters())}
+
+
 def tensor_values(core: nn.Module) -> int:
     """Values in the matrices of one image, summed over the blocks (:data:`BLOCK_TENSORS`)."""
     blocks = [b for _, b in block_modules(core)]
@@ -372,10 +385,6 @@ class FlowMonitor(TrainingListener):
 
     @staticmethod
     def _shape(core: nn.Module) -> dict:
-        first = block_modules(core)[0][1]
-        backbone = getattr(core, "backbone", core)
-        return {"grid": np.array(_patch_grid(core), np.int64),
-                "n_prefix": np.int64(getattr(backbone, "num_prefix_tokens", 0) or 0),
-                "has_cls": np.bool_(getattr(backbone, "cls_token", None) is not None),
-                "heads": np.int64(first.attn.num_heads), "dim": np.int64(first.attn.qkv.in_features),
-                "params": np.int64(sum(p.numel() for p in core.parameters()))}
+        # The snapshot carries the neurons and the blocks in the shape of its arrays.
+        return {k: np.bool_(v) if k == "has_cls" else np.array(v, np.int64)
+                for k, v in shape_of(core).items() if k not in ("units", "blocks")}

@@ -48,6 +48,7 @@ def test_the_parameters_are_those_of_the_real_network(card, builder):
     s = sheets()[card.id]
     assert sum(p.numel() for p in net.parameters()) == s["params"]
     assert (meta["default_tag"], meta["license"]) == (s["default_tag"], s["license"])
+    assert builder.block_shape(net) == s["block"]
 
 
 def test_the_measures_of_a_network_come_out_again(builder):

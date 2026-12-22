@@ -19,8 +19,11 @@ que sirvan a la herramienta.
    prototipo que le gustó). Tres PR: (1) **captura** de lo que hace una imagen dentro de la red
    durante el entrenamiento y su API ([`diseno_red3d.md`](diseno_red3d.md)), hecho; (2) **vista en
    3D** en Inside, con la red entera y cada bloque matriz a matriz, a escala y con sus valores, al
-   estilo de LLM Visualization de Bycroft, y mejor representación de la arquitectura; (3) **rehacer
+   estilo de LLM Visualization de Bycroft, y el bloque en 3D en la ficha de los ViT, hecho; (3) **rehacer
    la estética de toda la web** conservando pestañas y apartados, que le gustan (punto 5).
+   **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
+   `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
+   Actualizar en cuanto salga.
 1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
    hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
    fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,

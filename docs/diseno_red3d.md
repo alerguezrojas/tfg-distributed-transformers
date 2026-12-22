@@ -109,8 +109,34 @@ del evento `flow` (el tiempo que el propio código pasa capturando y escribiendo
 
 | Red | Precisión, lote | Fotos por época | Coste por época | De la época | Disco |
 |---|---|---|---|---|---|
-| ViT-Ti/16 | fp32, 128 | 6 o 7 | 0,23 a 0,27 s de 13,9 a 15,0 s | 1,7 % | 0,15 MB por foto, 2 × 26 MB de matrices |
+| ViT-Ti/16 | fp32, 128 | 5 o 6 | 0,23 a 0,33 s de 14,0 a 15,4 s | 1,7 % (mediana; máximo 2,2 %) | 0,15 MB por foto, 2 × 26 MB de matrices |
 | ViT-B/16 | amp, 32 | 17 | 0,66 s de 49,1 s | 1,4 % | 0,6 MB por foto, 2 × 59 MB de matrices |
 
 El entrenamiento no cambia: con la misma semilla, el AUC de validación con y sin captura coincide en
-los seis decimales del registro en las cuatro épocas comparadas.
+los seis decimales del registro en las cuatro épocas comparadas. Runs en
+`logs/local/medmnist_derma/single/`: ViT-Ti `22122026_195256` (coste), `_193120` y `_193224` (con y sin
+captura) y ViT-B `22122026_193833`.
+
+## 6. La vista
+
+En *Dentro del modelo*, modo **Red en 3D** (`?mode=net`), solo si el run tiene fotos. Se dibuja con
+[three.js](https://github.com/mrdoob/three.js) (MIT), en un fichero aparte que solo se descarga al
+abrirla.
+
+- **Red entera** (`lib/net3d/overview.ts`). Por bloque, arriba los parches a los que mira el token de
+  clase y abajo **todas** las neuronas del MLP, un punto por neurona. El hilo es el token de clase, que
+  acaba en la respuesta. Se unen a él los 24 parches con más atención y las 24 neuronas que más le
+  suman. «Pasar la imagen» recorre la red a cámara lenta; «Ver el entrenamiento» pasa por todas las
+  fotos. Al pulsar una neurona se la sigue durante todo el run.
+- **Un bloque por dentro** (`lib/net3d/block.ts`). Cada matriz con un cuadro por número y todas a la
+  misma escala; los pesos, encima de la matriz que producen. Al señalar un cuadro salen su valor
+  guardado, de qué cuenta sale y las filas y columnas que intervienen. `A × V` no se guarda: se calcula
+  en el navegador con las dos matrices que sí.
+- **Lo que no es literal**, y la web lo dice: la velocidad de la señal, el fundido entre dos fotos y el
+  color, que satura en el percentil 99,7 del bloque (99,5 de la matriz en la vista de bloque).
+- En la ficha de cada ViT del catálogo, la misma figura **sin valores** (`ModelView.block`): los tamaños
+  salen de la red real con `scripts/build_model_sheets.py`.
+
+Código: `lib/net3d/` no conoce React (`viewer.ts` es la puerta de entrada) y
+`components/inside/Net3D.tsx` pide los datos y guarda el estado en la URL: `step`, `sample`, `block`,
+`head`, `op` y `at`.
