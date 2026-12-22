@@ -124,8 +124,8 @@ export function ReplayMatrix({
         </div>
         <div>
           {classes.map((c) => (
-            <div key={c} className="flex items-start border-b border-rule pt-1 text-ui leading-4 [overflow-wrap:anywhere]" style={{ height: rowH }}>
-              {c}
+            <div key={c} title={c} className="flex items-start border-b border-rule pt-1 text-ui leading-4 [overflow-wrap:anywhere]" style={{ height: rowH }}>
+              <span className="line-clamp-2">{c}</span>
             </div>
           ))}
         </div>

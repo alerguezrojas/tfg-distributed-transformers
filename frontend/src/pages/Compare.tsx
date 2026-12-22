@@ -113,7 +113,7 @@ function Comparison({
   const datasets = [...new Set(rows.map((r) => r.dataset))].sort();
 
   return (
-    <Page className="flex flex-col gap-10 md:gap-12">
+    <Page className="flex flex-col gap-4">
       <header className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline gap-x-4">
           <PageTitle>{t("cmp.title")}</PageTitle>
@@ -212,7 +212,7 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
   return (
     <>
       {view.headline && (
-        <p className="m-0 max-w-[880px] text-[clamp(20px,2.4vw,26px)] leading-[1.4] tracking-[-0.01em]">
+        <p className="m-0 max-w-[110ch] text-base">
           {fillTemplate(view.headline.template, distinct).map((f, i) =>
             f.name ? (
               <strong key={i} className="font-semibold">

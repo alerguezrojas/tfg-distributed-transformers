@@ -10,7 +10,7 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="min-w-0">
       <dt className="text-xs text-ink-2">{label}</dt>
-      <dd className="m-0 text-[20px] leading-tight font-semibold tracking-[-0.01em] tabular-nums">{value}</dd>
+      <dd className="m-0 text-xl leading-tight font-semibold tabular-nums">{value}</dd>
       {sub && <dd className="m-0 text-xs text-ink-2">{sub}</dd>}
     </div>
   );
@@ -85,8 +85,8 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
   else if (invalid) why = t("launch.why.invalid");
   else if (check && !check.can_launch) why = t("launch.why.errors");
   return (
-    <Panel className="flex flex-col gap-4 p-5" aria-busy={stale || undefined}>
-      <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]">{t("launch.before")}</h2>
+    <Panel className="flex flex-col gap-4 p-4" aria-busy={stale || undefined}>
+      <h2 className="m-0 text-base font-semibold">{t("launch.before")}</h2>
       {error && <p role="alert" className="m-0 text-ui text-critical">{t("launch.checkError", { message: error })}</p>}
       {!check && !error && <p className="m-0 text-ui text-ink-2">{invalid ? t("launch.why.invalid") : t("launch.checking")}</p>}
       {check && (
@@ -109,7 +109,7 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
       )}
       {stale && check && <p role="status" className="m-0 text-xs text-ink-2">{t("launch.updating")}</p>}
       {confirming && warnings.length > 0 && (
-        <div role="alertdialog" aria-label={t(confirming === "queue" ? "launch.queue.confirmTitle" : "launch.confirmTitle")} className="flex flex-col gap-3 rounded-[2px] bg-warning-soft px-4 py-3">
+        <div role="alertdialog" aria-label={t(confirming === "queue" ? "launch.queue.confirmTitle" : "launch.confirmTitle")} className="flex flex-col gap-3 rounded-control bg-warning-soft px-4 py-3">
           <p className="m-0 text-ui font-medium">{t(confirming === "queue" ? "launch.queue.confirmTitle" : "launch.confirmTitle")}</p>
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-ui">
             {warnings.map((w) => (

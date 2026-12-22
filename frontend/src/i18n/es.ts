@@ -133,13 +133,13 @@ export const es: Record<MessageKey, string> = {
   "overview.learnedDesc": "{metric} y pérdida de validación tras cada época.",
 
   // Training page
-  "training.title": "¿Cómo fue el entrenamiento?",
+  "training.title": "Entrenamiento",
   "training.lead": "Las curvas tras cada época, la rapidez del run y cuánto trabajó la máquina.",
   "training.data": "los datos de entrenamiento",
   "training.view": "Vista de entrenamiento",
 
   // Log page
-  "logpage.title": "¿Qué registró el run?",
+  "logpage.title": "Configuración y log",
   "logpage.lead": "Cómo se configuró, el comando que lo lanzó y todo lo que imprimió.",
   "logpage.settings": "Configuración",
   "logpage.settingsDesc": "Todo lo que registró el run y el comando para reproducirlo. Ejecutar el comando desde la raíz del repositorio.",
@@ -154,7 +154,8 @@ export const es: Record<MessageKey, string> = {
   "common.and": "y",
   "common.showAll": "Mostrar todo ({n})",
   "common.showFewer": "Mostrar menos",
-  "common.showTable": "Mostrar los valores como tabla",
+  "common.help": "Ayuda: {about}",
+  "common.showTable": "Ver como tabla",
 
   // Case viewer
   "case.title": "Caso a caso",
@@ -301,7 +302,7 @@ export const es: Record<MessageKey, string> = {
   "chart.timeSinceStart": "Tiempo desde el inicio",
   "chart.secondsSinceStart": "Segundos desde el inicio",
   "chart.heatTip": "época {epoch} ({pct} % recorrido)",
-  "howto.prefix": "Cómo leerla.",
+  "howto.prefix": "Cómo leerla",
   "status.loading": "Cargando {what}...",
   "status.error": "Error al cargar {what}: {message}",
   "sample.at": "época {epoch}, batch {batch}",
@@ -658,7 +659,7 @@ export const es: Record<MessageKey, string> = {
   "alerts.how": "El trainer emite una alerta cuando salta una regla de salud: una pérdida NaN o que diverge, sobreajuste, gradientes que explotan, un ratio actualización/peso fuera de rango, un DataLoader sin datos o una GPU caliente o llena. El resumen agrupa las repeticiones en una frase por tipo, igual que el veredicto del run. Las alertas críticas son las que suelen requerir una acción.",
 
   // Errors page and shared pieces
-  "err.title": "¿Dónde y cómo falla?",
+  "err.title": "Errores",
   "err.lead": "Qué clases confunde el modelo, con cuánta seguridad falla y qué muestras clasifica mal.",
   "err.loading": "Cargando los errores...",
   "err.loadError": "Error al cargar los errores: {message}",
@@ -753,6 +754,7 @@ export const es: Record<MessageKey, string> = {
   // Confusion
   "err.conf.counts": "Recuentos",
   "err.conf.share": "Proporción de la clase real",
+  "err.conf.matrix": "Matriz de confusión",
   "err.conf.showAs": "Mostrar la matriz como",
   "err.conf.howMulti": "Cada fila es una clase realmente presente; cada columna, una clase que el modelo también predice. Una muestra con varias etiquetas cuenta en varias celdas, y la diagonal es el recall de la clase.",
   "err.conf.how": "Cada fila es la clase real y cada columna lo que dijo el modelo. La diagonal son los aciertos; cualquier otra celda es un error, más oscura cuanto más frecuente.",
@@ -1196,7 +1198,7 @@ export const es: Record<MessageKey, string> = {
   "pred.form.timmHint": "Se perfila la primera vez (unos segundos).",
   "pred.form.gpu": "GPU",
   "pred.form.strategy": "Estrategia",
-  "pred.form.gpus": "GPU",
+  "pred.form.gpus": "Número de GPU",
   "pred.form.micro": "Micro-batches",
   "pred.form.precision": "Precisión",
   "pred.form.batch": "Batch (todas las GPU)",

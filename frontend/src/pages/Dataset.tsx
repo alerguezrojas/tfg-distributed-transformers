@@ -44,7 +44,7 @@ export function DatasetPage() {
   return (
     <>
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-8">
+      <Page className="flex flex-col gap-4">
         <Link to="/datasets" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
           {t("ds.page.back")}

@@ -100,9 +100,9 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
     <nav
       ref={bar}
       aria-label={t("secnav.label")}
-      className="z-20 border-b border-rule bg-surface sm:sticky sm:top-[var(--bars-h)]"
+      className="z-20 bg-page sm:sticky sm:top-[var(--bars-h)]"
     >
-      <ul className="mx-auto m-0 flex max-w-[1320px] list-none gap-5 overflow-x-auto px-4 py-0 md:gap-6 md:px-6">
+      <ul className="m-0 flex list-none gap-4 overflow-x-auto px-4 py-0 md:px-5">
         {shown.map((s, i) => (
           <li key={s.id} className="shrink-0">
             <a
@@ -110,8 +110,8 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
               onClick={(e) => go(e, s.id)}
               aria-current={i === active ? "location" : undefined}
               className={cn(
-                "flex min-h-10 items-center border-b-2 text-ui whitespace-nowrap",
-                i === active ? "border-ink font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
+                "flex min-h-9 items-center text-xs whitespace-nowrap",
+                i === active ? "font-semibold text-ink" : "text-ink-2 hover:text-ink",
               )}
             >
               {s.label}

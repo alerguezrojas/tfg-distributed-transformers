@@ -11,7 +11,8 @@ import { splitTitle } from "../lib/runs";
 import { useStoredFlag } from "../lib/storedFlag";
 import { fmtDateTime, fmtInt } from "../lib/format";
 import { fmtDate, fmtDuration, fmtMetric, NO_VALUE } from "../lib/utils";
-import { EmptyState, LevelIcon, PageTitle, Section, StatePill, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
+import { Page } from "../components/Layout";
+import { EmptyState, LevelIcon, PageHead, Section, StatePill, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
 
 /** Everything running on this machine's logs: runs training or gone silent, web jobs still
  * starting and the runs that ended in the last hours, with browser notifications on request. */
@@ -19,14 +20,10 @@ export function LivePage() {
   const t = useT();
   const { data, error, isPending } = useLiveBoard();
   return (
-    <main className="mx-auto flex max-w-[1320px] flex-col gap-9 px-4 py-6 md:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex max-w-prose flex-col gap-1.5">
-          <PageTitle>{t("live.title")}</PageTitle>
-          <p className="m-0 text-ink-2">{t("live.lead", { s: LIVE_MS / 1000, idle: IDLE_MS / 1000 })}</p>
-        </div>
+    <Page className="flex flex-col gap-4">
+      <PageHead title={t("live.title")} help={t("live.lead", { s: LIVE_MS / 1000, idle: IDLE_MS / 1000 })}>
         <NotifyControl />
-      </header>
+      </PageHead>
       {isPending ? (
         <p className="m-0 text-ink-2">{t("common.loading")}</p>
       ) : error || !data ? (
@@ -65,7 +62,7 @@ export function LivePage() {
           </Section>
         </>
       )}
-    </main>
+    </Page>
   );
 }
 
@@ -83,11 +80,11 @@ function NotifyControl() {
     if (answer === "granted") new Notification(t("live.notify.onTitle"), { body: t("live.notify.onBody"), tag: "paravit-notify-on" });
   };
   return (
-    <div className="flex max-w-sm flex-col items-start gap-1.5">
-      <Toggle on={active} onClick={() => void toggle()} disabled={permission === "denied"}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {permission === "denied" && <p className="m-0 text-xs text-ink-2">{t("live.notify.denied")}</p>}
+      <Toggle on={active} onClick={() => void toggle()} disabled={permission === "denied"} title={t("live.notify.help")}>
         {t(active ? "live.notify.on" : "live.notify.off")}
       </Toggle>
-      <p className="m-0 text-xs text-ink-2">{t(permission === "denied" ? "live.notify.denied" : "live.notify.help")}</p>
     </div>
   );
 }

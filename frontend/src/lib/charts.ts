@@ -53,8 +53,8 @@ export const DARK: ChartTheme = {
   rule: "#2c3237",
   ruleSoft: "#22272b",
   ruleStrong: "#59626a",
-  surface: "#101214",
-  surface2: "#1b1f23",
+  surface: "#15181b",
+  surface2: "#20252a",
   accent: "#7fb0ea",
   valLoss: "#e0609a",
   train: "#8b949c",
@@ -128,6 +128,21 @@ export function legendStyle(t: ChartTheme) {
     icon: "rect",
     textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12 },
   };
+}
+
+/** Rows the legend takes in a chart half a page wide: the names decide it, not how many there are. */
+export function legendRows(names: string[], width = 440): number {
+  let rows = 1;
+  let x = 0;
+  for (const n of names) {
+    const w = 18 + 5 + 6.6 * n.length;
+    if (x > 0 && x + w > width) {
+      rows += 1;
+      x = 0;
+    }
+    x += w + 16;
+  }
+  return rows;
 }
 
 // -- Heatmaps ----------------------------------------------------------------------------------
@@ -514,8 +529,8 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    // The legend wraps to a new row every three names: leave room for each row.
-    grid: { left: 52, right: 24, top: lines.length > 1 ? 40 + 24 * Math.floor((lines.length - 1) / 3) : 28, bottom: 40 },
+    // Room for each row of the legend and, under it, for the name of the axis.
+    grid: { left: 52, right: 24, top: lines.length > 1 ? 20 + 20 * legendRows(lines.map((l) => l.name)) + (yName ? 18 : 0) : 28, bottom: 40 },
     legend: lines.length > 1 ? { ...legendStyle(t), itemWidth: 18, itemHeight: 3 } : { show: false },
     tooltip: {
       ...tooltipStyle(t),

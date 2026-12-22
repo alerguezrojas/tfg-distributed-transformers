@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { Silhouette, SilhouetteKey } from "../components/model/Silhouette";
-import { PageTitle, Section, Segmented } from "../components/ui/primitives";
+import { PageHead, Section, Segmented } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { api, type ModelRow } from "../lib/api";
@@ -39,11 +39,8 @@ export function ModelsPage() {
   const params = rows.length ? logAxis(rows.map((r) => r.params_m)) : null;
   const gflops = rows.length ? logAxis(rows.map((r) => r.gflops)) : null;
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("md.index.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">{t("md.index.lead")}</p>
-      </header>
+    <Page className="flex flex-col gap-4">
+      <PageHead title={t("md.index.title")} help={t("md.index.lead")} />
       {q.isPending && <p className="text-ink-2">{t("md.index.loading")}</p>}
       {q.error && <Notice>{t("md.index.loadError", { message: q.error.message })}</Notice>}
       {q.data && params && gflops && (

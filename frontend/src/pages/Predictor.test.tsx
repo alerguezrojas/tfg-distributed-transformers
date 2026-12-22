@@ -160,11 +160,11 @@ describe("Predictor page", () => {
     expect(await screen.findByText("timm cannot build or profile 'nope'.")).toBeInTheDocument();
   });
 
-  it("is in the top bar after Compare", async () => {
+  it("is in the side bar after Compare", async () => {
     mockApi(API);
     renderAt("/predictor");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(1, 6)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent).slice(0, 5)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor"]);
   });
 });
 

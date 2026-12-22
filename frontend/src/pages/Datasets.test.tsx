@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe("Datasets index", () => {
-  it("has a panel per dataset, also the ones with no runs or not on this machine", async () => {
+  it("has a line per dataset, also the ones with no runs or not on this machine", async () => {
     mockApi(API);
     renderAt("/datasets");
     const list = await screen.findByRole("list", { name: "Datasets" });
@@ -76,7 +76,6 @@ describe("Datasets index", () => {
     expect(within(panda).getByText("10,616 prostate biopsies graded in 6 ISUP grades")).toBeInTheDocument();
     expect(within(panda).getByText("6 classes")).toBeInTheDocument();
     expect(within(panda).getByText("7,433 training, 1,593 validation, 1,590 test")).toBeInTheDocument();
-    expect(within(panda).getByText("Judged by QWK")).toBeInTheDocument();
     expect(within(panda).getByText("Multiclass, ordered classes")).toBeInTheDocument();
     expect(within(panda).getByText("On this machine")).toBeInTheDocument();
     expect(within(panda).getByText("Best: 0.862 QWK")).toBeInTheDocument();
@@ -146,7 +145,7 @@ describe("Dataset page", () => {
     expect(within(kpi).getByText("2.4x")).toBeInTheDocument();
     expect(within(kpi).getByText("Karolinska 3,821, Radboud 3,612")).toBeInTheDocument();
     // the values behind the chart are a click away, as on every chart
-    expect(screen.getAllByText("Show the values as a table").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Show as a table").length).toBeGreaterThan(0);
   });
 
   it("changes the split and keeps it in the address", async () => {

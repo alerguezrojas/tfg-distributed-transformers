@@ -4,7 +4,7 @@ import type { MessageKey } from "../../i18n/en";
 import { errorsApi } from "../../lib/errorsApi";
 import { fmtInt } from "../../lib/format";
 import { countsTable, f2 } from "../../lib/errors";
-import { Segmented } from "../ui/primitives";
+import { Section, Segmented } from "../ui/primitives";
 import { HowToRead } from "../inside/common";
 import { LabelledSelect, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
@@ -29,13 +29,14 @@ export function MisclassifiedView() {
   const sc = { ...scope, data: "subset" as const };
   const q = useErrorQuery(["confusion", sc.source, sc.epoch, "subset", sc.threshold ?? null], () => errorsApi.confusion(id, sc));
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <ScopeNote>
         {t("err.mis.scope", { n: ov.n_monitored != null ? fmtInt(ov.n_monitored) : "-", epoch: ov.epoch ?? "-" })}
       </ScopeNote>
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h3 className="m-0 text-base font-semibold">{t("err.mis.costliest", { k })}</h3>
+      <Section
+        title={t("err.mis.costliest", { k })}
+        description={t("err.mis.costliestNote")}
+        actions={
           <LabelledSelect label={t("err.mis.howMany")} value={k} onChange={(v) => setK(Number(v))}>
             {KS.map((n) => (
               <option key={n} value={n}>
@@ -43,13 +44,12 @@ export function MisclassifiedView() {
               </option>
             ))}
           </LabelledSelect>
-        </div>
-        <p className="m-0 max-w-3xl text-ui text-ink-2">{t("err.mis.costliestNote")}</p>
+        }
+      >
         <SamplePager key={k} fixed={{ outcome: "wrong", sort: "loss_desc" }} pageSize={k} empty={t("err.mis.allRight")} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h3 className="m-0 text-base font-semibold">{t("err.mis.calls")}</h3>
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      </Section>
+      <Section title={t("err.mis.calls")}>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {ov.classes.length > 1 && (
             <LabelledSelect label={t("err.mis.class")} value={cls} onChange={(v) => setCls(Number(v))}>
               {ov.classes.map((n, i) => (
@@ -68,7 +68,7 @@ export function MisclassifiedView() {
           pageSize={12}
           empty={t("err.mis.none", { kind: t(KINDS.find((x) => x.value === kind)?.label ?? "err.mis.fn").toLowerCase(), class: ov.classes[cls] ?? t("err.mis.thisClass") })}
         />
-      </section>
+      </Section>
       <Result q={q} what={t("err.what.counts")}>
         {(r) => (
           <TableDetails title={r.threshold != null ? t("err.mis.countsThr", { t: f2(r.threshold) }) : t("err.mis.countsArgmax")} data={countsTable(r)} />

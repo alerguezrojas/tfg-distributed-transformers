@@ -8,7 +8,7 @@ import { RankList } from "../components/model/RankList";
 import { SeenFigure } from "../components/model/SeenFigure";
 import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
 import { Block } from "../components/predictor/common";
-import { EmptyState, PageTitle, Plate, Segmented, TD, TH } from "../components/ui/primitives";
+import { EmptyState, PageHead, Plate, Segmented, TD, TH } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
 import { useT, type TFunction } from "../i18n";
 import { ApiError, api, type ModelView } from "../lib/api";
@@ -42,7 +42,7 @@ export function ModelPage() {
   return (
     <>
       <SectionNav items={SECTIONS.filter(([id]) => id !== "block" || q.data?.block).map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-8">
+      <Page className="flex flex-col gap-4">
         <Link to="/models" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
           <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
           {t("md.page.back")}
@@ -64,10 +64,7 @@ function Body({ view }: { view: ModelView }) {
   const t = useT();
   return (
     <>
-      <header id="summary" className="flex flex-col gap-1.5">
-        <PageTitle>{modelName(view.id)}</PageTitle>
-        <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
-      </header>
+      <PageHead id="summary" title={modelName(view.id)} note={view.headline} />
       <KpiStrip label={t("md.kpi.label")} items={kpis(view, t)} />
       <Block id="view" title={t("md.view.title")} note={view.idea}>
         <SeenFigure view={view} />

@@ -15,8 +15,8 @@ export function JobsList() {
     refetchInterval: (q) => (q.state.data?.some((j) => j.status === "running") ? 4000 : false),
   });
   return (
-    <section aria-labelledby="jobs-title" className="flex flex-col gap-3 border-t border-ink pt-3.5">
-      <h2 id="jobs-title" className="m-0 text-xl font-semibold tracking-[-0.005em]">
+    <section aria-labelledby="jobs-title" className="flex flex-col gap-3">
+      <h2 id="jobs-title" className="m-0 text-base font-semibold">
         {t("launch.jobs.title")}
       </h2>
       {jobs.isPending && <p className="text-ink-2">{t("launch.jobs.loading")}</p>}
@@ -26,7 +26,7 @@ export function JobsList() {
         <Panel>
           <ul className="m-0 flex list-none flex-col p-0">
             {jobs.data.map((j) => (
-              <li key={j.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-soft px-6 py-4 last:border-b-0">
+              <li key={j.id} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-soft px-4 py-2.5 last:border-b-0">
                 <JobStatus status={j.status} />
                 <span className="min-w-0 flex-1 basis-60">
                   <Link to={`/launch/jobs/${j.id}`} className="font-medium [overflow-wrap:anywhere]">

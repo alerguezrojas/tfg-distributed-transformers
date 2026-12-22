@@ -6,7 +6,7 @@ import { Page } from "../components/Layout";
 import { RunsHighlights } from "../components/RunsHighlights";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
-import { Button, CheckBox, Input, LevelIcon, PageTitle, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
+import { Button, CheckBox, Input, LevelIcon, PageHead, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import { compareHref, MAX_RUNS } from "../lib/compare";
 import { LIVE_MS } from "../lib/live";
@@ -95,19 +95,17 @@ export function RunsPage() {
 
   return (
     <Page className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <PageTitle>{t("runs.title")}</PageTitle>
-        <p className="tnum text-base text-ink-2">
-          {rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
-        </p>
-      </div>
+      <PageHead
+        title={t("runs.title")}
+        note={rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
+      />
 
       <RunsHighlights runs={data} />
 
       {/* Sticky under the bars, with the head of the table under it (--filter-bar-h in index.css). */}
       <div
         ref={filterBar}
-        className="z-20 -mx-4 flex flex-wrap gap-2 bg-page px-4 py-2 sm:sticky sm:top-[var(--sticky-top)] md:-mx-6 md:px-6"
+        className="z-20 -mx-4 flex flex-wrap gap-2 bg-page px-4 py-2 sm:sticky sm:top-[var(--sticky-top)] md:-mx-5 md:px-5"
       >
         <div className="relative min-w-48 flex-1 sm:max-w-72">
           <Search
@@ -173,11 +171,11 @@ export function RunsPage() {
         </p>
       )}
       {/* In the flow of the page: one scroll, with the head of the table sticky. */}
-      <div className="min-h-40">
+      <div className="panel min-h-40">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
-              <th scope="col" className="sticky top-[var(--table-top)] z-10 h-9 w-8 border-y border-y-ink border-b-rule bg-surface pr-0 text-left">
+              <th scope="col" className="sticky top-[var(--table-top)] z-10 h-9 w-10 border-b border-rule bg-surface pr-0 pl-4 text-left">
                 <span className="sr-only">{t("runs.selectToCompare")}</span>
               </th>
               {COLUMNS.map((c) => (
@@ -185,7 +183,7 @@ export function RunsPage() {
                   key={c.id}
                   scope="col"
                   className={cn(
-                    "narrow sticky top-[var(--table-top)] z-10 h-9 border-y border-y-ink border-b-rule bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2 last:pr-0",
+                    "narrow sticky top-[var(--table-top)] z-10 h-9 border-b border-rule bg-surface px-2 text-left text-xs sm:px-3 font-medium whitespace-nowrap text-ink-2 last:pr-4",
                     c.align === "right" && "text-right",
                     c.hide,
                   )}
@@ -240,7 +238,7 @@ export function RunsPage() {
 }
 
 const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.id, c.hide]));
-const CELL = "h-[38px] border-b border-rule-soft px-3 last:pr-0 whitespace-nowrap";
+const CELL = "h-[38px] border-b border-rule-soft px-2 last:pr-4 sm:px-3 whitespace-nowrap";
 
 function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: boolean; disabled: boolean; onPick: () => void }) {
   const t = useT();
@@ -249,7 +247,7 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
   const name = run.model ? modelName(run.model) : shortName;
   return (
     <tr className={cn("group hover:bg-surface-2", picked && "bg-accent-soft hover:bg-accent-soft")}>
-      <td className={cn(CELL, "w-8 px-0 pl-1")}>
+      <td className={cn(CELL, "w-10 px-0 pl-4")}>
         <CheckBox
           checked={picked}
           disabled={disabled}
@@ -261,7 +259,7 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
       <td className={cn(CELL, HIDE["state"])}>
         <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
       </td>
-      <td className={cn(CELL, "max-w-60 min-w-40 truncate")}>
+      <td className={cn(CELL, "max-w-60 truncate sm:min-w-40")}>
         {/* Narrow screens: the status column is hidden and only its dot stays, before the name. */}
         <StatusDot tone={toneOf(run.tone)} label={run.state_label} className="mr-2 sm:hidden" />
         <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || undefined}>

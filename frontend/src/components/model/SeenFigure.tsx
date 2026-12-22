@@ -59,7 +59,7 @@ export function SeenFigure({ view }: { view: ModelView }) {
         </div>
         <SilhouetteKey />
       </Plate>
-      <figure className="m-0 flex min-w-0 flex-col gap-3 border-t border-rule-strong pt-3">
+      <figure className="m-0 flex min-w-0 flex-col gap-3">
         <svg
           role="img"
           aria-label={t("md.seen.aria", { w: x1 - x0, h: y1 - y0, size, p: share })}

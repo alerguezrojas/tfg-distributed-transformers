@@ -1,15 +1,16 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/standard.css";
 
-/* Visual system "Lámina" (15/12/2026; docs/web_v2.md, section "Sistema visual"): the pages read
- * like the figures of a paper. The interface is ink on white and colour is kept for the data; its
- * two main colours are those of the stain of the biopsies, haematoxylin blue (validation metric)
- * and eosin pink (validation loss). Dark surfaces only where images are looked at.
+/* Visual system "Mesa" (22/12/2026; docs/web_v2.md, section "Sistema visual"): a workbench. White
+ * panels with a one-line head on a grey desk, small type, the whole width of the screen and the pages
+ * on a dark side bar. Colour is kept for the data; its two main colours are those of the stain of the
+ * biopsies, haematoxylin blue (validation metric) and eosin pink (validation loss). Dark surfaces
+ * where images and the network are looked at.
  * Light by default; dark follows the system unless <html data-theme="light"> forces light, and
  * <html data-theme="dark"> forces dark (index.html, ThemeProvider). The chart palettes in
  * src/lib/charts.ts mirror the values of these tokens (a test keeps them equal). */
 :root {
-  --page: #ffffff;
+  --page: #f0f2f4;
   --surface: #ffffff;
   --surface-2: #f3f4f5;
   --ink: #15181b;
@@ -50,9 +51,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --page: #101214;
-    --surface: #101214;
-    --surface-2: #1b1f23;
+    --page: #0c0e10;
+    --surface: #15181b;
+    --surface-2: #20252a;
     --ink: #eceef0;
     --ink-2: #a3abb3;
     --ink-3: #a3abb3;
@@ -86,9 +87,9 @@
 }
 
 :root[data-theme="dark"] {
-  --page: #101214;
-  --surface: #101214;
-  --surface-2: #1b1f23;
+  --page: #0c0e10;
+  --surface: #15181b;
+  --surface-2: #20252a;
   --ink: #eceef0;
   --ink-2: #a3abb3;
   --ink-3: #a3abb3;
@@ -154,15 +155,15 @@
   --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Type scale: 12 / 13.5 (dense UI) / 14.5 / 15 / 18 / 22. */
+  /* Type scale: 12 / 13 (dense UI) / 14 / 18 / 22. */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
-  --text-ui: 13.5px;
-  --text-ui--line-height: 20px;
-  --text-sm: 14.5px;
-  --text-sm--line-height: 22px;
-  --text-base: 15px;
-  --text-base--line-height: 23px;
+  --text-ui: 13px;
+  --text-ui--line-height: 19px;
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 14px;
+  --text-base--line-height: 21px;
   --text-xl: 18px;
   --text-xl--line-height: 25px;
   --text-2xl: 22px;
@@ -203,6 +204,12 @@ html {
     --filter-bar-h: var(--filter-bar-h-measured, 0px);
   }
 }
+/* The pages are on a side bar: nothing of theirs is on top. */
+@media (min-width: 64rem) {
+  :root {
+    --nav-h: 0px;
+  }
+}
 /* A box with its own horizontal scroll is what its sticky content sticks to, not the page: the
  * offset of the bars would push a table head down over its first rows. It is also the containing
  * block of its absolute content: a screen-reader label (sr-only) in a wide table head would
@@ -220,8 +227,8 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 23px;
+  font-size: 14px;
+  line-height: 21px;
   font-variant-numeric: tabular-nums;
   word-spacing: 0.06em; /* Archivo sets a narrow space */
   -webkit-font-smoothing: antialiased;
@@ -284,6 +291,29 @@ body {
   from {
     opacity: 0;
     transform: translateY(-6px) scale(0.985);
+  }
+}
+
+@layer components {
+  .panel,
+  .plate {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-surface, 4px);
+    background: var(--surface);
+  }
+  .plate {
+    padding: 12px 16px;
+  }
+  /* A frame inside a frame says nothing: only the outer one is drawn. */
+  .panel :is(.panel, .plate),
+  .plate :is(.panel, .plate) {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .panel .plate,
+  .plate .plate {
+    padding: 0;
   }
 }
 

@@ -29,7 +29,7 @@ function RunningNow({ runs }: { runs: RunRow[] }) {
     <Panel className="flex flex-col gap-3 p-4" aria-labelledby="runs-live-title" role="region">
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="size-2 rounded-full bg-serious motion-safe:animate-pulse" />
-        <h2 id="runs-live-title" className="text-base font-semibold tracking-[-0.01em]">
+        <h2 id="runs-live-title" className="m-0 text-base font-semibold">
           {t("runs.live.title")}
         </h2>
         <Link to="/live" className="ml-auto text-ui">
@@ -86,7 +86,7 @@ function RunningRow({ run }: { run: RunRow }) {
 }
 
 const BEST_TH = "border-b border-rule py-1.5 pr-6 text-left font-medium whitespace-nowrap";
-const BEST_TD = "border-b border-rule-soft py-1.5 pr-6 align-baseline";
+const BEST_TD = "border-b border-rule-soft py-1.5 pr-6 align-baseline in-[tr:last-child]:border-b-0";
 
 function BestByDataset({ live }: { live: boolean }) {
   const t = useT();
@@ -96,9 +96,9 @@ function BestByDataset({ live }: { live: boolean }) {
   const { data } = useQuery({ queryKey: ["runs-best"], queryFn: api.bestRuns, refetchInterval: live ? LIVE_MS : false, retry: false });
   if (!data?.length) return null;
   return (
-    <section aria-labelledby="runs-best-title" className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-4">
-        <h2 id="runs-best-title" className="text-base font-semibold tracking-[-0.01em]">
+    <section aria-labelledby="runs-best-title" className="panel">
+      <div className={cn("flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5", open && "border-b border-rule-soft")}>
+        <h2 id="runs-best-title" className="m-0 text-base font-semibold">
           <button
             type="button"
             aria-expanded={open}
@@ -112,7 +112,7 @@ function BestByDataset({ live }: { live: boolean }) {
         </h2>
         {open && <p className="m-0 text-ui text-ink-2">{t("runs.best.lead")}</p>}
       </div>
-      <div id="runs-best-list" hidden={!open} className="overflow-x-auto border-t border-ink">
+      <div id="runs-best-list" hidden={!open} className="overflow-x-auto px-4 pb-1.5">
         <table className="w-full border-collapse text-ui">
           <thead>
             <tr className="narrow text-xs text-ink-2">
@@ -146,7 +146,9 @@ function BestByDataset({ live }: { live: boolean }) {
                   {b.n_without_metric ? t("runs.best.ofSkipped", { n: b.n_runs, k: b.n_without_metric, metric: b.metric_name }) : b.n_runs === 1 ? t("runs.best.one") : t("runs.best.of", { n: b.n_runs })}
                 </td>
                 <td className={cn(BEST_TD, "pr-0 text-right whitespace-nowrap")}>
-                  <Link to={`/compare${compareSearch({ ...EMPTY_STATE, dataset: b.dataset })}`}>{t("runs.best.compare", { dataset: datasetName(b.dataset) })}</Link>
+                  <Link to={`/compare${compareSearch({ ...EMPTY_STATE, dataset: b.dataset })}`} aria-label={t("runs.best.compare", { dataset: datasetName(b.dataset) })} className="text-ink-2 hover:text-ink">
+                    {t("nav.compare")}
+                  </Link>
                 </td>
               </tr>
             ))}

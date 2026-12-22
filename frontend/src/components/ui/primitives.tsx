@@ -1,33 +1,59 @@
 // Building blocks of the visual system (docs/web_v2.md, "Sistema visual"), owned by the project.
-// Ink on white, hairlines instead of boxes: figures and charts hang from a rule (Plate), tables sit
-// on the page, and a frame (Panel) only goes around what is handled as a unit (a form, the log). Colour belongs to the data: the interface
-// marks what is selected with ink and weight, and the accent is only for links and the focus ring.
-// No pills, shadows, upper-case labels or monospace for data.
-import { AlertOctagon, AlertTriangle, ChevronRight, Info, type LucideIcon } from "lucide-react";
-import type {
-  ButtonHTMLAttributes,
-  HTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-} from "react";
+// A workbench, not an article: a grey desk with white panels, each with a one-line head (title, help,
+// actions) and its content right under it. Help is one click away (Info), never a paragraph beside
+// the figure. Colour belongs to the data: the interface marks what is selected with ink and weight,
+// and the accent is only for links and the focus ring. No shadows, upper-case labels or question titles.
+import { AlertOctagon, AlertTriangle, ChevronRight, CircleHelp, Info, type LucideIcon } from "lucide-react";
+import { useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { t } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { cn } from "../../lib/utils";
 
-/** A figure or a chart: a rule over it, no box. Several in a row line up by their rules. */
+/** A figure or a chart: a panel of its own on the desk, and without a frame inside another panel. */
 export function Plate({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("min-w-0 border-t border-rule-strong pt-3", className)} {...p} />;
+  return <div className={cn("plate min-w-0", className)} {...p} />;
 }
 
 /** The frame of what is handled as a unit: a form, a notice, the log. */
 export function Panel({ className, ...p }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-surface border border-rule bg-surface", className)} {...p} />;
+  return <div className={cn("panel", className)} {...p} />;
+}
+
+/** Help on demand: a small button beside a title that opens its explanation. */
+export function Help({ about, children }: { /** What it explains, for its accessible name. */ about: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span
+      className="relative inline-flex"
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={t("common.help", { about })}
+        onClick={() => setOpen((o) => !o)}
+        className="grid size-6 cursor-pointer place-items-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink aria-expanded:text-ink"
+      >
+        <CircleHelp aria-hidden size={14} strokeWidth={1.6} />
+      </button>
+      <span
+        id={id}
+        role="note"
+        hidden={!open}
+        className="absolute top-full left-0 z-40 mt-1 w-[min(22rem,70vw)] rounded-surface border border-rule-strong bg-surface px-3 py-2.5 text-ui font-normal text-ink"
+      >
+        {children}
+      </span>
+    </span>
+  );
 }
 
 /** Dense table: sticky header over an ink rule, 36 px rows, thin rules (Runs and Inside use it). */
 export const TH =
-  "narrow sticky top-[var(--sticky-top)] z-10 h-8 border-b border-ink bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
+  "narrow sticky top-[var(--sticky-top)] z-10 h-8 border-b border-rule-strong bg-surface px-3 text-left text-xs font-medium whitespace-nowrap text-ink-2";
 export const TD = "border-b border-rule-soft px-3 py-1.5 align-top group-last:border-b-0";
 
 /** A block the reader opens when they want it (``<details>``): for what is secondary, so that the
@@ -60,22 +86,37 @@ export function ShowAllButton({ expanded, total, onToggle, className }: { expand
 
 /** The page title. */
 export function PageTitle({ className, ...p }: HTMLAttributes<HTMLHeadingElement>) {
+  return <h1 className={cn("m-0 text-xl leading-7 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]", className)} {...p} />;
+}
+
+/** The head of a page: its title, what it is for (``help``, on demand), a fact worth seeing at once
+ * (``note``) and its controls on the right. With ``tabs`` (what the page shows) they take the place
+ * of the title, which the tab that leads to the page already says; it stays for screen readers. */
+export function PageHead({ id, title, help, note, tabs, children }: { id?: string; title: string; help?: ReactNode; note?: ReactNode; tabs?: ReactNode; children?: ReactNode }) {
   return (
-    <h1
-      className={cn("text-[clamp(23px,2.4vw,28px)] leading-[1.15] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]", className)}
-      {...p}
-    />
+    <header id={id} className="flex min-h-9 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className={cn("flex min-w-0 items-center", tabs ? "gap-3" : "gap-1")}>
+          <PageTitle className={tabs ? "sr-only" : undefined}>{title}</PageTitle>
+          {tabs}
+          {help && <Help about={title}>{help}</Help>}
+        </span>
+        {note && <p className="tnum m-0 text-ui text-ink-2">{note}</p>}
+      </div>
+      {children}
+    </header>
   );
 }
 
-/** A page section: from ``lg`` up its title and its one-line reading sit in the left margin, as
- * in a journal, and the figures take the column beside it; below, one over the other. */
+/** A panel of a page: head of one line (title, help, actions) and its content. A ``description`` that
+ * is text is help; anything else (a live state) is shown in the head. */
 export function Section({
   id,
   title,
   description,
   actions,
   className,
+  flush,
   children,
 }: {
   /** Anchor of the section (``#id``), for the "On this page" bar. */
@@ -84,21 +125,24 @@ export function Section({
   description?: ReactNode;
   actions?: ReactNode;
   className?: string;
+  /** No padding around the content: for a table that takes the whole panel. */
+  flush?: boolean;
   children: ReactNode;
 }) {
+  const help = typeof description === "string" ? description : null;
   return (
-    <section
-      id={id}
-      className={cn("grid gap-x-10 gap-y-4 border-t border-ink pt-3.5 lg:grid-cols-[13rem_minmax(0,1fr)]", className)}
-    >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 lg:flex-col lg:justify-start">
-        <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-[-0.005em]">{title}</h2>
-          {description && <p className="mt-1.5 max-w-prose text-ui text-ink-2">{description}</p>}
+    <section id={id} className={cn("panel min-w-0", className)}>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule-soft px-4 py-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+          <span className="flex items-center gap-1">
+            <h2 className="m-0 text-base font-semibold">{title}</h2>
+            {help && <Help about={title}>{help}</Help>}
+          </span>
+          {!help && description && <div className="text-ui text-ink-2">{description}</div>}
         </div>
         {actions}
       </div>
-      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+      <div className={cn("flex min-w-0 flex-col", !flush && "gap-4 p-4")}>{children}</div>
     </section>
   );
 }
@@ -175,9 +219,9 @@ export function LevelList({ items, className }: { items: { level: Tone; text: Re
 /** Notes about a run: an icon and the text, one line per message, between hairlines. */
 export function NoteList({ items, className }: { items: { level: Tone; text: ReactNode }[]; className?: string }) {
   return (
-    <ul className={cn("m-0 flex list-none flex-col border-t border-rule p-0", className)}>
+    <ul className={cn("plate m-0 flex list-none flex-col py-0", className)}>
       {items.map((it, i) => (
-        <li key={i} className="flex items-start gap-2.5 border-b border-rule py-2.5">
+        <li key={i} className="flex items-start gap-2.5 border-b border-rule-soft py-2.5 last:border-b-0">
           <LevelIcon level={it.level} className="mt-0.5" />
           <p className="m-0 max-w-3xl text-ui">{it.text}</p>
         </li>
@@ -197,7 +241,7 @@ export function EmptyState({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-3 border-y border-rule py-3.5">
+    <div className="plate flex items-start gap-3">
       <Icon aria-hidden size={18} strokeWidth={1.6} className="mt-0.5 shrink-0 text-ink-2" />
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="text-ink-2">{children}</p>
@@ -264,17 +308,23 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /** ``tabs``: words on a rule, for choosing what the page below shows. */
+  look?: "buttons" | "tabs";
 }
 
+const TAB = "min-h-9 cursor-pointer border-b-2 text-ui whitespace-nowrap";
+const TAB_ON = "border-ink font-semibold text-ink";
+const TAB_OFF = "border-transparent text-ink-2 hover:text-ink";
 const SEGMENT = "h-8 cursor-pointer px-3 text-ui whitespace-nowrap border border-rule-strong -ml-px first:ml-0 first:rounded-l-control last:rounded-r-control";
 // The selected one is outlined in ink, over its neighbours; no fill, so several in a row stay quiet.
 const SEGMENT_ON = "relative z-[1] border-ink font-semibold text-ink";
 const SEGMENT_OFF = "text-ink-2 hover:bg-surface-2 hover:text-ink";
 
-/** Segmented control: joined buttons, the selected one outlined in ink. */
-export function Segmented<T extends string>({ label, options, value, onChange, className }: SegmentedProps<T>) {
+/** Choose one of a few: joined buttons with the selected one outlined in ink, or tabs. */
+export function Segmented<T extends string>({ label, options, value, onChange, className, look = "buttons" }: SegmentedProps<T>) {
+  const tabs = look === "tabs";
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex max-w-full overflow-x-auto", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex max-w-full overflow-x-auto", tabs && "gap-5", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -283,7 +333,12 @@ export function Segmented<T extends string>({ label, options, value, onChange, c
           aria-label={o.short || o.icon ? o.label : undefined}
           title={o.short || o.icon ? o.label : undefined}
           onClick={() => onChange(o.value)}
-          className={cn(SEGMENT, (o.short || o.icon) && "px-2", o.value === value ? SEGMENT_ON : SEGMENT_OFF, o.muted && "opacity-60")}
+          className={cn(
+            tabs ? TAB : SEGMENT,
+            !tabs && (o.short || o.icon) && "px-2",
+            o.value === value ? (tabs ? TAB_ON : SEGMENT_ON) : tabs ? TAB_OFF : SEGMENT_OFF,
+            o.muted && "opacity-60",
+          )}
         >
           {o.icon ?? o.short ?? o.label}
         </button>
@@ -329,10 +384,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, panelId }
           aria-selected={value === id}
           aria-controls={panelId}
           onClick={() => onChange(id)}
-          className={cn(
-            "min-h-9 cursor-pointer border-b-2 text-ui whitespace-nowrap",
-            value === id ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
-          )}
+          className={cn(TAB, value === id ? TAB_ON : TAB_OFF)}
         >
           {text}
         </button>

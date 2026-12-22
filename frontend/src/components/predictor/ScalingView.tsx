@@ -24,7 +24,7 @@ function Body({ s }: { s: PredictorScalingView }) {
   const theme = themeFor(dark);
   const option = useMemo(() => speedupOption(s, theme), [s, theme]);
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4">
       <Block title={t("pred.s.title")} note={s.note || t("pred.s.fallback")}>
         <ChartCard title={t("pred.s.chart")} option={option} label={t("pred.s.chartLabel")} table={scalingRows(s)} height={300} />
       </Block>
@@ -41,7 +41,7 @@ function Body({ s }: { s: PredictorScalingView }) {
               <thead>
                 <tr>
                   {[t("pred.cost.provider"), t("pred.cost.gpu"), t("pred.cost.price"), t("pred.cost.cost")].map((h, i) => (
-                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", i > 1 && "text-right", i === 3 && "pr-6")}>
+                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 1 && "text-right", i === 3 && "pr-0")}>
                       {h}
                     </th>
                   ))}
@@ -50,10 +50,10 @@ function Body({ s }: { s: PredictorScalingView }) {
               <tbody>
                 {s.cost.map((c) => (
                   <tr key={`${c.provider}|${c.gpu}`} className="group hover:bg-surface-2">
-                    <td className={cn(TD, "pl-6")}>{c.provider}</td>
+                    <td className={cn(TD, "pl-0")}>{c.provider}</td>
                     <td className={TD}>{c.gpu}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>${c.usd_per_hour.toFixed(2)}</td>
-                    <td className={cn(TD, "pr-6 text-right font-semibold tabular-nums")}>${c.cost_usd.toFixed(2)}</td>
+                    <td className={cn(TD, "pr-0 text-right font-semibold tabular-nums")}>${c.cost_usd.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>

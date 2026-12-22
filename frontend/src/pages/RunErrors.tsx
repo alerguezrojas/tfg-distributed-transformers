@@ -13,7 +13,7 @@ import { PerClassView } from "../components/errors/PerClassView";
 import { RocPrView } from "../components/errors/RocPrView";
 import { SamplesView } from "../components/errors/SamplesView";
 import { SubgroupsView } from "../components/errors/SubgroupsView";
-import { PageTitle, Segmented } from "../components/ui/primitives";
+import { PageHead, Segmented } from "../components/ui/primitives";
 import { type RunDetail } from "../lib/api";
 import { errorsApi, type DataChoice, type Source } from "../lib/errorsApi";
 import { useT } from "../i18n";
@@ -89,17 +89,24 @@ export function RunErrors() {
   const view = chosenView(params.get("view"), order);
   const View = view ? VIEWS[view.key as ViewKey] : null;
   return (
-    <Page className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("err.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">{t("err.lead")}</p>
-      </header>
-      {q.isPending && <p className="text-ink-2">{t("err.loading")}</p>}
-      {q.error && <Notice>{t("err.loadError", { message: q.error.message })}</Notice>}
-      {ov && !ov.available && <Notice>{ov.reason ?? t("err.noData")}</Notice>}
-      {ov && ov.available && ctx && (
-        <ErrorsCtx.Provider value={ctx}>
-          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+    <Page className="flex flex-col gap-4">
+      <PageHead
+        title={t("err.title")}
+        help={t("err.lead")}
+        tabs={
+          ov?.available && (
+            <Segmented
+              label={t("err.view")}
+              options={order.map((v) => ({ value: v.key as ViewKey, label: VIEW_LABELS[v.key as ViewKey] ? t(VIEW_LABELS[v.key as ViewKey]) : v.label, muted: !v.available }))}
+              value={(view?.key ?? "confusion") as ViewKey}
+              onChange={(v) => set({ view: v })}
+              look="tabs"
+            />
+          )
+        }
+      >
+        {ov?.available && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {ov.sources.filter((s) => s.available).length > 1 && (
               <Segmented
                 label={t("err.source")}
@@ -118,13 +125,13 @@ export function RunErrors() {
               </LabelledSelect>
             )}
           </div>
-          <Segmented
-            label={t("err.view")}
-            options={order.map((v) => ({ value: v.key as ViewKey, label: VIEW_LABELS[v.key as ViewKey] ? t(VIEW_LABELS[v.key as ViewKey]) : v.label, muted: !v.available }))}
-            value={(view?.key ?? "confusion") as ViewKey}
-            onChange={(v) => set({ view: v })}
-            className="self-start"
-          />
+        )}
+      </PageHead>
+      {q.isPending && <p className="text-ink-2">{t("err.loading")}</p>}
+      {q.error && <Notice>{t("err.loadError", { message: q.error.message })}</Notice>}
+      {ov && !ov.available && <Notice>{ov.reason ?? t("err.noData")}</Notice>}
+      {ov && ov.available && ctx && (
+        <ErrorsCtx.Provider value={ctx}>
           {view && !view.available && <Notice>{view.needs}</Notice>}
           {view?.available && View && <View />}
         </ErrorsCtx.Provider>

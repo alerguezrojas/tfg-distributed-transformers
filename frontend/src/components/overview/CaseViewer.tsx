@@ -57,8 +57,8 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
       title={t("case.title")}
       description={description}
     >
-        <figure className="m-0 overflow-hidden rounded-surface border border-rule bg-surface">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule-soft px-5 py-3.5">
+        <figure className="-m-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule-soft px-4 py-2">
             <span className="text-sm font-semibold">
               {t("case.caseN", { n: sel + 1 })}
               {cur.sample_id ? <span className="font-normal text-ink-2">{t("case.sample", { id: cur.sample_id.slice(0, 8) })}</span> : null}
@@ -75,7 +75,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
             )}
           </div>
           <div className="flex flex-wrap">
-            <div className="min-w-0 flex-[1_1_420px] p-5">
+            <div className="min-w-0 flex-[1_1_420px] p-4">
               <CaseImage
                 key={`${sel}-${shown}`}
                 src={caseImageUrl(runId, cur.index, shown, shown === "cam" ? epoch ?? null : null)}
@@ -95,16 +95,16 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
                 )}
               </p>
             </div>
-            <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 px-5 pt-0 pb-5 sm:pt-5 sm:pr-6 sm:pl-1">
+            <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5 px-4 pt-0 pb-4 sm:pt-4 sm:pl-1">
               <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0 border-t border-ink pt-2">
+                <div className="min-w-0">
                   <div className="text-[13px] text-ink-2">{t("case.label")}</div>
-                  <div className="text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{name(cur.label)}</div>
+                  <div className="text-xl leading-7 font-semibold [overflow-wrap:anywhere]">{name(cur.label)}</div>
                   {cur.detail && <div className="text-[13px] text-ink-2">{cur.detail}</div>}
                 </div>
-                <div className={cn("min-w-0 border-t pt-2", wrong ? "border-critical" : "border-good")}>
+                <div className={"min-w-0"}>
                   <div className="text-[13px] text-ink-2">{t("case.model", { epoch })}</div>
-                  <div className={cn("text-2xl leading-8 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]", wrong ? "text-critical" : "text-good")}>
+                  <div className={cn("text-xl leading-7 font-semibold [overflow-wrap:anywhere]", wrong ? "text-critical" : "text-good")}>
                     {name(cur.pred)}
                   </div>
                   <div className="text-[13px] text-ink-2">{caseVerdict(cur, ordinal)}</div>
