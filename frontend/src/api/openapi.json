@@ -5029,10 +5029,19 @@
         "type": "object"
       },
       "FlowArray": {
-        "description": "An array as it was stored: little-endian float16 in base64, C order.",
+        "description": "An array as it was stored: little-endian floats in base64, C order.",
         "properties": {
           "data": {
             "title": "Data",
+            "type": "string"
+          },
+          "dtype": {
+            "description": "float16 | float32.",
+            "enum": [
+              "f2",
+              "f4"
+            ],
+            "title": "Dtype",
             "type": "string"
           },
           "shape": {
@@ -5045,6 +5054,7 @@
         },
         "required": [
           "shape",
+          "dtype",
           "data"
         ],
         "title": "FlowArray",
@@ -5208,6 +5218,54 @@
         "title": "FlowIndex",
         "type": "object"
       },
+      "FlowNeuron": {
+        "description": "One neuron through the training, for one image.",
+        "properties": {
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "neuron": {
+            "title": "Neuron",
+            "type": "integer"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "values": {
+            "description": "Its activation at each step.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sample",
+          "block",
+          "neuron",
+          "steps",
+          "values"
+        ],
+        "title": "FlowNeuron",
+        "type": "object"
+      },
       "FlowShape": {
         "description": "Sizes of the network, as the capture found them.",
         "properties": {
@@ -5267,7 +5325,7 @@
       "FlowSnapshot": {
         "properties": {
           "batch": {
-            "description": "Batch of the epoch; 0 at the start of the run or the end of an epoch.",
+            "description": "Batch of the epoch; 0 before the training.",
             "title": "Batch",
             "type": "integer"
           },
@@ -5279,7 +5337,14 @@
             "description": "`[sample][class]`: the answer at that step.",
             "items": {
               "items": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "type": "array"
             },
@@ -5287,7 +5352,7 @@
             "type": "array"
           },
           "step": {
-            "description": "Training steps done when it was taken (0: before training).",
+            "description": "Training batches done when it was taken (0: before training). With gradient accumulation the weights change every few of them.",
             "title": "Step",
             "type": "integer"
           }
@@ -17190,6 +17255,80 @@
           }
         },
         "summary": "Attention and neurons of one image at one step",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/neuron": {
+      "get": {
+        "description": "Activation of one MLP neuron for one image at every recorded step.",
+        "operationId": "get_flow_neuron_api_runs__run_id__flow_neuron_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "neuron",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Neuron",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowNeuron"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One neuron through the training",
         "tags": [
           "runs"
         ]

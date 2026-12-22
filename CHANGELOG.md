@@ -6,6 +6,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Captura de la red en movimiento** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md)), base de la
+  vista en 3D de la web. Con `--xray`, un ViT guarda cada pocos batches qué hace una imagen dentro de
+  él: a dónde mira el token de clase con cada cabeza, la activación de todas las neuronas y la
+  respuesta; y, antes de entrenar y en la última época, todas las matrices de una imagen bloque a
+  bloque. Rutas `/api/runs/{id}/flow`, `/flow/frame`, `/flow/neuron` y `/flow/tensors`. No cambia el
+  entrenamiento (AUC de validación idéntico con y sin ella) y cuesta un 1,7 % de la época en ViT-Ti y
+  un 1,4 % en ViT-B en la 3060 Ti, con tope configurable (`monitor.xray.flow_share`).
 - **Tres decoradores nuevos** ([`docs/arquitectura.md`](docs/arquitectura.md),
   [`docs/guia_de_uso.md`](docs/guia_de_uso.md), "Media de pesos y presupuesto"), apagados por
   defecto. `EMADecorator` (`training.ema_decay`): valida y guarda la media móvil de los pesos sin
@@ -116,6 +123,11 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- **La radiografía del paso perdía memoria de la GPU** (`src/training/xray.py`): cada época
+  inspeccionada dejaba retenida la entrada de todos los bloques (222 MB por época en ViT-Ti con lote
+  128), por un ciclo entre un tensor y su propio *hook* que Python no puede liberar. Un run largo con
+  `--xray` podía acabar sin memoria. Además, la muestra de la radiografía funciona ahora con los
+  bloques repartidos entre GPU (`model_parallel`, `pipeline`).
 - **La cola de trabajos esperaba para siempre en un PC con pantalla**: daba por ocupada una GPU con
   500 MB en uso y el escritorio ya gasta más (645 MB en la 3060 Ti). Sin procesos de cómputo, el
   límite sube a 2000 MB; la página Launch y las comprobaciones previas usan la misma regla.

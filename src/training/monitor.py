@@ -67,6 +67,21 @@ def forward_module(model: nn.Module) -> nn.Module:
     return unwrap_ddp(model)
 
 
+@contextlib.contextmanager
+def whole_batch(model: nn.Module):
+    """A pipelined model (GPipe) runs the forward once per micro-batch, and a hook would keep only
+    the last one: inside, the forward takes the batch whole."""
+    module = forward_module(model)
+    micro = getattr(module, "micro_batches", None)
+    if micro:
+        module.micro_batches = 1
+    try:
+        yield
+    finally:
+        if micro:
+            module.micro_batches = micro
+
+
 def core_classifier(model: nn.Module) -> nn.Module:
     """The TimmClassifier inside DDP / ModelParallelViT wrappers (for hooks)."""
     from src.training.checkpoints import unwrap_model

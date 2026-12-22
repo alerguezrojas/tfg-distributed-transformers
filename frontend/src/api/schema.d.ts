@@ -1077,6 +1077,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/flow/neuron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One neuron through the training
+         * @description Activation of one MLP neuron for one image at every recorded step.
+         */
+        get: operations["get_flow_neuron_api_runs__run_id__flow_neuron_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/flow/tensors": {
         parameters: {
             query?: never;
@@ -3401,11 +3421,17 @@ export interface components {
         };
         /**
          * FlowArray
-         * @description An array as it was stored: little-endian float16 in base64, C order.
+         * @description An array as it was stored: little-endian floats in base64, C order.
          */
         FlowArray: {
             /** Data */
             data: string;
+            /**
+             * Dtype
+             * @description float16 | float32.
+             * @enum {string}
+             */
+            dtype: "f2" | "f4";
             /** Shape */
             shape: number[];
         };
@@ -3484,6 +3510,25 @@ export interface components {
             units_scale: number[];
         };
         /**
+         * FlowNeuron
+         * @description One neuron through the training, for one image.
+         */
+        FlowNeuron: {
+            /** Block */
+            block: number;
+            /** Neuron */
+            neuron: number;
+            /** Sample */
+            sample: number;
+            /** Steps */
+            steps: number[];
+            /**
+             * Values
+             * @description Its activation at each step.
+             */
+            values: (number | null)[];
+        };
+        /**
          * FlowShape
          * @description Sizes of the network, as the capture found them.
          */
@@ -3521,7 +3566,7 @@ export interface components {
         FlowSnapshot: {
             /**
              * Batch
-             * @description Batch of the epoch; 0 at the start of the run or the end of an epoch.
+             * @description Batch of the epoch; 0 before the training.
              */
             batch: number;
             /** Epoch */
@@ -3530,10 +3575,10 @@ export interface components {
              * Probs
              * @description `[sample][class]`: the answer at that step.
              */
-            probs: number[][];
+            probs: (number | null)[][];
             /**
              * Step
-             * @description Training steps done when it was taken (0: before training).
+             * @description Training batches done when it was taken (0: before training). With gradient accumulation the weights change every few of them.
              */
             step: number;
         };
@@ -8483,6 +8528,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlowFrame"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_neuron_api_runs__run_id__flow_neuron_get: {
+        parameters: {
+            query: {
+                block: number;
+                neuron: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowNeuron"];
                 };
             };
             /** @description Validation Error */

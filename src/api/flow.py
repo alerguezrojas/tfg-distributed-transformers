@@ -3,13 +3,14 @@ entrenamiento (``flow_<SSSSSS>.npz``) y sus matrices completas (``tensors_<SSSSS
 
 Mismas reglas que ``src/api/xray.py``: solo lee con NumPy (``allow_pickle=False``), el paso y la
 muestra se buscan en un diccionario y nunca forman parte de una ruta, y cada fichero se comprueba
-contra el tope de ``size_limit``. Los valores viajan como float16 en base64, tal como se guardaron:
-la web dibuja y enseña los números del modelo, sin redondeos por medio.
+contra el tope de ``size_limit``. Los valores viajan en base64 tal como se guardaron (float16, o
+float32 las normas de ``write``): la web dibuja y enseña los números del modelo, sin redondeos por medio.
 """
 from __future__ import annotations
 
 import base64
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,10 @@ TOP_PERCENTILE = 99.7
 
 _KEYS = ("step", "epoch", "batch", "positions", "grid", "n_prefix", "has_cls", "heads", "dim",
          "params", "attn", "units", "write", "probs")
+_NDIM = {"attn": 4, "units": 3, "write": 2, "probs": 2, "positions": 1, "grid": 1}
+#: What NumPy raises on a truncated, foreign or malformed ``.npz``.
+_DAMAGED = (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, IndexError,
+            zipfile.BadZipFile, zlib.error)
 _MEMO = cases._ImageCache(600)          # summaries of the snapshots (small), by file version
 
 
@@ -38,6 +43,10 @@ def _bad(path: Path) -> cases.BadEpoch:
     return cases.BadEpoch(tr("{f} is not readable", "{f} no se puede leer", f=path.name))
 
 
+def _gone(path: Path) -> cases.NotFound:
+    return cases.NotFound(tr("{f} is no longer there", "{f} ya no está", f=path.name))
+
+
 def _read(path: Path, keys: list[str] | tuple[str, ...]) -> dict[str, np.ndarray]:
     """The members ``keys`` of an ``.npz`` (only those are read from the disk)."""
     note = too_large_note(path)
@@ -46,23 +55,42 @@ def _read(path: Path, keys: list[str] | tuple[str, ...]) -> dict[str, np.ndarray
     try:
         with np.load(path, allow_pickle=False) as z:
             return {k: z[k] for k in keys}
-    except (OSError, EOFError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+    except FileNotFoundError as exc:              # the training thinned it out while we were reading
+        raise _gone(path) from exc
+    except _DAMAGED as exc:
         raise _bad(path) from exc
+
+
+def _follows_contract(z: dict[str, np.ndarray]) -> bool:
+    if any(a.dtype.kind not in "biuf" or a.ndim != _NDIM.get(k, 0) for k, a in z.items()):
+        return False
+    s, b, units = z["units"].shape
+    return bool(min(s, b, units) > 0 and len(z["grid"]) == 2 and z["attn"].shape[:2] == (s, b)
+                and z["attn"].shape[2] == int(z["heads"]) and z["write"].shape == (b, units)
+                and len(z["probs"]) == len(z["positions"]) == s
+                and z["attn"].shape[3] == int(np.prod(z["grid"])) + int(z["n_prefix"]))
 
 
 def _snapshot(path: Path) -> dict[str, np.ndarray]:
     z = _read(path, _KEYS)
-    s, b = z["units"].shape[:2]
-    if (z["attn"].ndim != 4 or z["attn"].shape[:2] != (s, b) or z["write"].shape != z["units"].shape[1:]
-            or z["probs"].shape[0] != s or len(z["positions"]) != s
-            or z["attn"].shape[3] != int(np.prod(z["grid"])) + int(z["n_prefix"])):
+    if not _follows_contract(z):
         raise cases.BadEpoch(tr("{f} does not follow the contract", "{f} no cumple el contrato",
                                 f=path.name))
     return z
 
 
 def _top(a: np.ndarray, axes: tuple[int, ...]) -> np.ndarray:
-    return np.percentile(a.astype(np.float32), TOP_PERCENTILE, axis=axes)
+    """The scale of each block, from its finite values (0 if it has none)."""
+    a = np.moveaxis(a.astype(np.float32), axes, range(len(axes)))
+    a = a.reshape(-1, a.shape[-1])
+    return np.array([np.percentile(v, TOP_PERCENTILE) if len(v) else 0.0
+                     for v in (col[np.isfinite(col)] for col in a.T)])
+
+
+def _number(v: float, digits: int | None = None) -> float | None:
+    """JSON has no NaN: a network that diverged answers null."""
+    v = float(v)
+    return None if not np.isfinite(v) else v if digits is None else round(v, digits)
 
 
 def _summary(path: Path) -> dict:
@@ -93,10 +121,12 @@ def index(run: RunInfo) -> schemas.FlowIndex:
     for step, path in files.items():
         try:
             seen[step] = _summary(path)
+        except cases.NotFound:
+            continue
         except cases.BadEpoch as exc:                   # a damaged file does not hide the others
             notes.append(str(exc))
     if not seen:
-        return schemas.FlowIndex(available=False, reason=notes[0], model=run.model)
+        return schemas.FlowIndex(available=False, reason=notes[0] if notes else _no_flow(), model=run.model)
     last = seen[max(seen)]
     z, (blocks, units) = last["z"], last["sizes"]
     seen = {k: v for k, v in seen.items() if v["sizes"] == last["sizes"]
@@ -121,7 +151,7 @@ def index(run: RunInfo) -> schemas.FlowIndex:
         samples=samples,
         snapshots=[schemas.FlowSnapshot(
             step=step, epoch=int(v["z"]["epoch"]), batch=int(v["z"]["batch"]),
-            probs=[[round(float(p), 4) for p in row] for row in v["z"]["probs"]])
+            probs=[[_number(p, 4) for p in row] for row in v["z"]["probs"]])
             for step, v in sorted(seen.items())],
         tensor_steps=sorted(_files(directory, "tensors")),
         attn_scale=scale("attn"), units_scale=scale("units"), contrib_scale=scale("contrib"),
@@ -129,8 +159,10 @@ def index(run: RunInfo) -> schemas.FlowIndex:
 
 
 def _blob(a: np.ndarray) -> schemas.FlowArray:
-    a = np.ascontiguousarray(a, dtype="<f2")
-    return schemas.FlowArray(shape=list(a.shape), data=base64.b64encode(a.tobytes()).decode("ascii"))
+    dtype = "f4" if a.dtype.itemsize > 2 else "f2"
+    a = np.ascontiguousarray(a, dtype=f"<{dtype}")
+    return schemas.FlowArray(shape=list(a.shape), dtype=dtype,
+                             data=base64.b64encode(a.tobytes()).decode("ascii"))
 
 
 def _pick(run: RunInfo, prefix: str, step: int) -> Path:
@@ -155,12 +187,37 @@ def frame(run: RunInfo, step: int, s: int) -> schemas.FlowFrame:
                              write=_blob(z["write"]))
 
 
+def neuron(run: RunInfo, s: int, block: int, unit: int) -> schemas.FlowNeuron:
+    """The activation of one neuron for one image at every recorded step."""
+    directory = inspect_dir_of(run)
+    files = _files(directory, "flow") if directory is not None else {}
+    if not files:
+        raise cases.NotFound(_no_flow())
+    steps, values = [], []
+    for step, path in sorted(files.items()):
+        try:
+            units = _read(path, ("units",))["units"]
+        except (cases.BadEpoch, cases.NotFound):
+            continue
+        if units.ndim != 3 or units.dtype.kind != "f":
+            continue
+        for name, value, size in ((tr("sample", "muestra"), s, units.shape[0]),
+                                  (tr("block", "bloque"), block, units.shape[1]),
+                                  (tr("neuron", "neurona"), unit, units.shape[2])):
+            _range(name, value, size)
+        steps.append(step)
+        values.append(_number(units[s, block, unit]))
+    return schemas.FlowNeuron(sample=s, block=block, neuron=unit, steps=steps, values=values)
+
+
 def tensors(run: RunInfo, step: int, block: int) -> schemas.FlowTensors:
     path = _pick(run, "tensors", step)
     try:
         with np.load(path, allow_pickle=False) as z:
             names = z.files
-    except (OSError, EOFError, ValueError, zipfile.BadZipFile) as exc:
+    except FileNotFoundError as exc:
+        raise _gone(path) from exc
+    except _DAMAGED as exc:
         raise _bad(path) from exc
     prefix = f"b{block:02d}."
     mine = [n for n in names if n.startswith(prefix)]
@@ -171,4 +228,6 @@ def tensors(run: RunInfo, step: int, block: int) -> schemas.FlowTensors:
     z = _read(path, [*mine, after, "epoch"])
     arrays = {n.removeprefix(prefix): _blob(z[n]) for n in mine}
     arrays["out"] = _blob(z[after])
+    if z["epoch"].ndim or any(z[n].dtype.kind != "f" for n in (*mine, after)):
+        raise _bad(path)
     return schemas.FlowTensors(step=step, epoch=int(z["epoch"]), block=block, arrays=arrays)

@@ -369,6 +369,15 @@ def get_flow_frame(run_id: str, step: int = Query(ge=0), sample: int = Query(def
     return _xray_call(flow.frame, _run_or_404(store, run_id), step, sample)
 
 
+@router.get("/runs/{run_id}/flow/neuron", response_model=schemas.FlowNeuron,
+            summary="One neuron through the training")
+def get_flow_neuron(run_id: str, block: int = Query(ge=0), neuron: int = Query(ge=0),
+                    sample: int = Query(default=0, ge=0),
+                    store: RunStore = Depends(get_store)) -> schemas.FlowNeuron:
+    """Activation of one MLP neuron for one image at every recorded step."""
+    return _xray_call(flow.neuron, _run_or_404(store, run_id), sample, block, neuron)
+
+
 @router.get("/runs/{run_id}/flow/tensors", response_model=schemas.FlowTensors,
             summary="Every matrix of one block")
 def get_flow_tensors(run_id: str, step: int = Query(ge=0), block: int = Query(ge=0),

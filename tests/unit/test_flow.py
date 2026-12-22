@@ -30,7 +30,7 @@ def _vit(**kw):
 
 def _seen(core, n=2, **kw):
     x = torch.randn(n, 3, 32, 32, generator=torch.Generator().manual_seed(1))
-    return observe(core, core, x, sigmoid=False, full=True, **kw)
+    return observe(core, core, x, lambda z: z.softmax(-1), full=True, **kw)
 
 
 def test_the_matrices_obey_the_equations_of_the_block():
@@ -88,7 +88,7 @@ def test_tensor_values_counts_what_is_stored():
     assert tensor_values(core) == sum(v.size for k, v in t.items() if k[0] == "b")
 
 
-@pytest.mark.parametrize("name", ["resnet18", "swin_tiny_patch4_window7_224"])
+@pytest.mark.parametrize("name", ["resnet18", "swin_tiny_patch4_window7_224", "beit_base_patch16_224"])
 def test_other_families_say_why_they_are_left_out(name):
     assert unsupported_reason(_Core(name))
     assert unsupported_reason(_vit()) is None
@@ -110,10 +110,13 @@ def test_observing_restores_every_mode_and_draws_no_random_numbers():
 
 class _Fakes:
     """Trainer, prediction monitor, task and sink in one."""
-    device, sigmoid_outputs = torch.device("cpu"), False
+    device = torch.device("cpu")
 
     def __init__(self, tmp_path, core):
         self.dir, self.model, self.events = tmp_path / "inspect_t", core, []
+
+    def probabilities(self, logits):
+        return logits.softmax(-1)
 
     def panel_images(self, n):
         return torch.zeros(n, 3, 32, 32), np.arange(n)
@@ -187,3 +190,45 @@ def test_a_failure_warns_once_and_leaves_the_training_alone(tmp_path, monkeypatc
         mon.on_fit_start(1)
         _run(mon, 5)
     assert len(seen) == 1 and not f.events
+
+
+def test_the_last_batch_of_the_epoch_is_taken_once_and_before_the_validation(tmp_path):
+    f, mon = _monitor(tmp_path, flow_every=6)
+    mon.on_fit_start(1)
+    _run(mon, 6)                                     # step 6 is also a regular one
+    taken = (f.dir / "flow_000006.npz").stat().st_mtime_ns
+    with torch.no_grad():                            # what the EMA decorator does for the validation
+        f.model.head.weight.add_(1.0)
+    mon.on_epoch_end(1, 1, {}, {}, 0.0, True, 1.0)
+    assert (f.dir / "flow_000006.npz").stat().st_mtime_ns == taken
+    assert f.events[0][1]["snapshots"] == 4          # 1, 2, 4 and 6
+    assert int(np.load(f.dir / "tensors_000006.npz")["batch"]) == 6
+
+
+def test_thinning_keeps_the_snapshots_that_have_matrices(tmp_path):
+    f, mon = _monitor(tmp_path, flow_every=1, flow_max=8)
+    mon.on_fit_start(9)
+    _run(mon, 13)
+    mon.on_epoch_start(2, 9)
+    for b in range(20):                              # the second epoch is still running
+        mon.on_batch(2, b + 1, 99, {})
+    assert set(_steps(f, "tensors")) == {0, 13} <= set(_steps(f))
+
+
+def test_a_pipelined_model_is_observed_with_the_whole_batch():
+    core = _vit()
+
+    class Piped(nn.Module):
+        micro_batches = 2
+
+        def __init__(self):
+            super().__init__()
+            self.core = core
+
+        def forward(self, x):
+            return torch.cat([self.core(part) for part in x.chunk(self.micro_batches)])
+
+    piped = Piped()
+    x = torch.randn(4, 3, 32, 32)
+    light, _ = observe(piped, core, x, lambda z: z.softmax(-1))
+    assert light["attn"].shape[0] == light["probs"].shape[0] == 4 and piped.micro_batches == 2

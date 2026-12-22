@@ -26,7 +26,7 @@ def snapshot(step: int, epoch: int = 1) -> dict:
             "has_cls": np.bool_(True), "heads": np.int64(H), "dim": np.int64(D),
             "params": np.int64(1000), "attn": (attn / attn.sum(-1, keepdims=True)).astype(np.float16),
             "units": rng.normal(0, 1 + step, (S, B, U)).astype(np.float16),
-            "write": rng.random((B, U)).astype(np.float16),
+            "write": (rng.random((B, U)) * 1e-6).astype(np.float32),
             "probs": np.full((S, 3), 1 / 3, np.float32)}
 
 
@@ -42,7 +42,7 @@ def matrices(step: int) -> dict:
 
 
 def values(blob: dict) -> np.ndarray:
-    return np.frombuffer(base64.b64decode(blob["data"]), "<f2").reshape(blob["shape"])
+    return np.frombuffer(base64.b64decode(blob["data"]), "<" + blob["dtype"]).reshape(blob["shape"])
 
 
 @pytest.fixture
@@ -76,6 +76,12 @@ def test_a_frame_carries_the_stored_values(client):
     assert np.array_equal(values(j["write"]), z["write"])
 
 
+def test_a_neuron_is_followed_through_every_step(client):
+    j = client.get(f"{URL}/flow/neuron", params={"sample": 1, "block": 2, "neuron": 7}).json()
+    assert j["steps"] == [0, 5, 20]
+    assert j["values"] == [float(snapshot(s)["units"][1, 2, 7]) for s in (0, 5, 20)]
+
+
 def test_the_matrices_of_a_block_end_in_the_input_of_the_next(client):
     z = matrices(20)
     first = client.get(f"{URL}/flow/tensors", params={"step": 20, "block": 0}).json()["arrays"]
@@ -86,7 +92,7 @@ def test_the_matrices_of_a_block_end_in_the_input_of_the_next(client):
 
 
 @pytest.mark.parametrize("path", ["frame?step=7", "frame?step=5&sample=3", "tensors?step=5&block=0",
-                                  f"tensors?step=20&block={B}"])
+                                  f"tensors?step=20&block={B}", f"neuron?block=0&neuron={U}"])
 def test_what_was_not_recorded_is_a_404(client, path):
     assert client.get(f"{URL}/flow/{path}").status_code == 404
 
@@ -96,6 +102,39 @@ def test_a_damaged_snapshot_does_not_hide_the_others(client):
     j = client.get(f"{URL}/flow").json()
     assert [s["step"] for s in j["snapshots"]] == [0, 20] and len(j["notes"]) == 1
     assert client.get(f"{URL}/flow/frame?step=5").status_code == 400
+
+
+@pytest.mark.parametrize("change", [
+    {"units": np.float16(1)}, {"units": np.zeros((S, B, U), "U3")}, {"grid": np.int64(4)},
+    {"positions": np.int64(0)}, {"attn": np.zeros((S, B, H))}, {"n_prefix": np.array([1, 2])},
+    {"write": np.zeros((B, U - 1))}, {"probs": np.zeros(3)}])
+def test_a_snapshot_with_other_shapes_is_reported_not_a_500(client, change):
+    np.savez(client.dir / "flow_000005.npz", **{**snapshot(5), **change})
+    j = client.get(f"{URL}/flow").json()
+    assert [s["step"] for s in j["snapshots"]] == [0, 20] and len(j["notes"]) == 1
+    assert client.get(f"{URL}/flow/frame?step=5").status_code == 400
+    assert client.get(f"{URL}/flow/neuron?block=0&neuron=0").status_code == 200
+
+
+def test_a_network_that_diverged_gives_nulls_and_a_finite_scale(client):
+    z = snapshot(20)
+    z["units"][:, 1], z["probs"][0] = np.nan, np.nan
+    np.savez(client.dir / "flow_000020.npz", **z)
+    j = client.get(f"{URL}/flow").json()
+    assert j["snapshots"][-1]["probs"][0] == [None] * 3 and np.isfinite(j["units_scale"]).all()
+    assert client.get(f"{URL}/flow/neuron?block=1&neuron=0").json()["values"][-1] is None
+
+
+def test_a_snapshot_deleted_while_reading_is_left_out(client, monkeypatch):
+    """The training thins the snapshots out: the listing may name one that is no longer there."""
+    from src.api import flow
+    real = flow._files
+    monkeypatch.setattr(flow, "_files", lambda d, prefix: {
+        **real(d, prefix), **({7: d / "flow_000007.npz"} if prefix == "flow" else {})})
+    j = client.get(f"{URL}/flow").json()
+    assert [s["step"] for s in j["snapshots"]] == [0, 5, 20] and j["notes"] == []
+    assert client.get(f"{URL}/flow/frame?step=7").status_code == 404
+    assert client.get(f"{URL}/flow/neuron?block=0&neuron=0").json()["steps"] == [0, 5, 20]
 
 
 def test_without_recording_the_index_gives_the_reason(tmp_path):

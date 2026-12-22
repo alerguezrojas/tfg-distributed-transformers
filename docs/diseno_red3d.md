@@ -34,17 +34,17 @@ aprender.
 
 ### 3.1 Fotos: `flow_<SSSSSS>.npz`
 
-Una por cada pocos pasos (`SSSSSS` = pasos de optimización o batches ya hechos en esta sesión; 0 es
-antes de entrenar). `S` imágenes (las primeras del panel de Grad-CAM), `B` bloques, `H` cabezas, `N`
+Una por cada pocos pasos (`SSSSSS` = batches ya hechos en esta sesión; 0 es antes de entrenar. Con
+acumulación de gradiente, los pesos cambian cada varios). `S` imágenes (las primeras del panel de Grad-CAM), `B` bloques, `H` cabezas, `N`
 tokens (con los de prefijo), `U` neuronas del MLP, `C` clases.
 
 | Clave | Forma | Significado |
 |---|---|---|
-| `step`, `epoch`, `batch` | `()` | Cuándo. `batch` es 0 al empezar y al final de una época |
+| `step`, `epoch`, `batch` | `()` | Cuándo. `batch` es 0 antes de entrenar |
 | `positions` | `(S,)` | Posición de cada imagen en `monitor_set.npz` |
 | `attn` | `(S, B, H, N)` float16 | Atención del token de clase a cada token |
 | `units` | `(S, B, U)` float16 | Lo que recibe `fc2`: la activación de **cada** neurona en el token de clase |
-| `write` | `(B, U)` float16 | Norma de la columna de `fc2` (con *layer scale*): `abs(units) × write` es el tamaño exacto de lo que la neurona suma al token |
+| `write` | `(B, U)` float32 | Norma de la columna de `fc2` (con *layer scale*): `abs(units) × write` es el tamaño exacto de lo que la neurona suma al token |
 | `probs` | `(S, C)` float32 | La respuesta (sigmoide o softmax, según la tarea) |
 | `grid`, `n_prefix`, `has_cls`, `heads`, `dim`, `params` | | Tamaños de la red |
 
@@ -59,8 +59,8 @@ Todas las matrices por las que pasa la **primera** imagen, sin resumir. Claves `
 Las demás son `(N, D)`. Con los pesos: `w_qkv`, `w_proj`, `w_fc1`, `w_fc2` (salida × entrada). Un test
 comprueba que cumplen las ecuaciones del bloque.
 
-Solo se conservan **la primera (antes de entrenar) y la última**: ocupan 13 MB por captura en ViT-Ti
-(24 con pesos). Van sin comprimir porque el ruido de un float16 apenas se comprime y así la API lee un
+Solo se conservan **la primera (antes de entrenar) y la última**: ocupan 26 MB cada una en ViT-Ti
+(con los pesos) y 59 MB en ViT-B (sin ellos). Van sin comprimir porque el ruido de un float16 apenas se comprime y así la API lee un
 bloque sin descomprimir el resto.
 
 ### 3.3 Cadencia y límites (`monitor.xray`)
@@ -80,18 +80,37 @@ Evento `flow` por época en `events_*.jsonl`: `epoch`, `step`, `snapshots` (cuá
 
 ### 3.4 Qué redes
 
-Las ViT con el bloque estándar de timm (ViT, DeiT, DeiT III…). En Swin, ConvNeXt y ResNet no hay
+Las ViT con el bloque estándar de timm (ViT, DeiT, DeiT III…), también repartidas entre GPU con
+`model_parallel` o `pipeline`. En BEiT (suma un sesgo de posición a la atención), Swin, ConvNeXt y ResNet no hay
 token de clase ni el mismo bloque: la captura no se activa y la web enseña su figura de siempre.
+
+### 3.5 Qué pesos se ven
+
+Siempre los que se están entrenando. La captura de fin de época se toma en su último batch, antes de
+la validación, porque con EMA (`training.ema_decay`) la validación usa los pesos promediados. El
+tiempo de las fotos cuenta en el tiempo de la época, pero no en los `img/s`.
 
 ## 4. API
 
 - `GET /api/runs/{id}/flow`: tamaños, imágenes, fotos con su respuesta, pasos con matrices y la escala
   de brillo de cada bloque (percentil 99,7 de todo el run: el brillo se puede comparar entre pasos).
 - `GET /api/runs/{id}/flow/frame?step=&sample=`: atención y neuronas de una imagen en un paso.
+- `GET /api/runs/{id}/flow/neuron?sample=&block=&neuron=`: una neurona en todos los pasos.
 - `GET /api/runs/{id}/flow/tensors?step=&block=`: las matrices de un bloque.
 
-Los valores viajan como float16 en base64, tal como se guardaron.
+Los valores viajan en base64 tal como se guardaron (float16; `write`, float32). Un valor no finito (una
+red que diverge) es `null` en las respuestas y no cuenta para la escala. Un fichero dañado se avisa en
+`notes` y no oculta los demás.
 
 ## 5. Coste medido
 
-PENDIENTE_COSTE
+Medido el 22/12/2026 en la RTX 3060 Ti del PC del autor con DermaMNIST a 224 px, con los `seconds`
+del evento `flow` (el tiempo que el propio código pasa capturando y escribiendo):
+
+| Red | Precisión, lote | Fotos por época | Coste por época | De la época | Disco |
+|---|---|---|---|---|---|
+| ViT-Ti/16 | fp32, 128 | 6 o 7 | 0,23 a 0,27 s de 13,9 a 15,0 s | 1,7 % | 0,15 MB por foto, 2 × 26 MB de matrices |
+| ViT-B/16 | amp, 32 | 17 | 0,66 s de 49,1 s | 1,4 % | 0,6 MB por foto, 2 × 59 MB de matrices |
+
+El entrenamiento no cambia: con la misma semilla, el AUC de validación con y sin captura coincide en
+los seis decimales del registro en las cuatro épocas comparadas.

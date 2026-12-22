@@ -4,7 +4,7 @@
 Two kinds of file, next to the inspection data (``inspect_<ts>/``) and part of the x-ray
 (``monitor.xray.flow``):
 
-* ``flow_<SSSSSS>.npz`` — a light *snapshot* after ``SSSSSS`` training steps, many per epoch:
+* ``flow_<SSSSSS>.npz`` — a light *snapshot* after ``SSSSSS`` training batches, many per epoch:
   for the followed images, the attention of the query (class token) per head, the activation of
   **every** MLP neuron of every block, how much each neuron can write, and the answer.
 * ``tensors_<SSSSSS>.npz`` — every matrix the first image goes through (``x``, ``Q``, ``K``,
@@ -29,7 +29,7 @@ import torch.nn as nn
 
 from src.training.architecture_monitor import _is_vit_attention
 from src.training.events import TrainingListener
-from src.training.monitor import core_classifier, forward_module
+from src.training.monitor import core_classifier, forward_module, whole_batch
 from src.training.xray import _patch_grid, attention_probs, block_modules
 
 #: Steps always captured: the network changes fastest at the start.
@@ -44,9 +44,12 @@ BLOCK_WEIGHTS = ("w_qkv", "w_proj", "w_fc1", "w_fc2")
 
 def _is_standard_block(block: nn.Module) -> bool:
     """timm's pre-norm ViT ``Block``: ``x + ls1(attn(norm1(x)))``, then ``x + ls2(mlp(norm2(x)))``
-    with an ``fc1 → act → fc2`` MLP."""
+    with an ``fc1 → act → fc2`` MLP. Only timm's own classes: BEiT or SAM have a ``Block`` and an
+    ``Attention`` that look the same and add a relative position bias."""
     mlp = getattr(block, "mlp", None)
-    return (type(block).__name__ == "Block" and _is_vit_attention(getattr(block, "attn", None))
+    return (type(block).__name__ == "Block"
+            and type(block).__module__ == "timm.models.vision_transformer"
+            and type(mlp).__module__ == "timm.layers.mlp" and _is_vit_attention(getattr(block, "attn", None))
             and all(isinstance(getattr(block, n, None), nn.Module) for n in ("norm1", "norm2"))
             and isinstance(getattr(mlp, "fc1", None), nn.Linear)
             and isinstance(getattr(mlp, "fc2", None), nn.Linear)
@@ -111,9 +114,11 @@ class _Observer:
         self._handles: list = []
 
     def _query(self, x: torch.Tensor, dim: int) -> torch.Tensor:
-        """The row of the query: the class token, or the mean of the patches without one."""
-        return x.select(dim, 0) if self.has_cls else \
+        """The row of the query (on the CPU: the blocks may be on several GPUs): the class
+        token, or the mean of the patches without one."""
+        row = x.select(dim, 0) if self.has_cls else \
             x.narrow(dim, self.n_prefix, x.shape[dim] - self.n_prefix).mean(dim=dim)
+        return row.cpu()
 
     def _keep(self, i: int, name: str, x: torch.Tensor) -> None:
         if self.full:
@@ -190,19 +195,19 @@ def block_weights(blocks: list[nn.Module]) -> dict[str, np.ndarray]:
     return out
 
 
-def observe(model: nn.Module, core: nn.Module, images: torch.Tensor, sigmoid: bool,
+def observe(model: nn.Module, core: nn.Module, images: torch.Tensor, to_probs,
             autocast=None, full: bool = False) -> tuple[dict, dict | None]:
-    """``(snapshot, tensors)`` of one forward over ``images`` (``tensors`` only if ``full``)."""
-    with evaluating(model), torch.no_grad(), _Observer(core, full) as seen, \
+    """``(snapshot, tensors)`` of one forward over ``images`` (``tensors`` only if ``full``).
+    ``to_probs`` is the task's ``probabilities`` (it knows about auxiliary heads)."""
+    with evaluating(model), whole_batch(model), torch.no_grad(), _Observer(core, full) as seen, \
             (autocast() if autocast is not None else contextlib.nullcontext()):
         logits = model(images)
     if any(a is None for a in seen.attn) or any(u is None for u in seen.units):
         raise RuntimeError("some blocks did not run")
     light = seen.light()
-    light["write"] = _cpu16(write_norms(seen.blocks))
-    scores = logits.detach().float()
-    probs = scores.sigmoid() if sigmoid else scores.softmax(dim=-1)
-    light["probs"] = probs.cpu().numpy().astype(np.float32)
+    # float32: with a layer scale of 1e-6 these norms are below what a float16 resolves.
+    light["write"] = write_norms(seen.blocks).numpy().astype(np.float32)
+    light["probs"] = to_probs(logits.detach().float()).cpu().numpy().astype(np.float32)
     if not full:
         return light, None
     tensors = {**seen.kept, "image": _cpu16(images[0])}
@@ -213,8 +218,9 @@ def observe(model: nn.Module, core: nn.Module, images: torch.Tensor, sigmoid: bo
 # ── Listener ──────────────────────────────────────────────────────────────────
 
 class FlowMonitor(TrainingListener):
-    """Takes the snapshots during the training and the tensors before it and after each
-    inspected epoch. ``predictions`` is the prediction monitor, whose Grad-CAM panel gives the
+    """Takes the snapshots during the training and the tensors before it and at the last batch of
+    each inspected epoch: always the weights being trained, never the average that the EMA decorator
+    leaves in the model for the validation. ``predictions`` is the prediction monitor, whose Grad-CAM panel gives the
     followed images."""
 
     def __init__(self, trainer, predictions, task, sink, cfg: dict, every_epochs: int = 1):
@@ -231,10 +237,11 @@ class FlowMonitor(TrainingListener):
         self.step = 0
         self._images = self._positions = None
         self._files: dict[int, Path] = {}
-        self._tensors: list[Path] = []
+        self._tensors: dict[int, Path] = {}
         self._epoch = 0
+        self._inspected = False
         self._t0 = self._spent = self._epoch_spent = 0.0
-        self._epoch_files: list[str] = []
+        self._epoch_files: list[Path] = []
 
     # ── guard ────────────────────────────────────────────────────────────────
 
@@ -277,18 +284,20 @@ class FlowMonitor(TrainingListener):
 
     def on_epoch_start(self, epoch, epochs):
         self._epoch, self._epoch_spent, self._epoch_files = epoch, 0.0, []
+        self._inspected = epoch % self._every_epochs == 0 or epoch == epochs
 
     def on_batch(self, epoch: int, batch_idx: int, n_batches: int, metrics: dict) -> None:
         self.step += 1
-        if self._due():
+        if self._inspected and batch_idx == n_batches:
+            self._guarded(self._take, batch_idx, self._full)
+        elif self._due():
             self._guarded(self._take, batch_idx, False)
 
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):
-        if epoch % self._every_epochs == 0 or epoch == epochs:
-            self._guarded(self._take, 0, self._full)
         if self._epoch_files:
+            kept = [self._rel(p) for p in self._epoch_files if p in self._files.values()]
             self._sink.emit("flow", epoch=epoch, step=self.step, snapshots=len(self._epoch_files),
-                            files=self._epoch_files[-2:], seconds=round(self._epoch_spent, 3))
+                            files=kept[-2:], seconds=round(self._epoch_spent, 3))
 
     # ── capture ──────────────────────────────────────────────────────────────
 
@@ -314,7 +323,7 @@ class FlowMonitor(TrainingListener):
     def _take(self, batch: int, full: bool) -> None:
         trainer = self._trainer
         model, core = forward_module(trainer.model), core_classifier(trainer.model)
-        light, tensors = observe(model, core, self._images, bool(self._task.sigmoid_outputs),
+        light, tensors = observe(model, core, self._images, self._task.probabilities,
                                  getattr(trainer, "_autocast", None), full)
         where = {"step": np.int64(self.step), "epoch": np.int64(self._epoch),
                  "batch": np.int64(batch), "positions": np.asarray(self._positions, np.int64)}
@@ -322,37 +331,40 @@ class FlowMonitor(TrainingListener):
         path = self._dir / f"flow_{self.step:06d}.npz"
         self._save(path, {**where, **self._shape(core), **light})
         self._files[self.step] = path
-        self._epoch_files.append(self._rel(path))
-        self._thin()
+        self._epoch_files.append(path)
         if tensors is not None:
             if sum(p.numel() for p in core.parameters()) <= self._weights_max:
                 tensors.update(block_weights([b for _, b in block_modules(core)]))
             self._save_tensors({**where, **self._shape(core), **tensors})
+        self._thin()
 
     @staticmethod
     def _save(path: Path, arrays: dict) -> None:
         """Atomic (the web reads while the run trains). Not compressed: float16 activations
         barely shrink, and the reader opens one matrix without decoding the rest."""
         tmp = path.with_suffix(".tmp")
-        with open(tmp, "wb") as f:
-            np.savez(f, **arrays)
-        tmp.replace(path)
+        try:
+            with open(tmp, "wb") as f:
+                np.savez(f, **arrays)
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)                  # a full disk must not leave it behind
 
     def _save_tensors(self, arrays: dict) -> None:
         path = self._dir / f"tensors_{self.step:06d}.npz"
         self._save(path, arrays)
-        if path not in self._tensors:
-            self._tensors.append(path)
-        while len(self._tensors) > 2:                    # the first one and the latest
-            self._tensors.pop(1).unlink(missing_ok=True)
+        self._tensors[self.step] = path
+        for step in sorted(self._tensors)[1:-1]:         # the first one and the latest stay
+            self._tensors.pop(step).unlink(missing_ok=True)
 
     def _thin(self) -> None:
         """Over ``flow_max`` snapshots: twice the interval and drop the ones off it, so a long
-        run keeps an even sampling of its whole length in a bounded space."""
+        run keeps an even sampling of its whole length in a bounded space. The steps that have
+        matrices keep their snapshot."""
         while len(self._files) > self._max:
             self._every *= 2
-            last = max(self._files)
-            for step in [s for s in self._files if s % self._every and s != last]:
+            keep = {max(self._files), *self._tensors}
+            for step in [s for s in self._files if s % self._every and s not in keep]:
                 self._files.pop(step).unlink(missing_ok=True)
 
     def _rel(self, path: Path) -> str:

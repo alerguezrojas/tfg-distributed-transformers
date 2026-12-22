@@ -2,6 +2,8 @@
 frontend (``pnpm gen:api``)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from src.api.launch_schemas import JobRow
@@ -1117,10 +1119,11 @@ class FlowShape(BaseModel):
 
 
 class FlowSnapshot(BaseModel):
-    step: int = Field(description="Training steps done when it was taken (0: before training).")
+    step: int = Field(description="Training batches done when it was taken (0: before training). With gradient "
+                      "accumulation the weights change every few of them.")
     epoch: int
-    batch: int = Field(description="Batch of the epoch; 0 at the start of the run or the end of an epoch.")
-    probs: list[list[float]] = Field(description="`[sample][class]`: the answer at that step.")
+    batch: int = Field(description="Batch of the epoch; 0 before the training.")
+    probs: list[list[float | None]] = Field(description="`[sample][class]`: the answer at that step.")
 
 
 class FlowIndex(BaseModel):
@@ -1143,9 +1146,10 @@ class FlowIndex(BaseModel):
 
 
 class FlowArray(BaseModel):
-    """An array as it was stored: little-endian float16 in base64, C order."""
+    """An array as it was stored: little-endian floats in base64, C order."""
 
     shape: list[int]
+    dtype: Literal["f2", "f4"] = Field(description="float16 | float32.")
     data: str
 
 
@@ -1158,6 +1162,16 @@ class FlowFrame(BaseModel):
     units: FlowArray = Field(description="`[block][neuron]`: activation at the class token.")
     write: FlowArray = Field(description="`[block][neuron]`: size of what the neuron adds to the "
                              "token per unit of activation.")
+
+
+class FlowNeuron(BaseModel):
+    """One neuron through the training, for one image."""
+
+    sample: int
+    block: int
+    neuron: int
+    steps: list[int]
+    values: list[float | None] = Field(description="Its activation at each step.")
 
 
 class FlowTensors(BaseModel):
