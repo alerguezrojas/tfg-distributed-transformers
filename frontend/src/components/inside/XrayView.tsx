@@ -61,7 +61,7 @@ export function XrayView({ runId, bestEpoch }: { runId: string; bestEpoch: numbe
   const order: ModuleOrder = params.get("order") === "time" ? "time" : "depth";
 
   return (
-    <div className="flex flex-col gap-14">
+    <div className="flex flex-col gap-4">
       {x.notes.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0 text-ui text-ink-2">
           {x.notes.map((n) => <li key={n}>{n}</li>)}

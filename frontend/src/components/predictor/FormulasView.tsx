@@ -9,7 +9,7 @@ export function FormulasView({ view }: { view: PredictionView }) {
   const t = useT();
   const p = view.profile;
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4">
       <p className="m-0 max-w-3xl text-ui text-ink-2">
         {t(p.calibrated ? "pred.f.profileCal" : "pred.f.profileAuto", {
           name: p.name,

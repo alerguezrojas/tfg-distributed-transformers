@@ -1,15 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { t, useT } from "../../i18n";
 import type { SamplePoint } from "../../lib/api";
-import { EmptyState } from "../ui/primitives";
+import { EmptyState, Fold } from "../ui/primitives";
 
-/** One line under each chart, in ink-2 (not bold). */
+/** How to read the chart above: closed until somebody asks for it. */
 export function HowToRead({ children }: { children: ReactNode }) {
   const t = useT();
   return (
-    <p className="max-w-4xl text-ui text-ink-2">
-      {t("howto.prefix")} {children}
-    </p>
+    <Fold summary={t("howto.prefix")}>
+      <p className="m-0 max-w-4xl text-ui text-ink-2">{children}</p>
+    </Fold>
   );
 }
 

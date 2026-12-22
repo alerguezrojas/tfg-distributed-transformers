@@ -72,7 +72,10 @@ export function metricSeries(d: RunDetail): { label: string; values: (number | n
       : [];
   }
   const mainAt = Math.max(0, d.val_metrics.findIndex((m) => m.label === d.metric_name));
-  return d.val_metrics.map((m, i) => ({ label: m.label, values: m.values, main: i === mainAt }));
+  // A metric the run never measured (QWK without ordered classes) has its column, all empty: no line.
+  return d.val_metrics
+    .map((m, i) => ({ label: m.label, values: m.values, main: i === mainAt }))
+    .filter((s) => s.main || s.values.some((v) => v != null));
 }
 
 export function metricsTable(d: RunDetail): Table {

@@ -8,7 +8,7 @@ import { JobsList } from "../components/launch/JobsList";
 import { LaunchFormView } from "../components/launch/LaunchFormView";
 import { QueueSection } from "../components/launch/QueueSection";
 import { RelaunchBanner } from "../components/launch/RelaunchBanner";
-import { PageTitle } from "../components/ui/primitives";
+import { PageHead } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type LaunchOptions, type PrefillResult } from "../lib/api";
 import { useFitsSticky } from "../lib/stickyHooks";
@@ -43,11 +43,8 @@ export function LaunchPage() {
   });
   const waiting = from != null && original.isPending;
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("launch.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">{t("launch.lead")}</p>
-      </header>
+    <Page className="flex flex-col gap-4">
+      <PageHead title={t("launch.title")} help={t("launch.lead")} />
       {options.isPending && <p className="text-ink-2">{t("launch.loading")}</p>}
       {options.data && waiting && <p className="text-ink-2">{t("launch.from.loading")}</p>}
       {original.error && <Notice>{t("launch.from.error", { message: original.error.message })}</Notice>}

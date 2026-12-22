@@ -133,7 +133,6 @@ export function LiveSignals({ state }: { state: ConsoleState }) {
         { name: t("console.valLoss"), color: theme.valLoss, data: e.map((x) => x.valLoss) },
       ],
       theme,
-      { yName: t("console.lossAxis") },
     );
   }, [state.epochPace, theme, t]);
 

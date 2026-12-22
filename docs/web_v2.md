@@ -521,28 +521,42 @@ tests y build.
 
 ## 5b. Sistema visual
 
-Dirección **Lámina** (15/12/2026). Sustituye a la H del 04/12 (superficies blancas muy redondeadas
-sobre gris, acento violeta, píldoras, pila isométrica), que al autor le seguía recordando a una
-plantilla hecha con IA. La referencia es la lámina de un artículo: tinta sobre blanco, filetes en
-lugar de cajas y el color reservado para los datos. Los valores viven en `frontend/src/index.css` y
-los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
+Dirección **Mesa** (22/12/2026). Sustituye a Lámina (15/12), que al autor le seguía pareciendo hecha
+con IA. El diagnóstico fue que lo delataban la estructura y el texto (títulos en pregunta, párrafos
+de ayuda en cada sección, la misma plantilla con el texto en el margen, cifras enormes, aire de
+sobra), no el color. La referencia ahora es una herramienta de trabajo diario, Weights & Biases: una
+mesa gris con paneles blancos, densa y con pocos textos. Las páginas, las pestañas y los apartados
+son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de interfaz en
+`frontend/src/components/ui/primitives.tsx`.
 
-- **Color.** Página y superficies blancas (`#FFFFFF`; en oscuro, `#101214`), dos niveles de texto
-  (`ink #15181B`, `ink-2 #59616A`) y filetes grises. Los dos colores principales son los de la
-  tinción de las biopsias: azul de hematoxilina (`accent #2A5CA8`) para la métrica de validación y el
-  forward, rosa de eosina (`val-loss #B8326A`) para la pérdida de validación y el backward;
-  entrenamiento en gris. La interfaz marca lo elegido con tinta y grosor, no con color; el acento
-  queda para los enlaces y el foco. Lo fallado va en `serious`.
-- **Superficies oscuras** (`slab`) solo donde se miran imágenes: el visor de la radiografía.
+- **Armazón** (`components/Layout.tsx`): barra lateral oscura con las páginas, la búsqueda y las
+  preferencias; por debajo de 1024 px pasa a barra superior. El contenido usa todo el ancho, hasta
+  1720 px.
+- **Panel**: lo que se lee junto va en un panel blanco (`.panel`, `.plate`), radio de 3 px, filete
+  fino y sin sombra. `Section` es un panel con una cabecera de una línea: título, ayuda y acciones;
+  con `flush` el contenido (una tabla) llega a los bordes. Un panel dentro de otro pierde el marco:
+  no hay cajas dentro de cajas.
+- **Texto**: títulos con sustantivos ("Entrenamiento", "Errores"), nunca en pregunta. La explicación
+  de una página o sección no ocupa sitio: está en el botón `?` de su título (`Help`), y el "Cómo
+  leerla" de una gráfica empieza plegado. Los hallazgos generados de los datos sí se ven, en cuerpo
+  normal.
+- **Cabecera de página** (`PageHead`): título, ayuda, un dato y los controles a la derecha. Si la
+  página tiene vistas (`tabs`), sus pestañas ocupan el lugar del título, que repetiría la pestaña del
+  run; queda para los lectores de pantalla. `Segmented` tiene dos aspectos: `tabs` para elegir qué se
+  ve y botones unidos para cambiar cómo se ve.
+- **Color.** Mesa `#F0F2F4` (en oscuro `#0C0E10`), paneles `#FFFFFF` (`#15181B`), dos niveles de texto
+  y filetes grises. Los dos colores principales siguen siendo los de la tinción de las biopsias: azul
+  de hematoxilina (`accent #2A5CA8`) para la métrica de validación y el forward, rosa de eosina
+  (`val-loss #B8326A`) para la pérdida de validación y el backward; entrenamiento en gris. La interfaz
+  marca lo elegido con tinta y grosor; el acento queda para los enlaces y el foco. Lo fallado va en
+  `serious`.
+- **Superficies oscuras** (`slab`): la barra lateral y donde se miran imágenes o la red en 3D.
 - **Tipografía**: Archivo variable, auto-alojada (`@fontsource-variable/archivo`, CSP `font-src
-  'self'`), con el eje de anchura para las cabeceras de tabla (`.narrow`). Cifras tabulares;
-  monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni flechas en los enlaces.
-- **Forma**: radios de 2-3 px, sin sombras y sin píldoras. Una sección (`Section`) pone su título y
-  su lectura en el margen izquierdo y las figuras al lado, como en una revista; una figura o gráfica
-  cuelga de un filete (`Plate`); las tablas van directas sobre la página, con la cabecera sobre un
-  filete de tinta. `Panel` (con marco) queda para lo que se maneja como una unidad: un formulario, un
-  aviso, el log.
-- **Estado**: un punto y su texto (`StatePill`, `Status`); los avisos, una lista entre filetes.
+  'self'`), con el eje de anchura para las cabeceras de tabla (`.narrow`). Escala corta: 12, 13, 14 y
+  18 px. Cifras tabulares; monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni
+  flechas en los enlaces.
+- **Estado**: un punto y su texto (`StatePill`, `Status`); los avisos, una lista en un panel.
+- **Listas**: los datasets y los modelos son líneas de una tabla, no tarjetas.
 - **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`, `lib/errorCharts.ts`): rejilla casi
   invisible, punto de la mejor época con su valor y sombreado donde sube la pérdida (solo si el
   veredicto lo dice: `lossShadeFrom`). Rampa azul para magnitudes y divergente para cambios; las
@@ -635,7 +649,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado (`?view=curves|replay|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
-  va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
+  va en un `ChartCard` (la gráfica, "Show as a table" y un icono de descarga del CSV, que genera
   el fichero en el cliente, `lib/download.ts`). *Curves*: pérdidas, todas las métricas `val_*`
   (la principal en el acento y con el punto de la mejor época; a partir de la cuarta, punteadas),
   línea discontinua del test y línea fina en la mejor época de cada gráfica. *Pace*: cifras, el

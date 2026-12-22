@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useOutletContext } from "react-router-dom";
 import { LiveGpus, LivePrediction, LiveSignals } from "../components/console/LiveCharts";
 import { Page } from "../components/Layout";
-import { Check, LevelIcon, PageTitle, Panel, Section, StatePill, type Tone } from "../components/ui/primitives";
+import { Check, LevelIcon, PageHead, Panel, Section, StatePill, type Tone } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import type { RunDetail } from "../lib/api";
@@ -40,11 +40,8 @@ function Console({ runId }: { runId: string }) {
   // Charts and the comparison need the event stream: a run with only its log has neither.
   const hasStream = state.header != null || state.timeline.length > 0;
   return (
-    <Page className="flex flex-col gap-8 md:gap-10">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("console.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">{t("console.lead")}</p>
-      </header>
+    <Page className="flex flex-col gap-4">
+      <PageHead title={t("console.title")} help={t("console.lead")} />
       <Section title={t("console.progress")} description={<Connection status={status} finalStatus={finalStatus} state={state} now={now} />}>
         <Progress state={state} now={now} live={!over} />
       </Section>
@@ -112,7 +109,7 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="min-w-0">
       <dt className="text-xs text-ink-2">{label}</dt>
-      <dd className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.01em] tabular-nums">{value}</dd>
+      <dd className="m-0 text-xl leading-tight font-semibold tabular-nums">{value}</dd>
       {sub && <dd className="m-0 text-xs text-ink-2">{sub}</dd>}
     </div>
   );

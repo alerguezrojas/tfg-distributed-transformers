@@ -25,7 +25,7 @@ export function BenchmarkView({ bench, onBench }: { bench: string | null; onBenc
   }
   const id = items.some((i) => i.id === bench) ? bench! : items[0]!.id;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <Field label={t("pred.bm.report")}>
         <Select aria-label={t("pred.bm.reportAria")} value={id} onChange={(e) => onBench(e.target.value)} className="max-w-xl">
           {items.map((i) => (
@@ -67,9 +67,9 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
   const legend = traceNames(r).map((tn) => ({ name: t("pred.bm.trace", { name: tn.name }), color: theme.series[tn.index % theme.series.length]! }));
   const viable = r.rows.some((x) => !x.oom);
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
-        <p className="m-0 max-w-3xl text-[clamp(18px,2vw,22px)] leading-[1.4]">{r.sentence}</p>
+        <p className="m-0 max-w-3xl text-base font-medium">{r.sentence}</p>
         <KpiStrip items={benchmarkKpis(r)} label={t("pred.bm.summary")} />
       </div>
 
@@ -104,7 +104,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
               <thead>
                 <tr>
                   {[t("pred.bm.hGpus"), t("pred.bm.hGlobal"), t("pred.bm.hSpeedup"), t("pred.bm.hEff"), t("pred.bm.hLimit"), t("pred.bm.hEpoch"), t("pred.bm.hTotal")].map((h, i) => (
-                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", i > 0 && i !== 4 && "text-right", i === 6 && "pr-6")}>
+                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 0 && i !== 4 && "text-right", i === 6 && "pr-0")}>
                       {h}
                     </th>
                   ))}
@@ -113,13 +113,13 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
               <tbody>
                 {r.ddp.map((d) => (
                   <tr key={d.n_gpus} className="group hover:bg-surface-2">
-                    <td className={cn(TD, "pl-6 tabular-nums")}>{d.n_gpus}</td>
+                    <td className={cn(TD, "pl-0 tabular-nums")}>{d.n_gpus}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>{d.global_batch ?? "-"}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>{d.speedup != null ? `${d.speedup.toFixed(2)}x` : "-"}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>{d.efficiency_pct != null ? `${Math.round(d.efficiency_pct)} %` : "-"}</td>
                     <td className={TD}>{limitName(d.bottleneck) || "-"}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>{d.train_epoch_min?.toFixed(1) ?? "-"}</td>
-                    <td className={cn(TD, "pr-6 text-right tabular-nums")}>{d.total_h?.toFixed(2) ?? "-"}</td>
+                    <td className={cn(TD, "pr-0 text-right tabular-nums")}>{d.total_h?.toFixed(2) ?? "-"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -146,7 +146,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
               <thead>
                 <tr>
                   {[t("pred.cost.provider"), t("pred.cost.gpu"), t("pred.cost.price"), t("pred.cost.cost")].map((h, i) => (
-                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", i > 1 && "text-right", i === 3 && "pr-6")}>
+                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 1 && "text-right", i === 3 && "pr-0")}>
                       {h}
                     </th>
                   ))}
@@ -155,10 +155,10 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
               <tbody>
                 {r.cost.map((c) => (
                   <tr key={`${c.provider}|${c.gpu}`} className="group hover:bg-surface-2">
-                    <td className={cn(TD, "pl-6")}>{c.provider}</td>
+                    <td className={cn(TD, "pl-0")}>{c.provider}</td>
                     <td className={TD}>{c.gpu}</td>
                     <td className={cn(TD, "text-right tabular-nums")}>${c.usd_per_hour.toFixed(2)}</td>
-                    <td className={cn(TD, "pr-6 text-right font-semibold tabular-nums")}>${c.cost_usd.toFixed(2)}</td>
+                    <td className={cn(TD, "pr-0 text-right font-semibold tabular-nums")}>${c.cost_usd.toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -168,9 +168,9 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
       </Block>
 
       <Block title={t("pred.bm.every")}>
-        <details className="rounded-surface bg-surface">
-          <summary className="cursor-pointer px-4 py-2.5 text-ui font-medium hover:underline">{t("pred.bm.system")}</summary>
-          <div className="flex flex-col gap-3 px-6 pb-5">
+        <details>
+          <summary className="w-fit cursor-pointer text-ui font-medium hover:underline">{t("pred.bm.system")}</summary>
+          <div className="flex flex-col gap-3 pt-3">
             {r.details.map((d) => (
               <p key={d} className="m-0 text-ui text-ink-2">
                 {d}

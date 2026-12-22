@@ -10,7 +10,7 @@ import { PredictorForm } from "../components/predictor/PredictorForm";
 import { QualityView } from "../components/predictor/QualityView";
 import { RunsView } from "../components/predictor/RunsView";
 import { ScalingView } from "../components/predictor/ScalingView";
-import { PageTitle, Segmented } from "../components/ui/primitives";
+import { PageHead, Segmented } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type PredictorOptions, type PredictorParams } from "../lib/api";
 import { VIEWS, matchingRuns, parsePredictor, predictorSearch, resolveParams, type ViewKey } from "../lib/predictor";
@@ -22,13 +22,8 @@ export function PredictorPage() {
   const t = useT();
   const options = useQuery({ queryKey: ["predictor-options"], queryFn: api.predictorOptions, staleTime: 300_000 });
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("pred.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">
-          {t("pred.lead")}
-        </p>
-      </header>
+    <Page className="flex flex-col gap-4">
+      <PageHead title={t("pred.title")} help={t("pred.lead")} />
       {options.isPending && <p className="text-ink-2">{t("pred.loading")}</p>}
       {options.error && <Notice>{t("pred.loadError", { message: options.error.message })}</Notice>}
       {options.data && <Predictor options={options.data} />}
@@ -63,8 +58,8 @@ function Predictor({ options }: { options: PredictorOptions }) {
       {!view && estimate.isPending && <p className="text-ink-2">{t("pred.working")}</p>}
       {view && !estimate.error && <Answer view={view} runs={same} />}
       {view && !estimate.error && (
-        <div className="flex flex-col gap-8">
-          <Segmented label={t("pred.viewLabel")} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} value={url.view} onChange={(v) => go(params, { view: v })} className="self-start" />
+        <div className="flex flex-col gap-4">
+          <Segmented label={t("pred.viewLabel")} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} value={url.view} onChange={(v) => go(params, { view: v })} look="tabs" className="self-start" />
           {url.view === "formulas" && <FormulasView view={view} />}
           {url.view === "quality" && <QualityView params={params} />}
           {url.view === "scaling" && <ScalingView params={params} />}

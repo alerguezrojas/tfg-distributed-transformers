@@ -279,7 +279,7 @@ export function BlockPanel({ index: x, block, sample, op, head, moment, hasTenso
           <Button aria-label={t("net.nextBlock")} disabled={block === s.blocks - 1} onClick={() => onSet({ block: block + 2 })}><ArrowRight size={15} aria-hidden /></Button>
         </span>
       </div>
-      <h3 className="m-0 text-lg font-semibold">{t("net.block", { n: block + 1 })}</h3>
+      <h3 className="m-0 text-base font-semibold">{t("net.block", { n: block + 1 })}</h3>
       {error && <p className="m-0 text-ui text-serious">{error.message}</p>}
       {moment !== null && (
         <Group title={t("net.moment")}>

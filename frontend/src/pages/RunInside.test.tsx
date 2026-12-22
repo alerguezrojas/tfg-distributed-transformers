@@ -339,7 +339,7 @@ describe("Inside the model: X-ray", () => {
   it("folds the modules by block, opens a block and the card of a module", async () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray`);
-    const group = (await screen.findAllByRole("button", { expanded: false })).find((b) => b.textContent?.startsWith("Block 1"))!;
+    const group = await screen.findByRole("button", { expanded: false, name: /^Block 1/ });
     expect(screen.queryByRole("button", { name: /attn\.qkv Linear/ })).not.toBeInTheDocument();
     await userEvent.click(group);
     expect(group).toHaveAttribute("aria-expanded", "true");

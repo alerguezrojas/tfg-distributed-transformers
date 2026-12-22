@@ -59,7 +59,7 @@ function LiveBadge({ text }: { text: string }) {
   );
 }
 
-const TAB = "flex min-h-11 items-center border-b-2 text-ui";
+const TAB = "flex min-h-9 items-center border-b-2 text-ui whitespace-nowrap";
 
 const TABS: { to: string; label: MessageKey; end: boolean }[] = [
   { to: "", label: "run.tab.overview", end: true },
@@ -79,15 +79,17 @@ function RunBar({ detail }: { detail: RunDetail }) {
     <>
       {/* Sticky under the main bar from ``sm`` up; its height reaches the CSS as --run-bar-h. */}
       <div ref={bar} className="z-20 border-b border-rule bg-surface sm:sticky sm:top-[var(--nav-h)]">
-        <div className="mx-auto flex min-h-12 max-w-[1320px] flex-wrap items-center gap-x-5 gap-y-0 px-4 py-0.5 md:px-6">
-          <div className="min-w-0 py-1 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 pt-2.5 md:px-5">
+          <div className="min-w-0 py-1 text-lg leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
             {runHeading(run.model, run.dataset)}
             {details && <span className="ml-2.5 text-ui font-normal tracking-normal text-ink-2">{details}</span>}
           </div>
           <StatePill tone={toneOf(run.tone)}>{run.state_label}</StatePill>
           {run.state === "running" && <LiveBadge text={liveText(detail.live)} />}
-          <RelaunchLink kind="run" id={run.id} />
-          <nav aria-label={t("run.pages")} className="ml-auto flex gap-4 sm:gap-6">
+          <span className="ml-auto">
+            <RelaunchLink kind="run" id={run.id} />
+          </span>
+          <nav aria-label={t("run.pages")} className="-mb-px flex basis-full gap-5 overflow-x-auto">
             {TABS.map(({ to, label, end }) => (
               <NavLink
                 key={label}

@@ -132,13 +132,13 @@ export const en = {
   "overview.learnedDesc": "Validation {metric} and loss after each epoch.",
 
   // Training page
-  "training.title": "How did training go?",
+  "training.title": "Training",
   "training.lead": "The curves after each epoch, how fast the run went and how hard it worked the machine.",
   "training.data": "the training data",
   "training.view": "Training view",
 
   // Log page
-  "logpage.title": "What did the run record?",
+  "logpage.title": "Settings and log",
   "logpage.lead": "How it was set up, the command that launched it and everything it printed.",
   "logpage.settings": "Settings",
   "logpage.settingsDesc": "Everything the run recorded, and the command to reproduce it. Run the command from the repository root.",
@@ -153,7 +153,8 @@ export const en = {
   "common.and": "and",
   "common.showAll": "Show all ({n})",
   "common.showFewer": "Show fewer",
-  "common.showTable": "Show the values as a table",
+  "common.help": "Help: {about}",
+  "common.showTable": "Show as a table",
 
   // Case viewer
   "case.title": "Case by case",
@@ -300,7 +301,7 @@ export const en = {
   "chart.timeSinceStart": "Time since start",
   "chart.secondsSinceStart": "Seconds since start",
   "chart.heatTip": "epoch {epoch} ({pct}% in)",
-  "howto.prefix": "How to read it.",
+  "howto.prefix": "How to read it",
   "status.loading": "Loading {what}...",
   "status.error": "Could not load {what}: {message}",
   "sample.at": "epoch {epoch}, batch {batch}",
@@ -657,7 +658,7 @@ export const en = {
   "alerts.how": "The trainer raises an alert when a health rule fires: a NaN or diverging loss, overfitting, exploding gradients, an update ratio out of range, a starved data loader or a hot or full GPU. The summary groups repeats into one phrase per kind, as the run's verdict does. Critical alerts are the ones that usually need action.",
 
   // Errors page and shared pieces
-  "err.title": "Where and how does it go wrong?",
+  "err.title": "Errors",
   "err.lead": "Which classes the model mixes up, how sure it is when it fails and which samples it gets wrong.",
   "err.loading": "Loading the errors...",
   "err.loadError": "Could not load the errors: {message}",
@@ -752,6 +753,7 @@ export const en = {
   // Confusion
   "err.conf.counts": "Counts",
   "err.conf.share": "Share of the true class",
+  "err.conf.matrix": "Confusion matrix",
   "err.conf.showAs": "Show the matrix as",
   "err.conf.howMulti": "Each row is a class that is really present; each column, a class the model also predicts. A sample with several labels counts in several cells, and the diagonal is the recall of the class.",
   "err.conf.how": "Each row is the true class and each column what the model said. The diagonal is right answers; every other cell is a mistake, darker the more frequent.",
@@ -1195,7 +1197,7 @@ export const en = {
   "pred.form.timmHint": "Profiled the first time (a few seconds).",
   "pred.form.gpu": "GPU",
   "pred.form.strategy": "Strategy",
-  "pred.form.gpus": "GPUs",
+  "pred.form.gpus": "Number of GPUs",
   "pred.form.micro": "Micro-batches",
   "pred.form.precision": "Precision",
   "pred.form.batch": "Batch (all GPUs)",

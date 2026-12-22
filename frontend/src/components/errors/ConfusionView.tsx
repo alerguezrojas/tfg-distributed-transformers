@@ -7,7 +7,7 @@ import type { MessageKey } from "../../i18n/en";
 import { errorsApi, type ConfusionResult, type DataChoice } from "../../lib/errorsApi";
 import { cn } from "../../lib/utils";
 import { HowToRead, Notice } from "../inside/common";
-import { Segmented } from "../ui/primitives";
+import { Section, Segmented } from "../ui/primitives";
 import { TableDetails } from "./TableDetails";
 import { DataSwitch, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
@@ -28,8 +28,8 @@ export function ConfusionView() {
   const sc = { ...scope, data };
   const q = useErrorQuery(["confusion", sc.source, sc.epoch, data, sc.threshold ?? null], () => errorsApi.confusion(id, sc));
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {q.data?.origin !== "csv" && <Segmented label={t("err.conf.showAs")} options={MODES.map((m) => ({ value: m.value, label: t(m.label) }))} value={mode} onChange={setMode} />}
         {scope.source === "val" && <DataSwitch value={data} />}
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
@@ -38,13 +38,14 @@ export function ConfusionView() {
         {(r) => (
           <>
             <ScopeNote>{r.origin === "csv" ? r.origin_note : r.note}</ScopeNote>
-            {r.reading && (
-              <div>
-                <p className="m-0 text-xl font-semibold">{r.reading}</p>
-                {r.reading_detail && <p className="m-0 text-ink-2">{r.reading_detail}</p>}
-              </div>
-            )}
-            <Matrix r={r} mode={mode} cell={cell} onCell={setCell} />
+            <Section title={t("err.conf.matrix")}>
+              {r.reading && (
+                <p className="m-0 text-ink-2">
+                  <span className="font-medium text-ink">{r.reading}</span> {r.reading_detail}
+                </p>
+              )}
+              <Matrix r={r} mode={mode} cell={cell} onCell={setCell} />
+            </Section>
             {r.origin === "csv" ? null : cell ? <CellSamples r={r} cell={cell} /> : <CellHint r={r} />}
             {r.kind === "multilabel" && <TopConfusions r={r} />}
             <HowToRead>

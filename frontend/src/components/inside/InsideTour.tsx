@@ -119,9 +119,9 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
   );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:gap-14">
+    <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))] lg:self-start">
-        <div>
+        <div className="plate">
           <NetworkFigure
             stages={data.stages}
             blockNames={base.names}
@@ -137,7 +137,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
           )}
         </div>
       </div>
-      <ol className="m-0 flex list-none flex-col p-0">
+      <ol className="panel m-0 flex list-none flex-col px-6 py-5">
         {steps.map((id, i) => (
           <li
             key={id}
@@ -146,7 +146,7 @@ function Tour({ data, runId, bestEpoch, onBench }: { data: Data; runId: string; 
               if (el) refs.current.set(id, el);
               else refs.current.delete(id);
             }}
-            className="border-t border-rule py-8 first:border-t-0 first:pt-0 last:min-h-[60vh]"
+            className="border-t border-rule-soft py-8 first:border-t-0 first:pt-0 last:min-h-[60vh]"
           >
             <p className="m-0 text-ui text-ink-2">{t("tour.stepOf", { n: i + 1, total: steps.length })}</p>
             <div className={"mt-1 max-w-xl"}>
@@ -179,7 +179,7 @@ function Thumb({ src, alt, grid, small }: { src: string; alt: string; grid?: num
 }
 
 function H({ children }: { children: ReactNode }) {
-  return <h3 className="m-0 text-xl font-semibold tracking-[-0.01em]">{children}</h3>;
+  return <h3 className="m-0 text-base font-semibold">{children}</h3>;
 }
 
 function Lead({ children }: { children: ReactNode }) {

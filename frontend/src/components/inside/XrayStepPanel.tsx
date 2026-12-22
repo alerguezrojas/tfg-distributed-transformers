@@ -104,10 +104,10 @@ function StepBody({
   );
 
   return (
-    <section aria-labelledby="xray-step" className="flex flex-col gap-5">
-      <div className="max-w-2xl">
-        <h2 id="xray-step" className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("xray.step.title")}</h2>
-        <p className="m-0 mt-2 text-base text-ink-2">{t("xray.step.lead", { epoch, batch: step.batch })}</p>
+    <section aria-labelledby="xray-step" className="plate flex flex-col gap-4">
+      <div>
+        <h2 id="xray-step" className="m-0 text-base font-semibold">{t("xray.step.title")}</h2>
+        <p className="m-0 text-ui text-ink-2">{t("xray.step.lead", { epoch, batch: step.batch })}</p>
       </div>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
         <label className="flex flex-col gap-1 text-ui text-ink-2">

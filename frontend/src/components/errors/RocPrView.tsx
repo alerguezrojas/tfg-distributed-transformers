@@ -22,7 +22,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { Check } from "../ui/primitives";
+import { Check, Section } from "../ui/primitives";
 import { ClassChips, DataSwitch, LabelledSelect, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -40,8 +40,8 @@ export function RocPrView() {
   const sc = { ...scope, data };
   const q = useErrorQuery(["curves", sc.source, sc.epoch, data, sc.threshold ?? null, nBoot, perClassCi], () => errorsApi.curves(id, sc, { nBoot, perClassCi }));
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <DataSwitch value={data} />
         {q.data?.sweep && q.data.threshold != null && <ThresholdSlider value={q.data.threshold} hint={t("err.cv.hint")} />}
         <LabelledSelect label={t("err.cv.ci")} value={nBoot} onChange={(v) => setBoot(Number(v))}>
@@ -131,8 +131,7 @@ function Body({ r }: { r: CurvesResult }) {
           </ScopeNote>
         </section>
       )}
-      <div className="overflow-x-auto">
-        <h3 className="m-0 pb-3 text-base font-semibold">{t("err.cv.perClass", { where })}</h3>
+      <Section title={t("err.cv.perClass", { where })} flush>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("err.cv.caption", { where })}</caption>
@@ -148,7 +147,7 @@ function Body({ r }: { r: CurvesResult }) {
             <tbody>
               {r.table.map((c) => (
                 <tr key={c.name} className="hover:bg-surface-2">
-                  <th scope="row" className="h-9 border-b border-rule-soft px-3 text-left font-normal [overflow-wrap:anywhere]">
+                  <th scope="row" className="h-9 border-b border-rule-soft px-3 text-left pl-4 font-normal [overflow-wrap:anywhere]">
                     {c.name}
                   </th>
                   <td className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">{fmtCount(c.support)}</td>
@@ -163,7 +162,7 @@ function Body({ r }: { r: CurvesResult }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
       <TableDetails title={t("err.cv.table")} data={curvesTable(r)} />
       {evolution && r.evolution && (
         <ChartCard title={t("err.cv.evolution")} note={t("err.cv.evolutionNote")} option={evolution} label={t("err.cv.evolutionLabel")} height={260} table={evolutionTable(r.evolution)} />

@@ -72,7 +72,7 @@ function Plot({ n, series, height, clock, label }: { n: number; series: Series[]
               <span aria-hidden className="h-[3px] w-4 shrink-0" style={{ background: s.color }} />
               {s.label}
             </dt>
-            <dd className={i === 0 ? "m-0 text-2xl font-semibold" : "m-0 text-base font-semibold"}>{fmt(s.values[index])}</dd>
+            <dd className={i === 0 ? "m-0 text-xl font-semibold" : "m-0 text-base font-semibold"}>{fmt(s.values[index])}</dd>
           </div>
         ))}
       </dl>

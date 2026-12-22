@@ -4,6 +4,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Web v2, sistema visual "Mesa"** ([`docs/web_v2.md`](docs/web_v2.md), "Sistema visual"): barra
+  lateral, mesa gris con paneles blancos, todo el ancho de la pantalla, letra más pequeña y ayuda bajo
+  demanda en lugar de párrafos. Las páginas, pestañas y apartados no cambian; los datasets pasan de
+  tarjetas a una lista.
+
+### Corregido
+
+- **Curvas de un run**: una métrica que el run no midió (el QWK sin clases ordenadas) salía en la
+  leyenda y en la tabla sin ningún valor; ya no aparece.
+- La leyenda de ROC, PR y de la pérdida en la consola ya no pisa el nombre del eje.
+
 ### Añadido
 
 - **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en

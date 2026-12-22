@@ -32,15 +32,14 @@ export function Answer({ view, runs }: { view: PredictionView; runs: RunRow[] })
   const { answer: a } = view;
   const label = modelName(view.params.model);
   return (
-    <div className="flex flex-col gap-5">
-      <p className="m-0 max-w-[880px] text-[clamp(20px,2.4vw,26px)] leading-[1.4] tracking-[-0.01em]">{leadSentence(view, label)}</p>
+    <div className="flex flex-col gap-3">
+      <p className="m-0 max-w-[880px] text-base font-medium">{leadSentence(view, label)}</p>
       <KpiStrip items={answerKpis(view)} label={t("pred.answer.label")} />
       {!a.fits && (
         <NoteList items={[{ level: "warn", text: t("pred.answer.oom", { vram: fmtGb(a.vram_gb), gb: a.gpu_vram_gb?.toFixed(0), batch: a.recommended_batch }) }]} />
       )}
       <div className="flex flex-col gap-1 text-ui text-ink-2">
-        <p className="m-0">{trustLine(view.trust)}</p>
-        <p className="m-0">{t("pred.answer.epochDef")}</p>
+        <p className="m-0">{trustLine(view.trust)} {t("pred.answer.epochDef")}</p>
         {runs.length > 0 && <RealRuns runs={runs} />}
       </div>
     </div>

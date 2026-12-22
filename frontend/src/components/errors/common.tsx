@@ -31,7 +31,7 @@ export function Result<T extends { available: boolean; reason?: string | null }>
   const d = q.data;
   if (!d.available) return <Notice>{d.reason ?? t("err.noDataFor", { what })}</Notice>;
   return (
-    <div className={cn("flex flex-col gap-6", q.isPlaceholderData && "opacity-60 transition-opacity")} aria-busy={q.isFetching}>
+    <div className={cn("flex flex-col gap-4", q.isPlaceholderData && "opacity-60 transition-opacity")} aria-busy={q.isFetching}>
       {children(d)}
     </div>
   );
@@ -130,7 +130,7 @@ export function LabelledSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-ui">
+    <label className="inline-flex items-center gap-2 text-ui">
       <span className="text-ink-2">{label}</span>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {children}
@@ -217,7 +217,7 @@ export function SampleCard({
       </div>
     </>
   );
-  const frame = cn("m-0 flex min-w-0 flex-col rounded-[2px] bg-surface p-2", selected && "ring-2 ring-accent");
+  const frame = cn("m-0 flex min-w-0 flex-col rounded-control bg-surface p-2", selected && "ring-2 ring-accent");
   return (
     <li className={frame}>
       {onSelect ? (

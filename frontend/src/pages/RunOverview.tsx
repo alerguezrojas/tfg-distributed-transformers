@@ -78,12 +78,13 @@ export function RunOverview() {
   return (
     <>
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-8 md:gap-12">
-        <header id="summary" className="flex flex-col gap-2.5">
+      <Page className="flex flex-col gap-4">
+        <header id="summary" className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+          <div className="flex min-w-0 flex-col gap-1">
           {/* The run bar above already shows the name in sight; the heading stays for screen readers. */}
           <h1 className="sr-only">{runHeading(run.model, run.dataset)}</h1>
-          <p className="m-0 max-w-[760px] text-xl leading-[1.4] text-ink">{verdict.headline}</p>
-          <dl className="m-0 flex flex-wrap gap-x-7 gap-y-1 text-ui">
+          <p className="m-0 max-w-[90ch] text-base font-medium">{verdict.headline}</p>
+          <dl className="m-0 flex flex-wrap gap-x-5 gap-y-0.5 text-ui">
             {runFacts(detail).map(([k, v]) => (
               <div key={k} className="flex gap-1.5">
                 <dt className="text-ink-2">{k}</dt>
@@ -91,6 +92,7 @@ export function RunOverview() {
               </div>
             ))}
           </dl>
+          </div>
           <PredictLink runId={run.id} />
         </header>
 

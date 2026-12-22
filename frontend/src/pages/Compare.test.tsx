@@ -219,11 +219,11 @@ describe("Runs page selection", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Compare" })).toBeInTheDocument();
   });
 
-  it("has Compare in the top bar", async () => {
+  it("has Compare in the side bar", async () => {
     mockApi({ "/api/runs": ROWS });
     renderAt("/runs");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/compare");
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/^ParaViT-Lab/), "Runs", "Active", "Compare", "Launch", "Predictor", "Dataset", "Models", "Classic dashboard (opens in a new tab)"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor", "Dataset", "Models"]);
   });
 });

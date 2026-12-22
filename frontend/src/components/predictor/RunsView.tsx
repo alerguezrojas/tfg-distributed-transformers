@@ -53,7 +53,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
     return <EmptyState>{progress.running ? t("pred.r.checkingN", { done: progress.done, total: progress.total }) : t("pred.r.none")}</EmptyState>;
   }
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <Field label={t("pred.r.machine")}>
           <Select aria-label={t("pred.r.machine")} value={chosen} onChange={(e) => onOn(e.target.value)}>
@@ -110,7 +110,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
             <thead>
               <tr>
                 {[t("pred.r.hRun"), t("pred.r.hGpus"), t("pred.r.hPredicted"), t("pred.r.hMeasured"), t("pred.r.hError"), t("pred.r.hKind"), t("pred.r.hNotes")].map((h, i) => (
-                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-6", (i === 2 || i === 3 || i === 4) && "text-right", i === 6 && "pr-6")}>
+                  <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", (i === 2 || i === 3 || i === 4) && "text-right", i === 6 && "pr-0")}>
                     {h}
                   </th>
                 ))}
@@ -119,7 +119,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
             <tbody>
               {shown.map((r) => (
                 <tr key={r.run_id} className={cn("group hover:bg-surface-2", r.error_pct == null && "text-ink-2")}>
-                  <td className={cn(TD, "max-w-[360px] pl-6")}>
+                  <td className={cn(TD, "max-w-[360px] pl-0")}>
                     <Link to={`/runs/${encodeURIComponent(r.run_id)}`} className="text-accent [overflow-wrap:anywhere]">
                       {names.get(r.run_id) ?? r.run_id}
                     </Link>
@@ -129,7 +129,7 @@ function Body({ data, progress, rows, gpu, on, onOn }: { data: RunPredictionRow[
                   <td className={cn(TD, "text-right whitespace-nowrap tabular-nums")}>{r.measured_s != null ? fmtSpan(r.measured_s) : "-"}</td>
                   <td className={cn(TD, "text-right font-semibold whitespace-nowrap tabular-nums")}>{fmtError(r.error_pct)}</td>
                   <td className={cn(TD, "whitespace-nowrap")}>{kindText(r.kind)}</td>
-                  <td className={cn(TD, "max-w-[320px] pr-6 text-ink-2")}>{[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput}</td>
+                  <td className={cn(TD, "max-w-[320px] pr-0 text-ink-2")}>{[r.skipped, ...r.notes].filter(Boolean).join("; ") || r.throughput}</td>
                 </tr>
               ))}
             </tbody>

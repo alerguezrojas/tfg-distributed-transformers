@@ -7,7 +7,7 @@ import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
-import { PageTitle, Segmented } from "../components/ui/primitives";
+import { PageHead, Segmented } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
 import { cn } from "../lib/utils";
 
@@ -50,16 +50,13 @@ export function RunInside() {
   };
 
   return (
-    <Page className={cn("flex flex-col", mode === "net" ? "max-w-none gap-4 md:py-5" : "gap-6")}>
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex max-w-2xl flex-col gap-1.5">
-          <PageTitle>{t(mode === "net" ? "net.title" : mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}</PageTitle>
-          <p className="m-0 text-base text-ink-2">
-            {t(mode === "net" ? "net.lead" : mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}
-          </p>
-        </div>
-        {(detail.has_layers || xray || net) && (
+    <Page className={cn("flex flex-col", mode === "net" ? "max-w-none gap-3" : "gap-4")}>
+      <PageHead
+        title={t(mode === "net" ? "net.title" : mode === "tour" && detail.has_layers ? "tour.title" : "insidepage.title")}
+        help={t(mode === "net" ? "net.lead" : mode === "xray" ? "xray.lead" : mode === "tour" && detail.has_layers ? "tour.lead" : "insidepage.lead")}
+        tabs={(detail.has_layers || xray || net) && (
           <Segmented
+            look="tabs"
             label={t("inside.mode")}
             options={[
               ...(net ? [{ value: "net" as const, label: t("inside.mode.net") }] : []),
@@ -71,7 +68,7 @@ export function RunInside() {
             onChange={setMode}
           />
         )}
-      </header>
+      />
       {mode === "net" ? (
         <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("net.what") })}</p>}>
           <Net3D runId={id} />
@@ -85,8 +82,8 @@ export function RunInside() {
       ) : (
         <>
           <InsideBench runId={id} bestEpoch={best} />
-          <section aria-labelledby="all-views" className="flex flex-col gap-4 border-t border-rule pt-8">
-            <h2 id="all-views" className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("inside.allViews")}</h2>
+          <section aria-labelledby="all-views" className="flex flex-col gap-4 pt-4">
+            <h2 id="all-views" className="m-0 text-base font-semibold">{t("inside.allViews")}</h2>
             <InsideSection runId={id} hasLayers />
           </section>
         </>

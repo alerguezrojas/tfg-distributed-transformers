@@ -32,9 +32,9 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
   // same way a paused one does: the server's resume starts a worker.
   const idle = q != null && (q.worker === "paused" || (q.worker === "stopped" && q.pending.length > 0));
   return (
-    <section aria-labelledby="queue-title" className="flex flex-col gap-3 border-t border-ink pt-3.5">
+    <section aria-labelledby="queue-title" className="plate flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 id="queue-title" className="m-0 text-xl font-semibold tracking-[-0.005em]">
+        <h2 id="queue-title" className="m-0 text-base font-semibold">
           {t("launch.queue.title")}
         </h2>
         {q && <StatePill tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StatePill>}

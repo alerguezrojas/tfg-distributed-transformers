@@ -6,21 +6,21 @@ import { fmtInt } from "../../lib/format";
 import { badNumbers, configOf, type DiffKey, strategyAllowed, strategyOf, toggleGpu, withConfig, withStrategy, type FormState, type Preset } from "../../lib/launch";
 import { modelName } from "../../lib/names";
 import { cn } from "../../lib/utils";
-import { Check, Input, Segmented, Select } from "../ui/primitives";
+import { Check, Help, Input, Segmented, Select } from "../ui/primitives";
 import { WholeInput } from "./common";
 
 type Change = (next: FormState) => void;
 
-/** A part of the form: its title in the margin, its fields beside it. */
+/** A part of the form: a panel with its title and, on demand, what it is for. */
 function Step({ title, lead, children }: { title: string; lead?: string; children: React.ReactNode }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="grid gap-x-8 gap-y-4 border-t border-ink pt-3.5 md:grid-cols-[11rem_minmax(0,1fr)]">
-      <div>
-        <h2 id={id} className="m-0 text-xl font-semibold tracking-[-0.005em]">{title}</h2>
-        {lead && <p className="m-0 mt-1.5 text-ui text-ink-2">{lead}</p>}
+    <div role="group" aria-labelledby={id} className="panel">
+      <div className="flex min-h-11 items-center gap-1 border-b border-rule-soft px-4 py-1.5">
+        <h2 id={id} className="m-0 text-base font-semibold">{title}</h2>
+        {lead && <Help about={title}>{lead}</Help>}
       </div>
-      <div className="flex min-w-0 flex-col gap-5">{children}</div>
+      <div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
     </div>
   );
 }
@@ -62,7 +62,7 @@ export function LaunchFormView({ options, form, onChange, preset, changed }: { o
   const blocked = options.strategies.filter((s) => !strategyAllowed(options, s));
 
   return (
-    <div className="flex min-w-0 flex-col gap-9">
+    <div className="flex min-w-0 flex-col gap-4">
       <Step title={t("launch.step.what")} lead={t("launch.step.whatLead")}>
         <div className={GRID}>
           <Labelled changed={is("config")} label={t("launch.config")} hint={t("launch.configHint", { dataset: cfg.dataset })}>
@@ -149,7 +149,7 @@ export function LaunchFormView({ options, form, onChange, preset, changed }: { o
           </Labelled>
           {form.strategy === "pipeline" && <WholeInput changed={is("micro")} label={t("launch.micro")} value={form.micro} onChange={(v) => set("micro", v)} invalid={bad.has("micro")} placeholder={t("launch.microDefault")} />}
         </div>
-        <details className="group rounded-[2px] bg-surface-2 px-4 py-3">
+        <details className="group border-t border-rule-soft pt-3">
           <summary className="cursor-pointer text-ui font-medium">{t("launch.advanced")}</summary>
           <p className="m-0 mt-2 text-xs text-ink-2">{t("launch.advancedLead")}</p>
           <div className={cn(GRID, "mt-3")}>
@@ -194,7 +194,7 @@ function GpuCard({ gpu, checked, onToggle }: { gpu: GpuView; checked: boolean; o
   const t = useT();
   const used = gpu.memory_total_gb > 0 ? Math.min(100, (100 * gpu.memory_used_gb) / gpu.memory_total_gb) : 0;
   return (
-    <label className={cn("flex cursor-pointer flex-col gap-2 rounded-[2px] border bg-surface px-4 py-3 text-ui has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent", checked ? "border-ink bg-accent-soft" : "border-rule-strong hover:bg-surface-2")}>
+    <label className={cn("flex cursor-pointer flex-col gap-2 rounded-control border bg-surface px-3 py-2.5 text-ui has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent", checked ? "border-ink bg-accent-soft" : "border-rule-strong hover:bg-surface-2")}>
       <span className="flex items-center gap-2.5">
         <input type="checkbox" checked={checked} onChange={onToggle} className="size-4 shrink-0 cursor-pointer accent-accent" />
         <span className="min-w-0 font-medium [overflow-wrap:anywhere]">

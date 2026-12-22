@@ -1,7 +1,7 @@
 import { withGaps } from "./trainingCharts";
 import { describe, expect, it, vi } from "vitest";
 import { NO_SYSTEM, runDetail, runLog, trainingView } from "../test/fixtures";
-import { LIGHT } from "./charts";
+import { LIGHT, legendRows } from "./charts";
 import { filterLines, linesText, logSummary, splitMatches } from "./log";
 import { liveInterval, liveText } from "./live";
 import { saveText, slug, toCsv } from "./download";
@@ -47,6 +47,9 @@ describe("curves", () => {
   it("puts the main validation metric first and flags it", () => {
     const series = metricSeries(d);
     expect(series.map((s) => [s.label, s.main])).toEqual([["AUC", true], ["Accuracy", false]]);
+    // QWK in a run without ordered classes: its column exists and is empty.
+    const empty = { ...d.val_metrics[0]!, key: "val_qwk", label: "QWK", values: d.curves.map(() => null) };
+    expect(metricSeries({ ...d, val_metrics: [...d.val_metrics, empty] })).toEqual(series);
     expect(metricSeries({ ...d, val_metrics: [] })).toEqual([{ label: "AUC", values: [0.6, 0.8, 0.915], main: true }]);
     expect(metricSeries({ ...d, val_metrics: [], curves: d.curves.map((c) => ({ ...c, val_metric: null })) })).toEqual([]);
   });
@@ -91,6 +94,14 @@ describe("curves", () => {
     const decayed = lrCurve([1, 2, 3], [0.001, 0.0001, 0.000001], 2, LIGHT) as { yAxis: { type: string } };
     expect(flat.yAxis.type).toBe("value");
     expect(decayed.yAxis.type).toBe("log");
+  });
+});
+
+describe("legendRows", () => {
+  it("counts the rows by the length of the names", () => {
+    expect(legendRows(["AUC", "F1", "Accuracy", "Precision", "Recall"])).toBe(1);
+    expect(legendRows(["actinic keratoses and intraepithelial carcinoma (0.948)", "basal cell carcinoma (0.959)"])).toBe(2);
+    expect(legendRows([])).toBe(1);
   });
 });
 

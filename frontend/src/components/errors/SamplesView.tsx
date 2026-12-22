@@ -38,9 +38,9 @@ export function SamplesView() {
   );
   const asClass = (v: string) => (v === "" ? null : Number(v));
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <ScopeNote>{t("err.smp.scope", { epoch: ov.epoch ?? "-" })}</ScopeNote>
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <LabelledSelect label={t("err.smp.trueClass")} value={trueClass ?? ""} onChange={(v) => setTrue(asClass(v))}>
           {classOptions}
         </LabelledSelect>

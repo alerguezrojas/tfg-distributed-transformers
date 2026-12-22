@@ -15,12 +15,14 @@ que sirvan a la herramienta.
 
 **Para retomar (22/12/2026), en este orden:**
 
-0. **La red en 3D y la estética de la web: en curso** (a petición del autor, 22/12, tras ver un
+0. **La red en 3D y la estética de la web: hechas** (a petición del autor, 22/12, tras ver un
    prototipo que le gustó). Tres PR: (1) **captura** de lo que hace una imagen dentro de la red
    durante el entrenamiento y su API ([`diseno_red3d.md`](diseno_red3d.md)), hecho; (2) **vista en
    3D** en Inside, con la red entera y cada bloque matriz a matriz, a escala y con sus valores, al
-   estilo de LLM Visualization de Bycroft, y el bloque en 3D en la ficha de los ViT, hecho; (3) **rehacer
-   la estética de toda la web** conservando pestañas y apartados, que le gustan (punto 5).
+   estilo de LLM Visualization de Bycroft, y el bloque en 3D en la ficha de los ViT, hecho; (3) **estética
+   de toda la web**, hecha: sistema "Mesa" ([`web_v2.md`](web_v2.md), "Sistema visual"), conservando
+   pestañas y apartados. **Falta** el visto bueno del autor y, si lo quiere, la letra Source Sans
+   (paquete nuevo del frontend: pedir permiso).
    **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
    `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
    Actualizar en cuanto salga.
@@ -54,7 +56,6 @@ que sirvan a la herramienta.
    **Medido en la 3060 Ti** (ViT-Ti, DermaMNIST, 5 épocas, 3 semillas, `ema_decay: 0.99`): el
    entrenamiento es idéntico, no se nota en el tiempo por época y suma 22 MB, pero **no mejora**:
    mejor AUC −0,0007, −0,0008 y +0,0004. **Falta** probarla en runs largos con sobreajuste.
-   **Visto al grabar la demo:** en Errores, *ROC y PR*, la leyenda se solapa con el título del eje.
 2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
@@ -82,17 +83,7 @@ que sirvan a la herramienta.
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
-   HistoEncoder por hospital se decide cuando se retome el artículo. **Estética de la web
-   (21/12, aparcada por el autor):** le parece que Lámina sigue teniendo aspecto de hecha con IA.
-   Ni cuatro paletas sobre la misma estructura ni cuatro maquetas nuevas del Resumen de un run lo
-   resolvieron; el diagnóstico es que lo delatan la estructura y el texto (títulos en pregunta,
-   párrafos de ayuda, la misma plantilla de sección en todas partes, fila de cifras, pestañas
-   dobles), no el color. Se miraron diez herramientas reales (W&B, Grafana, Hugging Face, Kaggle,
-   GitHub, Linear, Observable, Our World in Data, Plausible, PostHog). **Recomendación pendiente
-   de su visto bueno:** Weights & Biases como referencia principal, las fichas de Hugging Face para
-   Modelos y Datasets y etiquetas al final de cada línea como Our World in Data; empezar rehaciendo
-   solo el Resumen de un run en una rama para compararlo. Su letra (Source Sans) es un paquete
-   nuevo del frontend: pedir permiso antes de instalarlo.
+   HistoEncoder por hospital se decide cuando se retome el artículo.
 6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
