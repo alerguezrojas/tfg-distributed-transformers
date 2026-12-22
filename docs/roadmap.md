@@ -73,7 +73,17 @@ que sirvan a la herramienta.
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
-   HistoEncoder por hospital se decide cuando se retome el artículo.
+   HistoEncoder por hospital se decide cuando se retome el artículo. **Estética de la web
+   (21/12, aparcada por el autor):** le parece que Lámina sigue teniendo aspecto de hecha con IA.
+   Ni cuatro paletas sobre la misma estructura ni cuatro maquetas nuevas del Resumen de un run lo
+   resolvieron; el diagnóstico es que lo delatan la estructura y el texto (títulos en pregunta,
+   párrafos de ayuda, la misma plantilla de sección en todas partes, fila de cifras, pestañas
+   dobles), no el color. Se miraron diez herramientas reales (W&B, Grafana, Hugging Face, Kaggle,
+   GitHub, Linear, Observable, Our World in Data, Plausible, PostHog). **Recomendación pendiente
+   de su visto bueno:** Weights & Biases como referencia principal, las fichas de Hugging Face para
+   Modelos y Datasets y etiquetas al final de cada línea como Our World in Data; empezar rehaciendo
+   solo el Resumen de un run en una rama para compararlo. Su letra (Source Sans) es un paquete
+   nuevo del frontend: pedir permiso antes de instalarlo.
 6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
