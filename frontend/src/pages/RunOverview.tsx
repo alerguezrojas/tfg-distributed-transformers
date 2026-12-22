@@ -25,6 +25,7 @@ export function runKpis(d: RunDetail, report?: ClassReport | null): Kpi[] {
     value: k.value,
     note: k.note,
     delta: k.delta,
+    from: k.from,
   }));
 }
 
@@ -58,7 +59,6 @@ export function problemNotes(d: RunDetail): { level: Tone; text: string }[] {
 
 /** The sections of the page, for the "On this page" bar (the ones this run has no data for are left out). */
 const SECTIONS = [
-  ["summary", "secnav.summary"],
   ["learned", "secnav.learned"],
   ["case", "secnav.case"],
   ["classes", "secnav.classes"],
@@ -80,11 +80,14 @@ export function RunOverview() {
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
       <Page className="mx-auto flex max-w-[1280px] flex-col gap-4 pt-7 pb-16 md:px-6">
         <header id="summary" className="flex flex-col gap-3 pb-3">
-          <h1 className="m-0 run-title text-[2.5rem] leading-[1.15] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
+          <h1 className="m-0 display text-[2.5rem] leading-[1.15] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
             {runHeading(run.model, run.dataset)}
           </h1>
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-            <p className="m-0 max-w-[80ch] text-base text-ink">{verdict.headline}</p>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <p className="m-0 max-w-[80ch] text-base">{verdict.headline}</p>
+              {notes.length > 0 && <NoteList items={notes} className="text-ink-2" />}
+            </div>
             <PredictLink runId={run.id} />
           </div>
           <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-ui">
@@ -98,14 +101,13 @@ export function RunOverview() {
         </header>
 
         <LearningCards detail={detail} kpis={runKpis(detail, report.data)} />
-        {notes.length > 0 && <NoteList items={notes} />}
 
         <CaseViewer runId={run.id} />
 
         <ClassSection runId={run.id} />
 
         {/* Side by side when the run has both; the details alone take the whole row. */}
-        <div className="grid gap-4 lg:grid-cols-2 [&>:only-child]:col-span-full">
+        <div className="grid gap-x-12 lg:grid-cols-2 [&>:only-child]:col-span-full">
           <InsideBlock runId={run.id} hasLayers={detail.has_layers} />
           <RunDetailsSection detail={detail} />
         </div>

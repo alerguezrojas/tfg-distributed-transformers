@@ -12,7 +12,7 @@ import { useStoredFlag } from "../lib/storedFlag";
 import { fmtDateTime, fmtInt } from "../lib/format";
 import { fmtDate, fmtDuration, fmtMetric, NO_VALUE } from "../lib/utils";
 import { Page } from "../components/Layout";
-import { EmptyState, LevelIcon, PageHead, Section, StatePill, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
+import { EmptyState, Level, PageHead, Section, StateText, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
 
 /** Everything running on this machine's logs: runs training or gone silent, web jobs still
  * starting and the runs that ended in the last hours, with browser notifications on request. */
@@ -142,7 +142,7 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
             </Link>
           )}
         </div>
-        <StatePill tone={training ? "ok" : "warn"}>{run.state_label}</StatePill>
+        <StateText tone={training ? "ok" : "warn"}>{run.state_label}</StateText>
       </div>
       {frac != null && (
         <div className="flex flex-col gap-1">
@@ -150,7 +150,7 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
             <span>{where}</span>
             <span className="tabular-nums">{pct == null ? NO_VALUE : `${fmtInt(pct, 1)} %`}</span>
           </div>
-          <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
+          <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full bg-rule">
             <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct ?? 0}%` }} />
           </div>
         </div>
@@ -184,8 +184,8 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
         </ul>
       )}
       {item.last_alert && (
-        <p className="m-0 flex items-start gap-2 text-ui">
-          <LevelIcon level={item.last_alert.level === "critical" ? "error" : "warn"} className="mt-0.5" />
+        <p className="m-0 text-ui">
+          <Level level={item.last_alert.level === "critical" ? "error" : "warn"} />
           <span>
             {item.last_alert.message}
             {item.last_alert.epoch != null && <span className="text-ink-2"> {t("live.inEpoch", { n: item.last_alert.epoch })}</span>}
@@ -217,9 +217,9 @@ function Jobs({ jobs, now }: { jobs: JobRow[]; now: number }) {
               </td>
               <td className={TD}>{j.model ?? j.config}</td>
               <td className={TD}>
-                <StatePill tone={j.status === "running" ? "info" : j.status === "failed" ? "error" : "neutral"}>
+                <StateText tone={j.status === "running" ? "info" : j.status === "failed" ? "error" : "neutral"}>
                   {j.status === "running" ? t("live.starting") : j.status === "failed" ? t("live.jobFailed", { code: j.exit_code ?? "?" }) : t("live.jobEnded")}
-                </StatePill>
+                </StateText>
               </td>
               <td className={`${TD} tabular-nums`}>{t("live.ago", { time: fmtDuration(secondsSince(j.started, now)) })}</td>
             </tr>
@@ -238,7 +238,6 @@ function Ended({ items }: { items: LiveRun[] }) {
         <thead>
           <tr>
             <th className={TH}>{t("live.col.run")}</th>
-            <th className={TH}>{t("live.col.state")}</th>
             <th className={TH}>{t("live.col.best")}</th>
             <th className={TH}>{t("live.col.duration")}</th>
             <th className={TH}>{t("live.col.ended")}</th>
@@ -254,9 +253,11 @@ function Ended({ items }: { items: LiveRun[] }) {
                     {runHeading(r.model, r.dataset)}
                   </Link>
                   <span className="ml-2 text-ink-2">{splitTitle(r.title).details}</span>
-                </td>
-                <td className={TD}>
-                  <StatePill tone={toneOf(r.tone)}>{r.state_label}</StatePill>
+                  {toneOf(r.tone) !== "ok" && (
+                    <span className="ml-2">
+                      <StateText tone={toneOf(r.tone)}>{r.state_label}</StateText>
+                    </span>
+                  )}
                 </td>
                 <td className={`${TD} tabular-nums`}>{r.best_val != null ? `${r.metric_name} ${fmtMetric(r.best_val)}` : NO_VALUE}</td>
                 <td className={`${TD} tabular-nums`}>{fmtDuration(r.duration_s)}</td>
@@ -298,12 +299,12 @@ function Remote({ remote: r, now }: { remote: RemoteSync; now: number }) {
             {since == null ? t("live.remote.never") : t("live.remote.synced", { time: fmtDuration(since) })}
           </span>
         </div>
-        <StatePill tone={health === "ok" ? "ok" : health === "failed" || health === "never" ? "error" : "warn"}>{t(`live.remote.health.${health}`)}</StatePill>
+        <StateText tone={health === "ok" ? "ok" : health === "failed" || health === "never" ? "error" : "warn"}>{t(`live.remote.health.${health}`)}</StateText>
       </div>
       {r.ok && <p className="m-0 text-xs text-ink-2">{t("live.remote.files", { n: r.files_copied, size: fmtSize(r.bytes) })}</p>}
       {!r.ok && (
-        <p className="m-0 flex items-start gap-2 text-ui">
-          <LevelIcon level="error" className="mt-0.5" />
+        <p className="m-0 text-ui">
+          <Level level="error" />
           <span>{t("live.remote.failed", { reason })}</span>
         </p>
       )}

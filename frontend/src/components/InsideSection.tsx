@@ -17,7 +17,7 @@ import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { LlrdView } from "./inside/LlrdView";
 import { Notice, queryStatus } from "./inside/common";
-import { LevelList, Plate, Tabs, type Tone } from "./ui/primitives";
+import { NoteList, Plate, Tabs, type Tone } from "./ui/primitives";
 
 const MONITOR_TABS = [
   ["epoch-map", "inside.tab.epochMap"],
@@ -117,7 +117,7 @@ function Readings({ runId }: { runId: string }) {
   return (
     <Plate>
       <h3 className="mb-2 text-base font-semibold">{t("inside.readings")}</h3>
-      <LevelList
+      <NoteList
         items={readings.map((r) => ({ level: (r.level === "warning" ? "warn" : "info") as Tone, text: namedBlocks(r.message) }))}
       />
     </Plate>

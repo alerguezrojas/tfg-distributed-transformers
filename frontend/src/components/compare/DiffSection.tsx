@@ -13,7 +13,7 @@ function DiffTable({ view, names, rows, caption }: { view: CompareView; names: s
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col" className={cn(TH, "left-0 z-20 pl-6")}>
+            <th scope="col" className={cn(TH, "left-0 z-20")}>
               {t("cmp.diff.setting")}
             </th>
             {names.map((n, i) => (
@@ -26,7 +26,7 @@ function DiffTable({ view, names, rows, caption }: { view: CompareView; names: s
         <tbody>
           {rows.map(({ group, setting }) => (
             <tr key={`${group}.${setting.key}`} className="group hover:bg-surface-2">
-              <th scope="row" className={cn(TD, "sticky left-0 z-10 bg-surface pl-6 text-left font-medium group-hover:bg-surface-2")}>
+              <th scope="row" className={cn(TD, "sticky left-0 z-10 bg-page text-left font-medium group-hover:bg-surface-2")}>
                 {settingLabel(group, setting.key)}
               </th>
               {setting.values.map((v, i) => (
@@ -55,9 +55,9 @@ function Group_({ title, children }: { title: string; children: ReactNode }) {
  * machine (paths). */
 function Folded({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group rounded-surface bg-surface">
-      <summary className="w-fit cursor-pointer py-1 text-ui font-medium text-ink hover:underline">{title}</summary>
-      <div className="px-2 pb-4 sm:px-3">{children}</div>
+    <details>
+      <summary className="w-fit py-1 text-ui font-medium">{title}</summary>
+      <div className="pt-1 pb-4">{children}</div>
     </details>
   );
 }

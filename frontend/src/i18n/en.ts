@@ -139,7 +139,6 @@ export const en = {
 
   // Log page
   "logpage.title": "Settings and log",
-  "logpage.lead": "How it was set up, the command that launched it and everything it printed.",
   "logpage.settings": "Settings",
   "logpage.settingsDesc": "Everything the run recorded, and the command to reproduce it. Run the command from the repository root.",
   "logpage.log": "Log",
@@ -153,7 +152,8 @@ export const en = {
   "common.and": "and",
   "common.showAll": "Show all ({n})",
   "common.showFewer": "Show fewer",
-  "common.help": "Help: {about}",
+  "common.help": "Help",
+  "common.helpAbout": "Help: {about}",
   "common.showTable": "Show as a table",
 
   // Case viewer
@@ -230,6 +230,7 @@ export const en = {
   "learn.shaded": "Shaded: validation loss rising",
   "learn.labelMetric": "Validation {metric} by epoch",
   "learn.labelLoss": "Training and validation loss by epoch",
+  "learn.from": "at epoch {epoch}; {first} at epoch {from}",
   "learn.others": "Other metrics",
   "learn.tabs": "Curve",
 
@@ -1598,6 +1599,9 @@ export const en = {
   "nav.dataset": "Dataset",
   "palette.group.datasets": "Datasets",
   "palette.dataset.hint": "Dataset",
+  "ds.index.search": "Search the datasets",
+  "ds.index.noMatch": 'No dataset matches "{text}".',
+  "ds.card.noPictures": "No example pictures",
   "ds.index.title": "Datasets",
   "ds.index.lead": "Every dataset the framework knows, also those with no runs or no data on this machine. Each page shows its classes, how they are distributed and example images.",
   "ds.index.loading": "Loading the datasets...",
@@ -1608,7 +1612,6 @@ export const en = {
   "ds.task.ordinal": "Multiclass, ordered classes",
   "ds.task.binary": "Binary",
   "ds.external": "External validation",
-  "ds.here": "On this machine",
   "ds.notHere": "Not on this machine",
   "ds.classes.one": "1 class",
   "ds.classes.n": "{n} classes",
@@ -2006,6 +2009,8 @@ export const en = {
   "secnav.stages": "Stages",
   "secnav.cost": "Cost",
   "secnav.results": "Results",
+  "md.index.search": "Search the models",
+  "md.index.noMatch": 'No model matches "{text}".',
   "md.index.title": "Models",
   "md.index.lead": "The networks this project trains, drawn at the same scale: how deep they are, what grid they work on, how much they cost and when they get to see the whole image.",
   "md.index.loading": "Loading the models...",
@@ -2092,7 +2097,6 @@ export const en = {
 
   // Console (live)
   "console.title": "Console",
-  "console.lead": "The run as it happens: where it is, what has happened so far and the log as it is written. The page receives each change as soon as the run writes it.",
   "console.progress": "Progress",
   "console.timeline": "Timeline",
   "console.timelineDesc": "What the run has done, newest first: each epoch with its metric, alerts and the end.",

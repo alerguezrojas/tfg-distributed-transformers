@@ -1,5 +1,4 @@
 import type { EChartsCoreOption } from "echarts/core";
-import { Download } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { saveText, slug, toCsv } from "../lib/download";
@@ -36,11 +35,11 @@ export function ChartCard({ title, note, option, label, table, height = 280, hea
         <Button
           type="button"
           title={t("chart.csv", { title })}
-          className="-my-1 shrink-0 border-transparent bg-transparent px-1.5 text-ink-2"
+          className="-my-1 shrink-0 border-transparent bg-transparent px-1.5 text-xs text-ink-2"
           onClick={() => saveText(`${slug(title)}.csv`, toCsv(table), "text/csv")}
           aria-label={t("chart.csv", { title })}
         >
-          <Download aria-hidden size={15} strokeWidth={1.6} />
+          CSV
         </Button>
       </div>
       {header}

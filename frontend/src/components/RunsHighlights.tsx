@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
 import { api, type RunRow } from "../lib/api";
@@ -28,7 +27,6 @@ function RunningNow({ runs }: { runs: RunRow[] }) {
   return (
     <Panel className="flex flex-col gap-3 p-4" aria-labelledby="runs-live-title" role="region">
       <div className="flex items-center gap-2.5">
-        <span aria-hidden className="size-2 rounded-full bg-serious motion-safe:animate-pulse" />
         <h2 id="runs-live-title" className="m-0 text-base font-semibold">
           {t("runs.live.title")}
         </h2>
@@ -85,7 +83,7 @@ function RunningRow({ run }: { run: RunRow }) {
   );
 }
 
-const BEST_TH = "border-b border-rule py-1.5 pr-6 text-left font-medium whitespace-nowrap";
+const BEST_TH = "border-b border-rule-strong py-1.5 pr-6 text-left font-medium whitespace-nowrap";
 const BEST_TD = "border-b border-rule-soft py-1.5 pr-6 align-baseline in-[tr:last-child]:border-b-0";
 
 function BestByDataset({ live }: { live: boolean }) {
@@ -96,26 +94,25 @@ function BestByDataset({ live }: { live: boolean }) {
   const { data } = useQuery({ queryKey: ["runs-best"], queryFn: api.bestRuns, refetchInterval: live ? LIVE_MS : false, retry: false });
   if (!data?.length) return null;
   return (
-    <section aria-labelledby="runs-best-title" className="panel">
-      <div className={cn("flex min-h-11 flex-wrap items-center gap-x-4 px-4 py-1.5", open && "border-b border-rule-soft")}>
+    <section aria-labelledby="runs-best-title">
+      <div className={"flex flex-wrap items-baseline gap-x-4 gap-y-1 pb-1.5"}>
         <h2 id="runs-best-title" className="m-0 text-base font-semibold">
           <button
             type="button"
             aria-expanded={open}
             aria-controls="runs-best-list"
             onClick={() => setOpen(!open)}
-            className="inline-flex cursor-pointer items-center gap-1 text-left"
+            className="cursor-pointer text-left hover:underline"
           >
-            <ChevronDown aria-hidden size={16} strokeWidth={1.8} className={cn("transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
             {t("runs.best.title")}
           </button>
         </h2>
         {open && <p className="m-0 text-ui text-ink-2">{t("runs.best.lead")}</p>}
       </div>
-      <div id="runs-best-list" hidden={!open} className="overflow-x-auto px-4 pb-1.5">
+      <div id="runs-best-list" hidden={!open} className="overflow-x-auto pb-1.5">
         <table className="w-full border-collapse text-ui">
           <thead>
-            <tr className="narrow text-xs text-ink-2">
+            <tr className="text-xs text-ink-2">
               <th scope="col" className={BEST_TH}>{t("runs.best.col.dataset")}</th>
               <th scope="col" className={cn(BEST_TH, "text-right")}>{t("runs.best.col.val")}</th>
               <th scope="col" className={cn(BEST_TH, "text-right")}>{t("runs.best.col.test")}</th>

@@ -1,4 +1,3 @@
-import { Download } from "lucide-react";
 import { useT } from "../../i18n";
 import { saveText, slug, toCsv } from "../../lib/download";
 import { ValueTable, type TableData } from "../ValueTable";
@@ -13,7 +12,6 @@ export function TableDetails({ title, data, open }: { title: string; data: Table
         <summary className="w-fit cursor-pointer py-2 hover:text-ink">{title}</summary>
         <div className="flex flex-col gap-2 pb-3">
           <Button type="button" className="h-8 w-fit px-3 text-xs text-ink-2" onClick={() => saveText(`${slug(title)}.csv`, toCsv(data), "text/csv")} aria-label={t("chart.csv", { title })}>
-            <Download aria-hidden size={14} strokeWidth={1.6} />
             CSV
           </Button>
           <ValueTable data={data} caption={title} />

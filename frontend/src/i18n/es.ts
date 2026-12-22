@@ -140,7 +140,6 @@ export const es: Record<MessageKey, string> = {
 
   // Log page
   "logpage.title": "Configuración y log",
-  "logpage.lead": "Cómo se configuró, el comando que lo lanzó y todo lo que imprimió.",
   "logpage.settings": "Configuración",
   "logpage.settingsDesc": "Todo lo que registró el run y el comando para reproducirlo. Ejecutar el comando desde la raíz del repositorio.",
   "logpage.log": "Log",
@@ -154,7 +153,8 @@ export const es: Record<MessageKey, string> = {
   "common.and": "y",
   "common.showAll": "Mostrar todo ({n})",
   "common.showFewer": "Mostrar menos",
-  "common.help": "Ayuda: {about}",
+  "common.help": "Ayuda",
+  "common.helpAbout": "Ayuda: {about}",
   "common.showTable": "Ver como tabla",
 
   // Case viewer
@@ -231,6 +231,7 @@ export const es: Record<MessageKey, string> = {
   "learn.shaded": "Sombreado: la pérdida de validación sube",
   "learn.labelMetric": "{metric} de validación por época",
   "learn.labelLoss": "Pérdida de entrenamiento y de validación por época",
+  "learn.from": "en la época {epoch}; {first} en la {from}",
   "learn.others": "Otras métricas",
   "learn.tabs": "Curva",
 
@@ -1599,6 +1600,9 @@ export const es: Record<MessageKey, string> = {
   "nav.dataset": "Dataset",
   "palette.group.datasets": "Datasets",
   "palette.dataset.hint": "Dataset",
+  "ds.index.search": "Buscar un dataset",
+  "ds.index.noMatch": 'Ningún dataset coincide con "{text}".',
+  "ds.card.noPictures": "No hay imágenes de ejemplo",
   "ds.index.title": "Datasets",
   "ds.index.lead": "Todos los datasets que conoce el framework, también los que no tienen runs ni datos en esta máquina. Cada página enseña sus clases, cómo se reparten y ejemplos.",
   "ds.index.loading": "Cargando los datasets...",
@@ -1609,7 +1613,6 @@ export const es: Record<MessageKey, string> = {
   "ds.task.ordinal": "Multiclase, clases ordenadas",
   "ds.task.binary": "Binaria",
   "ds.external": "Validación externa",
-  "ds.here": "En esta máquina",
   "ds.notHere": "No está en esta máquina",
   "ds.classes.one": "1 clase",
   "ds.classes.n": "{n} clases",
@@ -2007,6 +2010,8 @@ export const es: Record<MessageKey, string> = {
   "secnav.stages": "Etapas",
   "secnav.cost": "Coste",
   "secnav.results": "Resultados",
+  "md.index.search": "Buscar un modelo",
+  "md.index.noMatch": 'Ningún modelo coincide con "{text}".',
   "md.index.title": "Modelos",
   "md.index.lead": "Las redes que entrena este proyecto, dibujadas a la misma escala: cuánta profundidad tienen, sobre qué rejilla trabajan, cuánto cuestan y cuándo llegan a ver la imagen entera.",
   "md.index.loading": "Cargando los modelos...",
@@ -2093,7 +2098,6 @@ export const es: Record<MessageKey, string> = {
 
   // Console (live)
   "console.title": "Consola",
-  "console.lead": "El run según ocurre: por dónde va, qué ha pasado hasta ahora y el log a medida que se escribe. La página recibe cada cambio en cuanto el run lo escribe.",
   "console.progress": "Progreso",
   "console.timeline": "Línea de tiempo",
   "console.timelineDesc": "Lo que ha hecho el run, lo más reciente arriba: cada época con su métrica, las alertas y el final.",

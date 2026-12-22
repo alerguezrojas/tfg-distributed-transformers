@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { RunsHighlights } from "../components/RunsHighlights";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
-import { Button, CheckBox, Input, LevelIcon, PageHead, Select, Status, StatusDot, toneOf } from "../components/ui/primitives";
+import { Button, CheckBox, Input, PageHead, Select, StateText, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import { compareHref, MAX_RUNS } from "../lib/compare";
 import { LIVE_MS } from "../lib/live";
@@ -16,6 +16,7 @@ import {
   filterRuns,
   NO_FILTER,
   mixedMetrics,
+  noteHead,
   runningRuns,
   sortRuns,
   splitTitle,
@@ -37,7 +38,6 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { key: "state", id: "state", label: "runs.col.state", hide: "max-sm:hidden" },
   { key: null, id: "run", label: "runs.col.run" },
   { key: "dataset", id: "dataset", label: "runs.col.dataset", hide: "max-lg:hidden" },
   { key: "env", id: "env", label: "runs.col.env", hide: "max-xl:hidden" },
@@ -108,17 +108,11 @@ export function RunsPage() {
         className="z-20 -mx-4 flex flex-wrap gap-2 bg-page px-4 py-2 sm:sticky sm:top-[var(--sticky-top)] md:-mx-5 md:px-5"
       >
         <div className="relative min-w-48 flex-1 sm:max-w-72">
-          <Search
-            aria-hidden
-            size={14}
-            strokeWidth={1.5}
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-2"
-          />
           <Input
             type="search"
             placeholder={t("runs.filter")}
             aria-label={t("runs.filter")}
-            className="w-full pl-9"
+            className="w-full"
             value={filter.text}
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
@@ -171,11 +165,11 @@ export function RunsPage() {
         </p>
       )}
       {/* In the flow of the page: one scroll, with the head of the table sticky. */}
-      <div className="panel min-h-40">
+      <div className="min-h-40">
         <table className="w-full border-separate border-spacing-0 text-ui">
           <thead>
             <tr>
-              <th scope="col" className="sticky top-[var(--table-top)] z-10 h-9 w-10 border-b border-rule bg-surface pr-0 pl-4 text-left">
+              <th scope="col" className="sticky top-[var(--table-top)] z-10 h-9 w-10 border-b border-rule-strong bg-page pr-0 pl-0 text-left">
                 <span className="sr-only">{t("runs.selectToCompare")}</span>
               </th>
               {COLUMNS.map((c) => (
@@ -183,7 +177,7 @@ export function RunsPage() {
                   key={c.id}
                   scope="col"
                   className={cn(
-                    "narrow sticky top-[var(--table-top)] z-10 h-9 border-b border-rule bg-surface px-2 text-left text-xs sm:px-3 font-medium whitespace-nowrap text-ink-2 last:pr-4",
+                    "narrow sticky top-[var(--table-top)] z-10 h-9 border-b border-rule-strong bg-page px-2 text-left text-xs sm:px-3 font-medium whitespace-nowrap text-ink-2 last:pr-4",
                     c.align === "right" && "text-right",
                     c.hide,
                   )}
@@ -247,7 +241,7 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
   const name = run.model ? modelName(run.model) : shortName;
   return (
     <tr className={cn("group hover:bg-surface-2", picked && "bg-accent-soft hover:bg-accent-soft")}>
-      <td className={cn(CELL, "w-10 px-0 pl-4")}>
+      <td className={cn(CELL, "w-10 px-0 sm:px-0")}>
         <CheckBox
           checked={picked}
           disabled={disabled}
@@ -256,16 +250,17 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
           title={disabled ? t("runs.pickLimit", { n: MAX_RUNS }) : undefined}
         />
       </td>
-      <td className={cn(CELL, HIDE["state"])}>
-        <Status tone={toneOf(run.tone)}>{run.state_label}</Status>
-      </td>
-      <td className={cn(CELL, "max-w-60 truncate sm:min-w-40")}>
-        {/* Narrow screens: the status column is hidden and only its dot stays, before the name. */}
-        <StatusDot tone={toneOf(run.tone)} label={run.state_label} className="mr-2 sm:hidden" />
+      <td className={cn(CELL, "max-w-80 truncate sm:min-w-40")}>
         <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || undefined}>
           {name}
         </Link>
         {details && <span className="ml-2 text-ink-2">{details}</span>}
+        {/* A finished run says nothing; the rest say how they ended or where they are. */}
+        {run.state !== "completed" && (
+          <StateText tone={toneOf(run.tone)} className="ml-2">
+            {run.state_label}
+          </StateText>
+        )}
       </td>
       <td className={cn(CELL, HIDE["dataset"])} title={run.dataset}>
         {datasetName(run.dataset)}
@@ -280,9 +275,9 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
       <td className={cn(CELL, HIDE["duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
       <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
         {run.note && (
-          <span className="flex items-center gap-2">
-            <LevelIcon level={run.note_level === "serious" ? (run.tone === "error" ? "error" : "warn") : "info"} />
-            <span className="truncate">{run.note}</span>
+          <span className={cn("block truncate", run.note_level === "serious" && "text-ink")}>
+            <span className="sr-only">{t(run.note_level === "serious" ? "level.warning" : "level.note")}: </span>
+            {noteHead(run.note)}
           </span>
         )}
       </td>

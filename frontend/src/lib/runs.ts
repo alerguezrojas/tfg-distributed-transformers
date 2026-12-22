@@ -90,3 +90,9 @@ export function runProgress(run: RunRow): {
   const estimate = elapsed != null && total && done > 0 && done < total ? (elapsed / done) * total : null;
   return { done, total, fraction, elapsed, estimate };
 }
+
+/** What a note says, without its explanation ("Overfitting since epoch 12"): the table has one
+ * line per run, and the whole sentence is on the page of the run. */
+export function noteHead(note: string): string {
+  return note.split(/ \(|;|,? (?:while|mientras) /, 1)[0] ?? note;
+}

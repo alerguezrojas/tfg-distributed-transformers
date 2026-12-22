@@ -307,6 +307,20 @@ body {
 
 /* In the base layer, so the colour utilities on a link (text-ink...) still win. */
 @layer base {
+  /* What opens in place has one sign everywhere, the dotted underline of the titles; no triangles. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline dotted 1px var(--rule-strong);
+    text-underline-offset: 4px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover,
+  details[open] > summary {
+    text-decoration-color: currentColor;
+  }
   a {
     color: var(--accent);
     text-decoration: none;
@@ -367,9 +381,11 @@ table,
 }
 
 @layer components {
-  .run-title {
+  /* Titles: the serif of Steep in light, the sans of Linear in dark. */
+  .display {
     font-family: var(--title-face);
     font-weight: var(--w-title);
+    letter-spacing: -0.016em;
   }
   /* A tinted card: every token inside is a step of its hue, so its text, rules and data match. */
   .tint-metric {

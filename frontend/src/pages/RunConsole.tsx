@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useOutletContext } from "react-router-dom";
 import { LiveGpus, LivePrediction, LiveSignals } from "../components/console/LiveCharts";
 import { Page } from "../components/Layout";
-import { Check, LevelIcon, PageHead, Panel, Section, StatePill, type Tone } from "../components/ui/primitives";
+import { Check, Level, PageTitle, Panel, Section, StateText, type Tone } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import type { RunDetail } from "../lib/api";
@@ -41,8 +41,8 @@ function Console({ runId }: { runId: string }) {
   const hasStream = state.header != null || state.timeline.length > 0;
   return (
     <Page className="flex flex-col gap-4">
-      <PageHead title={t("console.title")} help={t("console.lead")} />
-      <Section title={t("console.progress")} description={<Connection status={status} finalStatus={finalStatus} state={state} now={now} />}>
+      <PageTitle className="sr-only">{t("console.title")}</PageTitle>
+      <Section className="mt-0 border-t-0 pt-0" title={t("console.progress")} description={<Connection status={status} finalStatus={finalStatus} state={state} now={now} />}>
         <Progress state={state} now={now} live={!over} />
       </Section>
       {hasStream && (
@@ -87,19 +87,19 @@ function Connection({ status, finalStatus, state, now }: { status: StreamStatus;
   if (status === "ended") {
     // The end message names how the run ended; without one, only that the stream closed.
     const key = (finalStatus ? `console.final.${finalStatus}` : "console.status.ended") as MessageKey;
-    return <StatePill tone="neutral">{t(key)}</StatePill>;
+    return <StateText tone="neutral">{t(key)}</StateText>;
   }
   if (status === "error") {
     return (
       <span className="flex flex-col gap-1">
-        <StatePill tone="error">{t("console.status.error")}</StatePill>
+        <StateText tone="error">{t("console.status.error")}</StateText>
         <span className="text-ui text-ink-2">{t("console.errorHint")}</span>
       </span>
     );
   }
   return (
     <span className="flex flex-col gap-1">
-      <StatePill tone={STATUS_TONE[status]}>{t(`console.status.${status}` as MessageKey)}</StatePill>
+      <StateText tone={STATUS_TONE[status]}>{t(`console.status.${status}` as MessageKey)}</StateText>
       {quiet != null && quiet > QUIET_S && <span className="text-ui text-ink-2">{t("console.quiet", { s: fmtDuration(quiet) })}</span>}
     </span>
   );
@@ -124,7 +124,7 @@ function Bar({ label, frac }: { label: string; frac: number | null }) {
         <span>{label}</span>
         <span className="tabular-nums">{frac == null ? "-" : `${fmtInt(pct, 1)} %`}</span>
       </div>
-      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={frac == null ? undefined : pct} className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={frac == null ? undefined : pct} className="h-1.5 w-full bg-rule">
         <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -181,9 +181,8 @@ function Timeline({ state }: { state: ConsoleState }) {
       ) : (
         <ol className="m-0 flex max-h-[28rem] list-none flex-col overflow-auto p-0" aria-live="polite" aria-relevant="additions">
           {items.map((it) => (
-            <li key={it.key} className="grid grid-cols-[4.5rem_1.25rem_minmax(0,1fr)] items-baseline gap-x-2 border-b border-rule-soft py-1.5 text-ui last:border-b-0">
+            <li key={it.key} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2 border-b border-rule-soft py-1.5 text-ui last:border-b-0">
               <span className="text-ink-2 tabular-nums">{start != null ? fmtClock(it.time - start) : ""}</span>
-              <Marker item={it} />
               <ItemText item={it} metric={METRIC[state.header?.selectMetric ?? ""] ?? ""} />
             </li>
           ))}
@@ -191,13 +190,6 @@ function Timeline({ state }: { state: ConsoleState }) {
       )}
     </div>
   );
-}
-
-function Marker({ item }: { item: TimelineItem }) {
-  if (item.kind === "alert") return <LevelIcon level={item.level === "critical" ? "error" : "warn"} className="self-center" />;
-  if (item.kind === "end") return <LevelIcon level={item.status === "failed" ? "error" : "info"} className="self-center" />;
-  const cls = item.kind === "epoch" && item.best ? "bg-good" : item.kind === "inspect" ? "bg-rule-strong" : "bg-ink-3";
-  return <span aria-hidden className={cn("size-2 self-center justify-self-center rounded-full", cls)} />;
 }
 
 /** Why the run stopped early (`reason` of the `early_stop` event); without it, the patience ran out. */
@@ -215,12 +207,13 @@ function ItemText({ item, metric }: { item: TimelineItem; metric: string }) {
           {item.value != null && metric && <span>{`${metric} ${fmtMetric(item.value)}`}</span>}
           {item.loss != null && <span className="text-ink-2">{t("console.ev.loss", { v: fmtMetric(item.loss) })}</span>}
           {item.seconds != null && <span className="text-ink-2">{fmtDuration(item.seconds)}</span>}
-          {item.best && <span className="text-good">{t("console.ev.best")}</span>}
+          {item.best && <span className="font-medium">{t("console.ev.best")}</span>}
         </span>
       );
     case "alert":
       return (
         <span>
+          <Level level={item.level === "critical" ? "error" : "warn"} />
           {item.message || item.code}
           {item.epoch != null && <span className="text-ink-2"> {t("console.ev.inEpoch", { n: item.epoch })}</span>}
         </span>

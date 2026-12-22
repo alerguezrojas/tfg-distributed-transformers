@@ -69,6 +69,13 @@ describe("Models index", () => {
     expect(names.indexOf("Models")).toBe(names.indexOf("Dataset") + 1);
   });
 
+  it("finds a network by its name and hides the families without any", async () => {
+    renderAt("/models");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search the models" }), "swin");
+    expect(screen.getByRole("link", { name: "Swin-T" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "ViT" })).not.toBeInTheDocument();
+  });
+
   it("keeps the order in the address", async () => {
     renderAt("/models");
     await userEvent.click(await screen.findByRole("button", { name: "By parameters" }));

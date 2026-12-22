@@ -1,4 +1,3 @@
-import { ExternalLink } from "lucide-react";
 import { useT } from "../../i18n";
 import type { DatasetView } from "../../lib/api";
 import { Block } from "../predictor/common";
@@ -29,7 +28,6 @@ export function FactSheet({ view }: { view: DatasetView }) {
               <li key={l.url}>
                 <a href={l.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5">
                   {l.label}
-                  <ExternalLink aria-hidden size={13} strokeWidth={1.6} />
                   <span className="sr-only"> {t("nav.newTab")}</span>
                 </a>
               </li>

@@ -3,7 +3,7 @@ import { Page } from "../components/Layout";
 import { useT } from "../i18n";
 import { LogView } from "../components/log/LogView";
 import { SettingsTable } from "../components/log/SettingsTable";
-import { PageHead, Section } from "../components/ui/primitives";
+import { PageTitle, Section } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
 
 /** "Log": every setting and the command of the run, and the training log itself. */
@@ -12,8 +12,8 @@ export function RunLog() {
   const t = useT();
   return (
     <Page className="flex flex-col gap-4">
-      <PageHead title={t("logpage.title")} help={t("logpage.lead")} />
-      <Section title={t("logpage.settings")} description={t("logpage.settingsDesc")}>
+      <PageTitle className="sr-only">{t("logpage.title")}</PageTitle>
+      <Section className="mt-0 border-t-0 pt-0" title={t("logpage.settings")} description={t("logpage.settingsDesc")}>
         <SettingsTable detail={detail} />
       </Section>
       <Section title={t("logpage.log")} description={t("logpage.logDesc")}>

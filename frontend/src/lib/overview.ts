@@ -9,6 +9,8 @@ export interface KpiSpec {
   value: string;
   /** Change since the first epoch; ``good`` is false when the figure got worse. */
   delta?: { text: string; reference: string; good: boolean };
+  /** The same change as its two ends: the first epoch and the one the value is of. */
+  from?: { epoch: number; value: string; at: number };
   /** Shown instead of the delta when there is nothing to compare with. */
   note?: string;
 }
@@ -52,6 +54,7 @@ function metricKpi(detail: RunDetail, label: string, values: (number | null)[]):
     label,
     value: fmtMetric(value),
     delta: { text: fmtDelta(d), reference: t("kpi.since", { epoch: firstEpoch, value: fmtMetric(first) }), good: d >= 0 },
+    from: { epoch: firstEpoch, value: fmtMetric(first), at: best },
   };
 }
 
@@ -65,6 +68,7 @@ function shareKpi(label: string, value: number | null, first: number | null, fir
     label,
     value: fmtPercent(value),
     delta: { text: fmtPoints(d), reference: t("kpi.since", { epoch: firstEpoch, value: fmtPercent(first) }), good: d >= 0 },
+    from: { epoch: firstEpoch, value: fmtPercent(first), at: epoch },
   };
 }
 

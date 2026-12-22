@@ -5,7 +5,7 @@ import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { useState } from "react";
 import { useTheme } from "../../lib/theme";
-import { LevelList, Plate, Select, TD, TH, toneOf } from "../ui/primitives";
+import { NoteList, Plate, Select, TD, TH, toneOf } from "../ui/primitives";
 import { HowToRead, Notice, Slider, queryStatus, sampleText } from "./common";
 
 interface Props {
@@ -80,7 +80,7 @@ export function ArchitecturePanel({ runId, sample, onSample }: Props) {
       {d.findings.length > 0 && (
         <div>
           <h3 className="mb-1 text-sm font-semibold">{t("arch.reading")}</h3>
-          <LevelList items={d.findings.map((f) => ({ level: toneOf(f.level), text: namedBlocks(f.message) }))} />
+          <NoteList items={d.findings.map((f) => ({ level: toneOf(f.level), text: namedBlocks(f.message) }))} />
         </div>
       )}
       {d.table.length > 0 && <StageTable rows={d.table} />}

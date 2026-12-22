@@ -115,7 +115,7 @@ function Viewer({ runId, set }: { runId: string; set: CaseSet }) {
                   <span>{t("case.choose")}</span>
                   <span>{countLine(misclassifiedCount(cases), cases.length, ordinal)}</span>
                 </div>
-                <div role="group" aria-label={t("case.chooseLabel")} className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+                <div role="group" aria-label={t("case.chooseLabel")} className="grid grid-cols-4 gap-x-2 gap-y-2.5 sm:grid-cols-8">
                   {cases.map((c, i) => (
                     <Thumb key={c.index} runId={runId} c={c} position={i} on={i === sel} classes={classes} onPick={() => setSel(i)} />
                   ))}
@@ -159,9 +159,9 @@ function Bars({ c, name, wrong }: { c: Case; name: (i: number) => string; wrong:
           return (
             <li key={i} className="grid grid-cols-[minmax(3.5rem,8.5rem)_minmax(0,1fr)_3rem] items-center gap-2.5 text-ui">
               <span className={cn("leading-4 [overflow-wrap:anywhere]", isLabel ? "font-semibold text-serious" : "text-ink-2")}>{name(i)}</span>
-              <div className="h-2 rounded-full bg-surface-2">
+              <div className="h-2 bg-surface-2">
                 <div
-                  className={cn("h-2 rounded-full", isLabel && "bg-serious")}
+                  className={cn("h-2", isLabel && "bg-serious")}
                   style={{ width: `${barWidth(p)}%`, background: isLabel ? undefined : isPred ? "var(--accent)" : SOFT_ACCENT }}
                 />
               </div>
@@ -201,8 +201,8 @@ function Thumb({
       aria-pressed={on}
       aria-label={caseName(c, position, classes)}
       className={cn(
-        "relative aspect-square min-w-0 cursor-pointer overflow-hidden rounded-[10px] border-2 bg-surface-2 p-0",
-        on ? "border-ink" : "border-transparent",
+        "flex min-w-0 cursor-pointer flex-col gap-1 p-0 text-left text-xs",
+        on ? "text-ink" : "text-ink-2 hover:text-ink",
       )}
     >
       <img
@@ -213,12 +213,12 @@ function Thumb({
         onError={(e) => {
           e.currentTarget.style.visibility = "hidden";
         }}
-        className="block size-full object-cover"
+        className={cn("block aspect-square w-full rounded-[6px] bg-surface-2 object-cover", on && "outline-2 outline-offset-2 outline-ink")}
       />
       <span
         className={cn(
-          "absolute bottom-1 left-1 rounded-full px-1.5 py-[3px] text-[10px] leading-none font-semibold whitespace-nowrap",
-          wrong ? "bg-serious text-on-accent" : "bg-white/90 text-black",
+          "whitespace-nowrap",
+          wrong && "font-medium text-serious",
         )}
       >
         {thumbTag(c, classes)}

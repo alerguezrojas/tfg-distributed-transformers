@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type QueueDone, type QueueItem, type QueueView } from "../../lib/api";
 import { fmtDateTime } from "../../lib/format";
-import { Button, Panel, StatePill } from "../ui/primitives";
+import { Button, Panel, StateText } from "../ui/primitives";
 
 const WORKER_TONE = { running: "info", paused: "warn", stopped: "neutral" } as const;
 
@@ -37,7 +37,7 @@ export function QueueSection({ readOnly, locked }: { readOnly: boolean; locked: 
         <h2 id="queue-title" className="m-0 text-base font-semibold">
           {t("launch.queue.title")}
         </h2>
-        {q && <StatePill tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StatePill>}
+        {q && <StateText tone={WORKER_TONE[q.worker]}>{t(`launch.queue.worker.${q.worker}`)}</StateText>}
         {q && !readOnly && !locked && idle && (
           <Button type="button" disabled={frozen} onClick={() => change.mutate(api.queueResume)}>
             {t("launch.queue.resume")}

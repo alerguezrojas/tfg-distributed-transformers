@@ -1,4 +1,3 @@
-import { AlertOctagon, AlertTriangle, CircleCheck, Copy } from "lucide-react";
 import { useId, useState, type InputHTMLAttributes } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
@@ -6,7 +5,7 @@ import type { CheckItem, JobRow } from "../../lib/api";
 import { JOB_TONE, relaunchPath, type From } from "../../lib/launch";
 import { cn } from "../../lib/utils";
 import { fmtDateTime } from "../../lib/format";
-import { Button, Input, StatePill, type Tone } from "../ui/primitives";
+import { Button, Input, StateText, type Tone } from "../ui/primitives";
 
 /** A numeric text box: it keeps what is typed and flags what is not a whole number. */
 export function WholeInput({ label, hint, value, onChange, disabled, placeholder, invalid, changed, ...rest }: {
@@ -46,17 +45,14 @@ export function WholeInput({ label, hint, value, onChange, disabled, placeholder
   );
 }
 
-const ICON = { ok: CircleCheck, warn: AlertTriangle, error: AlertOctagon } as const;
-const ICON_CLASS = { ok: "text-good", warn: "text-warning", error: "text-critical" } as const;
-const ICON_LABEL = { ok: "level.ok", warn: "level.warning", error: "level.critical" } as const;
+const LEVEL_WORD = { ok: "level.ok", warn: "level.warning", error: "level.critical" } as const;
 
-/** One preflight check: level icon, name and detail. */
+/** One preflight check: its result in a word, name and detail. */
 export function CheckRow({ item }: { item: CheckItem }) {
   const t = useT();
-  const Icon = ICON[item.level];
   return (
-    <li className="flex items-start gap-2.5 py-1.5">
-      <Icon role="img" aria-label={t(ICON_LABEL[item.level])} size={18} strokeWidth={1.6} className={cn("mt-0.5 shrink-0", ICON_CLASS[item.level])} />
+    <li className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-3 py-1.5">
+      <StateText tone={item.level}>{t(LEVEL_WORD[item.level])}</StateText>
       <span className="min-w-0 text-ui">
         <span className="font-medium">{item.label}</span>
         <span className="block text-ink-2 [overflow-wrap:anywhere]">{item.detail}</span>
@@ -89,7 +85,6 @@ export function CommandBox({ text }: { text: string }) {
       </pre>
       <div className="flex items-center gap-3">
         <Button type="button" onClick={copy}>
-          <Copy aria-hidden size={14} strokeWidth={1.8} />
           {t("launch.copy")}
         </Button>
         <span role="status" className="text-xs text-ink-2">
@@ -114,7 +109,7 @@ export function jobTone(status: string): Tone {
 export function JobStatus({ status }: { status: string }) {
   const t = useT();
   const key = STATUS_LABEL[status as keyof typeof STATUS_LABEL] ?? STATUS_LABEL.unknown;
-  return <StatePill tone={jobTone(status)}>{t(key)}</StatePill>;
+  return <StateText tone={jobTone(status)}>{t(key)}</StateText>;
 }
 
 export function startedText(job: Pick<JobRow, "started">): string {

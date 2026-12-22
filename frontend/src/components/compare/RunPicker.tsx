@@ -1,10 +1,10 @@
-import { ChevronDown, Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { RunRow } from "../../lib/api";
 import { MAX_RUNS, matchesQuery, runChoiceLabel } from "../../lib/compare";
 import { useT } from "../../i18n";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
-import { Button, CheckBox, Input, Panel, StatusDot, toneOf } from "../ui/primitives";
+import { Button, CheckBox, Input, Panel } from "../ui/primitives";
 
 interface Props {
   /** The runs of the dataset, newest first. */
@@ -58,7 +58,6 @@ export function RunPicker({ pool, selected, onChange }: Props) {
           onClick={() => setOpen((o) => !o)}
         >
           {open ? t("cmp.picker.hide") : t("cmp.picker.change")}
-          <ChevronDown aria-hidden size={14} strokeWidth={1.6} className={cn(open && "rotate-180")} />
         </Button>
       </div>
 
@@ -66,17 +65,11 @@ export function RunPicker({ pool, selected, onChange }: Props) {
         <Panel id="run-picker" className="flex flex-col gap-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-52 flex-1 sm:max-w-80">
-              <Search
-                aria-hidden
-                size={14}
-                strokeWidth={1.5}
-                className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-2"
-              />
               <Input
                 type="search"
                 placeholder={t("cmp.picker.placeholder")}
                 aria-label={t("cmp.picker.search")}
-                className="w-full pl-9"
+                className="w-full"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -102,8 +95,7 @@ export function RunPicker({ pool, selected, onChange }: Props) {
                     )}
                   >
                     <CheckBox checked={on} disabled={!on && full} onChange={() => toggle(r.id)} />
-                    <StatusDot tone={toneOf(r.tone)} label={r.state_label} />
-                    <span className="min-w-0 flex-1 truncate text-ui">{runChoiceLabel(r)}</span>
+                    <span className="min-w-0 flex-1 truncate text-ui">{runChoiceLabel(r)}{r.state !== "completed" && <span className="ml-2 text-ink-2">{r.state_label}</span>}</span>
                     <span className="hidden shrink-0 text-ui text-ink-2 sm:inline">{r.env}</span>
                     <span className="hidden shrink-0 text-ui text-ink-2 md:inline">{fmtDate(r.started_at)}</span>
                     <span className="tnum w-20 shrink-0 text-right text-ui">

@@ -56,7 +56,7 @@ describe("Runs page", () => {
     expect(screen.getByText(/1 of 2 runs/)).toBeInTheDocument();
   });
 
-  it("shows the first problem as a note with its level icon, and nothing when there is none", async () => {
+  it("shows the first problem as a note with its level in words, and nothing when there is none", async () => {
     mockApi({
       "/api/runs": [
         runRow({ id: "a", title: "resnet50 (1 Dec)", model: "resnet50", note: "Validation loss diverged at epoch 4", note_level: "serious" }),
@@ -66,12 +66,11 @@ describe("Runs page", () => {
     });
     renderAt("/runs");
     const row = (await screen.findByRole("link", { name: "ResNet-50" })).closest("tr")!;
-    expect(within(row).getByText("Validation loss diverged at epoch 4")).toHaveAttribute("class", expect.stringContaining("truncate"));
-    expect(within(row).getByRole("img", { name: "Warning" })).toBeInTheDocument();
+    expect(row).toHaveTextContent("Warning: Validation loss diverged at epoch 4");
     const info = screen.getByRole("link", { name: "ViT-Ti/16" }).closest("tr")!;
-    expect(within(info).getByRole("img", { name: "Note" })).toBeInTheDocument();
+    expect(info).toHaveTextContent("Note: Update/weight ratio out of range");
     const none = screen.getByRole("link", { name: "ViT-S/16" }).closest("tr")!;
-    expect(within(none).queryByRole("img", { name: /Warning|Note/ })).not.toBeInTheDocument();
+    expect(none).not.toHaveTextContent(/Warning|Note/);
   });
 
   it("sorts by a column when its header is clicked", async () => {
@@ -94,7 +93,8 @@ describe("Run page", () => {
     expect(screen.getByText("Finished in 2 min. Best val AUC 0.915.")).toBeInTheDocument();
     // The bar: the readable name, what tells the run apart, its state and the two pages.
     expect(screen.getByText("AMP")).toBeInTheDocument();
-    expect(screen.getByText("Finished")).toBeInTheDocument();
+    // A finished run does not say so: only the other states are written.
+    expect(screen.queryByText("Finished")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
     // No pages that do not exist yet.
@@ -104,8 +104,7 @@ describe("Run page", () => {
     const band = within(screen.getByRole("region", { name: "How it learned" }));
     expect(band.getByRole("heading", { name: "Validation AUC" })).toBeInTheDocument();
     expect(band.getByText("0.915")).toBeInTheDocument();
-    expect(band.getByText("+0.315")).toBeInTheDocument();
-    expect(band.getAllByText(/since epoch 1 \(0\.600\)/)[0]).toBeInTheDocument();
+    expect(band.getByText("at epoch 3; 0.600 at epoch 1")).toBeInTheDocument();
     expect(band.getByText("Accuracy")).toBeInTheDocument();
     expect(band.queryByText("2 min")).not.toBeInTheDocument();
     expect(screen.getByText("2 min")).toBeInTheDocument();
@@ -113,10 +112,10 @@ describe("Run page", () => {
     // Without the monitor's files the case and class sections do not appear.
     expect(screen.queryByRole("heading", { name: "Case by case" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /by (grade|class)$/ })).not.toBeInTheDocument();
-    // The serious problem carries the warning icon; the informative one, the note icon.
-    const level = (text: string) => within(screen.getByText(text).closest("li")!).getByRole("img");
-    expect(level("Overfitting since epoch 2")).toHaveAttribute("aria-label", "Warning");
-    expect(level("Update/weight ratio out of range at epoch 3")).toHaveAttribute("aria-label", "Note");
+    // The serious problem says it is a warning; the informative one, a note.
+    const level = (text: string) => screen.getByText(text).closest("li")!;
+    expect(level("Overfitting since epoch 2")).toHaveTextContent(/^Warning: /);
+    expect(level("Update/weight ratio out of range at epoch 3")).toHaveTextContent(/^Note: /);
     // The two curves are in sight at once: the metric and the loss; and the settings.
     expect(screen.getAllByTestId("chart").map((c) => c.textContent)).toEqual([
       expect.stringContaining("Validation AUC by epoch"),
@@ -149,7 +148,7 @@ describe("Run page", () => {
     expect(screen.getAllByTestId("chart")[0]).toHaveTextContent("Validation AUC by epoch");
     const figure = screen.getAllByText("0.915").filter((e) => e.tagName === "SPAN");
     expect(figure).toHaveLength(1);
-    expect(figure[0]).toHaveTextContent("0.915at epoch 3");
+    expect(figure[0]!.parentElement).toHaveTextContent("0.915at epoch 3");
   });
 
   it("shows the case viewer: the most doubtful mistake first, the layers, the bars and the grid", async () => {
@@ -253,7 +252,7 @@ describe("Run page", () => {
     const band = within(await screen.findByRole("region", { name: "How it learned" }));
     expect(await band.findByText("Within one grade")).toBeInTheDocument();
     expect(band.getByText("90.0%")).toBeInTheDocument();
-    expect(band.getByText("+10.0 pts")).toBeInTheDocument();
+    expect(band.getByRole("row", { name: "Within one grade 80.0% 90.0%" })).toBeInTheDocument();
     expect(band.getByText("Exact grade")).toBeInTheDocument();
     // Accuracy joins only to fill the band (it stands in for nothing here).
     expect(band.getByText("Accuracy")).toBeInTheDocument();
@@ -360,7 +359,7 @@ describe("Run page", () => {
     });
     renderAt("/runs/01122026_100000/inside?mode=bench");
     expect(await screen.findByText("Lowest effective rank at the end: 0.03.")).toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: "Warning" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Warning:").length).toBeGreaterThan(0);
 
     expect(await screen.findByRole("button", { name: "Change vs epoch 1" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change vs epoch 1" }));
