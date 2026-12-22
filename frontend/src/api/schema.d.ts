@@ -879,6 +879,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A run against its prediction and a benchmark of the same setup
+         * @description Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,
+         *     image size, batch and precision (if there is one) and as the run measured them.
+         */
+        get: operations["get_run_check_api_runs__run_id__check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/classes": {
         parameters: {
             query?: never;
@@ -5998,6 +6019,104 @@ export interface components {
              */
             summary: string[];
         };
+        /**
+         * RunCheckRow
+         * @description One quantity: what was predicted, what a benchmark says and what the run measured.
+         */
+        RunCheckRow: {
+            /** Benchmark */
+            benchmark?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Key
+             * @description epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) | energy (Wh per epoch) | f1 (BigEarthNet only)
+             */
+            key: string;
+            /** Measured */
+            measured: number;
+            /** Predicted */
+            predicted?: number | null;
+            /**
+             * Predicted Error Pct
+             * @description (predicted - measured) / measured.
+             */
+            predicted_error_pct?: number | null;
+        };
+        /**
+         * RunCheckView
+         * @description A run against its prediction and a benchmark of the same setup.
+         */
+        RunCheckView: {
+            /**
+             * Available
+             * @description False when there is nothing to compare; ``reason`` says why.
+             */
+            available: boolean;
+            /** Benchmark Id */
+            benchmark_id?: string | null;
+            /**
+             * Benchmark Notes
+             * @default []
+             */
+            benchmark_notes: string[];
+            /**
+             * Can Measure
+             * @description Whether a benchmark of this setup could be compared (one GPU or DDP).
+             * @default false
+             */
+            can_measure: boolean;
+            /**
+             * Gpu
+             * @description GPU a benchmark has to run on to be comparable.
+             */
+            gpu?: string | null;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             * @default
+             */
+            kind: string;
+            /**
+             * No Benchmark
+             * @description Why no benchmark report can be compared.
+             * @default
+             */
+            no_benchmark: string;
+            /**
+             * No Prediction
+             * @description Why there is no prediction.
+             * @default
+             */
+            no_prediction: string;
+            /**
+             * Prediction Notes
+             * @default []
+             */
+            prediction_notes: string[];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["RunCheckRow"][];
+            /**
+             * Run Notes
+             * @description What the run measured and cannot be compared.
+             * @default []
+             */
+            run_notes: string[];
+            /**
+             * Setup
+             * @description The setup both were asked about, in one line.
+             * @default
+             */
+            setup: string;
+        };
         /** RunDetail */
         RunDetail: {
             /** Command */
@@ -6221,6 +6340,13 @@ export interface components {
         RunPredictionRow: {
             /** Batch Per Gpu */
             batch_per_gpu?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Benchmark S
+             * @description The same epoch by a benchmark of the same network, GPU, image size, batch and precision (null without one).
+             */
+            benchmark_s?: number | null;
             /** Error Pct */
             error_pct?: number | null;
             /** Gpu */
@@ -8628,6 +8754,37 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_check_api_runs__run_id__check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCheckView"];
                 };
             };
             /** @description Validation Error */

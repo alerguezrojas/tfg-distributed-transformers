@@ -17,10 +17,10 @@ import { Measure } from "./MeasureForm";
 
 /** Measure this machine, and the reports that `paravit benchmark` wrote to logs/, from here or from the
  * terminal: what a machine measured, not predicted. */
-export function BenchmarkView({ bench, onBench }: { bench: string | null; onBench: (id: string) => void }) {
+export function BenchmarkView({ bench, measure, onBench }: { bench: string | null; /** Run whose setup fills the form in. */ measure: string | null; onBench: (id: string) => void }) {
   return (
     <>
-      <Measure onReport={onBench} />
+      <Measure key={measure ?? ""} from={measure} onReport={onBench} />
       <Reports bench={bench} onBench={onBench} />
     </>
   );

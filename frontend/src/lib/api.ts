@@ -52,6 +52,8 @@ export type BenchmarkView = components["schemas"]["BenchmarkView"];
 export type RunPredictions = components["schemas"]["RunPredictions"];
 export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type RunCheckView = components["schemas"]["RunCheckView"];
+export type RunCheckRow = components["schemas"]["RunCheckRow"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
 export type LiveBoard = components["schemas"]["LiveBoard"];
 export type RemoteSync = components["schemas"]["RemoteSync"];
@@ -215,6 +217,7 @@ export const api = {
     getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
   runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
   predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
+  runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
   runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),

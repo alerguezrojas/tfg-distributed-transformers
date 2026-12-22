@@ -132,3 +132,6 @@ class BenchmarkReport:
     # dataset of the config; the F1 prior and the *.tif I/O profile are BigEarthNet's
     dataset_name: str = "bigearthnet"
     prediction_note: str = ""   # why there is no performance prediction (other dataset)
+    # input the model was measured at (a run at another resolution is not comparable)
+    img_size: int | None = None
+    in_chans: int | None = None

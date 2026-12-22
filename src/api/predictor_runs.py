@@ -21,13 +21,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.api.profiles import ProfileStore
-from src.performance_model import gpu_spec
+from src.performance_model import expected_best_f1, gpu_spec
 from src.run_manifest import read_config_line, read_manifest
 from src.i18n import get_lang, use_lang
 from src.web.benchmark_parser import parse_benchmark_csv
 from src.web.run_estimate import RunEstimate, RunEstimateInputs, estimate_run, inputs_from_run
 from src.web.run_prediction import (
-    benchmark_gpu, is_linear_probe, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
+    PRIOR_DATASET, is_linear_probe, machine_gpu, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
+)
+from src.web.run_check import (
+    CheckRow, Measured, check_rows, counts_every_gpu, error_pct, match_benchmark, run_measures,
 )
 from src.web.run_registry import RunInfo, discover_benchmark_csvs
 
@@ -59,6 +62,20 @@ class RunPrediction:
     throughput: str                  # where the predicted throughput comes from, in words
     skipped: str = ""                # why there is no estimate ("" when there is)
     notes: tuple[str, ...] = field(default_factory=tuple)
+    benchmark_s: float | None = None          # the same epoch by a benchmark of the same setup
+    benchmark_error_pct: float | None = None
+
+
+@dataclass(frozen=True)
+class RunCheck:
+    """One run against its prediction and a benchmark of the same setup, quantity by quantity."""
+    inputs: RunEstimateInputs
+    estimate: RunEstimate
+    benchmark: Measured | None
+    no_benchmark: str                # why there is none ("" when there is)
+    rows: list[CheckRow]
+    kind: str
+    partial_energy: bool = False     # the run measured the energy of one of its GPUs
 
 
 def kind_of(strategy: str, precision: str, model: str, gpu: str | None) -> str:
@@ -111,6 +128,7 @@ class RunEngine:
                     meta, table = parse_benchmark_csv(p)
                 except (OSError, ValueError):
                     continue
+                meta["report_id"] = p.stem
                 parsed.append((p.parent.parent.name, meta.get("model_name", "?"), meta, table))
             self._benchmarks = (key, parsed)
         return self._benchmarks[1]
@@ -137,7 +155,7 @@ class RunEngine:
             model=run.model, dataset=run.dataset, mode=run.mode,
             precision=run.precision or "fp32", manifest=read_manifest(run.manifest_path),
             config_line=config, fallback_sizes=run_sizes(config, meta),
-            fallback_gpu=benchmark_gpu(meta),
+            fallback_gpu=machine_gpu(reports, run.env, run.model),
             dataset_info=lambda name: self._profiles.dataset(name) or None)
 
     def _estimate(self, inputs: RunEstimateInputs, times: Sequence) -> RunEstimate:
@@ -149,6 +167,29 @@ class RunEngine:
         inputs = self._inputs(run, self._benchmark_reports())
         return None if inputs is None else (inputs, self._estimate(inputs, []))
 
+    def check(self, run: RunInfo) -> RunCheck | None:
+        """``run`` against the predictor and against a benchmark of the same setup (None for a
+        linear probe, which neither of them models)."""
+        reports = self._benchmark_reports()
+        inputs = self._inputs(run, reports)
+        if inputs is None:
+            return None
+        frame = self._store.frame(run)
+        state = self._store.state(run)
+        estimate = self._estimate(inputs, [])
+        benchmark, why = match_benchmark(reports, inputs)
+        whole = counts_every_gpu(run.run_id, inputs.n_gpus)
+        measured = run_measures(frame, state.epoch_ends if state is not None else [],
+                                real_energy_per_epoch(frame) if whole else None)
+        prior = (expected_best_f1(run.model, inputs.n_train)[0]
+                 if inputs.dataset == PRIOR_DATASET and inputs.n_train else None)
+        known = gpu_spec(inputs.gpu) if inputs.gpu else None
+        return RunCheck(inputs=inputs, estimate=estimate, benchmark=benchmark, no_benchmark=why,
+                        rows=check_rows(estimate, benchmark, measured, prior),
+                        kind=kind_of(inputs.strategy, inputs.precision, run.model,
+                                     known.name if known else inputs.gpu),
+                        partial_energy=not whole and real_energy_per_epoch(frame) is not None)
+
     def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
         """The prediction of ``run`` (None for a linear probe)."""
         inputs = self._inputs(run, reports)
@@ -159,6 +200,8 @@ class RunEngine:
         estimate = self._estimate(inputs, times)
         known = gpu_spec(inputs.gpu) if inputs.gpu else None
         gpu = known.name if known else inputs.gpu
+        benchmark, _why = match_benchmark(reports, inputs)
+        benchmark_s = benchmark.epoch_s if benchmark else None
         return RunPrediction(
             run_id=run.run_id, gpu=gpu, gpu_known=known is not None, n_gpus=inputs.n_gpus,
             batch_per_gpu=inputs.batch_per_gpu, img_size=inputs.img_size, n_train=inputs.n_train,
@@ -167,7 +210,8 @@ class RunEngine:
             measured_wh=real_energy_per_epoch(frame),
             kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu),
             throughput=self._describe(estimate.throughput_model) if estimate.predicted_s else "",
-            skipped=estimate.skipped, notes=tuple(estimate.notes))
+            skipped=estimate.skipped, notes=tuple(estimate.notes), benchmark_s=benchmark_s,
+            benchmark_error_pct=error_pct(benchmark_s, estimate.measured_s))
 
     # ── the pass over the logs ──────────────────────────────────────────────────
 

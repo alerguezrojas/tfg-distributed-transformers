@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 
 from src.data.registry import dataset_spec_from_config
-from src.models.vit import DEFAULT_IMG_SIZE, build_model
+from src.models.vit import DEFAULT_IMG_SIZE, build_model, input_size
 from src.benchmark.value_objects import BenchmarkReport
 from src.benchmark.model_analyzer import ModelAnalyzer
 from src.benchmark.probes import HardwareProbe, DiskProbe, DatasetProfiler
@@ -110,6 +110,8 @@ class BenchmarkChecker:
             cpu_info=cpu_info,
             disk_info=disk_info,
             dataset_name=self._spec.name,
+            img_size=input_size(model),
+            in_chans=self._spec.in_channels,
         )
 
         total = len(self._batch_sizes) * len(self._trace_modes)

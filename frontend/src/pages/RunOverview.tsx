@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
+import { CheckSection } from "../components/overview/CheckSection";
 import { ClassSection } from "../components/overview/ClassSection";
 import type { Kpi } from "../components/overview/KpiStrip";
 import { LearningCards } from "../components/overview/LearningCards";
@@ -60,6 +61,7 @@ const SECTIONS = [
   ["learned", "secnav.learned"],
   ["case", "secnav.case"],
   ["classes", "secnav.classes"],
+  ["check", "secnav.check"],
   ["details", "secnav.details"],
 ] as const;
 
@@ -102,6 +104,8 @@ export function RunOverview() {
         <CaseViewer runId={run.id} />
 
         <ClassSection runId={run.id} />
+
+        <CheckSection runId={run.id} />
 
         <RunDetailsSection detail={detail} />
       </Page>

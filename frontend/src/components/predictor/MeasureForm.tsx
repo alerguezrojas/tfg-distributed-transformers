@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import { api, type BenchmarkJob, type BenchmarkRequest, type LaunchOptions } from "../../lib/api";
+import { api, type BenchmarkJob, type BenchmarkRequest, type LaunchForm, type LaunchOptions } from "../../lib/api";
 import { benchProgress, benchStep, parseSizes } from "../../lib/benchmark";
 import { modelName } from "../../lib/names";
 import { fmtDuration } from "../../lib/utils";
@@ -13,7 +13,7 @@ const PRECISIONS = ["fp32", "amp", "bf16", "tf32"];
 
 /** Measure this machine: the form, how the benchmark in course goes and why the last one failed. A new
  * report opens by itself (``onReport``). */
-export function Measure({ onReport }: { onReport: (id: string) => void }) {
+export function Measure({ from = null, onReport }: { from?: string | null; onReport: (id: string) => void }) {
   const t = useT();
   const client = useQueryClient();
   const write = useCanWrite();
@@ -24,6 +24,7 @@ export function Measure({ onReport }: { onReport: (id: string) => void }) {
     staleTime: 0,
     refetchInterval: (q) => (q.state.data?.[0]?.status === "running" ? 1500 : false),
   });
+  const origin = useQuery({ queryKey: ["launch-prefill", "run", from], queryFn: () => api.prefill({ kind: "run", id: from! }), enabled: !!from, retry: false });
   const last = jobs.data?.[0];
   const running = last?.status === "running";
 
@@ -47,7 +48,8 @@ export function Measure({ onReport }: { onReport: (id: string) => void }) {
       {/* Hidden, not gone, while it measures: what was typed is there for the next one. */}
       {write.can && options.data && options.data.configs.length > 0 && (
         <div hidden={running}>
-          <Form options={options.data} />
+          {origin.isLoading ? null : <Form options={options.data} from={origin.data?.form} />}
+          {origin.data && <p className="m-0 pt-3 text-ui text-ink-2">{t("bench.fromRun", { run: origin.data.source.label })}</p>}
         </div>
       )}
       {last?.status === "failed" && !last.stopped && (
@@ -60,15 +62,16 @@ export function Measure({ onReport }: { onReport: (id: string) => void }) {
   );
 }
 
-function Form({ options }: { options: LaunchOptions }) {
+function Form({ options, from }: { options: LaunchOptions; /** The setup of a run, to measure that one. */ from?: LaunchForm }) {
   const t = useT();
   const client = useQueryClient();
   const listId = useId();
-  const [config, setConfig] = useState(options.configs[0]!.path);
+  const [config, setConfig] = useState(options.configs.find((c) => c.path === from?.config)?.path ?? options.configs[0]!.path);
   const cfg = options.configs.find((c) => c.path === config) ?? options.configs[0]!;
-  const [model, setModel] = useState(cfg.model ?? "");
-  const [sizes, setSizes] = useState("16, 32, 64");
-  const [precision, setPrecision] = useState(cfg.precision || "fp32");
+  const [model, setModel] = useState(from?.model ?? cfg.model ?? "");
+  const [sizes, setSizes] = useState(from ? String(from.batch_size ?? cfg.batch_size ?? 32) : "16, 32, 64");
+  // A run without a precision trained in fp32, whatever the config is launched with today.
+  const [precision, setPrecision] = useState((from ? from.precision : cfg.precision) || "fp32");
   const [compare, setCompare] = useState(false);
   const [tracing, setTracing] = useState(false);
   const [gpu, setGpu] = useState(options.gpus[0]?.index ?? 0);

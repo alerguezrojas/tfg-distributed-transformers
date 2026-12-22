@@ -7,6 +7,8 @@ import { translate } from "./index";
  * of docs/web_idiomas.md keeps them), acronyms, section names that are the same in both languages
  * and the like. Anything else that is equal in both languages is a translation that was forgotten. */
 export const SAME_IN_SPANISH = new Set<string>([
+  "check.col.benchmark",
+  "pred.r.hBenchmark",
   "live.gpu",
   "live.job",
   "bench.config",

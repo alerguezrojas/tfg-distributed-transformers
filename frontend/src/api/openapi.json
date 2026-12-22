@@ -10893,6 +10893,177 @@
         "title": "RunAlerts",
         "type": "object"
       },
+      "RunCheckRow": {
+        "description": "One quantity: what was predicted, what a benchmark says and what the run measured.",
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark"
+          },
+          "benchmark_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Error Pct"
+          },
+          "key": {
+            "description": "epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) | energy (Wh per epoch) | f1 (BigEarthNet only)",
+            "title": "Key",
+            "type": "string"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "number"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted"
+          },
+          "predicted_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(predicted - measured) / measured.",
+            "title": "Predicted Error Pct"
+          }
+        },
+        "required": [
+          "key",
+          "measured"
+        ],
+        "title": "RunCheckRow",
+        "type": "object"
+      },
+      "RunCheckView": {
+        "description": "A run against its prediction and a benchmark of the same setup.",
+        "properties": {
+          "available": {
+            "description": "False when there is nothing to compare; ``reason`` says why.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "benchmark_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Id"
+          },
+          "benchmark_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Benchmark Notes",
+            "type": "array"
+          },
+          "can_measure": {
+            "default": false,
+            "description": "Whether a benchmark of this setup could be compared (one GPU or DDP).",
+            "title": "Can Measure",
+            "type": "boolean"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GPU a benchmark has to run on to be comparable.",
+            "title": "Gpu"
+          },
+          "kind": {
+            "default": "",
+            "description": "calibration (in-sample) | validation (out-of-sample)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "no_benchmark": {
+            "default": "",
+            "description": "Why no benchmark report can be compared.",
+            "title": "No Benchmark",
+            "type": "string"
+          },
+          "no_prediction": {
+            "default": "",
+            "description": "Why there is no prediction.",
+            "title": "No Prediction",
+            "type": "string"
+          },
+          "prediction_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Prediction Notes",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunCheckRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "run_notes": {
+            "default": [],
+            "description": "What the run measured and cannot be compared.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Notes",
+            "type": "array"
+          },
+          "setup": {
+            "default": "",
+            "description": "The setup both were asked about, in one line.",
+            "title": "Setup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "RunCheckView",
+        "type": "object"
+      },
       "RunDetail": {
         "properties": {
           "command": {
@@ -11352,6 +11523,29 @@
               }
             ],
             "title": "Batch Per Gpu"
+          },
+          "benchmark_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Error Pct"
+          },
+          "benchmark_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same epoch by a benchmark of the same network, GPU, image size, batch and precision (null without one).",
+            "title": "Benchmark S"
           },
           "error_pct": {
             "anyOf": [
@@ -16624,6 +16818,49 @@
         "summary": "Image of one case",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/check": {
+      "get": {
+        "description": "Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,\nimage size, batch and precision (if there is one) and as the run measured them.",
+        "operationId": "get_run_check_api_runs__run_id__check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCheckView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A run against its prediction and a benchmark of the same setup",
+        "tags": [
+          "predictor"
         ]
       }
     },
