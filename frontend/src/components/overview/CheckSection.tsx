@@ -117,7 +117,7 @@ function Benchmark({ check, runId }: { check: RunCheckView; runId: string }) {
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-ui">
       <p className="m-0 text-ink-2">{t("check.noBenchmark", { reason: check.no_benchmark })}</p>
       {check.can_measure && here && (
-        <Link to={`/predictor?view=benchmark&measure=${encodeURIComponent(runId)}`} className={buttonClass()}>
+        <Link to={`/launch?view=benchmark&measure=${encodeURIComponent(runId)}`} className={buttonClass()}>
           {t("check.measure")}
         </Link>
       )}

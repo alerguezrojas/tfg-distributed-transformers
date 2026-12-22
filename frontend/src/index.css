@@ -363,6 +363,31 @@ table,
   }
 }
 
+/* The way down from the cover: a line to the edge of the screen, with a stroke that runs along it. */
+.cover-line {
+  position: relative;
+  width: 1px;
+  height: clamp(20px, 5vh, 48px);
+  overflow: hidden;
+  background: var(--rule-strong);
+}
+.cover-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: translateY(-100%);
+}
+.cover-line[data-moving="true"]::after {
+  animation: cover-down 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+@keyframes cover-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes palette-fade {
   from {
     opacity: 0;

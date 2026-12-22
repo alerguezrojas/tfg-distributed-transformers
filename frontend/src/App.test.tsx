@@ -56,6 +56,28 @@ describe("Runs page", () => {
     expect(screen.getByText(/1 of 2 runs/)).toBeInTheDocument();
   });
 
+  it("has the cover over the list at the root, and only there", async () => {
+    mockApi({ "/api/runs": rows });
+    const { unmount } = renderAt("/");
+    expect(screen.getByRole("heading", { level: 1, name: "ParaViT-Lab" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "What it does" })).toHaveAttribute("href", "#what");
+    expect(screen.getByRole("link", { name: "See the runs" })).toHaveAttribute("href", "#list");
+    await userEvent.click(screen.getByRole("button", { name: "Stop the motion" }));
+    expect(screen.getByRole("button", { name: "Start the motion" })).toBeInTheDocument();
+    unmount();
+    renderAt("/runs");
+    expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "ParaViT-Lab" })).toBeNull();
+  });
+
+  it("keeps the cover still for whoever asks for less motion", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduced-motion") }));
+    mockApi({ "/api/runs": rows });
+    renderAt("/");
+    expect(screen.getByRole("button", { name: "Start the motion" })).toBeInTheDocument();
+  });
+
   it("shows the first problem as a note with its level in words, and nothing when there is none", async () => {
     mockApi({
       "/api/runs": [

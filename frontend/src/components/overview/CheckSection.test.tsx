@@ -63,7 +63,7 @@ describe("expected and measured", () => {
   it("offers to measure only on a machine with the run's GPU", async () => {
     mockApi({ "/api/runs/r1/check": NONE, "/api/launch/options": { gpus: [{ index: 0, name: "Tesla T4" }] } });
     const { unmount } = renderCheck();
-    expect(await screen.findByRole("link", { name: "Measure this setup" })).toHaveAttribute("href", "/predictor?view=benchmark&measure=r1");
+    expect(await screen.findByRole("link", { name: "Measure this setup" })).toHaveAttribute("href", "/launch?view=benchmark&measure=r1");
     unmount();
     mockApi({ "/api/runs/r1/check": NONE, "/api/launch/options": { gpus: [{ index: 0, name: "NVIDIA GeForce RTX 3060 Ti" }] } });
     renderCheck();

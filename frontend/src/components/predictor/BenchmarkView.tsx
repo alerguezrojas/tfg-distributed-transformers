@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { t as tr, useT } from "../../i18n";
 import { api, type BenchmarkItem, type BenchmarkView as Report } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
@@ -11,43 +12,51 @@ import { DownloadCsvButton, Legend } from "../compare/ChartPanel";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
-import { EmptyState, Select, TD, TH } from "../ui/primitives";
+import { buttonClass, EmptyState, Select, TD, TH } from "../ui/primitives";
 import { Block, Field, NumberField } from "./common";
-import { Measure } from "./MeasureForm";
 
-/** Measure this machine, and the reports that `paravit benchmark` wrote to logs/, from here or from the
- * terminal: what a machine measured, not predicted. */
-export function BenchmarkView({ bench, measure, onBench }: { bench: string | null; /** Run whose setup fills the form in. */ measure: string | null; onBench: (id: string) => void }) {
-  return (
-    <>
-      <Measure key={measure ?? ""} from={measure} onReport={onBench} />
-      <Reports bench={bench} onBench={onBench} />
-    </>
-  );
-}
-
-function Reports({ bench, onBench }: { bench: string | null; onBench: (id: string) => void }) {
+/** The reports that the benchmarks wrote to logs/, launched from the web (Launch) or from the terminal:
+ * what a machine measured, not predicted. */
+export function BenchmarkView({ bench, onBench }: { bench: string | null; onBench: (id: string) => void }) {
   const t = useT();
   const list = useQuery({ queryKey: ["benchmarks"], queryFn: api.benchmarks });
   const items = list.data;
   if (!items) return queryStatus(list, t("pred.bm.what"));
   if (!items.length) {
-    return <EmptyState command="uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64">{t("pred.bm.empty")}</EmptyState>;
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <EmptyState command="uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64">{t("pred.bm.empty")}</EmptyState>
+        <MeasureLink />
+      </div>
+    );
   }
   const id = items.some((i) => i.id === bench) ? bench! : items[0]!.id;
   return (
-    <Block title={t("pred.bm.reports")}>
-      <Field label={t("pred.bm.report")}>
-        <Select aria-label={t("pred.bm.reportAria")} value={id} onChange={(e) => onBench(e.target.value)} className="max-w-xl">
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {label(i)}
-            </option>
-          ))}
-        </Select>
-      </Field>
+    <Block first title={t("pred.bm.reports")}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <Field label={t("pred.bm.report")}>
+          <Select aria-label={t("pred.bm.reportAria")} value={id} onChange={(e) => onBench(e.target.value)} className="max-w-xl">
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {label(i)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <MeasureLink />
+      </div>
       <Report id={id} />
     </Block>
+  );
+}
+
+/** Measuring is launching something on the GPU: it is done in Launch, with the rest. */
+function MeasureLink() {
+  const t = useT();
+  return (
+    <Link to="/launch?view=benchmark" className={buttonClass()}>
+      {t("bench.title")}
+    </Link>
   );
 }
 

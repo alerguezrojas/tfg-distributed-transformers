@@ -183,7 +183,7 @@ describe("Measure this machine", () => {
   it("asks for the benchmark with the values of the config and the batch sizes in order", async () => {
     const isPost = () => vi.mocked(fetch).mock.lastCall![1]?.method === "POST";
     mockApi({ ...PAGE, "/api/benchmarks": () => (isPost() ? JOB : posts().length ? [JOB] : []) });
-    renderAt("/predictor?view=benchmark");
+    renderAt("/launch?view=benchmark");
     const sizes = await screen.findByLabelText(/^Batch sizes/);
     await userEvent.clear(sizes);
     await userEvent.type(sizes, "16, x");
@@ -208,7 +208,7 @@ describe("Measure this machine", () => {
     const config = launchOptions().configs.at(-1)!.path;
     const form = { strategy: "single", config, model: "vit_small_patch16_224", batch_size: 48, precision: null, overrides: { "model.img_size": "384", "training.lr": "0.1" } };
     mockApi({ ...PAGE, "/api/launch/prefill": { source: { kind: "run", id: "r1", label: "ViT-S on DermaMNIST" }, form, notes: [] } });
-    renderAt("/predictor?view=benchmark&measure=r1");
+    renderAt("/launch?view=benchmark&measure=r1");
     expect(await screen.findByLabelText(/^Batch sizes/)).toHaveValue("48");
     expect(screen.getByLabelText(/^Model/)).toHaveValue("vit_small_patch16_224");
     expect(screen.getByRole("combobox", { name: "Precision" })).toHaveValue("fp32");
@@ -220,19 +220,29 @@ describe("Measure this machine", () => {
   it("opens the new report when it ends", async () => {
     let job = JOB;
     mockApi({ ...PAGE, "/api/benchmarks": () => [job] });
-    renderAt("/predictor?view=benchmark");
+    renderAt("/launch?view=benchmark");
     await screen.findByText("Batch of 16, measurement 1 of 2");
     job = { ...JOB, status: "finished", step: 2, report: "benchmark_04062026_173251" };
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("bench=benchmark_04062026_173251"), { timeout: 4000 });
-    expect(screen.getByRole("button", { name: "Measure" })).toBeEnabled();
+    expect(await screen.findByText("vit_base on T4, measured: up to 71 img/s.")).toBeInTheDocument();
+  });
+
+  it("is reached from the training form and from the reports", async () => {
+    mockApi(PAGE);
+    renderAt("/predictor?view=benchmark");
+    await userEvent.click(await screen.findByRole("link", { name: "Measure this machine" }));
+    expect(await screen.findByLabelText(/^Batch sizes/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Training" }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/launch");
+    expect(screen.queryByLabelText(/^Batch sizes/)).toBeNull();
   });
 
   it("says why the last one failed, and only reads in read-only mode", async () => {
     mockApi({ ...PAGE, "/api/launch/options": launchOptions({ read_only: true }), "/api/benchmarks": [{ ...JOB, status: "failed", error: "[error] no split" }] });
-    renderAt("/predictor?view=benchmark");
+    renderAt("/launch?view=benchmark");
     expect(await screen.findByText("The last benchmark failed: [error] no split")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Measure" })).toBeNull();
-    expect(await screen.findByText("vit_base on T4, measured: up to 71 img/s.")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Measure" })).toBeDisabled();
+    expect(screen.getByText(/read-only mode: you can see the form/)).toBeInTheDocument();
   });
 });
 

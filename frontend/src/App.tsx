@@ -31,7 +31,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/runs" replace />} />
+        {/* Under the cover (Layout) is the list of runs itself. */}
+        <Route index element={<RunsPage />} />
         <Route path="runs" element={<RunsPage />} />
         <Route
           path="runs/:id"

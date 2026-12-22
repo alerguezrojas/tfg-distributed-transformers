@@ -736,6 +736,29 @@ son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
   usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
 
+## 5c. Portada
+
+`/` abre con una portada (`components/landing/`, geometría pura en `lib/cover.ts`): el nombre en
+grande, con la letra de los títulos, y doce imágenes de los datasets que giran a su alrededor. Al pasar
+por delante se separan en trozos, que es lo que un ViT hace con cada imagen. Debajo va qué hace la
+herramienta y, seguida, la lista de runs con su menú: es la misma página que `/runs`, a la que se
+entra directamente con ese enlace y desde el menú. La marca del menú vuelve a la portada.
+
+- Se dibuja en un canvas y solo mientras se ve. Se puede parar, y arranca parada si el sistema pide
+  menos movimiento (`prefers-reduced-motion`).
+- La elipse sale del tamaño de la pantalla y del nombre: ninguna imagen toca el nombre ni a otra
+  (`lib/cover.test.ts` lo comprueba en siete tamaños). En un móvil salen por los lados y vuelven.
+- `public/landing/pictures.webp`: doce imágenes de 192 px en una tira, sacadas de los ejemplos por clase
+  de la API. BigEarthNet v2.0 (CDLA-Permissive-1.0), clases 0, 5, 7, 10, 14, 16, 17 y 18; PathMNIST 4 y
+  6, ChestMNIST 11 y RetinaMNIST 2 (MedMNIST v2, CC BY 4.0). La atribución está al pie de la
+  descripción. De PANDA no hay ninguna: sus imágenes no van en el repositorio.
+- La carpeta no puede llamarse `cover/`: `.gitignore` la excluye (informes de cobertura) y Tailwind
+  no lee lo ignorado.
+
+**Lanzar un benchmark** está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con
+`&measure=<run>` se rellena con la configuración de un run). *Predictor > Benchmarks* enseña los
+informes y enlaza a ella; al terminar, el informe nuevo se abre ahí.
+
 ## 6. Paridad con Streamlit y plan por fases
 
 > Petición del autor (05/12/2026): mantener la estética H pero con **todo** lo que hacía la web de

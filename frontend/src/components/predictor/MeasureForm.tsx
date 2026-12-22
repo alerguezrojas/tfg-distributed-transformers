@@ -5,7 +5,8 @@ import { api, type BenchmarkJob, type BenchmarkRequest, type LaunchForm, type La
 import { benchProgress, benchStep, parseSizes } from "../../lib/benchmark";
 import { modelName } from "../../lib/names";
 import { fmtDuration } from "../../lib/utils";
-import { WriteNotice, useCanWrite } from "../explore/DownloadAction";
+import { useCanWrite } from "../explore/DownloadAction";
+import { Notice } from "../inside/common";
 import { Button, Check, Input, Panel, Select } from "../ui/primitives";
 import { Block, Field } from "./common";
 
@@ -46,12 +47,12 @@ export function Measure({ from = null, onReport }: { from?: string | null; onRep
 
   return (
     <Block first title={t("bench.title")} note={t("bench.lead")}>
-      <WriteNotice why={write.why} />
+      {write.why && <Notice>{t(write.why === "readOnly" ? "bench.readOnly" : "bench.locked")}</Notice>}
       {running && <Course job={last} canStop={write.can} />}
       {/* Hidden, not gone, while it measures: what was typed is there for the next one. */}
-      {write.can && options.data && options.data.configs.length > 0 && (
+      {options.data && options.data.configs.length > 0 && (
         <div hidden={running}>
-          {origin.isLoading ? null : <Form options={options.data} from={origin.data?.form} />}
+          {origin.isLoading ? null : <Form options={options.data} from={origin.data?.form} canStart={write.can} />}
           {origin.data && <p className="m-0 pt-3 text-ui text-ink-2">{t("bench.fromRun", { run: origin.data.source.label })}</p>}
         </div>
       )}
@@ -65,7 +66,7 @@ export function Measure({ from = null, onReport }: { from?: string | null; onRep
   );
 }
 
-function Form({ options, from }: { options: LaunchOptions; /** The setup of a run, to measure that one. */ from?: LaunchForm }) {
+function Form({ options, from, canStart }: { options: LaunchOptions; canStart: boolean; /** The setup of a run, to measure that one. */ from?: LaunchForm }) {
   const t = useT();
   const client = useQueryClient();
   const listId = useId();
@@ -143,7 +144,7 @@ function Form({ options, from }: { options: LaunchOptions; /** The setup of a ru
         </div>
         {changed && <p className="m-0 text-ui text-ink-2 [overflow-wrap:anywhere]">{t("bench.overrides", { o: changed })}</p>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Button primary type="submit" disabled={!batches || start.isPending || options.gpus.length === 0}>
+          <Button primary type="submit" disabled={!canStart || !batches || start.isPending || options.gpus.length === 0}>
             {t("bench.start")}
           </Button>
           <Check label={t("bench.compare")} checked={compare} onChange={(e) => setCompare(e.target.checked)} />

@@ -19,6 +19,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Portada de la web** ([`docs/web_v2.md`](docs/web_v2.md), 5c): el nombre en grande con imágenes de los
+  datasets girando a su alrededor, qué hace la herramienta y, debajo, la lista de runs.
+- **Lanzar un benchmark desde *Lanzar***, en su propia pestaña (antes, dentro de *Predictor*, donde
+  quedan los informes). El formulario se ve también en modo solo lectura.
 - **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en
   *Dentro del modelo*: la figura de la arquitectura, de la imagen a la respuesta y con un bloque abierto,
   rellena con lo que la red calculó para una imagen. Un recorrido de nueve pasos explica cada pieza y da

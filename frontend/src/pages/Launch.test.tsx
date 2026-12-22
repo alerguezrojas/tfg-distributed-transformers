@@ -74,7 +74,7 @@ describe("Launch page", () => {
   it("shows the four steps, the estimate, the checks and the exact command", async () => {
     mockApi(BASE);
     renderAt("/launch");
-    expect(await screen.findByRole("heading", { level: 1, name: "Launch a training" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Launch" })).toBeInTheDocument();
     for (const name of ["What to train", "Where", "How", "What to record"]) expect(await screen.findByRole("group", { name })).toBeInTheDocument();
     const before = await screen.findByText("Before launching");
     expect(before).toBeInTheDocument();
@@ -299,7 +299,7 @@ describe("Launch page", () => {
     setCurrentLang("es");
     mockApi(BASE);
     renderAt("/launch");
-    expect(await screen.findByRole("heading", { level: 1, name: "Lanzar un entrenamiento" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Lanzar" })).toBeInTheDocument();
     expect(await screen.findByRole("group", { name: "Qué entrenar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lanzar" })).toBeInTheDocument();
     setCurrentLang("en");

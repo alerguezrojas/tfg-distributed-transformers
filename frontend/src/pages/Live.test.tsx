@@ -101,7 +101,7 @@ describe("Live", () => {
     const job = { id: "x", status: "running", stopped: false, model: "vit_tiny_patch16_224", config: "c", precision: "amp", batch_sizes: [16, 32], gpu: 0, started: NOW, step: 1, steps: 2, batch: 16, report: null, error: "", command: "" };
     mockApi({ "/api/live": { ...BOARD, active: [] }, "/api/benchmarks": [job] });
     renderAt("/live");
-    expect(await screen.findByRole("link", { name: "Measuring ViT-Ti/16" })).toHaveAttribute("href", "/predictor?view=benchmark");
+    expect(await screen.findByRole("link", { name: "Measuring ViT-Ti/16" })).toHaveAttribute("href", "/launch?view=benchmark");
     expect(screen.getByText("Batch of 16, measurement 1 of 2")).toBeInTheDocument();
   });
 

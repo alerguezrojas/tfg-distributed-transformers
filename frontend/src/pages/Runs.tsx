@@ -44,7 +44,7 @@ const COLUMNS: Column[] = [
   { key: "started_at", id: "started", label: "runs.col.started", align: "right", hide: "max-md:hidden" },
   { key: "best_val", id: "best", label: "runs.col.best", align: "right" },
   { key: "test", id: "test", label: "runs.col.test", align: "right", hide: "max-sm:hidden" },
-  { key: "duration_s", id: "duration", label: "runs.col.duration", align: "right", hide: "max-lg:hidden" },
+  { key: "duration_s", id: "duration", label: "runs.col.duration", align: "right", hide: "max-xl:hidden" },
   { key: null, id: "notes", label: "runs.col.notes", hide: "max-xl:hidden" },
 ];
 
@@ -250,7 +250,7 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
           title={disabled ? t("runs.pickLimit", { n: MAX_RUNS }) : undefined}
         />
       </td>
-      <td className={cn(CELL, "max-w-80 truncate sm:min-w-40")}>
+      <td className={cn(CELL, "max-w-80 max-sm:whitespace-normal sm:min-w-40 sm:truncate")}>
         <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || undefined}>
           {name}
         </Link>

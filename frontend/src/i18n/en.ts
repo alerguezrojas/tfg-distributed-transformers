@@ -1221,6 +1221,8 @@ export const en = {
   "pred.r.hBenchmark": "Benchmark",
   "bench.overrides": "With the options that run changed: {o}.",
   "bench.fromRun": "Filled in from {run}. When it ends, its page will compare the three figures.",
+  "bench.readOnly": "The web is in read-only mode: you can see the form, but not measure. To measure, start it with paravit web, without --read-only.",
+  "bench.locked": "This browser may not measure: open the web with the link that paravit web prints when it starts.",
   "bench.title": "Measure this machine",
   "bench.lead": "Trains a few batches of synthetic images of the dataset's size and measures the speed, the memory and the largest batch that fits. It trains nothing useful and keeps no weights: it writes a report to logs/. It needs the GPU free and goes on if this page is closed.",
   "bench.config": "Config",
@@ -1392,7 +1394,12 @@ export const en = {
 
   // Launch
   "nav.launch": "Launch",
-  "launch.title": "Launch a training",
+  "launch.title": "Launch",
+  "launch.view": "What to launch",
+  "launch.view.training": "Training",
+  "launch.view.benchmark": "Benchmark",
+  "bench.toReports": "Benchmark reports",
+  "palette.benchmark": "Launch a benchmark",
   "launch.lead": "Pick what to train and where, see what the predictor expects and what the checks say, then launch it. It runs as a separate process: closing this page does not stop it.",
   "launch.loading": "Loading the options...",
   "launch.loadError": "Could not load the options: {message}",
@@ -2364,6 +2371,25 @@ export const en = {
   "live.notice.critical": "Critical alert: {name}",
   "live.notice.jobFailed": "Job failed before training",
   "live.notice.jobBody": "{model}, exit code {code}. Open the job to read its output.",
+
+  // Cover
+  "cover.cue": "What it does",
+  "cover.pause": "Stop the motion",
+  "cover.play": "Start the motion",
+  "cover.title": "Train Vision Transformers on one or several GPUs, and work out what they will cost before you start.",
+  "cover.vit": "A Vision Transformer cuts every image into patches, like the ones above as they pass in front, and learns how they relate to tell what is in it. ParaViT-Lab covers everything around that training, from choosing the data to understanding where the model fails.",
+  "cover.toRuns": "See the runs",
+  "cover.predict": "Predict",
+  "cover.predict.what": "The time, memory and energy of a setup, with the error the predictor has had on real runs.",
+  "cover.launch": "Launch",
+  "cover.launch.what": "Trainings and benchmarks from the browser. They go on if the page is closed.",
+  "cover.live": "Follow",
+  "cover.live.what": "The loss, the metrics and the console of what is training now, live.",
+  "cover.compare": "Compare",
+  "cover.compare.what": "Several runs on the same dataset: which one is right more often, on which classes and at what cost.",
+  "cover.explore": "Explore",
+  "cover.explore.what": "Datasets and models to download and try.",
+  "cover.credit": "Pictures: BigEarthNet v2.0 (CDLA-Permissive-1.0) and PathMNIST, ChestMNIST and RetinaMNIST, from MedMNIST v2 (CC BY 4.0).",
 } as const;
 
 export type MessageKey = keyof typeof en;

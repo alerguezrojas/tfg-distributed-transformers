@@ -73,7 +73,7 @@ function Measuring() {
   if (job?.status !== "running") return null;
   return (
     <p className="m-0 pb-3">
-      <Link to="/predictor?view=benchmark">{t("bench.measuring", { model: job.model ? modelName(job.model) : job.config })}</Link> <span className="text-ink-2">{benchStep(job)}</span>
+      <Link to="/launch?view=benchmark">{t("bench.measuring", { model: job.model ? modelName(job.model) : job.config })}</Link> <span className="text-ink-2">{benchStep(job)}</span>
     </p>
   );
 }

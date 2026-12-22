@@ -50,7 +50,7 @@ function Predictor({ options }: { options: PredictorOptions }) {
       <Segmented label={t("pred.viewLabel")} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} value={url.view} onChange={(v) => go(params, { view: v })} look="tabs" className="self-start" />
       {url.view === "estimate" && <Estimate options={options} params={params} rows={rows} onChange={(p) => go(p)} />}
       {url.view === "accuracy" && <AccuracyView params={params} rows={rows} on={url.on} onOn={(on) => go(params, { on })} />}
-      {url.view === "benchmark" && <BenchmarkView bench={url.bench} measure={search.get("measure")} onBench={(id) => go(params, { bench: id })} />}
+      {url.view === "benchmark" && <BenchmarkView bench={url.bench} onBench={(id) => go(params, { bench: id })} />}
     </>
   );
 }

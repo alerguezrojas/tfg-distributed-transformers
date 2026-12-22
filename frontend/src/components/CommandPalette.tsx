@@ -17,6 +17,7 @@ const PAGES: { to: string; label: MessageKey }[] = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
   { to: "/launch", label: "nav.launch" },
+  { to: "/launch?view=benchmark", label: "palette.benchmark" },
   { to: "/predictor", label: "nav.predictor" },
   { to: "/datasets", label: "nav.dataset" },
   { to: "/models", label: "nav.models" },
