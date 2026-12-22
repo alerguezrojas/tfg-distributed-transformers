@@ -1,5 +1,6 @@
 import { BlockScene, type BlockOptions, type Cell } from "./block";
-import { Overview, type FrameValues, type OverviewOptions, type Picked } from "./overview";
+import type { StopKey } from "./figure";
+import { NetworkScene, type FrameValues, type NetworkOptions, type Picked, type TokenValues } from "./network";
 import { Stage } from "./stage";
 
 export interface Pointed {
@@ -16,26 +17,30 @@ export interface Pointed {
  * later starts with it. */
 export class Viewer {
   private readonly stage: Stage;
-  private overview: Overview | null = null;
+  private network: NetworkScene | null = null;
   private block: BlockScene | null = null;
   private image: string | null = null;
   private frame: { values: FrameValues; answers: string[] } | null = null;
   private picked: { block: number; index: number } | null = null;
+  private open = 0;
+  private stop: StopKey | null = null;
+  private tokens: TokenValues | null = null;
   private head = 0;
   private step: number | null = null;
 
   /** Throws when the browser has no WebGL. */
   constructor(host: HTMLElement, label: string) {
     this.stage = new Stage(host, label);
-    this.stage.onTick = (dt) => this.overview?.tick(dt) ?? false;
     this.stage.onResize = () => this.look(true);
   }
 
-  showNetwork(o: OverviewOptions): void {
+  showNetwork(o: NetworkOptions): void {
     this.clear();
-    this.overview = new Overview(this.stage, o);
-    this.overview.setImage(this.image);
-    this.overview.setPicked(this.picked);
+    this.network = new NetworkScene(this.stage, o);
+    this.network.setImage(this.image);
+    this.network.setPicked(this.picked);
+    this.network.setBlock(this.open);
+    if (this.tokens) this.network.setTokens(this.tokens);
     if (this.frame) this.setFrame(this.frame.values, this.frame.answers);
     this.look(true);
   }
@@ -48,29 +53,29 @@ export class Viewer {
   }
 
   clear(): void {
-    this.overview = this.block = null;
+    this.network = this.block = null;
     this.stage.clear();
   }
 
   dispose(): void {
-    this.overview = this.block = null;
+    this.network = this.block = null;
     this.stage.dispose();
   }
 
   setImage(src: string | null): void {
     this.image = src;
-    this.overview?.setImage(src);
+    this.network?.setImage(src);
   }
 
   setFrame(values: FrameValues, answers: string[]): void {
     this.frame = { values, answers };
-    this.overview?.setFrame(values);
-    this.overview?.setAnswers(answers);
+    this.network?.setFrame(values);
+    this.network?.setAnswers(answers);
   }
 
   setPicked(neuron: { block: number; index: number } | null): void {
     this.picked = neuron;
-    this.overview?.setPicked(neuron);
+    this.network?.setPicked(neuron);
   }
 
   setHead(head: number): void {
@@ -84,8 +89,21 @@ export class Viewer {
     if (this.block) this.look();
   }
 
-  signal(): void {
-    this.overview?.signal();
+  /** The block that is open under the model. */
+  setBlock(block: number): void {
+    this.open = block;
+    this.network?.setBlock(block);
+  }
+
+  setTokens(t: TokenValues): void {
+    this.tokens = t;
+    this.network?.setTokens(t);
+  }
+
+  /** Flies to one stop of the walk (``null``: the whole network). */
+  setStop(stop: StopKey | null): void {
+    this.stop = stop;
+    if (this.network) this.look();
   }
 
   recenter(): void {
@@ -98,7 +116,7 @@ export class Viewer {
     const { x, y } = this.stage.at(e);
     const cell = this.block?.pick(x, y) ?? null;
     this.block?.mark(cell);
-    return { x, y, left: x > this.stage.host.clientWidth - 260, hit: this.overview?.pick(x, y) ?? null, cell };
+    return { x, y, left: x > this.stage.host.clientWidth - 260, hit: this.network?.pick(x, y) ?? null, cell };
   }
 
   leave(): void {
@@ -106,7 +124,7 @@ export class Viewer {
   }
 
   private look(jump = false): void {
-    const view = this.block ? this.block.view(this.step) : this.overview?.view();
+    const view = this.block ? this.block.view(this.step) : this.network?.view(this.stop);
     if (view) this.stage.go(view, jump);
   }
 }

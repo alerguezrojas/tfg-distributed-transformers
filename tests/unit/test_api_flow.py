@@ -144,3 +144,12 @@ def test_without_recording_the_index_gives_the_reason(tmp_path):
     assert not j["available"] and "--xray" in j["reason"] and j["model"]
     assert c.get(f"{URL}/flow/frame?step=0").status_code == 404
     assert c.get(URL).json()["has_flow"] is False
+
+
+def test_tokens_only_brings_what_comes_in_and_goes_out(client):
+    arrays = client.get(f"{URL}/flow/tensors?step=20&block=1&tokens=true").json()["arrays"]
+    assert set(arrays) == {"x", "out"}
+    stored = matrices(20)
+    np.testing.assert_array_equal(values(arrays["x"]), stored["b01.x"])
+    np.testing.assert_array_equal(values(arrays["out"]), stored["b02.x"])
+    assert "attn" in client.get(f"{URL}/flow/tensors?step=20&block=1").json()["arrays"]

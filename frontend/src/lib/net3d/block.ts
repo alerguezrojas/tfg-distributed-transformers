@@ -2,37 +2,12 @@ import * as THREE from "three";
 import type { FlowShape } from "../api";
 import { fullScale, transpose, type Matrix } from "./data";
 import { blockLayout, boundsOf, type BlockLayout, type Ink, type Slab } from "./layout";
-import { wire } from "./overview";
+import { wire } from "./network";
+import { inkPixels } from "./ramps";
 import type { Stage, Vec3, View } from "./stage";
-
-/** Zero is dark in every ramp, so that an empty matrix looks empty. */
-const RAMPS: Record<Ink, { neg: number[][]; pos: number[][] }> = {
-  signed: { neg: [[24, 28, 33], [38, 128, 118], [176, 240, 228]], pos: [[24, 28, 33], [176, 62, 118], [255, 204, 226]] },
-  attention: { neg: [[33, 24, 20], [33, 24, 20], [33, 24, 20]], pos: [[33, 24, 20], [230, 120, 61], [255, 238, 220]] },
-  neurons: { neg: [[25, 37, 51], [25, 37, 51], [25, 37, 51]], pos: [[25, 37, 51], [79, 146, 230], [235, 245, 255]] },
-};
 
 /** A matrix without values: a dim tint of its kind. */
 const EMPTY: Record<Ink, number> = { signed: 0x2a2430, attention: 0x4a2e1f, neurons: 0x1c334f };
-
-export const rampCss = (ink: Ink): string => {
-  const c = (v: number[]) => `rgb(${v.join(",")})`;
-  const { neg, pos } = RAMPS[ink];
-  return `linear-gradient(90deg, ${[...(ink === "signed" ? [...neg].reverse() : []), ...pos].map(c).join(", ")})`;
-};
-
-function lookup(ink: Ink): Uint8Array {
-  const out = new Uint8Array(511 * 4);
-  for (let i = 0; i < 511; i++) {
-    const t = (i - 255) / 255;
-    const stops = t < 0 ? RAMPS[ink].neg : RAMPS[ink].pos;
-    const s = Math.min(1.9999, Math.abs(t) * 2);
-    const k = Math.floor(s);
-    for (let c = 0; c < 3; c++) out[i * 4 + c] = stops[k]![c]! + (stops[k + 1]![c]! - stops[k]![c]!) * (s - k);
-    out[i * 4 + 3] = 255;
-  }
-  return out;
-}
 
 export interface Cell {
   slab: Slab;
@@ -116,10 +91,7 @@ export class BlockScene {
   private painted(s: Slab, m: Matrix): THREE.ShaderMaterial {
     const n = s.rows * s.cols;
     const px = new Uint8Array(n * 4);
-    const lut = new Uint32Array(lookup(s.ink).buffer);
-    const out = new Uint32Array(px.buffer);
-    const top = fullScale(m.data);
-    for (let i = 0; i < n; i++) out[i] = lut[255 + Math.max(-255, Math.min(255, Math.round((m.data[i]! / top) * 255)))]!;
+    inkPixels(px, n, s.ink, m.data, fullScale(m.data));
     const map = new THREE.DataTexture(px, s.cols, s.rows, THREE.RGBAFormat);
     map.magFilter = THREE.NearestFilter;
     map.minFilter = THREE.LinearMipmapLinearFilter;
@@ -150,7 +122,7 @@ export class BlockScene {
     const tip: Vec3 = residual ? [b.x + (b.cols * cell) / 2, -drop - 0.4, 0] : [b.x - 0.25, -drop / 2, 0];
     if (residual) {
       const x = a.x + (a.cols * cell) / 2;
-      const low = -drop - 7.5;
+      const low = -drop - 9.5;
       this.stage.scene.add(wire([[x, -drop - 0.4, 0], [x, low, 0], [tip[0], low, 0], tip], color));
     } else this.stage.scene.add(wire([[ax + 0.25, tip[1], 0], tip], color));
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 12), new THREE.MeshBasicMaterial({ color }));
@@ -171,10 +143,10 @@ export class BlockScene {
   view(step: number | null): View {
     const keys = step === null ? null : (this.layout.steps[step]?.focus ?? null);
     const { min, max } = boundsOf(this.layout, keys?.includes("attn0") ? [...keys, `attn${this.o.shape.heads - 1}`] : keys);
-    const low = step === null ? min[1] - 7.9 : min[1] - 1.6;
+    const low = step === null ? min[1] - 9.9 : min[1] - 1.6;
     const pts: Vec3[] = [];
     for (const x of [min[0], max[0]]) for (const y of [low, max[1] + 1]) for (const z of [min[2], max[2]]) pts.push([x, y, z]);
-    return this.stage.fit(pts, step === null ? [-0.34, 0.2, 1] : [-0.22, 0.14, 1], { bottom: 0.12 });
+    return this.stage.fit(pts, step === null ? [-0.2, 0.14, 1] : [-0.22, 0.14, 1], { bottom: 0.12 });
   }
 
   pick(x: number, y: number): Cell | null {

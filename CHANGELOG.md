@@ -20,9 +20,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 ### Añadido
 
 - **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en
-  *Dentro del modelo*: la red entera con todas sus neuronas, encendidas según lo que calcularon para una
-  imagen, y su evolución durante el entrenamiento; se puede seguir una neurona y entrar en cada bloque
-  para ver todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
+  *Dentro del modelo*: la figura de la arquitectura, de la imagen a la respuesta y con un bloque abierto,
+  rellena con lo que la red calculó para una imagen. Un recorrido de nueve pasos explica cada pieza y da
+  lo que se midió en ella; se ve cambiar durante el entrenamiento, se puede seguir una neurona y ver de
+  cada bloque todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
   los valores son los guardados por el run. La ficha de los ViT del catálogo enseña el mismo bloque sin
   valores. Usa three.js (MIT), que solo se descarga al abrirla.
 - **Captura de la red en movimiento** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md)), base de la

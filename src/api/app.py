@@ -382,10 +382,12 @@ def get_flow_neuron(run_id: str, block: int = Query(ge=0), neuron: int = Query(g
 @router.get("/runs/{run_id}/flow/tensors", response_model=schemas.FlowTensors,
             summary="Every matrix of one block")
 def get_flow_tensors(run_id: str, step: int = Query(ge=0), block: int = Query(ge=0),
+                     tokens: bool = Query(default=False, description="Only `x` and `out`: the tokens "
+                                          "that come in and go out."),
                      store: RunStore = Depends(get_store)) -> schemas.FlowTensors:
     """All the matrices the first image goes through in ``block`` and the weights that produce them
     (only at ``tensor_steps``)."""
-    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block)
+    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block, tokens)
 
 
 def _selection(store: RunStore, runs: str) -> list:

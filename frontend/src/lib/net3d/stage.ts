@@ -7,12 +7,13 @@ export interface View {
   target: Vec3;
 }
 
-type Side = "centre" | "right" | "over" | "under";
+type Side = "centre" | "right" | "over" | "under" | "corner";
 const SHIFT: Record<Side, string> = {
   centre: "translate(-50%, -50%)",
   right: "translate(14px, -50%)",
   over: "translate(-50%, calc(-100% - 4px))",
   under: "translate(-50%, 4px)",
+  corner: "translate(0, calc(-100% - 6px))",
 };
 
 interface Label {
@@ -196,7 +197,7 @@ export class Stage {
     const p = new THREE.Vector3();
     for (const l of this.labels) {
       p.copy(l.at).project(this.camera);
-      const on = p.z < 1 && Math.abs(p.x) < 1.02 && Math.abs(p.y) < 1.02 && l.shown();
+      const on = p.z < 1 && Math.abs(p.x) < 1.02 && p.y > -1.02 && p.y < (l.side === "over" ? 0.92 : 1.02) && l.shown();
       l.el.style.visibility = on ? "visible" : "hidden";
       if (on && l.width) l.el.classList.toggle("net3d-tight", (l.width * this.pixels.value) / this.renderer.getPixelRatio() / this.camera.position.distanceTo(l.at) < 58);
       if (on) l.el.style.transform = `translate(${((p.x + 1) * w) / 2}px, ${((1 - p.y) * h) / 2}px) ${SHIFT[l.side]}`;

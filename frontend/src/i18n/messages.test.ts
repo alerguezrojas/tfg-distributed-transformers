@@ -8,6 +8,8 @@ import { translate } from "./index";
  * and the like. Anything else that is equal in both languages is a translation that was forgotten. */
 export const SAME_IN_SPANISH = new Set<string>([
   "check.col.benchmark",
+  "net.p.tokens",
+  "net.w.tokens",
   "pred.r.hBenchmark",
   "live.gpu",
   "live.job",

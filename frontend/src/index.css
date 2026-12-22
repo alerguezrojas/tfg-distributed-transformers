@@ -459,6 +459,8 @@ pre {
   --accent-strong: #abccf4;
   --accent-soft: #1a2a3d;
   --on-accent: #0b1622;
+  --action: #eceef0;
+  --on-action: #0b0e12;
   color: var(--ink);
   color-scheme: dark;
 }
@@ -473,23 +475,8 @@ pre {
   color: #a9b0b7;
   will-change: transform;
 }
-button.net3d-label {
-  pointer-events: auto;
-  cursor: pointer;
-  min-width: 26px;
-  padding: 3px 6px;
-  border: 1px solid #38414b;
-  border-radius: 3px;
-  background: #12171dcc;
-  color: #eceef0;
-  font-variant-numeric: tabular-nums;
-}
-button.net3d-label:hover,
-button.net3d-label:focus-visible {
-  border-color: #eceef0;
-}
 .net3d-class {
-  max-width: 206px;
+  max-width: 158px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #eceef0;
@@ -508,4 +495,33 @@ button.net3d-label:focus-visible {
 }
 .net3d-tight small {
   display: none;
+}
+.net3d-piece {
+  width: max-content;
+  max-width: 104px;
+  white-space: normal;
+  color: #eceef0;
+  text-align: center;
+}
+.net3d-piece small {
+  display: block;
+  font-size: 11px;
+  color: #a9b0b7;
+}
+.net3d-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #eceef0;
+}
+.net3d-num {
+  font-variant-numeric: tabular-nums;
+}
+.net3d-num.net3d-here {
+  font-weight: 700;
+  color: #fff;
+}
+/* With little room, every other block, the open one and the most likely class keep their text. */
+.net3d-even.net3d-tight:not(.net3d-here),
+.net3d-class.net3d-tight:not(.net3d-best) {
+  opacity: 0 !important;
 }

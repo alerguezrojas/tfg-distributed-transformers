@@ -9416,6 +9416,8 @@ export interface operations {
             query: {
                 step: number;
                 block: number;
+                /** @description Only `x` and `out`: the tokens that come in and go out. */
+                tokens?: boolean;
             };
             header?: never;
             path: {

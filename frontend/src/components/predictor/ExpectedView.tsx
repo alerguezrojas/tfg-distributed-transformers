@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { api, type PredictorParams, type QualityView as Quality } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
 import { priorOption, priorRows } from "../../lib/predictorCharts";
+import type { MessageKey } from "../../i18n/en";
 import { useT } from "../../i18n";
 import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
@@ -29,7 +30,7 @@ function Expected({ q }: { q: Quality }) {
         <KpiStrip
           label={t("pred.q.label")}
           items={[
-            { label: t("pred.q.best"), value: q.expected_best_f1.toFixed(3), note: t("pred.q.bestNote", { band: q.band.toFixed(3), confidence: q.confidence }) },
+            { label: t("pred.q.best"), value: q.expected_best_f1.toFixed(3), note: t("pred.q.bestNote", { band: q.band.toFixed(3), confidence: t(`pred.q.conf.${q.confidence}` as MessageKey) }) },
             { label: t("pred.q.bestEpoch"), value: String(q.best_epoch), note: t("pred.q.about") },
             { label: t("pred.q.early"), value: String(q.early_stop_epoch), note: t("pred.q.earlyNote") },
           ]}

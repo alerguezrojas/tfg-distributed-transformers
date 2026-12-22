@@ -199,6 +199,8 @@ export const api = {
   flowNeuron: (id: string, sample: number, block: number, neuron: number) =>
     getJson<FlowNeuron>(runPath(id, "flow/neuron") + query({ sample, block, neuron })),
   flowTensors: (id: string, step: number, block: number) => getJson<FlowTensors>(runPath(id, "flow/tensors") + query({ step, block })),
+  /** Only the tokens that come into the block (``x``) and the ones that go out (``out``). */
+  flowTokens: (id: string, step: number, block: number) => getJson<FlowTensors>(runPath(id, "flow/tensors") + query({ step, block, tokens: "true" })),
   xray: (id: string) => getJson<XrayIndex>(runPath(id, "xray")),
   xraySample: (id: string, epoch: number, sample: number) =>
     getJson<XraySample>(runPath(id, "xray/sample") + query({ epoch, sample })),

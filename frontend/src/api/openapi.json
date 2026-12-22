@@ -18577,6 +18577,18 @@
               "title": "Block",
               "type": "integer"
             }
+          },
+          {
+            "description": "Only `x` and `out`: the tokens that come in and go out.",
+            "in": "query",
+            "name": "tokens",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only `x` and `out`: the tokens that come in and go out.",
+              "title": "Tokens",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
