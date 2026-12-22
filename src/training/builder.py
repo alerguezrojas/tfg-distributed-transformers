@@ -38,6 +38,7 @@ from src.training.alerts import AlertMonitor, alerts_config
 from src.training.architecture_monitor import ArchitectureMonitor
 from src.training.monitor import LayerStatsMonitor, PredictionMonitor, monitor_config
 from src.training.xray import StepXRay
+from src.training.flow import FlowMonitor
 from src.training.system_sampler import SystemSampler, visible_gpu_uuids
 from src.training.decorators import (
     TracingDecorator,
@@ -682,6 +683,11 @@ class TrainingSessionBuilder:
             trainer.add_listener(step)
             base.register_batch_hook(step.on_batch)
             predictions.xray_step = step
+        if mon["xray"]["enabled"] and mon["xray"]["flow"]:
+            # After the step's x-ray, so that the snapshot never falls inside a measured step.
+            flow = FlowMonitor(base, predictions, task, sink, mon["xray"], every_epochs=mon["every"])
+            trainer.add_listener(flow)
+            base.register_batch_hook(flow.on_batch)
         if mon["layers"]:
             layers = LayerStatsMonitor(
                 base, sink,

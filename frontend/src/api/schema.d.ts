@@ -1035,6 +1035,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The network in motion: what was recorded
+         * @description Sizes of the network, followed images, and every snapshot of the training with the answer the
+         *     network gave. Without recording: 200 with ``available: false`` and the reason.
+         */
+        get: operations["get_flow_api_runs__run_id__flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attention and neurons of one image at one step
+         * @description Attention of the class token per head and the activation of every MLP neuron (404 if that
+         *     step or image was not recorded).
+         */
+        get: operations["get_flow_frame_api_runs__run_id__flow_frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow/tensors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every matrix of one block
+         * @description All the matrices the first image goes through in ``block`` and the weights that produce them
+         *     (only at ``tensor_steps``).
+         */
+        get: operations["get_flow_tensors_api_runs__run_id__flow_tensors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -3336,6 +3399,163 @@ export interface components {
             /** To Wrong */
             to_wrong: number;
         };
+        /**
+         * FlowArray
+         * @description An array as it was stored: little-endian float16 in base64, C order.
+         */
+        FlowArray: {
+            /** Data */
+            data: string;
+            /** Shape */
+            shape: number[];
+        };
+        /**
+         * FlowFrame
+         * @description One sample at one step.
+         */
+        FlowFrame: {
+            /** @description `[block][head][token]`: where the class token looks. */
+            attn: components["schemas"]["FlowArray"];
+            /** Sample */
+            sample: number;
+            /** Step */
+            step: number;
+            /** @description `[block][neuron]`: activation at the class token. */
+            units: components["schemas"]["FlowArray"];
+            /** @description `[block][neuron]`: size of what the neuron adds to the token per unit of activation. */
+            write: components["schemas"]["FlowArray"];
+        };
+        /**
+         * FlowIndex
+         * @description What was recorded of the network in motion (docs/diseno_red3d.md).
+         */
+        FlowIndex: {
+            /**
+             * Attn Scale
+             * @description Per block, the value drawn at full brightness (99.7th percentile over the whole run).
+             * @default []
+             */
+            attn_scale: number[];
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Contrib Scale
+             * @description Same for |activation| x write.
+             * @default []
+             */
+            contrib_scale: number[];
+            /** Model */
+            model?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["XraySampleInfo"][];
+            shape?: components["schemas"]["FlowShape"] | null;
+            /**
+             * Snapshots
+             * @default []
+             */
+            snapshots: components["schemas"]["FlowSnapshot"][];
+            /** Task */
+            task?: string | null;
+            /**
+             * Tensor Steps
+             * @description Steps with every matrix of the first sample.
+             * @default []
+             */
+            tensor_steps: number[];
+            /**
+             * Units Scale
+             * @default []
+             */
+            units_scale: number[];
+        };
+        /**
+         * FlowShape
+         * @description Sizes of the network, as the capture found them.
+         */
+        FlowShape: {
+            /** Blocks */
+            blocks: number;
+            /**
+             * Dim
+             * @description Numbers per token.
+             */
+            dim: number;
+            /**
+             * Grid
+             * @description (h, w) of the patches.
+             */
+            grid: number[];
+            /** Has Cls */
+            has_cls: boolean;
+            /** Heads */
+            heads: number;
+            /**
+             * N Prefix
+             * @description Tokens before the patches (class token, registers).
+             */
+            n_prefix: number;
+            /** Params */
+            params: number;
+            /**
+             * Units
+             * @description Neurons in the MLP of each block.
+             */
+            units: number;
+        };
+        /** FlowSnapshot */
+        FlowSnapshot: {
+            /**
+             * Batch
+             * @description Batch of the epoch; 0 at the start of the run or the end of an epoch.
+             */
+            batch: number;
+            /** Epoch */
+            epoch: number;
+            /**
+             * Probs
+             * @description `[sample][class]`: the answer at that step.
+             */
+            probs: number[][];
+            /**
+             * Step
+             * @description Training steps done when it was taken (0: before training).
+             */
+            step: number;
+        };
+        /**
+         * FlowTensors
+         * @description Every matrix of the first sample inside one block, and the block's weights if stored.
+         */
+        FlowTensors: {
+            /**
+             * Arrays
+             * @description x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.
+             */
+            arrays: {
+                [key: string]: components["schemas"]["FlowArray"];
+            };
+            /** Block */
+            block: number;
+            /** Epoch */
+            epoch: number;
+            /** Step */
+            step: number;
+        };
         /** FormulaRow */
         FormulaRow: {
             /** Formula */
@@ -5313,6 +5533,12 @@ export interface components {
              * @description GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.
              */
             gpus_used?: number | null;
+            /**
+             * Has Flow
+             * @description The run recorded the network in motion (see /flow).
+             * @default false
+             */
+            has_flow: boolean;
             /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).
@@ -8192,6 +8418,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunLiveEstimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_api_runs__run_id__flow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_frame_api_runs__run_id__flow_frame_get: {
+        parameters: {
+            query: {
+                step: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowFrame"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_tensors_api_runs__run_id__flow_tensors_get: {
+        parameters: {
+            query: {
+                step: number;
+                block: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowTensors"];
                 };
             };
             /** @description Validation Error */

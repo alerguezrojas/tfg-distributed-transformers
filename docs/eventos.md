@@ -99,7 +99,7 @@ del esquema.
 ## Tipos ampliados
 
 Los eventos de sistema, rendimiento por batch, monitor de predicciones y capas (`system`,
-`monitor_start`, `inspection`, `xray`, `layers`, `histograms`, `architecture`, `activations`, con `eff_rank` y `eff_rank_frac`, el rango efectivo de la salida de cada bloque), las alertas (`alert`) y los datos por época que referencian se
+`monitor_start`, `inspection`, `xray`, `flow`, `layers`, `histograms`, `architecture`, `activations`, con `eff_rank` y `eff_rank_frac`, el rango efectivo de la salida de cada bloque), las alertas (`alert`) y los datos por época que referencian se
 describen en [inspeccion.md](inspeccion.md). Previstos para la fase 4: `io` / `power` (medidas del
 predictor).
 
