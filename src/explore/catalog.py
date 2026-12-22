@@ -110,7 +110,7 @@ def shelves(tried: Collection[str] = (), tried_families: Collection[str] = ()) -
 
     out = {}
     out["better"] = take(_best_of_each_family(
-        (m for m in scored if m.params_m <= base.params_m and m.top1 > base.top1), SHELF))
+        (m for m in scored if m.params_m <= base.params_m and round(m.top1, 1) > round(base.top1, 1)), SHELF))
     seen = {m.family for m in out["better"]} | set(tried_families)
     out["families"] = take(_best_of_each_family(
         free(m for m in scored if m.params_m <= MEDIUM_M and m.family not in seen), SHELF))

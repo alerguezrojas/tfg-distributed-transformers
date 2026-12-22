@@ -218,22 +218,18 @@ export function EmptyState({ command, children }: { command?: string; children: 
 const control =
   "h-8 rounded-control border border-rule bg-page px-2.5 text-ui text-ink placeholder:text-ink-2";
 
-export function Button({
-  primary,
-  className,
-  ...p
-}: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
-  return (
-    <button
-      className={cn(
-        control,
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-button px-3.5 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
-        primary && "border-action bg-action font-medium text-on-action hover:bg-action hover:opacity-90",
-        className,
-      )}
-      {...p}
-    />
+/** The look of a button, also for a link that takes the place of one. */
+export function buttonClass({ primary = false, className }: { primary?: boolean; className?: string } = {}) {
+  return cn(
+    control,
+    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-button px-3.5 hover:bg-surface-2 hover:no-underline disabled:cursor-not-allowed disabled:opacity-50",
+    primary && "border-action bg-action font-medium text-on-action hover:bg-action hover:opacity-90",
+    className,
   );
+}
+
+export function Button({ primary, className, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+  return <button className={buttonClass({ primary, className })} {...p} />;
 }
 
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {

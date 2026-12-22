@@ -14,6 +14,11 @@ export function fmtInt(n: number, maxDigits = 0): string {
   return group(n.toLocaleString("en-GB", { maximumFractionDigits: maxDigits }));
 }
 
+/** A date with its year ("1 Dec 2026" / "1 dic 2026") from its ISO form. */
+export function fmtDay(iso: string): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(getLang() === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
 /** A date and time as the table of runs shows it ("5 Dec, 10:00" / "5 dic, 10:00"). */
 export function fmtDateTime(d: Date): string {
   return d.toLocaleString(getLang() === "es" ? "es-ES" : "en-GB", {

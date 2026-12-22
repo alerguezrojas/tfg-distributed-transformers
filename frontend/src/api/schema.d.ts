@@ -3634,7 +3634,7 @@ export interface components {
             params_m: number;
             /**
              * Reason
-             * @description Why it is on its shelf, with the figures behind it.
+             * @description What its figures do not say (how it learnt); '' when there is nothing to add.
              */
             reason: string;
             /**

@@ -38,7 +38,8 @@ describe("datasetName", () => {
     ["medmnist_chest", "ChestMNIST"],
     ["sicapv2", "SICAPv2"],
     ["arvaniti", "Arvaniti"],
-    ["medmnist_organa", "OrganaMNIST"],
+    ["medmnist_organa", "OrganAMNIST"],
+    ["medmnist_nueva", "NuevaMNIST"],
     ["something_else", "something_else"],
   ])("%s -> %s", (name, shown) => expect(datasetName(name)).toBe(shown));
 });

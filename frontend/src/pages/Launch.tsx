@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
@@ -11,26 +11,20 @@ import { RelaunchBanner } from "../components/launch/RelaunchBanner";
 import { PageHead } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type LaunchOptions, type PrefillResult } from "../lib/api";
+import { useDebounced } from "../lib/debounce";
 import { useFitsSticky } from "../lib/stickyHooks";
 import { cn } from "../lib/utils";
-import { applyPrefill, badNumbers, diffForm, initialForm, newKey, parseFrom, toBody, type FormState } from "../lib/launch";
-
-/** The value after it has stayed the same for ``ms`` (each change of the form is a request). */
-function useDebounced<T>(value: T, ms: number): T {
-  const [seen, setSeen] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSeen(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return seen;
-}
+import { applyPrefill, badNumbers, diffForm, newKey, parseFrom, parseStart, startForm, toBody, type FormState, type Start } from "../lib/launch";
 
 /** Launch: what to train, where, how and what to record, with the estimate and the checks beside
  * it. Launching opens the job; the job's page follows it and links to its run. ``?from=run:<id>``
- * (or ``job:<id>``) fills the form from an earlier run: "relaunch with changes". */
+ * (or ``job:<id>``) fills the form from an earlier run: "relaunch with changes"; ``?config=`` and
+ * ``?model=`` start it on a dataset or a network of Explore. */
 export function LaunchPage() {
   const t = useT();
-  const from = parseFrom(useSearchParams()[0].get("from"));
+  const [search] = useSearchParams();
+  const from = parseFrom(search.get("from"));
+  const start = from ? null : parseStart(search);
   const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
   // Asked once: the form's starting point must not move under the person while they edit.
   const original = useQuery({
@@ -49,18 +43,18 @@ export function LaunchPage() {
       {options.data && waiting && <p className="text-ink-2">{t("launch.from.loading")}</p>}
       {original.error && <Notice>{t("launch.from.error", { message: original.error.message })}</Notice>}
       {options.error && <Notice>{t("launch.loadError", { message: options.error.message })}</Notice>}
-      {options.data && !waiting && (options.data.configs.length === 0 ? <Notice>{t("launch.noConfigs")}</Notice> : <Launcher key={from ? `${from.kind}:${from.id}` : "new"} options={options.data} prefill={original.data} />)}
+      {options.data && !waiting && (options.data.configs.length === 0 ? <Notice>{t("launch.noConfigs")}</Notice> : <Launcher key={search.toString()} options={options.data} prefill={original.data} start={start} />)}
       {options.data && <QueueSection readOnly={options.data.read_only} locked={!options.data.read_only && options.data.write_locked} />}
       <JobsList />
     </Page>
   );
 }
 
-function Launcher({ options, prefill }: { options: LaunchOptions; prefill: PrefillResult | undefined }) {
+function Launcher({ options, prefill, start: from }: { options: LaunchOptions; prefill: PrefillResult | undefined; start: Start | null }) {
   const t = useT();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => (prefill ? applyPrefill(options, prefill.form) : initialForm(options)));
+  const [form, setForm] = useState<FormState>(() => (prefill ? applyPrefill(options, prefill.form) : startForm(options, from)));
   const [start] = useState(form); // what the form held when it opened: the diff is against it
   const changes = useMemo(() => (prefill ? diffForm(start, form) : []), [prefill, start, form]);
   const [confirming, setConfirming] = useState<"launch" | "queue" | null>(null);

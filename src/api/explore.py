@@ -20,8 +20,8 @@ PICTURES = Path(__file__).resolve().parents[2] / "frontend" / "public" / "explor
 
 _SHELVES = {
     "better": (("More accurate than ViT-B/16, at its size or below", "Aciertan más que ViT-B/16, con su tamaño o menos"),
-               ("The best of each family on ImageNet, measured at a similar resolution.",
-                "La mejor de cada familia en ImageNet, medida a una resolución parecida.")),
+               ("The best of each family. ViT-B/16, the network this project trains most, gets {top1} with {size} million parameters.",
+                "La mejor de cada familia. ViT-B/16, la que más entrena el proyecto, llega a {top1} con {size} millones de parámetros.")),
     "families": (("Families this project has not tried", "Familias que este proyecto no ha probado"),
                  ("Up to 30 million parameters: they train at ease on a GPU of 8 GB.",
                   "Hasta 30 millones de parámetros: se entrenan con holgura en una GPU de 8 GB.")),
@@ -93,19 +93,16 @@ class Explorer:
 
     # ── networks ───────────────────────────────────────────────────────────────
 
-    def _reason(self, shelf: str, m: catalog.TimmModel) -> str:
+    @staticmethod
+    def _reason(shelf: str, m: catalog.TimmModel) -> str:
+        """What its figures do not say; '' when they are the reason."""
+        lesson = catalog.unlabelled(m)
+        return tr(*_LESSON[lesson]) if lesson and shelf in ("unlabelled", "search") else ""
+
+    @staticmethod
+    def _note(shelf: str) -> str:
         base = catalog.models()[catalog.REFERENCE]
-        size = fmt_int(m.params_m, 1)
-        if shelf == "better":
-            return tr("{a} on ImageNet with {s} million parameters; ViT-B/16 gets {b} with {z} million",
-                      "{a} de acierto en ImageNet con {s} millones de parámetros; ViT-B/16 llega a {b} con {z} millones",
-                      a=_pct(m.top1), s=size, b=_pct(base.top1), z=fmt_int(base.params_m, 1))
-        if shelf == "unlabelled":
-            return tr(*_LESSON[catalog.unlabelled(m)])
-        if m.top1 is not None:
-            return tr("{a} on ImageNet with {s} million parameters", "{a} de acierto en ImageNet con {s} millones de parámetros",
-                      a=_pct(m.top1), s=size)
-        return tr("{s} million parameters", "{s} millones de parámetros", s=size)
+        return tr(*_SHELVES[shelf][1], top1=_pct(base.top1), size=fmt_int(base.params_m, 1))
 
     def _model(self, m: catalog.TimmModel, shelf: str, here: set[str], last: dict) -> es.ExploreModel:
         return es.ExploreModel(
@@ -119,7 +116,7 @@ class Explorer:
         tried = {split_tag(r.model)[0] for r in self._store.runs() if r.model}
         tried_families = {m.family for m in catalog.models().values() if m.architecture in tried}
         here, last = local.downloaded_models(), downloads.latest(self._jobs_dir)
-        shelves = [es.ModelShelf(key=key, title=tr(*_SHELVES[key][0]), note=tr(*_SHELVES[key][1]),
+        shelves = [es.ModelShelf(key=key, title=tr(*_SHELVES[key][0]), note=self._note(key),
                                  models=[self._model(m, key, here, last) for m in found])
                    for key, found in catalog.shelves(tried, tried_families).items()]
         base = catalog.models()[catalog.REFERENCE]

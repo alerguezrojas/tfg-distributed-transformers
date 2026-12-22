@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { CatalogTabs, useCatalogView } from "../components/explore/CatalogTabs";
+import { ExploreModels } from "../components/explore/ExploreModels";
+import { CardGrid } from "../components/explore/parts";
 import { Notice } from "../components/inside/common";
 import { Silhouette, SilhouetteKey } from "../components/model/Silhouette";
 import { Input, PageHead, Section, Segmented } from "../components/ui/primitives";
@@ -17,75 +20,66 @@ const ORDERS: readonly { value: ModelOrder; label: MessageKey }[] = [
   { value: "gflops", label: "md.order.gflops" },
 ];
 
-/** The catalogue: every network with a sheet, drawn at the same scale so they compare at a glance. */
+/** Models: every network with a sheet, drawn at the same scale, or what there is to try in timm. */
 export function ModelsPage() {
   const t = useT();
-  const [search, setSearch] = useSearchParams();
-  const q = useQuery({ queryKey: ["models"], queryFn: api.models });
-  const asked = search.get("order");
-  const order = ORDERS.find((o) => o.value === asked)?.value ?? "family";
-  const text = search.get("q") ?? "";
-  // The order and the search live in the address, so a view can be shared.
-  const set = (key: string, value: string) => {
-    const next = new URLSearchParams(search);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setSearch(next, { replace: true });
-  };
-  const family = new Map(q.data?.families.map((f) => [f.key, f.label]));
-  const rows = (q.data?.models ?? []).filter((r) => matches(text, [r.id, modelName(r.id), r.headline, family.get(r.family) ?? ""]));
+  // The view, the order and the search live in the address, so a view can be shared.
+  const { explore, text, search, set } = useCatalogView();
+  const order = ORDERS.find((o) => o.value === search.get("order"))?.value ?? "family";
+  const label = t(explore ? "ex.md.search" : "md.index.search");
   return (
     <Page className="flex flex-col gap-4">
-      <PageHead title={t("md.index.title")} help={t("md.index.lead")}>
-        <Input
-          type="search"
-          aria-label={t("md.index.search")}
-          placeholder={t("md.index.search")}
-          value={text}
-          onChange={(e) => set("q", e.target.value)}
-          className="w-full sm:w-80"
-        />
+      <PageHead title={t("md.index.title")} help={t(explore ? "ex.md.lead" : "md.index.lead")} tabs={<CatalogTabs explore={explore} set={set} />}>
+        <Input type="search" aria-label={label} placeholder={label} value={text} onChange={(e) => set("q", e.target.value)} className="w-full sm:w-80" />
       </PageHead>
-      {q.isPending && <p className="text-ink-2">{t("md.index.loading")}</p>}
-      {q.error && <Notice>{t("md.index.loadError", { message: q.error.message })}</Notice>}
-      {q.data && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
-            <SilhouetteKey />
-            <Segmented label={t("md.order.label")} options={ORDERS.map((o) => ({ value: o.value, label: t(o.label) }))} value={order} onChange={(v) => set("order", v === "family" ? "" : v)} />
-          </div>
-          {order === "family" ? (
-            q.data.families
-              .map((f) => ({ f, own: rows.filter((r) => r.family === f.key) }))
-              .filter(({ own }) => own.length > 0)
-              .map(({ f, own }) => (
-                <Section key={f.key} title={f.label} description={f.idea}>
-                  <Cards rows={own} />
-                </Section>
-              ))
-          ) : (
-            <Cards rows={ordered(rows, order)} />
-          )}
-          {rows.length === 0 && <p className="m-0 text-ink-2">{t("md.index.noMatch", { text })}</p>}
-          <p className="m-0 max-w-3xl text-ui text-ink-2">
-            {t("md.index.note")} {q.data.unnamed_runs > 0 && t("md.index.unnamed", { n: q.data.unnamed_runs })}{" "}
-            {q.data.other_runs > 0 && t("md.index.other", { n: q.data.other_runs })}
-          </p>
-        </>
-      )}
+      {explore ? <ExploreModels text={text} onSearch={(name) => set("q", name)} /> : <ProjectModels text={text} order={order} onOrder={(v) => set("order", v === "family" ? "" : v)} />}
     </Page>
   );
 }
 
-function Cards({ rows }: { rows: ModelRow[] }) {
+function ProjectModels({ text, order, onOrder }: { text: string; order: ModelOrder; onOrder: (order: ModelOrder) => void }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["models"], queryFn: api.models });
+  if (q.isPending) return <p className="text-ink-2">{t("md.index.loading")}</p>;
+  if (q.error) return <Notice>{t("md.index.loadError", { message: q.error.message })}</Notice>;
+  const family = new Map(q.data.families.map((f) => [f.key, f.label]));
+  const rows = q.data.models.filter((r) => matches(text, [r.id, modelName(r.id), r.headline, family.get(r.family) ?? ""]));
   return (
-    <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4 p-0">
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        <SilhouetteKey />
+        <Segmented label={t("md.order.label")} options={ORDERS.map((o) => ({ value: o.value, label: t(o.label) }))} value={order} onChange={onOrder} />
+      </div>
+      {order === "family" ? (
+        q.data.families
+          .map((f) => ({ f, own: rows.filter((r) => r.family === f.key) }))
+          .filter(({ own }) => own.length > 0)
+          .map(({ f, own }) => (
+            <Section key={f.key} title={f.label} description={f.idea}>
+              <Cards label={f.label} rows={own} />
+            </Section>
+          ))
+      ) : (
+        <Cards label={t("md.index.title")} rows={ordered(rows, order)} />
+      )}
+      {rows.length === 0 && <p className="m-0 text-ink-2">{t("md.index.noMatch", { text })}</p>}
+      <p className="m-0 max-w-3xl text-ui text-ink-2">
+        {t("md.index.note")} {q.data.unnamed_runs > 0 && t("md.index.unnamed", { n: q.data.unnamed_runs })}{" "}
+        {q.data.other_runs > 0 && t("md.index.other", { n: q.data.other_runs })}
+      </p>
+    </>
+  );
+}
+
+function Cards({ label, rows }: { label: string; rows: ModelRow[] }) {
+  return (
+    <CardGrid label={label}>
       {rows.map((r) => (
         <li key={r.id} className="flex">
           <ModelCard row={r} />
         </li>
       ))}
-    </ul>
+    </CardGrid>
   );
 }
 

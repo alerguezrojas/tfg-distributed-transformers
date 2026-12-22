@@ -26,7 +26,7 @@ class ExploreModel(BaseModel):
     family: str
     family_label: str
     idea: str = Field(description="What sets its family apart, in the language of the request ('' if not described).")
-    reason: str = Field(description="Why it is on its shelf, with the figures behind it.")
+    reason: str = Field(description="What its figures do not say (how it learnt); '' when there is nothing to add.")
     params_m: float
     top1: float | None = Field(description="ImageNet-1k accuracy (%) published by timm.")
     top1_px: int | None

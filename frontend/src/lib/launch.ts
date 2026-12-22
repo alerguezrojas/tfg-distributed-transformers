@@ -151,6 +151,31 @@ export function parseFrom(value: string | null): From | null {
   return m ? { kind: m[1] as From["kind"], id: m[2]! } : null;
 }
 
+/** What Explore asks Launch to start with. */
+export interface Start {
+  config: string | null;
+  model: string | null;
+  /** The network was prepared for another image size: build it for the one of the config. */
+  resize: boolean;
+}
+
+/** ``?config=``, ``?model=`` and ``?resize=1``; ``null`` without any of the first two. */
+export function parseStart(search: URLSearchParams): Start | null {
+  const [config, model] = [search.get("config"), search.get("model")];
+  return config || model ? { config, model, resize: search.get("resize") === "1" } : null;
+}
+
+/** A fresh form on that config or network; a config this machine does not offer is left out. */
+export function startForm(options: LaunchOptions, start: Start | null): FormState {
+  const form = initialForm(options);
+  if (!start) return form;
+  const known = options.configs.some((c) => c.path === start.config);
+  const on = known ? withConfig(form, options, start.config!) : form;
+  if (!start.model) return on;
+  const side = configOf(options, on.config).img_size ?? 224;
+  return { ...on, model: start.model, overrides: start.resize ? { ...on.overrides, "model.img_size": String(side) } : on.overrides };
+}
+
 /** The link that opens Launch with the form filled from a run or a job. */
 export const relaunchPath = (kind: From["kind"], id: string) => `/launch?from=${kind}:${encodeURIComponent(id)}`;
 

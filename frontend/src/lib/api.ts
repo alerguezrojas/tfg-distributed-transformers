@@ -101,6 +101,15 @@ export type XrayStep = components["schemas"]["XrayStep"];
 export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
+export type DownloadState = components["schemas"]["DownloadState"];
+export type DownloadKind = components["schemas"]["DownloadRequest"]["kind"];
+export type ExploreModel = components["schemas"]["ExploreModel"];
+export type ExploreModels = components["schemas"]["ExploreModels"];
+export type ModelPoint = components["schemas"]["ModelPointXY"];
+export type ModelSearch = components["schemas"]["ModelSearch"];
+export type ExploreDataset = components["schemas"]["ExploreDataset"];
+export type ExploreDatasets = components["schemas"]["ExploreDatasets"];
+
 export interface ArchitectureParams {
   metric?: string;
   sample?: number | null;
@@ -137,9 +146,9 @@ export async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** The writes of the Launch page. ``action`` is the value of the header the server requires
+/** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -221,6 +230,11 @@ export const api = {
   stopJob: (id: string) => postJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}/stop`, "stop", {}),
   datasets: () => getJson<DatasetRow[]>("/api/datasets"),
   dataset: (name: string) => getJson<DatasetView>(`/api/datasets/${encodeURIComponent(name)}`),
+  exploreDatasets: () => getJson<ExploreDatasets>("/api/explore/datasets"),
+  exploreModels: () => getJson<ExploreModels>("/api/explore/models"),
+  searchModels: (q: string, limit: number, offset: number) => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset })),
+  download: (what: { kind: DownloadKind; name: string }) => postJson<DownloadState>("/api/downloads", "download", what),
+  stopDownload: (id: string) => postJson<DownloadState>(`/api/downloads/${encodeURIComponent(id)}/stop`, "stop", {}),
   models: () => getJson<ModelCatalog>("/api/models"),
   model: (name: string) => getJson<ModelView>(`/api/models/${encodeURIComponent(name)}`),
   speedup: (ids: string[], baseline: string | null) =>

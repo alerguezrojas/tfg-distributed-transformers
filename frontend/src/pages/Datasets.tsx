@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { ExploreDatasets } from "../components/explore/ExploreDatasets";
+import { CatalogTabs, useCatalogView } from "../components/explore/CatalogTabs";
+import { CardGrid } from "../components/explore/parts";
 import { Notice } from "../components/inside/common";
 import { Input, PageHead } from "../components/ui/primitives";
 import { useT } from "../i18n";
@@ -12,38 +15,45 @@ import { blankZoom } from "../lib/blank";
 import { matches } from "../lib/search";
 import { fmtMetric } from "../lib/utils";
 
-/** The index: a card per dataset the registry knows, with or without runs or data here. */
+/** Datasets: a card per dataset of the project, with or without runs, or what there is to try. */
 export function DatasetsPage() {
   const t = useT();
-  const [search, setSearch] = useSearchParams();
-  const text = search.get("q") ?? "";
-  const q = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
-  const shown = (q.data ?? []).filter((d) => matches(text, [d.name, datasetName(d.name), d.headline, t(taskKey(d.task, d.ordinal)), d.metric_name]));
+  const { explore, text, set } = useCatalogView();
   return (
     <Page className="flex flex-col gap-5">
-      <PageHead title={t("ds.index.title")} help={t("ds.index.lead")}>
+      <PageHead title={t("ds.index.title")} help={t(explore ? "ex.ds.lead" : "ds.index.lead")} tabs={<CatalogTabs explore={explore} set={set} />}>
         <Input
           type="search"
           aria-label={t("ds.index.search")}
           placeholder={t("ds.index.search")}
           value={text}
-          onChange={(e) => setSearch(e.target.value ? { q: e.target.value } : {}, { replace: true })}
+          onChange={(e) => set("q", e.target.value)}
           className="w-full sm:w-80"
         />
       </PageHead>
-      {q.isPending && <p className="text-ink-2">{t("ds.index.loading")}</p>}
-      {q.error && <Notice>{t("ds.index.loadError", { message: q.error.message })}</Notice>}
-      {q.data && (
-        <ul aria-label={t("ds.index.list")} className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4 p-0">
-          {shown.map((d) => (
-            <li key={d.name} className="flex">
-              <DatasetCard row={d} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {q.data && shown.length === 0 && <p className="m-0 text-ink-2">{t("ds.index.noMatch", { text })}</p>}
+      {explore ? <ExploreDatasets text={text} /> : <ProjectDatasets text={text} />}
     </Page>
+  );
+}
+
+function ProjectDatasets({ text }: { text: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
+  if (q.isPending) return <p className="text-ink-2">{t("ds.index.loading")}</p>;
+  if (q.error) return <Notice>{t("ds.index.loadError", { message: q.error.message })}</Notice>;
+  // What can be downloaded and nobody has used yet lives in Explore.
+  const own = q.data.filter((d) => !d.downloadable || d.present || d.n_runs > 0);
+  const shown = own.filter((d) => matches(text, [d.name, datasetName(d.name), d.headline, t(taskKey(d.task, d.ordinal)), d.metric_name]));
+  return shown.length === 0 ? (
+    <p className="m-0 text-ink-2">{t("ds.index.noMatch", { text })}</p>
+  ) : (
+    <CardGrid label={t("ds.index.list")}>
+      {shown.map((d) => (
+        <li key={d.name} className="flex">
+          <DatasetCard row={d} />
+        </li>
+      ))}
+    </CardGrid>
   );
 }
 

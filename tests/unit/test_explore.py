@@ -239,7 +239,9 @@ def test_the_networks_come_with_their_reasons_in_the_language_of_the_page(env):
     out = env.client.get("/api/explore/models", headers={"X-Paravit-Lang": "es"}).json()
     assert [s["key"] for s in out["shelves"]] == ["better", "families", "small", "unlabelled", "recent"]
     first = out["shelves"][0]["models"][0]
-    assert "de acierto en ImageNet" in first["reason"] and first["download"]["state"] == "absent"
+    assert "ViT-B/16" in out["shelves"][0]["note"] and "{" not in out["shelves"][0]["note"]
+    assert first["reason"] == "" and first["download"]["state"] == "absent"
+    assert all("prendió" in m["reason"] for m in out["shelves"][3]["models"])
     assert out["reference"]["name"] == catalog.REFERENCE and len(out["points"]) > 100
     found = env.client.get("/api/explore/models/search", params={"q": "resnet18", "limit": 3}).json()
     assert found["total"] >= 3 and len(found["models"]) == 3
