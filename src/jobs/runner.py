@@ -244,18 +244,23 @@ def launch(spec: JobSpec, jobs_dir: Path | None = None) -> JobRecord:
     problems = spec.validate()
     if problems:
         raise ValueError("; ".join(problems))
-    argv = spec.command()
+    return start(spec.command(), spec.to_dict(), spec.gpus, jobs_dir)
+
+
+def start(argv: list[str], spec: dict, gpus=(), jobs_dir: Path | None = None) -> JobRecord:
+    """Run ``argv`` detached, in a job folder of its own. The caller has validated it; ``spec`` is
+    what ``job.json`` keeps of the request."""
     base = Path(jobs_dir or JOBS_DIR)
     started = datetime.now()
     job_id = f"{started.strftime(_STAMP_FORMAT)}_{secrets.token_hex(2)}"
     folder = base / job_id
     folder.mkdir(parents=True, mode=0o700)
     record = JobRecord(id=job_id, command=_portable(argv), pid=0, pgid=0,
-                       gpus=list(spec.gpus), started=started.timestamp(),
-                       user=getpass.getuser(), git=_git_version(), spec=spec.to_dict(),
+                       gpus=list(gpus), started=started.timestamp(),
+                       user=getpass.getuser(), git=_git_version(), spec=spec,
                        state="starting")
     _write_json(folder / JOB_FILE, asdict(record))
-    env = {**os.environ, **gpu_env(spec.gpus), JOB_ENV: job_id}
+    env = {**os.environ, **gpu_env(gpus), JOB_ENV: job_id}
     # The wrapper takes no arguments: it runs from the job folder and reads its job.json.
     wrapped = [sys.executable, str(ROOT / "src" / "jobs" / "wrap.py")]
     fd = os.open(folder / LOG_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)

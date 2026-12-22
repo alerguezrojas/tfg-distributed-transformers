@@ -3617,6 +3617,11 @@
               }
             ]
           },
+          "downloadable": {
+            "description": "Explore can download it.",
+            "title": "Downloadable",
+            "type": "boolean"
+          },
           "external": {
             "description": "Validation only: models are tested on it, not trained.",
             "title": "External",
@@ -3703,6 +3708,7 @@
           "metric_name",
           "external",
           "present",
+          "downloadable",
           "n_runs"
         ],
         "title": "DatasetRow",
@@ -3823,6 +3829,37 @@
           "best"
         ],
         "title": "DatasetRuns",
+        "type": "object"
+      },
+      "DatasetShelf": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreDataset"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "note",
+          "datasets"
+        ],
+        "title": "DatasetShelf",
         "type": "object"
       },
       "DatasetSizes": {
@@ -4000,6 +4037,87 @@
           "factor"
         ],
         "title": "DeepCostView",
+        "type": "object"
+      },
+      "DownloadRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "model",
+              "dataset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "DownloadRequest",
+        "type": "object"
+      },
+      "DownloadState": {
+        "description": "Where a download stands.",
+        "properties": {
+          "done": {
+            "default": 0,
+            "description": "Bytes received.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "error": {
+            "default": "",
+            "description": "Why it failed.",
+            "title": "Error",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The download running or failed.",
+            "title": "Job Id"
+          },
+          "state": {
+            "description": "here: on this machine; absent: it can be downloaded; running: on its way; failed: the last try did not end well.",
+            "enum": [
+              "here",
+              "absent",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "Bytes of the whole file.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "total"
+        ],
+        "title": "DownloadState",
+        "type": "object"
+      },
+      "DownloadStop": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "DownloadStop",
         "type": "object"
       },
       "DynamicsSample": {
@@ -4954,6 +5072,261 @@
           "series"
         ],
         "title": "Evolution",
+        "type": "object"
+      },
+      "ExploreDataset": {
+        "properties": {
+          "config": {
+            "description": "Config that trains on it.",
+            "title": "Config",
+            "type": "string"
+          },
+          "download": {
+            "$ref": "#/components/schemas/DownloadState"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "n_classes": {
+            "title": "N Classes",
+            "type": "integer"
+          },
+          "n_images": {
+            "title": "N Images",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "pictures": {
+            "description": "Example pictures in /explore/<name>_<k>.png.",
+            "title": "Pictures",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "What makes it worth a try.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "headline",
+          "reason",
+          "task",
+          "ordinal",
+          "n_classes",
+          "n_images",
+          "license",
+          "source",
+          "url",
+          "config",
+          "pictures",
+          "download"
+        ],
+        "title": "ExploreDataset",
+        "type": "object"
+      },
+      "ExploreDatasets": {
+        "properties": {
+          "folder": {
+            "description": "This machine's profile has a folder for them.",
+            "title": "Folder",
+            "type": "boolean"
+          },
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetShelf"
+            },
+            "title": "Shelves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shelves",
+          "folder"
+        ],
+        "title": "ExploreDatasets",
+        "type": "object"
+      },
+      "ExploreModel": {
+        "description": "A network of timm the project can train.",
+        "properties": {
+          "checked": {
+            "description": "Built with the project's classifier and tried with a 224 px image.",
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "created": {
+            "description": "Date its weights were published (ISO).",
+            "title": "Created",
+            "type": "string"
+          },
+          "download": {
+            "$ref": "#/components/schemas/DownloadState"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "family_label": {
+            "title": "Family Label",
+            "type": "string"
+          },
+          "idea": {
+            "description": "What sets its family apart, in the language of the request ('' if not described).",
+            "title": "Idea",
+            "type": "string"
+          },
+          "img_size": {
+            "description": "Side (px) of the images it was prepared for.",
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "description": "`model.name` for a config, weights tag included.",
+            "title": "Name",
+            "type": "string"
+          },
+          "non_commercial": {
+            "title": "Non Commercial",
+            "type": "boolean"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          },
+          "reason": {
+            "description": "Why it is on its shelf, with the figures behind it.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "resize_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`model.img_size` to train it on 224 px images, when it needs it.",
+            "title": "Resize To"
+          },
+          "top1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ImageNet-1k accuracy (%) published by timm.",
+            "title": "Top1"
+          },
+          "top1_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top1 Px"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "family",
+          "family_label",
+          "idea",
+          "reason",
+          "params_m",
+          "top1",
+          "top1_px",
+          "img_size",
+          "resize_to",
+          "license",
+          "non_commercial",
+          "created",
+          "checked",
+          "url",
+          "download"
+        ],
+        "title": "ExploreModel",
+        "type": "object"
+      },
+      "ExploreModels": {
+        "properties": {
+          "built": {
+            "description": "Date of the catalogue.",
+            "title": "Built",
+            "type": "string"
+          },
+          "points": {
+            "description": "Every checked network with an accuracy at 224 to 256 px.",
+            "items": {
+              "$ref": "#/components/schemas/ModelPointXY"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ModelPointXY",
+            "description": "The ViT-B/16 the project trains most."
+          },
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/ModelShelf"
+            },
+            "title": "Shelves",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "built",
+          "total",
+          "shelves",
+          "points",
+          "reference"
+        ],
+        "title": "ExploreModels",
         "type": "object"
       },
       "Finding": {
@@ -7499,6 +7872,30 @@
         "title": "ModelPoint",
         "type": "object"
       },
+      "ModelPointXY": {
+        "description": "A network on the map of accuracy against size.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          },
+          "top1": {
+            "title": "Top1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "params_m",
+          "top1"
+        ],
+        "title": "ModelPointXY",
+        "type": "object"
+      },
       "ModelResult": {
         "properties": {
           "best_val": {
@@ -7652,6 +8049,58 @@
           "n_runs"
         ],
         "title": "ModelRow",
+        "type": "object"
+      },
+      "ModelSearch": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "models"
+        ],
+        "title": "ModelSearch",
+        "type": "object"
+      },
+      "ModelShelf": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "note",
+          "models"
+        ],
+        "title": "ModelShelf",
         "type": "object"
       },
       "ModelSpeed": {
@@ -13476,7 +13925,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch and download routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -13714,6 +14163,215 @@
         "summary": "Example picture of one class",
         "tags": [
           "datasets"
+        ]
+      }
+    },
+    "/api/downloads": {
+      "post": {
+        "description": "Starts it as a detached process. Only names of the catalogue; it checks the free space first.",
+        "operationId": "start_download_api_downloads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a network or a dataset",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/downloads/{job_id}/stop": {
+      "post": {
+        "operationId": "stop_download_api_downloads__job_id__stop_post",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a download",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/datasets": {
+      "get": {
+        "description": "MedMNIST datasets the project can read and does not have yet, grouped by what they are good for.",
+        "operationId": "explore_datasets_api_explore_datasets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreDatasets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Datasets worth a try",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/models": {
+      "get": {
+        "description": "Shelves of timm networks that no run has trained yet, each with the figures that put it there.",
+        "operationId": "explore_models_api_explore_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreModels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Networks worth a try",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/models/search": {
+      "get": {
+        "operationId": "search_models_api_explore_models_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 5000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search all of timm",
+        "tags": [
+          "explore"
         ]
       }
     },

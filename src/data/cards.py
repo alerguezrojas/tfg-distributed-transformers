@@ -37,6 +37,7 @@ class DatasetCard:
     input_size: int = 224                       # side (px) the models receive by default
     external: bool = False                      # validation only: it is not trained on
     negative_class: str | None = None           # binary: name of the class the output is not
+    positive_label: int = 0                     # binary: the label of the files that is the positive class
     primary_metric: str | None = None           # key of the metric the web ranks its runs by (qwk | auc | f1)
     in_memory: bool = False                     # loaded whole into memory: no file read per image
 
@@ -81,6 +82,38 @@ _CARDS = (
     DatasetCard(
         "medmnist_chest", "image", (("train", 78_468), ("val", 11_219), ("test", 22_433)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); ChestX-ray14, Wang et al., 2017",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_pneumonia", "image", (("train", 4_708), ("val", 524), ("test", 624)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Kermany et al., 2018",
+        url="https://medmnist.com", doc="medmnist.md", negative_class="normal", positive_label=1, primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_retina", "image", (("train", 1_080), ("val", 120), ("test", 400)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); DeepDRiD, Liu et al., 2022",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_blood", "image", (("train", 11_959), ("val", 1_712), ("test", 3_421)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Acevedo et al., 2020",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_oct", "image", (("train", 97_477), ("val", 10_832), ("test", 1_000)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Kermany et al., 2018",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_tissue", "image", (("train", 165_466), ("val", 23_640), ("test", 47_280)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); BBBC051, Woloshuk et al., 2021",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organa", "image", (("train", 34_561), ("val", 6_491), ("test", 17_778)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organc", "image", (("train", 12_975), ("val", 2_392), ("test", 8_216)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organs", "image", (("train", 13_932), ("val", 2_452), ("test", 8_827)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
         url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
 )
 

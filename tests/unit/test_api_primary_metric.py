@@ -92,4 +92,5 @@ def test_the_endpoint_says_which_metric_it_is(tmp_path):
 def test_every_registered_card_fixes_a_known_main_metric():
     assert {n: c.primary_metric for n, c in CARDS.items()} == {
         "bigearthnet": "f1", "panda": "qwk", "sicapv2": "qwk", "arvaniti_tma": "qwk",
-        "medmnist_breast": "auc", "medmnist_derma": "auc", "medmnist_path": "auc", "medmnist_chest": "auc"}
+        **{f"medmnist_{n}": "auc" for n in ("breast", "derma", "path", "chest", "pneumonia", "retina", "blood", "oct",
+                                            "tissue", "organa", "organc", "organs")}}

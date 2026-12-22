@@ -1017,6 +1017,21 @@ def dashboard(
 
 
 @app.command()
+def download(
+    kind: str = typer.Argument(..., help="model | dataset"),
+    name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
+) -> None:
+    """Download the weights of a timm network or a MedMNIST dataset: the same check of space and
+    checksum as the Explore pages of the web."""
+    from src.explore import fetch
+
+    if kind not in fetch.KINDS:
+        console.print(f"[red]Unknown kind: {kind} (use {' or '.join(fetch.KINDS)}).[/red]")
+        raise typer.Exit(2)
+    raise typer.Exit(fetch.main([kind, name]))
+
+
+@app.command()
 def sync(
     machine: Optional[str] = typer.Option(None, "--machine", help="Profile of the remote cluster "
                                           "(its `remote:` section lists the log folders), e.g. verode."),

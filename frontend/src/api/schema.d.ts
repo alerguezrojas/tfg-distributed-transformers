@@ -111,6 +111,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a network or a dataset
+         * @description Starts it as a detached process. Only names of the catalogue; it checks the free space first.
+         */
+        post: operations["start_download_api_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a download */
+        post: operations["stop_download_api_downloads__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datasets worth a try
+         * @description MedMNIST datasets the project can read and does not have yet, grouped by what they are good for.
+         */
+        get: operations["explore_datasets_api_explore_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Networks worth a try
+         * @description Shelves of timm networks that no run has trained yet, each with the figures that put it there.
+         */
+        get: operations["explore_models_api_explore_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search all of timm */
+        get: operations["search_models_api_explore_models_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -2811,6 +2905,11 @@ export interface components {
         DatasetRow: {
             best?: components["schemas"]["DatasetBest"] | null;
             /**
+             * Downloadable
+             * @description Explore can download it.
+             */
+            downloadable: boolean;
+            /**
              * External
              * @description Validation only: models are tested on it, not trained.
              */
@@ -2921,6 +3020,17 @@ export interface components {
              */
             primary: boolean;
         };
+        /** DatasetShelf */
+        DatasetShelf: {
+            /** Datasets */
+            datasets: components["schemas"]["ExploreDataset"][];
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
+        };
         /** DatasetSizes */
         DatasetSizes: {
             /** Test */
@@ -2982,6 +3092,52 @@ export interface components {
              */
             scope: "model" | "family" | "other";
         };
+        /** DownloadRequest */
+        DownloadRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "model" | "dataset";
+            /** Name */
+            name: string;
+        };
+        /**
+         * DownloadState
+         * @description Where a download stands.
+         */
+        DownloadState: {
+            /**
+             * Done
+             * @description Bytes received.
+             * @default 0
+             */
+            done: number;
+            /**
+             * Error
+             * @description Why it failed.
+             * @default
+             */
+            error: string;
+            /**
+             * Job Id
+             * @description The download running or failed.
+             */
+            job_id?: string | null;
+            /**
+             * State
+             * @description here: on this machine; absent: it can be downloaded; running: on its way; failed: the last try did not end well.
+             * @enum {string}
+             */
+            state: "here" | "absent" | "running" | "failed";
+            /**
+             * Total
+             * @description Bytes of the whole file.
+             */
+            total: number;
+        };
+        /** DownloadStop */
+        DownloadStop: Record<string, never>;
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -3387,6 +3543,133 @@ export interface components {
             series: {
                 [key: string]: (number | null)[];
             };
+        };
+        /** ExploreDataset */
+        ExploreDataset: {
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            download: components["schemas"]["DownloadState"];
+            /** Headline */
+            headline: string;
+            /** License */
+            license: string;
+            /** N Classes */
+            n_classes: number;
+            /** N Images */
+            n_images: number;
+            /** Name */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            /**
+             * Pictures
+             * @description Example pictures in /explore/<name>_<k>.png.
+             */
+            pictures: number;
+            /**
+             * Reason
+             * @description What makes it worth a try.
+             */
+            reason: string;
+            /** Source */
+            source: string;
+            /** Task */
+            task: string;
+            /** Url */
+            url: string;
+        };
+        /** ExploreDatasets */
+        ExploreDatasets: {
+            /**
+             * Folder
+             * @description This machine's profile has a folder for them.
+             */
+            folder: boolean;
+            /** Shelves */
+            shelves: components["schemas"]["DatasetShelf"][];
+        };
+        /**
+         * ExploreModel
+         * @description A network of timm the project can train.
+         */
+        ExploreModel: {
+            /**
+             * Checked
+             * @description Built with the project's classifier and tried with a 224 px image.
+             */
+            checked: boolean;
+            /**
+             * Created
+             * @description Date its weights were published (ISO).
+             */
+            created: string;
+            download: components["schemas"]["DownloadState"];
+            /** Family */
+            family: string;
+            /** Family Label */
+            family_label: string;
+            /**
+             * Idea
+             * @description What sets its family apart, in the language of the request ('' if not described).
+             */
+            idea: string;
+            /**
+             * Img Size
+             * @description Side (px) of the images it was prepared for.
+             */
+            img_size: number;
+            /** License */
+            license: string;
+            /**
+             * Name
+             * @description `model.name` for a config, weights tag included.
+             */
+            name: string;
+            /** Non Commercial */
+            non_commercial: boolean;
+            /** Params M */
+            params_m: number;
+            /**
+             * Reason
+             * @description Why it is on its shelf, with the figures behind it.
+             */
+            reason: string;
+            /**
+             * Resize To
+             * @description `model.img_size` to train it on 224 px images, when it needs it.
+             */
+            resize_to: number | null;
+            /**
+             * Top1
+             * @description ImageNet-1k accuracy (%) published by timm.
+             */
+            top1: number | null;
+            /** Top1 Px */
+            top1_px: number | null;
+            /** Url */
+            url: string;
+        };
+        /** ExploreModels */
+        ExploreModels: {
+            /**
+             * Built
+             * @description Date of the catalogue.
+             */
+            built: string;
+            /**
+             * Points
+             * @description Every checked network with an accuracy at 224 to 256 px.
+             */
+            points: components["schemas"]["ModelPointXY"][];
+            /** @description The ViT-B/16 the project trains most. */
+            reference: components["schemas"]["ModelPointXY"];
+            /** Shelves */
+            shelves: components["schemas"]["ModelShelf"][];
+            /** Total */
+            total: number;
         };
         /** Finding */
         Finding: {
@@ -4371,6 +4654,18 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * ModelPointXY
+         * @description A network on the map of accuracy against size.
+         */
+        ModelPointXY: {
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+            /** Top1 */
+            top1: number;
+        };
         /** ModelResult */
         ModelResult: {
             /** Best Val */
@@ -4464,6 +4759,24 @@ export interface components {
              * @description Year of the paper that introduced it.
              */
             year: number;
+        };
+        /** ModelSearch */
+        ModelSearch: {
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Total */
+            total: number;
+        };
+        /** ModelShelf */
+        ModelShelf: {
+            /** Key */
+            key: string;
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
         };
         /**
          * ModelSpeed
@@ -6980,6 +7293,148 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_download_api_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_download_api_downloads__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_datasets_api_explore_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreDatasets"];
+                };
+            };
+        };
+    };
+    explore_models_api_explore_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreModels"];
+                };
+            };
+        };
+    };
+    search_models_api_explore_models_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSearch"];
                 };
             };
             /** @description Validation Error */

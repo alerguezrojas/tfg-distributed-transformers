@@ -41,6 +41,7 @@ class DatasetRow(BaseModel):
     metric_name: str = Field(description="Main metric: the fixed one of the dataset's card, else the one most of its runs report, else the usual one.")
     external: bool = Field(description="Validation only: models are tested on it, not trained.")
     present: bool = Field(description="The data is on this machine.")
+    downloadable: bool = Field(description="Explore can download it.")
     n_runs: int = Field(description="Runs of this dataset found in logs/.")
     best: DatasetBest | None = None
 

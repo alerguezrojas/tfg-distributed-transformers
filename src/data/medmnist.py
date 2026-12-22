@@ -16,6 +16,14 @@ name                   task        ch.    classes  content
 ``medmnist_derma``     multiclass  3      7        dermatoscopy (incl. melanoma)
 ``medmnist_path``      multiclass  3      9        colorectal cancer histology
 ``medmnist_chest``     multilabel  1      14       chest X-ray (NIH ChestX-ray14)
+``medmnist_pneumonia`` binary      1      1        paediatric chest X-ray
+``medmnist_retina``    multiclass  3      5        retina fundus (ordered grades)
+``medmnist_blood``     multiclass  3      8        blood cells under the microscope
+``medmnist_oct``       multiclass  1      4        optical coherence tomography
+``medmnist_tissue``    multiclass  1      8        kidney cortex cells
+``medmnist_organa``    multiclass  1      11       abdominal CT, axial plane
+``medmnist_organc``    multiclass  1      11       abdominal CT, coronal plane
+``medmnist_organs``    multiclass  1      11       abdominal CT, sagittal plane
 =====================  ==========  =====  =======  ===========================
 
 Config keys: ``data.root`` (folder with the ``.npz`` files) and optional
@@ -27,6 +35,7 @@ from __future__ import annotations
 
 import hashlib
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -62,6 +71,7 @@ class Subset:
     md5: dict[int, str]              # image size → MD5 of its .npz
     license: str
     positive_label: int | None = None  # binary: original label id of the positive class
+    ordinal: bool = False              # the classes are a grade
 
     @property
     def classes(self) -> tuple[str, ...]:
@@ -110,6 +120,78 @@ SUBSETS: dict[str, Subset] = {
              128: "db107e5590b27930b62dbaf558aebee3", 224: "45bd33e6f06c3e8cdb481c74a89152aa"},
         license=_MEDMNIST_LICENSE,
     ),
+    "medmnist_pneumonia": Subset(
+        flag="pneumoniamnist", description="PneumoniaMNIST — paediatric chest X-ray, pneumonia vs. normal",
+        task="binary", channels=1, positive_label=1,
+        labels=("normal", "pneumonia"),
+        md5={28: "28209eda62fecd6e6a2d98b1501bb15f", 64: "8f4eceb4ccffa70c672198ea285246c6",
+             128: "05b46931834c231683c68f40c47b2971", 224: "d6a3c71de1b945ea11211b03746c1fe1"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_retina": Subset(
+        flag="retinamnist", description="RetinaMNIST — retina fundus, severity of diabetic retinopathy (DeepDRiD)",
+        task="multiclass", channels=3, ordinal=True,
+        labels=("grade 0", "grade 1", "grade 2", "grade 3", "grade 4"),
+        md5={28: "bd4c0672f1bba3e3a89f0e4e876791e4", 64: "afda852cc34dcda56f86ad2b2457dbcc",
+             128: "e48e916a24454daf90583d4e6efb1a18", 224: "eae7e3b6f3fcbda4ae613ebdcbe35348"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_blood": Subset(
+        flag="bloodmnist", description="BloodMNIST — blood cells under the microscope",
+        task="multiclass", channels=3,
+        labels=("basophil", "eosinophil", "erythroblast", "immature granulocytes",
+                "lymphocyte", "monocyte", "neutrophil", "platelet"),
+        md5={28: "7053d0359d879ad8a5505303e11de1dc", 64: "2b94928a2ae4916078ca51e05b6b800b",
+             128: "adace1e0ed228fccda1f39692059dd4c", 224: "b718ff6835fcbdb22ba9eacccd7b2601"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_oct": Subset(
+        flag="octmnist", description="OCTMNIST — optical coherence tomography of the retina",
+        task="multiclass", channels=1,
+        labels=("choroidal neovascularization", "diabetic macular edema", "drusen",
+                "normal"),
+        md5={28: "c68d92d5b585d8d81f7112f81e2d0842", 64: "e229e9440236b774d9f0dfef9d07bdaf",
+             128: "0a97e76651ace45c5d943ee3f65b63ae", 224: "abc493b6d529d5de7569faaef2773ba3"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_tissue": Subset(
+        flag="tissuemnist", description="TissueMNIST — human kidney cortex cells (BBBC051)",
+        task="multiclass", channels=1,
+        labels=("collecting duct, connecting tubule", "distal convoluted tubule",
+                "glomerular endothelial cells", "interstitial endothelial cells",
+                "leukocytes", "podocytes", "proximal tubule segments",
+                "thick ascending limb"),
+        md5={28: "ebe78ee8b05294063de985d821c1c34b", 64: "123ece2eba09d0aa5d698fda57103344",
+             128: "61b955355d7425a89687b06cca3ce0c2", 224: "b077128c4a949f0a4eb01517f9037b9c"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_organa": Subset(
+        flag="organamnist", description="OrganAMNIST — abdominal CT, axial plane (LiTS)",
+        task="multiclass", channels=1,
+        labels=("bladder", "left femur", "right femur", "heart", "left kidney",
+                "right kidney", "liver", "left lung", "right lung", "pancreas", "spleen"),
+        md5={28: "68e3f8846a6bd62f0c9bf841c0d9eacc", 64: "2dcccc29b88e6da5a01161ef20cda288",
+             128: "eeae80d0a227a8d099027e1b3cfd3b60", 224: "50747347e05c87dd3aaf92c49f9f3170"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_organc": Subset(
+        flag="organcmnist", description="OrganCMNIST — abdominal CT, coronal plane (LiTS)",
+        task="multiclass", channels=1,
+        labels=("bladder", "left femur", "right femur", "heart", "left kidney",
+                "right kidney", "liver", "left lung", "right lung", "pancreas", "spleen"),
+        md5={28: "b9ceb9546e10131b32923c5bbeaea2b1", 64: "3ce34a8724ea6f548e6db4744d03b6a9",
+             128: "773c1f009daa3fe5d9a2a201b2a7ed94", 224: "050f5e875dc056f6768abf94ec9995d1"},
+        license=_MEDMNIST_LICENSE,
+    ),
+    "medmnist_organs": Subset(
+        flag="organsmnist", description="OrganSMNIST — abdominal CT, sagittal plane (LiTS)",
+        task="multiclass", channels=1,
+        labels=("bladder", "left femur", "right femur", "heart", "left kidney",
+                "right kidney", "liver", "left lung", "right lung", "pancreas", "spleen"),
+        md5={28: "9ab87b696fb54e2a387ebe992d6ed5f1", 64: "53a6d115339d874c25e309a994ff46d3",
+             128: "ded0c5fa01a95dc4978b956f613e9b8e", 224: "b354719e553fbbb2513d5533f52a4cb1"},
+        license=_MEDMNIST_LICENSE,
+    ),
 }
 
 
@@ -134,9 +216,10 @@ def _md5(path: Path) -> str:
 
 
 @retry(OSError)          # network errors are OSError (URLError); so is the MD5 mismatch below
-def download(subset: Subset, root: str | Path, size: int = DEFAULT_SIZE) -> Path:
+def download(subset: Subset, root: str | Path, size: int = DEFAULT_SIZE,
+             progress: Callable[[int, int], None] | None = None) -> Path:
     """Download the subset's .npz into ``root`` (skipped if already valid) and
-    check its MD5 against the published one."""
+    check its MD5 against the published one. ``progress`` gets (bytes so far, total bytes)."""
     root = Path(root).expanduser()
     root.mkdir(parents=True, exist_ok=True)
     path = root / npz_filename(subset, size)
@@ -144,7 +227,13 @@ def download(subset: Subset, root: str | Path, size: int = DEFAULT_SIZE) -> Path
     if path.exists() and _md5(path) == expected:
         return path
     tmp = path.with_suffix(".part")
-    urllib.request.urlretrieve(download_url(subset, size), tmp)
+    hook = None if progress is None else (
+        lambda blocks, block, total: progress(min(blocks * block, total), total))
+    try:
+        urllib.request.urlretrieve(download_url(subset, size), tmp, hook)
+    except BaseException:                       # stopped half way: leave nothing behind
+        tmp.unlink(missing_ok=True)
+        raise
     got = _md5(tmp)
     if got != expected:
         tmp.unlink(missing_ok=True)
@@ -231,6 +320,7 @@ def _spec(name: str, subset: Subset) -> DatasetSpec:
         classes=subset.classes,
         task=subset.task,
         in_channels=subset.channels,
+        ordinal=subset.ordinal,
         required_keys=("root",),
         build=build,
         transforms=make_transforms(subset.channels),
