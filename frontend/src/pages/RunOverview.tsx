@@ -6,7 +6,7 @@ import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
 import { ClassSection } from "../components/overview/ClassSection";
 import { InsideBlock } from "../components/overview/InsideBlock";
-import type { Kpi } from "../components/overview/Figure";
+import type { Kpi } from "../components/overview/KpiStrip";
 import { LearningCards } from "../components/overview/LearningCards";
 import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
@@ -80,7 +80,7 @@ export function RunOverview() {
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
       <Page className="mx-auto flex max-w-[1280px] flex-col gap-4 pt-7 pb-16 md:px-6">
         <header id="summary" className="flex flex-col gap-3 pb-3">
-          <h1 className="m-0 font-title text-[2.5rem] leading-[1.15] font-[var(--w-title)] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
+          <h1 className="m-0 run-title text-[2.5rem] leading-[1.15] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
             {runHeading(run.model, run.dataset)}
           </h1>
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
@@ -105,7 +105,7 @@ export function RunOverview() {
         <ClassSection runId={run.id} />
 
         {/* Side by side when the run has both; the details alone take the whole row. */}
-        <div className="grid items-start gap-4 lg:grid-cols-2 [&>:only-child]:col-span-full">
+        <div className="grid gap-4 lg:grid-cols-2 [&>:only-child]:col-span-full">
           <InsideBlock runId={run.id} hasLayers={detail.has_layers} />
           <RunDetailsSection detail={detail} />
         </div>

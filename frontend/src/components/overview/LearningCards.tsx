@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
-import type { RunDetail } from "../../lib/api";
+import type { MetricSeries, RunDetail } from "../../lib/api";
 import { curveRows, lossOption, lossShadeFrom, metricOption, seriesOption, seriesRows, themeFor, tintTheme } from "../../lib/charts";
 import { extraAuc, fmtDelta } from "../../lib/overview";
 import { useTheme } from "../../lib/theme";
@@ -9,7 +9,8 @@ import { cn, fmtMetric } from "../../lib/utils";
 import { EChart } from "../EChart";
 import { Help, Segmented } from "../ui/primitives";
 import { ValueTable, type TableData } from "../ValueTable";
-import { Change, Figure, type Kpi } from "./Figure";
+import { Change, Figure } from "./Figure";
+import type { Kpi } from "./KpiStrip";
 
 type Kind = "metric" | "auc";
 
@@ -36,6 +37,8 @@ export function LearningCards({ detail, kpis }: { detail: RunDetail; kpis: Kpi[]
   const others = series ? kpis.filter((k) => k !== shown) : rest;
   const metricLabel = t("learn.labelMetric", { metric: series?.label ?? detail.metric_name });
   const loss = lossFigure(detail, t);
+  const best = detail.verdict.best_epoch;
+  const at = best != null ? t("kpi.atEpoch", { epoch: best }) + (series ? higherElsewhere(detail, series, best, t) : "") : undefined;
   return (
     <section id="learned" aria-label={t("overview.learned")} className="grid gap-4 lg:grid-cols-3">
       <h2 className="sr-only">{t("overview.learned")}</h2>
@@ -55,8 +58,8 @@ export function LearningCards({ detail, kpis }: { detail: RunDetail; kpis: Kpi[]
         </CardHead>
         <div className="grid grid-cols-1 gap-x-7 gap-y-5 md:grid-cols-[minmax(0,1fr)_15rem]">
           <div className="min-w-0">
-            {shown && <Figure of={shown} />}
-            <EChart option={metricOpt} height={236} label={metricLabel} />
+            {shown && <Figure of={shown} at={shown.delta ? at : undefined} />}
+            <EChart option={metricOpt} height={270} label={metricLabel} />
           </div>
           {others.length > 0 && (
             <div className="md:border-l md:border-rule md:pl-6">
@@ -86,7 +89,7 @@ export function LearningCards({ detail, kpis }: { detail: RunDetail; kpis: Kpi[]
 
       <Card tint="tint-loss">
         <CardHead title={t("chart.valLoss")} />
-        {loss && <Figure of={loss} />}
+        {loss && <Figure of={loss} at={loss.at} />}
         <EChart option={lossOpt} height={236} label={t("learn.labelLoss")} />
         {shade != null && <p className="m-0 text-xs text-ink-2">{t("learn.shaded")}</p>}
         <CardFoot table={curveRows(detail, "loss")} caption={t("learn.labelLoss")} />
@@ -95,9 +98,24 @@ export function LearningCards({ detail, kpis }: { detail: RunDetail; kpis: Kpi[]
   );
 }
 
+/** ", highest 0.921 at epoch 9" when a secondary metric peaks at another epoch than the run's best. */
+function higherElsewhere(detail: RunDetail, series: MetricSeries, best: number, t: ReturnType<typeof useT>): string {
+  let top: { value: number; epoch: number } | null = null;
+  let here: number | null = null;
+  detail.curves.forEach((c, i) => {
+    const value = series.values[i];
+    if (value == null) return;
+    if (c.epoch === best) here = value;
+    if (top == null || value > top.value) top = { value, epoch: c.epoch };
+  });
+  const peak = top as { value: number; epoch: number } | null;
+  if (peak == null || here == null || peak.value - here < 0.0005) return "";
+  return t("learn.highest", { value: fmtMetric(peak.value), epoch: peak.epoch });
+}
+
 /** The validation loss at the best epoch of the metric (the checkpoint that is kept), and its
  * change since the first one. */
-function lossFigure(detail: RunDetail, t: ReturnType<typeof useT>): Kpi | null {
+function lossFigure(detail: RunDetail, t: ReturnType<typeof useT>): (Kpi & { at?: string }) | null {
   const known = detail.curves.filter((c) => c.val_loss != null);
   const at = known.find((c) => c.epoch === detail.verdict.best_epoch) ?? known[known.length - 1];
   const first = known[0];
@@ -106,7 +124,7 @@ function lossFigure(detail: RunDetail, t: ReturnType<typeof useT>): Kpi | null {
   const value = fmtMetric(at.val_loss);
   if (at.epoch <= first.epoch) return { label, value, note: t("kpi.atEpoch", { epoch: at.epoch }) };
   const change = at.val_loss - first.val_loss;
-  return { label, value, delta: { text: fmtDelta(change), reference: t("kpi.since", { epoch: first.epoch, value: fmtMetric(first.val_loss) }), good: change <= 0 } };
+  return { label, value, at: t("kpi.atEpoch", { epoch: at.epoch }), delta: { text: fmtDelta(change), reference: t("kpi.since", { epoch: first.epoch, value: fmtMetric(first.val_loss) }), good: change <= 0 } };
 }
 
 function Card({ tint, className, children }: { tint: string; className?: string; children: ReactNode }) {

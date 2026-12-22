@@ -61,7 +61,7 @@
   --r-button: 9999px;
   --w-medium: 450;
   --w-strong: 500;
-  --title-face: "Signifier", "Source Serif 4 Variable", "Source Serif 4", "Noto Serif Display", Georgia, "Liberation Serif", serif;
+  --title-face: "Signifier", "Source Serif 4 Variable", "Source Serif 4", Georgia, "Liberation Serif", serif;
   --w-title: 400;
   --pop: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 24px rgb(0 0 0 / 0.08);
 }
@@ -70,7 +70,7 @@
   :root:not([data-theme="light"]) {
     --page: #08090a;
     --side: #08090a;
-    --raised: #23252a;
+    --raised: #34363c;
     --surface: #0f1011;
     --surface-2: #1c1d20;
     --ink: #f7f8f8;
@@ -129,7 +129,7 @@
 :root[data-theme="dark"] {
   --page: #08090a;
   --side: #08090a;
-  --raised: #23252a;
+  --raised: #34363c;
   --surface: #0f1011;
   --surface-2: #1c1d20;
   --ink: #f7f8f8;
@@ -246,7 +246,6 @@
   --font-weight-medium: var(--w-medium);
   --font-weight-semibold: var(--w-strong);
   --shadow-pop: var(--pop);
-  --font-title: var(--title-face);
 }
 
 html {
@@ -302,7 +301,6 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 21px;
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
 }
@@ -319,6 +317,8 @@ body {
   }
 }
 
+/* Only where figures line up: in Inter they also widen the hyphen ("ViT-Ti"). */
+table,
 .tnum {
   font-variant-numeric: tabular-nums;
 }
@@ -367,6 +367,10 @@ body {
 }
 
 @layer components {
+  .run-title {
+    font-family: var(--title-face);
+    font-weight: var(--w-title);
+  }
   /* A tinted card: every token inside is a step of its hue, so its text, rules and data match. */
   .tint-metric {
     --surface: var(--metric-bg);

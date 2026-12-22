@@ -99,13 +99,13 @@ describe("Run page", () => {
     expect(screen.getByRole("link", { name: "Inside the model" })).toHaveAttribute("href", "/runs/01122026_100000/inside");
     // No pages that do not exist yet.
     expect(screen.queryByRole("link", { name: /Evaluate/ })).not.toBeInTheDocument();
-    // The band: the main metric and Accuracy, each with its change since epoch 1. The duration
+    // The learning cards: the main metric and Accuracy, each with its change since epoch 1. The duration
     // is in the facts line, not in the band, and there is no test figure while the run has none.
-    const band = within(screen.getByRole("region", { name: "Results of the run" }));
-    expect(band.getByText("Validation AUC")).toBeInTheDocument();
+    const band = within(screen.getByRole("region", { name: "How it learned" }));
+    expect(band.getByRole("heading", { name: "Validation AUC" })).toBeInTheDocument();
     expect(band.getByText("0.915")).toBeInTheDocument();
     expect(band.getByText("+0.315")).toBeInTheDocument();
-    expect(band.getByText("since epoch 1 (0.600)")).toBeInTheDocument();
+    expect(band.getAllByText(/since epoch 1 \(0\.600\)/)[0]).toBeInTheDocument();
     expect(band.getByText("Accuracy")).toBeInTheDocument();
     expect(band.queryByText("2 min")).not.toBeInTheDocument();
     expect(screen.getByText("2 min")).toBeInTheDocument();
@@ -117,10 +117,11 @@ describe("Run page", () => {
     const level = (text: string) => within(screen.getByText(text).closest("li")!).getByRole("img");
     expect(level("Overfitting since epoch 2")).toHaveAttribute("aria-label", "Warning");
     expect(level("Update/weight ratio out of range at epoch 3")).toHaveAttribute("aria-label", "Note");
-    // The curves window: the metric first, the loss on its tab; and the settings.
-    expect(screen.getByRole("tab", { name: "ROC AUC (macro)" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: "Loss" }));
-    expect(screen.getByTestId("chart")).toHaveTextContent("Training and validation loss by epoch");
+    // The two curves are in sight at once: the metric and the loss; and the settings.
+    expect(screen.getAllByTestId("chart").map((c) => c.textContent)).toEqual([
+      expect.stringContaining("Validation AUC by epoch"),
+      expect.stringContaining("Training and validation loss by epoch"),
+    ]);
     expect(screen.getByText("training.lr")).toBeInTheDocument();
     // Without the monitor there is no dark block.
     expect(screen.queryByRole("heading", { name: "Inside the model" })).not.toBeInTheDocument();
@@ -137,16 +138,18 @@ describe("Run page", () => {
     const d = { ...runDetail(), has_layers: false };
     mockApi({ "/api/runs/01122026_100000": d });
     const first = renderAt("/runs/01122026_100000");
-    await screen.findByRole("tab", { name: "Loss" });
-    expect(screen.queryByRole("tab", { name: "AUC" })).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Validation loss" });
+    expect(screen.queryByRole("button", { name: "AUC" })).not.toBeInTheDocument();
     first.unmount();
 
     const series = { key: "val_f1", label: "F1", higher_is_better: true, values: [0.4, 0.6, 0.7] };
     mockApi({ "/api/runs/01122026_100000": { ...d, metric_name: "F1", val_metrics: [series, ...d.val_metrics] } });
     renderAt("/runs/01122026_100000");
-    await userEvent.click(await screen.findByRole("tab", { name: "AUC" }));
-    expect(screen.getByTestId("chart")).toHaveTextContent("Validation AUC by epoch");
-    expect(screen.getByText("0.915 at epoch 3")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "AUC" }));
+    expect(screen.getAllByTestId("chart")[0]).toHaveTextContent("Validation AUC by epoch");
+    const figure = screen.getAllByText("0.915").filter((e) => e.tagName === "SPAN");
+    expect(figure).toHaveLength(1);
+    expect(figure[0]).toHaveTextContent("0.915at epoch 3");
   });
 
   it("shows the case viewer: the most doubtful mistake first, the layers, the bars and the grid", async () => {
@@ -247,7 +250,7 @@ describe("Run page", () => {
       "/api/runs/01122026_100000/classes": classReport(),
     });
     renderAt("/runs/01122026_100000");
-    const band = within(await screen.findByRole("region", { name: "Results of the run" }));
+    const band = within(await screen.findByRole("region", { name: "How it learned" }));
     expect(await band.findByText("Within one grade")).toBeInTheDocument();
     expect(band.getByText("90.0%")).toBeInTheDocument();
     expect(band.getByText("+10.0 pts")).toBeInTheDocument();
