@@ -114,6 +114,7 @@ export function runDetail(): RunDetail {
     gpus_used: null,
     has_layers: true,
     has_xray: false,
+    has_flow: false,
   };
 }
 

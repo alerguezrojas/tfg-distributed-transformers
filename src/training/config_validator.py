@@ -415,6 +415,8 @@ _XRAY_KEYS: dict[str, tuple[type, float | None]] = {
     "enabled": (bool, None), "step": (bool, None), "samples": (int, 1),
     "attention_rows": (int, 0), "queries": (int, 1), "key_grid": (int, 1),
     "step_batch": (int, 1), "histogram_bins": (int, 2),
+    "flow": (bool, None), "flow_every": (int, 1), "flow_max": (int, 8), "flow_share": (float, 0),
+    "tensors": (bool, None), "tensors_max_mb": (float, 0), "weights_max_params": (int, 0),
 }
 
 

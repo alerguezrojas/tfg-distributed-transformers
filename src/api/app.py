@@ -22,7 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, live_stream, model_catalog,
+from src.api import (cases, compare, dataset_routes, datasets, errors, flow, inside, launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views,
                      predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
@@ -350,6 +350,41 @@ def get_xray_step(run_id: str, epoch: int = Query(ge=0),
     """Every leaf module with its activation statistics, histogram, gradient and forward time,
     plus the forward and backward time of each block and how the clock was read."""
     return _xray_call(xray.step, _run_or_404(store, run_id), epoch)
+
+
+@router.get("/runs/{run_id}/flow", response_model=schemas.FlowIndex,
+            summary="The network in motion: what was recorded")
+def get_flow(run_id: str, store: RunStore = Depends(get_store)) -> schemas.FlowIndex:
+    """Sizes of the network, followed images, and every snapshot of the training with the answer the
+    network gave. Without recording: 200 with ``available: false`` and the reason."""
+    return _xray_call(flow.index, _run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/flow/frame", response_model=schemas.FlowFrame,
+            summary="Attention and neurons of one image at one step")
+def get_flow_frame(run_id: str, step: int = Query(ge=0), sample: int = Query(default=0, ge=0),
+                   store: RunStore = Depends(get_store)) -> schemas.FlowFrame:
+    """Attention of the class token per head and the activation of every MLP neuron (404 if that
+    step or image was not recorded)."""
+    return _xray_call(flow.frame, _run_or_404(store, run_id), step, sample)
+
+
+@router.get("/runs/{run_id}/flow/neuron", response_model=schemas.FlowNeuron,
+            summary="One neuron through the training")
+def get_flow_neuron(run_id: str, block: int = Query(ge=0), neuron: int = Query(ge=0),
+                    sample: int = Query(default=0, ge=0),
+                    store: RunStore = Depends(get_store)) -> schemas.FlowNeuron:
+    """Activation of one MLP neuron for one image at every recorded step."""
+    return _xray_call(flow.neuron, _run_or_404(store, run_id), sample, block, neuron)
+
+
+@router.get("/runs/{run_id}/flow/tensors", response_model=schemas.FlowTensors,
+            summary="Every matrix of one block")
+def get_flow_tensors(run_id: str, step: int = Query(ge=0), block: int = Query(ge=0),
+                     store: RunStore = Depends(get_store)) -> schemas.FlowTensors:
+    """All the matrices the first image goes through in ``block`` and the weights that produce them
+    (only at ``tensor_steps``)."""
+    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block)
 
 
 def _selection(store: RunStore, runs: str) -> list:

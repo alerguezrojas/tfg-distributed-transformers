@@ -26,6 +26,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Modelo de rendimiento](performance_model.md) | Fórmulas del predictor, calibración, validación y límites |
 | [Inspección](inspeccion.md) | Qué se puede capturar de un entrenamiento y en qué formato |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |
+| [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |
 | [Idiomas de la web](web_idiomas.md) | Glosario y reglas de traducción |

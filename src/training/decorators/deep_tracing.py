@@ -174,8 +174,8 @@ class DeepTracingDecorator(TracingDecorator):
 
     def _fwd_hook(self, name: str):
         def hook(_m, _i, output):
-            if not isinstance(output, torch.Tensor):
-                return
+            if not isinstance(output, torch.Tensor) or not torch.is_grad_enabled():
+                return                       # a monitor's observation forward, not a training step
             with torch.no_grad():
                 # detach() drops autograd graph; float() avoids precision loss on fp16
                 f = output.detach().float()

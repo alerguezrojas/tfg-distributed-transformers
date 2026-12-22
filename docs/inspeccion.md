@@ -66,6 +66,9 @@ monitor:
     step: true            # radiografía de un paso de entrenamiento por época inspeccionada
     step_batch: 10        # batch capturado (se acota a la época y, con acumulación, al que cierra el grupo)
     histogram_bins: 32
+    flow: true            # la red en 3D: fotos de una imagen dentro de la red cada pocos batches
+    flow_every: 10        # batches entre fotos (y límites flow_max, flow_share, tensors_max_mb,
+    tensors: true         # weights_max_params: ver diseno_red3d.md) y matrices completas
 ```
 
 `--monitor` en `train_single_gpu.py`, `train_ddp.py`, `train_heterogeneous_ddp.py` y el de
@@ -84,6 +87,7 @@ monitor de predicciones (`monitor.every`). La muestra sale del panel de Grad-CAM
 | `monitor_start` | `dir` (relativo al log), `samples`, `panel`, `classes`, `full_val`, `embedding_dim` | Al empezar el run, si el monitor está activo |
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
 | `xray` | `epoch`, `files` (relativos al log: `xray_<EEE>.npz` y, si se capturó el paso, `step_<EEE>.npz`), `seconds` (lo que tardó la captura de la muestra más la escritura del paso, para el coste de la inspección) | Tras cada época inspeccionada, si `monitor.xray` ([diseño](diseno_radiografia.md)) |
+| `flow` | `epoch`, `step`, `snapshots` (fotos tomadas en la época), `files` (las dos últimas), `seconds` (lo que costaron) | Tras cada época con fotos, si `monitor.xray.flow` y la red es una ViT estándar ([diseño](diseno_red3d.md)) |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
 | `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}`; `spec`: descripción formal de la red (ver `docs/eventos.md`) | Una vez, tras el primer batch capturado, si `monitor.architecture` |

@@ -2,6 +2,8 @@
 frontend (``pnpm gen:api``)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from src.api.launch_schemas import JobRow
@@ -122,6 +124,7 @@ class RunDetail(BaseModel):
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
     has_xray: bool = Field(default=False, description="The run has radiograph files (`xray_*` or "
                            "`step_*`, see /xray): the X-ray mode of Inside the model.")
+    has_flow: bool = Field(default=False, description="The run recorded the network in motion (see /flow).")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")
 
@@ -1100,6 +1103,85 @@ class XraySampleInfo(BaseModel):
     pos: int = Field(description="Position in `monitor_set.npz`.")
     label: list[int] = Field(description="True classes (indices in `classes`).")
     thumbnail: str | None = Field(default=None, description="The monitor's thumbnail as a PNG data URI.")
+
+
+class FlowShape(BaseModel):
+    """Sizes of the network, as the capture found them."""
+
+    grid: list[int] = Field(description="(h, w) of the patches.")
+    n_prefix: int = Field(description="Tokens before the patches (class token, registers).")
+    has_cls: bool
+    dim: int = Field(description="Numbers per token.")
+    heads: int
+    units: int = Field(description="Neurons in the MLP of each block.")
+    blocks: int
+    params: int
+
+
+class FlowSnapshot(BaseModel):
+    step: int = Field(description="Training batches done when it was taken (0: before training). With gradient "
+                      "accumulation the weights change every few of them.")
+    epoch: int
+    batch: int = Field(description="Batch of the epoch; 0 before the training.")
+    probs: list[list[float | None]] = Field(description="`[sample][class]`: the answer at that step.")
+
+
+class FlowIndex(BaseModel):
+    """What was recorded of the network in motion (docs/diseno_red3d.md)."""
+
+    available: bool
+    reason: str | None = None
+    model: str | None = None
+    classes: list[str] = []
+    task: str | None = None
+    shape: FlowShape | None = None
+    samples: list[XraySampleInfo] = []
+    snapshots: list[FlowSnapshot] = []
+    tensor_steps: list[int] = Field(default=[], description="Steps with every matrix of the first sample.")
+    attn_scale: list[float] = Field(default=[], description="Per block, the value drawn at full "
+                                    "brightness (99.7th percentile over the whole run).")
+    units_scale: list[float] = []
+    contrib_scale: list[float] = Field(default=[], description="Same for |activation| x write.")
+    notes: list[str] = []
+
+
+class FlowArray(BaseModel):
+    """An array as it was stored: little-endian floats in base64, C order."""
+
+    shape: list[int]
+    dtype: Literal["f2", "f4"] = Field(description="float16 | float32.")
+    data: str
+
+
+class FlowFrame(BaseModel):
+    """One sample at one step."""
+
+    step: int
+    sample: int
+    attn: FlowArray = Field(description="`[block][head][token]`: where the class token looks.")
+    units: FlowArray = Field(description="`[block][neuron]`: activation at the class token.")
+    write: FlowArray = Field(description="`[block][neuron]`: size of what the neuron adds to the "
+                             "token per unit of activation.")
+
+
+class FlowNeuron(BaseModel):
+    """One neuron through the training, for one image."""
+
+    sample: int
+    block: int
+    neuron: int
+    steps: list[int]
+    values: list[float | None] = Field(description="Its activation at each step.")
+
+
+class FlowTensors(BaseModel):
+    """Every matrix of the first sample inside one block, and the block's weights if stored."""
+
+    step: int
+    epoch: int
+    block: int
+    arrays: dict[str, FlowArray] = Field(description="x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, "
+                                         "mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.")
 
 
 class XrayIndex(BaseModel):

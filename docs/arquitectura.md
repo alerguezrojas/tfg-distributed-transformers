@@ -233,6 +233,13 @@ Con `--xray` (o `monitor.xray.enabled`, que implica el monitor) se añade la **r
   estadísticas se resta de los bloques y se guarda aparte (`overhead_ms`). Escribe `step_<EEE>.npz`
   en el batch siguiente, fuera del paso medido.
 
+Con ella va la **red en movimiento** (`src/training/flow.py`, contrato en
+[diseno_red3d.md](diseno_red3d.md)): `FlowMonitor`, otro `TrainingListener`, pasa las mismas imágenes
+por la red cada pocos batches, en un forward aparte sin gradiente, y guarda la atención del token de
+clase y la activación de cada neurona (`flow_<SSSSSS>.npz`), además de todas las matrices de una
+imagen antes de entrenar y en la última época (`tensors_<SSSSSS>.npz`). Solo en ViT con el bloque
+estándar de timm. Los *hooks* de `--trace deep` y `LayerHooksDecorator` ignoran esos forwards.
+
 Sus fallos solo desactivan la radiografía con un aviso, y los tests comprueban que los pesos
 finales no cambian con ella.
 

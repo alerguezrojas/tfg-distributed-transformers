@@ -5028,6 +5028,377 @@
         "title": "FlipCount",
         "type": "object"
       },
+      "FlowArray": {
+        "description": "An array as it was stored: little-endian floats in base64, C order.",
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "dtype": {
+            "description": "float16 | float32.",
+            "enum": [
+              "f2",
+              "f4"
+            ],
+            "title": "Dtype",
+            "type": "string"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "dtype",
+          "data"
+        ],
+        "title": "FlowArray",
+        "type": "object"
+      },
+      "FlowFrame": {
+        "description": "One sample at one step.",
+        "properties": {
+          "attn": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][head][token]`: where the class token looks."
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "units": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][neuron]`: activation at the class token."
+          },
+          "write": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][neuron]`: size of what the neuron adds to the token per unit of activation."
+          }
+        },
+        "required": [
+          "step",
+          "sample",
+          "attn",
+          "units",
+          "write"
+        ],
+        "title": "FlowFrame",
+        "type": "object"
+      },
+      "FlowIndex": {
+        "description": "What was recorded of the network in motion (docs/diseno_red3d.md).",
+        "properties": {
+          "attn_scale": {
+            "default": [],
+            "description": "Per block, the value drawn at full brightness (99.7th percentile over the whole run).",
+            "items": {
+              "type": "number"
+            },
+            "title": "Attn Scale",
+            "type": "array"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "contrib_scale": {
+            "default": [],
+            "description": "Same for |activation| x write.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Contrib Scale",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/XraySampleInfo"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshots": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlowSnapshot"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "tensor_steps": {
+            "default": [],
+            "description": "Steps with every matrix of the first sample.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tensor Steps",
+            "type": "array"
+          },
+          "units_scale": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Units Scale",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "FlowIndex",
+        "type": "object"
+      },
+      "FlowNeuron": {
+        "description": "One neuron through the training, for one image.",
+        "properties": {
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "neuron": {
+            "title": "Neuron",
+            "type": "integer"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "values": {
+            "description": "Its activation at each step.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sample",
+          "block",
+          "neuron",
+          "steps",
+          "values"
+        ],
+        "title": "FlowNeuron",
+        "type": "object"
+      },
+      "FlowShape": {
+        "description": "Sizes of the network, as the capture found them.",
+        "properties": {
+          "blocks": {
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "dim": {
+            "description": "Numbers per token.",
+            "title": "Dim",
+            "type": "integer"
+          },
+          "grid": {
+            "description": "(h, w) of the patches.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "has_cls": {
+            "title": "Has Cls",
+            "type": "boolean"
+          },
+          "heads": {
+            "title": "Heads",
+            "type": "integer"
+          },
+          "n_prefix": {
+            "description": "Tokens before the patches (class token, registers).",
+            "title": "N Prefix",
+            "type": "integer"
+          },
+          "params": {
+            "title": "Params",
+            "type": "integer"
+          },
+          "units": {
+            "description": "Neurons in the MLP of each block.",
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grid",
+          "n_prefix",
+          "has_cls",
+          "dim",
+          "heads",
+          "units",
+          "blocks",
+          "params"
+        ],
+        "title": "FlowShape",
+        "type": "object"
+      },
+      "FlowSnapshot": {
+        "properties": {
+          "batch": {
+            "description": "Batch of the epoch; 0 before the training.",
+            "title": "Batch",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "probs": {
+            "description": "`[sample][class]`: the answer at that step.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Probs",
+            "type": "array"
+          },
+          "step": {
+            "description": "Training batches done when it was taken (0: before training). With gradient accumulation the weights change every few of them.",
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "epoch",
+          "batch",
+          "probs"
+        ],
+        "title": "FlowSnapshot",
+        "type": "object"
+      },
+      "FlowTensors": {
+        "description": "Every matrix of the first sample inside one block, and the block's weights if stored.",
+        "properties": {
+          "arrays": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FlowArray"
+            },
+            "description": "x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.",
+            "title": "Arrays",
+            "type": "object"
+          },
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "epoch",
+          "block",
+          "arrays"
+        ],
+        "title": "FlowTensors",
+        "type": "object"
+      },
       "FormulaRow": {
         "properties": {
           "formula": {
@@ -9943,6 +10314,12 @@
             ],
             "description": "GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.",
             "title": "Gpus Used"
+          },
+          "has_flow": {
+            "default": false,
+            "description": "The run recorded the network in motion (see /flow).",
+            "title": "Has Flow",
+            "type": "boolean"
           },
           "has_layers": {
             "description": "The run has layer or activation events (see /layers).",
@@ -16773,6 +17150,250 @@
         "summary": "The predictor's answer for a run's own setup (live console)",
         "tags": [
           "predictor"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow": {
+      "get": {
+        "description": "Sizes of the network, followed images, and every snapshot of the training with the answer the\nnetwork gave. Without recording: 200 with ``available: false`` and the reason.",
+        "operationId": "get_flow_api_runs__run_id__flow_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The network in motion: what was recorded",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/frame": {
+      "get": {
+        "description": "Attention of the class token per head and the activation of every MLP neuron (404 if that\nstep or image was not recorded).",
+        "operationId": "get_flow_frame_api_runs__run_id__flow_frame_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Step",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attention and neurons of one image at one step",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/neuron": {
+      "get": {
+        "description": "Activation of one MLP neuron for one image at every recorded step.",
+        "operationId": "get_flow_neuron_api_runs__run_id__flow_neuron_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "neuron",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Neuron",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowNeuron"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One neuron through the training",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/tensors": {
+      "get": {
+        "description": "All the matrices the first image goes through in ``block`` and the weights that produce them\n(only at ``tensor_steps``).",
+        "operationId": "get_flow_tensors_api_runs__run_id__flow_tensors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Step",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowTensors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every matrix of one block",
+        "tags": [
+          "runs"
         ]
       }
     },

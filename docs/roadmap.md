@@ -6,15 +6,21 @@
 
 ## Estado actual
 
-> Actualizado el 21/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 22/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Para retomar (21/12/2026), en este orden:**
+**Para retomar (22/12/2026), en este orden:**
 
+0. **La red en 3D y la estética de la web: en curso** (a petición del autor, 22/12, tras ver un
+   prototipo que le gustó). Tres PR: (1) **captura** de lo que hace una imagen dentro de la red
+   durante el entrenamiento y su API ([`diseno_red3d.md`](diseno_red3d.md)), hecho; (2) **vista en
+   3D** en Inside, con la red entera y cada bloque matriz a matriz, a escala y con sus valores, al
+   estilo de LLM Visualization de Bycroft, y mejor representación de la arquitectura; (3) **rehacer
+   la estética de toda la web** conservando pestañas y apartados, que le gustan (punto 5).
 1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
    hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
    fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
