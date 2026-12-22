@@ -6,6 +6,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en
+  *Dentro del modelo*: la red entera con todas sus neuronas, encendidas según lo que calcularon para una
+  imagen, y su evolución durante el entrenamiento; se puede seguir una neurona y entrar en cada bloque
+  para ver todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
+  los valores son los guardados por el run. La ficha de los ViT del catálogo enseña el mismo bloque sin
+  valores. Usa three.js (MIT), que solo se descarga al abrirla.
 - **Captura de la red en movimiento** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md)), base de la
   vista en 3D de la web. Con `--xray`, un ViT guarda cada pocos batches qué hace una imagen dentro de
   él: a dónde mira el token de clase con cada cabeza, la activación de todas las neuronas y la

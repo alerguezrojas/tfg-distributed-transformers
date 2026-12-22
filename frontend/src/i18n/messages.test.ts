@@ -123,6 +123,18 @@ export const SAME_IN_SPANISH = new Set<string>([
   "step.fwd",
   "step.bwd",
   "xray.bwd",
+  // Names of matrices, as in the papers, and sizes.
+  "net.m.q",
+  "net.m.k",
+  "net.m.v",
+  "net.m.mixed",
+  "net.m.w_q",
+  "net.m.w_k",
+  "net.m.w_v",
+  "net.m.w_fc1",
+  "net.m.w_fc2",
+  "net.size",
+  "net.sizeHeads",
 ]);
 
 const keys = Object.keys(en) as MessageKey[];

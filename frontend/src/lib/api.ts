@@ -88,6 +88,12 @@ export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];
 export type DatasetExample = components["schemas"]["DatasetExample"];
 export type XrayIndex = components["schemas"]["XrayIndex"];
+export type FlowIndex = components["schemas"]["FlowIndex"];
+export type FlowShape = components["schemas"]["FlowShape"];
+export type FlowFrame = components["schemas"]["FlowFrame"];
+export type FlowArray = components["schemas"]["FlowArray"];
+export type FlowNeuron = components["schemas"]["FlowNeuron"];
+export type FlowTensors = components["schemas"]["FlowTensors"];
 export type XraySampleInfo = components["schemas"]["XraySampleInfo"];
 export type XraySample = components["schemas"]["XraySample"];
 export type XrayAttention = components["schemas"]["XrayAttention"];
@@ -175,6 +181,11 @@ export const api = {
   camEvolution: (id: string, k: number) => getJson<CamEvolution>(runPath(id, `cases/${k}/evolution`)),
   embeddings: (id: string, epoch: number | null, method: "pca" | "umap") =>
     getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
+  flow: (id: string) => getJson<FlowIndex>(runPath(id, "flow")),
+  flowFrame: (id: string, step: number, sample: number) => getJson<FlowFrame>(runPath(id, "flow/frame") + query({ step, sample })),
+  flowNeuron: (id: string, sample: number, block: number, neuron: number) =>
+    getJson<FlowNeuron>(runPath(id, "flow/neuron") + query({ sample, block, neuron })),
+  flowTensors: (id: string, step: number, block: number) => getJson<FlowTensors>(runPath(id, "flow/tensors") + query({ step, block })),
   xray: (id: string) => getJson<XrayIndex>(runPath(id, "xray")),
   xraySample: (id: string, epoch: number, sample: number) =>
     getJson<XraySample>(runPath(id, "xray/sample") + query({ epoch, sample })),

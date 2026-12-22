@@ -291,3 +291,70 @@ code,
 pre {
   font-family: var(--font-mono);
 }
+
+/* The 3D view (components/inside/Net3D): controls on the dark slab read the dark tokens in both
+ * themes, and the labels are HTML placed over the canvas by lib/net3d/stage.ts. */
+.on-slab {
+  --page: #0b0e12;
+  --surface: #0b0e12;
+  --surface-2: #1b2027;
+  --ink: #eceef0;
+  --ink-2: #a9b0b7;
+  --ink-3: #a9b0b7;
+  --rule: #2a313a;
+  --rule-soft: #1f252c;
+  --rule-strong: #59626a;
+  --accent: #7fb0ea;
+  --accent-strong: #abccf4;
+  --accent-soft: #1a2a3d;
+  --on-accent: #0b1622;
+  color: var(--ink);
+  color-scheme: dark;
+}
+.net3d-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #a9b0b7;
+  will-change: transform;
+}
+button.net3d-label {
+  pointer-events: auto;
+  cursor: pointer;
+  min-width: 26px;
+  padding: 3px 6px;
+  border: 1px solid #38414b;
+  border-radius: 3px;
+  background: #12171dcc;
+  color: #eceef0;
+  font-variant-numeric: tabular-nums;
+}
+button.net3d-label:hover,
+button.net3d-label:focus-visible {
+  border-color: #eceef0;
+}
+.net3d-class {
+  max-width: 206px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #eceef0;
+}
+.net3d-slab {
+  max-width: 92px;
+  white-space: normal;
+  text-align: center;
+  color: #eceef0;
+}
+.net3d-slab small {
+  display: block;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #a9b0b7;
+}
+.net3d-tight small {
+  display: none;
+}

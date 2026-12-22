@@ -4523,6 +4523,8 @@ export interface components {
              * @description Batch of the predicted costs.
              */
             batch: number;
+            /** @description Sizes of its blocks, for the 3D figure; null if they are not timm's standard ViT block. */
+            block?: components["schemas"]["FlowShape"] | null;
             /** Costs */
             costs: components["schemas"]["ModelGpuCost"][];
             /** Doc Url */

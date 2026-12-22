@@ -111,3 +111,12 @@ def test_the_catalogue_does_not_import_torch():
             "ModelCatalog(S(runs=lambda: [], ranking_rows=lambda: [])).view('resnet50'); "
             "sys.exit(int('torch' in sys.modules or 'timm' in sys.modules))")
     assert subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2]).returncode == 0
+
+
+def test_only_standard_vits_carry_the_sizes_of_their_block():
+    """The 3D figure draws them to scale: they come from the network, and the parameters must match."""
+    catalog = ModelCatalog(_Store([]))
+    b = catalog.view(VIT_B).block
+    assert (b.grid, b.n_prefix, b.heads, b.dim, b.units, b.blocks) == ([14, 14], 1, 12, 768, 3072, 12)
+    assert catalog.view("ijepa_vith14_1k").block.has_cls is False
+    assert catalog.view(SWIN).block is None and catalog.view("eva02_small_patch14_224").block is None

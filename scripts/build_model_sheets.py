@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.model_profile import fix_full_width, saved_activation_gb  # noqa: E402
 from src.models.backbones import resolve_backbone  # noqa: E402
 from src.models.cards import CARDS, SHEETS_PATH, ModelCard, card_for  # noqa: E402
+from src.training.flow import shape_of, unsupported_reason  # noqa: E402
 
 _STAGE_DIGITS = 5
 
@@ -287,7 +288,12 @@ def sheet(card: ModelCard) -> dict:
     boxes, summary = seen_boxes(net, stages, size)
     return {"img_size": size, "params": n_params, "features": feats, "gflops": round(total, 4),
             "saved_gb": round(saved, 4), "saved_amp_gb": saved_amp, "patch": card.patch, "convolutional": card.family in CONV_FAMILIES,
-            "stages": rows, "seen": boxes, "summary": summary, **meta}
+            "stages": rows, "seen": boxes, "summary": summary, "block": block_shape(net), **meta}
+
+
+def block_shape(net: nn.Module) -> dict | None:
+    """The sizes that the 3D figure of a block needs, only for ViTs with timm's standard block."""
+    return None if unsupported_reason(net) else shape_of(net)
 
 
 CONV_FAMILIES = {"convnext", "resnet", "efficientnet"}
