@@ -502,3 +502,16 @@ def test_a_run_is_checked_against_its_prediction_and_its_benchmark(client):
 
 def test_the_check_of_an_unknown_run_is_404(client):
     assert client.get("/api/runs/01012020_000000/check").status_code == 404
+
+
+def test_while_checking_it_does_not_claim_there_are_no_runs():
+    from types import SimpleNamespace
+
+    from src.api.predictor import trust
+    from src.api.predictor_runs import Snapshot
+
+    def said(running: bool) -> str:
+        snap = Snapshot(records=[], total=5, done=0 if running else 5, running=running)
+        return trust(SimpleNamespace(engine=SimpleNamespace(snapshot=lambda: snap)), "Tesla T4").sentence
+    assert said(True) == "Still checking the runs (0 of 5)."
+    assert "not checked" in said(False)

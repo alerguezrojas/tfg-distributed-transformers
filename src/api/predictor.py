@@ -201,12 +201,14 @@ def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
     errors = [r.error_pct for r in snap.records
               if r.error_pct is not None and target is not None and r.gpu == target.name]
     median = typical_abs_error(errors)
-    sentence = validation_sentence(errors, target.name if target else gpu)
+    # Until every run has been checked, finding none on this GPU says nothing.
+    sentence = "" if snap.running and not errors else \
+        validation_sentence(errors, target.name if target else gpu)
     if snap.running:
         sentence += tr(" Still checking the runs ({d} of {t}).",
                        " Aún se están comprobando los runs ({d} de {t}).", d=snap.done, t=snap.total)
     return schemas.PredictorTrust(gpu=gpu, n_runs=len(errors), median_abs_pct=median,
-                                  sentence=sentence, done=snap.done, total=snap.total,
+                                  sentence=sentence.strip(), done=snap.done, total=snap.total,
                                   running=snap.running)
 
 
