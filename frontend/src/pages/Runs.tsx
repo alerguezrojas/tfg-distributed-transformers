@@ -105,7 +105,7 @@ export function RunsPage() {
       {/* Sticky under the bars, with the head of the table under it (--filter-bar-h in index.css). */}
       <div
         ref={filterBar}
-        className="z-20 -mx-4 flex flex-wrap gap-2 bg-page px-4 py-2 sm:sticky sm:top-[var(--sticky-top)] md:-mx-5 md:px-5"
+        className="z-20 flex flex-wrap gap-2 bg-page py-2 sm:sticky sm:top-[var(--sticky-top)]"
       >
         <div className="relative min-w-48 flex-1 sm:max-w-72">
           <Input

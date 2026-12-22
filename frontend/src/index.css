@@ -119,8 +119,6 @@
     --r-button: 6px;
     --w-medium: 510;
     --w-strong: 590;
-    --title-face: var(--font-sans);
-    --w-title: 510;
     --pop: 0 0 0 1px #23252a, 0 4px 32px rgb(8 9 10 / 0.6);
     color-scheme: dark;
   }
@@ -178,8 +176,6 @@
   --r-button: 6px;
   --w-medium: 510;
   --w-strong: 590;
-  --title-face: var(--font-sans);
-  --w-title: 510;
   --pop: 0 0 0 1px #23252a, 0 4px 32px rgb(8 9 10 / 0.6);
   color-scheme: dark;
 }
@@ -381,6 +377,17 @@ table,
 }
 
 @layer components {
+  .page-w {
+    width: 100%;
+    max-width: 94rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 48rem) {
+    .page-w {
+      padding-inline: 1.5rem;
+    }
+  }
   /* Titles: the serif of Steep in light, the sans of Linear in dark. */
   .display {
     font-family: var(--title-face);

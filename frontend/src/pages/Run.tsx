@@ -76,7 +76,7 @@ function RunBar({ detail }: { detail: RunDetail }) {
     <>
       {/* Sticky under the main bar from ``sm`` up; its height reaches the CSS as --run-bar-h. */}
       <div ref={bar} className="z-20 border-b border-rule bg-page sm:sticky sm:top-[var(--nav-h)]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-2.5 md:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 page-w pt-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm">
             <Link to="/runs" className="text-ink-2 hover:text-ink">
               {t("nav.runs")}

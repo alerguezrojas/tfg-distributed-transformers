@@ -78,7 +78,7 @@ export function RunOverview() {
   return (
     <>
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="mx-auto flex max-w-[1280px] flex-col gap-4 pt-7 pb-16 md:px-6">
+      <Page className="flex flex-col gap-4 pt-7 pb-16">
         <header id="summary" className="flex flex-col gap-3 pb-3">
           <h1 className="m-0 display text-[2.5rem] leading-[1.15] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
             {runHeading(run.model, run.dataset)}

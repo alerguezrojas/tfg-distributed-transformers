@@ -120,7 +120,7 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
       aria-label={t("secnav.label")}
       className={slot ? undefined : "z-20 border-b border-rule bg-page sm:sticky sm:top-[var(--bars-h)]"}
     >
-      <ul className={cn("m-0 flex list-none gap-4 overflow-x-auto p-0", !slot && "px-4 md:px-6")}>
+      <ul className={cn("m-0 flex list-none gap-4 overflow-x-auto p-0", !slot && "page-w")}>
         {shown.map((s, i) => (
           <li key={s.id} className="shrink-0">
             <a

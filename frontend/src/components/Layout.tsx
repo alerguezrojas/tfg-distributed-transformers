@@ -68,7 +68,7 @@ export function Layout() {
         ref={bar}
         className="z-30 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-rule bg-side px-4 py-2 max-lg:border-b max-sm:gap-x-2 max-sm:px-3 sm:sticky sm:top-0 lg:fixed lg:inset-y-0 lg:left-0 lg:w-56 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-6 lg:overflow-y-auto lg:border-r lg:px-3 lg:py-4"
       >
-        <Link to="/runs" className="display text-[1.3125rem] text-ink hover:text-ink hover:no-underline lg:px-2">
+        <Link to="/runs" className="display inline-flex min-h-6 items-center text-[1.3125rem] text-ink hover:text-ink hover:no-underline lg:px-2">
           ParaViT-Lab
         </Link>
         <button
@@ -108,7 +108,7 @@ export function Layout() {
           ))}
         </nav>
         <div className="flex items-center gap-2 lg:mt-auto lg:flex-wrap lg:px-2">
-          <a href={classicUrl()} target="_blank" rel="noreferrer" className="basis-full text-ui text-ink-2 hover:text-ink max-lg:hidden">
+          <a href={classicUrl()} target="_blank" rel="noreferrer" className="flex min-h-6 basis-full items-center text-ui text-ink-2 hover:text-ink max-lg:hidden">
             {t("nav.classic")}
             <span className="sr-only"> {t("nav.newTab")}</span>
           </a>
@@ -145,7 +145,7 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={cn("cursor-pointer text-xs", o.value === value ? "font-medium text-ink underline underline-offset-4" : "text-ink-2 hover:text-ink")}
+          className={cn("min-h-6 cursor-pointer text-xs", o.value === value ? "font-medium text-ink underline underline-offset-4" : "text-ink-2 hover:text-ink")}
         >
           {o.label}
         </button>
@@ -154,7 +154,8 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
   );
 }
 
-/** The width and gutters of a page's content: all the screen up to where lines get too long. */
+/** The content of a page: one measure for all of them (``page-w``), centred in what the menu leaves
+ * free; the bars over it use the same one, so that everything shares its edges on a wide screen. */
 export function Page({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <main className={cn("min-w-0 max-w-[1720px] px-4 py-4 md:px-5", className)}>{children}</main>;
+  return <main className={cn("page-w min-w-0 py-4", className)}>{children}</main>;
 }
