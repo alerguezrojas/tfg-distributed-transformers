@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLiveMs } from "../lib/live";
-import { Link, useOutletContext } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { t, useT } from "../i18n";
 import { CaseViewer } from "../components/overview/CaseViewer";
 import { ClassSection } from "../components/overview/ClassSection";
 import { InsideBlock } from "../components/overview/InsideBlock";
-import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
-import { LearningWindow } from "../components/overview/LearningWindow";
+import type { Kpi } from "../components/overview/Figure";
+import { LearningCards } from "../components/overview/LearningCards";
 import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
-import { NoteList, Section, type Tone } from "../components/ui/primitives";
+import { NoteList, type Tone } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
 import { api, type ClassReport, type RunDetail } from "../lib/api";
 import { fmtEnergy } from "../lib/details";
@@ -18,7 +18,7 @@ import { runHeading } from "../lib/names";
 import { kpiBand } from "../lib/overview";
 import { fmtDate, fmtDuration, fmtMetric } from "../lib/utils";
 
-/** The figures of the band under the header (see ``kpiBand``), as strip items. */
+/** The figures of the run (see ``kpiBand``): the first is the main metric. */
 export function runKpis(d: RunDetail, report?: ClassReport | null): Kpi[] {
   return kpiBand(d, report).map((k) => ({
     label: k.label,
@@ -59,10 +59,10 @@ export function problemNotes(d: RunDetail): { level: Tone; text: string }[] {
 /** The sections of the page, for the "On this page" bar (the ones this run has no data for are left out). */
 const SECTIONS = [
   ["summary", "secnav.summary"],
-  ["case", "secnav.case"],
   ["learned", "secnav.learned"],
-  ["inside", "secnav.inside"],
+  ["case", "secnav.case"],
   ["classes", "secnav.classes"],
+  ["inside", "secnav.inside"],
   ["details", "secnav.details"],
 ] as const;
 
@@ -78,13 +78,16 @@ export function RunOverview() {
   return (
     <>
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-4">
-        <header id="summary" className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
-          <div className="flex min-w-0 flex-col gap-1">
-          {/* The run bar above already shows the name in sight; the heading stays for screen readers. */}
-          <h1 className="sr-only">{runHeading(run.model, run.dataset)}</h1>
-          <p className="m-0 max-w-[90ch] text-base font-medium">{verdict.headline}</p>
-          <dl className="m-0 flex flex-wrap gap-x-5 gap-y-0.5 text-ui">
+      <Page className="mx-auto flex max-w-[1280px] flex-col gap-4 pt-7 pb-16 md:px-6">
+        <header id="summary" className="flex flex-col gap-3 pb-3">
+          <h1 className="m-0 font-title text-[2.5rem] leading-[1.15] font-[var(--w-title)] tracking-[-0.018em] [overflow-wrap:anywhere] max-sm:text-[1.875rem]">
+            {runHeading(run.model, run.dataset)}
+          </h1>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+            <p className="m-0 max-w-[80ch] text-base text-ink">{verdict.headline}</p>
+            <PredictLink runId={run.id} />
+          </div>
+          <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1 text-ui">
             {runFacts(detail).map(([k, v]) => (
               <div key={k} className="flex gap-1.5">
                 <dt className="text-ink-2">{k}</dt>
@@ -92,31 +95,20 @@ export function RunOverview() {
               </div>
             ))}
           </dl>
-          </div>
-          <PredictLink runId={run.id} />
         </header>
 
-        <KpiStrip items={runKpis(detail, report.data)} label={t("overview.results")} />
+        <LearningCards detail={detail} kpis={runKpis(detail, report.data)} />
+        {notes.length > 0 && <NoteList items={notes} />}
 
         <CaseViewer runId={run.id} />
 
-        <Section
-          id="learned"
-          title={t("overview.learned")}
-          description={t("overview.learnedDesc", { metric: detail.metric_name })}
-          actions={detail.curves.length > 1 ? <Link to={`/runs/${run.id}/training?view=replay`} className="text-ui">{t("replay.open")}</Link> : undefined}
-        >
-          <div className="flex flex-col gap-4">
-            <LearningWindow detail={detail} />
-            {notes.length > 0 && <NoteList items={notes} />}
-          </div>
-        </Section>
-
-        <InsideBlock runId={run.id} hasLayers={detail.has_layers} />
-
         <ClassSection runId={run.id} />
 
-        <RunDetailsSection detail={detail} />
+        {/* Side by side when the run has both; the details alone take the whole row. */}
+        <div className="grid items-start gap-4 lg:grid-cols-2 [&>:only-child]:col-span-full">
+          <InsideBlock runId={run.id} hasLayers={detail.has_layers} />
+          <RunDetailsSection detail={detail} />
+        </div>
       </Page>
     </>
   );

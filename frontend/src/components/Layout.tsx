@@ -1,4 +1,4 @@
-import { Monitor, Moon, Search, Sun } from "lucide-react";
+import { Activity, Boxes, Columns2, Gauge, Images, Monitor, Moon, Play, Rows3, Search, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
@@ -27,15 +27,15 @@ function classicUrl(): string {
 /** The pages of the dashboard: what is trained, and what helps to decide what to train. */
 const NAV = [
   [
-    { to: "/runs", label: "nav.runs" },
-    { to: "/live", label: "nav.live" },
-    { to: "/compare", label: "nav.compare" },
-    { to: "/launch", label: "nav.launch" },
+    { to: "/runs", label: "nav.runs", icon: Rows3 },
+    { to: "/live", label: "nav.live", icon: Activity },
+    { to: "/compare", label: "nav.compare", icon: Columns2 },
+    { to: "/launch", label: "nav.launch", icon: Play },
   ],
   [
-    { to: "/predictor", label: "nav.predictor" },
-    { to: "/datasets", label: "nav.dataset" },
-    { to: "/models", label: "nav.models" },
+    { to: "/predictor", label: "nav.predictor", icon: Gauge },
+    { to: "/datasets", label: "nav.dataset", icon: Images },
+    { to: "/models", label: "nav.models", icon: Boxes },
   ],
 ] as const;
 
@@ -79,12 +79,12 @@ export function Layout() {
 
   const keys = isMac() ? "Cmd K" : "Ctrl K";
   return (
-    <div className="min-h-screen lg:pl-52">
+    <div className="min-h-screen lg:pl-56">
       {/* Up to ``lg`` it is a sticky top bar and its height reaches the CSS as --nav-h; from there on
           it is beside the page and takes nothing from the top (index.css). */}
       <header
         ref={bar}
-        className="on-slab z-30 flex flex-wrap items-center gap-x-5 gap-y-1.5 bg-page px-4 py-2 max-sm:gap-x-2 max-sm:px-3 sm:sticky sm:top-0 lg:fixed lg:inset-y-0 lg:left-0 lg:w-52 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-5 lg:overflow-y-auto lg:px-3 lg:py-4"
+        className="z-30 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-rule bg-side px-4 py-2 max-lg:border-b max-sm:gap-x-2 max-sm:px-3 sm:sticky sm:top-0 lg:fixed lg:inset-y-0 lg:left-0 lg:w-56 lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-5 lg:overflow-y-auto lg:border-r lg:px-3 lg:py-4"
       >
         <Link to="/runs" className="flex items-center gap-2.5 text-[15px] font-semibold text-ink hover:text-ink hover:no-underline lg:px-2">
           <Mark />
@@ -95,7 +95,7 @@ export function Layout() {
           onClick={() => setPaletteOpen(true)}
           aria-label={t("palette.openLabel", { keys })}
           aria-haspopup="dialog"
-          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-rule bg-surface-2 px-2.5 text-ui text-ink-2 hover:border-rule-strong hover:text-ink max-lg:order-last max-lg:ml-auto"
+          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-rule bg-page px-2.5 text-ui text-ink-2 hover:border-rule-strong hover:text-ink max-lg:order-last max-lg:ml-auto"
         >
           <Search aria-hidden size={14} strokeWidth={1.5} />
           <span className="max-sm:hidden">{t("palette.open")}</span>
@@ -104,17 +104,18 @@ export function Layout() {
         <nav aria-label={t("nav.main")} className="flex flex-wrap gap-x-4 text-ui max-lg:order-last max-lg:basis-full lg:flex-col lg:gap-5">
           {NAV.map((group, g) => (
             <div key={g} className="contents lg:flex lg:flex-col lg:gap-px">
-              {group.map(({ to, label }) => (
+              {group.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center rounded-control py-1 hover:no-underline lg:px-2 lg:py-1.5",
-                      isActive ? "font-semibold text-ink hover:text-ink lg:bg-surface-2" : "text-ink-2 hover:text-ink",
+                      "flex items-center gap-2.5 rounded-control py-1 hover:no-underline lg:px-2 lg:py-1.5",
+                      isActive ? "font-medium text-ink hover:text-ink lg:bg-surface-2" : "text-ink-2 hover:text-ink",
                     )
                   }
                 >
+                  <Icon aria-hidden size={16} strokeWidth={1.6} className="shrink-0 max-lg:hidden" />
                   {t(label)}
                   {to === "/live" && running > 0 && (
                     <span className="ml-1.5 inline-flex items-center gap-1 tabular-nums lg:ml-auto">

@@ -230,6 +230,7 @@ export const en = {
   "learn.shaded": "Shaded: validation loss rising",
   "learn.labelMetric": "Validation {metric} by epoch",
   "learn.labelLoss": "Training and validation loss by epoch",
+  "learn.others": "Other metrics",
   "learn.tabs": "Curve",
 
   // Run details

@@ -1,8 +1,7 @@
 // Building blocks of the visual system (docs/web_v2.md, "Sistema visual"), owned by the project.
-// A workbench, not an article: a grey desk with white panels, each with a one-line head (title, help,
-// actions) and its content right under it. Help is one click away (Info), never a paragraph beside
+// Cards on the page, each with a one-line head (title, help, actions) and its content right under it. Help is one click away (Info), never a paragraph beside
 // the figure. Colour belongs to the data: the interface marks what is selected with ink and weight,
-// and the accent is only for links and the focus ring. No shadows, upper-case labels or question titles.
+// the accent is only for links and the focus ring, and ``action`` for the main button. No upper-case labels or question titles.
 import { AlertOctagon, AlertTriangle, ChevronRight, CircleHelp, Info, type LucideIcon } from "lucide-react";
 import { useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { t } from "../../i18n";
@@ -43,7 +42,7 @@ export function Help({ about, children }: { /** What it explains, for its access
         id={id}
         role="note"
         hidden={!open}
-        className="absolute top-full left-0 z-40 mt-1 w-[min(22rem,70vw)] rounded-surface border border-rule-strong bg-surface px-3 py-2.5 text-ui font-normal text-ink"
+        className="absolute top-full left-0 z-40 mt-1 w-[min(22rem,70vw)] rounded-control bg-page px-3.5 py-3 text-ui font-normal text-ink shadow-pop"
       >
         {children}
       </span>
@@ -132,7 +131,7 @@ export function Section({
   const help = typeof description === "string" ? description : null;
   return (
     <section id={id} className={cn("panel min-w-0", className)}>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule-soft px-4 py-1.5">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 pt-4">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3">
           <span className="flex items-center gap-1">
             <h2 className="m-0 text-base font-semibold">{title}</h2>
@@ -142,7 +141,7 @@ export function Section({
         </div>
         {actions}
       </div>
-      <div className={cn("flex min-w-0 flex-col", !flush && "gap-4 p-4")}>{children}</div>
+      <div className={cn("flex min-w-0 flex-col", flush ? "pt-3" : "gap-4 px-5 pt-3 pb-5")}>{children}</div>
     </section>
   );
 }
@@ -256,7 +255,7 @@ export function EmptyState({
 }
 
 const control =
-  "h-8 rounded-control border border-rule-strong bg-surface px-2.5 text-ui text-ink placeholder:text-ink-2";
+  "h-8 rounded-control border border-rule bg-page px-2.5 text-ui text-ink placeholder:text-ink-2";
 
 export function Button({
   primary,
@@ -267,8 +266,8 @@ export function Button({
     <button
       className={cn(
         control,
-        "inline-flex cursor-pointer items-center gap-1.5 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
-        primary && "border-ink bg-ink text-page hover:bg-ink hover:opacity-90",
+        "inline-flex cursor-pointer items-center gap-1.5 rounded-button px-3.5 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50",
+        primary && "border-action bg-action font-medium text-on-action hover:bg-action hover:opacity-90",
         className,
       )}
       {...p}
@@ -308,23 +307,24 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
-  /** ``tabs``: words on a rule, for choosing what the page below shows. */
+  /** ``tabs``: pills without a tray, for choosing what the page below shows. */
   look?: "buttons" | "tabs";
 }
 
-const TAB = "min-h-9 cursor-pointer border-b-2 text-ui whitespace-nowrap";
-const TAB_ON = "border-ink font-semibold text-ink";
-const TAB_OFF = "border-transparent text-ink-2 hover:text-ink";
-const SEGMENT = "h-8 cursor-pointer px-3 text-ui whitespace-nowrap border border-rule-strong -ml-px first:ml-0 first:rounded-l-control last:rounded-r-control";
-// The selected one is outlined in ink, over its neighbours; no fill, so several in a row stay quiet.
-const SEGMENT_ON = "relative z-[1] border-ink font-semibold text-ink";
-const SEGMENT_OFF = "text-ink-2 hover:bg-surface-2 hover:text-ink";
+/** A tab is a pill: the selected one is filled. The tabs of a run (pages/Run.tsx) use them too. */
+export const TAB = "inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-full border px-3 text-ui whitespace-nowrap hover:no-underline";
+export const TAB_ON = "border-rule bg-surface-2 font-medium text-ink hover:text-ink";
+export const TAB_OFF = "border-transparent text-ink-2 hover:bg-surface-2 hover:text-ink";
+const SEGMENT = "inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-ui whitespace-nowrap";
+// The options share a tray; the selected one is a raised pill on it.
+const SEGMENT_ON = "bg-raised font-medium text-ink";
+const SEGMENT_OFF = "text-ink-2 hover:text-ink";
 
-/** Choose one of a few: joined buttons with the selected one outlined in ink, or tabs. */
+/** Choose one of a few: pills on a tray with the selected one raised, or tabs. */
 export function Segmented<T extends string>({ label, options, value, onChange, className, look = "buttons" }: SegmentedProps<T>) {
   const tabs = look === "tabs";
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex max-w-full overflow-x-auto", tabs && "gap-5", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex max-w-full overflow-x-auto", tabs ? "gap-1" : "rounded-full bg-surface-2 p-0.5", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -362,8 +362,8 @@ export function Toggle({ on, className, ...props }: ButtonHTMLAttributes<HTMLBut
       type="button"
       aria-pressed={on}
       className={cn(
-        "min-h-8 max-w-full cursor-pointer overflow-hidden rounded-control border px-2.5 text-ui text-ellipsis whitespace-nowrap",
-        on ? "border-ink font-semibold text-ink" : "border-rule text-ink-2 hover:border-rule-strong hover:text-ink",
+        "min-h-8 max-w-full cursor-pointer overflow-hidden rounded-full border px-3 text-ui text-ellipsis whitespace-nowrap",
+        on ? "border-ink-2 bg-raised font-medium text-ink" : "border-rule text-ink-2 hover:border-rule-strong hover:text-ink",
         className,
       )}
       {...props}
@@ -371,10 +371,10 @@ export function Toggle({ on, className, ...props }: ButtonHTMLAttributes<HTMLBut
   );
 }
 
-/** Tabs: words on a rule, the selected one underlined in ink (like the tabs of a run). */
+/** Tabs: pills, the selected one filled (like the tabs of a run). */
 export function Tabs<T extends string>({ label, tabs, value, onChange, panelId }: TabsProps<T>) {
   return (
-    <div role="tablist" aria-label={label} className="flex max-w-full gap-5 self-start overflow-x-auto">
+    <div role="tablist" aria-label={label} className="flex max-w-full gap-1 self-start overflow-x-auto">
       {tabs.map(([id, text]) => (
         <button
           key={id}

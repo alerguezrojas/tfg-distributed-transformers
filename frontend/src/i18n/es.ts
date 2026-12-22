@@ -231,6 +231,7 @@ export const es: Record<MessageKey, string> = {
   "learn.shaded": "Sombreado: la pérdida de validación sube",
   "learn.labelMetric": "{metric} de validación por época",
   "learn.labelLoss": "Pérdida de entrenamiento y de validación por época",
+  "learn.others": "Otras métricas",
   "learn.tabs": "Curva",
 
   // Run details

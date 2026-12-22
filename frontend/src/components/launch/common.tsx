@@ -138,7 +138,7 @@ export function RunLink({ job, className }: { job: Pick<JobRow, "run_id" | "stat
 export function RelaunchLink({ kind, id, className }: { kind: From["kind"]; id: string; className?: string }) {
   const t = useT();
   return (
-    <Link to={relaunchPath(kind, id)} className={cn("inline-flex h-8 items-center rounded-control border border-rule-strong bg-surface px-2.5 text-ui text-ink no-underline hover:bg-surface-2", className)}>
+    <Link to={relaunchPath(kind, id)} className={cn("inline-flex h-8 items-center rounded-button bg-action px-3.5 text-ui font-medium text-on-action no-underline hover:text-on-action hover:no-underline hover:opacity-90", className)}>
       {t("launch.relaunch")}
     </Link>
   );

@@ -53,7 +53,7 @@ function ClassFigure({ runId, r, epoch, total, panel }: { runId: string; r: Clas
   return (
     <figure className="m-0">
       <div className="overflow-x-auto">
-        <table className="w-full table-fixed border-separate border-spacing-0 text-ui" style={{ minWidth: 420 + r.classes.length * 48 }}>
+        <table className="w-full table-fixed border-separate border-spacing-[3px] text-ui" style={{ minWidth: 420 + r.classes.length * 48 }}>
           <caption className="sr-only">{t("classes.matrixCaption")}</caption>
           <colgroup>
             {withImages && <col className="w-15" />}
@@ -123,7 +123,7 @@ function ClassRow({ runId, r, i, row, panel, withImages }: { runId: string; r: C
           <td
             key={r.classes[j]}
             title={cellTitle(r.classes, i, j, n, support)}
-            className={cn("tnum h-[50px] border border-surface text-center", i === j && "font-semibold", isDeepCell(share) ? "text-on-accent" : "text-ink")}
+            className={cn("tnum h-[50px] rounded-[8px] text-center", i === j && "font-semibold", isDeepCell(share) ? "text-on-accent" : "text-ink")}
             style={{ background: `color-mix(in srgb, var(--accent) ${shadePercent(share)}%, var(--surface-2))` }}
           >
             {n}
@@ -133,8 +133,8 @@ function ClassRow({ runId, r, i, row, panel, withImages }: { runId: string; r: C
       <td className="pl-6">
         <div className="flex items-center gap-2.5" role="img" aria-label={t("classes.recall", { value: fmtRecall(recall) })}>
           <span className="tnum w-9 text-right font-semibold">{fmtRecall(recall)}</span>
-          <span className="relative h-1 min-w-0 flex-1 bg-rule">
-            <span className="absolute inset-y-0 left-0 bg-ink" style={{ width: `${recall != null ? (recall * 100).toFixed(1) : 0}%` }} />
+          <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2">
+            <span className="absolute inset-y-0 left-0 rounded-full bg-ink" style={{ width: `${recall != null ? (recall * 100).toFixed(1) : 0}%` }} />
           </span>
         </div>
       </td>

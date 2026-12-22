@@ -12,7 +12,7 @@ function Row({ name, value }: { name: string; value: string }) {
   );
 }
 
-const LIST = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-x-10";
+const LIST = "m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] gap-x-10";
 
 /** "Run details": a readable summary in two columns (what was trained, on what, how, where and
  * for how long) and, folded below it, every setting the run recorded and the command. */
@@ -35,7 +35,7 @@ export function RunDetailsSection({ detail }: { detail: RunDetail }) {
           </summary>
           <div className="flex flex-col gap-4 pt-3">
             {detail.command && (
-              <pre className="m-0 rounded-[2px] bg-surface-2 px-4 py-3 text-xs leading-5 break-words whitespace-pre-wrap">
+              <pre className="m-0 rounded-control bg-surface-2 px-4 py-3 text-xs leading-5 break-words whitespace-pre-wrap">
                 {detail.command}
               </pre>
             )}
