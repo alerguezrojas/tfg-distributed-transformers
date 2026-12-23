@@ -25,8 +25,9 @@ def render(c: InspectorCtx) -> None:
         return
     d = c.epoch_data()
     if d.embeddings is None:
-        st.info("This run did not save embeddings. Enable them with `monitor.embeddings: true` "
-                "(default) together with `--monitor`.")
+        st.info("This epoch has no embeddings: only the first, best and last epochs and one every "
+                "`monitor.embeddings_every` keep them. If no epoch has them, enable them with "
+                "`monitor.embeddings: true` (default) together with `--monitor`.")
         return
     has_umap = importlib.util.find_spec("umap") is not None
     a, b = st.columns([1, 2])

@@ -518,8 +518,10 @@ def _cartography_parts(run: RunData, epochs: list[int], pg: _Page) -> list[Any]:
 
 def _embedding_parts(ev: Evaluation | None, pg: _Page) -> list[Any]:
     if ev is None or ev.inputs.epoch_data.embeddings is None:
-        return [unavailable("No embeddings were saved.",
-                            "Set monitor.embeddings: true (the default) with --monitor.")]
+        return [unavailable("This epoch has no saved embeddings.",
+                            "Use --monitor with monitor.embeddings: true (the default). Only the "
+                            "first, best and last epochs and one every monitor.embeddings_every "
+                            "keep them.")]
     inp = ev.inputs
     mon, data = inp.monitor, inp.epoch_data
     xy = an.project_2d(data.embeddings, "pca")

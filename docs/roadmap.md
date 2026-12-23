@@ -30,8 +30,8 @@ cambió el código).
    (`paravit compact`, "Espacio en disco"): eventos comprimidos y ficheros repetidos guardados una vez, sin
    perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB. Y **notas y
    etiquetas** en los runs, con lo que cambió respecto al anterior y los filtros de la lista en la dirección.
-   **Siguiente:** (a) guardar menos *embeddings*, lo que más ocupa ya en `logs/`; (b) recomendador de
-   configuración con el predictor. **Propuesto al autor:** lanzar barridos (varios runs cambiando un ajuste),
+   Los entrenamientos nuevos guardan **menos *embeddings*** (`monitor.embeddings_every`): alrededor de un
+   tercio de lo que ocupaban. **Siguiente:** recomendador de configuración con el predictor. **Propuesto al autor:** lanzar barridos (varios runs cambiando un ajuste),
    comparaciones guardadas, probar una imagen desde la web y retirar Streamlit.
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los

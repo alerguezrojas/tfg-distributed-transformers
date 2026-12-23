@@ -14,7 +14,7 @@ from src.data.registry import register_dataset
 from src.data.spec import DatasetSpec
 from src.training.builder import TrainingSessionBuilder
 from src.training.monitor import (
-    grad_cam, layer_group, panel_positions, select_indices, thumbnails,
+    SpacedEpochs, drop_array, grad_cam, layer_group, panel_positions, select_indices, thumbnails,
 )
 
 
@@ -245,6 +245,62 @@ def test_monitor_every_n_epochs_keeps_the_last(tmp_path, monkeypatch, toy):
                                  "layers": False})
     files = sorted(p.name for p in (log_dir / "inspect_t").glob("epoch_*.npz"))
     assert files == ["epoch_002.npz", "epoch_003.npz"]
+
+
+def _kept(epochs, best, spacing=5):
+    """Epochs that end up with embeddings, inspecting ``epochs`` with new bests at ``best``."""
+    spaced, have = SpacedEpochs(spacing), set()
+    for e in epochs:
+        have.add(e)
+        have -= set(spaced.add(e, e in best))
+    return sorted(have)
+
+
+@pytest.mark.parametrize("epochs, best, spacing, kept", [
+    (range(1, 13), {1, 2, 4}, 5, [1, 4, 6, 11, 12]),       # first, spaced, best and last
+    (range(1, 9), {1, 2, 3, 8}, 5, [1, 6, 8]),             # an old best is let go
+    (range(1, 4), {1}, 1, [1, 2, 3]),                      # 1 = every epoch
+    (range(2, 21, 2), {2, 4}, 5, [2, 4, 8, 14, 20]),       # with monitor.every: 2
+    ([1], {1}, 5, [1]),
+    (range(1, 5), set(), 5, [1, 4]),                       # the metric never improves
+])
+def test_which_epochs_keep_their_embeddings(epochs, best, spacing, kept):
+    assert _kept(epochs, best, spacing) == kept
+
+
+def test_embeddings_are_spaced_and_nothing_else_is_lost(tmp_path, monkeypatch, toy):
+    spec = toy("toy_spaced", ("a", "b", "c"), "multiclass")
+    base = {"enabled": True, "samples": 6, "gradcam": 2}
+    _, every = _train(tmp_path / "every", monkeypatch, spec, epochs=5,
+                      monitor={**base, "embeddings_every": 1})
+    _, spaced = _train(tmp_path / "spaced", monkeypatch, spec, epochs=5, monitor=base)
+    best = {e["epoch"] for e in _events(spaced) if e["type"] == "epoch_end" and e["is_best"]}
+    have = []
+    for e in range(1, 6):
+        name = f"inspect_t/epoch_{e:03d}.npz"
+        with np.load(every / name) as a, np.load(spaced / name) as b:
+            assert "embeddings" in a.files
+            assert set(a.files) - set(b.files) <= {"embeddings"}
+            for k in b.files:
+                assert a[k].dtype == b[k].dtype
+                np.testing.assert_array_equal(a[k], b[k])
+            if "embeddings" in b.files:
+                have.append(e)
+    assert have == sorted({1, max(best), 5})
+    assert not list((spaced / "inspect_t").glob(".*"))      # no temporaries left
+
+
+def test_a_failed_rewrite_keeps_the_file(tmp_path, monkeypatch):
+    path = tmp_path / "epoch_001.npz"
+    np.savez_compressed(path, probs=np.ones(3), embeddings=np.ones((3, 2)))
+    before = path.read_bytes()
+
+    def full(*_a, **_k):
+        raise OSError("No space left on device")
+    monkeypatch.setattr("src.training.monitor.np.savez_compressed", full)
+    with pytest.raises(OSError):
+        drop_array(path, "embeddings")
+    assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
 
 
 def test_a_broken_dataset_only_warns(tmp_path, monkeypatch, toy):

@@ -534,7 +534,7 @@ export const en = {
   "emb.title": "{method} of the embeddings, epoch {epoch}",
   "emb.label": "Scatter of the {method} projection of the embeddings at epoch {epoch}",
   "emb.samples": "{n} monitored samples",
-  "emb.how": "Each point is a monitored sample, placed by its penultimate-layer vector. Every epoch is projected on its own axes: compare how well the clusters separate, not where they sit. Move the epoch slider to follow the training.",
+  "emb.how": "Each point is a monitored sample, placed by its penultimate-layer vector. Every epoch is projected on its own axes: compare how well the clusters separate, not where they sit. Move the epoch slider to follow the training; it only has the epochs that saved their embeddings.",
   "emb.tipTrue": "true: {name}",
   "emb.tipPred": "predicted: {name}",
   "emb.col.sample": "Sample",

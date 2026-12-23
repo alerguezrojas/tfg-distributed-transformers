@@ -928,8 +928,10 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   - **Ficheros idénticos** de `inspect_*/` (las miniaturas del monitor se repiten en cada run del mismo
     dataset): una sola copia en disco con enlaces duros. Borrar un run no afecta a los demás. Al copiar
     `logs/` a otro disco se separan (`rsync -H` los conserva) y la siguiente pasada los vuelve a juntar.
-  - **Lo que queda** son sobre todo los *embeddings* por época (unos 640 MB): son casi incompresibles (un
-    5 %), así que solo bajarían guardando menos épocas (`monitor.every`) o ninguna (`monitor.embeddings`).
+  - **Lo que queda** son sobre todo los *embeddings* por época (unos 600 MB): son casi incompresibles (un
+    5 %). Los entrenamientos nuevos los conservan solo en algunas épocas (`monitor.embeddings_every`,
+    [`inspeccion.md`](inspeccion.md)); con esa regla, los de esos mismos runs habrían ocupado unos 220 MB.
+    Los que ya están guardados no se tocan.
 - **Índice de runs** (`src/api/index_store.py`): lo calculado de cada run terminado (su resumen en los dos
   idiomas y lo que mide del coste de inspeccionar) se guarda en `~/.cache/paravit/runs_index.sqlite3`. Al
   arrancar, `RunStore.warm()` recorre los runs en segundo plano y solo lee los que el índice no tiene: con

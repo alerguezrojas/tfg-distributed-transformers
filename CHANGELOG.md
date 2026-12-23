@@ -26,6 +26,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- El monitor conserva los *embeddings* de la primera época, una de cada cinco, la mejor y la última, en
+  lugar de todas (`monitor.embeddings_every`; `1` = como antes). Eran lo que más ocupaba en `logs/`; el
+  resto de datos por época no cambia ([`docs/inspeccion.md`](docs/inspeccion.md)).
 - La web guarda en memoria los eventos de los 16 últimos runs abiertos y no los de todos: recién
   arrancada ocupa unos 150 MB, y unos 420 MB la primera vez, cuando tiene que leerlo todo.
 
