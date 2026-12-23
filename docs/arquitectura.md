@@ -210,7 +210,7 @@ Con `--monitor` (o `monitor.enabled`), el builder suscribe dos observadores más
 
 - `PredictionMonitor`: elige con su propia semilla un subconjunto de validación (equilibrado por
   clase si el dataset expone `targets`) y, tras cada época, guarda sus probabilidades, la pérdida
-  por imagen, la entrada de la última capa lineal (*embedding*) y Grad-CAM de un panel, además de
+  por imagen, la entrada de la última capa lineal (*embedding*, que solo conservan algunas épocas) y Grad-CAM de un panel, además de
   las probabilidades de toda la validación. Trabaja en `on_epoch_end`, fuera del tiempo medido, con
   el modelo desenvuelto de DDP y en modo `eval`, y restaura el modo al terminar.
 - `LayerStatsMonitor`: *batch hook* que mide por grupo de capas la norma del gradiente, la de los

@@ -25,6 +25,7 @@ import os
 import time
 import warnings
 from collections import OrderedDict
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -94,6 +95,8 @@ def drop_array(path: Path, key: str) -> None:
     try:
         with tmp.open("wb") as f:
             np.savez_compressed(f, **arrays)
+            f.flush()
+            os.fsync(f.fileno())        # it takes the place of a finished file: on disk first
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -327,7 +330,8 @@ class PredictionMonitor(TrainingListener):
     """Saves what the model predicts for a fixed validation subset, every epoch."""
 
     def __init__(self, trainer, val_dataset, task, classes, sink, log_dir: str | Path,
-                 timestamp: str, config: dict, batch_size: int = 64, num_workers: int = 0):
+                 timestamp: str, config: dict, batch_size: int = 64, num_workers: int = 0,
+                 selection: Callable[[dict], float] | None = None):
         self._trainer = trainer                  # base trainer: .model, .device
         self._task = task
         self._classes = list(classes)
@@ -346,6 +350,9 @@ class PredictionMonitor(TrainingListener):
         self._panel = np.zeros(0, dtype=np.int64)
         self._cam_ok = True
         self._spaced = SpacedEpochs(int(self._cfg["embeddings_every"]))
+        self._selection = selection              # value the best epoch is chosen by
+        self._best_value = -math.inf
+        self._thin_warned = False
         self._xray_pending = None
         self._warned = False
 
@@ -419,6 +426,7 @@ class PredictionMonitor(TrainingListener):
     def on_epoch_end(self, epoch, epochs, train_m, val_m, best, is_best, epoch_time_s):
         if self._indices is None:
             return
+        is_best = self._best_of_run(val_m, is_best)
         every = max(1, int(self._cfg["every"]))
         if epoch % every and epoch != epochs:
             return
@@ -437,13 +445,27 @@ class PredictionMonitor(TrainingListener):
     def _epoch_path(self, epoch: int) -> Path:
         return self.dir / f"epoch_{epoch:03d}.npz"
 
+    def _best_of_run(self, val_m: dict, is_best: bool) -> bool:
+        """Best epoch among those of this run, which is the one the web opens. With ``--resume``
+        the loop's ``is_best`` also competes with the run it continues."""
+        if self._selection is None:
+            return is_best
+        value = self._selection(val_m)
+        if not value > self._best_value:        # NaN never is
+            return False
+        self._best_value = value
+        return True
+
     def _thin_embeddings(self, epoch: int, is_best: bool) -> None:
         """Take the embeddings out of the epochs that no longer need them (``embeddings_every``)."""
         for old in self._spaced.add(epoch, is_best):
             try:
                 drop_array(self._epoch_path(old), "embeddings")
             except Exception as exc:  # noqa: BLE001 — a larger file is no reason to stop
-                self._warn(f"thinning the embeddings of epoch {old}", exc)
+                if not self._thin_warned:       # its own flag: a lost capture must still be said
+                    self._thin_warned = True
+                    warnings.warn(f"prediction monitor: the embeddings of epoch {old} could not be "
+                                  f"removed ({exc!r}); the file stays whole", RuntimeWarning, stacklevel=2)
 
     def _capture(self, epoch: int, val_m: dict) -> Path:
         model = forward_module(self._trainer.model)

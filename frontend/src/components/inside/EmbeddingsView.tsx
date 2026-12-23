@@ -27,8 +27,9 @@ export function EmbeddingsView({ runId }: { runId: string }) {
     // one the server picks, not an error.
     queryFn: () =>
       api.embeddings(runId, epoch, method).catch((e: unknown) => {
-        if (epoch !== null && e instanceof ApiError && e.status === 400) return api.embeddings(runId, null, method);
-        throw e;
+        if (epoch === null || !(e instanceof ApiError) || e.status !== 400) throw e;
+        setEpoch(null); // so that the next refresh asks for it directly
+        return api.embeddings(runId, null, method);
       }),
     refetchInterval: live,
     placeholderData: keepPreviousData,

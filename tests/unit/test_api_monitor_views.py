@@ -4,6 +4,7 @@ los mismos arrays, y, si está en disco, con el run real de PANDA (sus ``inspect
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -108,6 +109,26 @@ def test_embeddings_default_falls_back_to_the_last_epoch(make_client):
     j = c.get(f"/api/runs/{STAMP}/embeddings").json()
     assert j["epochs"] == [1, 3]
     _check_points(c, j, 3)
+
+
+def test_embeddings_taken_out_while_they_are_read(make_client, monkeypatch):
+    """The training rewrites an epoch without them (``monitor.embeddings_every``) between the
+    listing and the reading: the default goes to another epoch and the asked one is a 400."""
+    c = make_client()
+    real, url = monitor_views.cases._epoch, f"/api/runs/{STAMP}/embeddings"
+
+    def thinned(directory, files, epoch):
+        data = real(directory, files, epoch)
+        return replace(data, embeddings=None) if epoch == 3 else data
+    monkeypatch.setattr(monitor_views.cases, "_epoch", thinned)
+    _check_points(c, c.get(url).json(), 1)
+    assert c.get(url + "?epoch=3").status_code == 400
+
+
+def test_an_epoch_without_data_says_which_have_it(make_client):
+    c = make_client(epochs=range(1, 8), emb=(1, 2, 3, 6))
+    got = c.get(f"/api/runs/{STAMP}/embeddings?epoch=4")
+    assert got.status_code == 400 and "1-3, 6)" in got.json()["detail"]
 
 
 def test_embeddings_cache_does_not_leak_the_note_between_methods(make_client, monkeypatch):
