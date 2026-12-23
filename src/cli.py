@@ -395,10 +395,15 @@ def train(
                                 "(see `paravit jobs`); it survives closing the terminal."),
     queue: bool = typer.Option(False, "--queue", help="Add it to the queue instead of launching: "
                                "a worker starts it when no job is running (see `paravit jobs queue`)."),
+    sweep: Optional[str] = typer.Option(None, "--sweep", metavar="KEY=V1,V2,...", help="With --queue: the same "
+                                        "training once per value, e.g. --sweep training.lr=0.0001,0.0003 or "
+                                        "--sweep seed=1,2,3 (see `paravit jobs sweeps`)."),
     gpus: Optional[str] = typer.Option(None, "--gpus", help="Comma-separated GPU indices (nvidia-smi order) "
                                        "to use: sets CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
+    if sweep and not queue:
+        raise typer.BadParameter("--sweep needs --queue: its trainings run one after another")
     if detach or queue:
         _detach_train(locals())
         return
@@ -458,6 +463,9 @@ def _detach_train(opts: Mapping) -> None:
         micro_batches=opts["micro_batches"], gpus=gpu_ids, machine=opts["machine"],
         overrides=tuple(opts["set_"] or ()))
     try:
+        if opts["sweep"]:
+            _enqueue_sweep(spec, opts["sweep"], opts["dry_run"], job_queue)
+            return
         if opts["dry_run"]:
             pretty = " ".join([f"{k}={v}" for k, v in gpu_env(gpu_ids).items()] + spec.command())
             console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
@@ -478,9 +486,28 @@ def _detach_train(opts: Mapping) -> None:
 def _enqueue(spec, job_queue) -> None:
     """``train --queue``: add the spec to the queue and make sure a worker is running it."""
     entry = job_queue.enqueue(spec, source="cli")
+    console.print(f"[green]Queued {entry['id']}[/] (position {len(job_queue.pending())}).")
+    _start_worker(job_queue)
+
+
+def _enqueue_sweep(spec, option: str, dry_run: bool, job_queue) -> None:
+    """``train --queue --sweep key=v1,v2``: one entry per value."""
+    from src.jobs import sweeps
+    key, values = sweeps.parse_option(option)
+    specs = [sweeps.vary(spec, key, v) for v in values]
+    if dry_run:
+        for value, one in zip(values, specs):
+            console.print(Panel(" ".join(one.command()), title=f"{key}={value}", border_style="cyan", expand=False))
+        console.print("[yellow]--dry-run: not queued.[/]")
+        return
+    added = sweeps.add(key, values, specs)
+    console.print(f"[green]Queued sweep {added['id']}[/]: {len(values)} trainings, {key} = {', '.join(values)}.")
+    _start_worker(job_queue)
+    console.print("  see its results:  paravit jobs sweeps")
+
+
+def _start_worker(job_queue) -> None:
     started = job_queue.ensure_worker()
-    place = len(job_queue.pending())
-    console.print(f"[green]Queued {entry['id']}[/] (position {place}).")
     console.print("  worker started." if started else "  "
                   + ("the queue is paused: `paravit jobs queue --resume`."
                      if job_queue.is_paused() else "a worker is already running."))
@@ -510,6 +537,34 @@ def jobs_list() -> None:
                       ",".join(map(str, job["gpus"])) or "all", spec.get("strategy", ""),
                       spec.get("model") or "(config)")
     console.print(table)
+
+
+@jobs_app.command("sweeps")
+def jobs_sweeps(cancel: Optional[str] = typer.Option(None, "--cancel", help="Take out of the queue what a sweep has not "
+                                                     "started yet.")) -> None:
+    """The latest sweeps (`train --queue --sweep`) and what became of each value."""
+    from src.jobs import job_queue, sweeps
+    if cancel:
+        try:
+            gone = sweeps.cancel(cancel)
+        except job_queue.QueueUnavailable as err:
+            raise typer.BadParameter(str(err)) from None
+        if gone is None:
+            console.print(f"[red]No sweep '{cancel}'.[/]")
+            raise typer.Exit(1)
+        console.print(f"{gone} training(s) taken out of the queue.")
+    found = sweeps.recent()
+    if not found:
+        console.print("No sweeps yet. Queue one with `paravit train --queue --sweep training.lr=0.0001,0.0003 ...`.")
+        return
+    for s in found:
+        table = Table(show_header=True, header_style="bold", title=f"{s.id}  {s.spec.get('model') or s.spec.get('config')}",
+                      title_justify="left")
+        for col in (s.key, "state", "job", "reason"):
+            table.add_column(col)
+        for i in s.items:
+            table.add_row(i.value, i.state, i.job_id or "", i.reason or "")
+        console.print(table)
 
 
 @jobs_app.command("queue")

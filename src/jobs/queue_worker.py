@@ -126,6 +126,10 @@ def _drain(jobs_dir, poll_s, sleep, launch, status, gpus) -> int:
         launched += 1
         while status(job_id, jobs_dir) == runner.RUNNING:
             sleep(poll_s)
+        try:
+            runner.attach_run(job_id, jobs_dir)        # nobody may have been looking: say now which run it was
+        except (OSError, ValueError) as err:
+            print(f"{job_id}: its run was not saved ({err})", flush=True)
     return launched
 
 

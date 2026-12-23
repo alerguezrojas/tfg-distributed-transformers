@@ -133,6 +133,21 @@ def test_worker_launches_in_order_one_after_another_and_exits_when_empty(jobs):
     assert all(v < 0 for v in fake.polls.values())              # it waited for each to end
 
 
+def test_the_run_of_a_job_is_saved_when_it_ends_even_if_nobody_looks(jobs, monkeypatch):
+    fake, attached = Fake(jobs), []
+
+    def attach(job_id, jobs_dir):
+        attached.append(job_id)
+        if len(attached) == 1:
+            raise OSError("full disk")
+
+    monkeypatch.setattr(runner, "attach_run", attach)
+    q.enqueue(spec(), jobs)
+    q.enqueue(spec(), jobs)
+    assert fake.run() == 2                              # a failure does not stop the queue
+    assert attached == [j for j, _ in fake.launched]
+
+
 def test_worker_waits_while_another_job_runs(jobs, monkeypatch):
     q.enqueue(spec(), jobs)
     busy = iter([True, True, False])

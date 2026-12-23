@@ -127,6 +127,24 @@ def test_train_queue_dry_run_and_invalid_spec_queue_nothing(monkeypatch, tmp_pat
     assert job_queue.pending() == []
 
 
+def test_train_sweep_queues_one_per_value(monkeypatch, tmp_path):
+    job_queue, started = _queue_env(monkeypatch, tmp_path)
+    c = CliRunner()
+    base = ["train", "--config", CONFIG, "--sweep", "training.lr=1e-4,0.0003"]
+    assert c.invoke(cli.app, base).exit_code != 0                        # needs --queue
+    dry = c.invoke(cli.app, [*base, "--queue", "--dry-run"])
+    assert dry.exit_code == 0 and job_queue.pending() == []
+    assert c.invoke(cli.app, ["train", "--config", CONFIG, "--queue", "--sweep", "training.lr=1"]).exit_code != 0
+    done = c.invoke(cli.app, [*base, "--queue"])
+    assert done.exit_code == 0 and started == [1], done.output
+    assert [e["spec"]["overrides"] for e in job_queue.pending()] == [["training.lr=0.0001"], ["training.lr=0.0003"]]
+    listed = c.invoke(cli.app, ["jobs", "sweeps"])
+    assert "0.0003" in listed.output and "waiting" in listed.output
+    sweep_id = job_queue.pending()[0]["sweep"]["id"]
+    assert "2 training(s)" in c.invoke(cli.app, ["jobs", "sweeps", "--cancel", sweep_id]).output
+    assert job_queue.pending() == [] and c.invoke(cli.app, ["jobs", "sweeps", "--cancel", "x"]).exit_code == 1
+
+
 def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
     job_queue, started = _queue_env(monkeypatch, tmp_path)
     c = CliRunner()
