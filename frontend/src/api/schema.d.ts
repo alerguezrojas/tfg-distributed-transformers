@@ -568,6 +568,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/predictor/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch, strategy and precision for a network, some GPUs and a time
+         * @description ``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are
+         *     ignored; ``n_gpus`` is how many GPUs there are.
+         */
+        get: operations["get_recommendation_api_predictor_recommend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/runs": {
         parameters: {
             query?: never;
@@ -1662,6 +1683,72 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest sweeps
+         * @description Newest first, each value with its place (waiting, running, finished...) and the best validation
+         *     value of its run.
+         */
+        get: operations["list_sweeps_api_sweeps_get"];
+        put?: never;
+        /**
+         * Queue a sweep
+         * @description All its trainings, together at the end of the queue, or none. The same ``idempotency_key``
+         *     returns the first sweep and adds nothing.
+         */
+        post: operations["add_api_sweeps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a sweep without queueing it
+         * @description What each value has wrong and what the predictor says of it, and the time of all of them.
+         */
+        post: operations["check_api_sweeps_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps/{sweep_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take the rest of a sweep out of the queue
+         * @description Only what has not started: the one that trains and the finished ones stay.
+         */
+        delete: operations["cancel_api_sweeps__sweep_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6094,6 +6181,71 @@ export interface components {
             /** Value */
             value?: number | null;
         };
+        /** RecommendView */
+        RecommendView: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Bottleneck */
+            bottleneck?: string | null;
+            /** Epoch S */
+            epoch_s?: number | null;
+            /**
+             * Epochs Fit
+             * @description Whole epochs in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /**
+             * Epochs Safe
+             * @description The same if the prediction fell short by the predictor's median error on this GPU.
+             */
+            epochs_safe?: number | null;
+            /** Gpu Vram Gb */
+            gpu_vram_gb: number;
+            /** Hours */
+            hours?: number | null;
+            /** N Gpus Available */
+            n_gpus_available: number;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Options
+             * @description Every batch that fits, up to the largest one measured.
+             */
+            options?: components["schemas"]["RecommendedBatch"][];
+            /** @description The recommended configuration, ready for the other endpoints; null when the network fits in no way. */
+            params: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @description Why this batch: 'saturated' (a larger one is at most 5 % faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by batch for this GPU: the largest compared) or 'given' (the measured speed that was given is the same for every batch: the smallest from 16 up).
+             */
+            reason?: string | null;
+            trust: components["schemas"]["PredictorTrust"];
+            /** Vram Gb */
+            vram_gb?: number | null;
+        };
+        /** RecommendedBatch */
+        RecommendedBatch: {
+            /**
+             * Batch
+             * @description Global batch: the one per GPU by the GPUs that share the data.
+             */
+            batch: number;
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Chosen */
+            chosen: boolean;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /**
+             * Epochs Fit
+             * @description Whole epochs that fit in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /** Vram Gb */
+            vram_gb: number;
+        };
         /**
          * RemoteSync
          * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
@@ -7264,6 +7416,127 @@ export interface components {
             specificity: (number | null)[];
             /** Thresholds */
             thresholds: number[];
+        };
+        /** SweepAdded */
+        SweepAdded: {
+            /** Already Queued */
+            already_queued: boolean;
+            /**
+             * First Position
+             * @description Place in the queue of its first training; 0 if it already left.
+             */
+            first_position: number;
+            /** Sweep Id */
+            sweep_id: string;
+            /** Worker Started */
+            worker_started: boolean;
+        };
+        /** SweepCheck */
+        SweepCheck: {
+            /** Can Queue */
+            can_queue: boolean;
+            /** Items */
+            items: components["schemas"]["SweepValueCheck"][];
+            /**
+             * Problem
+             * @description What is wrong with the setting or its values; empty if nothing is.
+             */
+            problem: string;
+            /**
+             * Total S
+             * @description Estimated time of all of them, one after another; none if any has no estimate.
+             */
+            total_s: number | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * SweepForm
+         * @description A form and the setting that changes from one training to the next.
+         */
+        SweepForm: {
+            form: components["schemas"]["LaunchForm"];
+            /** Key */
+            key: string;
+            /** Values */
+            values: string[];
+        };
+        /** SweepItem */
+        SweepItem: {
+            /**
+             * Best Val
+             * @description Best validation value of the metric of its run.
+             */
+            best_val: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Entry Id */
+            entry_id: string;
+            /** Epochs Done */
+            epochs_done: number | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Metric Name */
+            metric_name: string | null;
+            /**
+             * Reason
+             * @description Why it was not launched.
+             */
+            reason: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * State
+             * @description waiting | launching | removed | discarded | interrupted, or the state of its job: running | finished | failed | unknown.
+             */
+            state: string;
+            /** Value */
+            value: string;
+        };
+        /** SweepRequest */
+        SweepRequest: {
+            /**
+             * Confirm Warnings
+             * @default false
+             */
+            confirm_warnings: boolean;
+            form: components["schemas"]["LaunchForm"];
+            /**
+             * Idempotency Key
+             * @description Generated by the client, once per sweep.
+             */
+            idempotency_key: string;
+            /** Key */
+            key: string;
+            /** Values */
+            values: string[];
+        };
+        /** SweepValueCheck */
+        SweepValueCheck: {
+            estimate: components["schemas"]["EstimateView"];
+            /** Problems */
+            problems: string[];
+            /** Value */
+            value: string;
+        };
+        /** SweepView */
+        SweepView: {
+            /** Config */
+            config: string;
+            /** Created */
+            created: number;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["SweepItem"][];
+            /** Key */
+            key: string;
+            /** Model */
+            model: string | null;
+            /** Strategy */
+            strategy: string;
+            /** User */
+            user: string;
         };
         /**
          * SystemGpu
@@ -8627,6 +8900,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recommendation_api_predictor_recommend_get: {
+        parameters: {
+            query?: {
+                hours?: number | null;
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendView"];
                 };
             };
             /** @description Validation Error */
@@ -10444,6 +10764,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["XrayStep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sweeps_api_sweeps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepView"][];
+                };
+            };
+        };
+    };
+    add_api_sweeps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SweepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_sweeps_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SweepForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_sweeps__sweep_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sweep id (20260101_120000_ab12). */
+                sweep_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepView"][];
                 };
             };
             /** @description Validation Error */

@@ -17,6 +17,7 @@ import { Page } from "../components/Layout";
 import { DatasetPicture } from "../components/dataset/DatasetPicture";
 import { JobsList } from "../components/launch/JobsList";
 import { QueueSection } from "../components/launch/QueueSection";
+import { SweepsSection } from "../components/launch/SweepsSection";
 import { Curve } from "../components/runs/Curve";
 import { EmptyState, Level, PageHead, Section, StateText, TD, TH, Toggle } from "../components/ui/primitives";
 
@@ -84,7 +85,14 @@ function Measuring() {
 function LocalQueue() {
   const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
   const o = options.data;
-  return <QueueSection readOnly={!o || o.read_only} locked={!!o && !o.read_only && o.write_locked} known={!!o} />;
+  const readOnly = !o || o.read_only;
+  const locked = !!o && !o.read_only && o.write_locked;
+  return (
+    <>
+      <QueueSection readOnly={readOnly} locked={locked} known={!!o} />
+      <SweepsSection readOnly={readOnly} locked={locked} />
+    </>
+  );
 }
 
 function NotifyControl() {

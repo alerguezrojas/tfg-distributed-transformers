@@ -26,6 +26,7 @@ from src.performance_model import (
     DEFAULT_MICRO_BATCHES, DISK_RIO, GPU_TABLE, MODEL_TABLE, N_FULL_TRAIN, N_SUBSET_TRAIN,
     STRATEGIES, THROUGHPUT_FITS, ModelSpec, gpu_spec, predict, predict_quality, throughput_fit,
 )
+from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
 from src.web import predictor_tables as tables
 from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
@@ -319,6 +320,48 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
     hours = chosen.time_total_s / 3600 * (p.n_gpus if p.strategy in DISTRIBUTED else 1)
     return schemas.PredictorScalingView(strategy_used=used, note=note, points=points, gpu_hours=hours,
                                cost=_costs(hours, p.gpu))
+
+
+# ── Recommended settings ───────────────────────────────────────────────────────────────────
+
+def recommend_settings(predictor: Predictor, params: schemas.PredictorParams,
+                       hours: float | None = None) -> schemas.RecommendView:
+    """Batch, strategy and precision for the network and the GPUs of ``params`` (its own are ignored),
+    and the epochs that fit in ``hours``."""
+    p = check(params.model_copy(update={"strategy": "ddp" if params.n_gpus > 1 else "single"}),
+              predictor.known_models())
+    spec = model_card(predictor.profiles, p)
+    gpu = GPU_TABLE[p.gpu]
+    record = trust(predictor, p.gpu)
+    rec = recommend(spec, gpu, p.n_gpus, p.train, p.val, p.disk, p.rc)
+    base = {"n_gpus_available": p.n_gpus, "gpu_vram_gb": gpu.vram_gb, "hours": hours, "trust": record}
+    if rec is None:
+        return schemas.RecommendView(params=None, **base)
+    split = rec.n_gpus if rec.strategy == "ddp" else 1
+
+    def fit(epoch_s: float, error_pct: float = 0.0) -> int | None:
+        return None if hours is None else epochs_in(hours, epoch_s, error_pct)
+
+    best = rec.chosen.prediction
+    epoch_s = best.time_per_epoch_total_s
+    epochs_fit = fit(epoch_s)
+    chosen = p.model_copy(update={
+        "strategy": rec.strategy, "n_gpus": rec.n_gpus, "precision": rec.precision,
+        "batch": rec.chosen.batch_per_gpu * split, "micro_batches": DEFAULT_MICRO_BATCHES,
+        "epochs": min(max(epochs_fit, 1), LIMITS.epochs[1]) if epochs_fit is not None else p.epochs})
+    return schemas.RecommendView(
+        params=chosen, batch_per_gpu=rec.chosen.batch_per_gpu, epoch_s=epoch_s,
+        vram_gb=best.vram_per_gpu_gb, bottleneck=best.bottleneck, reason=rec.reason,
+        epochs_fit=epochs_fit,
+        epochs_safe=(fit(epoch_s, record.median_abs_pct)
+                     if record.median_abs_pct is not None and record.median_abs_pct < 100 else None),
+        options=[schemas.RecommendedBatch(
+            batch_per_gpu=o.batch_per_gpu, batch=o.batch_per_gpu * split,
+            epoch_s=o.prediction.time_per_epoch_total_s, vram_gb=o.prediction.vram_per_gpu_gb,
+            energy_epoch_wh=o.prediction.energy_per_epoch_wh,
+            epochs_fit=fit(o.prediction.time_per_epoch_total_s), chosen=o is rec.chosen)
+            for o in rec.options],
+        notes=list(best.notes), **base)
 
 
 # ── Benchmark reports ──────────────────────────────────────────────────────────────────────

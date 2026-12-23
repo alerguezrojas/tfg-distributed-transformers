@@ -117,6 +117,10 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | `POST /api/queue` | Mismo cuerpo que `/launch` (clave de idempotencia y `confirm_warnings`); revalida y añade al final; arranca el trabajador si no hay uno vivo |
 | `DELETE /api/queue/{id}`, `POST /api/queue/{id}/move` | Quitar un pendiente (404 si ya salió); subir o bajar un puesto (`{"direction": "up" \| "down"}`; 409 si ya está en el extremo) |
 | `POST /api/queue/pause`, `POST /api/queue/resume` | Pausar o reanudar (reanudar arranca el trabajador si hay pendientes) |
+| `GET /api/sweeps` | Los 10 últimos barridos: el estado de cada valor, su run y su mejor valor de validación |
+| `POST /api/sweeps/check` | Sin efectos: un formulario, el ajuste que varía y sus valores; problemas y estimación de cada uno y tiempo total |
+| `POST /api/sweeps` | Encola el barrido entero o nada (idempotente por clave, `confirm_warnings`) |
+| `DELETE /api/sweeps/{id}` | Quita de la cola los valores que no han empezado |
 
 **Cola de trabajos (`src/jobs/job_queue.py`, `queue_worker.py`).** Una entrada de la cola no es un
 job: son ficheros `jobs/queue/<seq>_<id>.json` con el `JobSpec` validado, quién y cuándo, y su
@@ -169,6 +173,24 @@ biblioteca estándar.
   el resto ni los avisos; `check` devuelve `can_queue` y `queue_needs_confirmation` aparte de
   `can_launch`. Las claves de idempotencia de la cola llevan el prefijo `queue:`, así que no chocan
   con las de `/launch`.
+
+**Barridos (`src/jobs/sweeps.py`, `src/api/sweep_routes.py`).** El mismo entrenamiento de 2 a 12 veces
+cambiando un solo ajuste (12 es lo que admite *Comparar*). En *Lanzar*, el paso "Varios a la vez" elige el
+ajuste y sus valores, y la columna derecha pasa a decir qué tarda y qué memoria pide cada uno; en *En curso*
+se ve el resultado de cada valor y se abren todos en *Comparar*. En la terminal,
+`paravit train --queue --sweep training.lr=0.0001,0.0003` y `paravit jobs sweeps`.
+
+- *Son entradas normales de la cola*, juntas y en orden; si un valor no es válido no se encola ninguno.
+  `jobs/sweeps/<id>.json` guarda además qué pasó con cada valor (job o motivo), porque el histórico de la
+  cola se recorta a 50 entradas.
+- *Qué se puede variar:* los campos del formulario y las mismas claves de config que deja cambiar *Lanzar*
+  (`OVERRIDE_KEYS`) salvo el tamaño de imagen (la imagen y la red cambian juntas), nunca una ruta. Cada valor se lee de una sola forma (`1e-4` y `0.0001` son el mismo)
+  y no puede repetirse.
+- *Ajustes que no cambian nada:* si dos valores dan el mismo comando (la precisión con la estrategia
+  heterogénea, por ejemplo) se rechaza, en vez de entrenar dos veces lo mismo.
+- *Lectura de los resultados:* se resalta el mejor valor solo si han terminado al menos dos con la misma
+  métrica y no hay empate, y se recuerda que con un entrenamiento por valor una diferencia pequeña puede ser
+  la semilla. Si lo que varía es la semilla no hay mejor: se da la media y la desviación típica muestral.
 
 **Relanzar con cambios (`src/api/prefill.py`).** `GET /api/launch/prefill` devuelve el formulario
 de un run (`?run=`) o de un job (`?job=`); nada se lanza. De un job sale su `spec` (lo que se
@@ -510,6 +532,7 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 | `GET /api/predictor/options` | `PredictorOptions`: modelos de la tabla y los ya perfilados, GPU de `GPU_TABLE` (con su ajuste de throughput), estrategias, precisiones, discos, resoluciones, presets de dataset, valores por omisión y límites |
 | `GET /api/predictor/estimate?model=&gpu=&strategy=&n_gpus=&precision=&batch=&img_size=&train=&val=&epochs=...` | `PredictionView`: frase, tiempo por época (entrenamiento + validación) y total, memoria por GPU y si cabe, energía, cuello de botella, tablas de fórmulas (tiempo, memoria, energía), supuestos y el error del predictor en esa GPU (`trust`) |
 | `GET /api/predictor/quality?...` | `QualityView`: F1 esperado (prior empírico), curva y error del predictor por GPU separando calibración (*in-sample*) y validación (*out-of-sample*) |
+| `GET /api/predictor/recommend?model=&gpu=&n_gpus=&train=...&hours=` | `RecommendView`: batch, estrategia y precisión para una red, unas GPU y un tiempo, con las épocas que caben (y las que cabrían si cada época tardase más, según el error mediano en esa GPU) y los batches comparados. La regla está en `src/recommend.py` |
 | `GET /api/predictor/scaling?...` | `PredictorScalingView`: 1, 2, 4 y 8 GPUs (aceleración, eficiencia, cuello de botella, memoria y energía) y coste en la nube |
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |

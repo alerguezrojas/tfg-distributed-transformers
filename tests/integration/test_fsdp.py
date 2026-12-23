@@ -16,6 +16,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.models.vit import build_llrd_optimizer, build_model
 from src.training.ddp_trainer import DDPTrainer
 from src.training.fsdp_trainer import FSDPTrainer, require_fsdp2, shard_model
+from src.training.process_group import close_process_group
 
 N_CLASSES = 5
 STEPS = 4
@@ -62,13 +63,10 @@ def _worker(rank, port, tmp, scenario, kwargs):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     os.environ["MASTER_PORT"] = str(port)
     dist.init_process_group("gloo", rank=rank, world_size=2)
-    try:
-        out = SCENARIOS[scenario](tmp, rank, **kwargs)
-        if rank == 0:
-            torch.save(out, f"{tmp}/{scenario}.pt")
-        dist.barrier()
-    finally:
-        dist.destroy_process_group()
+    out = SCENARIOS[scenario](tmp, rank, **kwargs)
+    if rank == 0:
+        torch.save(out, f"{tmp}/{scenario}.pt")
+    close_process_group()
 
 
 def _compare(tmp, rank, kind, reshard=True, seed_by_rank=False):

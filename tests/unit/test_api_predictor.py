@@ -547,3 +547,41 @@ def test_while_checking_it_does_not_claim_there_are_no_runs():
         return trust(SimpleNamespace(engine=SimpleNamespace(snapshot=lambda: snap)), "Tesla T4").sentence
     assert said(True) == "Still checking the runs (0 of 5)."
     assert "not checked" in said(False)
+
+
+# ── Recommended settings ──────────────────────────────────────────────────────────────────
+
+_ASK = "/api/predictor/recommend?model=vit_base_patch16_224&gpu=Tesla%20T4&train=7433&val=1593&disk=ram"
+
+
+def test_the_recommendation_is_a_configuration_the_estimate_agrees_with(client):
+    r = client.get(f"{_ASK}&n_gpus=2&hours=4").json()
+    p = r["params"]
+    assert (p["strategy"], p["n_gpus"], p["precision"]) == ("ddp", 2, "amp")
+    assert p["batch"] == 2 * r["batch_per_gpu"]
+    query = "&".join(f"{k}={v}" for k, v in p.items() if v is not None)
+    answer = client.get(f"/api/predictor/estimate?{query}").json()["answer"]
+    assert answer["epoch_s"] == pytest.approx(r["epoch_s"])
+    assert answer["vram_gb"] == pytest.approx(r["vram_gb"]) and answer["fits"]
+    assert p["epochs"] == r["epochs_fit"] == int(4 * 3600 // r["epoch_s"])
+    assert answer["total_s"] <= 4 * 3600
+    assert [o["batch"] for o in r["options"] if o["chosen"]] == [p["batch"]]
+
+
+def test_the_safe_epochs_use_the_error_measured_on_that_gpu(client):
+    assert client.get(f"{_ASK}&n_gpus=1&hours=4").json()["epochs_safe"] is None   # nothing checked yet
+    _wait(client)
+    r = client.get(f"{_ASK}&n_gpus=1&hours=4").json()
+    error = r["trust"]["median_abs_pct"]
+    assert error > 0
+    assert r["epochs_safe"] == int(4 * 3600 * (1 - error / 100) // r["epoch_s"]) < r["epochs_fit"]
+
+
+def test_without_a_time_the_epochs_of_the_form_stay(client):
+    r = client.get(f"{_ASK}&n_gpus=1&epochs=7").json()
+    assert r["params"]["epochs"] == 7 and r["epochs_fit"] is None and r["hours"] is None
+
+
+def test_the_recommendation_checks_its_parameters(client):
+    for bad in ("n_gpus=9", "gpu=Tesla%20T5", "hours=0", "hours=nan", "model=not_a_model"):
+        assert client.get(f"/api/predictor/recommend?{bad}").status_code == 422, bad

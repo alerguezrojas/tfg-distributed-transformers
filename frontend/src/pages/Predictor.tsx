@@ -10,12 +10,14 @@ import { PredictorForm } from "../components/predictor/PredictorForm";
 import { AccuracyView } from "../components/predictor/AccuracyView";
 import { ExpectedView } from "../components/predictor/ExpectedView";
 import { ScalingView } from "../components/predictor/ScalingView";
+import { SettingsView } from "../components/predictor/SettingsView";
 import { PageHead, Segmented } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type PredictorOptions, type PredictorParams, type RunRow } from "../lib/api";
 import { VIEWS, matchingRuns, parsePredictor, predictorSearch, resolveParams, type ViewKey } from "../lib/predictor";
 
-/** "What would this training cost?" in three tabs: the estimate of a configuration, how far the
+/** "What would this training cost?" in tabs: the estimate of a configuration, the settings to choose
+ * for a network and some GPUs, how far the
  * estimates have been from the runs that measured them, and the benchmark reports. The whole
  * state is in the address. */
 export function PredictorPage() {
@@ -35,6 +37,7 @@ interface Extra {
   view?: ViewKey;
   bench?: string | null;
   on?: string | null;
+  hours?: number | null;
 }
 
 function Predictor({ options }: { options: PredictorOptions }) {
@@ -49,6 +52,7 @@ function Predictor({ options }: { options: PredictorOptions }) {
     <>
       <Segmented label={t("pred.viewLabel")} options={VIEWS.map((v) => ({ value: v.value, label: t(v.label) }))} value={url.view} onChange={(v) => go(params, { view: v })} look="tabs" className="self-start" />
       {url.view === "estimate" && <Estimate options={options} params={params} rows={rows} onChange={(p) => go(p)} />}
+      {url.view === "settings" && <SettingsView options={options} params={params} hours={url.hours} onChange={go} />}
       {url.view === "accuracy" && <AccuracyView params={params} rows={rows} on={url.on} onOn={(on) => go(params, { on })} />}
       {url.view === "benchmark" && <BenchmarkView bench={url.bench} onBench={(id) => go(params, { bench: id })} />}
     </>

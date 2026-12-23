@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Barridos**: el mismo entrenamiento varias veces cambiando un solo ajuste, encolado de una vez desde
+  *Lanzar* o con `paravit train --queue --sweep training.lr=0.0001,0.0003`. *En curso* enseña qué obtuvo cada
+  valor y los abre en *Comparar*; con semillas da la media y la desviación
+  ([`docs/web_v2.md`](docs/web_v2.md), "Barridos").
 - **Informe de un run desde la web**: la pestaña *Log* genera el informe HTML de `paravit report` en un
   proceso aparte y deja abrirlo (aislado, sin acceso a la API) o descargarlo
   ([`docs/web_v2.md`](docs/web_v2.md), "Informe de un run").
@@ -14,6 +18,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run
   ([`docs/web_v2.md`](docs/web_v2.md), "Notas"). Al salir de la página con una nota sin guardar, la web
   pregunta antes de perderla.
+- **Predictor > Elegir ajustes** (`src/recommend.py`): a partir de la red, las GPU, el dataset y las horas
+  disponibles, la web propone cuántas GPU, batch, estrategia y precisión, con las épocas que caben y la
+  comparación de batches (hasta 64 por GPU). Solo compara velocidad y memoria, no calidad.
 - **Qué cambió respecto al run anterior**: el resumen de un run enseña los ajustes que difieren del último
   run anterior del mismo modelo y dataset.
 - **Comparar** y "qué cambió" incluyen la traza y, en los runs repartidos entre GPU, `micro_batches` y
@@ -52,6 +59,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   todo lo que respondía él, y la dependencia `streamlit`. `paravit dashboard` abre ahora la web, y
   `src/web/` queda como lo que usa la API: la lectura de los logs, sin interfaz. Quien lo necesite lo tiene en
   la etiqueta `v1.16.1`.
+### Corregido
+
+- Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
+  proceso abortado ("terminate called without an active exception") con todo ya entrenado y guardado: un
+  hilo de gloo seguía soltando tensores mientras Python se cerraba. Es lo que hacía fallar de vez en cuando
+  las pruebas de FSDP en GitHub (#457). El cierre está en `src/training/process_group.py`.
 
 ## [1.16.1] - 2026-12-23
 
