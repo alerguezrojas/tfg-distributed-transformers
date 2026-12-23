@@ -364,11 +364,30 @@ def test_every_route_that_is_not_a_get_goes_through_the_guard(env):
         else:
             reads += 1
     assert reads > 20                                  # the walk really reaches the other routers
-    assert sorted(seen) == ["/api/benchmarks", "/api/benchmarks/{job_id}/stop", "/api/downloads", "/api/downloads/{job_id}/stop", "/api/jobs/{job_id}/stop", "/api/launch",
-                            "/api/launch/check", "/api/queue",
-                            "/api/queue/pause", "/api/queue/resume", "/api/queue/{entry_id}",
-                            "/api/queue/{entry_id}/move", "/api/runs/{run_id}/classify",
-                            "/api/runs/{run_id}/note"]
+    assert sorted(seen) == [
+        "/api/benchmarks",
+        "/api/benchmarks/{job_id}/stop",
+        "/api/comparisons",
+        "/api/comparisons/{comparison_id}",
+        "/api/comparisons/{comparison_id}",
+        "/api/downloads",
+        "/api/downloads/{job_id}/stop",
+        "/api/jobs/{job_id}/stop",
+        "/api/launch",
+        "/api/launch/check",
+        "/api/queue",
+        "/api/queue/pause",
+        "/api/queue/resume",
+        "/api/queue/{entry_id}",
+        "/api/queue/{entry_id}/move",
+        "/api/runs/import",
+        "/api/runs/{run_id}/classify",
+        "/api/runs/{run_id}/note",
+        "/api/runs/{run_id}/report",
+        "/api/sweeps",
+        "/api/sweeps/check",
+        "/api/sweeps/{sweep_id}",
+    ]
 
 
 # ── Write token (cookie) ──────────────────────────────────────────────────────────────────

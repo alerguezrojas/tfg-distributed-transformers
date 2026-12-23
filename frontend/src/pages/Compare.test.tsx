@@ -238,3 +238,140 @@ describe("Runs page selection", () => {
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor", "Dataset", "Models"]);
   });
 });
+
+describe("Saved comparisons", () => {
+  const SAVED = { id: "a".repeat(32), name: "The two backbones", search: "?dataset=panda&runs=r1,r2,r3", created: "2026-12-23T10:00:00" };
+  const list = (...items: (typeof SAVED)[]) => ({ items, problem: null, detail: "" });
+  const OPTIONS = { read_only: false, write_locked: false };
+  const BASE = { "/api/runs": ROWS, [COMPARE]: compareView(), [SPEEDUP]: speedupView(), "/api/launch/options": OPTIONS };
+
+  /** A server that keeps the saved comparisons; returns what was written. */
+  function server(routes: Record<string, unknown>, items: (typeof SAVED)[]) {
+    const writes: { method: string; url: string; body: unknown }[] = [];
+    let kept = items;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method !== "GET") {
+          const body = init?.body ? (JSON.parse(init.body as string) as typeof SAVED) : null;
+          writes.push({ method, url, body });
+          if (method === "DELETE") kept = kept.filter((c) => !url.split("?")[0]!.endsWith(c.id));
+          else if (url === "/api/comparisons") kept = [{ ...SAVED, ...body!, id: "b".repeat(32) }, ...kept];
+          else kept = kept.map((c) => (url.endsWith(c.id) ? { ...c, name: body!.name } : c));
+          return new Response(JSON.stringify(method === "DELETE" ? list(...kept) : kept[0]), { status: 200 });
+        }
+        if (url === "/api/comparisons") return new Response(JSON.stringify(list(...kept)), { status: 200 });
+        if (url in routes) return new Response(JSON.stringify(routes[url]), { status: 200 });
+        return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+      }),
+    );
+    return writes;
+  }
+
+  it("saves the selection on screen under a name", async () => {
+    const writes = server(BASE, []);
+    renderAt("/compare?runs=r1,r2,r3");
+    const save = await screen.findByRole("button", { name: "Save comparison" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of the comparison" }), "Mine");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("link", { name: "Mine" })).toHaveAttribute("aria-current", "page");
+    expect(writes).toEqual([{ method: "POST", url: "/api/comparisons", body: { name: "Mine", search: "?dataset=panda&runs=r1,r2,r3" } }]);
+  });
+
+  it("opens a saved one, renames it and deletes it after asking", async () => {
+    const writes = server(BASE, [SAVED]);
+    renderAt("/compare?dataset=medmnist_breast&runs=m1");
+    await userEvent.click(await screen.findByText("Saved comparisons (1)"));
+    await userEvent.click(screen.getByRole("link", { name: SAVED.name }));
+    expect(screen.getByTestId("where").textContent).toBe(`/compare${SAVED.search}`);
+
+    const rename = screen.getByRole("button", { name: `Rename ${SAVED.name}` });
+    await waitFor(() => expect(rename).toBeEnabled());
+    await userEvent.click(rename);
+    const field = screen.getByRole("textbox", { name: "Name of the comparison" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Backbones");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("link", { name: "Backbones" })).toBeInTheDocument();
+    expect(writes[0]!.body).toEqual({ name: "Backbones", seen: SAVED.name });
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete Backbones" }));
+    expect(writes).toHaveLength(1);
+    const ask = screen.getByRole("dialog", { name: "Delete the saved comparison Backbones?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Backbones" })).not.toBeInTheDocument());
+    expect(writes[1]).toEqual({ method: "DELETE", url: `/api/comparisons/${SAVED.id}?seen=Backbones`, body: null });
+  });
+
+  it("says which runs of a link are gone", async () => {
+    server(BASE, []);
+    renderAt("/compare?dataset=panda&runs=r1,gone1,r2,r3,gone2");
+    expect(await screen.findByText(/Runs of this link that are not found with that identifier: gone1, gone2\./)).toHaveAttribute("role", "status");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=r1,r2,r3"));
+    // It stays once the address no longer names them.
+    expect(screen.getByText(/not found with that identifier: gone1, gone2/)).toBeInTheDocument();
+  });
+
+  it("does not delete one renamed in another tab without showing its name first", async () => {
+    const asked: string[] = [];
+    let name = SAVED.name;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          asked.push(new URL(url, "http://x").searchParams.get("seen")!);
+          if (asked.at(-1) !== name) return new Response(JSON.stringify({ detail: "Changed elsewhere." }), { status: 412 });
+          return new Response(JSON.stringify(list()), { status: 200 });
+        }
+        if (url === "/api/comparisons") return new Response(JSON.stringify(list({ ...SAVED, name })), { status: 200 });
+        return new Response(JSON.stringify((BASE as Record<string, unknown>)[url] ?? {}), { status: url in BASE ? 200 : 404 });
+      }),
+    );
+    renderAt("/compare?runs=r1,r2,r3");
+    await userEvent.click(await screen.findByText("Saved comparisons (1)"));
+    const remove = screen.getByRole("button", { name: `Delete ${SAVED.name}` });
+    await waitFor(() => expect(remove).toBeEnabled());
+    await userEvent.click(remove);
+    name = "Renamed elsewhere";
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    const again = await screen.findByRole("dialog", { name: "Delete the saved comparison Renamed elsewhere?" });
+    expect(within(again).getByRole("alert")).toHaveTextContent("Changed elsewhere.");
+    await userEvent.click(within(again).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(asked).toEqual([SAVED.name, "Renamed elsewhere"]);
+  });
+
+  it("forgets the missing runs once the selection is another one, also if it comes back", async () => {
+    server({ ...BASE, "/api/compare?runs=r1%2Cr2": compareView(), "/api/compare/speedup?runs=r1%2Cr2": speedupView() }, []);
+    renderAt("/compare?dataset=panda&runs=r1,gone1,r2,r3");
+    expect(await screen.findByText(/with that identifier: gone1\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Remove Swin-T/ }));
+    await waitFor(() => expect(screen.queryByText(/gone1/)).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Change runs" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Swin-T/ }));
+    expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=r1,r2,r3");
+    expect(screen.queryByText(/gone1/)).not.toBeInTheDocument();
+  });
+
+  it("finds a run whose identifier gained or lost the suffix of a copy, if only one can be it", async () => {
+    const rows = [...ROWS.slice(1), { ...ROWS[0]!, id: "r1-ab12" }, { ...ROWS[2]!, id: "t1-aaaa" }, { ...ROWS[2]!, id: "t1-bbbb" }];
+    server({ ...BASE, "/api/runs": rows }, []);
+    renderAt("/compare?dataset=panda&runs=r1,r2-cd34,r3,t1&ref=r1");
+    expect(await screen.findByText(/with that identifier: t1\./)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=r1-ab12,r2,r3&ref=r1-ab12"));
+  });
+
+  it("in read-only mode shows them with the buttons disabled and the reason", async () => {
+    server({ ...BASE, "/api/launch/options": { read_only: true, write_locked: false } }, [SAVED]);
+    renderAt("/compare?runs=r1,r2,r3");
+    expect(await screen.findByText("The web is in read-only mode.")).toBeInTheDocument();
+    await userEvent.click(await screen.findByText("Saved comparisons (1)"));
+    for (const name of ["Save comparison", `Rename ${SAVED.name}`, `Delete ${SAVED.name}`]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(screen.getByRole("link", { name: SAVED.name })).toBeInTheDocument();
+  });
+});

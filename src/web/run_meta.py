@@ -10,7 +10,7 @@ One reader for every page. The metadata comes from, in this order of preference:
 
 Each later source only fills what the earlier ones left out, and the dataset and
 strategy fall back to the folder layout. Nothing is invented: an unknown field stays
-``None``. Pure (no Streamlit, no torch).
+``None``. Pure (no torch).
 """
 from __future__ import annotations
 

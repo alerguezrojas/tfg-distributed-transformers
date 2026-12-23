@@ -262,12 +262,3 @@ def default_predictions_path(checkpoint, now: datetime | None = None, checkpoint
              + ("" if run_dir else " in logs/"))
     return (run_dir or Path("logs")) / (
         f"{prefix}_{stamp or (now or datetime.now()).strftime(TS_FORMAT)}{suffix}")
-
-
-def list_test_predictions(root) -> list[tuple[str, Path]]:
-    """Every ``test_preds_<ts>.npz`` under ``<root>/logs`` as ``(stamp, path)``."""
-    logs = Path(root) / "logs"
-    if not logs.is_dir():
-        return []
-    return [(m.group(1), f) for f in sorted(logs.rglob("test_preds_*.npz"))
-            if (m := _TEST_PREDS.match(f.name))]

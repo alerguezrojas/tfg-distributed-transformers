@@ -45,7 +45,8 @@ repo; `scripts/kaggle_push.sh` lo rellena en una copia temporal con el usuario d
   ~2,9 h, así que caben tres o cuatro. Los lotes ya ejecutados se quedan en `BATCHES` como registro
   de lo que se lanzó, y los nombres no se repiten entre lotes.
 - Los resultados se descargan (`kaggle kernels output <usuario>/paravit-panda-train -p <dir del
-  SSD>`), se copian sus logs a `logs/kaggle/` (con `scripts/backfill_run_manifests.py` para los
+  SSD>`), se copian sus logs a `logs/kaggle/` (`paravit import <dir>`, o *Runs → Importar runs* en
+  la web con el zip; con `scripts/backfill_run_manifests.py` para los
   manifiestos) y se documentan en la ficha del dataset (`docs/datasets/panda.md`), igual que los
   runs locales. Si la evaluación en test falla, se repite en local con el `best.pt` descargado y
   la config de `results/<nombre>/config.yaml` cambiando `data.root`.

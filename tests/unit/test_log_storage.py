@@ -17,7 +17,7 @@ from src.api.service import RunStore
 from src.remote import sync
 from src.reporting.data import load_run, resolve_run
 from src.run_manifest import read_run_start
-from src.web.events_reader import EventsFollower, discover_event_files, has_run_end
+from src.web.events_reader import EventsFollower
 from src.web.run_registry import discover_runs
 from src.web.run_status import run_state
 from src.web.size_limit import too_large_note
@@ -212,7 +212,7 @@ def test_every_reader_gives_the_same_from_both_forms(tmp_path, monkeypatch):
         run = load_run(events)
         drained = _drain(events)
         return (n, follower.offset, follower.state.epoch_ends, follower.state.run_end,
-                has_run_end(events), read_run_start(events), run.epoch_ends, run.stamp, drained,
+                read_run_start(events), run.epoch_ends, run.stamp, drained,
                 live_stream.sent_run_end(events, drained[1].events), too_large_note(events, 10) is None)
     before = read(path)
     assert before[0] == 42
@@ -226,7 +226,6 @@ def test_every_reader_gives_the_same_from_both_forms(tmp_path, monkeypatch):
     assert run_state(found[0]) == "completed"
     found[0].events_path = path
     assert run_state(found[0]) == "completed"
-    assert [(e.path, e.finished) for e in discover_event_files(tmp_path)] == [(packed, True)]
     assert find_run_dir(STAMP, tmp_path / "logs") == path.parent
     for spec in (STAMP, packed, path.parent, path.parent / f"train_{STAMP}.log"):
         assert resolve_run(spec, tmp_path) == packed
@@ -249,7 +248,6 @@ def test_a_damaged_packed_file_reads_as_unreadable(tmp_path, raw):
     with pytest.raises(OSError):
         ls.open_events(path)
     assert EventsFollower(path).poll() == 0
-    assert not has_run_end(path)
     assert (read_run_start(path) is None) == (len(raw) < 100)       # cut short, its start still reads
 
 
@@ -275,7 +273,6 @@ def test_listing_the_runs_does_not_unpack_them_again(tmp_path, monkeypatch):
     monkeypatch.setattr(ls.gzip, "decompress", refuse)
     run, = discover_runs(tmp_path)
     assert run_state(run) == "completed"
-    assert discover_event_files(tmp_path)[0].finished
 
 
 def test_both_forms_are_anonymized(tmp_path):

@@ -1,4 +1,4 @@
-"""Analytic estimate of a run's epoch time, fed with what the run recorded (no Streamlit).
+"""Analytic estimate of a run's epoch time, fed with what the run recorded.
 
 The "Estimate vs Benchmark vs Run" tab used to call ``predict()`` with the model name only:
 a PANDA run at 512 px was estimated with the FLOPs of 224 px. Here the predictor receives the

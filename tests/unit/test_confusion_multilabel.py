@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from src.web.confusion_matrix_parser import (
-    recall_by_class, top_confusions, confusion_profile, top_confusions_by_lift,
+    top_confusions, top_confusions_by_lift,
 )
 
 
@@ -20,13 +20,6 @@ def _df():
         (1, "C", "A", 0.10), (1, "C", "B", 0.20), (1, "C", "C", 0.10),
     ]
     return pd.DataFrame(rows, columns=["epoch", "true_class", "pred_class", "value"])
-
-
-def test_recall_by_class_is_the_diagonal_sorted():
-    rec = recall_by_class(_df(), 1)
-    assert rec["A"] == 0.90 and rec["B"] == 0.50 and rec["C"] == 0.10
-    # sorted ascending → worst class first
-    assert list(rec.index) == ["C", "B", "A"]
 
 
 def test_top_confusions_excludes_diagonal_and_sorts():
@@ -41,12 +34,6 @@ def test_top_confusions_excludes_diagonal_and_sorts():
 def test_top_confusions_min_value_filters():
     top = top_confusions(_df(), 1, k=99, min_value=0.25)
     assert set(zip(top["true_class"], top["pred_class"])) == {("A", "B"), ("B", "A")}
-
-
-def test_confusion_profile_excludes_self():
-    prof = confusion_profile(_df(), 1, "A")
-    assert "A" not in prof.index
-    assert prof.index[0] == "B" and prof.iloc[0] == 0.40
 
 
 def test_top_confusions_by_lift_denoises_base_rate():

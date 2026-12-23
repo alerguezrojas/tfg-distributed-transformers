@@ -1,5 +1,5 @@
-"""Table of final values of the Compare page, without Streamlit: one row per series, results first
-and then what each run was. Shared by the Streamlit tab and the API of the web v2.
+"""Table of final values of the Compare page: one row per series, results first
+and then what each run was. Used by the API of the web.
 
 Pure (pandas): the caller supplies how a state and a duration are shown, since those differ between
 the two webs.
@@ -19,7 +19,7 @@ from src.web.run_registry import RunInfo
 from src.web.run_status import run_state
 from src.web.seed_agg import Series, fmt_mean_std, run_numbers
 
-DASH = "-"          # a value that does not exist (same text as ``runs_table.NO_VALUE``)
+DASH = "-"          # a value that does not exist
 ENERGY = "Energy (kWh)"
 # Result columns stay in the table even when every run has the same value.
 RESULT_PREFIXES = ("Run", "Best val", "Final", "Test", "Train time", "Energy")

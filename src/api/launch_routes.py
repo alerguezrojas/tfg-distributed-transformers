@@ -89,7 +89,7 @@ def write_guard(action: str, *, writes: bool = True,
     """Dependency of every POST. ``action`` is the value the client must send in
     ``X-Paravit-Action``; ``writes`` is False for the checks with no effect (still guarded, they
     start processes of their own, but allowed in read-only mode). ``content_types`` is another one
-    only for the upload of an image."""
+    only for the upload of a file."""
 
     def guard(request: Request) -> None:
         state: LaunchState = request.app.state.launch

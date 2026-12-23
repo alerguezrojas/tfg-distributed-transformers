@@ -19,11 +19,16 @@ in ``Last-Event-ID`` when it reconnects, and the stream resumes there without re
 anything. A first connection sends the whole events file (without payloads) and the last
 ``LOG_TAIL_BYTES`` of the log. Only complete lines are sent: a half-written one waits for the next
 read. The paths come from the discovered run, never from the request.
+
+A run older than the events file may have its per-batch values in ``batch_metrics_*.csv``: a first
+connection sends them as ``batch`` events, so its charts are drawn like the others'.
 """
 from __future__ import annotations
 
 import asyncio
+import csv
 import json
+import math
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -239,17 +244,42 @@ def _start(events_path: Path | None, log_path: Path | None,
     return cursor, sent_run_end(events_path, cursor.events)
 
 
+def batch_events(csv_path: Path | None) -> list[dict[str, Any]]:
+    """The rows of a ``batch_metrics_*.csv`` as ``batch`` events (older files lack some columns)."""
+    if csv_path is None:
+        return []
+    events = []
+    try:
+        with csv_path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                try:
+                    v = {k: float(x) for k, x in row.items() if k and x}
+                    where = {k: int(v.pop(k)) for k in ("epoch", "batch", "n_batches")}
+                except (KeyError, TypeError, ValueError):
+                    continue                        # a line cut short
+                events.append({"v": 1, "type": "batch", **where,
+                               "metrics": {k: x for k, x in v.items() if math.isfinite(x)}})
+    except (OSError, UnicodeDecodeError):
+        return []
+    return events
+
+
 async def stream(events_path: Path | None, log_path: Path | None, cursor: Cursor | None,
                  disconnected: Callable[[], Awaitable[bool]], *, known_status: str | None = None,
-                 poll_s: float = POLL_S, ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
+                 batch_csv: Path | None = None, poll_s: float = POLL_S, ping_s: float = PING_S, max_s: float = MAX_STREAM_S,
                  stalled_after_s: float = DEFAULT_STALLED_AFTER_S,
                  clock: Callable[[], float] = time.time) -> AsyncIterator[str]:
     """The SSE messages of one run from ``cursor`` (None: first connection) until it ends, the
     client goes away or ``max_s`` passes. ``known_status`` is the run's state as the Run page
-    gives it, for the end of a run without ``run_end``. The file reads run in a worker thread, so
+    gives it, for the end of a run without ``run_end``; ``batch_csv``, its per-batch table, used only
+    if it has no events. The file reads run in a worker thread, so
     a long backlog does not hold up the rest of the API."""
+    old_batches = await run_in_threadpool(batch_events, batch_csv) \
+        if events_path is None and cursor is None else []
     cursor, run_end = await run_in_threadpool(_start, events_path, log_path, cursor)
     yield f"retry: {RETRY_MS}\n\n"
+    if old_batches:
+        yield _message("update", {"events": old_batches, "log": []}, cursor)
     started = last_sent = clock()
     while True:
         tick = await run_in_threadpool(_read_tick, events_path, log_path, cursor)

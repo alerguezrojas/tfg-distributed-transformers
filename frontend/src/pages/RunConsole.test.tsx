@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { ThemeProvider } from "../lib/theme";
-import { runDetail } from "../test/fixtures";
+import { runDetail, trainingView } from "../test/fixtures";
 
 vi.mock("../components/EChart", () => ({
   EChart: ({ label }: { label: string }) => <div data-testid="chart">{label}</div>,
@@ -56,19 +56,20 @@ const ESTIMATE = {
   notes: ["Model profiled automatically"],
 };
 
-function renderConsole(estimate: unknown = ESTIMATE) {
+function renderConsole(estimate: unknown = ESTIMATE, page = "console") {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
       if (url === RUN) return new Response(JSON.stringify(runDetail()), { status: 200 });
       if (url === `${RUN}/estimate`) return new Response(JSON.stringify(estimate), { status: 200 });
+      if (url === `${RUN}/training`) return new Response(JSON.stringify(trainingView()), { status: 200 });
       return new Response("{}", { status: 404 });
     }),
   );
   return render(
     <ThemeProvider>
       <Providers client={createQueryClient()}>
-        <MemoryRouter initialEntries={[`/runs/${ID}/console`]}>
+        <MemoryRouter initialEntries={[`/runs/${ID}/${page}`]}>
           <AppRoutes />
         </MemoryRouter>
       </Providers>
@@ -249,5 +250,19 @@ describe("Console errors", () => {
     source.send("end", { status: "completed" });
     expect(screen.getByText("This run has no event stream: the console only shows its log.")).toBeInTheDocument();
     expect(screen.getByText("Run finished")).toBeInTheDocument();
+  });
+
+  it("draws the batches of a run without events in Pace, with no prediction to compare", async () => {
+    renderConsole(ESTIMATE, "training?view=pace");
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
+    const batch = (n: number) => ({ v: 1, type: "batch", epoch: 1, batch: n, n_batches: 20, metrics: { batch_loss: 1 / n, running_loss: 1, lr: 0.001 } });
+    source.send("update", { events: [batch(10), batch(20)], log: [] });
+    source.send("end", { status: "completed" });
+    expect(screen.getByRole("heading", { name: "Batch by batch" })).toBeInTheDocument();
+    expect(screen.getAllByText("Loss per batch").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "Predicted and measured" })).toBeNull();
   });
 });

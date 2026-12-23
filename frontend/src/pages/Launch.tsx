@@ -6,12 +6,14 @@ import { Notice } from "../components/inside/common";
 import { BeforeLaunch } from "../components/launch/BeforeLaunch";
 import { LaunchFormView } from "../components/launch/LaunchFormView";
 import { RelaunchBanner } from "../components/launch/RelaunchBanner";
+import { NO_SWEEP, SweepPanel, SweepStep } from "../components/launch/SweepStep";
 import { Measure } from "../components/predictor/MeasureForm";
 import { PageHead, Segmented } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type LaunchOptions, type PrefillResult } from "../lib/api";
 import { useDebounced } from "../lib/debounce";
 import { useFitsSticky } from "../lib/stickyHooks";
+import { sweepKeys } from "../lib/sweep";
 import { cn } from "../lib/utils";
 import { applyPrefill, badNumbers, diffForm, newKey, parseFrom, parseStart, startForm, toBody, type FormState, type Start } from "../lib/launch";
 
@@ -95,6 +97,7 @@ function Launcher({ options, prefill, start: from }: { options: LaunchOptions; p
   const [form, setForm] = useState<FormState>(() => (prefill ? applyPrefill(options, prefill.form) : startForm(options, from)));
   const [start] = useState(form); // what the form held when it opened: the diff is against it
   const changes = useMemo(() => (prefill ? diffForm(start, form) : []), [prefill, start, form]);
+  const [sweep, setSweep] = useState(NO_SWEEP);
   const [confirming, setConfirming] = useState<"launch" | "queue" | null>(null);
   const [queued, setQueued] = useState<string | null>(null);
   const queueAttempt = useRef<{ json: string; key: string } | null>(null);
@@ -145,6 +148,8 @@ function Launcher({ options, prefill, start: from }: { options: LaunchOptions; p
   });
 
   const onChange = (next: FormState) => {
+    // The new strategy may ignore what was being varied.
+    if (sweep.key && !sweepKeys(options, next).includes(sweep.key)) setSweep(NO_SWEEP);
     setConfirming(null);
     setQueued(null);
     launch.reset();
@@ -176,27 +181,34 @@ function Launcher({ options, prefill, start: from }: { options: LaunchOptions; p
       {!options.read_only && options.write_locked && <Notice>{t("launch.locked")}</Notice>}
       {prefill && <RelaunchBanner prefill={prefill} changes={changes} />}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <LaunchFormView options={options} form={form} onChange={onChange} changed={new Set(changes.map((c) => c.key))} preset={check.data?.logging ?? options.presets["basic"] ?? { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] }} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <LaunchFormView options={options} form={form} onChange={onChange} changed={new Set(changes.map((c) => c.key))} preset={check.data?.logging ?? options.presets["basic"] ?? { monitor: false, trace: "simple", layers: [], fn: [], inspect: [] }} />
+          <SweepStep options={options} form={form} sweep={sweep} onChange={setSweep} />
+        </div>
         {/* Sticky only while it fits under the bars: a taller block would hide its end. */}
         <div ref={fitRef} className={cn(fits && "lg:sticky lg:top-[calc(var(--sticky-top)+var(--sticky-gap))]")}>
-          <BeforeLaunch
-            check={check.data}
-            error={check.error?.message ?? null}
-            stale={stale}
-            invalid={invalid}
-            readOnly={options.read_only}
-            locked={options.write_locked}
-            epochs={body.epochs ?? null}
-            confirming={confirming}
-            launching={launch.isPending}
-            launchError={launch.error?.message ?? null}
-            onLaunch={onLaunch}
-            onCancel={() => setConfirming(null)}
-            onQueue={onQueue}
-            queuing={enqueue.isPending}
-            queueError={enqueue.error?.message ?? null}
-            queued={queued}
-          />
+          {sweep.key ? (
+            <SweepPanel form={body} sweep={sweep} invalid={invalid} readOnly={options.read_only} locked={options.write_locked} />
+          ) : (
+            <BeforeLaunch
+              check={check.data}
+              error={check.error?.message ?? null}
+              stale={stale}
+              invalid={invalid}
+              readOnly={options.read_only}
+              locked={options.write_locked}
+              epochs={body.epochs ?? null}
+              confirming={confirming}
+              launching={launch.isPending}
+              launchError={launch.error?.message ?? null}
+              onLaunch={onLaunch}
+              onCancel={() => setConfirming(null)}
+              onQueue={onQueue}
+              queuing={enqueue.isPending}
+              queueError={enqueue.error?.message ?? null}
+              queued={queued}
+            />
+          )}
         </div>
       </div>
     </>

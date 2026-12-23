@@ -104,6 +104,20 @@ class LiveProgress(BaseModel):
     n_batches: int | None = None
 
 
+class RunStanding(BaseModel):
+    """Where a run stands among the ones of its dataset, by the validation of the main metric."""
+
+    dataset: str
+    metric_name: str
+    value: float
+    place: int = Field(description="1 is the best; runs with the same value share it.")
+    n_runs: int = Field(description="Finished runs of the dataset with that metric, this one included.")
+    rival_id: str = Field(description="The best of the others.")
+    rival_model: str
+    rival_started_at: str
+    rival_value: float
+
+
 class RunDetail(BaseModel):
     run: RunRow
     verdict: VerdictOut
@@ -486,7 +500,7 @@ class CompareSeries(BaseModel):
     parts: list[str] = Field(description="Like `CompareRun.parts`; a seed group has no seed tag.")
     model: str
     started: str = Field(description="Start date of a single run; empty for a seed group.")
-    label: str = Field(description="The label the Streamlit page draws (date and short name).")
+    label: str = Field(description="Date and short name of the series.")
 
 
 class ComparePaired(BaseModel):
@@ -864,7 +878,7 @@ class PredictorAnswer(BaseModel):
     """The numbers of one configuration. An epoch is training plus validation; the inspection
     of a run (monitor, Grad-CAM) is not part of it."""
 
-    sentence: str = Field(description="The one-line answer, the same sentence the Streamlit page opens with.")
+    sentence: str = Field(description="The one-line answer that opens the page.")
     epoch_s: float = Field(description="Time of one epoch, training plus validation.")
     train_epoch_s: float
     eval_epoch_s: float
@@ -973,6 +987,39 @@ class PredictorScalingView(BaseModel):
     cost: list[CostRow]
 
 
+class RecommendedBatch(BaseModel):
+    batch_per_gpu: int
+    batch: int = Field(description="Global batch: the one per GPU by the GPUs that share the data.")
+    epoch_s: float
+    vram_gb: float
+    energy_epoch_wh: float
+    epochs_fit: int | None = Field(None, description="Whole epochs that fit in the hours asked for.")
+    chosen: bool
+
+
+class RecommendView(BaseModel):
+    params: PredictorParams | None = Field(description="The recommended configuration, ready for the "
+                                           "other endpoints; null when the network fits in no way.")
+    n_gpus_available: int
+    batch_per_gpu: int | None = None
+    epoch_s: float | None = None
+    vram_gb: float | None = None
+    gpu_vram_gb: float
+    bottleneck: str | None = None
+    reason: str | None = Field(None, description="Why this batch: 'saturated' (a larger one is at most 5 % "
+                               "faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does "
+                               "not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by "
+                               "batch for this GPU: the largest compared) or 'given' (the measured speed that was given is "
+                               "the same for every batch: the smallest from 16 up).")
+    hours: float | None = None
+    epochs_fit: int | None = Field(None, description="Whole epochs in the hours asked for.")
+    epochs_safe: int | None = Field(None, description="The same if the prediction fell short by "
+                                    "the predictor's median error on this GPU.")
+    options: list[RecommendedBatch] = Field(default_factory=list, description="Every batch that fits, up to the largest one measured.")
+    notes: list[str] = Field(default_factory=list)
+    trust: PredictorTrust
+
+
 class BenchmarkItem(BaseModel):
     id: str
     label: str
@@ -1008,6 +1055,23 @@ class BenchmarkPrecision(BaseModel):
     speedup: float
 
 
+class StudyPoint(BaseModel):
+    x: float = Field(description="Learning rate, or training step.")
+    loss: float
+
+
+class BenchmarkStudy(BaseModel):
+    """The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+    has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md)."""
+
+    suggested_lr: float | None = Field(description="Where the loss fell fastest; null if that was the start of the "
+                                                   "sweep, which only says that it did not fall.")
+    min_loss_lr: float | None
+    diverged_lr: float | None
+    lr_curve: list[StudyPoint]
+    steps: list[StudyPoint]
+
+
 class BenchmarkView(BaseModel):
     id: str
     model: str
@@ -1023,6 +1087,7 @@ class BenchmarkView(BaseModel):
     rows: list[BenchmarkRow]
     precision: BenchmarkPrecision | None = None
     ddp: list[BenchmarkDdpRow]
+    study: BenchmarkStudy | None = None
     details: list[str] = Field(description="System, memory and disk lines of the report.")
     epochs: int
     gpu_hours: float | None = None

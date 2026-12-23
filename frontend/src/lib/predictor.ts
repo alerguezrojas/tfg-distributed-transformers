@@ -7,10 +7,11 @@ import type { MessageKey } from "../i18n/en";
 import { runHeading } from "./names";
 import { fmtDate, fmtDuration, NO_VALUE } from "./utils";
 
-export type ViewKey = "estimate" | "accuracy" | "benchmark";
+export type ViewKey = "estimate" | "settings" | "accuracy" | "benchmark";
 
 export const VIEWS: readonly { value: ViewKey; label: MessageKey }[] = [
   { value: "estimate", label: "pred.view.estimate" },
+  { value: "settings", label: "pred.view.settings" },
   { value: "accuracy", label: "pred.view.accuracy" },
   { value: "benchmark", label: "pred.view.benchmark" },
 ];
@@ -50,6 +51,15 @@ export interface PredictorUrl {
   view: ViewKey;
   bench: string | null;
   on: string | null;
+  /** The hours there are for the training (the recommended settings). */
+  hours: number | null;
+}
+
+export const HOURS = { min: 0.1, max: 1000 } as const;
+
+function hoursOf(raw: string | null): number | null {
+  const n = raw == null ? null : numberOf(raw, "float");
+  return n != null && n >= HOURS.min && n <= HOURS.max ? n : null;
 }
 
 function numberOf(raw: string, kind: Kind): number | null {
@@ -69,7 +79,7 @@ export function parsePredictor(search: URLSearchParams): PredictorUrl {
       if (n != null) params[key] = n;
     }
   }
-  return { params: params as Partial<PredictorParams>, view: chosenView(search.get("view")), bench: search.get("bench"), on: search.get("on") };
+  return { params: params as Partial<PredictorParams>, view: chosenView(search.get("view")), bench: search.get("bench"), on: search.get("on"), hours: hoursOf(search.get("hours")) };
 }
 
 /** The form with every field filled: the address first, then the defaults of the API. */
@@ -80,7 +90,7 @@ export function resolveParams(url: Partial<PredictorParams>, defaults: Predictor
 
 /** The address of a state: every parameter, so a copied link answers the same question. Other
  * parameters of the address (``theme``) stay. */
-export function predictorSearch(params: PredictorParams, extra: { view?: ViewKey; bench?: string | null; on?: string | null }, prev?: URLSearchParams): string {
+export function predictorSearch(params: PredictorParams, extra: { view?: ViewKey; bench?: string | null; on?: string | null; hours?: number | null }, prev?: URLSearchParams): string {
   const next = new URLSearchParams(prev);
   for (const key of PARAM_KEYS) {
     const v = params[key];
@@ -91,6 +101,7 @@ export function predictorSearch(params: PredictorParams, extra: { view?: ViewKey
   if (extra.view !== undefined) set("view", extra.view === "estimate" ? null : extra.view);
   if (extra.bench !== undefined) set("bench", extra.bench);
   if (extra.on !== undefined) set("on", extra.on);
+  if (extra.hours !== undefined) set("hours", extra.hours == null ? null : String(extra.hours));
   const text = next.toString();
   return text ? `?${text}` : "";
 }

@@ -1,4 +1,4 @@
-"""Health report of one run, as plain text or JSON (``paravit health``; pure: no Streamlit, no torch).
+"""Health report of one run, as plain text or JSON (``paravit health``; pure: no torch).
 
 Joins what the web already knows about a run: its state and verdict (``src/analysis/verdict.py``
 through :class:`~src.api.service.RunStore`), the best value of the dataset's main metric and the

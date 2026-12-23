@@ -89,6 +89,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved comparisons */
+        get: operations["list_comparisons_api_comparisons_get"];
+        put?: never;
+        /**
+         * Save a comparison
+         * @description Goes to ``logs/comparisons.json``. The runs are not checked: they may be gone later anyway.
+         */
+        post: operations["create_comparison_api_comparisons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename a saved comparison */
+        post: operations["rename_comparison_api_comparisons__comparison_id__post"];
+        /**
+         * Delete a saved comparison
+         * @description Answers with the ones that are left.
+         */
+        delete: operations["delete_comparison_api_comparisons__comparison_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets": {
         parameters: {
             query?: never;
@@ -568,6 +610,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/predictor/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch, strategy and precision for a network, some GPUs and a time
+         * @description ``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are
+         *     ignored; ``n_gpus`` is how many GPUs there are.
+         */
+        get: operations["get_recommendation_api_predictor_recommend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/runs": {
         parameters: {
             query?: never;
@@ -743,6 +806,27 @@ export interface paths {
         get: operations["best_runs_api_runs_best_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the runs of a zip into logs/
+         * @description The body is the zip. Only the files a run writes are copied, each to its folder; one that is
+         *     already there is never replaced. One import at a time.
+         */
+        post: operations["import_zip_api_runs_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1471,6 +1555,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report of a run
+         * @description Whether one can be written and how the last one asked from the web went.
+         */
+        get: operations["get_report_api_runs__run_id__report_get"];
+        put?: never;
+        /**
+         * Write the report of a run
+         * @description Starts ``paravit report`` as a detached process; one at a time.
+         */
+        post: operations["write_report_api_runs__run_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/report/html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report file
+         * @description The last report written for the run, to open (sandboxed) or, with ``download``, to save.
+         */
+        get: operations["get_report_html_api_runs__run_id__report_html_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place of a run among the ones of its dataset
+         * @description With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+         *     record the metric or if there is no other to compare it with.
+         */
+        get: operations["get_standing_api_runs__run_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -1597,6 +1746,72 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The latest sweeps
+         * @description Newest first, each value with its place (waiting, running, finished...) and the best validation
+         *     value of its run.
+         */
+        get: operations["list_sweeps_api_sweeps_get"];
+        put?: never;
+        /**
+         * Queue a sweep
+         * @description All its trainings, together at the end of the queue, or none. The same ``idempotency_key``
+         *     returns the first sweep and adds nothing.
+         */
+        post: operations["add_api_sweeps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a sweep without queueing it
+         * @description What each value has wrong and what the predictor says of it, and the time of all of them.
+         */
+        post: operations["check_api_sweeps_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sweeps/{sweep_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take the rest of a sweep out of the queue
+         * @description Only what has not started: the one that trains and the finished ones stay.
+         */
+        delete: operations["cancel_api_sweeps__sweep_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1913,6 +2128,26 @@ export interface components {
         };
         /** BenchmarkStop */
         BenchmarkStop: Record<string, never>;
+        /**
+         * BenchmarkStudy
+         * @description The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+         *     has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).
+         */
+        BenchmarkStudy: {
+            /** Diverged Lr */
+            diverged_lr: number | null;
+            /** Lr Curve */
+            lr_curve: components["schemas"]["StudyPoint"][];
+            /** Min Loss Lr */
+            min_loss_lr: number | null;
+            /** Steps */
+            steps: components["schemas"]["StudyPoint"][];
+            /**
+             * Suggested Lr
+             * @description Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.
+             */
+            suggested_lr: number | null;
+        };
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -1955,6 +2190,7 @@ export interface components {
             rows: components["schemas"]["BenchmarkRow"][];
             /** Sentence */
             sentence: string;
+            study?: components["schemas"]["BenchmarkStudy"] | null;
             /** Vram Gb */
             vram_gb?: number | null;
         };
@@ -2743,7 +2979,7 @@ export interface components {
         CompareSeries: {
             /**
              * Label
-             * @description The label the Streamlit page draws (date and short name).
+             * @description Date and short name of the series.
              */
             label: string;
             /** Model */
@@ -2831,6 +3067,23 @@ export interface components {
             table: components["schemas"]["CompareTable"];
             /** Test Metric Name */
             test_metric_name: string;
+        };
+        /** ComparisonBody */
+        ComparisonBody: {
+            /** Name */
+            name: string;
+            /** Search */
+            search: string;
+        };
+        /** ComparisonRename */
+        ComparisonRename: {
+            /** Name */
+            name: string;
+            /**
+             * Seen
+             * @description The name the change was made on: if it is no longer that one (another tab), nothing is written (412).
+             */
+            seen?: string | null;
         };
         /** ConfigChoice */
         ConfigChoice: {
@@ -4279,6 +4532,47 @@ export interface components {
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
         };
+        /** ImportResult */
+        ImportResult: {
+            /**
+             * Benchmarks
+             * @description New benchmark reports.
+             */
+            benchmarks: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Different
+             * @description Not copied, because another file has that name (the first ones).
+             */
+            different: string[];
+            /** Files */
+            files: number;
+            /** N Different */
+            n_different: number;
+            /** N Unplaced */
+            n_unplaced: number;
+            /**
+             * Repeated
+             * @description Files already here with the same content.
+             */
+            repeated: number;
+            /**
+             * Runs
+             * @description Runs that were not here.
+             */
+            runs: number;
+            /**
+             * Runs Present
+             * @description Runs whose log was already here.
+             */
+            runs_present: number;
+            /**
+             * Unplaced
+             * @description Files of a run whose folder in logs/ the zip does not say (the first ones).
+             */
+            unplaced: string[];
+        };
         /**
          * Interval
          * @description A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).
@@ -5611,7 +5905,7 @@ export interface components {
             recommended_batch: number;
             /**
              * Sentence
-             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             * @description The one-line answer that opens the page.
              */
             sentence: string;
             /** Speedup */
@@ -6031,6 +6325,71 @@ export interface components {
             /** Value */
             value?: number | null;
         };
+        /** RecommendView */
+        RecommendView: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Bottleneck */
+            bottleneck?: string | null;
+            /** Epoch S */
+            epoch_s?: number | null;
+            /**
+             * Epochs Fit
+             * @description Whole epochs in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /**
+             * Epochs Safe
+             * @description The same if the prediction fell short by the predictor's median error on this GPU.
+             */
+            epochs_safe?: number | null;
+            /** Gpu Vram Gb */
+            gpu_vram_gb: number;
+            /** Hours */
+            hours?: number | null;
+            /** N Gpus Available */
+            n_gpus_available: number;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Options
+             * @description Every batch that fits, up to the largest one measured.
+             */
+            options?: components["schemas"]["RecommendedBatch"][];
+            /** @description The recommended configuration, ready for the other endpoints; null when the network fits in no way. */
+            params: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @description Why this batch: 'saturated' (a larger one is at most 5 % faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by batch for this GPU: the largest compared) or 'given' (the measured speed that was given is the same for every batch: the smallest from 16 up).
+             */
+            reason?: string | null;
+            trust: components["schemas"]["PredictorTrust"];
+            /** Vram Gb */
+            vram_gb?: number | null;
+        };
+        /** RecommendedBatch */
+        RecommendedBatch: {
+            /**
+             * Batch
+             * @description Global batch: the one per GPU by the GPUs that share the data.
+             */
+            batch: number;
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Chosen */
+            chosen: boolean;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /**
+             * Epochs Fit
+             * @description Whole epochs that fit in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /** Vram Gb */
+            vram_gb: number;
+        };
         /**
          * RemoteSync
          * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
@@ -6167,6 +6526,23 @@ export interface components {
             epochs: number[];
             samples: components["schemas"]["ReplaySamples"];
         };
+        /** ReportFile */
+        ReportFile: {
+            /** Finished */
+            finished: number;
+            /**
+             * Outdated
+             * @description The run has written more events since.
+             */
+            outdated: boolean;
+            /**
+             * Size
+             * @description Bytes of the file.
+             */
+            size: number;
+        };
+        /** ReportRequest */
+        ReportRequest: Record<string, never>;
         /** RunAlerts */
         RunAlerts: {
             /** Alerts */
@@ -6611,6 +6987,33 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** RunReport */
+        RunReport: {
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** @description The report that can be opened: the last one that went well, even if a later attempt did not. */
+            file?: components["schemas"]["ReportFile"] | null;
+            /**
+             * Inspected
+             * @description Whether there is --monitor data (without it the report has no evaluation nor dynamics sections); 'pending' if the run is still in its first epoch.
+             * @enum {string}
+             */
+            inspected: "yes" | "pending" | "no";
+            /**
+             * Reason
+             * @description Why no report can be written; empty if one can.
+             */
+            reason: string;
+            /**
+             * State
+             * @description Of the last attempt.
+             * @enum {string}
+             */
+            state: "none" | "running" | "ready" | "failed";
+        };
         /**
          * RunRow
          * @description One row of the Runs table.
@@ -6706,6 +7109,39 @@ export interface components {
              * @description One-sentence verdict.
              */
             verdict: string;
+        };
+        /**
+         * RunStanding
+         * @description Where a run stands among the ones of its dataset, by the validation of the main metric.
+         */
+        RunStanding: {
+            /** Dataset */
+            dataset: string;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * N Runs
+             * @description Finished runs of the dataset with that metric, this one included.
+             */
+            n_runs: number;
+            /**
+             * Place
+             * @description 1 is the best; runs with the same value share it.
+             */
+            place: number;
+            /**
+             * Rival Id
+             * @description The best of the others.
+             */
+            rival_id: string;
+            /** Rival Model */
+            rival_model: string;
+            /** Rival Started At */
+            rival_started_at: string;
+            /** Rival Value */
+            rival_value: number;
+            /** Value */
+            value: number;
         };
         /** SampleDetail */
         SampleDetail: {
@@ -6862,6 +7298,32 @@ export interface components {
             top: components["schemas"]["ClassProb"][];
             /** True */
             true: string;
+        };
+        /** SavedComparisonView */
+        SavedComparisonView: {
+            /** Created */
+            created: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Search
+             * @description Query string of the Compare page, with its "?".
+             */
+            search: string;
+        };
+        /** SavedComparisons */
+        SavedComparisons: {
+            /** Detail */
+            detail: string;
+            /**
+             * Items
+             * @description Newest first; empty if the file cannot be read.
+             */
+            items: components["schemas"]["SavedComparisonView"][];
+            /** Problem */
+            problem: ("damaged" | "missing") | null;
         };
         /** ScalingPoint */
         ScalingPoint: {
@@ -7033,6 +7495,16 @@ export interface components {
             /** Trace Choices */
             trace_choices: string[];
         };
+        /** StudyPoint */
+        StudyPoint: {
+            /** Loss */
+            loss: number;
+            /**
+             * X
+             * @description Learning rate, or training step.
+             */
+            x: number;
+        };
         /** SubgroupResult */
         SubgroupResult: {
             /**
@@ -7114,6 +7586,127 @@ export interface components {
             specificity: (number | null)[];
             /** Thresholds */
             thresholds: number[];
+        };
+        /** SweepAdded */
+        SweepAdded: {
+            /** Already Queued */
+            already_queued: boolean;
+            /**
+             * First Position
+             * @description Place in the queue of its first training; 0 if it already left.
+             */
+            first_position: number;
+            /** Sweep Id */
+            sweep_id: string;
+            /** Worker Started */
+            worker_started: boolean;
+        };
+        /** SweepCheck */
+        SweepCheck: {
+            /** Can Queue */
+            can_queue: boolean;
+            /** Items */
+            items: components["schemas"]["SweepValueCheck"][];
+            /**
+             * Problem
+             * @description What is wrong with the setting or its values; empty if nothing is.
+             */
+            problem: string;
+            /**
+             * Total S
+             * @description Estimated time of all of them, one after another; none if any has no estimate.
+             */
+            total_s: number | null;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * SweepForm
+         * @description A form and the setting that changes from one training to the next.
+         */
+        SweepForm: {
+            form: components["schemas"]["LaunchForm"];
+            /** Key */
+            key: string;
+            /** Values */
+            values: string[];
+        };
+        /** SweepItem */
+        SweepItem: {
+            /**
+             * Best Val
+             * @description Best validation value of the metric of its run.
+             */
+            best_val: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Entry Id */
+            entry_id: string;
+            /** Epochs Done */
+            epochs_done: number | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Metric Name */
+            metric_name: string | null;
+            /**
+             * Reason
+             * @description Why it was not launched.
+             */
+            reason: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * State
+             * @description waiting | launching | removed | discarded | interrupted, or the state of its job: running | finished | failed | unknown.
+             */
+            state: string;
+            /** Value */
+            value: string;
+        };
+        /** SweepRequest */
+        SweepRequest: {
+            /**
+             * Confirm Warnings
+             * @default false
+             */
+            confirm_warnings: boolean;
+            form: components["schemas"]["LaunchForm"];
+            /**
+             * Idempotency Key
+             * @description Generated by the client, once per sweep.
+             */
+            idempotency_key: string;
+            /** Key */
+            key: string;
+            /** Values */
+            values: string[];
+        };
+        /** SweepValueCheck */
+        SweepValueCheck: {
+            estimate: components["schemas"]["EstimateView"];
+            /** Problems */
+            problems: string[];
+            /** Value */
+            value: string;
+        };
+        /** SweepView */
+        SweepView: {
+            /** Config */
+            config: string;
+            /** Created */
+            created: number;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["SweepItem"][];
+            /** Key */
+            key: string;
+            /** Model */
+            model: string | null;
+            /** Strategy */
+            strategy: string;
+            /** User */
+            user: string;
         };
         /**
          * SystemGpu
@@ -7786,6 +8379,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeedupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_comparisons_api_comparisons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
+                };
+            };
+        };
+    };
+    create_comparison_api_comparisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_comparison_api_comparisons__comparison_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comparison_api_comparisons__comparison_id__delete: {
+        parameters: {
+            query?: {
+                /** @description The name that was on screen: if it is no longer that one, nothing is deleted (412). */
+                seen?: string | null;
+            };
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
                 };
             };
             /** @description Validation Error */
@@ -8490,6 +9205,53 @@ export interface operations {
             };
         };
     };
+    get_recommendation_api_predictor_recommend_get: {
+        parameters: {
+            query?: {
+                hours?: number | null;
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_run_predictions_api_predictor_runs_get: {
         parameters: {
             query?: never;
@@ -8779,6 +9541,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestRun"][];
+                };
+            };
+        };
+    };
+    import_zip_api_runs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
                 };
             };
         };
@@ -10022,6 +10808,136 @@ export interface operations {
             };
         };
     };
+    get_report_api_runs__run_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_report_api_runs__run_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_html_api_runs__run_id__report_html_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_standing_api_runs__run_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStanding"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_stream_api_runs__run_id__stream_get: {
         parameters: {
             query?: {
@@ -10209,6 +11125,124 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["XrayStep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sweeps_api_sweeps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepView"][];
+                };
+            };
+        };
+    };
+    add_api_sweeps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SweepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_sweeps_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SweepForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_sweeps__sweep_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sweep id (20260101_120000_ab12). */
+                sweep_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepView"][];
                 };
             };
             /** @description Validation Error */

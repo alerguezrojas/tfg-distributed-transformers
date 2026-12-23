@@ -1,6 +1,6 @@
 """Architecture view — the formal figure of the network, coloured by what each part is doing.
 
-Pure helpers (no Streamlit, no torch) for the Inspector's "Architecture" sub-view. They read
+Pure helpers (no torch) for the Inspector's "Architecture" sub-view. They read
 the ``architecture`` event (the formal ``spec`` of the network and the chain of nodes with
 parts; the figure itself is ``arch_figure.py``), the ``activations``
 events (activation RMS, activation-gradient RMS, relative update and attention entropy of one

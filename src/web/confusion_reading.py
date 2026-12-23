@@ -1,4 +1,4 @@
-"""Reading of the confusion matrix of a single-label run (pure: no Streamlit, no torch).
+"""Reading of the confusion matrix of a single-label run (pure: no torch).
 
 ``confusion_matrix_<ts>.csv`` stores, per epoch, ``P(predicted j | true i)`` (see
 ``confusion_matrix_parser``). For a multiclass, ordinal or binary run that is a classic
@@ -20,8 +20,6 @@ from src.i18n import tr
 SINGLE_LABEL_TASKS = ("multiclass", "binary")
 _ROW_SUM_TOLERANCE = 0.02       # rows of a row-normalised confusion matrix add up to 1
 _PERCENT = 100.0
-#: Above this many classes a cell shows only its percentage (the counts would not fit).
-MAX_CLASSES_WITH_COUNTS = 8
 
 
 def is_single_label(task: str | None, matrix: np.ndarray) -> bool:
@@ -127,9 +125,3 @@ def read_matrix(labels: list[str], matrix: np.ndarray, support: np.ndarray | Non
                           d=_describe(top)), detail, top)
     return Reading(tr("The most frequent mistake is {d}.", "El error más frecuente es {d}.",
                       d=_describe(top)), detail, top)
-
-
-def cell_text(share: float, n: int | None, diagonal: bool) -> str:
-    """Text of a cell: its row percentage and, when known, the samples; bold on the diagonal."""
-    text = _percent(share) + ("" if n is None else f"<br>n={n}")
-    return f"<b>{text}</b>" if diagonal else text

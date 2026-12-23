@@ -395,9 +395,9 @@ def test_api_does_not_load_torch():
     code = ("import sys, pkgutil, importlib, src.api\n"
             "for m in pkgutil.walk_packages(src.api.__path__, 'src.api.'):\n"
             "    importlib.import_module(m.name)\n"
-            "print('torch' in sys.modules, 'timm' in sys.modules, 'streamlit' in sys.modules)")
+            "print('torch' in sys.modules, 'timm' in sys.modules)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
-    assert out.stdout.split() == ["False", "False", "False"]
+    assert out.stdout.split() == ["False", "False"]
 
 
 def test_frontend_openapi_is_in_sync():
@@ -438,7 +438,7 @@ def test_run_page_names_the_metric_the_table_and_verdict_use(tmp_path):
     assert d["curves"][0]["val_metric"] == pytest.approx(0.039)
 
 
-def test_weight_norm_is_on_a_log_scale_like_in_the_study_and_streamlit(client):
+def test_weight_norm_is_on_a_log_scale_like_in_the_study(client):
     by_key = {m["key"]: m for m in client.get(f"/api/runs/{STAMP}/layers").json()["metrics"]}
     assert by_key["weight_norm"]["log"] is True
     assert "weight_norm" in ls.LOG_METRICS

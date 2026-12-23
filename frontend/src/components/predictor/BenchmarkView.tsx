@@ -5,7 +5,7 @@ import { t as tr, useT } from "../../i18n";
 import { api, type BenchmarkItem, type BenchmarkView as Report } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
 import { limitName } from "../../lib/predictor";
-import { benchmarkRows, throughputOption, traceNames, vramOption } from "../../lib/predictorCharts";
+import { benchmarkRows, fmtLr, lrSweepOption, stepsOption, studyRows, throughputOption, traceNames, vramOption } from "../../lib/predictorCharts";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { DownloadCsvButton, Legend } from "../compare/ChartPanel";
@@ -148,6 +148,8 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
         </Block>
       )}
 
+      {r.study && <Study s={r.study} />}
+
       <Block title={t("pred.bm.timeCost")} note={t("pred.bm.timeCostNote")}>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="w-36">
@@ -204,5 +206,36 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
 
       <HowToRead>{t("pred.bm.howto")}</HowToRead>
     </div>
+  );
+}
+
+/** The short training that ``--convergence-study`` adds: what it measured, without the F1 and the batch
+ * size that the terminal report works out from those few steps. */
+function Study({ s }: { s: NonNullable<Report["study"]> }) {
+  const t = useT();
+  const { dark } = useTheme();
+  const theme = themeFor(dark);
+  const lr = (v: number | null) => (v ? fmtLr(v) : "-");
+  return (
+    <Block title={t("pred.bm.study")} note={t("pred.bm.study.note")}>
+      {s.lr_curve.length > 0 && (
+        <KpiStrip
+          label={t("pred.bm.study")}
+          items={[
+            { label: t("pred.bm.study.suggested"), value: lr(s.suggested_lr), note: t(s.suggested_lr ? "pred.bm.study.suggestedNote" : "pred.bm.study.never") },
+            { label: t("pred.bm.study.min"), value: lr(s.min_loss_lr) },
+            { label: t("pred.bm.study.diverged"), value: lr(s.diverged_lr), note: s.diverged_lr ? undefined : t("pred.bm.study.stable") },
+          ]}
+        />
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+        {s.lr_curve.length > 0 && (
+          <ChartCard title={t("pred.bm.study.sweep")} option={lrSweepOption(s, theme)} label={t("pred.bm.study.sweepLabel")} table={studyRows(s.lr_curve, "Learning rate", fmtLr)} height={280} />
+        )}
+        {s.steps.length > 0 && (
+          <ChartCard title={t("pred.bm.study.steps")} option={stepsOption(s, theme)} label={t("pred.bm.study.stepsLabel")} table={studyRows(s.steps, t("pred.bm.study.step"), String)} height={280} />
+        )}
+      </div>
+    </Block>
   );
 }

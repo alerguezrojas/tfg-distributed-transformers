@@ -15,17 +15,39 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   clasifica en CPU con `scripts/predict.py`, con la probabilidad de cada clase y diciendo qué imagen espera
   el modelo
   ([`docs/web_v2.md`](docs/web_v2.md), "Probar una imagen").
+- **Comparaciones guardadas**: en *Comparar* se puede guardar la selección con un nombre, y abrirla,
+  renombrarla o borrarla después. Se guardan en `logs/comparisons.json`, con la misma protección que las
+  notas. Un enlace con runs que no se encuentran dice cuáles son
+  ([`docs/web_v2.md`](docs/web_v2.md), "Comparaciones guardadas").
+- **Barridos**: el mismo entrenamiento varias veces cambiando un solo ajuste, encolado de una vez desde
+  *Lanzar* o con `paravit train --queue --sweep training.lr=0.0001,0.0003`. *En curso* enseña qué obtuvo cada
+  valor y los abre en *Comparar*; con semillas da la media y la desviación
+  ([`docs/web_v2.md`](docs/web_v2.md), "Barridos").
+- **Informe de un run desde la web**: la pestaña *Log* genera el informe HTML de `paravit report` en un
+  proceso aparte y deja abrirlo (aislado, sin acceso a la API) o descargarlo
+  ([`docs/web_v2.md`](docs/web_v2.md), "Informe de un run").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run
   ([`docs/web_v2.md`](docs/web_v2.md), "Notas"). Al salir de la página con una nota sin guardar, la web
   pregunta antes de perderla.
+- **Predictor > Elegir ajustes** (`src/recommend.py`): a partir de la red, las GPU, el dataset y las horas
+  disponibles, la web propone cuántas GPU, batch, estrategia y precisión, con las épocas que caben y la
+  comparación de batches (hasta 64 por GPU). Solo compara velocidad y memoria, no calidad.
 - **Qué cambió respecto al run anterior**: el resumen de un run enseña los ajustes que difieren del último
   run anterior del mismo modelo y dataset.
 - **Comparar** y "qué cambió" incluyen la traza y, en los runs repartidos entre GPU, `micro_batches` y
   `split_block`, que se eligen en la línea de comandos y no estaban en la configuración.
 - La lista de runs guarda sus filtros en la dirección de la página: siguen al volver de un run y se pueden
   guardar en favoritos.
+- **Importar runs desde la web**: *Runs → Importar runs* recibe un zip con los `logs/` de otra máquina (el de
+  Kaggle, por ejemplo) y pone cada run en su carpeta sin sobrescribir nada; `paravit import` hace lo mismo
+  desde el terminal con un zip o una carpeta.
+- *Predictor → Benchmark* enseña el **entrenamiento corto de prueba** de los informes hechos con
+  `--convergence-study`: la loss al subir el *learning rate* y la loss por paso.
+- El resumen de un run dice **en qué puesto queda** entre los de su dataset.
+- *Entrenamiento → Ritmo* dibuja la loss y el *learning rate* por batch también en los runs anteriores al
+  flujo de eventos, desde su `batch_metrics_*.csv` (48 runs en `logs/`).
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y
@@ -43,6 +65,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   resto de datos por época no cambia ([`docs/inspeccion.md`](docs/inspeccion.md)).
 - La web guarda en memoria los eventos de los 16 últimos runs abiertos y no los de todos: recién
   arrancada ocupa unos 150 MB, y unos 420 MB la primera vez, cuando tiene que leerlo todo.
+
+### Eliminado
+
+- **El panel de Streamlit** (`src/web/app.py`, `src/web/tabs/`, `src/web/ui/`), una vez que la web responde a
+  todo lo que respondía él, y la dependencia `streamlit`. `paravit dashboard` abre ahora la web, y
+  `src/web/` queda como lo que usa la API: la lectura de los logs, sin interfaz. Quien lo necesite lo tiene en
+  la etiqueta `v1.16.1`.
+### Corregido
+
+- Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
+  proceso abortado ("terminate called without an active exception") con todo ya entrenado y guardado: un
+  hilo de gloo seguía soltando tensores mientras Python se cerraba. Es lo que hacía fallar de vez en cuando
+  las pruebas de FSDP en GitHub (#457). El cierre está en `src/training/process_group.py`.
 
 ## [1.16.1] - 2026-12-23
 
@@ -423,7 +458,7 @@ reproducción de entrenamientos y visor por capas, y documentación pública al 
   resultados con su fuente, origen y resumen en inglés), índice de [`docs/`](docs/README.md)
   agrupado por lo que se busca, guías de entrada al día (seis estrategias, `paravit web`, todos los
   comandos) y el manual del panel de Streamlit en su propio documento
-  ([`docs/panel_streamlit.md`](docs/panel_streamlit.md)).
+  (`docs/panel_streamlit.md`).
 - **Web v2, sistema visual "Lámina"**: tinta sobre blanco, filetes en lugar de cajas, Archivo en
   lugar de Geist y el color reservado para los datos. Desaparecen el violeta, las píldoras y la pila
   isométrica. Reglas en [`docs/web_v2.md`](docs/web_v2.md), "Sistema visual".

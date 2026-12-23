@@ -7,8 +7,7 @@ from src.run_manifest import build_manifest, write_manifest
 from src.web.data_paths import bigearthnet_paths
 from src.web.run_registry import RunInfo
 from src.web.run_select import (
-    ALL, filter_options, filter_runs_by, gpu_count, order_classes, query_params_for,
-    query_target, run_classes, best_test_by_dataset)
+    gpu_count, order_classes, run_classes)
 
 NAV = ["overview", "run", "compare"]
 
@@ -23,58 +22,6 @@ def _run(ts, env="local", dataset="bigearthnet", model="vit_tiny_patch16_224", m
 RUNS = [_run("17102026_100000"),
         _run("17102026_110000", dataset="panda", model="vit_small_patch16_224", mode="ddp"),
         _run("17102026_120000", env="kaggle", dataset="panda", model="vit_small_patch16_224")]
-
-
-def test_filters_combine_and_all_means_no_filter():
-    assert filter_runs_by(RUNS, dataset=ALL, env=ALL) == RUNS
-    assert filter_runs_by(RUNS, dataset="panda") == RUNS[1:]
-    assert filter_runs_by(RUNS, dataset="panda", mode="ddp") == [RUNS[1]]
-    assert filter_runs_by(RUNS, env="verode") == []
-    assert filter_runs_by(RUNS, model="vit_tiny_patch16_224") == [RUNS[0]]
-
-
-def test_search_matches_every_word_in_any_field():
-    assert filter_runs_by(RUNS, "kaggle panda") == [RUNS[2]]
-    assert filter_runs_by(RUNS, "VIT_SMALL ddp") == [RUNS[1]]
-    assert filter_runs_by(RUNS, "17102026_12") == [RUNS[2]]
-    assert filter_runs_by(RUNS, "nada") == []
-
-
-def test_options():
-    assert filter_options(RUNS, "dataset") == [ALL, "bigearthnet", "panda"]
-    assert filter_options(RUNS, "mode") == [ALL, "ddp", "single"]
-
-
-def test_query_target():
-    assert query_params_for(RUNS[1], "compare") == {"run": "17102026_110000", "tab": "compare"}
-    assert query_params_for(None, "overview") == {"tab": "overview"}
-    label, tab = query_target({"run": "17102026_110000", "tab": "compare"}, RUNS, NAV)
-    assert label == RUNS[1].label and tab == "compare"
-
-
-def test_query_target_ignores_unknown_values():
-    assert query_target({"run": "x", "tab": "nope"}, RUNS, NAV) == (None, None)
-    assert query_target({}, RUNS, NAV) == (None, None)
-
-
-def test_test_results_use_each_datasets_own_metric_and_pick_the_best():
-    runs = [_run("17102026_100000", test_csv_paths=[Path("a")]),
-            _run("17102026_110000", test_csv_paths=[Path("b")]),
-            _run("17102026_120000", dataset="panda", test_csv_paths=[Path("c"), Path("d")]),
-            _run("17102026_130000", dataset="panda")]          # never evaluated
-    aggs = {"a": {"f1_t05": 0.40, "qwk": 0.99}, "b": {"f1_t05": 0.55},
-            "c": {"f1_t05": 0.9, "qwk": 0.70}, "d": {"qwk": 0.80}}
-    rows = best_test_by_dataset(runs, parse=lambda p: (None, aggs[str(p)]))
-    by_ds = {r["Dataset"]: r for r in rows}
-    assert by_ds["bigearthnet"]["Metric"] == "F1" and by_ds["bigearthnet"]["Test"] == 0.55
-    assert by_ds["bigearthnet"]["Evaluated"] == 2
-    assert by_ds["panda"]["Metric"] == "QWK" and by_ds["panda"]["Test"] == 0.80
-    assert by_ds["panda"]["Evaluated"] == 1
-
-
-def test_test_results_skip_csvs_without_the_main_metric():
-    runs = [_run("17102026_120000", dataset="panda", test_csv_paths=[Path("c")])]
-    assert best_test_by_dataset(runs, parse=lambda p: (None, {"f1_t05": 0.9})) == []
 
 
 def _log(tmp_path, ts, batch):

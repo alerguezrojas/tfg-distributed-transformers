@@ -2,16 +2,15 @@
 
 One entry point for everything that runs in a terminal, where the compute lives:
 launch trainings (any strategy), estimate before training (analytic), run a real
-benchmark, evaluate on the test split, write a run report and open the dashboard. The web stays
-read-only (visualisation); anything that needs a GPU is driven from here — the
-same separation used by Weights & Biases / MLflow / TensorBoard.
+benchmark, evaluate on the test split, write a run report and open the web (`paravit web`), which launches
+the same commands as separate processes and follows them reading ``logs/``.
 
     uv run paravit.py --help
     uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
     uv run paravit.py train   --strategy single --config configs/train.yaml
     uv run paravit.py train   --strategy ddp --n-gpus 2 --config configs/train_demo_ddp.yaml
     uv run paravit.py eval    --checkpoint checkpoints/local/single/vit_base_patch16_224/<sello>/best.pt --split test
-    uv run paravit.py dashboard
+    uv run paravit.py web
 
 (``uv run tfg.py`` keeps working as a backward-compatible alias.)
 
@@ -395,10 +394,15 @@ def train(
                                 "(see `paravit jobs`); it survives closing the terminal."),
     queue: bool = typer.Option(False, "--queue", help="Add it to the queue instead of launching: "
                                "a worker starts it when no job is running (see `paravit jobs queue`)."),
+    sweep: Optional[str] = typer.Option(None, "--sweep", metavar="KEY=V1,V2,...", help="With --queue: the same "
+                                        "training once per value, e.g. --sweep training.lr=0.0001,0.0003 or "
+                                        "--sweep seed=1,2,3 (see `paravit jobs sweeps`)."),
     gpus: Optional[str] = typer.Option(None, "--gpus", help="Comma-separated GPU indices (nvidia-smi order) "
                                        "to use: sets CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
+    if sweep and not queue:
+        raise typer.BadParameter("--sweep needs --queue: its trainings run one after another")
     if detach or queue:
         _detach_train(locals())
         return
@@ -458,6 +462,9 @@ def _detach_train(opts: Mapping) -> None:
         micro_batches=opts["micro_batches"], gpus=gpu_ids, machine=opts["machine"],
         overrides=tuple(opts["set_"] or ()))
     try:
+        if opts["sweep"]:
+            _enqueue_sweep(spec, opts["sweep"], opts["dry_run"], job_queue)
+            return
         if opts["dry_run"]:
             pretty = " ".join([f"{k}={v}" for k, v in gpu_env(gpu_ids).items()] + spec.command())
             console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
@@ -478,9 +485,28 @@ def _detach_train(opts: Mapping) -> None:
 def _enqueue(spec, job_queue) -> None:
     """``train --queue``: add the spec to the queue and make sure a worker is running it."""
     entry = job_queue.enqueue(spec, source="cli")
+    console.print(f"[green]Queued {entry['id']}[/] (position {len(job_queue.pending())}).")
+    _start_worker(job_queue)
+
+
+def _enqueue_sweep(spec, option: str, dry_run: bool, job_queue) -> None:
+    """``train --queue --sweep key=v1,v2``: one entry per value."""
+    from src.jobs import sweeps
+    key, values = sweeps.parse_option(option)
+    specs = [sweeps.vary(spec, key, v) for v in values]
+    if dry_run:
+        for value, one in zip(values, specs):
+            console.print(Panel(" ".join(one.command()), title=f"{key}={value}", border_style="cyan", expand=False))
+        console.print("[yellow]--dry-run: not queued.[/]")
+        return
+    added = sweeps.add(key, values, specs)
+    console.print(f"[green]Queued sweep {added['id']}[/]: {len(values)} trainings, {key} = {', '.join(values)}.")
+    _start_worker(job_queue)
+    console.print("  see its results:  paravit jobs sweeps")
+
+
+def _start_worker(job_queue) -> None:
     started = job_queue.ensure_worker()
-    place = len(job_queue.pending())
-    console.print(f"[green]Queued {entry['id']}[/] (position {place}).")
     console.print("  worker started." if started else "  "
                   + ("the queue is paused: `paravit jobs queue --resume`."
                      if job_queue.is_paused() else "a worker is already running."))
@@ -510,6 +536,34 @@ def jobs_list() -> None:
                       ",".join(map(str, job["gpus"])) or "all", spec.get("strategy", ""),
                       spec.get("model") or "(config)")
     console.print(table)
+
+
+@jobs_app.command("sweeps")
+def jobs_sweeps(cancel: Optional[str] = typer.Option(None, "--cancel", help="Take out of the queue what a sweep has not "
+                                                     "started yet.")) -> None:
+    """The latest sweeps (`train --queue --sweep`) and what became of each value."""
+    from src.jobs import job_queue, sweeps
+    if cancel:
+        try:
+            gone = sweeps.cancel(cancel)
+        except job_queue.QueueUnavailable as err:
+            raise typer.BadParameter(str(err)) from None
+        if gone is None:
+            console.print(f"[red]No sweep '{cancel}'.[/]")
+            raise typer.Exit(1)
+        console.print(f"{gone} training(s) taken out of the queue.")
+    found = sweeps.recent()
+    if not found:
+        console.print("No sweeps yet. Queue one with `paravit train --queue --sweep training.lr=0.0001,0.0003 ...`.")
+        return
+    for s in found:
+        table = Table(show_header=True, header_style="bold", title=f"{s.id}  {s.spec.get('model') or s.spec.get('config')}",
+                      title_justify="left")
+        for col in (s.key, "state", "job", "reason"):
+            table.add_column(col)
+        for i in s.items:
+            table.add_row(i.value, i.state, i.job_id or "", i.reason or "")
+        console.print(table)
 
 
 @jobs_app.command("queue")
@@ -1006,17 +1060,6 @@ def doctor(
 
 
 @app.command()
-def dashboard(
-    port: int = typer.Option(8501, help="Port for the Streamlit server."),
-    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
-) -> None:
-    """Open the read-only web dashboard (Overview · Live · Inspector · Run results ·
-    Compare · Estimate/Benchmark · Dataset). Plan a config without running with `paravit estimate`."""
-    cmd = [sys.executable, "-m", "streamlit", "run", "src/web/app.py", "--server.port", str(port)]
-    _run(cmd, dry_run)
-
-
-@app.command()
 def download(
     kind: str = typer.Argument(..., help="model | dataset"),
     name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
@@ -1079,8 +1122,7 @@ def web(
     read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
                                    "trainings (the Launch page only shows the jobs)."),
 ) -> None:
-    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
-    The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
+    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""
     from src.api import write_security
     from src.api.app import DIST, dist_ready, serve
 
@@ -1099,6 +1141,13 @@ def web(
     console.print(f"ParaViT-Lab web v2 at {url}  (OpenAPI schema: /openapi.json)"
                   + ("  [read-only]" if read_only else ""))
     serve(port, read_only=read_only, token=token)
+
+
+@app.command(hidden=True)
+def dashboard() -> None:
+    """Old name of the web (the Streamlit dashboard, removed in 2026): the same as `paravit web`."""
+    console.print("[yellow]`paravit dashboard` is now `paravit web`.[/yellow]")
+    web(port=8600, no_token=False, read_only=False)
 
 
 def _run_row(r) -> dict:
@@ -1213,6 +1262,36 @@ def health(
     typer.echo(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) if json_out
                else rh.render_text(report))
     raise typer.Exit(report.exit_code)
+
+
+@app.command("import")
+def import_cmd(
+    origin: Path = typer.Argument(..., exists=True, help="A zip (the output of a Kaggle kernel) or a folder."),
+    logs: Path = typer.Option(ROOT / "logs", "--logs", help="Folder of the runs."),
+) -> None:
+    """Bring into logs/ the runs trained on another machine, each to its folder. It never overwrites a
+    file: what is already there stays."""
+    from rich.markup import escape
+
+    from src.log_storage import human
+    from src.run_import import BadArchive, import_runs
+
+    try:
+        r = import_runs(origin, logs)
+    except BadArchive as exc:
+        raise typer.BadParameter(f"{origin}: {exc}") from None
+    except OSError as exc:
+        console.print(f"[red]Error:[/] {escape(str(exc))}. What was copied stays; run it again to finish.", soft_wrap=True)
+        raise typer.Exit(1) from None
+    console.print(f"{len(r.runs)} new runs, {r.benchmarks} benchmark reports: {r.files} files ({human(r.bytes)})")
+    for path in r.runs:
+        console.print(f"  {escape(path)}", soft_wrap=True)
+    if r.repeated:
+        console.print(f"{r.repeated} files were already here ({r.runs_present} runs)")
+    for title, paths in (("another file has this name, left as it was", r.different),
+                         ("the archive does not say which run folder it goes to", r.unplaced)):
+        for path in paths:
+            console.print(f"[yellow]not copied:[/] {escape(path)} ({title})", soft_wrap=True)
 
 
 @app.command()

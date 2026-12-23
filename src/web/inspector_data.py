@@ -1,4 +1,4 @@
-"""Pure helpers behind the "Inspector" page (no Streamlit, no torch: unit-testable).
+"""Pure helpers behind the "Inspector" page (no torch: unit-testable).
 
 Three kinds of input, all produced by the trainer and only read here (docs/inspeccion.md):
 the folded events of a run (:class:`~src.web.events_reader.RunState`: ``system``, ``batch``,
@@ -10,20 +10,15 @@ from __future__ import annotations
 
 import math
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
 import numpy as np
 import pandas as pd
 
-from src.analysis.io import (
-    EpochData, MonitorSet, Predictions, list_test_predictions, load_predictions,
-)
-from src.web.events_reader import DEFAULT_STALLED_AFTER_S, discover_event_files
 from src.i18n import pct as pct_text, tr
 from src.web.run_registry import (
-    _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
+    RunInfo, _env_mode_model_from_path,
 )
 
 #: Fraction of the training time spent waiting for the DataLoader above which the run is
@@ -31,88 +26,16 @@ from src.web.run_registry import (
 DATA_WAIT_IO_BOUND = 0.3
 #: Below this the input pipeline is clearly not a bottleneck (compute-bound).
 DATA_WAIT_COMPUTE_BOUND = 0.1
-#: Healthy band of the update ratio ‖Δw‖/‖w‖ (a common rule of thumb for SGD/Adam).
-HEALTHY_UPDATE_RATIO = (1e-4, 1e-2)
 
 GREEN, RED, AMBER = (46, 139, 87), (176, 65, 62), (197, 123, 39)
 
 
 # ── Discovery ───────────────────────────────────────────────────────────────────
 
-@dataclass
-class InspectorRun:
-    """A run the Inspector can open: an events stream, an inspection directory, or both."""
-
-    timestamp: str
-    label: str
-    events_path: Path | None = None
-    inspect_dir: Path | None = None
-    active: bool = False
-    test_preds: Path | None = None      # test_preds_<ts>.npz of `eval --save-predictions`
-
-
 def _label(ts: str, path: Path, logs_root: Path) -> str:
     env, mode, model, dataset = _env_mode_model_from_path(path, logs_root)
     return RunInfo(timestamp=ts, log_path=path, trace_mode="simple", env=env, mode=mode,
                    model=model, dataset=dataset).label
-
-
-def discover_inspector_runs(root: Path, now: float | None = None,
-                            stalled_after_s: float = DEFAULT_STALLED_AFTER_S
-                            ) -> list[InspectorRun]:
-    """Runs under ``<root>/logs`` that have an events file or an ``inspect_*`` directory.
-
-    Active runs first, then newest first. An events file and the ``inspect_<ts>/`` directory
-    next to it (same timestamp) are one run.
-    """
-    logs_root = root / "logs"
-    out: dict[tuple[str, Path], InspectorRun] = {}
-    for ef in discover_event_files(root, now=now, stalled_after_s=stalled_after_s):
-        inspect = ef.path.parent / f"inspect_{ef.timestamp}"
-        out[(ef.timestamp, ef.path.parent)] = InspectorRun(
-            timestamp=ef.timestamp, label=ef.label, events_path=ef.path,
-            inspect_dir=inspect if inspect.is_dir() else None, active=ef.active)
-    if logs_root.exists():
-        for d in logs_root.rglob("inspect_*"):
-            m = _TIMESTAMP_RE.search(d.name)
-            if not d.is_dir() or not m or (m.group(1), d.parent) in out:
-                continue
-            out[(m.group(1), d.parent)] = InspectorRun(
-                timestamp=m.group(1), label=_label(m.group(1), d / "monitor_set.npz", logs_root),
-                inspect_dir=d)
-    for ts, path in list_test_predictions(root):
-        run = out.get((ts, path.parent))
-        if run is None:         # a run evaluated on test whose events / inspection are not here
-            run = out[(ts, path.parent)] = InspectorRun(
-                timestamp=ts, label=_label(ts, path, logs_root))
-        run.test_preds = path
-    runs = sorted(out.values(), key=lambda r: timestamp_sort_key(r.timestamp), reverse=True)
-    runs.sort(key=lambda r: not r.active)       # stable: active first
-    return runs
-
-
-def load_test_predictions(path: Path, root: Path) -> Predictions:
-    """Read a ``test_preds_<ts>.npz``, but only from inside ``<root>/logs`` (the web never opens
-    anything else; ``.npz`` is loaded with ``allow_pickle=False`` by ``load_predictions``)."""
-    resolved, logs = Path(path).resolve(), (Path(root) / "logs").resolve()
-    if not resolved.is_relative_to(logs):
-        raise ValueError(f"{path} is outside {logs}: refusing to open it")
-    return load_predictions(resolved)
-
-
-def predictions_as_epoch(pred: Predictions) -> tuple[MonitorSet, EpochData]:
-    """The monitor-set and epoch view of test predictions, so the sub-views that only need
-    probabilities and targets (Curves, Clinical, Calibration, Subgroups) run unchanged on them.
-
-    One pseudo-epoch (0); ``loss`` is not recorded by ``eval`` (zeros) and there are no
-    thumbnails, embeddings or Grad-CAM, so the views that need them are not offered.
-    """
-    n = pred.probs.shape[0]
-    monitor = MonitorSet(indices=np.arange(n, dtype=np.int64), targets=pred.targets,
-                         classes=list(pred.classes), task=pred.task)
-    epoch = EpochData(epoch=0, probs=pred.probs, loss=np.zeros(n, dtype=np.float32),
-                      threshold=pred.threshold)
-    return monitor, epoch
 
 
 def resolve_inspect_dir(events_path: Path | None, monitor_start: dict[str, Any] | None,
@@ -200,23 +123,6 @@ def energy_wh(gpu_df: pd.DataFrame) -> dict[int, float]:
         joules = float(np.sum((np.diff(t) * (p[1:] + p[:-1]) / 2)[sampled_steps(t)]))
         out[int(gpu)] = joules / 3600.0
     return out
-
-
-def system_summary(gpu_df: pd.DataFrame) -> pd.DataFrame:
-    """One row per GPU: mean and peak of utilisation, memory, power and temperature."""
-    if gpu_df.empty:
-        return pd.DataFrame()
-    rows = []
-    for gpu, df in gpu_df.groupby("gpu"):
-        rows.append({
-            "GPU": int(gpu), "Name": df["name"].iloc[-1],
-            "Util mean (%)": df["util_pct"].mean(), "Util peak (%)": df["util_pct"].max(),
-            "Memory mean (MB)": df["mem_used_mb"].mean(),
-            "Memory peak (MB)": df["mem_used_mb"].max(),
-            "Power mean (W)": df["power_w"].mean(), "Power peak (W)": df["power_w"].max(),
-            "Temp peak (°C)": df["temp_c"].max(),
-        })
-    return pd.DataFrame(rows)
 
 
 # ── Performance ─────────────────────────────────────────────────────────────────
@@ -332,14 +238,6 @@ def layer_matrix(layer_events: Iterable[dict[str, Any]], metric: str,
     return x, groups, z
 
 
-def update_ratio_status(value: float | None) -> str:
-    """``low`` / ``healthy`` / ``high`` against :data:`HEALTHY_UPDATE_RATIO`, or ``unknown``."""
-    if value is None or math.isnan(value) or value <= 0:
-        return "unknown"
-    lo, hi = HEALTHY_UPDATE_RATIO
-    return "low" if value < lo else "high" if value > hi else "healthy"
-
-
 def histograms_for_epoch(histograms: dict[int, dict[str, Any]], epoch: int
                          ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """``{group: (edges, counts)}`` of one epoch's weight histograms (empty if none)."""
@@ -404,39 +302,6 @@ SORTS = {"Position": ("pos", True), "Loss (highest first)": ("loss", False),
          "Confidence (lowest first)": ("confidence", True)}
 
 
-def filter_table(df: pd.DataFrame, true_class: int | None = None, pred_class: int | None = None,
-                 outcome: str = "all", flips_only: str = "all", sort: str = "Position"
-                 ) -> pd.DataFrame:
-    """Applies the gallery filters. ``outcome``: all | correct | wrong. ``flips_only``: all |
-    changed | to_wrong | to_right. ``true_class`` / ``pred_class``: class index or None."""
-    mask = pd.Series(True, index=df.index)
-    if true_class is not None:
-        mask &= df["true_idx"].map(lambda t: true_class in t)
-    if pred_class is not None:
-        mask &= df["pred_idx"].map(lambda t: pred_class in t)
-    if outcome == "correct":
-        mask &= df["correct"]
-    elif outcome == "wrong":
-        mask &= ~df["correct"]
-    if flips_only == "changed":
-        mask &= df["flip"] != ""
-    elif flips_only in ("to_wrong", "to_right"):
-        mask &= df["flip"] == flips_only
-    col, asc = SORTS.get(sort, SORTS["Position"])
-    return df[mask].sort_values(col, ascending=asc, kind="stable")
-
-
-def trajectory_frame(epochs: list[int], probs_by_epoch, pos: int, classes: list[str]
-                     ) -> pd.DataFrame:
-    """Long frame ``epoch, class, class_idx, prob`` of one sample across epochs."""
-    rows = []
-    for ep, p in zip(epochs, probs_by_epoch):
-        row = np.asarray(p, dtype=float)[pos]
-        rows += [{"epoch": ep, "class": classes[c] if c < len(classes) else str(c),
-                  "class_idx": c, "prob": float(row[c])} for c in range(len(row))]
-    return pd.DataFrame(rows, columns=["epoch", "class", "class_idx", "prob"])
-
-
 def primary_label(targets, classes: list[str]) -> np.ndarray:
     """One label per sample for colouring: the class, ``multiple`` or ``none``."""
     y = np.asarray(targets) > 0
@@ -460,19 +325,6 @@ def upscale(img: np.ndarray, size: int) -> np.ndarray:
     yi = (np.arange(size) * h // size).clip(0, h - 1)
     xi = (np.arange(size) * w // size).clip(0, w - 1)
     return img[yi][:, xi]
-
-
-def add_border(img: np.ndarray, color: tuple[int, int, int], width: int = 4) -> np.ndarray:
-    """Copy of ``img`` with a coloured frame drawn over its outer ``width`` pixels."""
-    out = img.copy()
-    out[:width, :], out[-width:, :] = color, color
-    out[:, :width], out[:, -width:] = color, color
-    return out
-
-
-def outcome_card(thumb: np.ndarray, correct: bool, size: int = 128) -> np.ndarray:
-    """Gallery card: enlarged thumbnail with a green (right) or red (wrong) frame."""
-    return add_border(upscale(thumb, size), GREEN if correct else RED)
 
 
 def _jet(x: np.ndarray) -> np.ndarray:
@@ -544,70 +396,3 @@ def alert_frame(alerts: Iterable[dict[str, Any]]) -> pd.DataFrame:
     df = pd.DataFrame(rows, columns=ALERT_COLUMNS)
     df["time"] = pd.to_datetime(df["time"], unit="s", utc=True)
     return df.sort_values("time", kind="stable").reset_index(drop=True)
-
-
-def _time_key(ev: dict[str, Any]) -> float:
-    t = _num(ev.get("time"))
-    return 0.0 if math.isnan(t) else t
-
-
-def active_alerts(alerts: Iterable[dict[str, Any]], current_epoch: int | None = None,
-                  window: int = 1) -> list[dict[str, Any]]:
-    """Alerts to show in the banner: the latest event of each (``code``, ``group``).
-
-    The contract has no "resolved" event, so *active* is defined by recency: an alert stays
-    while its epoch is within ``window`` epochs of ``current_epoch`` (or has no epoch). With
-    ``current_epoch=None`` (finished run) every (code, group) that fired is kept. Critical first, then the
-    most recent. Each returned dict gains a normalised ``level``.
-    """
-    latest: dict[tuple[str, str], dict[str, Any]] = {}
-    for ev in alerts:                       # the trainer fires one alert per (code, group)
-        latest[(str(ev.get("code", "")), _group(ev))] = ev
-    out = []
-    for ev in latest.values():
-        ep = ev.get("epoch")
-        if (current_epoch is not None and isinstance(ep, (int, float)) and not isinstance(ep, bool)
-                and ep < current_epoch - window):
-            continue
-        out.append({**ev, "level": _alert_level(ev)})
-    out.sort(key=lambda e: (e["level"] != CRITICAL, -_time_key(e)))
-    return out
-
-
-_ACRONYMS = {"gpu": "GPU", "nan": "NaN", "cpu": "CPU", "io": "I/O"}
-
-
-def alert_title(ev: dict[str, Any]) -> str:
-    """Readable name of an alert code: ``gpu_memory_high`` -> ``GPU memory high``."""
-    words = str(ev.get("code") or "alert").split("_")
-    words = [_ACRONYMS.get(w, w) for w in words]
-    return " ".join(words)[:1].upper() + " ".join(words)[1:]
-
-
-def alert_detail(ev: dict[str, Any]) -> str:
-    """One detail line: ``Epoch 3, gpu0. message`` (each part only when present)."""
-    head = []
-    ep = ev.get("epoch")
-    if isinstance(ep, (int, float)) and not isinstance(ep, bool):
-        head.append(f"Epoch {int(ep)}")
-    if _group(ev):
-        head.append(_group(ev))
-    msg = str(ev["message"]) if ev.get("message") else ""
-    text = ", ".join(head)
-    return f"{text}. {msg}" if text and msg else text or msg
-
-
-def alert_line(ev: dict[str, Any]) -> str:
-    """Title and detail in one line: ``Loss divergence: Epoch 3. message``."""
-    detail = alert_detail(ev)
-    return f"{alert_title(ev)}: {detail}" if detail else alert_title(ev)
-
-
-def events_have(state: Any) -> dict[str, bool]:
-    """Which event families the run carries (to explain what is missing)."""
-    return {
-        "system": bool(state.systems), "layers": bool(state.layers),
-        "histograms": bool(state.histograms or state.grad_histograms),
-        "monitor": state.monitor_start is not None,
-    }
-
