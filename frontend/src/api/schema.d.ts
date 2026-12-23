@@ -1450,6 +1450,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report of a run
+         * @description Whether one can be written and how the last one asked from the web went.
+         */
+        get: operations["get_report_api_runs__run_id__report_get"];
+        put?: never;
+        /**
+         * Write the report of a run
+         * @description Starts ``paravit report`` as a detached process; one at a time.
+         */
+        post: operations["write_report_api_runs__run_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/report/html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report file
+         * @description The last report written for the run, to open (sandboxed) or, with ``download``, to save.
+         */
+        get: operations["get_report_html_api_runs__run_id__report_html_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -6082,6 +6126,8 @@ export interface components {
             epochs: number[];
             samples: components["schemas"]["ReplaySamples"];
         };
+        /** ReportRequest */
+        ReportRequest: Record<string, never>;
         /** RunAlerts */
         RunAlerts: {
             /** Alerts */
@@ -6525,6 +6571,38 @@ export interface components {
             running: boolean;
             /** Total */
             total: number;
+        };
+        /** RunReport */
+        RunReport: {
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Finished */
+            finished?: number | null;
+            /**
+             * Inspected
+             * @description The run has --monitor data: without it the report has no evaluation nor dynamics sections.
+             */
+            inspected: boolean;
+            /**
+             * Reason
+             * @description Why no report can be written; empty if one can.
+             */
+            reason: string;
+            /**
+             * Size
+             * @description Bytes of the file.
+             */
+            size?: number | null;
+            /** Started */
+            started?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "running" | "ready" | "failed";
         };
         /**
          * RunRow
@@ -9855,6 +9933,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_runs__run_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_report_api_runs__run_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_html_api_runs__run_id__report_html_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
                 };
             };
             /** @description Validation Error */

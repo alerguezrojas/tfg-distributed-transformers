@@ -367,7 +367,8 @@ def test_every_route_that_is_not_a_get_goes_through_the_guard(env):
     assert sorted(seen) == ["/api/benchmarks", "/api/benchmarks/{job_id}/stop", "/api/downloads", "/api/downloads/{job_id}/stop", "/api/jobs/{job_id}/stop", "/api/launch",
                             "/api/launch/check", "/api/queue",
                             "/api/queue/pause", "/api/queue/resume", "/api/queue/{entry_id}",
-                            "/api/queue/{entry_id}/move", "/api/runs/{run_id}/note"]
+                            "/api/queue/{entry_id}/move", "/api/runs/{run_id}/note",
+                            "/api/runs/{run_id}/report"]
 
 
 # ── Write token (cookie) ──────────────────────────────────────────────────────────────────

@@ -132,6 +132,18 @@ export const en = {
   "logpage.settings": "Settings",
   "logpage.settingsDesc": "Everything the run recorded, and the command to reproduce it. Run the command from the repository root.",
   "logpage.log": "Log",
+  "report.title": "Report",
+  "report.desc": "One HTML file with the summary, the training curves, the evaluation and a TRIPOD+AI checklist, written from the logs of the run. Nothing is trained or measured for it.",
+  "report.write": "Write report",
+  "report.again": "Write again",
+  "report.writing": "Writing the report. It can take a minute.",
+  "report.ready": "Written on {when} ({size}).",
+  "report.open": "Open",
+  "report.download": "Download",
+  "report.failed": "The report could not be written: {error}",
+  "report.noMonitor": "This run has no --monitor data: the report has no evaluation nor training dynamics sections.",
+  "report.readOnly": "The web is in read-only mode: it cannot write reports.",
+  "report.locked": "To write a report, open the web with the link that paravit web prints.",
   "logpage.logDesc": "The training log. The last lines load first, and it follows the run while it trains.",
 
   // Inside page
