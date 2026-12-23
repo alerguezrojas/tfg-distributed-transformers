@@ -259,4 +259,5 @@ id_ed25519*
 # Frontend (web v2)
 node_modules
 *.tsbuildinfo
+frontend/test-results/
 !frontend/src/lib/

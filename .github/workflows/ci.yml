@@ -78,6 +78,47 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  # La web construida en un navegador real (frontend/e2e/), sobre una copia de los logs/ versionados. Usa el
+  # Chrome que ya trae el runner; no se descarga ningún navegador.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies (CPU-only torch)
+        run: |
+          uv python install 3.12
+          uv sync --frozen
+          uv pip install torch torchvision \
+            --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+          package_json_file: frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: frontend
+      - run: pnpm build
+        working-directory: frontend
+      - run: pnpm test:e2e
+        working-directory: frontend
+
   # Auditoría de dependencias con vulnerabilidades conocidas (base OSV/PyPI). Bloquea el PR.
   # Sin avisos aceptados desde la 1.2.0 (setuptools 84.2.1 cierra los dos que se ignoraban).
   # Ignorar un aviso: añadir `--ignore-vuln <ID>` con su motivo en este comentario.
