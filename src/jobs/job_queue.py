@@ -173,23 +173,31 @@ def enqueue_all(specs: list[JobSpec], jobs_dir: Path | None = None, source: str 
         seq = max(last + 1, int(time.time() * 1000))
         entries = [{"id": secrets.token_hex(4), "spec": spec.to_dict(), "user": getpass.getuser(),
                     "queued": time.time(), "source": source} for spec in specs]
+        files = [(base / _name(seq + i, entry["id"]), entry) for i, entry in enumerate(entries)]
         if sweep:
             for entry, value in zip(entries, sweep["values"]):
                 entry["sweep"] = {"id": sweep["id"], "key": sweep["key"], "value": value}
             folder = sweeps_dir(jobs_dir)
             folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-            _write(folder / f"{sweep['id']}.json", {
+            files.insert(0, (folder / f"{sweep['id']}.json", {
                 "id": sweep["id"], "key": sweep["key"], "created": time.time(), "user": getpass.getuser(),
                 "source": source, "spec": entries[0]["spec"],
-                "items": [{"value": v, "entry_id": e["id"]} for v, e in zip(sweep["values"], entries)]})
-        for i, entry in enumerate(entries):
-            _write(base / _name(seq + i, entry["id"]), entry)
+                "items": [{"value": v, "entry_id": e["id"]} for v, e in zip(sweep["values"], entries)]}))
+        try:
+            for path, data in files:
+                _write(path, data)
+        except OSError:                                  # a full disk: all of them or none
+            for path, _ in files:
+                path.unlink(missing_ok=True)
+                path.with_name(path.name + ".tmp").unlink(missing_ok=True)
+            raise
     return [{**entry, "seq": seq + i} for i, entry in enumerate(entries)]
 
 
 def _tell_sweep(base: Path, entry: dict, **result) -> None:
     """Write in the file of its sweep, if it has one, how an entry ended (the history is trimmed).
-    With the edit lock held."""
+    With the edit lock held. A failed write is let go: the queue has to go on, and ``sweeps`` also
+    looks in the history."""
     sweep = entry.get("sweep")
     if not isinstance(sweep, dict) or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{4}", str(sweep.get("id"))):
         return
@@ -201,7 +209,10 @@ def _tell_sweep(base: Path, entry: dict, **result) -> None:
     for item in items:
         if isinstance(item, dict) and item.get("entry_id") == entry["id"]:
             item.update({k: v for k, v in result.items() if v is not None})
-    _write(path, data)
+    try:
+        _write(path, data)
+    except OSError as err:
+        print(f"{path.name}: not updated ({err})", flush=True)
 
 
 def pending(jobs_dir: Path | None = None) -> list[dict]:

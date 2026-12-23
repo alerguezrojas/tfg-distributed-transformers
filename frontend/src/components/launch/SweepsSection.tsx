@@ -32,14 +32,14 @@ export function SweepsSection({ readOnly, locked }: { readOnly: boolean; locked:
     <Section id="sweeps" title={t("sweep.title")} description={t("sweep.lead")}>
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {sweeps.data.map((s) => (
-          <Sweep key={s.id} sweep={s} frozen={readOnly || locked} />
+          <Sweep key={s.id} sweep={s} why={readOnly ? "launch.queue.readOnly" : locked ? "launch.why.locked" : null} />
         ))}
       </ul>
     </Section>
   );
 }
 
-function Sweep({ sweep: s, frozen }: { sweep: SweepView; frozen: boolean }) {
+function Sweep({ sweep: s, why }: { sweep: SweepView; why: MessageKey | null }) {
   const t = useT();
   const client = useQueryClient();
   const cancel = useMutation({
@@ -72,12 +72,13 @@ function Sweep({ sweep: s, frozen }: { sweep: SweepView; frozen: boolean }) {
             </Link>
           )}
           {left > 0 && (
-            <Button type="button" disabled={frozen || cancel.isPending} onClick={() => cancel.mutate()}>
+            <Button type="button" disabled={!!why || cancel.isPending} onClick={() => cancel.mutate()}>
               {left === 1 ? t("sweep.cancel.one") : t("sweep.cancel", { n: left })}
             </Button>
           )}
         </div>
       </div>
+      {left > 0 && why && <p className="m-0 text-xs text-ink-2">{t(why)}</p>}
       {cancel.error && <p role="alert" className="m-0 text-ui text-critical">{t("launch.queue.actionError", { message: cancel.error.message })}</p>}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-ui">

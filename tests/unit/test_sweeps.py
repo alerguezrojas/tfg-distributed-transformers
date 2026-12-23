@@ -25,7 +25,8 @@ def test_a_value_is_read_one_way(key, text, value):
 @pytest.mark.parametrize("key,text,code", [
     (LR, "abc", "number"), (LR, "nan", "number"), (LR, "-0.1", "number"), (LR, "0", "number"), (LR, "1e999999", "number"),
     ("seed", "1.5", "whole"), ("seed", "-1", "whole"), ("training.grad_checkpointing", "1", "switch"),
-    ("precision", "int8", "precision"), ("data.root", "/etc", "key"), ("strategy", "ddp", "key")])
+    ("precision", "int8", "precision"), ("training.ema_decay", "1", "decay"), ("training.ema_decay", "0", "number"),
+    ("training.grad_accum_steps", "0", "one"), ("training.max_hours", "0", "number"), ("data.image_size", "384", "key"), ("data.root", "/etc", "key"), ("strategy", "ddp", "key")])
 def test_a_bad_value_says_why(key, text, code):
     with pytest.raises(sweeps.BadSweep) as err:
         sweeps.parse_value(key, text)
@@ -47,8 +48,8 @@ def test_only_that_setting_changes():
     one = sweeps.vary(base, LR, "0.0001")
     assert set(one.overrides) == {"training.ema_decay=0.99", f"{LR}=0.0001"}
     assert sweeps.vary(base, "seed", "7").seed == 7 and sweeps.vary(base, "seed", "7").overrides == base.overrides
-    for key in OVERRIDE_KEYS:
-        assert key in sweeps.SWEEP_KEYS                      # everything Launch lets change can be varied
+    # Everything Launch lets change can be varied, but for the size: the image and the network go together.
+    assert set(OVERRIDE_KEYS) - set(sweeps.SWEEP_KEYS) == {"data.image_size", "model.img_size"}
 
 
 def test_they_go_together_in_order_after_what_was_waiting(jobs):  # noqa: F811
@@ -106,6 +107,39 @@ def test_cancel_takes_out_only_what_has_not_started(jobs):  # noqa: F811
     assert [i.state for i in sweeps.recent(jobs)[0].items][1:] == ["removed", "removed"]
     assert sweeps.cancel(added["id"], jobs) == 0
     assert sweeps.cancel("20200101_000000_abcd", jobs) is None and sweeps.cancel("../../etc", jobs) is None
+
+
+def test_a_full_disk_half_way_queues_nothing(jobs, monkeypatch):  # noqa: F811
+    write, calls = q._write, []
+
+    def full(path, data):
+        calls.append(path)
+        if len(calls) == 3:
+            path.with_name(path.name + ".tmp").write_text("{", encoding="utf-8")
+            raise OSError(28, "No space left on device")
+        write(path, data)
+
+    monkeypatch.setattr(q, "_write", full)
+    with pytest.raises(OSError):
+        sweep(jobs)
+    assert q.pending(jobs) == [] and sweeps.recent(jobs) == []
+    assert not list(jobs.rglob("*.tmp")) and not list(q.sweeps_dir(jobs).iterdir())
+
+
+def test_a_job_that_the_file_does_not_have_is_taken_from_the_history(jobs, monkeypatch):  # noqa: F811
+    sweep(jobs)
+    entry = q.claim_next(jobs)
+    write = q._write
+
+    def full(path, data):
+        if path.parent == q.sweeps_dir(jobs):
+            raise OSError(28, "No space left on device")
+        write(path, data)
+
+    monkeypatch.setattr(q, "_write", full)
+    q.finish(entry, job_id="06122026_100000_ab12", jobs_dir=jobs)           # and the worker goes on
+    item = sweeps.recent(jobs)[0].items[0]
+    assert item.job_id == "06122026_100000_ab12" and item.state != "launched"
 
 
 def test_a_damaged_file_is_left_out(jobs):  # noqa: F811

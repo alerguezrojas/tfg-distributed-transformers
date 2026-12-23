@@ -5,6 +5,9 @@ import { strategyOf, type FormState } from "./launch";
 export const MIN_VALUES = 2;
 export const MAX_VALUES = 12;
 
+/** The image and the network change size together, so neither is varied alone (src/jobs/sweeps.py). */
+const NOT_ALONE = ["data.image_size", "model.img_size"];
+
 const FIELDS = ["seed", "model", "batch_size", "precision", "epochs"];
 
 /** What can change from one training to the next: the learning rate first, then the fields of the
@@ -13,7 +16,7 @@ export function sweepKeys(options: LaunchOptions, form: FormState): string[] {
   const fixed = strategyOf(options, form.strategy).fixed_batch_precision;
   const fields = FIELDS.filter((k) => !(fixed && (k === "batch_size" || k === "precision")));
   const lr = options.override_keys.filter((k) => k === "training.lr");
-  return [...lr, ...fields, ...options.override_keys.filter((k) => k !== "training.lr")];
+  return [...lr, ...fields, ...options.override_keys.filter((k) => k !== "training.lr" && !NOT_ALONE.includes(k))];
 }
 
 /** What was typed, one by one: commas, semicolons, spaces or new lines between values. */
@@ -27,8 +30,6 @@ const EXAMPLE: Record<string, string> = {
   epochs: "5, 10",
   "training.grad_checkpointing": "true, false",
   "training.ema_decay": "0.99, 0.999",
-  "data.image_size": "224, 384",
-  "model.img_size": "224, 384",
 };
 export const exampleOf = (key: string): string => EXAMPLE[key] ?? "8, 16, 32";
 

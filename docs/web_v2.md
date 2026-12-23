@@ -184,7 +184,7 @@ se ve el resultado de cada valor y se abren todos en *Comparar*. En la terminal,
   `jobs/sweeps/<id>.json` guarda además qué pasó con cada valor (job o motivo), porque el histórico de la
   cola se recorta a 50 entradas.
 - *Qué se puede variar:* los campos del formulario y las mismas claves de config que deja cambiar *Lanzar*
-  (`OVERRIDE_KEYS`), nunca una ruta. Cada valor se lee de una sola forma (`1e-4` y `0.0001` son el mismo)
+  (`OVERRIDE_KEYS`) salvo el tamaño de imagen (la imagen y la red cambian juntas), nunca una ruta. Cada valor se lee de una sola forma (`1e-4` y `0.0001` son el mismo)
   y no puede repetirse.
 - *Ajustes que no cambian nada:* si dos valores dan el mismo comando (la precisión con la estrategia
   heterogénea, por ejemplo) se rechaza, en vez de entrenar dos veces lo mismo.

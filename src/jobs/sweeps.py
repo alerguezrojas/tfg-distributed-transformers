@@ -26,11 +26,16 @@ SWEEP_ID_RE = re.compile(r"^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$")
 
 _WHOLE_FIELDS = ("seed", "batch_size", "epochs")
 _WHOLE = ("data.num_workers", "training.grad_accum_steps", "training.warmup_epochs",
-          "training.early_stopping_patience", "data.image_size", "model.img_size")
+          "training.early_stopping_patience")
+_FROM_ONE = ("training.grad_accum_steps", "training.early_stopping_patience", "batch_size", "epochs")
+_DECAY = "training.ema_decay"
+# The image and the network have to change together, and some datasets have a fixed size: varying one
+# of the two either fails or trains the same thing several times.
+_NOT_ALONE = ("data.image_size", "model.img_size")
 _SWITCHES = ("training.grad_checkpointing",)
 #: What a sweep can vary: fields of ``JobSpec`` and the config keys that Launch lets change.
 SWEEP_KEYS = ("training.lr", "seed", "model", "batch_size", "precision", "epochs",
-              *(k for k in OVERRIDE_KEYS if k != "training.lr"))
+              *(k for k in OVERRIDE_KEYS if k != "training.lr" and k not in _NOT_ALONE))
 
 # State of a value that has no job: the queue's own words, plus the entry the user took out.
 WAITING, REMOVED = "waiting", "removed"
@@ -41,6 +46,7 @@ class BadSweep(ValueError):
 
     TEXT = {"key": "'{key}' cannot be varied", "whole": "{key}: '{value}' is not a whole number",
             "switch": "{key}: '{value}' is not true or false", "number": "{key}: '{value}' is not a positive number",
+            "one": "{key}: '{value}' must be 1 or more", "decay": "{key}: '{value}' is not between 0 and 1",
             "precision": "precision: '{value}' is not one of " + ", ".join(PRECISIONS),
             "repeated": "{key}: repeated values ({value})",
             "count": f"a sweep takes between {MIN_VALUES} and {MAX_VALUES} values, not {{value}}"}
@@ -59,6 +65,8 @@ def parse_value(key: str, text: str) -> str:
     if key in _WHOLE_FIELDS or key in _WHOLE:
         if not re.fullmatch(r"\d{1,10}", raw):
             raise BadSweep("whole", key, raw)
+        if key in _FROM_ONE and int(raw) == 0:
+            raise BadSweep("one", key, raw)
         return str(int(raw))
     if key in _SWITCHES:
         if raw.lower() not in ("true", "false"):
@@ -72,11 +80,13 @@ def parse_value(key: str, text: str) -> str:
         return raw                            # its characters are checked by JobSpec
     try:
         number = Decimal(raw)
-        if not number.is_finite() or number < 0 or (key == "training.lr" and number == 0) or len(raw) > 24 \
+        if not number.is_finite() or number <= 0 or len(raw) > 24 \
                 or not -12 <= number.adjusted() <= 12:
             raise InvalidOperation
     except InvalidOperation:
         raise BadSweep("number", key, raw) from None
+    if key == _DECAY and number >= 1:
+        raise BadSweep("decay", key, raw)
     plain = format(number, "f")
     return plain.rstrip("0").rstrip(".") if "." in plain else plain
 
@@ -155,7 +165,10 @@ class Sweep:
 
 
 def _state(item: dict, waiting: set[str], taken: dict[str, dict], jobs_dir: Path | None) -> Item:
-    entry_id, job_id = item["entry_id"], item.get("job_id")
+    entry_id = item["entry_id"]
+    # What the file does not say yet (a worker that died, a full disk) is in the history.
+    kept = taken.get(entry_id, {})
+    job_id, reason = item.get("job_id") or kept.get("job_id"), item.get("reason") or kept.get("reason")
     if job_id:
         try:
             state = runner.status(job_id, jobs_dir)
@@ -166,8 +179,8 @@ def _state(item: dict, waiting: set[str], taken: dict[str, dict], jobs_dir: Path
     elif entry_id in waiting:
         state = WAITING
     else:
-        state = taken.get(entry_id, {}).get("state", REMOVED)
-    return Item(str(item["value"]), entry_id, state, job_id, item.get("reason"))
+        state = kept.get("state", REMOVED)
+    return Item(str(item["value"]), entry_id, state, job_id, reason)
 
 
 def _read(path: Path) -> dict | None:

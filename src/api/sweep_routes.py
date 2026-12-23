@@ -37,6 +37,8 @@ def _bad(err: sweeps.BadSweep) -> str:
     fields = {"k": err.key, "v": err.value}
     return {
         "key": lambda: tr("'{k}' cannot be varied.", "'{k}' no se puede variar.", **fields),
+        "one": lambda: tr("{k}: '{v}' must be 1 or more.", "{k}: '{v}' tiene que ser 1 o más.", **fields),
+        "decay": lambda: tr("{k}: '{v}' is not between 0 and 1.", "{k}: '{v}' no está entre 0 y 1.", **fields),
         "whole": lambda: tr("{k}: '{v}' is not a whole number.", "{k}: '{v}' no es un número entero.", **fields),
         "switch": lambda: tr("{k}: '{v}' is not true or false.", "{k}: '{v}' no es true ni false.", **fields),
         "number": lambda: tr("{k}: '{v}' is not a positive number.", "{k}: '{v}' no es un número positivo.", **fields),
@@ -111,6 +113,10 @@ def add(body: ls.SweepRequest, state: LaunchState = Depends(get_state)) -> ls.Sw
             raise HTTPException(status_code=503, detail=str(err)) from err
         except ValueError as err:
             raise HTTPException(status_code=422, detail=str(err)) from err
+        except OSError as err:
+            raise HTTPException(status_code=507, detail=tr(
+                "Nothing was queued: the queue could not be written ({e}).",
+                "No se encoló nada: no se pudo escribir la cola ({e}).", e=err.strerror or err)) from err
         state.remember(key, fingerprint, added["id"])
         waiting = [e["id"] for e in job_queue.pending(state.jobs_dir)]
     first = added["entries"][0]["id"]
