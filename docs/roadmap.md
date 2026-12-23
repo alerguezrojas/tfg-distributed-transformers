@@ -268,8 +268,8 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   (PR #367).
 
 **Cerrado el 04/12/2026 (también en la 1.8.0).**
-- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, cerrada
-  entradas en `CHANGELOG.md`, 1.8.0): CSP con el hash
+- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, cerrada con la
+  1.8.0; entradas en `CHANGELOG.md`): CSP con el hash
   del script inline calculado con un parser de HTML, cabeceras `nosniff`, `Referrer-Policy` y
   `X-Frame-Options`, sin `/docs` ni `/redoc` (se mantiene `/openapi.json`), degradación ante
   especificaciones de arquitectura mal formadas, tope de 1 GB por fichero leído
