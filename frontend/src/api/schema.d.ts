@@ -568,6 +568,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/predictor/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch, strategy and precision for a network, some GPUs and a time
+         * @description ``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are
+         *     ignored; ``n_gpus`` is how many GPUs there are.
+         */
+        get: operations["get_recommendation_api_predictor_recommend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/runs": {
         parameters: {
             query?: never;
@@ -6160,6 +6181,71 @@ export interface components {
             /** Value */
             value?: number | null;
         };
+        /** RecommendView */
+        RecommendView: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Bottleneck */
+            bottleneck?: string | null;
+            /** Epoch S */
+            epoch_s?: number | null;
+            /**
+             * Epochs Fit
+             * @description Whole epochs in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /**
+             * Epochs Safe
+             * @description The same if the prediction fell short by the predictor's median error on this GPU.
+             */
+            epochs_safe?: number | null;
+            /** Gpu Vram Gb */
+            gpu_vram_gb: number;
+            /** Hours */
+            hours?: number | null;
+            /** N Gpus Available */
+            n_gpus_available: number;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Options
+             * @description Every batch that fits, up to the largest one measured.
+             */
+            options?: components["schemas"]["RecommendedBatch"][];
+            /** @description The recommended configuration, ready for the other endpoints; null when the network fits in no way. */
+            params: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @description Why this batch: 'saturated' (a larger one is at most 5 % faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by batch for this GPU: the largest compared) or 'given' (the measured speed that was given is the same for every batch: the smallest from 16 up).
+             */
+            reason?: string | null;
+            trust: components["schemas"]["PredictorTrust"];
+            /** Vram Gb */
+            vram_gb?: number | null;
+        };
+        /** RecommendedBatch */
+        RecommendedBatch: {
+            /**
+             * Batch
+             * @description Global batch: the one per GPU by the GPUs that share the data.
+             */
+            batch: number;
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Chosen */
+            chosen: boolean;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /**
+             * Epochs Fit
+             * @description Whole epochs that fit in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /** Vram Gb */
+            vram_gb: number;
+        };
         /**
          * RemoteSync
          * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
@@ -8814,6 +8900,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recommendation_api_predictor_recommend_get: {
+        parameters: {
+            query?: {
+                hours?: number | null;
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendView"];
                 };
             };
             /** @description Validation Error */

@@ -117,7 +117,7 @@ describe("leaving with a note that is not saved", () => {
     const router = await leave();
     await userEvent.click(screen.getByRole("button", { name: "Save and leave" }));
     expect(await within(screen.getByRole("form", { name: "Your note" })).findByRole("alert")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());   // it closes a moment after the alert
     expect(screen.getByLabelText("Note")).toHaveValue("note of r1 and more");
     expect(router.state.location.pathname).toBe("/runs/r1");
   });
