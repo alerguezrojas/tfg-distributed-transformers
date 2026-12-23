@@ -1,5 +1,5 @@
 // Toy answers of the Predictor API, with the shape of schemas.py (the numbers are made up).
-import type { BenchmarkView, PredictionView, PredictorOptions, PredictorParams, PredictorScalingView, QualityView, RunPredictionRow, RunPredictions } from "../lib/api";
+import type { BenchmarkView, PredictionView, PredictorOptions, PredictorParams, PredictorScalingView, QualityView, RecommendView, RunPredictionRow, RunPredictions } from "../lib/api";
 
 export const DEFAULTS: PredictorParams = {
   model: "vit_base_patch16_224",
@@ -88,6 +88,27 @@ export function estimate(over: Partial<PredictionView["answer"]> = {}, trust: Pa
     notes: ["Gradient sync uses a nominal bandwidth."],
     calibrated_with_rc: false,
     trust: { gpu: "Tesla T4", n_runs: 50, median_abs_pct: 15.63, sentence: "Against 50 real runs on this GPU the median time error is 16 %.", done: 186, total: 186, running: false, ...trust },
+  };
+}
+
+export function recommendation(over: Partial<RecommendView> = {}): RecommendView {
+  const batch = (batch_per_gpu: number, epoch_s: number, chosen = false) => ({ batch_per_gpu, batch: 2 * batch_per_gpu, epoch_s, vram_gb: batch_per_gpu / 10, energy_epoch_wh: 2, epochs_fit: Math.floor((4 * 3600) / epoch_s), chosen });
+  return {
+    params: { ...DEFAULTS, strategy: "ddp", n_gpus: 2, precision: "amp", batch: 64, epochs: 240 },
+    n_gpus_available: 2,
+    batch_per_gpu: 32,
+    epoch_s: 60,
+    vram_gb: 3.2,
+    gpu_vram_gb: 16,
+    bottleneck: "compute",
+    reason: "saturated",
+    hours: 4,
+    epochs_fit: 240,
+    epochs_safe: 207,
+    options: [batch(16, 80), batch(32, 60, true), batch(64, 59)],
+    notes: [],
+    trust: estimate().trust,
+    ...over,
   };
 }
 
