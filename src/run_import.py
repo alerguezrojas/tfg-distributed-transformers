@@ -20,8 +20,8 @@ import lzma
 import os
 import re
 import shutil
-import tempfile
 import time
+import uuid
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -197,7 +197,7 @@ def _reading(archive: _Zip | _Folder, source: Source) -> Iterator[BinaryIO]:
         raise BadArchive(f"{source.name}: {exc}") from exc
 
 
-def _crc(file: BinaryIO) -> int:
+def _crc(file: BinaryIO | gzip.GzipFile) -> int:
     crc = 0
     while chunk := file.read(_CHUNK):
         crc = zlib.crc32(chunk, crc)
@@ -240,17 +240,36 @@ def _other_form(dest: Path) -> Path | None:
 def _copy(archive: _Zip | _Folder, source: Source, dest: Path) -> None:
     """Whole or not at all, and never over another file."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=dest.parent, prefix=".import_")
+    name = dest.with_name(f".import_{uuid.uuid4().hex}")
     try:
-        with os.fdopen(fd, "wb") as out, _reading(archive, source) as src:
+        with name.open("xb") as out, _reading(archive, source) as src:
             shutil.copyfileobj(src, out, _CHUNK)
-        os.chmod(name, 0o644)
         os.utime(name, (source.mtime, source.mtime))
         if dest.exists():
             raise FileExistsError(dest)
         os.replace(name, dest)
     finally:
-        Path(name).unlink(missing_ok=True)
+        name.unlink(missing_ok=True)
+
+
+_Manifests = dict[tuple[tuple[str, ...], str], tuple[str, ...] | None]
+
+
+def _manifest_folders(archive: _Zip | _Folder, found: list[Source]) -> _Manifests:
+    """The folder that the manifest of each run gives, for the runs whose path does not say it."""
+    folders: _Manifests = {}
+    for s in found:
+        if s.name.startswith("run_") and s.size < _CHUNK and _folder(s.parts) is None:
+            with _reading(archive, s) as f:
+                folders[s.parts[:-1], s.name[4:19]] = _from_manifest(f.read())
+    return folders
+
+
+def _folder_by_manifest(s: Source, manifests: _Manifests) -> tuple[str, ...] | None:
+    folder = manifests.get((_run_folder(s.parts), _stamp(s)))
+    if folder is not None and len(s.parts) > 1 and _INSPECT.fullmatch(s.parts[-2]):
+        return (*folder, s.parts[-2])
+    return folder
 
 
 def _place(archive: _Zip | _Folder, report: ImportReport) -> _Placed:
@@ -261,19 +280,10 @@ def _place(archive: _Zip | _Folder, report: ImportReport) -> _Placed:
             report.ignored += 1
         else:
             found.append(source)
-    # A run whose folder the archive does not say: from its manifest, by folder and stamp.
-    manifests = {}
-    for s in found:
-        if s.name.startswith("run_") and s.size < _CHUNK and _folder(s.parts) is None:
-            with _reading(archive, s) as f:
-                manifests[s.parts[:-1], s.name[4:19]] = _from_manifest(f.read())
+    manifests = _manifest_folders(archive, found)
     placed = []
     for s in found:
-        folder = _folder(s.parts)
-        if folder is None:
-            folder = manifests.get((_run_folder(s.parts), _stamp(s)))
-            if folder is not None and _INSPECT.fullmatch(s.parts[-2] if len(s.parts) > 1 else ""):
-                folder = (*folder, s.parts[-2])
+        folder = _folder(s.parts) or _folder_by_manifest(s, manifests)
         if folder is None or folder[0] in _RESERVED or not all(_PART.fullmatch(p) for p in folder):
             report.unplaced.append("/".join(s.parts))
         else:
@@ -289,18 +299,19 @@ def _stamp(source: Source) -> str:
     return found.group() if found else ""
 
 
-def _settle(archive: _Zip | _Folder, placed: _Placed, root: Path, report: ImportReport) -> _Placed:
-    """``placed`` against the runs that are already here: one that is in another folder keeps that one,
-    and of one whose log is different nothing is copied."""
+_Run = tuple[tuple[str, ...], str]          # its folder and its stamp
+
+
+def _already_here(archive: _Zip | _Folder, placed: _Placed, root: Path) -> tuple[dict[_Run, tuple[str, ...]], set[_Run]]:
+    """By the log: the runs that are here in another folder (and which), and the ones that are here
+    with a different log."""
     here: dict[str, list[Path]] = {}
     for path in root.rglob("train_*.log"):
         here.setdefault(path.name, []).append(path)
-    moved: dict[tuple[tuple[str, ...], str], tuple[str, ...]] = {}
-    mixed: set[tuple[tuple[str, ...], str]] = set()
+    moved: dict[_Run, tuple[str, ...]] = {}
+    mixed: set[_Run] = set()
     for source, rel in placed:
-        known = here.get(source.name) if source.name.startswith("train_") else None
-        if not known:
-            continue
+        known = here.get(source.name, []) if source.name.startswith("train_") else []
         run = (_run_folder(rel), _stamp(source))
         dest = root.joinpath(*rel)
         if dest in known:
@@ -308,6 +319,13 @@ def _settle(archive: _Zip | _Folder, placed: _Placed, root: Path, report: Import
                 mixed.add(run)
         elif twin := next((p for p in known if _same(archive, source, p)), None):
             moved[run] = twin.parent.relative_to(root).parts
+    return moved, mixed
+
+
+def _settle(archive: _Zip | _Folder, placed: _Placed, root: Path, report: ImportReport) -> _Placed:
+    """``placed`` against the runs that are already here: one that is in another folder keeps that one,
+    and of one whose log is different nothing is copied."""
+    moved, mixed = _already_here(archive, placed, root)
     out = []
     for source, rel in placed:
         run = (_run_folder(rel), _stamp(source))
@@ -344,7 +362,7 @@ def _bring(archive: _Zip | _Folder, source: Source, root: Path, rel: tuple[str, 
     dest = root.joinpath(*rel)
     is_log = source.name.startswith("train_")
     other = _other_form(dest)
-    mine = dest if dest.exists() else other if other is not None and other.exists() else None
+    mine = next((p for p in (dest, other) if p is not None and p.exists()), None)
     if mine is not None:
         if (mine == dest and _same(archive, source, dest)) or (other is not None and _same_events(archive, source, mine)):
             report.repeated += 1
