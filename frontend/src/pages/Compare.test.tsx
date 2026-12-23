@@ -300,7 +300,7 @@ describe("Saved comparisons", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Delete Backbones" }));
     expect(writes).toHaveLength(1);
-    const ask = screen.getByRole("group", { name: "Delete the saved comparison Backbones?" });
+    const ask = screen.getByRole("dialog", { name: "Delete the saved comparison Backbones?" });
     await userEvent.click(within(ask).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Backbones" })).not.toBeInTheDocument());
     expect(writes[1]).toEqual({ method: "DELETE", url: `/api/comparisons/${SAVED.id}`, body: null });

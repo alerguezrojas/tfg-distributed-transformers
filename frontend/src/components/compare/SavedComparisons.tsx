@@ -6,6 +6,7 @@ import { ApiError, api, type SavedComparison } from "../../lib/api";
 import { compareSearch, parseCompare } from "../../lib/compare";
 import { cn, fmtDate } from "../../lib/utils";
 import { useCanWrite } from "../explore/DownloadAction";
+import { Dialog } from "../ui/Dialog";
 import { Button, Fold, Input } from "../ui/primitives";
 
 const KEY = ["comparisons"];
@@ -98,29 +99,31 @@ function Saved({ item, current, blocked, onRemoved }: {
             {item.name}
           </Link>
           <span className="tnum text-ink-2">{fmtDate(item.created)}</span>
-          {mode === "show" ? (
-            <span className="flex gap-2">
-              <Button type="button" disabled={blocked} aria-label={t("cmp.saved.renameOf", { name: item.name })} onClick={() => setMode("rename")}>
-                {t("cmp.saved.rename")}
-              </Button>
-              <Button type="button" disabled={blocked} aria-label={t("cmp.saved.deleteOf", { name: item.name })} onClick={() => setMode("delete")}>
-                {t("cmp.saved.delete")}
-              </Button>
-            </span>
-          ) : (
-            <span role="group" aria-label={t("cmp.saved.confirm", { name: item.name })} className="flex flex-wrap items-center gap-2">
-              <span>{t("cmp.saved.confirm", { name: item.name })}</span>
-              <Button type="button" disabled={remove.isPending} onClick={() => remove.mutate()}>
-                {t("cmp.saved.delete")}
-              </Button>
-              <Button type="button" autoFocus onClick={() => setMode("show")}>
-                {t("common.cancel")}
-              </Button>
-            </span>
-          )}
+          <span className="flex gap-2">
+            <Button type="button" disabled={blocked} aria-label={t("cmp.saved.renameOf", { name: item.name })} onClick={() => setMode("rename")}>
+              {t("cmp.saved.rename")}
+            </Button>
+            <Button type="button" disabled={blocked} aria-label={t("cmp.saved.deleteOf", { name: item.name })} onClick={() => setMode("delete")}>
+              {t("cmp.saved.delete")}
+            </Button>
+          </span>
         </div>
       )}
-      {remove.error && <p role="alert" className="m-0 text-critical">{remove.error.message}</p>}
+      {mode === "delete" && (
+        // Cancel goes first: it is what the dialog focuses.
+        <Dialog
+          title={t("cmp.saved.confirm", { name: item.name })}
+          onCancel={() => setMode("show")}
+          actions={
+            <>
+              <Button type="button" onClick={() => setMode("show")}>{t("common.cancel")}</Button>
+              <Button type="button" primary disabled={remove.isPending} onClick={() => remove.mutate()}>{t("cmp.saved.delete")}</Button>
+            </>
+          }
+        >
+          {remove.error && <p role="alert" className="m-0 text-critical">{remove.error.message}</p>}
+        </Dialog>
+      )}
     </li>
   );
 }
