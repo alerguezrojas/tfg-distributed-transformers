@@ -20,6 +20,11 @@ from src.training.process_group import close_process_group
 
 N_CLASSES = 5
 STEPS = 6
+# Cuánto pueden separarse los pesos de los dos ranks. Con los mismos gradientes, en un proceso recién
+# arrancado el primer paso de Adam de un hilo sale a veces con otro redondeo: 3e-6 en la mitad de una
+# matriz, que ya no crece (5 de 1877 parejas de procesos en la CI, issue #457). Un gradiente sin
+# sincronizar los separaría en torno al lr (1e-2).
+RANK_ATOL = 1e-5
 
 
 def _data(rank):
@@ -146,7 +151,7 @@ def test_zero1_matches_plain_ddp(tmp_path):
     (tmp_path / "a").mkdir()
     plain = _run(tmp_path / "a", "train", DDPOptions())
     zero = _run(tmp_path, "train", DDPOptions(zero_optimizer=True))
-    assert torch.allclose(zero[0]["w"], zero[1]["w"], atol=1e-6)
+    assert torch.allclose(zero[0]["w"], zero[1]["w"], atol=RANK_ATOL)
     assert torch.allclose(zero[0]["w"], plain[0]["w"], atol=1e-5)
 
 
@@ -177,14 +182,14 @@ def test_zero1_consolidates_once_per_epoch(tmp_path):
 def test_fp16_hook_trains_with_finite_loss(tmp_path):
     r = _run(tmp_path, "train", DDPOptions(comm_hook="fp16"))
     assert all(torch.isfinite(torch.tensor(x["losses"])).all() for x in r)
-    assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+    assert torch.allclose(r[0]["w"], r[1]["w"], atol=RANK_ATOL)
 
 
 def test_powersgd_hook_trains_with_finite_loss(tmp_path):
     opts = DDPOptions(comm_hook="powersgd", powersgd_rank=1, powersgd_warmup_steps=2)
     r = _run(tmp_path, "train", opts)
     assert all(torch.isfinite(torch.tensor(x["losses"])).all() for x in r)
-    assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+    assert torch.allclose(r[0]["w"], r[1]["w"], atol=RANK_ATOL)
 
 
 # ── Revisión del PR: dispositivo de ZeRO, PowerSGD con AMP, monitor de capas, variantes ───────────
@@ -243,7 +248,7 @@ def test_powersgd_survives_an_overflow_on_one_rank(tmp_path):
         assert out["state_after_next"] > 0               # and it compresses again, without NaN
         assert torch.isfinite(out["w"]).all()
         assert torch.isfinite(torch.tensor(out["losses"])).all()
-    assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+    assert torch.allclose(r[0]["w"], r[1]["w"], atol=RANK_ATOL)
 
 
 def test_zero_optimizer_is_built_on_the_training_device(monkeypatch):
@@ -352,8 +357,8 @@ def test_ema_and_budget_agree_across_ranks(tmp_path, zero):
     opts = DDPOptions(zero_optimizer=zero)
     r = _run(tmp_path, "ema", opts)
     # No bit a bit: con la CPU cargada el último bit puede variar entre procesos (medido: 1,5e-8)
-    assert torch.allclose(r[0]["ema"], r[1]["ema"], atol=1e-6)
-    assert torch.allclose(r[0]["w"], r[1]["w"], atol=1e-6)
+    assert torch.allclose(r[0]["ema"], r[1]["ema"], atol=RANK_ATOL)
+    assert torch.allclose(r[0]["w"], r[1]["w"], atol=RANK_ATOL)
     assert not torch.allclose(r[0]["ema"], r[0]["w"])
     assert r[0]["stop"] == r[1]["stop"] == "time_budget"
     last = torch.load(tmp_path / "ck" / "last.pt", weights_only=True)
