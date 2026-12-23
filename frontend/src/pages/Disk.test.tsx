@@ -42,7 +42,7 @@ const view = (runs: DiskRun[]): DiskView => ({
 const RUNS = [
   run("a"),
   run("b", { logs_bytes: 9e8, checkpoints_bytes: 0, total_bytes: 9e8, shared_bytes: 4e8, files: [] }),
-  run("c", { total_bytes: 1e6, blocked: "running" }),
+  run("c", { logs_bytes: 12_288, total_bytes: 1e6, blocked: "running" }),
 ];
 
 let posts: { url: string; init: RequestInit }[] = [];
@@ -102,6 +102,7 @@ describe("Disk page", () => {
     expect(names()).toEqual(["ViT b", "ViT a", "ViT c"]);
     expect(screen.getByRole("link", { name: "ViT a" })).toHaveAttribute("href", "/runs/a");
     expect(screen.getByText("400 MB shared")).toBeInTheDocument();
+    expect(screen.getByText("12 KB")).toBeInTheDocument();
     expect(screen.getByText("checkpoints/runs/old")).toBeInTheDocument();
   });
 
@@ -169,6 +170,6 @@ describe("Disk page", () => {
     mockApi();
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Espacio" })).toBeInTheDocument();
-    expect(screen.getByText("Checkpoints sin run")).toBeInTheDocument();
+    expect(await screen.findByText("Checkpoints sin run")).toBeInTheDocument();
   });
 });

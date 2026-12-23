@@ -8,6 +8,7 @@ import { Button, PageHead, Section, ShowAllButton, TD, TH } from "../components/
 import { useT } from "../i18n";
 import { api, type DiskRun, type DiskView } from "../lib/api";
 import { fmtBytes } from "../lib/explore";
+import { fmtInt } from "../lib/format";
 import { datasetName } from "../lib/names";
 import { cn } from "../lib/utils";
 
@@ -20,7 +21,8 @@ const SIZES = [
 const FIRST_RUNS = 50;
 const FIRST_FOLDERS = 10;
 
-const size = (bytes: number) => (bytes ? fmtBytes(bytes) : "-");
+// A run with no more than its log takes a few KB, which in MB would read as zero.
+const size = (bytes: number) => (!bytes ? "-" : bytes < 1e5 ? `${fmtInt(Math.max(1, bytes / 1e3))} KB` : fmtBytes(bytes));
 
 /** What each run takes on disk, and the deletion of the checkpoints of those that are over. */
 export function DiskPage() {
@@ -168,6 +170,7 @@ function Runs({ runs, canWrite, why, onDelete }: { runs: DiskRun[]; canWrite: bo
                       disabled={!canWrite || r.blocked !== null}
                       aria-label={t("disk.deleteOf", { name: r.title })}
                       aria-describedby={why}
+                      className="h-auto min-h-8 py-1"
                       onClick={() => onDelete(r)}
                     >
                       {t("disk.delete")}
