@@ -25,11 +25,34 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (benchmark_routes, cases, compare, comparison_routes, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
-                     launch_routes, live_stream, model_catalog,
-                     model_routes,
-                     monitor_views, note_routes,
-                     predictor, predictor_routes, queue_routes, replay, report_routes, schemas, training, xray)
+from src.api import (
+    benchmark_routes,
+    cases,
+    compare,
+    comparison_routes,
+    dataset_routes,
+    datasets,
+    errors,
+    explore,
+    explore_routes,
+    flow,
+    inside,
+    launch_routes,
+    live_stream,
+    model_catalog,
+    model_routes,
+    monitor_views,
+    note_routes,
+    predictor,
+    predictor_routes,
+    queue_routes,
+    replay,
+    report_routes,
+    schemas,
+    sweep_routes,
+    training,
+    xray,
+)
 from src.api.best import best_by_dataset
 from src.api.index_store import IndexStore
 from src.api import write_security
@@ -577,6 +600,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)
+    app.include_router(sweep_routes.router)
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)

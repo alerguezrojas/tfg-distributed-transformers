@@ -10,6 +10,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   renombrarla o borrarla después. Se guardan en `logs/comparisons.json`, con la misma protección que las
   notas. Un enlace con runs que no se encuentran dice cuáles son
   ([`docs/web_v2.md`](docs/web_v2.md), "Comparaciones guardadas").
+- **Barridos**: el mismo entrenamiento varias veces cambiando un solo ajuste, encolado de una vez desde
+  *Lanzar* o con `paravit train --queue --sweep training.lr=0.0001,0.0003`. *En curso* enseña qué obtuvo cada
+  valor y los abre en *Comparar*; con semillas da la media y la desviación
+  ([`docs/web_v2.md`](docs/web_v2.md), "Barridos").
 - **Informe de un run desde la web**: la pestaña *Log* genera el informe HTML de `paravit report` en un
   proceso aparte y deja abrirlo (aislado, sin acceso a la API) o descargarlo
   ([`docs/web_v2.md`](docs/web_v2.md), "Informe de un run").
