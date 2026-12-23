@@ -4,6 +4,18 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-23
+
+Solo documentación.
+
+### Cambiado
+
+- [`docs/arquitectura.md`](docs/arquitectura.md) describe la web actual (API y frontend) y deja el panel de
+  Streamlit como panel clásico.
+- [`docs/web_v2.md`](docs/web_v2.md), [`docs/web_idiomas.md`](docs/web_idiomas.md),
+  [`docs/web_producto.md`](docs/web_producto.md) y el roadmap, sin frases anteriores a la barra lateral ni
+  tareas ya hechas.
+
 ## [1.16.0] - 2026-12-23
 
 La web cambia de aspecto, gana portada y permite explorar, descargar, medir y comprobar sin salir de
@@ -1974,7 +1986,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.1...HEAD
+[1.16.1]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...v1.16.1
 [1.16.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
