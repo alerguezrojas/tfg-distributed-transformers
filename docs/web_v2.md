@@ -775,7 +775,7 @@ informes y enlaza a ella; al terminar, el informe nuevo se abre ahí.
 
 ### Navegación
 
-Barra superior con siete destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
+Barra lateral (superior por debajo de 1024 px) con siete destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
 **Predictor** y **Dataset**), **Active** (lo que está en curso, con avisos del navegador) y
 **Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
 una pregunta:
@@ -840,7 +840,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | hecho (nuevo) |
 | Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
 | Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
-| Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra superior, junto al tema | hecho en el cliente (parte 1); frases del servidor pendientes (parte 2) (nuevo) |
+| Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra lateral, junto al tema | hecho, también en las frases del servidor (nuevo) |
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
 | Progress: Pace | Segundos por época, rendimiento por lote | Training | hecho (fase 3a) |
 | Progress: System | GPU (uso, memoria, potencia) en el tiempo | Training | hecho (fase 3a) |
@@ -929,13 +929,13 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 - **Nombres:** la tabla, el bloque y la paleta usan `lib/names.ts` (ViT-B/16, PANDA, BreastMNIST) con
   el id real en el `title`. El filtro de la tabla acepta id y nombre; el selector de dataset sigue
   filtrando por id.
-- **Paleta:** `Ctrl+K`/`Cmd+K` o el botón de la barra superior. Grupos fijos (este run, páginas, acciones,
+- **Paleta:** `Ctrl+K`/`Cmd+K` o el botón *Buscar* de la barra lateral. Grupos fijos (este run, páginas, acciones,
   runs); sin texto salen las páginas, las acciones y los cinco runs más recientes. Coincidencia
   propia (`lib/palette.ts`, sin dependencias): todas las palabras deben aparecer, sin mayúsculas ni
   acentos; subcadena mejor que letras sueltas en orden, y estas solo para palabras de tres o más
   letras y poco separadas. Combobox con `aria-activedescendant`, foco atrapado entre el campo y el botón de
   cerrar, Escape o clic fuera cierran y el foco vuelve a donde estaba. Dataset y Models están (la página y,
-  al escribir, cada dataset o red en su grupo; sin texto solo sale la página); Launch entrará cuando se pida.
+  al escribir, cada dataset o red en su grupo; sin texto solo sale la página), y también Launch y sus benchmarks.
 
 ### Página Dataset (fase 6b)
 
