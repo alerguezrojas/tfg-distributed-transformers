@@ -48,7 +48,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/performance_model.py` | **Predictor analítico** (puro: sin torch, sin GPU, sin I/O). Fórmula maestra en [`docs/performance_model.md`](docs/performance_model.md); con AMP, throughput de tres términos (cómputo + tráfico de memoria + coste por paso, `THROUGHPUT_FITS`, §8) |
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`, `block_time.py` (modelo de tres términos bloque a bloque contra la radiografía), `inspection_cost.py` (coste medido del monitor y del modo deep que muestra Launch); lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
-| `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`, `job_queue` + `queue_worker` (cola: un trabajador de instancia única lanza de uno en uno); `paravit train --detach`/`--queue` y `paravit jobs`; `downloads.py`, `benchmarks.py` y `reports.py` lanzan igual las descargas, los benchmarks y los informes de la web |
+| `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`, `job_queue` + `queue_worker` (cola: un trabajador de instancia única lanza de uno en uno), `sweeps` (barridos: un ajuste, varios valores, sobre la cola); `paravit train --detach`/`--queue` y `paravit jobs`; `downloads.py`, `benchmarks.py` y `reports.py` lanzan igual las descargas, los benchmarks y los informes de la web |
 | `src/log_storage.py` | Cómo se guardan los ficheros grandes de un run: `compact` (eventos a `.jsonl.gz` y repetidos con enlaces duros, sin pérdida; `paravit compact` y al terminar cada entrenamiento) y su lectura; los eventos se buscan con `event_files` y se abren con `open_events`, nunca con `open` |
 | `src/run_import.py` | Traer runs de otra máquina (zip o carpeta) a `logs/` sin sobrescribir nada; `paravit import` y *Importar runs* en la web |
 | `src/run_notes.py` | Notas y etiquetas del usuario (`logs/run_notes.json`): datos propios, no recalculables; nunca se pisa un fichero que no se entiende |
@@ -119,7 +119,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   incompatible con el driver → reinstalar cu118. Detalle en [`docs/infraestructura.md`](docs/infraestructura.md).
 - Los PR de seguridad de Dependabot se abren contra `main` (la rama por defecto), ignorando
   `target-branch`: cambiar la base a `develop` antes de mergear (`gh api -X PATCH repos/{owner}/{repo}/pulls/N -f base=develop`).
-- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`.
+- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`. El grupo se
+  cierra con `close_process_group` (`src/training/process_group.py`): con gloo, salir sin esperar aborta.
 - Los tests y la CI usan torch CPU; no asumir CUDA en tests.
 - PC del autor con 15 GB de RAM: la batería de tests llega a ~4,5 GB; nunca dos a la vez y, en
   local, con `systemd-run --user --scope -p MemoryMax=5G` (el 23/11 `systemd-oomd` cerró la sesión).

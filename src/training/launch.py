@@ -216,12 +216,8 @@ def main(strategy_name: str, argv: list[str] | None = None) -> None:
     trainer.fit(ctx.train_loader, ctx.val_loader, epochs=cfg["training"]["epochs"])
 
     if strategy.distributed:
-        import torch.distributed as dist
-        # Every rank finished before the group goes: tearing gloo down while another rank still
-        # has work in flight can abort the process ("terminate called without an active
-        # exception", seen in the CI).
-        dist.barrier()
-        dist.destroy_process_group()
+        from src.training.process_group import close_process_group
+        close_process_group()
 
     if ctx.is_main:                 # the space of the runs that ended before this one
         if (line := compact_quietly()):
