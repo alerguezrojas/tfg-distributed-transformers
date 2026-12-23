@@ -20,6 +20,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Importar runs desde la web**: *Runs → Importar runs* recibe un zip con los `logs/` de otra máquina (el de
   Kaggle, por ejemplo) y pone cada run en su carpeta sin sobrescribir nada; `paravit import` hace lo mismo
   desde el terminal con un zip o una carpeta.
+- *Predictor → Benchmark* enseña el **entrenamiento corto de prueba** de los informes hechos con
+  `--convergence-study`: la loss al subir el *learning rate* y la loss por paso.
 - El resumen de un run dice **en qué puesto queda** entre los de su dataset.
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la

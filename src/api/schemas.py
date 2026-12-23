@@ -1022,6 +1022,23 @@ class BenchmarkPrecision(BaseModel):
     speedup: float
 
 
+class StudyPoint(BaseModel):
+    x: float = Field(description="Learning rate, or training step.")
+    loss: float
+
+
+class BenchmarkStudy(BaseModel):
+    """The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+    has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md)."""
+
+    suggested_lr: float | None = Field(description="Where the loss fell fastest; null if that was the start of the "
+                                                   "sweep, which only says that it did not fall.")
+    min_loss_lr: float | None
+    diverged_lr: float | None
+    lr_curve: list[StudyPoint]
+    steps: list[StudyPoint]
+
+
 class BenchmarkView(BaseModel):
     id: str
     model: str
@@ -1037,6 +1054,7 @@ class BenchmarkView(BaseModel):
     rows: list[BenchmarkRow]
     precision: BenchmarkPrecision | None = None
     ddp: list[BenchmarkDdpRow]
+    study: BenchmarkStudy | None = None
     details: list[str] = Field(description="System, memory and disk lines of the report.")
     epochs: int
     gpu_hours: float | None = None

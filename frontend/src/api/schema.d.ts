@@ -1934,6 +1934,26 @@ export interface components {
         };
         /** BenchmarkStop */
         BenchmarkStop: Record<string, never>;
+        /**
+         * BenchmarkStudy
+         * @description The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+         *     has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).
+         */
+        BenchmarkStudy: {
+            /** Diverged Lr */
+            diverged_lr: number | null;
+            /** Lr Curve */
+            lr_curve: components["schemas"]["StudyPoint"][];
+            /** Min Loss Lr */
+            min_loss_lr: number | null;
+            /** Steps */
+            steps: components["schemas"]["StudyPoint"][];
+            /**
+             * Suggested Lr
+             * @description Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.
+             */
+            suggested_lr: number | null;
+        };
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -1976,6 +1996,7 @@ export interface components {
             rows: components["schemas"]["BenchmarkRow"][];
             /** Sentence */
             sentence: string;
+            study?: components["schemas"]["BenchmarkStudy"] | null;
             /** Vram Gb */
             vram_gb?: number | null;
         };
@@ -7063,6 +7084,16 @@ export interface components {
             reason: string;
             /** Trace Choices */
             trace_choices: string[];
+        };
+        /** StudyPoint */
+        StudyPoint: {
+            /** Loss */
+            loss: number;
+            /**
+             * X
+             * @description Learning rate, or training step.
+             */
+            x: number;
         };
         /** SubgroupResult */
         SubgroupResult: {

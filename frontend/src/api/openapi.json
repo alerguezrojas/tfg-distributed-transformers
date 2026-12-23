@@ -745,6 +745,68 @@
         "title": "BenchmarkStop",
         "type": "object"
       },
+      "BenchmarkStudy": {
+        "description": "The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also\nhas a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).",
+        "properties": {
+          "diverged_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diverged Lr"
+          },
+          "lr_curve": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Lr Curve",
+            "type": "array"
+          },
+          "min_loss_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Loss Lr"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggested_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.",
+            "title": "Suggested Lr"
+          }
+        },
+        "required": [
+          "suggested_lr",
+          "min_loss_lr",
+          "diverged_lr",
+          "lr_curve",
+          "steps"
+        ],
+        "title": "BenchmarkStudy",
+        "type": "object"
+      },
       "BenchmarkView": {
         "properties": {
           "best_img_s": {
@@ -877,6 +939,16 @@
           "sentence": {
             "title": "Sentence",
             "type": "string"
+          },
+          "study": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchmarkStudy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vram_gb": {
             "anyOf": [
@@ -12906,6 +12978,25 @@
           "note"
         ],
         "title": "StrategyChoice",
+        "type": "object"
+      },
+      "StudyPoint": {
+        "properties": {
+          "loss": {
+            "title": "Loss",
+            "type": "number"
+          },
+          "x": {
+            "description": "Learning rate, or training step.",
+            "title": "X",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "loss"
+        ],
+        "title": "StudyPoint",
         "type": "object"
       },
       "SubgroupResult": {

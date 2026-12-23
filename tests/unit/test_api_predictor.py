@@ -235,6 +235,36 @@ def test_benchmark_reports_are_listed_and_summarised(tmp_path, client):
     assert view["sentence"].startswith("vit_base on T4, measured")
 
 
+STUDY = """#study_lr,suggested_lr,min_loss_lr,diverged_lr
+#study_lr,{suggested},2.637e-03,
+#study_lr_curve_lrs,1.000e-07,1.000e-05,2.637e-03
+#study_lr_curve_losses,0.7,0.5,0.3
+#study_conv,fit_a,best_f1
+#study_conv,0.4,0.49
+#study_conv_steps,1,2
+#study_conv_losses,0.72,0.52
+#study_grad,noise_scale,suggested_batch_size
+#study_grad,0.01,8
+"""
+
+
+def test_the_short_training_of_a_report_gives_what_it_measured(client):
+    folder = client.app.state.store.root / "logs" / "kaggle" / "benchmark"
+    folder.mkdir(parents=True)
+    url = "/api/predictor/benchmarks/benchmark_04062026_173251"
+    path = folder / "benchmark_04062026_173251.csv"
+    path.write_text(BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] is None
+    path.write_text(STUDY.format(suggested="1.000e-05") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] == {
+        "suggested_lr": 1e-5, "min_loss_lr": 2.637e-3, "diverged_lr": None,
+        "lr_curve": [{"x": 1e-7, "loss": 0.7}, {"x": 1e-5, "loss": 0.5}, {"x": 2.637e-3, "loss": 0.3}],
+        "steps": [{"x": 1.0, "loss": 0.72}, {"x": 2.0, "loss": 0.52}]}
+    # The start of the sweep is not a suggestion: the loss never fell.
+    path.write_text(STUDY.format(suggested="1.000e-07") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"]["suggested_lr"] is None
+
+
 def test_a_benchmark_id_is_never_a_path(client):
     for bad in ("..%2F..%2Fetc%2Fpasswd", "benchmark_x", "benchmark_01012026_000000"):
         assert client.get(f"/api/predictor/benchmarks/{bad}").status_code == 404
