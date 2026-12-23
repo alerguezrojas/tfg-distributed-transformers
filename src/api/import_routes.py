@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import tempfile
 import threading
+from pathlib import Path
+from typing import IO
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -41,6 +43,10 @@ def _result(r: ImportReport) -> ImportResult:
                         unplaced=r.unplaced[:_SHOWN], n_unplaced=len(r.unplaced))
 
 
+def _upload_file(jobs_dir: Path) -> IO[bytes]:
+    return tempfile.TemporaryFile(dir=jobs_dir)         # the disk of the project, not /tmp
+
+
 @router.post("/runs/import", response_model=ImportResult, summary="Bring the runs of a zip into logs/",
              dependencies=[Depends(write_guard("import", content_types=(CONTENT_TYPE,)))],
              openapi_extra={"requestBody": {"required": True, "content": {
@@ -54,7 +60,7 @@ async def import_zip(request: Request, state: LaunchState = Depends(get_state),
                                                        "Hay otra importación en marcha: esperar a que termine."))
     try:
         state.jobs_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryFile(dir=state.jobs_dir) as upload:       # the disk of the project, not /tmp
+        with await run_in_threadpool(_upload_file, state.jobs_dir) as upload:
             async for chunk in request.stream():
                 await run_in_threadpool(upload.write, chunk)
             upload.seek(0)
