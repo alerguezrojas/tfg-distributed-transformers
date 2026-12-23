@@ -363,6 +363,16 @@ table,
   }
 }
 
+/* With a finger the browser itself stops at the cover, what the app does and the list (useStops.ts). */
+@media (hover: none) {
+  html[data-stops]:not([data-travelling]) {
+    scroll-snap-type: y mandatory;
+  }
+  html[data-stops] :is(#cover, #what, #list) {
+    scroll-snap-align: start;
+  }
+}
+
 /* The way down from the cover: a line to the edge of the screen, with a stroke that runs along it. */
 .cover-line {
   position: relative;

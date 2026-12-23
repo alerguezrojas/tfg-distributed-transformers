@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { Orbit } from "./Orbit";
+import { useStops } from "./useStops";
 
 /** What the app is for, each with the page that does it. */
 const USES: { to: string; label: MessageKey; what: MessageKey }[] = [
@@ -15,24 +16,20 @@ const USES: { to: string; label: MessageKey; what: MessageKey }[] = [
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Go down to a part of this page without leaving a trace in the history. */
-function goTo(e: MouseEvent<HTMLAnchorElement>) {
-  const target = document.getElementById(e.currentTarget.hash.slice(1));
-  if (!target) return;
-  e.preventDefault();
-  target.scrollIntoView({ behavior: still() ? "auto" : "smooth" });
-  target.focus({ preventScroll: true });
-}
-
 /** The cover, over the list of runs at ``/``: the name with the pictures the networks learn from
  * going round it, and what the app does. */
 export function Cover() {
   const t = useT();
   const name = useRef<HTMLHeadingElement>(null);
+  const travel = useStops(still);
+  const goTo = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    travel(e.currentTarget.hash.slice(1));
+  };
   const [moving, setMoving] = useState(() => !still());
   return (
     <>
-      <section aria-label="ParaViT-Lab" className="relative h-svh min-h-[30rem] overflow-hidden bg-page">
+      <section id="cover" aria-label="ParaViT-Lab" className="relative scroll-mt-0! h-svh min-h-[30rem] overflow-hidden bg-page">
         <Orbit name={name} moving={moving} />
         <div className="absolute inset-x-0 top-[44%] flex -translate-y-1/2 justify-center">
           <h1 ref={name} className="display m-0 text-[min(10vw,24vh,17rem)] max-sm:text-[12.5vw] leading-none tracking-[-0.03em] whitespace-nowrap">
@@ -47,8 +44,8 @@ export function Cover() {
           {t(moving ? "cover.pause" : "cover.play")}
         </button>
       </section>
-      <section id="what" tabIndex={-1} aria-labelledby="what-title" className="scroll-mt-0! bg-page outline-none">
-        <div className="page-w grid gap-x-20 gap-y-12 py-24 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:py-36">
+      <section id="what" tabIndex={-1} aria-labelledby="what-title" className="flex min-h-svh scroll-mt-0! flex-col justify-center bg-page outline-none">
+        <div className="page-w grid gap-x-20 gap-y-12 py-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="flex flex-col items-start gap-6">
             <h2 id="what-title" className="display m-0 max-w-[19em] text-[clamp(1.75rem,3.1vw,3rem)] leading-[1.15] text-balance">
               {t("cover.title")}

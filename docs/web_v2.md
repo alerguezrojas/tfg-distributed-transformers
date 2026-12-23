@@ -745,6 +745,9 @@ juntan, se difuminan y pasan por detrás del nombre. Debajo va qué hace la
 herramienta y, seguida, la lista de runs con su menú: es la misma página que `/runs`, a la que se
 entra directamente con ese enlace y desde el menú. La marca del menú vuelve a la portada.
 
+- Un gesto de scroll (rueda o teclas) lleva a la parada siguiente, con animación y ocupando la pantalla:
+  portada, presentación y runs (`lib/coverStops.ts`, `components/landing/useStops.ts`). Dentro de la
+  lista el scroll es libre. En pantallas táctiles lo hace el navegador con `scroll-snap`.
 - Se dibuja con three.js (`lib/coverScene.ts`, se descarga aparte) y solo mientras se ve. Se inclina un
   poco con el ratón. Se puede parar, y arranca parada si el sistema pide menos movimiento
   (`prefers-reduced-motion`). Sin WebGL queda el nombre solo.

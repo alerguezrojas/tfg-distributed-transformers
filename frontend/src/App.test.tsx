@@ -61,7 +61,7 @@ describe("Runs page", () => {
     const { unmount } = renderAt("/");
     expect(screen.getByRole("heading", { level: 1, name: "ParaViT-Lab" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Runs" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "What it does" })).toHaveAttribute("href", "#what");
+    expect(screen.getByRole("link", { name: "About the project" })).toHaveAttribute("href", "#what");
     expect(screen.getByRole("link", { name: "See the runs" })).toHaveAttribute("href", "#list");
     await userEvent.click(screen.getByRole("button", { name: "Stop the motion" }));
     expect(screen.getByRole("button", { name: "Start the motion" })).toBeInTheDocument();
