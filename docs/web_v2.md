@@ -1053,16 +1053,21 @@ máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed
   `paravit compact`) se dice aparte. De `checkpoints/` solo se siguen los enlaces simbólicos del primer nivel
   (`local` y `runs` apuntan a otro disco) y se da el espacio libre de cada sistema de ficheros.
 - **Carpeta de checkpoints de un run:** `<checkpoint.dir>/[<dataset>/]<modo>/<modelo>/<sello>/`, con el
-  `checkpoint.dir` del manifiesto solo si es relativo y está en `checkpoints/`, y si no `checkpoints/<env>`.
-  Lo que no es de ningún run conocido sale aparte, por carpetas, y no se borra desde aquí.
+  `checkpoint.dir` del manifiesto solo si, relativo o absoluto, queda dentro de `checkpoints/`, y si no
+  `checkpoints/<env>`. Lo que no se puede atribuir sale aparte como «Sin run identificado» (pueden ser runs
+  antiguos sin carpeta por sello o carpetas renombradas) y no se borra desde aquí.
+- **Run a medias:** la fila dice el estado y el diálogo avisa si no llegó a las épocas previstas (también
+  un run parado por `max_hours`, que figura como terminado) o no terminó bien.
 - **API:** `GET /api/disk` (se mide en cada petición: 0.35 s con 277 runs y 72 GB) y `GET /api/disk/compact`
   (`paravit compact` en seco, sin escribir).
 - **Borrar** (`POST /api/disk/checkpoints/delete`, guardia común con `X-Paravit-Action: disk-delete`): solo los
   `.pt` regulares de la carpeta de un run, uno a uno, sin papelera. El cuerpo lleva el id del run y la lista de
   ficheros y tamaños que se vio; la ruta sale del run, nunca del cliente, y si la lista ya no coincide
   responde 409. También 409 si el run está en marcha (o su proceso sigue vivo), si él o sus checkpoints se
-  escribieron hace menos de una hora, o si otro run reclama la misma carpeta. Nunca se toca `logs/`, ni los
-  enlaces, ni otros ficheros, ni se borran carpetas.
+  escribieron hace menos de una hora, si más de un run puede haber escrito en la carpeta (sin elegir dueño)
+  o si no se puede leer el estado de su trabajo. Si un fichero no se puede borrar, la respuesta dice cuáles
+  se borraron y cuáles quedan. Nunca se toca `logs/`, ni los enlaces, ni otros ficheros (un `.pt.tmp` de una
+  escritura cortada se enseña, pero se queda), ni se borran carpetas.
 
 ## Datos mostrados: reglas que conviene recordar
 

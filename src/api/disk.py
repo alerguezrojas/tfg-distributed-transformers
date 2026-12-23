@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api", tags=["disk"])
 
 QUIET_S = 3600.0            # a run written less than this ago may not be over
 
-Blocked = Literal["running", "recent", "shared"]
+Blocked = Literal["running", "recent", "shared", "job_unknown"]
 
 
 class DiskFile(BaseModel):
@@ -35,13 +35,17 @@ class DiskRun(BaseModel):
     title: str
     dataset: str
     env: str
+    state: str
     state_label: str
+    epochs_done: int
+    planned_epochs: int | None
     logs_bytes: int
     checkpoints_bytes: int
     total_bytes: int
     shared_bytes: int = Field(description="Part of the total that another run also holds (hard links).")
     freeable_bytes: int = Field(description="What deleting ``files`` would give back.")
     files: list[DiskFile] = Field(description="The ``.pt`` of the run's checkpoint folder.")
+    leftovers: list[DiskFile] = Field(description="``.pt.tmp`` of a write cut halfway; never deleted here.")
     blocked: Blocked | None = Field(description="Why its checkpoints cannot be deleted now.")
 
 
@@ -63,9 +67,9 @@ class DiskView(BaseModel):
     logs_bytes: int
     checkpoints_bytes: int
     total_bytes: int
-    other_logs_bytes: int = Field(description="Of ``logs_bytes``, what belongs to no run.")
+    other_logs_bytes: int = Field(description="Of ``logs_bytes``, what is attributed to no run.")
     runs: list[DiskRun]
-    unassigned: list[DiskUnassigned] = Field(description="Under ``checkpoints/`` and of no known run.")
+    unassigned: list[DiskUnassigned] = Field(description="Under ``checkpoints/`` and attributed to no run.")
     filesystems: list[DiskFilesystem]
 
 
@@ -103,12 +107,27 @@ def _scan(store: RunStore) -> tuple[list[RunInfo], disk_usage.DiskScan]:
     return runs, disk_usage.scan(store.root, [_ref(r) for r in runs])
 
 
+def _job_blocks(job: str, jobs_dir: Path) -> Blocked | None:
+    """Whether the job that wrote the run stops the deletion. A job of this machine whose state
+    cannot be read (an odd id, a broken ``job.json``) does; one that is not here does not."""
+    try:
+        if runner.status(job, jobs_dir) == runner.RUNNING:
+            return "running"                    # its process may still be evaluating
+        if runner.job_dir(job, jobs_dir).is_dir() and runner.load(job, jobs_dir) is None:
+            return "job_unknown"
+    except (ValueError, TypeError):
+        return "job_unknown"
+    return None
+
+
 def _blocked(run: RunInfo, disk: disk_usage.RunDisk, state: str, jobs_dir: Path) -> Blocked | None:
     if state in ("running", "waiting"):
         return "running"
     job = _manifest(run).get("job_id")
-    if isinstance(job, str) and runner.status(job, jobs_dir) == runner.RUNNING:
-        return "running"                        # its process may still be evaluating
+    if job is not None:
+        found = _job_blocks(job, jobs_dir) if isinstance(job, str) else "job_unknown"
+        if found:
+            return found
     if disk.shared_folder:
         return "shared"
     return "recent" if time.time() - disk.newest_mtime < QUIET_S else None
@@ -124,10 +143,12 @@ def disk_view(store: RunStore = Depends(get_store), state: LaunchState = Depends
         disk = scan.runs[run.run_id]
         row = store.row(run)
         out.append(DiskRun(
-            id=run.run_id, title=row.title, dataset=row.dataset, env=row.env, state_label=row.state_label,
+            id=run.run_id, title=row.title, dataset=row.dataset, env=row.env, state=row.state, state_label=row.state_label,
+            epochs_done=row.epochs_done, planned_epochs=row.planned_epochs,
             logs_bytes=disk.logs_bytes, checkpoints_bytes=disk.checkpoints_bytes,
             total_bytes=disk.total_bytes, shared_bytes=disk.shared_bytes, freeable_bytes=disk.freeable_bytes,
             files=[DiskFile(name=f.name, size=f.size) for f in disk.files],
+            leftovers=[DiskFile(name=f.name, size=f.size) for f in disk.leftovers],
             blocked=_blocked(run, disk, row.state, state.jobs_dir) if disk.files else None))
     return DiskView(
         logs_bytes=scan.logs_bytes, checkpoints_bytes=scan.checkpoints_bytes, total_bytes=scan.total_bytes,
@@ -154,6 +175,8 @@ _REASONS = {
     "running": ("The run is in progress.", "El run está en marcha."),
     "recent": ("The run wrote less than an hour ago.", "El run escribió hace menos de una hora."),
     "shared": ("Another run uses the same checkpoint folder.", "Otro run usa la misma carpeta de checkpoints."),
+    "job_unknown": ("The state of the job that wrote the run cannot be read.",
+                    "No se puede leer el estado del trabajo que escribió el run."),
 }
 
 
@@ -180,7 +203,14 @@ def delete_checkpoints(body: DeleteBody, store: RunStore = Depends(get_store),
                 disk.folder, [disk_usage.CheckpointFile(f.name, f.size) for f in body.files])
         except disk_usage.FilesChanged as err:
             raise _changed() from err
+        except disk_usage.PartialDelete as err:
+            none = tr("none", "ninguno")
+            raise HTTPException(status_code=500, detail=tr(
+                "The deletion stopped halfway. Deleted: {deleted}. Still there: {remaining}.",
+                "El borrado se quedó a medias. Borrados: {deleted}. Siguen en disco: {remaining}.",
+                deleted=", ".join(err.deleted) or none, remaining=", ".join(err.remaining) or none)) from err
         except OSError as err:
             raise HTTPException(status_code=500, detail=tr(
-                "A checkpoint could not be deleted.", "No se pudo borrar un checkpoint.")) from err
+                "The checkpoint folder could not be read, so nothing was deleted.",
+                "No se pudo leer la carpeta de checkpoints, así que no se ha borrado nada.")) from err
     return Deleted(freed_bytes=freed)

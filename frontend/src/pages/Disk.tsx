@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCanWrite } from "../components/explore/DownloadAction";
 import { Page } from "../components/Layout";
@@ -29,7 +29,7 @@ export function DiskPage() {
   const t = useT();
   const client = useQueryClient();
   const q = useQuery({ queryKey: ["disk"], queryFn: api.disk });
-  const compact = useQuery({ queryKey: ["disk", "compact"], queryFn: api.diskCompact });
+  const compact = useQuery({ queryKey: ["disk-compact"], queryFn: api.diskCompact });
   const write = useCanWrite();
   // The run as it was when the dialog opened: what is sent is what the user saw.
   const [asked, setAsked] = useState<DiskRun | null>(null);
@@ -39,7 +39,17 @@ export function DiskPage() {
     // Also after a refusal: the list shown may be old.
     onSettled: () => client.invalidateQueries({ queryKey: ["disk"] }),
   });
+  // While it deletes, nothing closes the dialog. Escape is stopped at the key: a browser closes a
+  // dialog on a second Escape even if the first ``cancel`` was prevented.
+  const busy = remove.isPending;
+  useEffect(() => {
+    if (!busy) return;
+    const hold = (e: KeyboardEvent) => e.key === "Escape" && e.preventDefault();
+    window.addEventListener("keydown", hold, true);
+    return () => window.removeEventListener("keydown", hold, true);
+  }, [busy]);
   const ask = (run: DiskRun | null) => {
+    if (busy) return;
     remove.reset();
     setAsked(run);
   };
@@ -72,7 +82,7 @@ export function DiskPage() {
           onCancel={() => ask(null)}
           actions={
             <>
-              <Button type="button" autoFocus onClick={() => ask(null)}>
+              <Button type="button" autoFocus disabled={busy} onClick={() => ask(null)}>
                 {t("disk.confirm.cancel")}
               </Button>
               <Button type="button" disabled={remove.isPending || remove.isError} onClick={() => remove.mutate(asked)} className="text-critical">
@@ -82,6 +92,7 @@ export function DiskPage() {
           }
         >
           <p className="m-0">{t("disk.confirm.lost")}</p>
+          <Unfinished run={asked} />
           <p className="tnum m-0 mt-2 text-ink">{t("disk.confirm.frees", { n: asked.files.length, size: fmtBytes(asked.freeable_bytes) })}</p>
           <ul className="tnum mt-2 mb-0 list-none p-0">
             {asked.files.map((f) => (
@@ -91,6 +102,7 @@ export function DiskPage() {
               </li>
             ))}
           </ul>
+          <Leftovers run={asked} />
           {remove.error && (
             <p role="alert" className="m-0 mt-2 text-critical">
               {remove.error.message}
@@ -100,6 +112,28 @@ export function DiskPage() {
       )}
     </Page>
   );
+}
+
+/** Whether the run got to the end it planned. One stopped by ``max_hours`` says completed, so the
+ * epochs are compared too. */
+const short = (r: DiskRun) => r.planned_epochs !== null && r.epochs_done < r.planned_epochs;
+
+function Unfinished({ run }: { run: DiskRun }) {
+  const t = useT();
+  const bad = run.state !== "completed" && run.state !== "early_stopped";
+  if (!short(run) && !bad) return null;
+  return (
+    <p className="m-0 mt-2 font-medium text-ink">
+      {short(run) ? t("disk.confirm.short", { done: run.epochs_done, planned: run.planned_epochs }) : t("disk.confirm.bad", { state: run.state_label })}
+    </p>
+  );
+}
+
+function Leftovers({ run }: { run: DiskRun }) {
+  const t = useT();
+  if (!run.leftovers.length) return null;
+  const files = run.leftovers.map((f) => `${f.name} (${size(f.size)})`).join(", ");
+  return <p className="m-0 mt-2 text-xs text-ink-2 [overflow-wrap:anywhere]">{t("disk.leftover", { files })}</p>;
 }
 
 function Totals({ view, compact }: { view: DiskView; compact: number | undefined }) {
@@ -153,7 +187,11 @@ function Runs({ runs, canWrite, why, onDelete }: { runs: DiskRun[]; canWrite: bo
             <tr key={r.id} className="group">
               <td className={cn(TD, "[overflow-wrap:anywhere]")}>
                 <Link to={`/runs/${encodeURIComponent(r.id)}`}>{r.title}</Link>
-                <span className="block text-xs text-ink-2">{r.env}</span>
+                <span className="block text-xs text-ink-2">
+                  {r.env}, {r.state_label}
+                  {short(r) && `, ${t("disk.epochs", { done: r.epochs_done, planned: r.planned_epochs })}`}
+                </span>
+                <Leftovers run={r} />
               </td>
               <td className={cn(TD, "max-md:hidden")}>{datasetName(r.dataset)}</td>
               <td className={cn(TD, "text-right whitespace-nowrap max-sm:hidden")}>{size(r.logs_bytes)}</td>

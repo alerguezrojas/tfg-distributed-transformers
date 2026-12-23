@@ -130,21 +130,37 @@ def test_the_folder_comes_from_the_config_only_inside_checkpoints(tmp_path):
     _write(tmp_path / "checkpoints" / "t4" / "single" / "vit" / A / "best.pt")
     ref = RunRef(A, tmp_path / "logs" / "kaggle" / "single" / "vit", A, "checkpoints/t4")
     assert disk_usage.scan(tmp_path, [ref]).runs[A].folder is not None
-    for bad in (str(tmp_path / "checkpoints" / "t4"), "checkpoints/../checkpoints/t4", "logs/kaggle", "checkpoints"):
+    for bad in ("checkpoints/../checkpoints/t4", "logs/kaggle", "checkpoints", "<data_root:x>/checkpoints/t4"):
         ref = RunRef(A, tmp_path / "logs" / "kaggle" / "single" / "vit", A, bad)
         assert disk_usage.scan(tmp_path, [ref]).runs[A].folder is None, bad
 
 
-def test_two_runs_claiming_one_folder(tmp_path):
+def test_a_folder_that_several_runs_claim_has_no_owner(tmp_path):
     _ckpt(tmp_path, A)
     local = RunRef("own", _run(tmp_path, A), A, "checkpoints/local")
-    copy = RunRef("copy", _run(tmp_path, A, env="copy"), A, "checkpoints/local")
+    copy = RunRef("copy", _run(tmp_path, A, env="pc"), A, "checkpoints/local")
     scan = disk_usage.scan(tmp_path, [local, copy])
-    assert scan.runs["own"].files and not scan.runs["own"].shared_folder     # the machine's own
-    assert scan.runs["copy"].folder is None
-    third = RunRef("third", _run(tmp_path, A, env="third"), A, "checkpoints/local")
-    scan = disk_usage.scan(tmp_path, [copy, third])
-    assert scan.runs["copy"].shared_folder and scan.runs["third"].shared_folder
+    assert scan.runs["own"].shared_folder and scan.runs["copy"].shared_folder    # the env decides nothing
+    assert scan.runs["own"].files == scan.runs["copy"].files
+    # Also when it is only the second place where the other run could have written.
+    _ckpt(tmp_path, A, env="pc")
+    other = RunRef("other", tmp_path / "logs" / "local" / "single" / "vit", A, "checkpoints/pc")
+    scan = disk_usage.scan(tmp_path, [other, RunRef("pc", copy.log_dir, A)])
+    assert scan.runs["pc"].shared_folder and scan.runs["other"].shared_folder
+
+
+def test_an_absolute_config_folder_inside_checkpoints(tmp_path, monkeypatch):
+    log_dir = _run(tmp_path, A, env="kaggle")
+    disk = tmp_path / "other_disk"
+    _write(disk / "single" / "vit" / A / "best.pt")
+    _write(tmp_path / "outside" / "single" / "vit" / A / "best.pt")
+    (tmp_path / "checkpoints").mkdir()
+    (tmp_path / "checkpoints" / "t4").symlink_to(disk)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for good in (str(tmp_path / "checkpoints" / "t4"), str(disk), "~/checkpoints/t4"):
+        assert disk_usage.scan(tmp_path, [RunRef(A, log_dir, A, good)]).runs[A].folder, good
+    for bad in (str(tmp_path / "outside"), str(tmp_path / "checkpoints" / "t4" / ".." / "outside"), "~nobody_x/y"):
+        assert disk_usage.scan(tmp_path, [RunRef(A, log_dir, A, bad)]).runs[A].folder is None, bad
 
 
 def test_delete_checks_everything_before_touching_anything(tmp_path):
@@ -269,13 +285,74 @@ def test_a_run_whose_job_is_alive(tmp_path, monkeypatch):
     assert "in progress" in _refused(_client(tmp_path), tmp_path)
 
 
-def test_shared_folder_is_not_deleted(tmp_path):
-    for env in ("copy", "third"):
-        _run(tmp_path, A, env=env, manifest={"config": {"checkpoint": {"dir": "checkpoints/local"}}})
+def test_a_finished_copy_of_a_run_in_progress_is_not_deleted(tmp_path):
+    config = {"config": {"checkpoint": {"dir": "checkpoints/local"}}}
+    _run(tmp_path, A, env="local", manifest=config)                     # finished
+    going = _run(tmp_path, A, env="pc", manifest=config)                # the same stamp, training
+    (going / f"events_{A}.jsonl").write_text(
+        json.dumps({"v": 1, "type": "run_start", "time": time.time()}) + "\n", encoding="utf-8")
     _ckpt(tmp_path, A)
     client = _client(tmp_path)
-    run_id = client.get("/api/disk").json()["runs"][0]["id"]
-    assert "same checkpoint folder" in _refused(client, tmp_path, body=_body(client, run_id))
+    rows = client.get("/api/disk").json()["runs"]
+    assert len(rows) == 2 and all(r["blocked"] in ("shared", "running") for r in rows)
+    for row in rows:
+        _refused(client, tmp_path, body=_body(client, row["id"]))
+
+
+def test_the_row_says_how_far_the_run_got(tmp_path):
+    folder = _run(tmp_path, A)
+    _ckpt(tmp_path, A, names=("best.pt",))
+    _write(tmp_path / "checkpoints" / "local" / "single" / "vit" / A / "last.pt.tmp")
+    events = folder / f"events_{A}.jsonl"
+    lines = [{"v": 1, "type": "run_start", "time": 1.0, "epochs": 30},
+             *({"v": 1, "type": "epoch_end", "time": 2.0, "epoch": e, "train_loss": 1.0, "val_loss": 1.0}
+               for e in range(1, 6)),
+             {"v": 1, "type": "run_end", "time": 3.0, "status": "completed"}]      # stopped by max_hours
+    events.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    _age(events)
+    (row,) = _client(tmp_path).get("/api/disk").json()["runs"]
+    assert (row["epochs_done"], row["planned_epochs"]) == (5, 30) and row["state_label"]
+    assert [f["name"] for f in row["leftovers"]] == ["last.pt.tmp"]
+    assert [f["name"] for f in row["files"]] == ["best.pt"]
+
+
+@pytest.mark.parametrize("job_id, content", [
+    ("../../etc", None),                                        # not a job id: ValueError
+    ("01122026_100000_abcd", '{"id": "01122026_100000_abcd"}'),  # half a record: TypeError
+    ("01122026_100000_abcd", '{"id": "0112'),                    # cut off
+    (7, None),
+])
+def test_a_job_that_cannot_be_read_blocks_only_its_run(tmp_path, job_id, content):
+    _run(tmp_path, A, manifest={"job_id": job_id})
+    _run(tmp_path, B)
+    _ckpt(tmp_path, A)
+    _ckpt(tmp_path, B)
+    if content:
+        (tmp_path / "jobs" / job_id).mkdir(parents=True)
+        (tmp_path / "jobs" / job_id / "job.json").write_text(content, encoding="utf-8")
+    client = _client(tmp_path)
+    res = client.get("/api/disk")
+    assert res.status_code == 200
+    assert {r["id"]: r["blocked"] for r in res.json()["runs"]} == {A: "job_unknown", B: None}
+    assert "cannot be read" in _refused(client, tmp_path, body=_body(client))
+
+
+def test_a_deletion_that_stops_halfway_says_what_is_left(project, monkeypatch):
+    client = _client(project)
+    body = _body(client)
+    unlink = os.unlink
+
+    def fail(path, *args, **kw):
+        if path == "last.pt":
+            raise PermissionError(13, "no")
+        unlink(path, *args, **kw)
+
+    monkeypatch.setattr(disk_usage.os, "unlink", fail)
+    res = client.post(URL, json=body, headers=HEADERS)
+    assert res.status_code == 500
+    assert res.json()["detail"] == "The deletion stopped halfway. Deleted: best.pt. Still there: last.pt."
+    folder = project / "checkpoints" / "local" / "single" / "vit" / A
+    assert [p.name for p in folder.iterdir()] == ["last.pt"]
 
 
 def test_invented_and_empty_requests(project):

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,11 @@ function run(id: string, extra: Partial<DiskRun> = {}): DiskRun {
     title: `ViT ${id}`,
     dataset: "panda",
     env: "local",
+    state: "completed",
     state_label: "Completed",
+    epochs_done: 30,
+    planned_epochs: 30,
+    leftovers: [],
     logs_bytes: 5e6,
     checkpoints_bytes: 7e8,
     total_bytes: 7.05e8,
@@ -46,9 +50,11 @@ const RUNS = [
 ];
 
 let posts: { url: string; init: RequestInit }[] = [];
+let gets: string[] = [];
 
-function mockApi({ runs = RUNS, options = launchOptions(), freed = 0, answer }: { runs?: DiskRun[]; options?: unknown; freed?: number; answer?: () => Response } = {}) {
+function mockApi({ runs = RUNS, options = launchOptions(), freed = 0, answer }: { runs?: DiskRun[]; options?: unknown; freed?: number; answer?: () => Response | Promise<Response> } = {}) {
   posts = [];
+  gets = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -57,6 +63,7 @@ function mockApi({ runs = RUNS, options = launchOptions(), freed = 0, answer }: 
         posts.push({ url: path, init });
         return answer?.() ?? new Response(JSON.stringify({ freed_bytes: 7e8 }), { status: 200 });
       }
+      gets.push(path);
       const routes: Record<string, unknown> = {
         "/api/disk": view(runs),
         "/api/disk/compact": { freed_bytes: freed },
@@ -96,7 +103,7 @@ describe("Disk page", () => {
   it("shows the totals, the free space and the runs by size", async () => {
     mockApi({ freed: 2e8 });
     open();
-    expect(await screen.findByText(/73\.1 GB in total: 1\.1 GB of logs and 72 GB of checkpoints, 2\.9 GB of them of no run/)).toBeInTheDocument();
+    expect(await screen.findByText(/73\.1 GB in total: 1\.1 GB of logs and 72 GB of checkpoints, 2\.9 GB of them with no identified run/)).toBeInTheDocument();
     expect(screen.getByText("13 GB free of 63 GB on the disk of logs, checkpoints/verode.")).toBeInTheDocument();
     expect(await screen.findByText(/paravit compact would free 200 MB/)).toBeInTheDocument();
     expect(names()).toEqual(["ViT b", "ViT a", "ViT c"]);
@@ -165,11 +172,45 @@ describe("Disk page", () => {
     expect(within(dialog).getByRole("button", { name: "Delete for good" })).toBeDisabled();
   });
 
+  it("says in the row and in the dialog that a run was left halfway", async () => {
+    const halfway = run("d", { epochs_done: 5, leftovers: [{ name: "last.pt.tmp", size: 2e8 }] });
+    mockApi({ runs: [halfway, run("e", { state: "failed", state_label: "Failed" })] });
+    open();
+    expect(await screen.findByText("local, Completed, epoch 5 of 30")).toBeInTheDocument();
+    expect(screen.getByText(/last\.pt\.tmp \(200 MB\), a write cut halfway/)).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Delete the checkpoints of ViT d" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(within(screen.getByRole("dialog")).getByText("It stopped at epoch 5 of 30: without last.pt it cannot be continued.")).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete the checkpoints of ViT e" }));
+    expect(within(screen.getByRole("dialog")).getByText("It did not finish well (Failed): without last.pt it cannot be continued.")).toBeInTheDocument();
+  });
+
+  it("cannot be left while it deletes, and does not measure the compaction again", async () => {
+    let finish = (_: Response) => {};
+    mockApi({ answer: () => new Promise<Response>((done) => (finish = done)) });
+    open();
+    const button = await screen.findByRole("button", { name: "Delete the checkpoints of ViT a" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete for good" }));
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(false);       // prevented
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    finish(new Response(JSON.stringify({ freed_bytes: 7e8 }), { status: 200 }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(gets.filter((p) => p === "/api/disk")).toHaveLength(2));
+    expect(gets.filter((p) => p === "/api/disk/compact")).toHaveLength(1);
+  });
+
   it("is in Spanish too", async () => {
     setCurrentLang("es");
     mockApi();
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Espacio" })).toBeInTheDocument();
-    expect(await screen.findByText("Checkpoints sin run")).toBeInTheDocument();
+    expect(await screen.findByText("Sin run identificado")).toBeInTheDocument();
   });
 });

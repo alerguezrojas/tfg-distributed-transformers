@@ -4,8 +4,9 @@
   cuenta una vez en los totales: ``paravit compact`` comparte ficheros entre runs con enlaces duros, y
   lo que un run comparte con otro se da aparte (``shared_bytes``).
 - **Carpeta de checkpoints de un run:** ``<checkpoint.dir>/[<dataset>/]<modo>/<modelo>/<sello>/``. El
-  ``checkpoint.dir`` sale del manifiesto solo si es relativo y está en ``checkpoints/``; si no,
-  ``checkpoints/<env>``. Nunca se sigue una ruta de fuera.
+  ``checkpoint.dir`` sale del manifiesto solo si, relativo o absoluto, queda dentro de ``checkpoints/``;
+  si no, ``checkpoints/<env>``. Nunca se sigue una ruta de fuera.
+- **Ante la duda no se borra:** una carpeta que pueda ser de más de un run es compartida.
 - **Enlaces simbólicos:** solo se siguen en el primer nivel de ``checkpoints/`` (en el PC del autor,
   ``local`` y ``runs`` apuntan a otro disco). Más abajo no se siguen ni se cuentan.
 - **Borrar** quita, uno a uno, los ``.pt`` regulares de la carpeta de un run, y solo si coinciden en
@@ -51,6 +52,7 @@ class RunDisk:
     shared_bytes: int = 0           # part of the total that another name (another run) also holds
     freeable_bytes: int = 0         # what deleting ``files`` would give back
     files: list[CheckpointFile] = field(default_factory=list)   # the .pt that can be deleted
+    leftovers: list[CheckpointFile] = field(default_factory=list)   # *.pt.tmp of a write cut halfway
     folder: Path | None = None      # resolved
     shared_folder: bool = False     # another run claims the same folder
     newest_mtime: float = 0.0
@@ -58,7 +60,7 @@ class RunDisk:
 
 @dataclass(frozen=True)
 class Unassigned:
-    """Files under ``checkpoints/`` of no known run, by folder."""
+    """Files under ``checkpoints/`` that could not be attributed to a run, by folder."""
 
     folder: str
     files: int
@@ -133,7 +135,20 @@ def _checkpoint_roots(root: Path) -> tuple[dict[str, Path], list[_File]]:
     return dirs, _files_of(str(base.resolve()), loose)
 
 
-def _candidates(run: RunRef, logs: Path) -> list[tuple[str, tuple[str, ...]]]:
+def _inside_checkpoints(folder: str, roots: dict[str, Path]) -> tuple[str, tuple[str, ...]] | None:
+    """``(first level, rest)`` of an absolute ``checkpoint.dir`` (``~`` as the manifest writes the
+    home) if, resolved, it falls inside ``checkpoints/``."""
+    try:
+        path = Path(folder).expanduser().resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    for name, target in sorted(roots.items(), key=lambda kv: -len(kv[1].parts)):
+        if _inside(path, target):
+            return name, path.relative_to(target).parts
+    return None
+
+
+def _candidates(run: RunRef, logs: Path, roots: dict[str, Path]) -> list[tuple[str, tuple[str, ...]]]:
     """``(first level, rest)`` of the folders under ``checkpoints/`` where the run may have written."""
     try:
         env, *rel = run.log_dir.relative_to(logs).parts
@@ -142,27 +157,31 @@ def _candidates(run: RunRef, logs: Path) -> list[tuple[str, tuple[str, ...]]]:
     out = []
     if run.checkpoint_dir:
         parts = Path(run.checkpoint_dir).parts
-        if len(parts) >= 2 and parts[0] == CHECKPOINTS and ".." not in parts:
+        if run.checkpoint_dir.startswith(("/", "~")):
+            found = _inside_checkpoints(run.checkpoint_dir, roots)
+            if found:
+                out.append((found[0], (*found[1], *rel, run.stamp)))
+        elif len(parts) >= 2 and parts[0] == CHECKPOINTS and ".." not in parts:
             out.append((parts[1], (*parts[2:], *rel, run.stamp)))
     out.append((env, (*rel, run.stamp)))
     return out
 
 
 def _claims(runs: Sequence[RunRef], logs: Path, roots: dict[str, Path],
-            walked: dict[Path, list[_File]]) -> dict[Path, list[str]]:
-    """Run folder to the runs that own it. Membership in ``walked`` means that no component below
-    the first level is a link."""
-    claims: dict[Path, list[tuple[str, bool]]] = {}
+            walked: dict[Path, list[_File]]) -> tuple[dict[Path, list[str]], set[Path]]:
+    """Run folder to the runs whose it is, and the folders that more than one run could have written:
+    those are nobody's to delete, whichever run looks like the owner. Membership in ``walked``
+    means that no component below the first level is a link."""
+    claims: dict[Path, list[str]] = {}
+    could: dict[Path, set[str]] = {}
     for run in runs:
-        for first, rest in _candidates(run, logs):
-            folder = roots[first].joinpath(*rest) if first in roots else None
-            if folder is not None and folder in walked:
-                env = run.log_dir.relative_to(logs).parts[0]
-                claims.setdefault(folder, []).append((run.key, env == first))
-                break
-    # Copies of one run in several logs folders: the one of the machine whose checkpoints these are.
-    return {folder: [k for k, own in found if own] or [k for k, _ in found]
-            for folder, found in claims.items()}
+        found = [folder for first, rest in _candidates(run, logs, roots) if first in roots
+                 for folder in (roots[first].joinpath(*rest),) if folder in walked]
+        for folder in found:
+            could.setdefault(folder, set()).add(run.key)
+        if found:
+            claims.setdefault(found[0], []).append(run.key)
+    return claims, {folder for folder, keys in could.items() if len(keys) > 1}
 
 
 def _log_owner(path: str, name: str, logs: str, own: dict[tuple[str, str], str],
@@ -241,7 +260,7 @@ def scan(root: Path, runs: Sequence[RunRef]) -> DiskScan:
             if path not in walked:                  # two names of the same disk folder
                 walked[path] = _files_of(folder, names)
                 label[path] = Path(CHECKPOINTS, name, path.relative_to(target)).as_posix()
-    claims = _claims(runs, logs, roots, walked)
+    claims, shared = _claims(runs, logs, roots, walked)
 
     unassigned: dict[str, dict[Inode, int]] = {}
     counts: dict[str, int] = {}
@@ -262,13 +281,15 @@ def scan(root: Path, runs: Sequence[RunRef]) -> DiskScan:
     for folder, keys in claims.items():
         for key in keys:
             run = result[key]
-            run.folder, run.shared_folder = folder, len(keys) > 1
+            run.folder, run.shared_folder = folder, folder in shared
             doomed: dict[Inode, list[_File]] = {}
             for f in walked[folder]:
                 if f.name.endswith(".pt"):
                     doomed.setdefault(f.inode, []).append(f)
             run.files = sorted((CheckpointFile(f.name, f.size) for g in doomed.values() for f in g),
                                key=lambda c: c.name)
+            run.leftovers = sorted((CheckpointFile(f.name, f.size) for f in walked[folder]
+                                    if f.name.endswith(".pt.tmp")), key=lambda c: c.name)
             run.freeable_bytes = sum(g[0].blocks for g in doomed.values() if g[0].nlink <= len(g))
 
     for key, inodes in held.items():
@@ -291,10 +312,19 @@ class FilesChanged(Exception):
     """The checkpoints of the folder are no longer those that were asked to be deleted."""
 
 
+class PartialDelete(Exception):
+    """A deletion that stopped halfway: what is gone and what is still there."""
+
+    def __init__(self, deleted: list[str], remaining: list[str]) -> None:
+        super().__init__(f"deleted {deleted}, remaining {remaining}")
+        self.deleted, self.remaining = deleted, remaining
+
+
 def delete_checkpoints(folder: Path, expected: Sequence[CheckpointFile]) -> int:
     """Delete the regular ``.pt`` files of ``folder`` (the resolved run folder of :func:`scan`), one
     by one, only if they are exactly ``expected``; bytes given back. Nothing is deleted on a
-    mismatch (:class:`FilesChanged`). Links, other files and subfolders stay. Raises ``OSError``."""
+    mismatch (:class:`FilesChanged`). Links, other files and subfolders stay. Raises ``OSError`` if
+    nothing could be read and :class:`PartialDelete` if a file could not be deleted."""
     fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         found = {}
@@ -306,10 +336,15 @@ def delete_checkpoints(folder: Path, expected: Sequence[CheckpointFile]) -> int:
                 found[name] = st.st_size
         if not found or sorted((c.name, c.size) for c in expected) != sorted(found.items()):
             raise FilesChanged(str(folder))
-        freed = 0
+        freed, deleted = 0, []
         for name in sorted(found):          # the names come from the folder, never from the caller
-            st = os.stat(name, dir_fd=fd, follow_symlinks=False)
-            os.unlink(name, dir_fd=fd)
+            try:
+                st = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                os.unlink(name, dir_fd=fd)
+            except OSError as err:
+                left = [n for n in sorted(found) if n not in deleted and os.access(n, os.F_OK, dir_fd=fd)]
+                raise PartialDelete(deleted, left) from err
+            deleted.append(name)
             if st.st_nlink == 1:
                 freed += st.st_blocks * 512
         return freed
