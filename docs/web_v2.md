@@ -839,7 +839,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Runs: mejor resultado por dataset | Mejor test de cada dataset | Runs, bloque superior | hecho, con la mejor validación (`GET /api/runs/best`); Streamlit usa el test |
 | Runs: tabla y filtros | Todos los runs con veredicto | Runs | hecho |
 | Run: selector buscable | Saltar a cualquier run | Paleta de órdenes (Ctrl+K) | hecho (nuevo) |
-| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (falta la línea de comparación) |
+| Run: resumen y veredicto | Estado, veredicto, cuatro cifras, comparación con el resto | Overview | hecho (la comparación, como puesto entre los runs del dataset) |
 | Run: refresco en directo | Recarga cada 5 s mientras entrena | Todas las pestañas del run | hecho (fase 3a) |
 | Selector de idioma | Español o inglés en toda la interfaz ([`docs/web_idiomas.md`](web_idiomas.md)) | Barra lateral, junto al tema | hecho, también en las frases del servidor (nuevo) |
 | Progress: Curves | Todas las métricas por época, LR, línea de test | Training | hecho (fase 3a) |
@@ -875,7 +875,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
 | Dataset | Historia del dataset, distribución de clases, ejemplos | Dataset | hecho (fase 6b) |
 | Modelos | No existe en Streamlit: catálogo de redes y ficha de cada una | Modelos | hecho (15/12/2026) |
-| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Dataset | pendiente |
+| Dataset: importar runs | Traer artefactos de Kaggle u otra máquina | Runs | hecho (*Importar runs*) |
 | — | Seleccionar runs en la tabla y abrirlos en Compare | Runs | nuevo; hecho (fase 4) |
 | — | Descargar los datos de cada gráfica (CSV) | Todas | nuevo; hecho en Training |
 | — | Enlace "Predict this configuration" desde un run y enlaces a los runs reales de una configuración | Run y Predictor | nuevo; hecho (fase 6a) |
@@ -927,6 +927,16 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
     las rutas y el commit. Incluye lo elegido en la línea de comandos que no está en la configuración:
     traza, `micro_batches` y `split_block`. Si un run no registró su modelo o sus ajustes, lo dice en
     lugar de darlos por iguales.
+- **Importar runs** (`src/run_import.py`, `src/api/import_routes.py`): `POST /api/runs/import` recibe un zip
+  como cuerpo (hasta 2 GB, con su propio límite y la guardia de las demás rutas que escriben) y copia a
+  `logs/` los ficheros que escribe un run; el resto del zip se ignora. `paravit import <zip o carpeta>`
+  hace lo mismo desde el terminal.
+  - **Dónde va cada run:** a la ruta que tenía bajo `logs/`; si el zip no la trae, a
+    `logs/imported/` según el dataset, el modo y el modelo de su manifiesto. Si no se puede saber, se dice y no se copia.
+  - **Nada se sobrescribe:** lo que ya está se cuenta como repetido si es igual y se nombra si es distinto.
+    El log se copia el último, así un run a medio copiar no sale en la lista.
+- **Puesto del run** (`GET /api/runs/{id}/standing`): el resumen dice en qué puesto queda entre los runs de su
+  dataset, con la misma regla que *Mejor resultado*. Los que no compiten no lo enseñan.
 - **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
   inspección, no los resultados. Al terminar cada entrenamiento se compactan los runs que llevan un día
   quietos, sin perder un byte. En el PC del autor, con 277 runs, de 1,76 a 1,07 GB.

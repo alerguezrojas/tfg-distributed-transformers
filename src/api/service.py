@@ -329,6 +329,10 @@ class RunStore:
             self._loaded_at = now
         return list(self._runs.values())
 
+    def forget_list(self) -> None:
+        """Runs were just added: the next question looks at the disk again."""
+        self._loaded_at = -math.inf
+
     def get(self, run_id: str) -> RunInfo | None:
         """The run with that id, or None. The id is only looked up, never turned into a path."""
         if not valid_run_id(run_id):

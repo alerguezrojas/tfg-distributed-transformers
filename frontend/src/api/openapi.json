@@ -6265,6 +6265,76 @@
         "title": "HistogramSet",
         "type": "object"
       },
+      "ImportResult": {
+        "properties": {
+          "benchmarks": {
+            "description": "New benchmark reports.",
+            "title": "Benchmarks",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "different": {
+            "description": "Not copied, because another file has that name (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Different",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "n_different": {
+            "title": "N Different",
+            "type": "integer"
+          },
+          "n_unplaced": {
+            "title": "N Unplaced",
+            "type": "integer"
+          },
+          "repeated": {
+            "description": "Files already here with the same content.",
+            "title": "Repeated",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "Runs that were not here.",
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_present": {
+            "description": "Runs whose log was already here.",
+            "title": "Runs Present",
+            "type": "integer"
+          },
+          "unplaced": {
+            "description": "Files of a run whose folder in logs/ the zip does not say (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "runs_present",
+          "benchmarks",
+          "files",
+          "bytes",
+          "repeated",
+          "different",
+          "n_different",
+          "unplaced",
+          "n_unplaced"
+        ],
+        "title": "ImportResult",
+        "type": "object"
+      },
       "Interval": {
         "description": "A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).",
         "properties": {
@@ -14535,7 +14605,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download, benchmark and import routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -16618,6 +16688,39 @@
           }
         },
         "summary": "Best run of each dataset",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/import": {
+      "post": {
+        "description": "The body is the zip. Only the files a run writes are copied, each to its folder; one that is\nalready there is never replaced. One import at a time.",
+        "operationId": "import_zip_api_runs_import_post",
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bring the runs of a zip into logs/",
         "tags": [
           "runs"
         ]

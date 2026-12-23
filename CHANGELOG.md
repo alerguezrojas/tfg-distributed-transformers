@@ -17,6 +17,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `split_block`, que se eligen en la línea de comandos y no estaban en la configuración.
 - La lista de runs guarda sus filtros en la dirección de la página: siguen al volver de un run y se pueden
   guardar en favoritos.
+- **Importar runs desde la web**: *Runs → Importar runs* recibe un zip con los `logs/` de otra máquina (el de
+  Kaggle, por ejemplo) y pone cada run en su carpeta sin sobrescribir nada; `paravit import` hace lo mismo
+  desde el terminal con un zip o una carpeta.
+- El resumen de un run dice **en qué puesto queda** entre los de su dataset.
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y

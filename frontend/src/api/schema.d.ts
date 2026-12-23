@@ -749,6 +749,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the runs of a zip into logs/
+         * @description The body is the zip. Only the files a run writes are copied, each to its folder; one that is
+         *     already there is never replaced. One import at a time.
+         */
+        post: operations["import_zip_api_runs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -4214,6 +4235,47 @@ export interface components {
             ridge_epochs: number[];
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
+        };
+        /** ImportResult */
+        ImportResult: {
+            /**
+             * Benchmarks
+             * @description New benchmark reports.
+             */
+            benchmarks: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Different
+             * @description Not copied, because another file has that name (the first ones).
+             */
+            different: string[];
+            /** Files */
+            files: number;
+            /** N Different */
+            n_different: number;
+            /** N Unplaced */
+            n_unplaced: number;
+            /**
+             * Repeated
+             * @description Files already here with the same content.
+             */
+            repeated: number;
+            /**
+             * Runs
+             * @description Runs that were not here.
+             */
+            runs: number;
+            /**
+             * Runs Present
+             * @description Runs whose log was already here.
+             */
+            runs_present: number;
+            /**
+             * Unplaced
+             * @description Files of a run whose folder in logs/ the zip does not say (the first ones).
+             */
+            unplaced: string[];
         };
         /**
          * Interval
@@ -8748,6 +8810,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestRun"][];
+                };
+            };
+        };
+    };
+    import_zip_api_runs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
                 };
             };
         };

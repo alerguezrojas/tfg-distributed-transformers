@@ -2,6 +2,7 @@ import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
+export type ImportResult = components["schemas"]["ImportResult"];
 export type RunStanding = components["schemas"]["RunStanding"];
 export type BestRun = components["schemas"]["BestRun"];
 export type RunDetail = components["schemas"]["RunDetail"];
@@ -157,13 +158,24 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "import";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
     body: method === "DELETE" ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+/** A write whose body is a file: the image itself, with its type, behind the same guard. */
+export async function postFile<T>(path: string, action: WriteAction, file: Blob, type: string): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": type, "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
+    body: file,
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -180,6 +192,7 @@ export const runPath = (id: string, tail: string) => `/api/runs/${encodeURICompo
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
+  importRuns: (zip: Blob) => postFile<ImportResult>("/api/runs/import", "import", zip, "application/zip"),
   standing: (id: string) => getJson<RunStanding | null>(runPath(id, "standing")),
   bestRuns: () => getJson<BestRun[]>("/api/runs/best"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
