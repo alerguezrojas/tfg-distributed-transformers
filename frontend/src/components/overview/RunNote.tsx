@@ -3,7 +3,9 @@ import { useId, useState } from "react";
 import { useT } from "../../i18n";
 import { ApiError, api, type RunNoteView, type RunRow } from "../../lib/api";
 import { parseTags } from "../../lib/runs";
+import { useUnsaved } from "../../lib/unsaved";
 import { useCanWrite } from "../explore/DownloadAction";
+import { Dialog } from "../ui/Dialog";
 import { Button, Input } from "../ui/primitives";
 import { useNotesProblem } from "../runs/NotesNotice";
 import { TagList } from "../runs/TagList";
@@ -46,13 +48,17 @@ function NoteForm({ run, onDone }: { run: RunRow; onDone: () => void }) {
   const [tags, setTags] = useState((run.tags ?? []).join(", "));
   // The tags already in use, so that the same thing is not called two ways.
   const known = [...new Set((client.getQueryData<RunRow[]>(["runs"]) ?? []).flatMap((r) => r.tags ?? []))].sort();
+  const dirty = text !== (run.user_note ?? "") || parseTags(tags).join() !== (run.tags ?? []).join();
+  const leaving = useUnsaved(dirty);
   const save = useMutation({
     mutationFn: () => api.writeNote(run.id, { text, tags: parseTags(tags), seen }),
     onSuccess: async () => {
       await Promise.all([client.invalidateQueries({ queryKey: ["run", run.id] }), client.invalidateQueries({ queryKey: ["runs"] })]);
-      onDone();
+      if (leaving.state === "blocked") leaving.proceed();
+      else onDone();
     },
     onError: async (error) => {
+      leaving.reset?.(); // stay, with what was typed and the reason in sight
       if (!(error instanceof ApiError) || error.status !== 412) return;
       // Into the cache too, so that cancelling shows the note there is and not the old one.
       const now = noteOf((await client.fetchQuery({ queryKey: ["run", run.id], queryFn: () => api.run(run.id), staleTime: 0 })).run);
@@ -96,6 +102,21 @@ function NoteForm({ run, onDone }: { run: RunRow; onDone: () => void }) {
         <Button type="submit" primary disabled={save.isPending}>{t("note.save")}</Button>
         <Button type="button" onClick={onDone}>{t("note.cancel")}</Button>
       </div>
+      {leaving.state === "blocked" && (
+        <Dialog
+          title={t("note.unsaved")}
+          onCancel={leaving.reset}
+          actions={
+            <>
+              <Button type="button" primary disabled={save.isPending} onClick={() => save.mutate()}>{t("note.saveLeave")}</Button>
+              <Button type="button" onClick={leaving.proceed}>{t("note.leave")}</Button>
+              <Button type="button" onClick={leaving.reset}>{t("note.stay")}</Button>
+            </>
+          }
+        >
+          {t("note.unsavedHelp")}
+        </Dialog>
+      )}
     </form>
   );
 }
