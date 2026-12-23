@@ -1,6 +1,6 @@
 """Lógica de la página Launch sin HTTP: opciones, comprobación, estimación y vistas de jobs.
 
-Reutiliza ``src/web/launch_form.py`` (la misma lógica pura que Streamlit) y ``src/jobs/``; aquí
+Reutiliza ``src/web/launch_form.py`` (lógica pura) y ``src/jobs/``; aquí
 solo se traducen sus resultados a los esquemas de la API y a las frases en inglés/español de
 ``tr()``. Nada de esto importa torch: los perfiles de modelo y de dataset los da el
 ``ProfileStore`` en un proceso hijo. Las rutas y su seguridad están en ``launch_routes.py``.
@@ -363,7 +363,7 @@ def _memory_advice(est: lf.Estimate, precision: str) -> str:
 
 
 def estimate(a: Assessment, predictor: Predictor) -> ls.EstimateView:
-    """The predictor's answer for the form, as ``paravit estimate`` and the Streamlit page give."""
+    """The predictor's answer for the form, as ``paravit estimate`` gives."""
     cfg, form = a.config, a.form
     if cfg is None or a.problems:
         return _skipped(tr("The estimate appears when the form is valid.",

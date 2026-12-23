@@ -1,4 +1,4 @@
-"""What the web can count and show of a dataset that IS on this machine (puro: sin Streamlit ni torch).
+"""What the web can count and show of a dataset that IS on this machine (puro: sin torch).
 
 Three layouts cover every registered dataset:
 

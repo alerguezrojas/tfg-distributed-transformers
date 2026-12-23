@@ -95,7 +95,7 @@ print("Descarga logs_model_parallel.zip desde el panel Output y descomprímelo e
 
 ```bash
 unzip -o ~/Downloads/logs_model_parallel.zip -d logs/
-uv run streamlit run src/web/app.py
+uv run paravit.py web
 ```
 
 El run aparece como `model_parallel` y se puede **superponer** con el single y el

@@ -12,7 +12,7 @@ afterEach(() => setCurrentLang("en"));
 
 describe("explore", () => {
   it("writes sizes, dates and licenses as people do", () => {
-    expect([fmtBytes(4_170_669), fmtBytes(35_461_855), fmtBytes(1_200_000_000)]).toEqual(["4.2 MB", "35 MB", "1.2 GB"]);
+    expect([fmtBytes(4_170_669), fmtBytes(35_461_855), fmtBytes(1_200_000_000), fmtBytes(5_300), fmtBytes(0)]).toEqual(["4.2 MB", "35 MB", "1.2 GB", "5 kB", "0 MB"]);
     expect(fmtDay("2026-12-01")).toBe("1 Dec 2026");
     expect([licenseName("apache-2.0"), licenseName("fastvit-license")]).toEqual(["Apache 2.0", "fastvit-license"]);
   });

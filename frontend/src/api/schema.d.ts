@@ -89,6 +89,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved comparisons */
+        get: operations["list_comparisons_api_comparisons_get"];
+        put?: never;
+        /**
+         * Save a comparison
+         * @description Goes to ``logs/comparisons.json``. The runs are not checked: they may be gone later anyway.
+         */
+        post: operations["create_comparison_api_comparisons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename a saved comparison */
+        post: operations["rename_comparison_api_comparisons__comparison_id__post"];
+        /**
+         * Delete a saved comparison
+         * @description Answers with the ones that are left.
+         */
+        delete: operations["delete_comparison_api_comparisons__comparison_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets": {
         parameters: {
             query?: never;
@@ -144,6 +186,69 @@ export interface paths {
          *     the dataset is on this machine.
          */
         get: operations["get_example_image_api_datasets__name__classes__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each run takes on disk
+         * @description Logs and checkpoints of every run, the totals and the free space. The files are measured on
+         *     every call (0.35 s with 277 runs and 72 GB, so nothing is cached).
+         */
+        get: operations["disk_view_api_disk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/disk/checkpoints/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the checkpoints of a run
+         * @description Deletes, one by one and for good, the ``.pt`` of one run's checkpoint folder, if the run is
+         *     over and the files are still those listed (else 409). Nothing under ``logs/`` is touched.
+         */
+        post: operations["delete_checkpoints_api_disk_checkpoints_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/disk/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What compacting logs/ would free
+         * @description A dry run of ``paravit compact``: nothing is written. Apart from ``/disk`` because it
+         *     reads the files, which takes long while there is much to compact.
+         */
+        get: operations["disk_compact_api_disk_compact_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -770,6 +875,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the runs of a zip into logs/
+         * @description The body is the zip. Only the files a run writes are copied, each to its folder; one that is
+         *     already there is never replaced. One import at a time.
+         */
+        post: operations["import_zip_api_runs_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -970,6 +1096,27 @@ export interface paths {
         get: operations["get_classes_api_runs__run_id__classes_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether images can be classified with a run */
+        get: operations["get_classify_api_runs__run_id__classify_get"];
+        put?: never;
+        /**
+         * Classify one image
+         * @description The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
+         */
+        post: operations["classify_image_api_runs__run_id__classify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1515,6 +1662,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place of a run among the ones of its dataset
+         * @description With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+         *     record the metric or if there is no other to compare it with.
+         */
+        get: operations["get_standing_api_runs__run_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -2023,6 +2191,26 @@ export interface components {
         };
         /** BenchmarkStop */
         BenchmarkStop: Record<string, never>;
+        /**
+         * BenchmarkStudy
+         * @description The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+         *     has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).
+         */
+        BenchmarkStudy: {
+            /** Diverged Lr */
+            diverged_lr: number | null;
+            /** Lr Curve */
+            lr_curve: components["schemas"]["StudyPoint"][];
+            /** Min Loss Lr */
+            min_loss_lr: number | null;
+            /** Steps */
+            steps: components["schemas"]["StudyPoint"][];
+            /**
+             * Suggested Lr
+             * @description Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.
+             */
+            suggested_lr: number | null;
+        };
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -2065,6 +2253,7 @@ export interface components {
             rows: components["schemas"]["BenchmarkRow"][];
             /** Sentence */
             sentence: string;
+            study?: components["schemas"]["BenchmarkStudy"] | null;
             /** Vram Gb */
             vram_gb?: number | null;
         };
@@ -2472,6 +2661,13 @@ export interface components {
             /** Prob */
             prob: number;
         };
+        /** ClassProbability */
+        ClassProbability: {
+            /** Name */
+            name: string;
+            /** Probability */
+            probability: number;
+        };
         /**
          * ClassReport
          * @description Confusion matrix and per-class recall of the full validation set at one epoch.
@@ -2560,6 +2756,63 @@ export interface components {
             precision: (number | null)[];
             /** Recall */
             recall: (number | null)[];
+        };
+        /** Classification */
+        Classification: {
+            /**
+             * Classes
+             * @description Every class, in the order of the dataset.
+             */
+            classes: components["schemas"]["ClassProbability"][];
+            /**
+             * Expected Grade
+             * @description Ordinal datasets: sum of k times p_k.
+             */
+            expected_grade?: number | null;
+            /**
+             * Predicted
+             * @description One class; for multi-label datasets, those over the threshold.
+             */
+            predicted: string[];
+            /**
+             * Threshold
+             * @description Decision threshold of multi-label and binary tasks.
+             */
+            threshold?: number | null;
+            /**
+             * Threshold Stored
+             * @description False: the checkpoint kept none and 0.5 was used.
+             * @default true
+             */
+            threshold_stored: boolean;
+        };
+        /** ClassifyInfo */
+        ClassifyInfo: {
+            /**
+             * Expects
+             * @description The image the model was trained on, in words.
+             * @default
+             */
+            expects: string;
+            /** Max Bytes */
+            max_bytes: number;
+            /**
+             * Medical
+             * @description Medical images: the answer is not a diagnosis.
+             * @default false
+             */
+            medical: boolean;
+            /**
+             * Reason
+             * @description Why images cannot be classified with this run; empty if they can.
+             */
+            reason: string;
+            /**
+             * Weights
+             * @description Checkpoint file that will be read.
+             * @default
+             */
+            weights: string;
         };
         /** CompareColumn */
         CompareColumn: {
@@ -2789,7 +3042,7 @@ export interface components {
         CompareSeries: {
             /**
              * Label
-             * @description The label the Streamlit page draws (date and short name).
+             * @description Date and short name of the series.
              */
             label: string;
             /** Model */
@@ -2877,6 +3130,23 @@ export interface components {
             table: components["schemas"]["CompareTable"];
             /** Test Metric Name */
             test_metric_name: string;
+        };
+        /** ComparisonBody */
+        ComparisonBody: {
+            /** Name */
+            name: string;
+            /** Search */
+            search: string;
+        };
+        /** ComparisonRename */
+        ComparisonRename: {
+            /** Name */
+            name: string;
+            /**
+             * Seen
+             * @description The name the change was made on: if it is no longer that one (another tab), nothing is written (412).
+             */
+            seen?: string | null;
         };
         /** ConfigChoice */
         ConfigChoice: {
@@ -3437,6 +3707,130 @@ export interface components {
              * @enum {string}
              */
             scope: "model" | "family" | "other";
+        };
+        /** DeleteBody */
+        DeleteBody: {
+            /**
+             * Files
+             * @description The files the user saw.
+             */
+            files: components["schemas"]["DiskFile"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** Deleted */
+        Deleted: {
+            /** Freed Bytes */
+            freed_bytes: number;
+        };
+        /** DiskCompact */
+        DiskCompact: {
+            /**
+             * Freed Bytes
+             * @description What ``paravit compact`` would give back now.
+             */
+            freed_bytes: number;
+        };
+        /** DiskFile */
+        DiskFile: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** DiskFilesystem */
+        DiskFilesystem: {
+            /** Free Bytes */
+            free_bytes: number;
+            /** Paths */
+            paths: string[];
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** DiskRun */
+        DiskRun: {
+            /**
+             * Blocked
+             * @description Why its checkpoints cannot be deleted now.
+             */
+            blocked: ("running" | "recent" | "shared" | "job_unknown") | null;
+            /** Checkpoints Bytes */
+            checkpoints_bytes: number;
+            /** Dataset */
+            dataset: string;
+            /** Env */
+            env: string;
+            /** Epochs Done */
+            epochs_done: number;
+            /**
+             * Files
+             * @description The ``.pt`` of the run's checkpoint folder.
+             */
+            files: components["schemas"]["DiskFile"][];
+            /**
+             * Freeable Bytes
+             * @description What deleting ``files`` would give back.
+             */
+            freeable_bytes: number;
+            /** Id */
+            id: string;
+            /**
+             * Leftovers
+             * @description ``.pt.tmp`` of a write cut halfway; never deleted here.
+             */
+            leftovers: components["schemas"]["DiskFile"][];
+            /** Logs Bytes */
+            logs_bytes: number;
+            /** Planned Epochs */
+            planned_epochs: number | null;
+            /**
+             * Shared Bytes
+             * @description Part of the total that another run also holds (hard links).
+             */
+            shared_bytes: number;
+            /** State */
+            state: string;
+            /** State Label */
+            state_label: string;
+            /** Title */
+            title: string;
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** DiskUnassigned */
+        DiskUnassigned: {
+            /** Bytes */
+            bytes: number;
+            /** Files */
+            files: number;
+            /** Folder */
+            folder: string;
+        };
+        /**
+         * DiskView
+         * @description Sizes are the blocks the files take on disk (not their length); each file counts once.
+         */
+        DiskView: {
+            /** Checkpoints Bytes */
+            checkpoints_bytes: number;
+            /** Filesystems */
+            filesystems: components["schemas"]["DiskFilesystem"][];
+            /** Logs Bytes */
+            logs_bytes: number;
+            /**
+             * Other Logs Bytes
+             * @description Of ``logs_bytes``, what is attributed to no run.
+             */
+            other_logs_bytes: number;
+            /** Runs */
+            runs: components["schemas"]["DiskRun"][];
+            /** Total Bytes */
+            total_bytes: number;
+            /**
+             * Unassigned
+             * @description Under ``checkpoints/`` and attributed to no run.
+             */
+            unassigned: components["schemas"]["DiskUnassigned"][];
         };
         /** DownloadRequest */
         DownloadRequest: {
@@ -4324,6 +4718,47 @@ export interface components {
             ridge_epochs: number[];
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
+        };
+        /** ImportResult */
+        ImportResult: {
+            /**
+             * Benchmarks
+             * @description New benchmark reports.
+             */
+            benchmarks: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Different
+             * @description Not copied, because another file has that name (the first ones).
+             */
+            different: string[];
+            /** Files */
+            files: number;
+            /** N Different */
+            n_different: number;
+            /** N Unplaced */
+            n_unplaced: number;
+            /**
+             * Repeated
+             * @description Files already here with the same content.
+             */
+            repeated: number;
+            /**
+             * Runs
+             * @description Runs that were not here.
+             */
+            runs: number;
+            /**
+             * Runs Present
+             * @description Runs whose log was already here.
+             */
+            runs_present: number;
+            /**
+             * Unplaced
+             * @description Files of a run whose folder in logs/ the zip does not say (the first ones).
+             */
+            unplaced: string[];
         };
         /**
          * Interval
@@ -5657,7 +6092,7 @@ export interface components {
             recommended_batch: number;
             /**
              * Sentence
-             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             * @description The one-line answer that opens the page.
              */
             sentence: string;
             /** Speedup */
@@ -6862,6 +7297,39 @@ export interface components {
              */
             verdict: string;
         };
+        /**
+         * RunStanding
+         * @description Where a run stands among the ones of its dataset, by the validation of the main metric.
+         */
+        RunStanding: {
+            /** Dataset */
+            dataset: string;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * N Runs
+             * @description Finished runs of the dataset with that metric, this one included.
+             */
+            n_runs: number;
+            /**
+             * Place
+             * @description 1 is the best; runs with the same value share it.
+             */
+            place: number;
+            /**
+             * Rival Id
+             * @description The best of the others.
+             */
+            rival_id: string;
+            /** Rival Model */
+            rival_model: string;
+            /** Rival Started At */
+            rival_started_at: string;
+            /** Rival Value */
+            rival_value: number;
+            /** Value */
+            value: number;
+        };
         /** SampleDetail */
         SampleDetail: {
             /**
@@ -7017,6 +7485,32 @@ export interface components {
             top: components["schemas"]["ClassProb"][];
             /** True */
             true: string;
+        };
+        /** SavedComparisonView */
+        SavedComparisonView: {
+            /** Created */
+            created: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Search
+             * @description Query string of the Compare page, with its "?".
+             */
+            search: string;
+        };
+        /** SavedComparisons */
+        SavedComparisons: {
+            /** Detail */
+            detail: string;
+            /**
+             * Items
+             * @description Newest first; empty if the file cannot be read.
+             */
+            items: components["schemas"]["SavedComparisonView"][];
+            /** Problem */
+            problem: ("damaged" | "missing") | null;
         };
         /** ScalingPoint */
         ScalingPoint: {
@@ -7187,6 +7681,16 @@ export interface components {
             reason: string;
             /** Trace Choices */
             trace_choices: string[];
+        };
+        /** StudyPoint */
+        StudyPoint: {
+            /** Loss */
+            loss: number;
+            /**
+             * X
+             * @description Learning rate, or training step.
+             */
+            x: number;
         };
         /** SubgroupResult */
         SubgroupResult: {
@@ -8075,6 +8579,128 @@ export interface operations {
             };
         };
     };
+    list_comparisons_api_comparisons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
+                };
+            };
+        };
+    };
+    create_comparison_api_comparisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_comparison_api_comparisons__comparison_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comparison_api_comparisons__comparison_id__delete: {
+        parameters: {
+            query?: {
+                /** @description The name that was on screen: if it is no longer that one, nothing is deleted (412). */
+                seen?: string | null;
+            };
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_datasets_api_datasets_get: {
         parameters: {
             query?: never;
@@ -8154,6 +8780,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disk_view_api_disk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskView"];
+                };
+            };
+        };
+    };
+    delete_checkpoints_api_disk_checkpoints_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disk_compact_api_disk_compact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskCompact"];
                 };
             };
         };
@@ -9106,6 +9805,30 @@ export interface operations {
             };
         };
     };
+    import_zip_api_runs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+        };
+    };
     get_run_api_runs__run_id__get: {
         parameters: {
             query?: never;
@@ -9421,6 +10144,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_classify_api_runs__run_id__classify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifyInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    classify_image_api_runs__run_id__classify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/bmp": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/tiff": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Classification"];
                 };
             };
             /** @description Validation Error */
@@ -10362,6 +11154,37 @@ export interface operations {
                 };
                 content: {
                     "text/html": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_standing_api_runs__run_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStanding"] | null;
                 };
             };
             /** @description Validation Error */

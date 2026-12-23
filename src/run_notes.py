@@ -1,37 +1,28 @@
 """Notas y etiquetas que el usuario pone a sus runs (sin torch ni FastAPI).
 
 Todas van en un solo fichero, ``logs/run_notes.json``, con la ruta del log de cada run como clave. Es
-el único dato de la web que no se puede recalcular, así que se trata como tal: se escribe con un
-temporal y ``os.replace``, con un candado que también vale entre procesos; la versión anterior queda en
-``run_notes.json.bak``, y un fichero que no se entiende, o que falta habiendo copia, no se pisa nunca
-(:class:`NotesUnreadable`).
+un dato que no se puede recalcular, así que se trata como tal (:mod:`src.user_file`): escritura atómica,
+candado entre procesos, copia ``run_notes.json.bak`` y un fichero que no se entiende, o que falta
+habiendo copia, no se pisa nunca (:class:`NotesUnreadable`).
 """
 from __future__ import annotations
 
-import contextlib
-import json
-import os
-import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
+
+from src.user_file import BACKUP_SUFFIX, Unreadable, UserFile
 
 FILE_NAME = "run_notes.json"
-BACKUP_NAME = FILE_NAME + ".bak"
-VERSION = 1
+BACKUP_NAME = FILE_NAME + BACKUP_SUFFIX
 MAX_TEXT = 2000
 MAX_TAGS = 8
 MAX_TAG = 30
 
 
-class NotesUnreadable(Exception):
-    """The file is damaged or not one of ours, or it is gone (``missing``) and its backup is still
-    there: it is left for the user to look at."""
-
-    def __init__(self, message: str, missing: bool = False) -> None:
-        super().__init__(message)
-        self.missing = missing
+class NotesUnreadable(Unreadable):
+    """The notes cannot be read (see :class:`~src.user_file.Unreadable`)."""
 
 
 class NoteChanged(Exception):
@@ -67,37 +58,18 @@ def make_note(text: str, tags: Sequence[str]) -> RunNote:
     return note
 
 
-class NotesFile:
-    """The notes of a ``logs/`` folder, read again only when the file changes."""
+class NotesFile(UserFile):
+    """The notes of a ``logs/`` folder."""
 
-    def __init__(self, logs: Path) -> None:
-        self.path = Path(logs) / FILE_NAME
-        self._lock = threading.Lock()
-        self._version: tuple[int, int, int] | None = None
-        self._notes: dict[str, dict] = {}
+    FILE_NAME = FILE_NAME
+    KEY = "runs"
+    ERROR = NotesUnreadable
 
-    def _load(self) -> dict[str, dict]:
-        try:
-            st = self.path.stat()
-        except FileNotFoundError:
-            if self.path.with_name(BACKUP_NAME).exists():
-                raise NotesUnreadable(f"{FILE_NAME} is missing", missing=True) from None
-            self._version, self._notes = None, {}
-            return self._notes
-        except OSError as exc:
-            raise NotesUnreadable(str(exc)) from exc
-        version = (st.st_mtime_ns, st.st_size, st.st_ino)
-        if version != self._version:
-            try:
-                data = json.loads(self.path.read_text(encoding="utf-8"))
-                notes = data["runs"]
-                if data["version"] != VERSION or not isinstance(notes, dict) \
-                        or not all(isinstance(v, dict) for v in notes.values()):
-                    raise ValueError("unknown format")
-            except (OSError, ValueError, KeyError, TypeError) as exc:
-                raise NotesUnreadable(str(exc)) from exc
-            self._version, self._notes = version, notes
-        return self._notes
+    def _empty(self) -> dict[str, dict]:
+        return {}
+
+    def _valid(self, content: object) -> bool:
+        return isinstance(content, dict) and all(isinstance(v, dict) for v in content.values())
 
     def get(self, key: str) -> RunNote:
         """The note of a run; an empty one if it has none or the file cannot be read."""
@@ -107,15 +79,6 @@ class NotesFile:
             except NotesUnreadable:
                 return RunNote()
             return self._read(notes.get(self._key_of(notes, key), {}))
-
-    def problem(self) -> NotesUnreadable | None:
-        """Why the notes cannot be read, so that their absence is not taken for having none."""
-        with self._lock:
-            try:
-                self._load()
-            except NotesUnreadable as exc:
-                return exc
-        return None
 
     def _key_of(self, notes: dict[str, dict], key: str) -> str:
         """Where the note of ``key`` is: under its own path, or under the one the log had before it was
@@ -132,23 +95,6 @@ class NotesFile:
         return RunNote(text if isinstance(text, str) else "",
                        tuple(t for t in tags if isinstance(t, str)) if isinstance(tags, list) else ())
 
-    @contextlib.contextmanager
-    def _exclusive(self) -> Iterator[None]:
-        """Against the other threads and, where the platform can, the other processes: the lock is on
-        the folder itself, so it leaves no file behind."""
-        with self._lock:
-            try:
-                import fcntl
-            except ImportError:             # Windows
-                yield
-                return
-            fd = os.open(self.path.parent, os.O_RDONLY)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX)
-                yield
-            finally:
-                os.close(fd)                # releases the lock
-
     def put(self, key: str, note: RunNote, seen: RunNote | None = None) -> None:
         """Store the note of a run; an empty one removes it. ``seen`` is the note the change was made
         on. Raises :class:`NotesUnreadable`, :class:`NoteChanged` (it is no longer ``seen``) and
@@ -163,23 +109,4 @@ class NotesFile:
             if note:
                 notes[key] = {"text": note.text, "tags": list(note.tags),
                               "updated": datetime.now().isoformat(timespec="seconds")}
-            text = json.dumps({"version": VERSION, "runs": dict(sorted(notes.items()))},
-                              ensure_ascii=False, indent=1) + "\n"
-            self._write(self.path.with_name(BACKUP_NAME),
-                        self.path.read_bytes() if self.path.exists() else None)
-            self._write(self.path, text.encode("utf-8"))
-            self._version = None
-
-    @staticmethod
-    def _write(path: Path, content: bytes | None) -> None:
-        if content is None:
-            return
-        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-        try:
-            with tmp.open("wb") as f:
-                f.write(content)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, path)
-        finally:
-            tmp.unlink(missing_ok=True)
+            self._save(dict(sorted(notes.items())))

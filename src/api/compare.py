@@ -1,5 +1,5 @@
-"""Página Compare de la API: reutiliza la lógica de ``src/web`` (``compare_*``, ``seed_agg``) sin
-Streamlit y la deja en el formato de ``schemas.py``. Solo lee ``logs/``.
+"""Página Compare de la API: reutiliza la lógica de ``src/web`` (``compare_*``, ``seed_agg``) y la
+deja en el formato de ``schemas.py``. Solo lee ``logs/``.
 
 Los ids de los runs vienen de la query (``?runs=a,b,c``): cada uno se valida con la expresión
 regular de ``service.valid_run_id`` y se busca en el registro ya descubierto; nunca forma parte de
@@ -385,7 +385,7 @@ def _unique_labels(series: list[Series]) -> None:
 def compare_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
                  ) -> schemas.CompareView:
     """Everything of the Compare page for ``runs`` (one dataset). ``aggregate`` None means
-    "average the seeds when there are some", like the Streamlit page."""
+    "average the seeds when there are some"."""
     key = ("view", get_lang(), str(store.root), tuple(r.run_id for r in runs), aggregate, _stamp(runs))
     return _cached(key, lambda: _build_view(store, runs, aggregate))  # type: ignore[return-value]
 

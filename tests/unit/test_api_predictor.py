@@ -1,5 +1,5 @@
 """API de la página Predictor (src/api/predictor*.py): la API llama a ``performance_model`` y los
-números son los de ``predict`` y de la página de Streamlit; no hay cálculos duplicados.
+números son los de ``predict``; no hay cálculos duplicados.
 
 Los perfiles de modelos fuera de la tabla se simulan con un ``run`` falso (el real lanza un proceso
 con torch). Los runs son de juguete en una carpeta temporal, con manifiesto, para comprobar que el
@@ -137,7 +137,7 @@ def test_the_answer_is_what_predict_returns(client):
     assert a["energy_total_wh"] == pytest.approx(p.energy_total_wh)
     assert a["speedup"] == pytest.approx(1.91, abs=0.01)             # docs/performance_model.md, 4
     assert a["epoch_s"] > a["train_epoch_s"]                          # validation is on top
-    # The sentence is the Streamlit page's, from the training-only numbers.
+    # The sentence comes from the training-only numbers.
     plan = Plan(model="vit_base_patch16_224", gpu="Tesla T4", n_gpus=2, strategy="ddp",
                 epoch_s=p.time_per_epoch_train_s, epochs=15, total_s=p.time_total_train_s,
                 vram_gb=p.vram_per_gpu_gb, gpu_vram_gb=16.0, fits=True,
@@ -233,6 +233,36 @@ def test_benchmark_reports_are_listed_and_summarised(tmp_path, client):
     assert [(r["batch"], r["oom"]) for r in view["rows"]] == [(16, False), (32, False), (64, True)]
     assert view["gpu_hours"] == pytest.approx(68.0 * 10 / 60) and view["cost"]
     assert view["sentence"].startswith("vit_base on T4, measured")
+
+
+STUDY = """#study_lr,suggested_lr,min_loss_lr,diverged_lr
+#study_lr,{suggested},2.637e-03,
+#study_lr_curve_lrs,1.000e-07,1.000e-05,2.637e-03
+#study_lr_curve_losses,0.7,0.5,0.3
+#study_conv,fit_a,best_f1
+#study_conv,0.4,0.49
+#study_conv_steps,1,2
+#study_conv_losses,0.72,0.52
+#study_grad,noise_scale,suggested_batch_size
+#study_grad,0.01,8
+"""
+
+
+def test_the_short_training_of_a_report_gives_what_it_measured(client):
+    folder = client.app.state.store.root / "logs" / "kaggle" / "benchmark"
+    folder.mkdir(parents=True)
+    url = "/api/predictor/benchmarks/benchmark_04062026_173251"
+    path = folder / "benchmark_04062026_173251.csv"
+    path.write_text(BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] is None
+    path.write_text(STUDY.format(suggested="1.000e-05") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] == {
+        "suggested_lr": 1e-5, "min_loss_lr": 2.637e-3, "diverged_lr": None,
+        "lr_curve": [{"x": 1e-7, "loss": 0.7}, {"x": 1e-5, "loss": 0.5}, {"x": 2.637e-3, "loss": 0.3}],
+        "steps": [{"x": 1.0, "loss": 0.72}, {"x": 2.0, "loss": 0.52}]}
+    # The start of the sweep is not a suggestion: the loss never fell.
+    path.write_text(STUDY.format(suggested="1.000e-07") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"]["suggested_lr"] is None
 
 
 def test_a_benchmark_id_is_never_a_path(client):

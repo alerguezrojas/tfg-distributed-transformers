@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -100,18 +101,21 @@ class _TooLarge(Exception):
 
 class BodyLimitMiddleware:
     """Rejects a POST to ``/api`` whose body is over ``limit`` bytes: by ``Content-Length`` before
-    reading and, with no length (chunked), by counting the bytes as they are read (413)."""
+    reading and, with no length (chunked), by counting the bytes as they are read (413). ``larger``
+    gives the routes that take a file their own limit: a regular expression of the whole path."""
 
-    def __init__(self, app: ASGIApp, limit: int = MAX_BODY_BYTES) -> None:
+    def __init__(self, app: ASGIApp, limit: int = MAX_BODY_BYTES, larger: dict[str, int] | None = None) -> None:
         self.app = app
         self.limit = limit
+        self.larger = [(re.compile(path), size) for path, size in (larger or {}).items()]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["method"] != "POST" or not scope["path"].startswith("/api"):
             await self.app(scope, receive, send)
             return
+        limit = next((size for path, size in self.larger if path.fullmatch(scope["path"])), self.limit)
         length = dict(scope["headers"]).get(b"content-length", b"")
-        if length.isdigit() and int(length) > self.limit:
+        if length.isdigit() and int(length) > limit:
             await self._reject(send)
             return
         seen = 0
@@ -123,7 +127,7 @@ class BodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.limit:
+                if seen > limit:
                     over = True
                     raise _TooLarge
             return message

@@ -4,8 +4,25 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Corregido
+
+- `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a
+  como las enseña cualquier visor. El entrenamiento no cambia.
+
 ### Añadido
 
+- **Espacio en disco en la web** (página *Espacio*, `/disk`): qué ocupa cada run en logs y checkpoints,
+  cuánto no tiene run identificado y cuánto queda libre. Desde ella se borran los checkpoints de un run terminado,
+  con confirmación: ya no se podrá reanudar, evaluar ni predecir con él, y no hay papelera
+  ([`docs/web_v2.md`](docs/web_v2.md), "Página Espacio").
+- **Probar una imagen desde la web**: en la página *Errors* de un run se sube una imagen y su checkpoint la
+  clasifica en CPU con `scripts/predict.py`, con la probabilidad de cada clase y diciendo qué imagen espera
+  el modelo
+  ([`docs/web_v2.md`](docs/web_v2.md), "Probar una imagen").
+- **Comparaciones guardadas**: en *Comparar* se puede guardar la selección con un nombre, y abrirla,
+  renombrarla o borrarla después. Se guardan en `logs/comparisons.json`, con la misma protección que las
+  notas. Un enlace con runs que no se encuentran dice cuáles son
+  ([`docs/web_v2.md`](docs/web_v2.md), "Comparaciones guardadas").
 - **Barridos**: el mismo entrenamiento varias veces cambiando un solo ajuste, encolado de una vez desde
   *Lanzar* o con `paravit train --queue --sweep training.lr=0.0001,0.0003`. *En curso* enseña qué obtuvo cada
   valor y los abre en *Comparar*; con semillas da la media y la desviación
@@ -27,6 +44,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `split_block`, que se eligen en la línea de comandos y no estaban en la configuración.
 - La lista de runs guarda sus filtros en la dirección de la página: siguen al volver de un run y se pueden
   guardar en favoritos.
+- **Importar runs desde la web**: *Runs → Importar runs* recibe un zip con los `logs/` de otra máquina (el de
+  Kaggle, por ejemplo) y pone cada run en su carpeta sin sobrescribir nada; `paravit import` hace lo mismo
+  desde el terminal con un zip o una carpeta.
+- *Predictor → Benchmark* enseña el **entrenamiento corto de prueba** de los informes hechos con
+  `--convergence-study`: la loss al subir el *learning rate* y la loss por paso.
+- El resumen de un run dice **en qué puesto queda** entre los de su dataset.
+- *Entrenamiento → Ritmo* dibuja la loss y el *learning rate* por batch también en los runs anteriores al
+  flujo de eventos, desde su `batch_metrics_*.csv` (48 runs en `logs/`).
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y
@@ -45,6 +70,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - La web guarda en memoria los eventos de los 16 últimos runs abiertos y no los de todos: recién
   arrancada ocupa unos 150 MB, y unos 420 MB la primera vez, cuando tiene que leerlo todo.
 
+### Eliminado
+
+- **El panel de Streamlit** (`src/web/app.py`, `src/web/tabs/`, `src/web/ui/`), una vez que la web responde a
+  todo lo que respondía él, y la dependencia `streamlit`. `paravit dashboard` abre ahora la web, y
+  `src/web/` queda como lo que usa la API: la lectura de los logs, sin interfaz. Quien lo necesite lo tiene en
+  la etiqueta `v1.16.1`.
 ### Corregido
 
 - Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
@@ -431,7 +462,7 @@ reproducción de entrenamientos y visor por capas, y documentación pública al 
   resultados con su fuente, origen y resumen en inglés), índice de [`docs/`](docs/README.md)
   agrupado por lo que se busca, guías de entrada al día (seis estrategias, `paravit web`, todos los
   comandos) y el manual del panel de Streamlit en su propio documento
-  ([`docs/panel_streamlit.md`](docs/panel_streamlit.md)).
+  (`docs/panel_streamlit.md`).
 - **Web v2, sistema visual "Lámina"**: tinta sobre blanco, filetes en lugar de cajas, Archivo en
   lugar de Geist y el color reservado para los datos. Desaparecen el violeta, las píldoras y la pila
   isométrica. Reglas en [`docs/web_v2.md`](docs/web_v2.md), "Sistema visual".

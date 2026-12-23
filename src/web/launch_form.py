@@ -1,4 +1,4 @@
-"""Logic of the Launch page without Streamlit: form options, the ``JobSpec`` and the estimate.
+"""Logic of the Launch page: form options, the ``JobSpec`` and the estimate.
 
 The page (``src/web/tabs/launch.py``) only draws widgets. What each strategy needs from the GPUs,
 how the form values become a ``JobSpec`` and what the analytic predictor says about it lives

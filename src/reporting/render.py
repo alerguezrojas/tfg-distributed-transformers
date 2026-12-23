@@ -33,11 +33,6 @@ def num(x: Any, nd: int = 3) -> str:
     return f"{v:.{nd}f}" if math.isfinite(v) else "n/a"
 
 
-def with_ci(est: Any, ci: Iterable[float], nd: int = 3) -> str:
-    lo, hi = ci
-    return f"{num(est, nd)} ({num(lo, nd)}, {num(hi, nd)})"
-
-
 def duration(seconds: float | None) -> str:
     if seconds is None or not math.isfinite(seconds):
         return "n/a"

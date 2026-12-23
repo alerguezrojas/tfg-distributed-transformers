@@ -1,7 +1,7 @@
-"""The tables behind the Predictor's formulas (pure: no Streamlit, no torch).
+"""The tables behind the Predictor's formulas (pure: no torch).
 
 Time, memory and energy of one ``performance_model.predict`` result as ``Row``s (term, value,
-formula), so the Streamlit page and the web v2 API show the same numbers with the same wording.
+formula), so every place that shows them has the same numbers with the same wording.
 The values are formatted from what ``predict`` returned; nothing is recomputed here except the
 memory split, which ``Prediction`` only keeps as a total.
 """

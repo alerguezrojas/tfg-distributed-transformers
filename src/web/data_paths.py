@@ -3,7 +3,7 @@
 The paths are not constants of the web: they come from ``configs/machines/<profile>.yaml``
 (``src/machine.py``): the active profile first (``PARAVIT_MACHINE``, else the host), then
 the other profiles, so a checkout mounting the data under another profile's path still
-finds it. When nothing exists, ``NOT_AVAILABLE`` says what to do. Pure (no Streamlit).
+finds it. When nothing exists, ``NOT_AVAILABLE`` says what to do. Pure.
 """
 from __future__ import annotations
 
@@ -15,11 +15,6 @@ from src.machine import MACHINES_DIR, MachineProfile, available_profiles, load_p
 
 DATASET = "bigearthnet"
 METADATA_FILE = "metadata.parquet"
-
-NOT_AVAILABLE = ("BigEarthNet-S2 is not available on this machine. Add its path to a machine "
-                 "profile (`data_roots.bigearthnet` in `configs/machines/`, see "
-                 "`example.yaml`) and select it with `PARAVIT_MACHINE`.")
-
 
 @dataclass(frozen=True)
 class BigEarthNetPaths:

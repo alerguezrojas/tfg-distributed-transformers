@@ -1,7 +1,7 @@
-"""Speedup of the selected runs against a baseline run, without Streamlit: which run is the natural
+"""Speedup of the selected runs against a baseline run: which run is the natural
 baseline, what to say about each run's speedup, and the benchmark's predicted 2-GPU speedup.
 
-Pure (pandas, no I/O beyond the benchmark CSVs): shared by the Streamlit tab and the web v2 API.
+Pure (pandas, no I/O beyond the benchmark CSVs).
 """
 from __future__ import annotations
 
@@ -17,8 +17,6 @@ from src.web.run_registry import RunInfo
 
 #: Strategies that run on several workers (the ones drawn against the perfect-scaling line).
 DISTRIBUTED_MODES = ("ddp", "fsdp", "ddp_hetero", "model_parallel", "pipeline")
-#: Speedup within this distance of 1 counts as "the same" (grey, not green or red).
-SAME_SPEED = 0.05
 #: A DDP run within this percentage of the predicted speedup counts as predicted.
 PREDICTION_TOLERANCE = 15.0
 

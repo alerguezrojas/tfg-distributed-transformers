@@ -745,6 +745,68 @@
         "title": "BenchmarkStop",
         "type": "object"
       },
+      "BenchmarkStudy": {
+        "description": "The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also\nhas a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).",
+        "properties": {
+          "diverged_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diverged Lr"
+          },
+          "lr_curve": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Lr Curve",
+            "type": "array"
+          },
+          "min_loss_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Loss Lr"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggested_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.",
+            "title": "Suggested Lr"
+          }
+        },
+        "required": [
+          "suggested_lr",
+          "min_loss_lr",
+          "diverged_lr",
+          "lr_curve",
+          "steps"
+        ],
+        "title": "BenchmarkStudy",
+        "type": "object"
+      },
       "BenchmarkView": {
         "properties": {
           "best_img_s": {
@@ -877,6 +939,16 @@
           "sentence": {
             "title": "Sentence",
             "type": "string"
+          },
+          "study": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchmarkStudy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vram_gb": {
             "anyOf": [
@@ -1880,6 +1952,24 @@
         "title": "ClassProb",
         "type": "object"
       },
+      "ClassProbability": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "probability"
+        ],
+        "title": "ClassProbability",
+        "type": "object"
+      },
       "ClassReport": {
         "description": "Confusion matrix and per-class recall of the full validation set at one epoch.",
         "properties": {
@@ -2130,6 +2220,99 @@
           "f1"
         ],
         "title": "ClassTrend",
+        "type": "object"
+      },
+      "Classification": {
+        "properties": {
+          "classes": {
+            "description": "Every class, in the order of the dataset.",
+            "items": {
+              "$ref": "#/components/schemas/ClassProbability"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "expected_grade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordinal datasets: sum of k times p_k.",
+            "title": "Expected Grade"
+          },
+          "predicted": {
+            "description": "One class; for multi-label datasets, those over the threshold.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Predicted",
+            "type": "array"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Decision threshold of multi-label and binary tasks.",
+            "title": "Threshold"
+          },
+          "threshold_stored": {
+            "default": true,
+            "description": "False: the checkpoint kept none and 0.5 was used.",
+            "title": "Threshold Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "predicted",
+          "classes"
+        ],
+        "title": "Classification",
+        "type": "object"
+      },
+      "ClassifyInfo": {
+        "properties": {
+          "expects": {
+            "default": "",
+            "description": "The image the model was trained on, in words.",
+            "title": "Expects",
+            "type": "string"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "medical": {
+            "default": false,
+            "description": "Medical images: the answer is not a diagnosis.",
+            "title": "Medical",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why images cannot be classified with this run; empty if they can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "weights": {
+            "default": "",
+            "description": "Checkpoint file that will be read.",
+            "title": "Weights",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "max_bytes"
+        ],
+        "title": "ClassifyInfo",
         "type": "object"
       },
       "CompareColumn": {
@@ -2614,7 +2797,7 @@
         "description": "What the page draws as one entry: a run, or the runs of one configuration that differ only\nin the seed (mean and standard deviation over them).",
         "properties": {
           "label": {
-            "description": "The label the Streamlit page draws (date and short name).",
+            "description": "Date and short name of the series.",
             "title": "Label",
             "type": "string"
           },
@@ -2836,6 +3019,52 @@
           "diff"
         ],
         "title": "CompareView",
+        "type": "object"
+      },
+      "ComparisonBody": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "search": {
+            "maxLength": 2001,
+            "title": "Search",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "search"
+        ],
+        "title": "ComparisonBody",
+        "type": "object"
+      },
+      "ComparisonRename": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the change was made on: if it is no longer that one (another tab), nothing is written (412).",
+            "title": "Seen"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ComparisonRename",
         "type": "object"
       },
       "ConfigChoice": {
@@ -4229,6 +4458,301 @@
           "factor"
         ],
         "title": "DeepCostView",
+        "type": "object"
+      },
+      "DeleteBody": {
+        "properties": {
+          "files": {
+            "description": "The files the user saw.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Files",
+            "type": "array"
+          },
+          "run_id": {
+            "maxLength": 64,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "files"
+        ],
+        "title": "DeleteBody",
+        "type": "object"
+      },
+      "Deleted": {
+        "properties": {
+          "freed_bytes": {
+            "title": "Freed Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "freed_bytes"
+        ],
+        "title": "Deleted",
+        "type": "object"
+      },
+      "DiskCompact": {
+        "properties": {
+          "freed_bytes": {
+            "description": "What ``paravit compact`` would give back now.",
+            "title": "Freed Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "freed_bytes"
+        ],
+        "title": "DiskCompact",
+        "type": "object"
+      },
+      "DiskFile": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "DiskFile",
+        "type": "object"
+      },
+      "DiskFilesystem": {
+        "properties": {
+          "free_bytes": {
+            "title": "Free Bytes",
+            "type": "integer"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paths",
+          "free_bytes",
+          "total_bytes"
+        ],
+        "title": "DiskFilesystem",
+        "type": "object"
+      },
+      "DiskRun": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "running",
+                  "recent",
+                  "shared",
+                  "job_unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why its checkpoints cannot be deleted now.",
+            "title": "Blocked"
+          },
+          "checkpoints_bytes": {
+            "title": "Checkpoints Bytes",
+            "type": "integer"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "epochs_done": {
+            "title": "Epochs Done",
+            "type": "integer"
+          },
+          "files": {
+            "description": "The ``.pt`` of the run's checkpoint folder.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "freeable_bytes": {
+            "description": "What deleting ``files`` would give back.",
+            "title": "Freeable Bytes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "leftovers": {
+            "description": "``.pt.tmp`` of a write cut halfway; never deleted here.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "title": "Leftovers",
+            "type": "array"
+          },
+          "logs_bytes": {
+            "title": "Logs Bytes",
+            "type": "integer"
+          },
+          "planned_epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Epochs"
+          },
+          "shared_bytes": {
+            "description": "Part of the total that another run also holds (hard links).",
+            "title": "Shared Bytes",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "dataset",
+          "env",
+          "state",
+          "state_label",
+          "epochs_done",
+          "planned_epochs",
+          "logs_bytes",
+          "checkpoints_bytes",
+          "total_bytes",
+          "shared_bytes",
+          "freeable_bytes",
+          "files",
+          "leftovers",
+          "blocked"
+        ],
+        "title": "DiskRun",
+        "type": "object"
+      },
+      "DiskUnassigned": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "files",
+          "bytes"
+        ],
+        "title": "DiskUnassigned",
+        "type": "object"
+      },
+      "DiskView": {
+        "description": "Sizes are the blocks the files take on disk (not their length); each file counts once.",
+        "properties": {
+          "checkpoints_bytes": {
+            "title": "Checkpoints Bytes",
+            "type": "integer"
+          },
+          "filesystems": {
+            "items": {
+              "$ref": "#/components/schemas/DiskFilesystem"
+            },
+            "title": "Filesystems",
+            "type": "array"
+          },
+          "logs_bytes": {
+            "title": "Logs Bytes",
+            "type": "integer"
+          },
+          "other_logs_bytes": {
+            "description": "Of ``logs_bytes``, what is attributed to no run.",
+            "title": "Other Logs Bytes",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/DiskRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          },
+          "unassigned": {
+            "description": "Under ``checkpoints/`` and attributed to no run.",
+            "items": {
+              "$ref": "#/components/schemas/DiskUnassigned"
+            },
+            "title": "Unassigned",
+            "type": "array"
+          }
+        },
+        "required": [
+          "logs_bytes",
+          "checkpoints_bytes",
+          "total_bytes",
+          "other_logs_bytes",
+          "runs",
+          "unassigned",
+          "filesystems"
+        ],
+        "title": "DiskView",
         "type": "object"
       },
       "DownloadRequest": {
@@ -6263,6 +6787,76 @@
           "series"
         ],
         "title": "HistogramSet",
+        "type": "object"
+      },
+      "ImportResult": {
+        "properties": {
+          "benchmarks": {
+            "description": "New benchmark reports.",
+            "title": "Benchmarks",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "different": {
+            "description": "Not copied, because another file has that name (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Different",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "n_different": {
+            "title": "N Different",
+            "type": "integer"
+          },
+          "n_unplaced": {
+            "title": "N Unplaced",
+            "type": "integer"
+          },
+          "repeated": {
+            "description": "Files already here with the same content.",
+            "title": "Repeated",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "Runs that were not here.",
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_present": {
+            "description": "Runs whose log was already here.",
+            "title": "Runs Present",
+            "type": "integer"
+          },
+          "unplaced": {
+            "description": "Files of a run whose folder in logs/ the zip does not say (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "runs_present",
+          "benchmarks",
+          "files",
+          "bytes",
+          "repeated",
+          "different",
+          "n_different",
+          "unplaced",
+          "n_unplaced"
+        ],
+        "title": "ImportResult",
         "type": "object"
       },
       "Interval": {
@@ -9624,7 +10218,7 @@
             "type": "integer"
           },
           "sentence": {
-            "description": "The one-line answer, the same sentence the Streamlit page opens with.",
+            "description": "The one-line answer that opens the page.",
             "title": "Sentence",
             "type": "string"
           },
@@ -12315,6 +12909,63 @@
         "title": "RunRow",
         "type": "object"
       },
+      "RunStanding": {
+        "description": "Where a run stands among the ones of its dataset, by the validation of the main metric.",
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Finished runs of the dataset with that metric, this one included.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "place": {
+            "description": "1 is the best; runs with the same value share it.",
+            "title": "Place",
+            "type": "integer"
+          },
+          "rival_id": {
+            "description": "The best of the others.",
+            "title": "Rival Id",
+            "type": "string"
+          },
+          "rival_model": {
+            "title": "Rival Model",
+            "type": "string"
+          },
+          "rival_started_at": {
+            "title": "Rival Started At",
+            "type": "string"
+          },
+          "rival_value": {
+            "title": "Rival Value",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dataset",
+          "metric_name",
+          "value",
+          "place",
+          "n_runs",
+          "rival_id",
+          "rival_model",
+          "rival_started_at",
+          "rival_value"
+        ],
+        "title": "RunStanding",
+        "type": "object"
+      },
       "SampleDetail": {
         "properties": {
           "available": {
@@ -12645,6 +13296,73 @@
           "top"
         ],
         "title": "SampleRow",
+        "type": "object"
+      },
+      "SavedComparisonView": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "search": {
+            "description": "Query string of the Compare page, with its \"?\".",
+            "title": "Search",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "search",
+          "created"
+        ],
+        "title": "SavedComparisonView",
+        "type": "object"
+      },
+      "SavedComparisons": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "items": {
+            "description": "Newest first; empty if the file cannot be read.",
+            "items": {
+              "$ref": "#/components/schemas/SavedComparisonView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "damaged",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "items",
+          "problem",
+          "detail"
+        ],
+        "title": "SavedComparisons",
         "type": "object"
       },
       "ScalingPoint": {
@@ -13054,6 +13772,25 @@
           "note"
         ],
         "title": "StrategyChoice",
+        "type": "object"
+      },
+      "StudyPoint": {
+        "properties": {
+          "loss": {
+            "title": "Loss",
+            "type": "number"
+          },
+          "x": {
+            "description": "Learning rate, or training step.",
+            "title": "X",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "loss"
+        ],
+        "title": "StudyPoint",
         "type": "object"
       },
       "SubgroupResult": {
@@ -15094,7 +15831,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download, benchmark and report routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. It mostly reads; every route that writes goes through the same guard (docs/web_v2.md).",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -15339,6 +16076,180 @@
         ]
       }
     },
+    "/api/comparisons": {
+      "get": {
+        "operationId": "list_comparisons_api_comparisons_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisons"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The saved comparisons",
+        "tags": [
+          "comparisons"
+        ]
+      },
+      "post": {
+        "description": "Goes to ``logs/comparisons.json``. The runs are not checked: they may be gone later anyway.",
+        "operationId": "create_comparison_api_comparisons_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisonView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save a comparison",
+        "tags": [
+          "comparisons"
+        ]
+      }
+    },
+    "/api/comparisons/{comparison_id}": {
+      "delete": {
+        "description": "Answers with the ones that are left.",
+        "operationId": "delete_comparison_api_comparisons__comparison_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Comparison Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name that was on screen: if it is no longer that one, nothing is deleted (412).",
+            "in": "query",
+            "name": "seen",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name that was on screen: if it is no longer that one, nothing is deleted (412).",
+              "title": "Seen"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisons"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a saved comparison",
+        "tags": [
+          "comparisons"
+        ]
+      },
+      "post": {
+        "operationId": "rename_comparison_api_comparisons__comparison_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Comparison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisonView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename a saved comparison",
+        "tags": [
+          "comparisons"
+        ]
+      }
+    },
     "/api/datasets": {
       "get": {
         "description": "One entry per dataset of the registry, also those with no runs or no data on this machine:\ntask, classes, sizes, main metric, number of runs and the best result if there is one.",
@@ -15453,6 +16364,92 @@
         "summary": "Example picture of one class",
         "tags": [
           "datasets"
+        ]
+      }
+    },
+    "/api/disk": {
+      "get": {
+        "description": "Logs and checkpoints of every run, the totals and the free space. The files are measured on\nevery call (0.35 s with 277 runs and 72 GB, so nothing is cached).",
+        "operationId": "disk_view_api_disk_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What each run takes on disk",
+        "tags": [
+          "disk"
+        ]
+      }
+    },
+    "/api/disk/checkpoints/delete": {
+      "post": {
+        "description": "Deletes, one by one and for good, the ``.pt`` of one run's checkpoint folder, if the run is\nover and the files are still those listed (else 409). Nothing under ``logs/`` is touched.",
+        "operationId": "delete_checkpoints_api_disk_checkpoints_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete the checkpoints of a run",
+        "tags": [
+          "disk"
+        ]
+      }
+    },
+    "/api/disk/compact": {
+      "get": {
+        "description": "A dry run of ``paravit compact``: nothing is written. Apart from ``/disk`` because it\nreads the files, which takes long while there is much to compact.",
+        "operationId": "disk_compact_api_disk_compact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskCompact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What compacting logs/ would free",
+        "tags": [
+          "disk"
         ]
       }
     },
@@ -17424,6 +18421,39 @@
         ]
       }
     },
+    "/api/runs/import": {
+      "post": {
+        "description": "The body is the zip. Only the files a run writes are copied, each to its folder; one that is\nalready there is never replaced. One import at a time.",
+        "operationId": "import_zip_api_runs_import_post",
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bring the runs of a zip into logs/",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}": {
       "get": {
         "description": "Configuration, final metrics, verdict and per-epoch curves of one run.",
@@ -18018,6 +19048,118 @@
         "summary": "Confusion matrix and per-class recall",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/classify": {
+      "get": {
+        "operationId": "get_classify_api_runs__run_id__classify_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassifyInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether images can be classified with a run",
+        "tags": [
+          "classify"
+        ]
+      },
+      "post": {
+        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.",
+        "operationId": "classify_image_api_runs__run_id__classify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/bmp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/tiff": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Classification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Classify one image",
+        "tags": [
+          "classify"
         ]
       }
     },
@@ -20210,6 +21352,57 @@
         "summary": "The report file",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/standing": {
+      "get": {
+        "description": "With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not\nrecord the metric or if there is no other to compare it with.",
+        "operationId": "get_standing_api_runs__run_id__standing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunStanding"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Standing Api Runs  Run Id  Standing Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place of a run among the ones of its dataset",
+        "tags": [
+          "runs"
         ]
       }
     },

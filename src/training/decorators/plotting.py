@@ -17,7 +17,7 @@ from src.training.decorators.base import TrainerDecorator
 class PlottingDecorator(TrainerDecorator):
     """Aspecto: acumula en memoria las métricas numéricas de train y val.
 
-    No escribe ficheros: el dashboard Streamlit dibuja las curvas a partir de
+    No escribe ficheros: la web dibuja las curvas a partir de
     epoch_metrics_*.csv.
 
     El parámetro output_path se mantiene por compatibilidad con el Builder

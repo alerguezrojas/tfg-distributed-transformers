@@ -2,7 +2,7 @@
 
 A seed changes the initialization and the batch order, so one run is one draw; the
 honest number of a configuration is the mean over seeds with its spread (roadmap:
-"Agregación por semilla"). Pure (pandas/NumPy): no Streamlit, so it is unit-tested.
+"Agregación por semilla"). Pure (pandas/NumPy), so it is unit-tested.
 """
 from __future__ import annotations
 

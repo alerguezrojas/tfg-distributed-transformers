@@ -2,6 +2,11 @@ import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
+export type DiskView = components["schemas"]["DiskView"];
+export type DiskRun = components["schemas"]["DiskRun"];
+export type DiskFile = components["schemas"]["DiskFile"];
+export type ImportResult = components["schemas"]["ImportResult"];
+export type RunStanding = components["schemas"]["RunStanding"];
 export type BestRun = components["schemas"]["BestRun"];
 export type RunDetail = components["schemas"]["RunDetail"];
 export type LiveProgress = components["schemas"]["LiveProgress"];
@@ -57,6 +62,10 @@ export type RunChanges = components["schemas"]["RunChanges"];
 export type RunNoteView = components["schemas"]["RunNoteView"];
 export type NoteBody = components["schemas"]["NoteBody"];
 export type NotesStatus = components["schemas"]["NotesStatus"];
+export type SavedComparison = components["schemas"]["SavedComparisonView"];
+export type SavedComparisonList = components["schemas"]["SavedComparisons"];
+export type ComparisonBody = components["schemas"]["ComparisonBody"];
+export type ComparisonRename = components["schemas"]["ComparisonRename"];
 export type RunCheckView = components["schemas"]["RunCheckView"];
 export type RunCheckRow = components["schemas"]["RunCheckRow"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
@@ -114,6 +123,8 @@ export type XrayStep = components["schemas"]["XrayStep"];
 export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
+export type ClassifyInfo = components["schemas"]["ClassifyInfo"];
+export type Classification = components["schemas"]["Classification"];
 export type RunReport = components["schemas"]["RunReport"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
@@ -164,13 +175,24 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "report" | "disk-delete" | "classify" | "comparison" | "import";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
     body: method === "DELETE" ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+/** A write whose body is a file: the image itself, with its type, behind the same guard. */
+export async function postFile<T>(path: string, action: WriteAction, file: Blob, type: string): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": type, "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
+    body: file,
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -187,11 +209,15 @@ export const runPath = (id: string, tail: string) => `/api/runs/${encodeURICompo
 
 export const api = {
   runs: () => getJson<RunRow[]>("/api/runs"),
+  importRuns: (zip: Blob) => postFile<ImportResult>("/api/runs/import", "import", zip, "application/zip"),
+  standing: (id: string) => getJson<RunStanding | null>(runPath(id, "standing")),
   bestRuns: () => getJson<BestRun[]>("/api/runs/best"),
   run: (id: string) => getJson<RunDetail>(`/api/runs/${encodeURIComponent(id)}`),
   training: (id: string) => getJson<TrainingView>(runPath(id, "training")),
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
+  classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
+  classify: (id: string, file: Blob, type: string) => postFile<Classification>(runPath(id, "classify"), "classify", file, type),
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
   writeReport: (id: string) => postJson<RunReport>(runPath(id, "report"), "report", {}),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
@@ -224,6 +250,11 @@ export const api = {
   dynamics: (id: string) => getJson<DynamicsView>(runPath(id, "dynamics")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  comparisons: () => getJson<SavedComparisonList>("/api/comparisons"),
+  saveComparison: (body: ComparisonBody) => postJson<SavedComparison>("/api/comparisons", "comparison", body),
+  renameComparison: (id: string, body: ComparisonRename) => postJson<SavedComparison>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", body),
+  deleteComparison: (id: string, seen: string) =>
+    postJson<SavedComparisonList>(`/api/comparisons/${encodeURIComponent(id)}` + query({ seen }), "comparison", null, "DELETE"),
   predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
   estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
   predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),
@@ -239,6 +270,10 @@ export const api = {
   writeNote: (id: string, note: NoteBody) => postJson<RunNoteView>(runPath(id, "note"), "note", note),
   runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
   runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
+  disk: () => getJson<DiskView>("/api/disk"),
+  diskCompact: () => getJson<components["schemas"]["DiskCompact"]>("/api/disk/compact"),
+  deleteCheckpoints: (run_id: string, files: DiskFile[]) =>
+    postJson<components["schemas"]["Deleted"]>("/api/disk/checkpoints/delete", "disk-delete", { run_id, files }),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
   launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),

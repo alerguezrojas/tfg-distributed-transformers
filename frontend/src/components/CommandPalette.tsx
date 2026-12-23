@@ -21,6 +21,7 @@ const PAGES: { to: string; label: MessageKey }[] = [
   { to: "/predictor", label: "nav.predictor" },
   { to: "/datasets", label: "nav.dataset" },
   { to: "/models", label: "nav.models" },
+  { to: "/disk", label: "nav.disk" },
 ];
 
 const RUN_TABS: { to: string; label: MessageKey }[] = [

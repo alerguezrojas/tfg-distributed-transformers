@@ -79,6 +79,7 @@ logs/**/events_*.jsonl.gz
 logs/**/.*.tmp
 # The previous version of the user's notes on the runs (run_notes.json can be committed)
 logs/run_notes.json.bak
+logs/comparisons.json.bak
 logs/**/test_preds_*.npz
 
 # Training logs at any depth under logs/ are always committed
@@ -256,5 +257,6 @@ id_ed25519*
 /jobs/
 
 # Frontend (web v2)
-node_modules/
+node_modules
+*.tsbuildinfo
 !frontend/src/lib/

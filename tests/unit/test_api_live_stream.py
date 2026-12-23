@@ -260,3 +260,25 @@ def test_resuming_after_the_end_ends_at_once(files):
     cursor = ls.Cursor(events.stat().st_size, 0, 1)
     msgs = _parse(_collect(events, log, cursor, clock=lambda: events.stat().st_mtime))
     assert [m[1] for m in msgs] == ["retry", "end"] and msgs[-1][2] == {"status": "failed"}
+
+
+def test_an_old_run_sends_its_batch_table_as_events(files, tmp_path):
+    events, log = files
+    log.write_text("hola\n", encoding="utf-8")
+    table = tmp_path / "batch_metrics.csv"
+    table.write_text("epoch,batch,n_batches,running_loss,batch_loss,lr,batch_f1\n"
+                     "1,10,20,1.5,1.25,0.001,nan\n1,20,20,1.0,0.75,0.001,0.5\n2,1", encoding="utf-8")
+    late = {"known_status": "completed", "clock": lambda: log.stat().st_mtime + 10_000}
+    sent = _parse(_collect(None, log, batch_csv=table, **late))
+    batches = [e for _, kind, d in sent if kind == "update" for e in d["events"]]
+    assert [(e["type"], e["epoch"], e["batch"], e["n_batches"]) for e in batches] == \
+        [("batch", 1, 10, 20), ("batch", 1, 20, 20)]                    # the cut line is left out
+    assert batches[0]["metrics"] == {"running_loss": 1.5, "batch_loss": 1.25, "lr": 0.001}
+    # A reconnection does not send them again, and a run with events uses its events.
+    again = _parse(_collect(None, log, cursor=ls.Cursor(0, 5, 2), batch_csv=table, **late))
+    assert [kind for _, kind, _ in again if kind == "update"] == []
+    _write(events, [_ev("run_start", epochs=1), _ev("run_end", status="completed")])
+    kinds = [e["type"] for _, kind, d in _parse(_collect(events, log, batch_csv=table, **late))
+             if kind == "update" for e in d["events"]]
+    assert kinds == ["run_start", "run_end"]
+    assert ls.batch_events(tmp_path / "missing.csv") == []

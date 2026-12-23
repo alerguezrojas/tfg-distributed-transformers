@@ -92,7 +92,6 @@ alias). `--help` funciona en cada subcomando.
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
 | `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
-| `dashboard` | Abre el panel clásico en `http://localhost:8501` | No |
 
 ### `estimate` — predecir sin entrenar
 
@@ -805,9 +804,13 @@ para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la rad
 los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
 genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
 
-El **panel clásico** (`uv run paravit.py dashboard`, `http://localhost:8501`) está hecho con Streamlit,
-no necesita Node y es el que permite importar runs de otra máquina. Su manual está en
-[panel clásico](panel_streamlit.md).
+**Traer runs de otra máquina:** en *Runs*, el botón **Importar runs** recibe un zip con la carpeta `logs/`
+de esa máquina (por ejemplo, la salida de un kernel de Kaggle). Cada run va a su carpeta y lo que ya
+está no se cambia. Desde el terminal, con un zip o una carpeta ya descargada:
+
+```bash
+uv run paravit.py import salida_kaggle.zip
+```
 
 ## 8. Un flujo de trabajo completo
 
@@ -842,4 +845,4 @@ uv run pytest -q         # más de 3.000 pruebas en CPU, las mismas que ejecuta 
 | `Illegal instruction` al importar torch | CPU sin AVX2 (nodos de login antiguos) | Ejecutar en un nodo de cómputo |
 | El benchmark estima tiempos muy distintos del run | Subconjunto cacheado en RAM tras la primera época | Esperado en datasets pequeños: el disco deja de ser el límite |
 | `[energy] GPU no disponible` | `nvidia-ml-py` no instalado o sin acceso al driver | `uv sync`; el aviso no afecta al entrenamiento |
-| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* del panel clásico o copiarlos a `logs/` |
+| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos con *Runs → Importar runs* o `paravit import` |

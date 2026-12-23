@@ -476,12 +476,31 @@ def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.Bench
         params_m=_float(meta.get("total_params_M")),
         sentence=benchmark_line(str(meta.get("model_name", "-")), gpu_name, best, fastest, max_batch) or "",
         best_img_s=best, fastest_epoch_min=fastest, max_batch=max_batch, bound=bound, rows=rows,
-        precision=precision, ddp=ddp, details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
+        precision=precision, ddp=ddp, study=_study(meta), details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
         cost=_costs(gpu_hours, gpu_name) if gpu_hours else [])
 
 
+def _study(meta: Mapping) -> schemas.BenchmarkStudy | None:
+    """The learning-rate sweep and the loss of the short training of the report, if it did them."""
+    study = meta.get("study") or {}
+
+    def points(xs: str, losses: str) -> list[schemas.StudyPoint]:
+        return [schemas.StudyPoint(x=x, loss=y) for x, y in zip(study.get(xs, []), study.get(losses, []))
+                if math.isfinite(x) and math.isfinite(y)]
+
+    curve, steps = points("lr_curve_lrs", "lr_curve_losses"), points("conv_steps", "conv_losses")
+    if not curve and not steps:
+        return None
+    lr = study.get("lr") or {}
+    suggested = _float(lr.get("suggested_lr"))
+    if suggested and curve and suggested <= curve[0].x * 1.01:
+        suggested = None
+    return schemas.BenchmarkStudy(suggested_lr=suggested or None, min_loss_lr=_float(lr.get("min_loss_lr")) or None,
+                                  diverged_lr=_float(lr.get("diverged_lr")) or None, lr_curve=curve, steps=steps)
+
+
 def _details(meta: Mapping) -> list[str]:
-    """System, memory and disk lines of a report (what the Streamlit expander lists)."""
+    """System, memory and disk lines of a report."""
     out = []
     gpu = meta.get("gpu") or {}
     if gpu.get("cuda_cores"):

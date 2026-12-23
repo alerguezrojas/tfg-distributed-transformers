@@ -1,6 +1,6 @@
 """Pure-NumPy analysis of the inspection data (see ``docs/inspeccion.md``).
 
-No torch, no Streamlit, no GPU, no I/O beyond ``io``: the web reads the ``.npz`` files with
+No torch, no GPU, no I/O beyond ``io``: the web reads the ``.npz`` files with
 ``io`` and calls these functions on CPU.
 """
 from src.analysis.bootstrap import bootstrap_ci, metrics_with_ci

@@ -1,10 +1,10 @@
 """Embeddings, dinámica de los datos y evolución del Grad-CAM de "Inside the model".
 
 Da forma JSON a lo que ya calculan ``src/analysis/projection.py``, ``src/analysis/dynamics.py`` y
-``src/web/inspector_data.py`` (las mismas funciones que usa Streamlit); aquí solo se cargan los
+``src/web/inspector_data.py``; aquí solo se cargan los
 ``epoch_NNN.npz`` del monitor, se elige la época y se escribe la razón cuando falta algo. Los
 ficheros se localizan con los ayudantes de ``cases`` (el id del run, la época y ``k`` nunca forman
-parte de una ruta). Sin torch ni Streamlit.
+parte de una ruta). Sin torch.
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _open(run: RunInfo):
 
 def _words(text: str) -> str:
     """The words ``prediction_table`` writes in English (binary labels, no class), translated here
-    so that the table keeps the text Streamlit shows."""
+    so that the function stays in one language."""
     return {"positive": tr("positive", "positivo"), "negative": tr("negative", "negativo"),
             "none": tr("none", "ninguna")}.get(text, text)
 

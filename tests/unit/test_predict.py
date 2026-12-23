@@ -293,3 +293,24 @@ def test_panda_dataset_and_reader_give_the_same_pixels(tmp_path):
     for k, i in enumerate(sorted(ids)):
         x, _ = ds[k]
         assert np.array_equal(x.permute(1, 2, 0).numpy(), read_mosaic(mosaics / f"{i}.jpg", 64))
+
+
+def test_predict_applies_the_exif_orientation_and_the_readers_of_the_datasets_do_not(tmp_path):
+    from src.data.image_io import open_image
+
+    pixels = Image.new("RGB", (16, 16), "white")
+    pixels.paste((0, 0, 0), (0, 0, 16, 8))                          # black on top
+    exif = Image.Exif()
+    exif[0x0112] = 3                                                # "rotate 180"
+    path = tmp_path / "photo.jpg"
+    pixels.save(path, exif=exif, quality=100)
+
+    def reader(p):
+        return open_image(p, "L")
+
+    assert predict.read_upright(path, reader)[0].mean() > 200       # turned: white on top
+    assert reader(path)[0].mean() < 50                              # what training reads
+
+    tif = tmp_path / "photo.tif"                                   # Pillow turns TIFFs on load: only once
+    pixels.save(tif, exif=exif)
+    assert predict.read_upright(tif, reader)[0].mean() > 200

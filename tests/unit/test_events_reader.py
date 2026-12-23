@@ -8,7 +8,7 @@ import pytest
 
 from src.web.events_reader import (
     COMPLETED, EARLY_STOPPED, FAILED, RUNNING, STALLED, WAITING,
-    EventsFollower, RunState, discover_event_files, has_run_end, parse_event,
+    EventsFollower, RunState, parse_event,
 )
 from src.web.run_registry import discover_runs, timestamp_sort_key
 
@@ -230,30 +230,6 @@ def _make_run(root: Path, ts: str, *, finished: bool, env="local",
     if mtime is not None:
         os.utime(ev, (mtime, mtime))
     return ev
-
-
-def test_has_run_end_reads_the_tail(tmp_path):
-    a = _make_run(tmp_path, "17102026_100000", finished=True)
-    b = _make_run(tmp_path, "17102026_110000", finished=False)
-    assert has_run_end(a) and not has_run_end(b)
-    assert not has_run_end(tmp_path / "nope.jsonl")
-
-
-def test_discovery_puts_active_runs_first_then_newest(tmp_path):
-    now = 10_000_000.0
-    _make_run(tmp_path, "17102026_090000", finished=True, mtime=now - 10)
-    _make_run(tmp_path, "17102026_100000", finished=False, mtime=now - 5)          # active, older
-    _make_run(tmp_path, "18102026_080000", finished=False, mtime=now - 99_999)     # abandoned
-    _make_run(tmp_path, "17102026_110000", finished=False, mtime=now - 1,
-              env="kaggle", sub="medmnist_chest/ddp/vit_tiny_patch16_224")         # active, newest
-    found = discover_event_files(tmp_path, now=now)
-    assert [f.timestamp for f in found] == [
-        "17102026_110000", "17102026_100000", "18102026_080000", "17102026_090000"]
-    assert [f.active for f in found] == [True, True, False, False]
-    first = found[0]
-    assert (first.env, first.dataset, first.mode) == ("kaggle", "medmnist_chest", "ddp")
-    assert "kaggle" in first.label and "ddp" in first.label
-    assert discover_event_files(tmp_path / "empty") == []
 
 
 def test_discover_runs_links_events_by_timestamp(tmp_path):

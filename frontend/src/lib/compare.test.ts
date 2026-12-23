@@ -99,7 +99,7 @@ describe("names", () => {
     expect(seriesNames(view)).toEqual(["ViT-B/16, ddp, AMP, 512 px × 2", "Swin-T, AMP, 512 px"]);
   });
 
-  it("names them for the sentence by what tells them apart, as the Streamlit page does", () => {
+  it("names them for the sentence by what tells them apart", () => {
     // 'AMP' and '512 px' are shared, so they drop out.
     expect(distinctNames(view)).toEqual(["ViT-B/16, ddp × 2", "Swin-T"]);
   });

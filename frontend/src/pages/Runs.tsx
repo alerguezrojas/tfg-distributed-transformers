@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Curve } from "../components/runs/Curve";
 import { DatasetCards } from "../components/runs/DatasetCards";
+import { ImportRuns } from "../components/runs/ImportRuns";
 import { RunningNow } from "../components/runs/RunningNow";
 import { NotesNotice } from "../components/runs/NotesNotice";
 import { TagList } from "../components/runs/TagList";
@@ -139,7 +140,9 @@ export function RunsPage() {
       <PageHead
         title={t("runs.title")}
         note={rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
-      />
+      >
+        <ImportRuns />
+      </PageHead>
 
       <NotesNotice />
       {running.length > 0 && <RunningNow runs={running} />}

@@ -1,4 +1,4 @@
-"""Settings of a run as (name, value) rows for the Details tab (pure: no Streamlit).
+"""Settings of a run as (name, value) rows for the Details tab (pure).
 
 What identifies the run comes from its metadata (``run_meta``) and the training configuration from
 the best source the run has: the manifest ``run_<ts>.json``, the ``run_start`` event, or the

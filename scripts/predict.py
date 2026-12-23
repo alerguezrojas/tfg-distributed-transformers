@@ -28,11 +28,13 @@ extension; PIL (through the dataset's reader) opens it.
 import argparse
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
+from PIL import Image, ImageOps
 from torch.utils.data import DataLoader, Dataset
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -46,6 +48,7 @@ from eval import (load_member, resolve_model_name,  # noqa: E402
 
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")
 DEFAULT_THRESHOLD = 0.5
+EXIF_ORIENTATION = 0x0112
 
 
 def parse_args(argv=None):
@@ -113,6 +116,18 @@ def collect_inputs(inputs) -> list[Path]:
     return list(dict.fromkeys(files))
 
 
+def read_upright(path: Path, reader):
+    """``reader(path)`` with the EXIF orientation applied, as every viewer shows the photo. Only
+    here: the readers of the datasets stay as they are, so training does not change."""
+    with Image.open(path) as im:
+        if im.getexif().get(EXIF_ORIENTATION, 1) == 1:
+            return reader(path)
+        with tempfile.TemporaryDirectory() as folder:
+            turned = Path(folder) / "upright.tif"          # lossless, keeps 16-bit and float images
+            ImageOps.exif_transpose(im).save(turned)
+            return reader(turned)
+
+
 class ImageFiles(Dataset):
     """Image files read by the dataset's reader and transformed like its evaluation split."""
 
@@ -125,8 +140,8 @@ class ImageFiles(Dataset):
     def __getitem__(self, idx: int) -> torch.Tensor:
         path = self.files[idx]
         try:
-            return self.transform(self.reader(path))
-        except (OSError, ValueError) as err:     # PIL: not an image / truncated file
+            return self.transform(read_upright(path, self.reader))
+        except (OSError, ValueError, SyntaxError) as err:     # PIL: not an image / truncated file
             raise ValueError(f"{path}: no se puede leer como imagen ({err})") from err
 
 

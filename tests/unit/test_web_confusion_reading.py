@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from src.web.confusion_reading import (cell_counts, cell_text, is_single_label, matrix_in_order,
+from src.web.confusion_reading import (cell_counts, is_single_label, matrix_in_order,
                                        read_matrix, top_mistake, within_one_grade)
 
 GRADES = ["ISUP 0", "ISUP 1", "ISUP 2", "ISUP 3"]
@@ -90,8 +90,3 @@ def test_perfect_matrix_says_there_are_no_mistakes():
     reading = read_matrix(GRADES, np.eye(4), SUPPORT, ordinal=True)
     assert "No class is mistaken" in reading.sentence
     assert reading.detail is None
-
-
-def test_cell_text_has_percentage_and_samples_and_bolds_the_diagonal():
-    assert cell_text(0.184, 37, False) == "18 %<br>n=37"
-    assert cell_text(0.9, None, True) == "<b>90 %</b>"
