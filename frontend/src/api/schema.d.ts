@@ -2765,7 +2765,7 @@ export interface components {
         CompareSeries: {
             /**
              * Label
-             * @description The label the Streamlit page draws (date and short name).
+             * @description Date and short name of the series.
              */
             label: string;
             /** Model */
@@ -5674,7 +5674,7 @@ export interface components {
             recommended_batch: number;
             /**
              * Sentence
-             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             * @description The one-line answer that opens the page.
              */
             sentence: string;
             /** Speedup */

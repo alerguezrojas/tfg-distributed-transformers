@@ -511,7 +511,7 @@ medido es el pico DDP menos el pico ZeRO-1 (`peak_alloc_mib`, mismo lote global)
 tiempo predicho de un run con ZeRO-1 es el de DDP, y la nota de la predicción lo avisa. Por eso la
 validación del tiempo contra runs reales sigue excluyendo los runs con `zero=1` (`ddp_variant`). La
 memoria de DDP en sí queda un 3-8 % por debajo de lo medido (nota de `estrategias_t4.md` §5); el
-ahorro de ZeRO-1 es una diferencia y no hereda ese sesgo. La página Launch (Streamlit y web v2) lee
+ahorro de ZeRO-1 es una diferencia y no hereda ese sesgo. La página Lanzar lee
 `distributed.zero_optimizer` de la config del formulario y lo aplica a la memoria de la estimación.
 FSDP sigue sin modelarse.
 

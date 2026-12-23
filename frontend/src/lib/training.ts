@@ -11,8 +11,8 @@ export type ViewKey = "curves" | "replay" | "pace" | "system";
 
 export const VIEW_LABELS: Record<ViewKey, MessageKey> = { curves: "view.curves", replay: "view.replay", pace: "view.pace", system: "view.system" };
 
-/** The sentence a view shows when the run has no data for it (the same ones as the Streamlit
- * tab, ``View.needs`` in src/web/tabs/run_view/progress.py, come from the server). */
+/** The sentence a view shows when the run has no data for it
+ * (the server sends its own when it knows the reason). */
 export function needsOf(t: TrainingView, view: ViewKey): string {
   return view === "replay" ? tr("replay.needs") : t[view].needs;
 }

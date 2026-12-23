@@ -1,5 +1,5 @@
 """API de la página Predictor (src/api/predictor*.py): la API llama a ``performance_model`` y los
-números son los de ``predict`` y de la página de Streamlit; no hay cálculos duplicados.
+números son los de ``predict``; no hay cálculos duplicados.
 
 Los perfiles de modelos fuera de la tabla se simulan con un ``run`` falso (el real lanza un proceso
 con torch). Los runs son de juguete en una carpeta temporal, con manifiesto, para comprobar que el
@@ -137,7 +137,7 @@ def test_the_answer_is_what_predict_returns(client):
     assert a["energy_total_wh"] == pytest.approx(p.energy_total_wh)
     assert a["speedup"] == pytest.approx(1.91, abs=0.01)             # docs/performance_model.md, 4
     assert a["epoch_s"] > a["train_epoch_s"]                          # validation is on top
-    # The sentence is the Streamlit page's, from the training-only numbers.
+    # The sentence comes from the training-only numbers.
     plan = Plan(model="vit_base_patch16_224", gpu="Tesla T4", n_gpus=2, strategy="ddp",
                 epoch_s=p.time_per_epoch_train_s, epochs=15, total_s=p.time_total_train_s,
                 vram_gb=p.vram_per_gpu_gb, gpu_vram_gb=16.0, fits=True,

@@ -182,7 +182,7 @@ async def get_stream(run_id: str, request: Request,
     # The Run page's state: how a run without run_end (one that only has a log) ended.
     known = (await run_in_threadpool(store.summary, run)).state
     body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected,
-                              known_status=known)
+                              known_status=known, batch_csv=run.batch_csv_path)
     return StreamingResponse(body, media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 

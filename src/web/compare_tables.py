@@ -1,5 +1,5 @@
-"""Tables of the Compare page that need no Streamlit: hide identical columns, the metric
-matrix with its reference differences and the best value of each row.
+"""Tables of the Compare page: hide identical columns, the metric matrix and the best value of
+each row.
 
 Pure (pandas): unit-tested like ``seed_agg``.
 """
@@ -64,11 +64,6 @@ def best_per_row(matrix: pd.DataFrame, lower_is_better: Sequence[str] = ()) -> d
             continue
         out[name] = vals.idxmin() if name in lower_is_better else vals.idxmax()
     return out
-
-
-def difference_matrix(matrix: pd.DataFrame, reference: str) -> pd.DataFrame:
-    """``matrix`` minus the ``reference`` column (the reference column becomes 0)."""
-    return matrix.sub(matrix[reference], axis=0)
 
 
 def leading_number(cell: str) -> float:

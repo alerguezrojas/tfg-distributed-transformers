@@ -138,9 +138,7 @@ un dataset multiclase de un canal y otro binario.
 - El **DDP heterogéneo** (GPU+CPU) normaliza una pérdida sigmoide elemento a elemento, así
   que solo admite tareas `multilabel` y `binary`.
 - La pérdida **focal** y `pos_weight` existen solo para tareas sigmoide.
-- El **panel clásico** (Streamlit) reserva la galería de clases y las estadísticas completas para
-  BigEarthNet; las curvas y métricas de cualquier run sí se ven bien. Los runs de
-  otros datasets se guardan en `logs/{env}/<dataset>/{mode}/{model}/` y la web los etiqueta con
+- Los runs de otros datasets se guardan en `logs/{env}/<dataset>/{mode}/{model}/` y la web los etiqueta con
   el nombre del dataset.
 - El diseño cubre la **clasificación de imágenes 2D** (multi-etiqueta, multiclase y binaria).
   Una tarea de **segmentación o detección** cambia la forma de la salida (ya no es una fila

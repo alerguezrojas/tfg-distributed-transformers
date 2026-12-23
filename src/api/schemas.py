@@ -500,7 +500,7 @@ class CompareSeries(BaseModel):
     parts: list[str] = Field(description="Like `CompareRun.parts`; a seed group has no seed tag.")
     model: str
     started: str = Field(description="Start date of a single run; empty for a seed group.")
-    label: str = Field(description="The label the Streamlit page draws (date and short name).")
+    label: str = Field(description="Date and short name of the series.")
 
 
 class ComparePaired(BaseModel):
@@ -878,7 +878,7 @@ class PredictorAnswer(BaseModel):
     """The numbers of one configuration. An epoch is training plus validation; the inspection
     of a run (monitor, Grad-CAM) is not part of it."""
 
-    sentence: str = Field(description="The one-line answer, the same sentence the Streamlit page opens with.")
+    sentence: str = Field(description="The one-line answer that opens the page.")
     epoch_s: float = Field(description="Time of one epoch, training plus validation.")
     train_epoch_s: float
     eval_epoch_s: float

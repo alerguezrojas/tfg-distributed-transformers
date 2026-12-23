@@ -2,8 +2,8 @@
 
 Reutiliza la lógica pura de ``src/web`` (``inspector_data``: ``system_frames``, ``energy_wh``,
 ``batch_performance``, ``diagnose_data_wait``; ``log_anomalies``) y solo lee ficheros ya
-descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch ni
-Streamlit. Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
+descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch.
+Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
 aquí solo va lo que no está en él.
 """
 from __future__ import annotations
@@ -33,8 +33,7 @@ MAX_LOG_LINES = 20000
 _MAX_LINE_CHARS = 4000      # a progress bar rewriting itself can make one enormous line
 _MAX_ANOMALIES = 5
 
-# One sentence per view: the option that produces its data (the same as ``View.needs`` of the
-# Streamlit tab, src/web/tabs/run_view/progress.py).
+# One sentence per view: the option that produces its data (or why there is none).
 NEEDS_EPOCH = "No epoch has finished yet."
 NEEDS_PACE = "Needs an epoch time or --layers batch-monitor."
 NEEDS_SYSTEM = "Needs --trace with monitor.system_interval_s above 0."

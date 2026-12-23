@@ -2686,7 +2686,7 @@
         "description": "What the page draws as one entry: a run, or the runs of one configuration that differ only\nin the seed (mean and standard deviation over them).",
         "properties": {
           "label": {
-            "description": "The label the Streamlit page draws (date and short name).",
+            "description": "Date and short name of the series.",
             "title": "Label",
             "type": "string"
           },
@@ -9766,7 +9766,7 @@
             "type": "integer"
           },
           "sentence": {
-            "description": "The one-line answer, the same sentence the Streamlit page opens with.",
+            "description": "The one-line answer that opens the page.",
             "title": "Sentence",
             "type": "string"
           },

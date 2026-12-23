@@ -1,4 +1,4 @@
-"""Datos de la API: reutiliza la lógica de ``src/web`` (sin Streamlit) y la deja en el formato
+"""Datos de la API: reutiliza la lógica de ``src/web`` y la deja en el formato
 de ``schemas.py``. Solo lee ``logs/``.
 
 Un run se identifica por su sello de tiempo (``DDMMYYYY_HHMMSS``): es la clave con la que
@@ -54,7 +54,7 @@ _MAX_CACHED = 512
 _MAX_STATES = 16             # events of a run in memory: several MB each, only of the runs being looked at
 _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are thinned
 
-# Labels of the run states (the Streamlit web keeps its own, with colours, in ui/theme.py).
+# Labels of the run states (their colours are the frontend's).
 _STATE_LABELS = {
     "running": ("Running", "En curso"), "completed": ("Finished", "Terminado"),
     "early_stopped": ("Early stopped", "Parada temprana"), "failed": ("Failed", "Fallido"),

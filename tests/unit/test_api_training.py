@@ -211,14 +211,12 @@ def test_one_enormous_line_is_cut(tmp_path):
     assert len(d["lines"][0]) == 4000 and d["lines"][1] == "fin"
 
 
-def test_streamlit_and_the_api_flag_the_same_log_lines(tmp_path):
-    from src.web.log_anomalies import detect_anomalies
-
+def test_the_log_flags_its_anomalies(tmp_path):
     lines = ["ok", "gradiente explosivo", "  OOM when allocating  ", "VANISH", "todo bien"]
-    assert detect_anomalies(lines) == ["gradiente explosivo", "OOM when allocating", "VANISH"]
     _write(tmp_path, [_start()], log="\n".join(lines) + "\n")
     d = _client(tmp_path).get(f"/api/runs/{STAMP}/log").json()
-    assert d["anomalies"] == detect_anomalies(lines) and d["n_anomalies"] == 3
+    assert d["anomalies"] == ["gradiente explosivo", "OOM when allocating", "VANISH"]
+    assert d["n_anomalies"] == 3
 
 
 def test_log_of_an_unknown_run_is_404(full):

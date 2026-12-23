@@ -6,7 +6,7 @@ terminados que la registraron, con su mejor valor de validación de esa métrica
 su mejor época con otra (``RunStore.ranking_rows`` pone esa cifra en ``best_val``); los que no la
 registraron quedan fuera y se cuentan en ``n_without_metric``. Si el dataset no tiene métrica
 principal en la ficha, o ningún run la registró, se usa la regla anterior (``primary=False``; ``missing_metric`` dice cuál faltaba): la métrica que más runs usan (si empatan, la del
-run más reciente), como en ``runs_table.comparison_line``.
+run más reciente).
 """
 from __future__ import annotations
 

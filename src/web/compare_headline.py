@@ -1,6 +1,6 @@
 """The sentence that opens the Compare page: who is better, by how much and whether it is real.
 
-Pure (NumPy and pandas, no Streamlit). The caller supplies each series' numbers as an
+Pure (NumPy and pandas). The caller supplies each series' numbers as an
 :class:`Entry` and, when the runs saved paired test predictions (``eval --save-predictions``),
 the result of :func:`paired_difference`. Without them the sentence says the gap is not tested
 instead of claiming significance. The ranking uses the test value when every run has one and the

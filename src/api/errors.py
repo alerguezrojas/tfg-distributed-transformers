@@ -1,14 +1,13 @@
 """Pestaña Errors de la página Run (``/api/runs/{id}/errors...``): dónde y cómo se equivoca un run.
 
-Todo sale de las funciones puras de ``src/analysis`` y ``src/web/inspector_*`` (las mismas que
-usa Streamlit); aquí solo se cargan los datos, se eligen las muestras y se da forma JSON. Las dos
+Todo sale de las funciones puras de ``src/analysis`` y ``src/web/inspector_*``; aquí solo se cargan los datos, se eligen las muestras y se da forma JSON. Las dos
 fuentes son la validación (``inspect_<sello>/``, una época cada vez) y la evaluación de test
 (``test_preds_<sello>.npz``, de ``eval --save-predictions``).
 
 Seguridad: el id del run, la época y la posición de una muestra nunca forman parte de una ruta.
 La carpeta sale del ``RunInfo`` ya descubierto, la época se busca en un diccionario de los
 ``epoch_NNN.npz`` que existen, y ``pos`` es un índice comprobado contra el tamaño del monitor.
-Los ``.npz`` respetan el tope de ``size_limit``. Sin torch ni Streamlit.
+Los ``.npz`` respetan el tope de ``size_limit``. Sin torch.
 """
 from __future__ import annotations
 
@@ -799,8 +798,7 @@ def _class_scores(p: np.ndarray, y: np.ndarray, task: str, thr: float | None):
 
 
 def _per_class_threshold_note(ld: Loaded, thr: float | None, requested: float | None) -> str:
-    """Which decision rule the per-class scores use. The CSV of `--layers confusion` (and the
-    Streamlit tab that reads it) scored multi-label classes at a fixed 0.5."""
+    """Which decision rule the per-class scores use. The CSV of `--layers confusion` scored multi-label classes at a fixed 0.5."""
     if thr is None:
         return tr("Multiclass: each sample goes to its most probable class (the argmax); there is "
                   "no threshold.", "Multiclase: cada muestra va a su clase más probable (el "

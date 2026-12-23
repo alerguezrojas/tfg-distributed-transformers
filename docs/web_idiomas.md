@@ -2,7 +2,7 @@
 
 > Petición del autor (05/12/2026): un selector de idioma arriba para poner la web en español, "pero
 > sin traducir todo literal, sino lo que es traducible"; en el ámbito científico hay términos que
-> deben quedarse en inglés. El inglés sigue siendo el idioma por omisión y el de Streamlit.
+> deben quedarse en inglés. El inglés sigue siendo el idioma por omisión.
 
 ## 1. Criterio
 
@@ -111,8 +111,8 @@ español por alguien del campo, no como una traducción automática:
   número salen de un solo módulo (`lib/format.ts`) que sigue la regla de §1.
 - **Frases del servidor** (veredictos, lecturas, notas, "needs"): el cliente manda la cabecera
   `X-Paravit-Lang: es`; un middleware la pone en un `ContextVar` (`src/i18n.py`, por omisión
-  `en`) y quien construye la frase llama a `tr("English {x}", "Español {x}", x=…)`. Streamlit no
-  pone la variable, así que sigue en inglés sin cambios. Toda caché que guarde texto lleva el
+  `en`) y quien construye la frase llama a `tr("English {x}", "Español {x}", x=…)`. Sin la
+  cabecera, inglés. Toda caché que guarde texto lleva el
   idioma en la clave (lo comprueba un test: pedir en inglés, luego en español, y recibir español).
 - **Comprobación**: un test recorre los runs de prueba en español y falla si una respuesta de la
   API deja una frase en inglés fuera de la lista de términos del glosario que se quedan en inglés.
@@ -124,6 +124,6 @@ veredictos, resúmenes, notas, alertas, estados, motivos de "no disponible", Com
 pasan por `tr()`. Las cachés de texto llevan el idioma en la clave. El frontend ya no lee la época del
 sobreajuste de la frase: el veredicto trae `loss_rise_from`. Decisiones: el SVG formal de la red se
 queda en inglés (como en los artículos); el `message` de una alerta es el texto que registró el
-entrenamiento y no se traduce; Streamlit no cambia (idioma por omisión: inglés). La prueba
+entrenamiento y no se traduce. La prueba
 `tests/unit/test_api_lang.py` recorre los endpoints en español y falla si queda una frase inglesa
 (heurística documentada en el propio test).

@@ -457,7 +457,7 @@ def _study(meta: Mapping) -> schemas.BenchmarkStudy | None:
 
 
 def _details(meta: Mapping) -> list[str]:
-    """System, memory and disk lines of a report (what the Streamlit expander lists)."""
+    """System, memory and disk lines of a report."""
     out = []
     gpu = meta.get("gpu") or {}
     if gpu.get("cuda_cores"):

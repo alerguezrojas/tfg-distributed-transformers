@@ -92,7 +92,6 @@ alias). `--help` funciona en cada subcomando.
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
 | `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
-| `dashboard` | Abre el panel clásico en `http://localhost:8501` | No |
 
 ### `estimate` — predecir sin entrenar
 
@@ -798,10 +797,6 @@ está no se cambia. Desde el terminal, con un zip o una carpeta ya descargada:
 ```bash
 uv run paravit.py import salida_kaggle.zip
 ```
-
-El **panel clásico** (`uv run paravit.py dashboard`, `http://localhost:8501`) está hecho con Streamlit
-y no necesita Node. Su manual está en
-[panel clásico](panel_streamlit.md).
 
 ## 8. Un flujo de trabajo completo
 

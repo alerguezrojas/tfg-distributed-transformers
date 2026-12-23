@@ -9,7 +9,7 @@ mounted). For any other dataset it only uses what the run left in its folder:
   set) and the fixed panel of the monitor set with its thumbnails (examples).
 
 Nothing is invented: when a run has no inspection directory there is no distribution and
-no thumbnails, and the caller says so. Pure (NumPy): no Streamlit, no torch.
+no thumbnails, and the caller says so. Pure (NumPy): no torch.
 """
 from __future__ import annotations
 
@@ -50,20 +50,3 @@ def val_class_counts(inspect_dir: Path | None) -> tuple[list[str], np.ndarray] |
 class Example:
     thumb: np.ndarray       # (t, t, 3) uint8
     class_name: str         # dominant label of the sample
-
-
-def panel_examples(inspect_dir: Path | None, limit: int = 10) -> list[Example]:
-    """Thumbnails of the monitor's fixed panel (it cycles through the classes), or []."""
-    if inspect_dir is None:
-        return []
-    try:
-        mon = load_monitor_set(inspect_dir)
-        if mon.thumbs is None:
-            return []
-        positions = mon.panel if mon.panel is not None and len(mon.panel) else \
-            np.arange(min(limit, len(mon.thumbs)))
-        return [Example(np.asarray(mon.thumbs[int(p)]),
-                        mon.classes[int(np.argmax(mon.targets[int(p)]))])
-                for p in list(positions)[:limit]]
-    except Exception:
-        return []

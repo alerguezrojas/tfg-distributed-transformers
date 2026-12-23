@@ -2,16 +2,15 @@
 
 One entry point for everything that runs in a terminal, where the compute lives:
 launch trainings (any strategy), estimate before training (analytic), run a real
-benchmark, evaluate on the test split, write a run report and open the dashboard. The web stays
-read-only (visualisation); anything that needs a GPU is driven from here — the
-same separation used by Weights & Biases / MLflow / TensorBoard.
+benchmark, evaluate on the test split, write a run report and open the web (`paravit web`), which launches
+the same commands as separate processes and follows them reading ``logs/``.
 
     uv run paravit.py --help
     uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
     uv run paravit.py train   --strategy single --config configs/train.yaml
     uv run paravit.py train   --strategy ddp --n-gpus 2 --config configs/train_demo_ddp.yaml
     uv run paravit.py eval    --checkpoint checkpoints/local/single/vit_base_patch16_224/<sello>/best.pt --split test
-    uv run paravit.py dashboard
+    uv run paravit.py web
 
 (``uv run tfg.py`` keeps working as a backward-compatible alias.)
 
@@ -1006,17 +1005,6 @@ def doctor(
 
 
 @app.command()
-def dashboard(
-    port: int = typer.Option(8501, help="Port for the Streamlit server."),
-    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
-) -> None:
-    """Open the read-only web dashboard (Overview · Live · Inspector · Run results ·
-    Compare · Estimate/Benchmark · Dataset). Plan a config without running with `paravit estimate`."""
-    cmd = [sys.executable, "-m", "streamlit", "run", "src/web/app.py", "--server.port", str(port)]
-    _run(cmd, dry_run)
-
-
-@app.command()
 def download(
     kind: str = typer.Argument(..., help="model | dataset"),
     name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
@@ -1079,8 +1067,7 @@ def web(
     read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
                                    "trainings (the Launch page only shows the jobs)."),
 ) -> None:
-    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
-    The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
+    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""
     from src.api import write_security
     from src.api.app import DIST, dist_ready, serve
 
@@ -1099,6 +1086,13 @@ def web(
     console.print(f"ParaViT-Lab web v2 at {url}  (OpenAPI schema: /openapi.json)"
                   + ("  [read-only]" if read_only else ""))
     serve(port, read_only=read_only, token=token)
+
+
+@app.command(hidden=True)
+def dashboard() -> None:
+    """Old name of the web (the Streamlit dashboard, removed in 2026): the same as `paravit web`."""
+    console.print("[yellow]`paravit dashboard` is now `paravit web`.[/yellow]")
+    web(port=8600, no_token=False, read_only=False)
 
 
 def _run_row(r) -> dict:
