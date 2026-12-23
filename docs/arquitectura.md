@@ -312,7 +312,7 @@ guardan (float16 incluido). Una clase sin positivos o sin negativos da NaN, nunc
 Los tests usan un generador de directorios sintéticos
 (`tests/fixtures/make_inspect_fixture.py`) que cumple exactamente el contrato.
 
-La API de la web (`src/api/errors.py`, `monitor_views.py`, `training.py`) lo consume:
+La API de la web (`src/api/error*.py`, `monitor_views.py`, `training.py`) lo consume:
 `src/runs/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
 superposición de Grad-CAM) y `EventsFollower` guarda, acotados, los
 eventos `system`, `layers`, `histograms` (pesos y gradientes), `monitor_start`, `inspection` y `alert`.

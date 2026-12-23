@@ -2,7 +2,7 @@
 
 The web will build these from form widgets, so nothing here trusts its input: every field is
 checked against a closed set, a range or a regex, and the command is an argv list (never a shell
-string). ``src.commands`` is imported lazily (it imports this module).
+string).
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import re
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
+from src import commands
 from src.training.strategies import available_strategies, get_strategy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -210,7 +211,6 @@ class JobSpec:
 
     # -- command ----------------------------------------------------------------------------
     def _build(self) -> list[str]:
-        from src import commands                       # lazy: it imports this package
         path = self.config_path()
         config = str(path.relative_to(ROOT)) if path and ROOT in path.parents else self.config
         return commands.build_train_cmd(
