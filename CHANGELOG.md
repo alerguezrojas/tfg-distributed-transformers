@@ -11,6 +11,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y
   se rehace solo si cambian los ficheros de un run o el código que lo calcula
   ([`docs/web_v2.md`](docs/web_v2.md), "Índice de runs").
+- **`paravit compact`** (`src/log_storage.py`): los runs terminados ocupan menos sin perder un byte. Sus
+  eventos se comprimen (`events_*.jsonl.gz`) y los ficheros de inspección repetidos de un run a otro se
+  guardan una sola vez. Se hace solo al terminar cada entrenamiento, con los runs que llevan un día quietos.
+  En el PC del autor, de 1,76 a 1,07 GB ([`docs/web_v2.md`](docs/web_v2.md), "Espacio en disco").
 
 ### Cambiado
 

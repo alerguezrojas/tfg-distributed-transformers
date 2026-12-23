@@ -155,7 +155,7 @@ def load_predictions(path) -> Predictions:
 TS_FORMAT = "%d%m%Y_%H%M%S"
 _STAMP = re.compile(r"^\d{8}_\d{6}$")
 # Files that mark a run in its log folder: train_<ts>.log, train_deep_<ts>.log, events_<ts>.jsonl.
-_RUN_FILE = re.compile(r"^(?:train_(?:deep_)?|events_)(\d{8}_\d{6})\.(?:log|jsonl)$")
+_RUN_FILE = re.compile(r"^(?:train_(?:deep_)?|events_)(\d{8}_\d{6})\.(?:log|jsonl|jsonl\.gz)$")
 _TEST_PREDS = re.compile(r"^test_preds_(\d{8}_\d{6})\.npz$")
 
 
@@ -227,7 +227,7 @@ def find_run_dir(stamp: str, logs_root=Path("logs")) -> Path | None:
     if not root.is_dir():
         return None
     names = (f"run_{stamp}.json", f"train_{stamp}.log", f"train_deep_{stamp}.log",
-             f"events_{stamp}.jsonl")
+             f"events_{stamp}.jsonl", f"events_{stamp}.jsonl.gz")
     dirs = {f.parent for name in names for f in root.rglob(name)}
     return dirs.pop() if len(dirs) == 1 else None
 

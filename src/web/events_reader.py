@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.log_storage import content_size, event_files, open_events, read_tail, stored
 from src.web.size_limit import too_large_note
 from src.web.run_registry import (
     _DEFAULT_DATASET, _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
@@ -278,20 +279,21 @@ class EventsFollower:
     def poll(self) -> int:
         """Reads new bytes and folds them; returns the number of events applied."""
         try:
-            st = self.path.stat()
+            path = stored(self.path)        # a finished run may have been packed meanwhile
+            st, size = path.stat(), content_size(path)
         except OSError:
             return 0
-        if st.st_size < self.offset:        # truncated or replaced: start over
+        if size < self.offset:        # truncated or replaced: start over
             self.reset()
         self.state.mtime = st.st_mtime
-        note = too_large_note(self.path, self.max_bytes)
+        note = too_large_note(path, self.max_bytes)
         if note:                            # not read: the run is marked, not folded
             self.state.too_large = note
             return 0
-        if st.st_size == self.offset:
+        if size == self.offset:
             return 0
         try:
-            with self.path.open("rb") as f:
+            with open_events(path) as f:
                 f.seek(self.offset)
                 chunk = f.read()
         except OSError:
@@ -325,7 +327,7 @@ class EventsFollower:
 
 @dataclass
 class EventsFile:
-    """An ``events_*.jsonl`` found under logs/, with the run it belongs to."""
+    """An ``events_*.jsonl`` (or its ``.gz``) found under logs/, with the run it belongs to."""
 
     timestamp: str
     path: Path
@@ -349,10 +351,7 @@ class EventsFile:
 def has_run_end(path: Path) -> bool:
     """True if the end of the file holds a ``run_end`` event (reads only the tail)."""
     try:
-        size = path.stat().st_size
-        with path.open("rb") as f:
-            f.seek(max(size - _TAIL_BYTES, 0))
-            tail = f.read()
+        tail = read_tail(path, _TAIL_BYTES)
     except OSError:
         return False
     for line in tail.splitlines():
@@ -375,7 +374,7 @@ def discover_event_files(root: Path = Path("."), now: float | None = None,
         return []
     now = time.time() if now is None else now
     found: list[EventsFile] = []
-    for path in logs_root.rglob("events_*.jsonl"):
+    for path in event_files(logs_root):
         m = _TIMESTAMP_RE.search(path.stem)
         if not m:
             continue

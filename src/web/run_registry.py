@@ -12,10 +12,12 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.i18n import is_es
+from src.log_storage import event_files
 from src.web.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
 
 _TIMESTAMP_RE = re.compile(r"(\d{8}_\d{6})")
@@ -227,19 +229,19 @@ def discover_runs(root: Path = Path(".")) -> list[RunInfo]:
         same = by_stamp.get(ts, [])
         return same[0] if len(same) == 1 else None
 
-    def attach(pattern: str, attr: str) -> None:
-        for path in logs_root.rglob(pattern):
+    def attach(paths: Iterable[Path], attr: str) -> None:
+        for path in paths:
             m = _TIMESTAMP_RE.search(path.stem)
             r = owner(path, m.group(1)) if m else None
             if r is not None and getattr(r, attr) is None:
                 setattr(r, attr, path)
 
-    attach("batch_metrics_*.csv", "batch_csv_path")
-    attach("epoch_metrics_*.csv", "epoch_csv_path")
-    attach("perclass_metrics_*.csv", "perclass_csv_path")
-    attach("events_*.jsonl", "events_path")
-    attach("run_*.json", "manifest_path")
-    attach("confusion_matrix_*.csv", "confusion_matrix_csv_path")
+    attach(logs_root.rglob("batch_metrics_*.csv"), "batch_csv_path")
+    attach(logs_root.rglob("epoch_metrics_*.csv"), "epoch_csv_path")
+    attach(logs_root.rglob("perclass_metrics_*.csv"), "perclass_csv_path")
+    attach(event_files(logs_root), "events_path")
+    attach(logs_root.rglob("run_*.json"), "manifest_path")
+    attach(logs_root.rglob("confusion_matrix_*.csv"), "confusion_matrix_csv_path")
 
     # Held-out test CSVs: test_<ts>.csv / eval_<ts>.csv belong to the run with that stamp.
     # Any other test_*/eval_*.csv (no stamp, or one of no run) is NOT attributed: the folder's

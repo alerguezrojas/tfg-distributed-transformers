@@ -13,12 +13,15 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.log_storage import is_packed, write_packed  # noqa: E402
 from src.machine import data_root_paths  # noqa: E402
 from src.run_manifest import anonymize_run_start  # noqa: E402
 
@@ -57,8 +60,9 @@ def process_manifest(path: Path, roots, home, fallback_env, dry_run: bool) -> bo
 def process_events(path: Path, roots, home, fallback_env, dry_run: bool) -> bool:
     """Solo la primera línea (``run_start``) lleva la config y el entorno."""
     try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
+        raw = path.read_bytes()             # this very file: an interrupted pass may leave both forms
+        text = (gzip.decompress(raw) if is_packed(path) else raw).decode("utf-8")
+    except (OSError, EOFError, zlib.error):
         return False
     first, sep, rest = text.partition("\n")
     try:
@@ -71,8 +75,11 @@ def process_events(path: Path, roots, home, fallback_env, dry_run: bool) -> bool
     if new == ev:
         return False
     if not dry_run:
-        path.write_text(json.dumps(new, ensure_ascii=False, allow_nan=False) + sep + rest,
-                        encoding="utf-8")
+        text = json.dumps(new, ensure_ascii=False, allow_nan=False) + sep + rest
+        if is_packed(path):
+            write_packed(path, text.encode("utf-8"), path.stat())
+        else:
+            path.write_text(text, encoding="utf-8")
     return True
 
 
@@ -93,8 +100,9 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(f"--root espera NOMBRE=RUTA, no {item!r}")
         roots.setdefault(name, []).append(path)
     changed = 0
-    for pattern, fn in (("run_*.json", process_manifest), ("events_*.jsonl", process_events)):
-        for path in sorted(logs.rglob(pattern)):
+    for paths, fn in ((sorted(logs.rglob("run_*.json")), process_manifest),
+                      (sorted(logs.rglob("events_*.jsonl*")), process_events)):
+        for path in paths:
             if fn(path, roots, args.home, _env_of_path(path, logs), args.dry_run):
                 changed += 1
                 print(("[dry-run] " if args.dry_run else "") + f"anonimizado: {path}")

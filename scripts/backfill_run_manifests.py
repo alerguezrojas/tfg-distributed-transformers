@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.log_storage import event_files, stored  # noqa: E402
 from src.run_manifest import (  # noqa: E402
     anonymize_run_start, build_manifest, manifest_from_log, manifest_path, read_run_start, write_manifest)
 from src.machine import data_root_paths  # noqa: E402
@@ -46,11 +47,11 @@ def dataset_facts(dataset: str) -> dict:
 
 def find_events(directory: Path, run_id: str, events_roots: list[Path]) -> Path | None:
     """``events_<run_id>.jsonl`` next to the log or under any of ``events_roots``."""
-    name = f"events_{run_id}.jsonl"
-    if (directory / name).is_file():
-        return directory / name
+    own = stored(directory / f"events_{run_id}.jsonl")
+    if own.is_file():
+        return own
     for root in events_roots:
-        found = next(iter(sorted(root.rglob(name))), None)
+        found = next(iter(event_files(root, run_id)), None)
         if found is not None:
             return found
     return None

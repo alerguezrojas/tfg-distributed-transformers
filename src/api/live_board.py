@@ -28,6 +28,7 @@ from typing import Any
 from src.api import launch, launch_schemas as ls, schemas
 from src.api.service import RunStore, _count, _num, live_progress, state_label
 from src.jobs import runner
+from src.log_storage import stored
 from src.remote import state as remote_state
 from src.web.events_reader import (COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FAILED,
                                    INTERRUPTED, RUNNING, STALLED, WAITING, RunState)
@@ -46,7 +47,7 @@ def _newest_write(run: RunInfo) -> float:
     for path in (run.events_path, run.log_path):
         try:
             if path is not None:
-                times.append(path.stat().st_mtime)
+                times.append(stored(path).stat().st_mtime)
         except OSError:
             pass
     return max(times, default=0.0)

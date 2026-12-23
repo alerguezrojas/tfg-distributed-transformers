@@ -95,8 +95,8 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `/openapi.json` se mantiene (`pnpm gen:api` lo lee).
 - **Un spec de arquitectura mal formado no da 500**: `architecture_view` degrada a `svg=null` con
   una nota y la tabla genérica de módulos.
-- **Tope de tamaño** (`src/web/size_limit.py`, compartido con Streamlit): un `events_*.jsonl` o un
-  `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
+- **Tope de tamaño** (`src/web/size_limit.py`, compartido con Streamlit): un `events_*.jsonl` (sin
+  comprimir) o un `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
   el run se muestra como *Too large for the web*, con el motivo.
 
 ### Rutas que escriben (Launch)
@@ -398,7 +398,8 @@ paravit sync --machine verode --host usuario@host-verode \
 Alternativa: un alias en `~/.ssh/config` (`Host verode` con `ControlPath`, y `ControlMaster auto` si
 quieren que la primera sesión la abra) y `paravit sync --machine verode --host verode`.
 
-**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`,
+**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`
+(o su `.gz`; no se vuelve a traer el que ya está comprimido aquí),
 `run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --no-links
 --update --files-from=- --protect-args`: conserva la fecha, copia solo lo que cambió, no pisa un
 fichero local más nuevo, no sigue enlaces simbólicos y no usa nunca `--delete` (lo que se borre en el
@@ -910,6 +911,16 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   copia por cada escritura, y solo de los 16 últimos que se han abierto. *En curso*, que consulta cada
   pocos segundos todos los recientes, usa `RunStore.latest`: el final de cada run (última época, lote y
   muestra, y las alertas), que ocupa poco y se guarda para todos.
+- **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
+  inspección, no los resultados. Al terminar cada entrenamiento se compactan los runs que llevan un día
+  quietos, sin perder un byte. En el PC del autor, con 277 runs, de 1,76 a 1,07 GB.
+  - **Eventos** a `events_*.jsonl.gz`: solo de runs con `run_end` (sin él puede ser la copia a medias de un
+    run remoto), y el original se quita después de releer el comprimido y comprobar que da lo mismo.
+  - **Ficheros idénticos** de `inspect_*/` (las miniaturas del monitor se repiten en cada run del mismo
+    dataset): una sola copia en disco con enlaces duros. Borrar un run no afecta a los demás. Al copiar
+    `logs/` a otro disco se separan (`rsync -H` los conserva) y la siguiente pasada los vuelve a juntar.
+  - **Lo que queda** son sobre todo los *embeddings* por época (unos 640 MB): son casi incompresibles (un
+    5 %), así que solo bajarían guardando menos épocas (`monitor.every`) o ninguna (`monitor.embeddings`).
 - **Índice de runs** (`src/api/index_store.py`): lo calculado de cada run terminado (su resumen en los dos
   idiomas y lo que mide del coste de inspeccionar) se guarda en `~/.cache/paravit/runs_index.sqlite3`. Al
   arrancar, `RunStore.warm()` recorre los runs en segundo plano y solo lee los que el índice no tiene: con

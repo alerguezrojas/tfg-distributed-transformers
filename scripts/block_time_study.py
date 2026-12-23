@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.analysis.block_time import (compare_blocks, leaf_share, median_step,  # noqa: E402
                                      predict_step_ms, step_vs_reference)
+from src.log_storage import read_event_text, stored  # noqa: E402
 from src.performance_model import THROUGHPUT_FITS, gpu_spec  # noqa: E402
 
 SKIP_EPOCHS = 1      # the first epoch's step carries the warm-up (allocator, cuDNN autotune)
@@ -103,8 +104,8 @@ def find_runs(roots: list[Path]) -> list[Path]:
 def epoch_rates(events: Path, epochs: set[int]) -> tuple[float, float]:
     """Median ``samples_per_s`` and ``data_wait_frac`` of the training part of those epochs."""
     sps, wait = [], []
-    if events.exists():
-        for line in events.read_text().splitlines():
+    if stored(events).exists():
+        for line in read_event_text(events).splitlines():
             ev = json.loads(line)
             if ev.get("type") == "epoch_end" and ev.get("epoch") in epochs:
                 train = ev.get("train", {})

@@ -88,6 +88,7 @@ alias). `--help` funciona en cada subcomando.
 | `runs` | Tabla de los entrenamientos registrados con la métrica principal de cada uno | No |
 | `health` | Estado, veredicto y alertas de un run, en texto o JSON | No |
 | `report` | Informe HTML autocontenido de un run | No |
+| `compact` | Guarda los runs terminados en menos espacio, sin perder datos | No |
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
 | `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
@@ -411,6 +412,18 @@ Sin `inspect_<sello>/` o sin eventos `system`, la sección lo dice e indica qué
 (`--monitor`, `monitor.system_interval_s`). La evaluación usa la validación: no sustituye a `eval`
 sobre test.
 
+### `compact` — menos espacio, los mismos datos
+
+```bash
+uv run paravit.py compact --dry-run    # cuánto liberaría
+uv run paravit.py compact              # lo hace
+```
+
+Comprime los eventos de los runs terminados (`events_*.jsonl.gz`, la cuarta parte) y guarda una sola
+vez los ficheros de inspección que se repiten de un run a otro. No toca lo escrito en las últimas 24
+horas ni borra información. Cada entrenamiento lo hace al terminar, así que solo hace falta a mano la
+primera vez. Para volver a ver los eventos como texto: `zcat events_<sello>.jsonl.gz`.
+
 ### `health` — salud de un run, para la terminal y para agentes
 
 ```bash
@@ -705,7 +718,7 @@ Cada run escribe, bajo `logs/<entorno>/<estrategia>/<modelo>/`:
 | `confusion_matrix_*.csv` | Matriz por época normalizada por filas: de confusión en tareas de una etiqueta (multiclase, ordinal) y de co-activación (19×19) en BigEarthNet |
 | `batch_metrics_*.csv` | Pérdida, F1 y learning rate por lote |
 | `run_<fecha>.json` | Manifiesto del run (dataset, tarea, métrica principal, config completa y comando; unos KB, se versiona): lo que lee la web para saber de qué va el run ([esquema](eventos.md#manifiesto-del-run-run_ddmmyyyy_hhmmssjson)) |
-| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run* |
+| `events_*.jsonl` | Flujo de eventos del run ([esquema](eventos.md)): lo que lee la página *Run*. Un día después de terminar el run pasa a `events_*.jsonl.gz` (`paravit compact`) |
 | `inspect_<fecha>/` | Con `--monitor`: predicciones por imagen, *embeddings* y Grad-CAM por época ([formato](inspeccion.md)), y con `--xray` la pareja `xray_`/`step_` de cada época; no se versiona |
 | `test_<fecha>.csv` | Resultado de la evaluación en test (si se ejecutó `eval`); el sello es el del run, y la web solo lo muestra en ese run (los `test_*.csv` sin el sello de ningún run quedan sin asignar) |
 | `test_preds_<fecha>.npz` | Predicciones por muestra en test (`eval --save-predictions`); la pestaña *Errors* de *Run* las lee |
