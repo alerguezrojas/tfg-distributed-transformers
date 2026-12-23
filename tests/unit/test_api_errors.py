@@ -169,7 +169,7 @@ def test_overview_epoch_and_test_source(make_client):
     t = c.get(url(source="test")).json()
     assert t["source"] == "test" and t["epoch"] is None and t["epochs"] == [] and t["n_test"] == 40
     views = {v["key"]: v["available"] for v in t["views"]}
-    assert views["curves"] and views["subgroups"] and not views["misclassified"] and not views["samples"]
+    assert views["curves"] and views["subgroups"] and not views["samples"]
     assert "recorded by `eval`" in t["threshold_note"] if t["threshold"] else True
 
 
@@ -571,7 +571,7 @@ def test_a_run_with_only_the_csvs_shows_confusion_and_per_class(csv_client):
     assert ov["origin"] == "csv" and ov["source"] == "val" and ov["epochs"] == [1, 2]
     ready = {v["key"]: v["available"] for v in ov["views"]}
     assert ready["confusion"] and ready["per-class"]
-    assert not any(ready[k] for k in ("curves", "calibration", "misclassified", "samples"))
+    assert not any(ready[k] for k in ("curves", "calibration", "samples"))
 
 
 def test_the_csv_confusion_keeps_the_shares_of_the_chosen_epoch(csv_client):

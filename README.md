@@ -28,7 +28,7 @@ El proyecto nació como Trabajo de Fin de Grado en la Universidad de La Laguna y
 trabajo de investigación. El repositorio incluye los registros de más de 200 runs, así que la web y
 el predictor se pueden explorar sin GPU y sin descargar ningún dataset.
 
-![Página principal de la web: un entrenamiento en curso, el mejor resultado de cada dataset y la lista de runs](docs/img/web/runs.png)
+![Página de runs de la web: una tarjeta por dataset con su mejor resultado y la lista de runs por días](docs/img/web/runs.png)
 
 ## Qué ofrece
 
@@ -40,12 +40,17 @@ el predictor se pueden explorar sin GPU y sin descargar ningún dataset.
 - **Modelos:** los de [timm](https://github.com/huggingface/pytorch-image-models) (ViT, Swin,
   ConvNeXt, ResNet…) y un [registro](docs/modelos/README.md) para los demás, como I-JEPA o
   HistoEncoder.
-- **Datasets:** BigEarthNet-S2 (satélite), MedMNIST (imagen médica de baja resolución) y PANDA
-  (biopsias de próstata). [Añadir otro](docs/datasets/README.md) no exige tocar el entrenamiento.
+- **Datasets:** BigEarthNet-S2 (satélite), doce subconjuntos de MedMNIST (imagen médica de baja
+  resolución) y PANDA (biopsias de próstata). [Añadir otro](docs/datasets/README.md) no exige
+  tocar el entrenamiento.
 - **Inspección del entrenamiento:** predicciones por imagen, calibración, Grad-CAM, estadísticas
   por capa y una radiografía que mide cada módulo de la red durante un paso real.
 - **Comparación con rigor:** varias semillas por configuración, *bootstrap* emparejado sobre las
   predicciones de test y partición fija entre modelos.
+- **Explorar y descargar:** redes de timm y datasets de MedMNIST, desde la web o con
+  `paravit download`.
+- **Lo esperado y lo medido:** cada run se enfrenta a su predicción y, si lo hay, a un benchmark de
+  la misma configuración.
 - **Local, clúster o Kaggle:** lanzamiento en segundo plano, integración con
   [Slurm](cluster/README.md) y [kernels de Kaggle](kaggle/README.md) con dos T4.
 
@@ -89,6 +94,19 @@ clásico, hecho con Streamlit. `uv run paravit.py menu` guía paso a paso desde 
 `--help` describe cada comando.
 
 ## La web
+
+La interfaz está en inglés y en español, con tema claro y oscuro. La portada muestra imágenes de
+los datasets en una órbita 3D y debajo está la lista de runs.
+
+| Página | Qué hace |
+|---|---|
+| **Runs** | Lo que se está entrenando, una tarjeta por dataset con su mejor resultado y la lista de runs por días |
+| **Run** | Resumen con lo esperado frente a lo medido, curvas, errores, registro y el modelo por dentro, con la red en 3D como figura de su arquitectura |
+| **En curso** | Entrenamientos y benchmarks en marcha, cola, trabajos y clústeres remotos |
+| **Comparar** | Runs de un mismo dataset, con el dataset y los runs elegidos en tarjetas |
+| **Lanzar** | Un entrenamiento, con su estimación y comprobaciones, o un benchmark de la máquina |
+| **Predictor** | Coste de una configuración, su error frente a runs reales y los benchmarks guardados |
+| **Dataset** y **Modelos** | Lo que ya usa el proyecto y, en *Explorar*, lo que se puede descargar y probar |
 
 | Comparar runs | Estimar antes de entrenar |
 |---|---|
@@ -155,6 +173,7 @@ etiquetas. Es un trabajo de investigación, **no una herramienta de diagnóstico
 | `src/performance_model.py` | Predictor analítico |
 | `src/analysis/` | Análisis estadístico de los runs |
 | `src/api/`, `frontend/` | Web: API con FastAPI e interfaz con React y TypeScript |
+| `src/explore/` | Catálogo y descarga de redes de timm y datasets de MedMNIST |
 | `src/jobs/`, `cluster/`, `kaggle/` | Ejecución en segundo plano, con Slurm y en Kaggle |
 | `configs/` | Configuraciones de entrenamiento ([índice](configs/README.md)) |
 | `logs/` | Registros de los runs; los pesos y las imágenes no se versionan |
@@ -198,7 +217,7 @@ a training run from closed-form formulas before launching it. It supports single
 optional ZeRO-1 and gradient compression), FSDP, model-parallel, pipeline and GPU+CPU training with
 one shared loop, any timm backbone, and three dataset families (BigEarthNet-S2, MedMNIST, PANDA).
 On real training runs left out of the timing fit, the mean epoch-time error is 8 % on an RTX 3060 Ti,
-15 % on two T4s and 13 % on a V100. A local web app, available in English and Spanish, follows,
-compares and inspects the runs, and the logs of more than 200 of them are included, so it can be
-explored without a GPU. The documentation is in Spanish; issues and pull requests in English are
+15 % on two T4s and 13 % on a V100. A local web app, available in English and Spanish, launches,
+follows, compares and inspects the runs, and downloads timm networks and MedMNIST datasets. The logs
+of more than 200 runs are included, so it can be explored without a GPU. The documentation is in Spanish; issues and pull requests in English are
 welcome.

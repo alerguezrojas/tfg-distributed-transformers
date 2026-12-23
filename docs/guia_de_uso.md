@@ -89,6 +89,7 @@ alias). `--help` funciona en cada subcomando.
 | `health` | Estado, veredicto y alertas de un run, en texto o JSON | No |
 | `report` | Informe HTML autocontenido de un run | No |
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
+| `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
 | `dashboard` | Abre el panel clásico en `http://localhost:8501` | No |
 
@@ -128,7 +129,8 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 ```
 
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
-`logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmark*. Con
+`logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmarks* (también se puede
+lanzar desde la web, en *Lanzar*). Con
 `--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
@@ -735,18 +737,34 @@ uv run paravit.py web                                           # http://127.0.0
 
 La web lee `logs/` y escucha solo en `127.0.0.1`; para usarla desde otro equipo, un túnel SSH. Al
 arrancar muestra un enlace con un código de un solo arranque: quien abra la web con ese enlace puede
-lanzar y parar entrenamientos. Con `--read-only` nadie puede. La interfaz está en inglés y en
-español, en claro y en oscuro.
+lanzar y parar entrenamientos y benchmarks y descargar datasets y redes. Con `--read-only` nadie
+puede. La interfaz está en inglés y en español, en claro, en oscuro o según el sistema.
+
+En `/` se ve primero la portada: las imágenes de los datasets en una órbita 3D (se puede parar), lo
+que hace la aplicación y, debajo, la lista de runs.
 
 | Página | Para qué |
 |---|---|
-| **Runs** | Entrenamientos en curso, el mejor resultado de cada dataset y la lista completa, con filtros |
-| **Run** | Un entrenamiento: resumen, curvas y reproducción época a época, errores, interior del modelo y registro |
-| **Comparar** | Hasta 12 runs de un mismo dataset: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
-| **Lanzar** | Formulario, estimación previa, comprobaciones y entrenamientos lanzados desde esta máquina |
-| **Predictor** | Tiempo, memoria y energía de una configuración, con las fórmulas y su error frente a runs reales |
-| **Dataset** | Clases, particiones y resultados de cada dataset |
-| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una: cómo mira la imagen, etapas, coste, resultados y pesos |
+| **Runs** | Entrenamientos en curso, una tarjeta por dataset con su mejor resultado (al pulsarla filtra la lista) y los runs por días, con su curva de validación |
+| **Run** | Un entrenamiento: resumen, consola mientras entrena, curvas y reproducción época a época, errores, interior del modelo y registro |
+| **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
+| **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
+| **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
+| **Predictor** | Tiempo, memoria y energía de una configuración, su error frente a runs reales y los informes de benchmark |
+| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
+| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
+
+**Explorar.** Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
+después se puede abrir *Lanzar* ya relleno con ese dataset o esa red. Desde el terminal es
+`uv run paravit.py download model|dataset <nombre>` ([datasets](datasets/medmnist.md#descarga),
+[modelos](modelos/README.md#explorar-y-descargar-redes-de-timm)).
+
+**Benchmark.** Se lanza en *Lanzar* y solo arranca si la GPU está libre. El informe queda en `logs/`
+y se abre en *Predictor*, pestaña *Benchmarks*.
+
+**Esperado y medido.** El resumen de un run pone, para una época típica, lo que dice el predictor, lo
+que midió un benchmark y lo que hizo el run. El benchmark solo se usa si coincide en red, GPU, tamaño
+de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dice qué.
 
 ![Página Runs](img/web/runs.png)
 
@@ -755,9 +773,10 @@ español, en claro y en oscuro.
 ![Un paso de entrenamiento, módulo a módulo](img/web/radiografia.png)
 
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
-para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía
-([inspección](inspeccion.md)). Cuando faltan, la página dice qué opción los genera. La arquitectura y
-la API están en [la web por dentro](web_v2.md).
+para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en
+3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con
+los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
+genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
 
 El **panel clásico** (`uv run paravit.py dashboard`, `http://localhost:8501`) está hecho con Streamlit,
 no necesita Node y es el que permite importar runs de otra máquina. Su manual está en
@@ -796,4 +815,4 @@ uv run pytest -q         # más de 3.000 pruebas en CPU, las mismas que ejecuta 
 | `Illegal instruction` al importar torch | CPU sin AVX2 (nodos de login antiguos) | Ejecutar en un nodo de cómputo |
 | El benchmark estima tiempos muy distintos del run | Subconjunto cacheado en RAM tras la primera época | Esperado en datasets pequeños: el disco deja de ser el límite |
 | `[energy] GPU no disponible` | `nvidia-ml-py` no instalado o sin acceso al driver | `uv sync`; el aviso no afecta al entrenamiento |
-| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* o copiarlos a `logs/` |
+| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* del panel clásico o copiarlos a `logs/` |

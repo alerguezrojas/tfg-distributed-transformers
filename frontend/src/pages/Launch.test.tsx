@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
+import { runRow } from "../test/fixtures";
 import { checkResponse, estimateView, jobDetail, jobRow, launchOptions, overheadView, prefillResult, queueItem, queueView } from "../test/launchFixtures";
 
 interface Call {
@@ -44,7 +45,7 @@ function Where() {
 function renderAt(path: string) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false, staleTime: 0, refetchOnWindowFocus: false } });
-  return render(
+  const view = render(
     <ThemeProvider>
       <Providers client={client}>
         <MemoryRouter initialEntries={[path]}>
@@ -54,6 +55,7 @@ function renderAt(path: string) {
       </Providers>
     </ThemeProvider>,
   );
+  return { client, ...view };
 }
 
 const BASE = {
@@ -61,6 +63,7 @@ const BASE = {
   "POST /api/launch/check": checkResponse(),
   "/api/jobs": [] as unknown[],
   "/api/queue": queueView(),
+  "/api/live": { now: 1_800_000_000, active: [], ended: [], jobs: [], recent_hours: 12, remotes: [] },
 };
 
 beforeEach(() => {
@@ -73,7 +76,7 @@ describe("Launch page", () => {
   it("shows the four steps, the estimate, the checks and the exact command", async () => {
     mockApi(BASE);
     renderAt("/launch");
-    expect(await screen.findByRole("heading", { level: 1, name: "Launch a training" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Launch" })).toBeInTheDocument();
     for (const name of ["What to train", "Where", "How", "What to record"]) expect(await screen.findByRole("group", { name })).toBeInTheDocument();
     const before = await screen.findByText("Before launching");
     expect(before).toBeInTheDocument();
@@ -285,20 +288,33 @@ describe("Launch page", () => {
   });
 
   it("lists the recent jobs with their state and the link to the run", async () => {
-    mockApi({ ...BASE, "/api/jobs": [jobRow({ run_id: "06122026_100500" }), jobRow({ id: "05122026_090000_cd34", status: "failed", exit_code: 1 })] });
-    renderAt("/launch");
-    const first = await screen.findByRole("link", { name: JOB });
+    const run = runRow({ id: "06122026_100500", model: "vit_small_patch16_224", dataset: "medmnist_derma", metric_name: "AUC", best_val: 0.931 });
+    mockApi({ ...BASE, "/api/runs": [run], "/api/jobs": [jobRow({ run_id: "06122026_100500" }), jobRow({ id: "05122026_090000_cd34", status: "failed", exit_code: 1 })] });
+    renderAt("/live");
+    const first = await screen.findByRole("link", { name: "ViT-S/16 on DermaMNIST" });
     expect(first).toHaveAttribute("href", `/launch/jobs/${JOB}`);
     expect(screen.getByRole("link", { name: "Open the run live" })).toHaveAttribute("href", "/runs/06122026_100500");
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("No run recorded")).toBeInTheDocument();
+    expect(screen.getByText("0.931")).toBeInTheDocument();
+  });
+
+  it("asks for the runs again when a job ends, so that its row has the final figures", async () => {
+    const run = runRow({ id: "06122026_100500", model: "vit_small_patch16_224", dataset: "medmnist_derma", metric_name: "AUC", best_val: 0.7 });
+    const routes: Record<string, Handler> = { ...BASE, "/api/runs": [run], "/api/jobs": [jobRow({ run_id: run.id, status: "running", exit_code: null })] };
+    mockApi(routes);
+    const { client } = renderAt("/live");
+    expect(await screen.findByText("0.700")).toBeInTheDocument();
+    mockApi({ ...routes, "/api/runs": [{ ...run, best_val: 0.9 }], "/api/jobs": [jobRow({ run_id: run.id, status: "finished", exit_code: 0 })] });
+    await client.invalidateQueries({ queryKey: ["jobs"] });
+    expect(await screen.findByText("0.900")).toBeInTheDocument();
   });
 
   it("speaks Spanish with the selector", async () => {
     setCurrentLang("es");
     mockApi(BASE);
     renderAt("/launch");
-    expect(await screen.findByRole("heading", { level: 1, name: "Lanzar un entrenamiento" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Lanzar" })).toBeInTheDocument();
     expect(await screen.findByRole("group", { name: "Qué entrenar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lanzar" })).toBeInTheDocument();
     setCurrentLang("en");
@@ -381,13 +397,13 @@ describe("Queue", () => {
     await screen.findByText("Time per epoch");
     await userEvent.click(screen.getByRole("button", { name: "Add to queue" }));
     expect(await screen.findByText("Added to the queue (position 2). It starts when no job is running.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the queue" })).toHaveAttribute("href", "/live");
     const posts = sent("POST", "/api/queue");
     expect(posts).toHaveLength(1);
     expect(posts[0]!.headers.get("X-Paravit-Action")).toBe("queue");
     expect(posts[0]!.body).toMatchObject({ strategy: "single", confirm_warnings: false });
     expect(String(posts[0]!.body!.idempotency_key)).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(sent("POST", "/api/launch")).toHaveLength(0);
-    expect(await screen.findByLabelText("Waiting")).toBeInTheDocument();     // the section shows the new state
   });
 
   it("can queue while a job blocks the launch on the same GPUs", async () => {
@@ -424,7 +440,14 @@ describe("Queue", () => {
     mockApi({ ...BASE, "/api/launch/options": launchOptions({ read_only: true }), "POST /api/launch/check": checkResponse({ can_launch: false, can_queue: false }) });
     renderAt("/launch");
     expect(await screen.findByRole("button", { name: "Add to queue" })).toBeDisabled();
-    expect(screen.getByText("Read-only mode: the queue can be read but not changed.")).toBeInTheDocument();
+  });
+
+  it("can be read but not changed in read-only mode", async () => {
+    mockApi({ ...BASE, "/api/launch/options": launchOptions({ read_only: true }), "/api/queue": queueView({ worker: "running", pending: [queueItem()] }) });
+    renderAt("/live");
+    expect(await screen.findByText("Read-only mode: the queue can be read but not changed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove a1b2c3d4 from the queue" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Pause the queue" })).toBeNull();
   });
 
   it("lists the waiting entries in order, with the worker and the latest taken", async () => {
@@ -437,7 +460,7 @@ describe("Queue", () => {
       ],
     });
     mockApi({ ...BASE, "/api/queue": view });
-    renderAt("/launch");
+    renderAt("/live");
     const list = await screen.findByLabelText("Waiting");
     expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringMatching(/^1\.a1b2c3d4/), expect.stringMatching(/^2\.e5f6a7b8/)]);
     expect(screen.getByText("Worker running")).toBeInTheDocument();
@@ -458,7 +481,7 @@ describe("Queue", () => {
       "POST /api/queue/pause": () => (view = { ...view, worker: "paused" }),
       "POST /api/queue/resume": () => (view = { ...view, worker: "running" }),
     });
-    renderAt("/launch");
+    renderAt("/live");
     await userEvent.click(await screen.findByRole("button", { name: "Move e5f6a7b8 up" }));
     await waitFor(() => expect(within(screen.getByLabelText("Waiting")).getAllByRole("listitem")[0]).toHaveTextContent("e5f6a7b8"));
     expect(sent("POST", "/api/queue/e5f6a7b8/move")[0]).toMatchObject({ body: { direction: "up" } });
@@ -475,7 +498,7 @@ describe("Queue", () => {
   it("offers Resume when entries wait and no worker runs, and starts it", async () => {
     let view = queueView({ worker: "stopped", pending: [queueItem()] });
     mockApi({ ...BASE, "/api/queue": () => view, "POST /api/queue/resume": () => (view = { ...view, worker: "running" }) });
-    renderAt("/launch");
+    renderAt("/live");
     expect(await screen.findByText(/nothing will launch: Resume the queue starts one/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause the queue" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Resume the queue" }));
@@ -494,18 +517,9 @@ describe("Queue", () => {
   it("says when the queue is empty and speaks Spanish", async () => {
     mockApi(BASE);
     setCurrentLang("es");
-    renderAt("/launch");
+    renderAt("/live");
     expect(await screen.findByText("La cola está vacía.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cola" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Añadir a la cola" })).toBeInTheDocument();
-  });
-
-  it("hides the changes of the queue in read-only mode but lists it", async () => {
-    mockApi({ ...BASE, "/api/launch/options": launchOptions({ read_only: true }), "/api/queue": queueView({ pending: [queueItem()] }) });
-    renderAt("/launch");
-    expect(await screen.findByLabelText("Waiting")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remove a1b2c3d4 from the queue" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Pause the queue" })).toBeNull();
   });
 });
 

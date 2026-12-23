@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
+import type { MessageKey } from "../../i18n/en";
 import { themeFor } from "../../lib/charts";
 import { trajectoryOption } from "../../lib/errorCharts";
 import { FLIP_LABELS, OUTCOME_LABELS, SORT_LABELS, sampleAlt, topText } from "../../lib/errors";
@@ -8,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { Plate, Segmented } from "../ui/primitives";
-import { LabelledSelect, Result, ScopeNote, useErrorQuery } from "./common";
+import { LabelledSelect, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { SamplePager } from "./SamplePager";
 
@@ -16,16 +17,28 @@ type Outcome = keyof typeof OUTCOME_LABELS;
 type Flip = keyof typeof FLIP_LABELS;
 type Sort = keyof typeof SORT_LABELS;
 
-/** Samples: filter the monitored samples, open one and follow its probabilities over the epochs. */
+const KINDS = [
+  { value: "any", label: "err.smp.any" },
+  { value: "tp", label: "err.mis.tp" },
+  { value: "fp", label: "err.mis.fp" },
+  { value: "fn", label: "err.mis.fn" },
+] as const satisfies readonly { value: string; label: MessageKey }[];
+
+/** Samples: it opens on the most costly mistakes; filter the monitored samples, open one and follow its probabilities over the epochs. */
 export function SamplesView() {
   const { ov, scope } = useErrors();
   const t = useT();
   const [trueClass, setTrue] = useState<number | null>(null);
   const [predClass, setPred] = useState<number | null>(null);
-  const [outcome, setOutcome] = useState<Outcome>("all");
+  const [outcome, setOutcome] = useState<Outcome>("wrong");
   const [flip, setFlip] = useState<Flip>("all");
-  const [sort, setSort] = useState<Sort>("position");
+  const [sort, setSort] = useState<Sort>("loss_desc");
   const [pos, setPos] = useState<number | null>(null);
+  // With several labels per image, right or wrong is a question about one class.
+  const perLabel = ov.task !== "multiclass";
+  const [cls, setCls] = useState(0);
+  const [kind, setKind] = useState<(typeof KINDS)[number]["value"]>("any");
+  const call = perLabel && kind !== "any" ? { cls, kind } : {};
   const classOptions = (
     <>
       <option value="">{t("err.smp.any")}</option>
@@ -51,6 +64,21 @@ export function SamplesView() {
         {ov.epochs.length > 1 && (
           <Segmented label={t("err.smp.flip")} options={(Object.keys(FLIP_LABELS) as Flip[]).map((k) => ({ value: k, label: t(FLIP_LABELS[k]) }))} value={flip} onChange={setFlip} />
         )}
+        {perLabel && (
+          <>
+            {ov.classes.length > 1 && (
+              <LabelledSelect label={t("err.mis.class")} value={cls} onChange={(v) => setCls(Number(v))}>
+                {ov.classes.map((n, i) => (
+                  <option key={n} value={i}>
+                    {n}
+                  </option>
+                ))}
+              </LabelledSelect>
+            )}
+            <Segmented label={t("err.mis.kind")} options={KINDS.map((x) => ({ value: x.value, label: t(x.label) }))} value={kind} onChange={setKind} />
+            {ov.threshold != null && <ThresholdSlider value={scope.threshold ?? ov.threshold} />}
+          </>
+        )}
         <LabelledSelect label={t("err.smp.order")} value={sort} onChange={(v) => setSort(v as Sort)}>
           {(Object.keys(SORT_LABELS) as Sort[]).map((k) => (
             <option key={k} value={k}>
@@ -60,8 +88,8 @@ export function SamplesView() {
         </LabelledSelect>
       </div>
       <SamplePager
-        key={`${trueClass}-${predClass}-${outcome}-${flip}-${sort}-${scope.epoch}`}
-        fixed={{ trueClass, predClass, outcome, flip, sort }}
+        key={`${trueClass}-${predClass}-${outcome}-${flip}-${sort}-${scope.epoch}-${cls}-${kind}`}
+        fixed={{ trueClass, predClass, outcome, flip, sort, ...call }}
         pageSize={24}
         selected={pos}
         onSelect={setPos}

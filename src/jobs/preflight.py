@@ -16,6 +16,7 @@ MAX_DESKTOP_MB = 2000        # without them, up to here it is only the desktop (
 # Checks that only warn: the launch is possible, but the person should know (they confirm it).
 WARN_ONLY = frozenset({"gpus free"})
 CLASH = "no clash with other jobs"
+BENCHMARKS = "benchmarks"     # folder of the benchmarks (jobs.benchmarks) inside the jobs folder
 
 
 @dataclass(frozen=True)
@@ -74,10 +75,20 @@ def occupies(job: dict) -> bool:
     return job["status"] == runner.RUNNING or starting
 
 
+def gpu_jobs(jobs_dir: Path | None = None) -> list[dict]:
+    """Every job that computes on a GPU: trainings and benchmarks."""
+    base = Path(jobs_dir or runner.JOBS_DIR)
+    return runner.list_jobs(base) + runner.list_jobs(base / BENCHMARKS)
+
+
+def occupying(jobs_dir: Path | None = None) -> list[dict]:
+    """The ones that hold their GPUs now."""
+    return [j for j in gpu_jobs(jobs_dir) if occupies(j)]
+
+
 def _check_jobs(spec: JobSpec, jobs_dir: Path | None) -> Check:
     mine = set(spec.gpus)
-    clash = [j["id"] for j in runner.list_jobs(jobs_dir)
-             if occupies(j) and mine & set(j["gpus"])]
+    clash = [j["id"] for j in occupying(jobs_dir) if mine & set(j["gpus"])]
     return Check(CLASH, not clash,
                  "none running on these GPUs" if not clash
                  else f"already running on them: {', '.join(clash)}")

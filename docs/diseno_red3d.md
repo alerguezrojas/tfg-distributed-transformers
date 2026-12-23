@@ -96,7 +96,8 @@ tiempo de las fotos cuenta en el tiempo de la época, pero no en los `img/s`.
   de brillo de cada bloque (percentil 99,7 de todo el run: el brillo se puede comparar entre pasos).
 - `GET /api/runs/{id}/flow/frame?step=&sample=`: atención y neuronas de una imagen en un paso.
 - `GET /api/runs/{id}/flow/neuron?sample=&block=&neuron=`: una neurona en todos los pasos.
-- `GET /api/runs/{id}/flow/tensors?step=&block=`: las matrices de un bloque.
+- `GET /api/runs/{id}/flow/tensors?step=&block=`: las matrices de un bloque. Con `tokens=true`, solo
+  los tokens que entran (`x`) y los que salen (`out`).
 
 Los valores viajan en base64 tal como se guardaron (float16; `write`, float32). Un valor no finito (una
 red que diverge) es `null` en las respuestas y no cuenta para la escala. Un fichero dañado se avisa en
@@ -119,24 +120,35 @@ captura) y ViT-B `22122026_193833`.
 
 ## 6. La vista
 
-En *Dentro del modelo*, modo **Red en 3D** (`?mode=net`), solo si el run tiene fotos. Se dibuja con
+En *Dentro del modelo*, modo **Red en 3D**, solo si el run tiene fotos. Se dibuja con
 [three.js](https://github.com/mrdoob/three.js) (MIT), en un fichero aparte que solo se descarga al
 abrirla.
 
-- **Red entera** (`lib/net3d/overview.ts`). Por bloque, arriba los parches a los que mira el token de
-  clase y abajo **todas** las neuronas del MLP, un punto por neurona. El hilo es el token de clase, que
-  acaba en la respuesta. Se unen a él los 24 parches con más atención y las 24 neuronas que más le
-  suman. «Pasar la imagen» recorre la red a cámara lenta; «Ver el entrenamiento» pasa por todas las
-  fotos. Al pulsar una neurona se la sigue durante todo el run.
+- **Red entera** (`lib/net3d/figure.ts`, dónde va cada pieza; `network.ts`, el dibujo). Es la figura
+  del artículo original de ViT con los valores del run. Arriba, el modelo en orden: imagen, parches,
+  tokens, los bloques uno tras otro, el token de clase y la respuesta. Abajo, el bloque que se elija,
+  abierto: tokens que entran, norma, cada cabeza de atención, dónde mira el token de clase, primera
+  suma, norma, **todas** las neuronas y segunda suma. La línea clara es el camino residual.
+- **El camino de la imagen.** Un recorrido de nueve paradas por esa figura (`stop=1…9`). Cada una
+  acerca la cámara a su pieza, dice en palabras llanas qué hace y añade lo que se midió ahí para esa
+  imagen y ese bloque: qué parte de la atención va al 10 % de parches más mirados y cuál es el primero,
+  cuántas neuronas están activas o qué clase gana.
+- «Ver el entrenamiento» pasa por todas las fotos sin mover la cámara. Al pulsar una cabeza se ve solo
+  esa; al pulsar una neurona se la sigue durante todo el run; al pulsar un bloque se abre.
+- **Lo que no se guardó se dibuja vacío y se dice**: los tokens solo existen para la primera imagen, en
+  los pasos con matrices.
 - **Un bloque por dentro** (`lib/net3d/block.ts`). Cada matriz con un cuadro por número y todas a la
   misma escala; los pesos, encima de la matriz que producen. Al señalar un cuadro salen su valor
   guardado, de qué cuenta sale y las filas y columnas que intervienen. `A × V` no se guarda: se calcula
   en el navegador con las dos matrices que sí.
-- **Lo que no es literal**, y la web lo dice: la velocidad de la señal, el fundido entre dos fotos y el
-  color, que satura en el percentil 99,7 del bloque (99,5 de la matriz en la vista de bloque).
+- **Lo que no es literal**: el color, que satura en el percentil 99,7 del bloque (99,5 de la matriz en
+  los tokens y en la vista de bloque), y las líneas, que solo son los 14 parches más mirados y las 14
+  neuronas que más escriben. El token de clase del final es el que sale del último bloque, antes de la
+  última normalización, que no se guarda.
 - En la ficha de cada ViT del catálogo, la misma figura **sin valores** (`ModelView.block`): los tamaños
   salen de la red real con `scripts/build_model_sheets.py`.
 
 Código: `lib/net3d/` no conoce React (`viewer.ts` es la puerta de entrada) y
-`components/inside/Net3D.tsx` pide los datos y guarda el estado en la URL: `step`, `sample`, `block`,
-`head`, `op` y `at`.
+`components/inside/Net3D.tsx` pide los datos y guarda el estado en la URL: `step`, `sample`, `stop`,
+`block`, `head`, `op` (con él se ven las matrices del bloque; 0, todas) y `at`. Es la entrada de *Dentro
+del modelo* cuando el run tiene fotos; sin ellas, lo es el recorrido (`?mode=tour`).

@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
@@ -89,7 +89,11 @@ describe("Console", () => {
   it("opens the run's stream and draws what it sends", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     expect(source.url).toBe(`${RUN}/stream`);
     act(() => source.onopen?.());
     expect(screen.getByText("Following live")).toBeInTheDocument();
@@ -117,7 +121,11 @@ describe("Console", () => {
   it("closes the stream and says how the run ended", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     source.send("update", { events: [ev("run_start", 0), ev("run_end", 5, { status: "failed", error: "CUDA out of memory" })], log: [] });
     source.send("end", { status: "failed" });
     expect(source.closed).toBe(true);
@@ -130,7 +138,11 @@ describe("Console charts and prediction", () => {
   it("draws the batch and GPU charts and sets the prediction next to the measurements", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     act(() => source.onopen?.());
     source.send("update", {
       events: [
@@ -161,7 +173,11 @@ describe("Console charts and prediction", () => {
   it("shows where the step goes, with the gradient sync in the backward label under DDP", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     source.send("update", {
       events: [
         ev("run_start", 0, { model: "vit_small_patch16_224", epochs: 3, select_metric: "auc", world_size: 2 }),
@@ -177,7 +193,11 @@ describe("Console charts and prediction", () => {
   it("warns that a split model's peak is the fullest GPU's and tells a finished run without GPU samples", async () => {
     renderConsole({ ...ESTIMATE, bottleneck: "compute" });
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     source.send("update", {
       events: [
         ev("run_start", 0, { mode: "pipeline", world_size: 1, epochs: 1 }),
@@ -206,7 +226,11 @@ describe("Console errors", () => {
   it("says the server refused the stream instead of inventing an end", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     source.readyState = FakeSource.CLOSED;
     act(() => source.onerror?.());
     expect(screen.getByText("The server refused the stream")).toBeInTheDocument();
@@ -216,7 +240,11 @@ describe("Console errors", () => {
   it("tells a run without events from one still starting", async () => {
     renderConsole();
     await screen.findByRole("heading", { name: "Console", level: 1 });
-    const source = FakeSource.last!;
+    // The page is drawn before its effect opens the stream.
+    const source = await waitFor(() => {
+      expect(FakeSource.last).not.toBeNull();
+      return FakeSource.last!;
+    });
     source.send("update", { events: [], log: [{ n: 1, text: "Entrenamiento completado", anomaly: false }] });
     source.send("end", { status: "completed" });
     expect(screen.getByText("This run has no event stream: the console only shows its log.")).toBeInTheDocument();

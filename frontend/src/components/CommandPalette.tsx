@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import { LANGS, useLang, useT, type Lang } from "../i18n";
@@ -17,6 +17,7 @@ const PAGES: { to: string; label: MessageKey }[] = [
   { to: "/runs", label: "nav.runs" },
   { to: "/compare", label: "nav.compare" },
   { to: "/launch", label: "nav.launch" },
+  { to: "/launch?view=benchmark", label: "palette.benchmark" },
   { to: "/predictor", label: "nav.predictor" },
   { to: "/datasets", label: "nav.dataset" },
   { to: "/models", label: "nav.models" },
@@ -166,10 +167,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label={t("palette.title")}
-        className="palette-pop relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-surface bg-surface border border-ink"
+        className="palette-pop relative flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-surface bg-page shadow-pop"
       >
         <div className="flex items-center gap-2 border-b border-rule-soft px-4">
-          <Search aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-ink-2" />
           <input
             ref={input}
             type="text"

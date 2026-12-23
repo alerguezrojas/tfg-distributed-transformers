@@ -4,25 +4,54 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-23
+
+La web cambia de aspecto, gana portada y permite explorar, descargar, medir y comprobar sin salir de
+ella; se añaden la consola en directo, la red en 3D, la cola de trabajos y tres decoradores.
+
 ### Cambiado
 
-- **Web v2, sistema visual "Mesa"** ([`docs/web_v2.md`](docs/web_v2.md), "Sistema visual"): barra
-  lateral, mesa gris con paneles blancos, todo el ancho de la pantalla, letra más pequeña y ayuda bajo
-  demanda en lugar de párrafos. Las páginas, pestañas y apartados no cambian; los datasets pasan de
-  tarjetas a una lista.
+- **Web v2, sistema visual nuevo** ([`docs/web_v2.md`](docs/web_v2.md), "Sistema visual"), elegido por el
+  autor: claro al estilo de Steep y oscuro al de Linear, con la misma estructura. Sin iconos ni puntos
+  de estado, contenido centrado a un mismo ancho, ayuda que se abre desde el título y botones de al menos
+  24 px. Las páginas, pestañas y apartados se conservan, sin los que se repetían.
+- **Comparar** elige el dataset con tarjetas y enseña cada run elegido con su curva, en el color que tiene
+  en las gráficas. **En curso** enseña cada entrenamiento con su foto, su curva y su cifra, y los trabajos
+  por lo que entrenan en lugar de por su identificador.
+- Los submodelos de MatViT dicen su ancho ("MatViT-S/16 FFN 25 %"); antes salían todos con el mismo nombre.
+- **Respuestas comprimidas** y ficheros de la aplicación guardados por el navegador: la lista de runs
+  pasa de 173 a 24 kB.
 
 ### Corregido
 
+- **La web gastaba cada vez más memoria con un entrenamiento en marcha**: guardaba una copia de los eventos
+  por cada escritura del run (unos 27 MB cada una en un run largo). Ahora guarda una por run.
+- La tabla de runs se salía de la pantalla entre 1280 y 1430 px de ancho.
 - **Curvas de un run**: una métrica que el run no midió (el QWK sin clases ordenadas) salía en la
   leyenda y en la tabla sin ningún valor; ya no aparece.
 - La leyenda de ROC, PR y de la pérdida en la consola ya no pisa el nombre del eje.
 
 ### Añadido
 
+- **Explorar y descargar** ([`docs/web_v2.md`](docs/web_v2.md), 5d): en *Dataset* y *Modelos*,
+  recomendaciones de redes de timm y datasets de MedMNIST aún sin probar, con el motivo de cada una,
+  buscador y descarga desde la web o con `paravit download`.
+- **Cada run frente a su predicción y a un benchmark** de la misma configuración, en la página del run.
+- **Evaluación de una base de datos y del alojamiento de la web**
+  ([`docs/research/web_datos_y_despliegue.md`](docs/research/web_datos_y_despliegue.md)): se recomienda
+  un índice en SQLite sobre los logs y, para enseñarla, una copia de solo lectura.
+- **Portada de la web** ([`docs/web_v2.md`](docs/web_v2.md), 5c): el nombre en grande con imágenes de los
+  datasets girando a su alrededor en 3D, qué hace la herramienta y, debajo, la lista de runs.
+- **Lista de runs con más vida**: los datasets en tarjetas con foto, su mejor resultado y la historia de
+  sus runs, que además filtran la lista; la validación de cada run dibujada en su fila; y los runs
+  agrupados por días. La primera carga ya no espera a leer todos los registros.
+- **Lanzar un benchmark desde *Lanzar***, en su propia pestaña (antes, dentro de *Predictor*, donde
+  quedan los informes). El formulario se ve también en modo solo lectura.
 - **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en
-  *Dentro del modelo*: la red entera con todas sus neuronas, encendidas según lo que calcularon para una
-  imagen, y su evolución durante el entrenamiento; se puede seguir una neurona y entrar en cada bloque
-  para ver todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
+  *Dentro del modelo*: la figura de la arquitectura, de la imagen a la respuesta y con un bloque abierto,
+  rellena con lo que la red calculó para una imagen. Un recorrido de nueve pasos explica cada pieza y da
+  lo que se midió en ella; se ve cambiar durante el entrenamiento, se puede seguir una neurona y ver de
+  cada bloque todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
   los valores son los guardados por el run. La ficha de los ViT del catálogo enseña el mismo bloque sin
   valores. Usa three.js (MIT), que solo se descarga al abrirla.
 - **Captura de la red en movimiento** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md)), base de la
@@ -1945,7 +1974,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0

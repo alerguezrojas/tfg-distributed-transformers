@@ -18,7 +18,7 @@ import type { MessageKey } from "../i18n/en";
 import { fmtInt } from "./format";
 import { NO_VALUE } from "./utils";
 
-export type ViewKey = "confusion" | "per-class" | "curves" | "calibration" | "operating" | "subgroups" | "misclassified" | "samples";
+export type ViewKey = "confusion" | "per-class" | "curves" | "calibration" | "operating" | "samples" | "difficulty" | "subgroups";
 
 /** Short names of the segmented control; the server sends the same keys with its own labels. */
 export const VIEW_LABELS: Record<ViewKey, MessageKey> = {
@@ -27,9 +27,9 @@ export const VIEW_LABELS: Record<ViewKey, MessageKey> = {
   curves: "err.view.curves",
   calibration: "err.view.calibration",
   operating: "err.view.operating",
-  subgroups: "err.view.subgroups",
-  misclassified: "err.view.misclassified",
   samples: "err.view.samples",
+  difficulty: "err.view.difficulty",
+  subgroups: "err.view.subgroups",
 };
 
 const ORDER = Object.keys(VIEW_LABELS) as ViewKey[];
@@ -44,7 +44,9 @@ export function orderedViews(views: ErrorView[]): ErrorView[] {
 
 /** The view to show: the wanted one if it exists, else the first with data. */
 export function chosenView(wanted: string | null, ordered: ErrorView[]): ErrorView | undefined {
-  return ordered.find((v) => v.key === wanted) ?? ordered[0];
+  // The mistakes are a filter of the samples since they stopped being a view of their own.
+  const key = wanted === "misclassified" ? "samples" : wanted;
+  return ordered.find((v) => v.key === key) ?? ordered[0];
 }
 
 /** '14' to 'Epoch 14, the best one'. */

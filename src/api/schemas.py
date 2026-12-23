@@ -35,6 +35,9 @@ class RunRow(BaseModel):
     energy_kwh: float | None = None
     epochs_done: int = 0
     planned_epochs: int | None = None
+    curve: list[float] = Field(default_factory=list, description="Validation value of ``metric_name`` "
+                               "after each epoch, to draw how the run learned; a long run is thinned "
+                               "to a few dozen points, always with its best and its last.")
 
 
 class BestRun(BaseModel):
@@ -1043,6 +1046,41 @@ class RunPredictionRow(BaseModel):
     throughput: str
     skipped: str = ""
     notes: list[str] = []
+    benchmark_s: float | None = Field(
+        default=None, description="The same epoch by a benchmark of the same network, GPU, image "
+                                  "size, batch and precision (null without one).")
+    benchmark_error_pct: float | None = None
+
+
+class RunCheckRow(BaseModel):
+    """One quantity: what was predicted, what a benchmark says and what the run measured."""
+
+    key: str = Field(description="epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) "
+                                 "| energy (Wh per epoch) | f1 (BigEarthNet only)")
+    predicted: float | None = None
+    benchmark: float | None = None
+    measured: float
+    predicted_error_pct: float | None = Field(default=None, description="(predicted - measured) / measured.")
+    benchmark_error_pct: float | None = None
+
+
+class RunCheckView(BaseModel):
+    """A run against its prediction and a benchmark of the same setup."""
+
+    available: bool = Field(description="False when there is nothing to compare; ``reason`` says why.")
+    reason: str = ""
+    rows: list[RunCheckRow] = []
+    setup: str = Field(default="", description="The setup both were asked about, in one line.")
+    no_prediction: str = Field(default="", description="Why there is no prediction.")
+    prediction_notes: list[str] = []
+    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
+    benchmark_id: str | None = None
+    no_benchmark: str = Field(default="", description="Why no benchmark report can be compared.")
+    benchmark_notes: list[str] = []
+    run_notes: list[str] = Field(default=[], description="What the run measured and cannot be compared.")
+    gpu: str | None = Field(default=None, description="GPU a benchmark has to run on to be comparable.")
+    can_measure: bool = Field(default=False, description="Whether a benchmark of this setup could be "
+                                                         "compared (one GPU or DDP).")
 
 
 class RunPredictions(BaseModel):

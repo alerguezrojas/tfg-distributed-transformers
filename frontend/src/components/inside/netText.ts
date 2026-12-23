@@ -1,6 +1,7 @@
 import { t, type TFunction } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import type { FlowShape } from "../../lib/api";
+import { STOPS, type PieceKey, type StopKey } from "../../lib/net3d/figure";
 import type { Cell } from "../../lib/net3d/block";
 import { tokensOf } from "../../lib/net3d/data";
 import { blockLayout, type Slab } from "../../lib/net3d/layout";
@@ -30,6 +31,40 @@ export function formulaOf(c: Cell, shape: FlowShape): string {
   const key = "qkv".includes(slab.key) ? "qkv" : slab.key;
   const size = shape.dim / shape.heads;
   return t(`net.f.${key}` as MessageKey, { t: row + 1, c: col + 1, h: Math.floor(col / size) + 1 });
+}
+
+const sizesOf = (s: FlowShape) => ({
+  n: tokensOf(s), p: s.grid[0]! * s.grid[1]!, gh: s.grid[0]!, gw: s.grid[1]!, d: s.dim, h: s.heads, u: fmtInt(s.units), b: s.blocks,
+});
+
+/** Name and size written under each piece of the figure. */
+export function pieceText(k: PieceKey, s: FlowShape): { name: string; size?: string } {
+  const z = sizesOf(s);
+  const tokens = t("net.size", { r: z.n, c: z.d });
+  switch (k) {
+    case "patches": return { name: t("net.p.patches", z), size: t("net.size", { r: z.gh, c: z.gw }) };
+    case "tokens": return { name: t("net.p.tokens"), size: tokens };
+    case "input": return { name: t("net.p.input"), size: tokens };
+    case "final": return { name: t(s.has_cls ? "net.p.final" : "net.p.finalMean"), size: t("net.p.numbers", z) };
+    case "heads": return { name: t(s.heads === 1 ? "net.p.head1" : "net.p.heads", z) };
+    case "looks": return { name: t(s.has_cls ? "net.p.looks" : "net.p.looksMean") };
+    case "neurons": return { name: t("net.p.neurons", z) };
+    case "norm1": case "norm2": return { name: t("net.p.norm") };
+    case "sum1": case "sum2": return { name: t("net.p.sum") };
+    case "stack": return { name: t("net.p.stack", z) };
+    default: return { name: t(`net.p.${k}` as MessageKey) };
+  }
+}
+
+/** The stops of the walk through the network: numbered name and what happens there. */
+export function walkStops(s: FlowShape, t: TFunction): { key: StopKey; name: string; text: string }[] {
+  const z = sizesOf(s);
+  const own = (key: StopKey) => !s.has_cls && (key === "attention" || key === "tokens" || key === "final");
+  return STOPS.map((key, i) => ({
+    key,
+    name: `${i + 1}. ${t(`net.w.${key}` as MessageKey)}`,
+    text: t(`net.w.${key}.text${own(key) ? "Mean" : ""}` as MessageKey, z),
+  }));
 }
 
 /** The operations of a block in order: numbered name and what it does, with the sizes of the network. */

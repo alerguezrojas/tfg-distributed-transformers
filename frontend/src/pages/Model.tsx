@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
@@ -44,7 +43,6 @@ export function ModelPage() {
       <SectionNav items={SECTIONS.filter(([id]) => id !== "block" || q.data?.block).map(([id, label]) => ({ id, label: t(label) }))} />
       <Page className="flex flex-col gap-4">
         <Link to="/models" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
-          <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
           {t("md.page.back")}
         </Link>
         {q.isPending && <p className="text-ink-2">{t("md.page.loading")}</p>}
@@ -290,7 +288,6 @@ function Facts({ view }: { view: ModelView }) {
             {view.papers.map((p) => (
               <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="w-fit">
                 {p.title}
-                <ExternalLink aria-hidden size={12} strokeWidth={1.6} className="ml-1 inline align-baseline" />
                 <span className="sr-only"> {t("nav.newTab")}</span>
                 <span className="block text-xs text-ink-2">{p.authors}, {p.year}</span>
               </a>
@@ -298,7 +295,6 @@ function Facts({ view }: { view: ModelView }) {
             {view.doc_url && (
               <a href={view.doc_url} target="_blank" rel="noreferrer" className="w-fit">
                 {t("md.facts.docs")}
-                <ExternalLink aria-hidden size={12} strokeWidth={1.6} className="ml-1 inline align-baseline" />
                 <span className="sr-only"> {t("nav.newTab")}</span>
               </a>
             )}

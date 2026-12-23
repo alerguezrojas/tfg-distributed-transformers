@@ -222,13 +222,15 @@ export function scatterOption(rows: RunPredictionRow[], names: Map<string, strin
 
 export function runsTable(rows: RunPredictionRow[], names: Map<string, string>): TableData {
   return {
-    header: [msg("cmp.chart.run"), msg("pred.cost.gpu"), msg("pred.c.hPredEpoch"), msg("pred.c.hMeasEpoch"), msg("pred.r.hError"), msg("pred.r.hKind")],
+    header: [msg("cmp.chart.run"), msg("pred.cost.gpu"), msg("pred.c.hPredEpoch"), msg("pred.r.hError"), msg("pred.r.hBenchmark"), msg("pred.r.hError"), msg("pred.c.hMeasEpoch"), msg("pred.r.hKind")],
     rows: rows.map((r) => [
       names.get(r.run_id) ?? r.run_id,
       r.gpu ?? "-",
       r.predicted_s?.toFixed(1) ?? "-",
-      r.measured_s?.toFixed(1) ?? "-",
       fmtError(r.error_pct),
+      r.benchmark_s?.toFixed(1) ?? "-",
+      fmtError(r.benchmark_error_pct),
+      r.measured_s?.toFixed(1) ?? "-",
       r.kind,
     ]),
   };

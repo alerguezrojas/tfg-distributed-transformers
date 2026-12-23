@@ -6,7 +6,7 @@ import { fmtInt } from "../../lib/format";
 import { badNumbers, configOf, type DiffKey, strategyAllowed, strategyOf, toggleGpu, withConfig, withStrategy, type FormState, type Preset } from "../../lib/launch";
 import { modelName } from "../../lib/names";
 import { cn } from "../../lib/utils";
-import { Check, Help, Input, Segmented, Select } from "../ui/primitives";
+import { Check, Input, Segmented, Select, Titled } from "../ui/primitives";
 import { WholeInput } from "./common";
 
 type Change = (next: FormState) => void;
@@ -16,11 +16,10 @@ function Step({ title, lead, children }: { title: string; lead?: string; childre
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="panel">
-      <div className="flex min-h-11 items-center gap-1 border-b border-rule-soft px-4 py-1.5">
-        <h2 id={id} className="m-0 text-base font-semibold">{title}</h2>
-        {lead && <Help about={title}>{lead}</Help>}
+      <div id={id} className="px-5 pt-4">
+        <Titled title={title} help={lead} className="text-base font-semibold" />
       </div>
-      <div className="flex min-w-0 flex-col gap-4 p-4">{children}</div>
+      <div className="flex min-w-0 flex-col gap-4 px-5 pt-3 pb-5">{children}</div>
     </div>
   );
 }

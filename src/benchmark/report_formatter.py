@@ -308,6 +308,12 @@ class ReportFormatter:
             writer.writerow(["#sizes", report.dataset_train, report.dataset_val,
                               report.nfs_factor])
 
+            # Entrada con la que se midió: un run a otra resolución no es comparable
+            if report.img_size:
+                writer.writerow(["#input", "img_size", "in_chans", "grad_checkpointing", "grad_accum_steps"])
+                writer.writerow(["#input", report.img_size, report.in_chans or "",
+                                 int(report.grad_checkpointing), report.grad_accum_steps])
+
             # Memoria del modelo
             writer.writerow(["#model_mem", "weight_mb", "gradient_mb", "optimizer_mb",
                               "activation_mb_per_image", "total_static_mb"])

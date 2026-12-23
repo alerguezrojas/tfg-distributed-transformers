@@ -4,13 +4,16 @@ import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { api, type FlowIndex, type FlowShape } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
-import { rampCss, type Cell } from "../../lib/net3d/block";
+import type { Cell } from "../../lib/net3d/block";
 import type { Matrix } from "../../lib/net3d/data";
+import { looksAt, STOPS, type StopKey } from "../../lib/net3d/figure";
 import type { Ink } from "../../lib/net3d/layout";
+import { LINKS } from "../../lib/net3d/network";
+import { rampCss } from "../../lib/net3d/ramps";
 import { cn } from "../../lib/utils";
-import { Button, Fold, Segmented, Select } from "../ui/primitives";
+import { Button, Check, Fold, Segmented, Select } from "../ui/primitives";
 import type { NetParam } from "./netParams";
-import { blockSteps, fmtValue, formulaOf, matrixLabel } from "./netText";
+import { blockSteps, fmtValue, formulaOf, matrixLabel, walkStops } from "./netText";
 
 const percent = (p: number | null | undefined): string => (p == null ? "-" : `${(100 * p).toFixed(p < 0.0995 ? 1 : 0)} %`);
 
@@ -148,36 +151,71 @@ function Answer({ index: x, probs, truth }: { index: FlowIndex; probs: (number |
   );
 }
 
-export function OverviewPanel({ runId, index: x, sample, snap, head, change, neuron, links, units, onSample, onHead, onChange, onForget, onPass, onRecenter, onBlock }: {
+/** Beside the whole network: the walk through it, the open block and the image. */
+export function OverviewPanel({ runId, index: x, sample, snap, stop, block, kept, head, change, neuron, units, looks, onSample, onHead, onChange, onForget, onRecenter, onSet }: {
   runId: string;
   index: FlowIndex;
   sample: number;
   snap: FlowIndex["snapshots"][number];
+  stop: StopKey | null;
+  block: number;
+  /** The tokens of this image were stored at this step. */
+  kept: boolean;
   head: number | null;
   change: boolean;
   neuron: { block: number; index: number } | null;
-  links: number;
   units: Matrix | null;
+  /** Attention over the patches in the open block, as it was measured. */
+  looks: Float32Array | null;
   onSample: (s: number) => void;
   onHead: (h: number | null) => void;
   onChange: (on: boolean) => void;
   onForget: () => void;
-  onPass: () => void;
   onRecenter: () => void;
-  onBlock: (b: number) => void;
+  onSet: (updates: Partial<Record<NetParam, number | null>>) => void;
 }) {
   const t = useT();
   const s = x.shape!;
+  const stops = walkStops(s, t);
+  const at = stop ? STOPS.indexOf(stop) : -1;
+  const go = (i: number) => {
+    onSet({ stop: i < 0 ? null : i + 1 });
+    if (i === at) onRecenter();
+  };
   return (
     <>
-      <Group title={t("net.images")}>
-        <ImagePicker index={x} sample={sample} onSample={onSample} />
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={onPass}>{t("net.pass")}</Button>
+      <Group title={t("net.walk")}>
+        <div className="flex gap-2">
+          <Button disabled={at < 0} onClick={() => go(at - 1)}>{t("net.prev")}</Button>
+          <Button primary disabled={at === stops.length - 1} onClick={() => go(at + 1)}>{t(at < 0 ? "net.begin" : "net.next")}</Button>
           <Button onClick={onRecenter}>{t("net.recenter")}</Button>
         </div>
+        <ol className="m-0 flex list-none flex-col p-0 text-ui">
+          <StepRow on={at < 0} onClick={() => go(-1)} name={t("net.whole")} text={t("net.whole.text", { b: s.blocks })} />
+          {stops.map((w, i) => (
+            <StepRow
+              key={w.key} on={at === i} onClick={() => go(i)} name={w.name} text={w.text}
+              more={<Measured stop={w.key} index={x} snap={snap} sample={sample} block={block} head={head} kept={kept} units={units} looks={looks} />}
+            />
+          ))}
+        </ol>
       </Group>
-      <Group title={t("net.answer")}>
+      <Group title={t("net.open")}>
+        <div className="flex flex-wrap gap-2">
+          <Select aria-label={t("net.open")} value={block} onChange={(e) => onSet({ block: Number(e.target.value) + 1 })}>
+            {Array.from({ length: s.blocks }, (_, b) => <option key={b} value={b}>{t("net.block", { n: b + 1 })}</option>)}
+          </Select>
+          <Button onClick={() => onSet({ op: 0, block: block + 1 })}>{t("net.matrices")}</Button>
+        </div>
+        {s.heads > 1 && (
+          <Select aria-label={t("net.head")} value={head ?? ""} onChange={(e) => onHead(e.target.value === "" ? null : Number(e.target.value))}>
+            <option value="">{t("net.head.all")}</option>
+            {Array.from({ length: s.heads }, (_, h) => <option key={h} value={h}>{t("net.head.only", { n: h + 1 })}</option>)}
+          </Select>
+        )}
+      </Group>
+      <Group title={t("net.images")}>
+        <ImagePicker index={x} sample={sample} onSample={onSample} />
         <Answer index={x} probs={snap.probs[sample] ?? []} truth={x.samples[sample]?.label ?? []} />
       </Group>
       <Group title={t("net.neuron")}>
@@ -188,37 +226,56 @@ export function OverviewPanel({ runId, index: x, sample, snap, head, change, neu
         )}
       </Group>
       <Group title={t("net.colour")}>
-        <Segmented
-          label={t("net.colour")}
-          options={[
-            { value: "act", label: t("net.colour.act") },
-            { value: "change", label: t("net.colour.change") },
-          ]}
-          value={change ? "change" : "act"}
-          onChange={(v) => onChange(v === "change")}
-        />
-        <Key ink="neurons">{t(change ? "net.key.change" : "net.key.units")}</Key>
-      </Group>
-      <Group title={t("net.head")}>
-        <Select aria-label={t("net.head")} value={head ?? ""} onChange={(e) => onHead(e.target.value === "" ? null : Number(e.target.value))}>
-          <option value="">{t("net.head.mean")}</option>
-          {Array.from({ length: s.heads }, (_, h) => <option key={h} value={h}>{t("net.head.n", { n: h + 1 })}</option>)}
-        </Select>
         <Key ink="attention">{t(s.has_cls ? "net.key.attn" : "net.key.attnMean")}</Key>
-      </Group>
-      <Group title={t("net.inside")}>
-        <div className="flex flex-wrap gap-1">
-          {Array.from({ length: s.blocks }, (_, b) => (
-            <Button key={b} className="tnum min-w-9 justify-center px-1.5" aria-label={t("net.enterBlock", { n: b + 1 })} onClick={() => onBlock(b)}>{b + 1}</Button>
-          ))}
-        </div>
+        <Key ink="neurons">{t(change ? "net.key.change" : "net.key.units")}</Key>
+        <Key ink="signed">{t("net.key.signed")}</Key>
+        <Check label={t("net.showChange")} checked={change} onChange={(e) => onChange(e.target.checked)} />
       </Group>
       <Fold summary={t("net.about")}>
-        <p className="m-0 text-ui text-ink-2">{t(s.has_cls ? "net.note" : "net.noteMean", { n: links })}</p>
+        <p className="m-0 text-ui text-ink-2">{t(s.has_cls ? "net.note" : "net.noteMean", { n: LINKS })}</p>
         {x.notes.map((n) => <p key={n} className="m-0 text-ui text-ink-2">{n}</p>)}
       </Fold>
     </>
   );
+}
+
+/** What was measured at a stop of the walk, for this image, step and block. */
+function Measured({ stop, index: x, snap, sample, block, head, kept, units, looks }: {
+  stop: StopKey;
+  index: FlowIndex;
+  snap: FlowIndex["snapshots"][number];
+  sample: number;
+  block: number;
+  head: number | null;
+  kept: boolean;
+  units: Matrix | null;
+  looks: Float32Array | null;
+}) {
+  const t = useT();
+  const s = x.shape!;
+  if (stop === "tokens" || stop === "final") return kept ? null : <p className="m-0 text-ink-2">{t("net.tokensKept")}</p>;
+  if (stop === "attention" && looks) {
+    const top = Math.max(1, Math.round(looks.length / 10));
+    const { best, share } = looksAt(looks, top);
+    if (!(share > 0)) return null;
+    return (
+      <p className="tnum m-0">
+        {t(head === null ? "net.now.attention" : "net.now.attentionHead", {
+          b: block + 1, h: (head ?? 0) + 1, k: top, v: percent(share), r: Math.floor(best / s.grid[1]!) + 1, c: (best % s.grid[1]!) + 1,
+        })}
+      </p>
+    );
+  }
+  if (stop === "mlp" && units) {
+    const on = units.data.subarray(block * s.units, (block + 1) * s.units).reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
+    return <p className="tnum m-0">{t(s.has_cls ? "net.now.mlp" : "net.now.mlpMean", { b: block + 1, k: fmtInt(on), u: fmtInt(s.units) })}</p>;
+  }
+  if (stop === "answer") {
+    const p = snap.probs[sample] ?? [];
+    const best = p.reduce<number>((m, v, i) => ((v ?? -1) > (p[m] ?? -1) ? i : m), 0);
+    return p[best] == null ? null : <p className="tnum m-0">{t("net.now.answer", { c: x.classes[best]!, v: percent(p[best]) })}</p>;
+  }
+  return null;
 }
 
 function Followed({ runId, index: x, sample, step, neuron, value, onForget }: {
@@ -273,7 +330,7 @@ export function BlockPanel({ index: x, block, sample, op, head, moment, hasTenso
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <Button onClick={() => onSet({ block: null, op: null })}><ArrowLeft size={15} aria-hidden />{t("net.whole")}</Button>
+        <Button onClick={() => onSet({ op: null })}><ArrowLeft size={15} aria-hidden />{t("net.whole")}</Button>
         <span className="flex gap-1">
           <Button aria-label={t("net.prevBlock")} disabled={block === 0} onClick={() => onSet({ block })}><ArrowLeft size={15} aria-hidden /></Button>
           <Button aria-label={t("net.nextBlock")} disabled={block === s.blocks - 1} onClick={() => onSet({ block: block + 2 })}><ArrowRight size={15} aria-hidden /></Button>
@@ -298,7 +355,7 @@ export function BlockPanel({ index: x, block, sample, op, head, moment, hasTenso
       <Group title={t("net.value")}>
         <div className="min-h-24 text-ui">{cell ? <Reading cell={cell} index={x} token={token} /> : <p className="m-0 text-ink-2">{t("net.valueHint")}</p>}</div>
       </Group>
-      <StepList shape={s} op={op} onOp={(i) => onSet({ op: i === null ? null : i + 1 })} />
+      <StepList shape={s} op={op} onOp={(i) => onSet({ op: i === null ? 0 : i + 1 })} />
       {s.heads > 1 && (
         <Group title={t("net.head")}>
           <Select aria-label={t("net.head")} value={head} onChange={(e) => onSet({ head: Number(e.target.value) + 1 })}>
@@ -321,23 +378,33 @@ export function BlockPanel({ index: x, block, sample, op, head, moment, hasTenso
 /** The operations of a block in order; the open one says what it does. */
 function StepList({ shape: s, op, onOp }: { shape: FlowShape; op: number | null; onOp: (i: number | null) => void }) {
   const t = useT();
+  const steps = blockSteps(s, t);
   return (
     <Group title={t("net.steps")}>
+      <div className="flex gap-2">
+        <Button disabled={op === null} onClick={() => onOp(op ? op - 1 : null)}>{t("net.prev")}</Button>
+        <Button primary disabled={op === steps.length - 1} onClick={() => onOp(op === null ? 0 : op + 1)}>{t(op === null ? "net.begin" : "net.next")}</Button>
+      </div>
       <ol className="m-0 flex list-none flex-col p-0 text-ui">
         <StepRow on={op === null} onClick={() => onOp(null)} name={t("net.allBlock")} />
-        {blockSteps(s, t).map((st, i) => <StepRow key={st.name} on={op === i} onClick={() => onOp(i)} name={st.name} text={st.text} />)}
+        {steps.map((st, i) => <StepRow key={st.name} on={op === i} onClick={() => onOp(i)} name={st.name} text={st.text} />)}
       </ol>
     </Group>
   );
 }
 
-function StepRow({ on, name, text, onClick }: { on: boolean; name: string; text?: string; onClick: () => void }) {
+function StepRow({ on, name, text, more, onClick }: { on: boolean; name: string; text?: string; more?: ReactNode; onClick: () => void }) {
   return (
     <li className={cn("border-l-2 pl-3", on ? "border-ink" : "border-rule")}>
       <button type="button" aria-expanded={text ? on : undefined} aria-current={on ? "step" : undefined} onClick={onClick} className={cn("w-full cursor-pointer py-1 text-left", on ? "font-semibold text-ink" : "text-ink-2 hover:text-ink")}>
         {name}
       </button>
-      {on && text && <p className="m-0 pb-2">{text}</p>}
+      {on && text && (
+        <div className="flex flex-col gap-2 pb-2">
+          <p className="m-0">{text}</p>
+          {more}
+        </div>
+      )}
     </li>
   );
 }

@@ -1,21 +1,27 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT, type TFunction } from "../i18n";
 import type { MessageKey } from "../i18n/en";
-import type { JobRow, LiveGpu, LiveRun, RemoteSync } from "../lib/api";
+import { api, type LiveGpu, type LiveRun, type RemoteSync } from "../lib/api";
+import { benchStep } from "../lib/benchmark";
 import { IDLE_MS, isTraining, REMOTE_STALE_S, remoteHealth, runFraction, secondsSince } from "../lib/liveBoard";
 import { LIVE_MS, liveText } from "../lib/live";
 import { NOTIFY_FLAG, notifyPermission, useLiveBoard, type NotifyPermission } from "../lib/liveHooks";
-import { runHeading } from "../lib/names";
+import { modelName, runHeading } from "../lib/names";
 import { splitTitle } from "../lib/runs";
 import { useStoredFlag } from "../lib/storedFlag";
-import { fmtDateTime, fmtInt } from "../lib/format";
+import { fmtInt } from "../lib/format";
 import { fmtDate, fmtDuration, fmtMetric, NO_VALUE } from "../lib/utils";
 import { Page } from "../components/Layout";
-import { EmptyState, LevelIcon, PageHead, Section, StatePill, TD, TH, toneOf, Toggle } from "../components/ui/primitives";
+import { DatasetPicture } from "../components/dataset/DatasetPicture";
+import { JobsList } from "../components/launch/JobsList";
+import { QueueSection } from "../components/launch/QueueSection";
+import { Curve } from "../components/runs/Curve";
+import { EmptyState, Level, PageHead, Section, StateText, TD, TH, Toggle } from "../components/ui/primitives";
 
-/** Everything running on this machine's logs: runs training or gone silent, web jobs still
- * starting and the runs that ended in the last hours, with browser notifications on request. */
+/** What this machine is doing: the runs training or gone silent, the queue, the jobs launched from
+ * the web and the remote clusters, with browser notifications on request. */
 export function LivePage() {
   const t = useT();
   const { data, error, isPending } = useLiveBoard();
@@ -31,8 +37,9 @@ export function LivePage() {
       ) : (
         <>
           <Section title={t("live.training")} description={t("live.trainingLead")}>
+            <Measuring />
             {data.active.length ? (
-              <ul className="m-0 flex list-none flex-col p-0">
+              <ul className="m-0 flex list-none flex-col gap-4 p-0">
                 {data.active.map((item) => (
                   <ActiveRun key={item.run.id} item={item} now={data.now} />
                 ))}
@@ -43,11 +50,8 @@ export function LivePage() {
               </EmptyState>
             )}
           </Section>
-          {data.jobs.length > 0 && (
-            <Section title={t("live.jobs")} description={t("live.jobsLead")}>
-              <Jobs jobs={data.jobs} now={data.now} />
-            </Section>
-          )}
+          <LocalQueue />
+          <JobsList />
           {(data.remotes ?? []).length > 0 && (
             <Section title={t("live.remotes")} description={t("live.remotesLead")}>
               <ul className="m-0 flex list-none flex-col gap-6 p-0">
@@ -57,13 +61,30 @@ export function LivePage() {
               </ul>
             </Section>
           )}
-          <Section title={t("live.ended")} description={t("live.endedLead", { h: data.recent_hours })}>
-            {data.ended.length ? <Ended items={data.ended} /> : <p className="m-0 text-ui text-ink-2">{t("live.noneEnded")}</p>}
-          </Section>
         </>
       )}
     </Page>
   );
+}
+
+/** The benchmark in course, if any: it holds the GPU, so nothing else can start. */
+function Measuring() {
+  const t = useT();
+  const jobs = useQuery({ queryKey: ["benchmark-jobs"], queryFn: api.benchmarkJobs, staleTime: 0, refetchInterval: (q) => (q.state.data?.[0]?.status === "running" ? 4000 : 20_000) });
+  const job = jobs.data?.[0];
+  if (job?.status !== "running") return null;
+  return (
+    <p className="m-0 pb-3">
+      <Link to="/launch?view=benchmark">{t("bench.measuring", { model: job.model ? modelName(job.model) : job.config })}</Link> <span className="text-ink-2">{benchStep(job)}</span>
+    </p>
+  );
+}
+
+/** The queue of this machine. The options of Launch say whether this page may change it. */
+function LocalQueue() {
+  const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
+  const o = options.data;
+  return <QueueSection readOnly={!o || o.read_only} locked={!!o && !o.read_only && o.write_locked} known={!!o} />;
 }
 
 function NotifyControl() {
@@ -128,145 +149,82 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
   const quiet = secondsSince(item.last_event_at, now);
   const where = liveText(item.progress) || (run.planned_epochs ? t("runs.live.epochs", { done: run.epochs_done, total: run.planned_epochs }) : "");
   return (
-    <li className="flex flex-col gap-3 border-b border-rule py-4 first:pt-0 last:border-b-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <Link to={`/runs/${run.id}/console`} className="font-semibold text-ink [overflow-wrap:anywhere] hover:underline" title={run.model || undefined}>
-            {name}
-          </Link>
-          {details && <span className="text-ui text-ink-2">{details}</span>}
-          <span className="text-ui text-ink-2">{run.env}</span>
-          {item.job_id && (
-            <Link to={`/launch/jobs/${item.job_id}`} className="text-ui">
-              {t("live.job")}
-            </Link>
-          )}
-        </div>
-        <StatePill tone={training ? "ok" : "warn"}>{run.state_label}</StatePill>
+    <li className="panel flex min-w-0 overflow-hidden max-md:flex-col">
+      <div aria-hidden className="flex shrink-0 bg-surface-2 max-md:h-24 md:w-44">
+        <DatasetPicture dataset={run.dataset} />
       </div>
-      {frac != null && (
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between gap-4 text-xs text-ink-2">
-            <span>{where}</span>
-            <span className="tabular-nums">{pct == null ? NO_VALUE : `${fmtInt(pct, 1)} %`}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <div className="min-w-0">
+            <h3 className="m-0 text-lg leading-7 font-medium [overflow-wrap:anywhere]">
+              <Link to={`/runs/${run.id}/console`} className="text-ink hover:text-ink hover:underline" title={run.model || undefined}>
+                {name}
+              </Link>
+            </h3>
+            <p className="m-0 flex flex-wrap gap-x-3 text-ui text-ink-2">
+              {details && <span>{details}</span>}
+              <span>{run.env}</span>
+              {item.job_id && <Link to={`/launch/jobs/${item.job_id}`}>{t("live.job")}</Link>}
+            </p>
           </div>
-          <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
-            <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct ?? 0}%` }} />
-          </div>
+          {/* Training is what this section is about: only another state is said. */}
+          {!training && <StateText tone="warn">{run.state_label}</StateText>}
         </div>
-      )}
-      <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Fact label={t("live.elapsed")} value={fmtDuration(elapsed)} />
-        <Fact label={t("live.eta")} value={item.eta ? fmtDate(item.eta) : NO_VALUE} />
-        <Fact
-          label={t("live.best", { metric: run.metric_name })}
-          value={fmtMetric(run.best_val)}
-          sub={item.best_epoch != null ? t("console.atEpoch", { n: item.best_epoch }) : undefined}
-        />
-        <Fact
-          label={t("live.rate")}
-          value={item.samples_per_s != null ? fmtInt(item.samples_per_s) : NO_VALUE}
-          sub={PER_PROCESS.has(run.mode) ? t("live.perProcess") : undefined}
-        />
-        <Fact label={t("live.lastEvent")} value={quiet == null ? NO_VALUE : t("live.ago", { time: fmtDuration(quiet) })} />
-        <Fact
-          label={t("live.alerts")}
-          value={item.criticals || item.warnings ? t("live.alertCount", { c: item.criticals, w: item.warnings }) : t("live.noAlerts")}
-        />
-      </dl>
-      {item.gpus.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-ui">
-          {item.gpus.map((g, i) => (
-            <li key={i} className="tabular-nums">
-              <span className="text-ink-2">{t("live.gpu", { i, name: g.name })}</span> <span>{gpuText(g)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {item.last_alert && (
-        <p className="m-0 flex items-start gap-2 text-ui">
-          <LevelIcon level={item.last_alert.level === "critical" ? "error" : "warn"} className="mt-0.5" />
-          <span>
-            {item.last_alert.message}
-            {item.last_alert.epoch != null && <span className="text-ink-2"> {t("live.inEpoch", { n: item.last_alert.epoch })}</span>}
-          </span>
-        </p>
-      )}
+        <div className="grid items-end gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div>
+            <p className="m-0 flex items-baseline gap-1.5">
+              <span className="tnum text-[2rem] leading-10 font-medium tracking-tight">{fmtMetric(run.best_val)}</span>
+              <span className="text-ui text-ink-2">{run.metric_name}</span>
+            </p>
+            <p className="m-0 text-xs text-ink-2">{item.best_epoch != null ? t("live.bestAt", { n: item.best_epoch }) : t("live.noBest")}</p>
+          </div>
+          <Curve values={run.curve ?? []} fill h={64} />
+        </div>
+        {frac != null && (
+          <div className="flex flex-col gap-1.5">
+            <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
+              <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct ?? 0}%` }} />
+            </div>
+            <div className="flex justify-between gap-4 text-ui text-ink-2">
+              <span>{where}</span>
+              <span className="tabular-nums">{pct == null ? NO_VALUE : `${fmtInt(pct, 1)} %`}</span>
+            </div>
+          </div>
+        )}
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-5">
+          <Fact label={t("live.elapsed")} value={fmtDuration(elapsed)} />
+          <Fact label={t("live.eta")} value={item.eta ? fmtDate(item.eta) : NO_VALUE} />
+          <Fact
+            label={t("live.rate")}
+            value={item.samples_per_s != null ? fmtInt(item.samples_per_s) : NO_VALUE}
+            sub={PER_PROCESS.has(run.mode) ? t("live.perProcess") : undefined}
+          />
+          <Fact label={t("live.lastEvent")} value={quiet == null ? NO_VALUE : t("live.ago", { time: fmtDuration(quiet) })} />
+          <Fact
+            label={t("live.alerts")}
+            value={item.criticals || item.warnings ? t("live.alertCount", { c: item.criticals, w: item.warnings }) : t("live.noAlerts")}
+          />
+        </dl>
+        {item.gpus.length > 0 && (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-ui">
+            {item.gpus.map((g, i) => (
+              <li key={i} className="tabular-nums">
+                <span className="text-ink-2">{t("live.gpu", { i, name: g.name })}</span> <span>{gpuText(g)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {item.last_alert && (
+          <p className="m-0 text-ui">
+            <Level level={item.last_alert.level === "critical" ? "error" : "warn"} />
+            <span>
+              {item.last_alert.message}
+              {item.last_alert.epoch != null && <span className="text-ink-2"> {t("live.inEpoch", { n: item.last_alert.epoch })}</span>}
+            </span>
+          </p>
+        )}
+      </div>
     </li>
-  );
-}
-
-function Jobs({ jobs, now }: { jobs: JobRow[]; now: number }) {
-  const t = useT();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-ui">
-        <thead>
-          <tr>
-            <th className={TH}>{t("live.col.job")}</th>
-            <th className={TH}>{t("live.col.model")}</th>
-            <th className={TH}>{t("live.col.state")}</th>
-            <th className={TH}>{t("live.col.launched")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map((j) => (
-            <tr key={j.id} className="group">
-              <td className={TD}>
-                <Link to={`/launch/jobs/${j.id}`}>{j.id}</Link>
-              </td>
-              <td className={TD}>{j.model ?? j.config}</td>
-              <td className={TD}>
-                <StatePill tone={j.status === "running" ? "info" : j.status === "failed" ? "error" : "neutral"}>
-                  {j.status === "running" ? t("live.starting") : j.status === "failed" ? t("live.jobFailed", { code: j.exit_code ?? "?" }) : t("live.jobEnded")}
-                </StatePill>
-              </td>
-              <td className={`${TD} tabular-nums`}>{t("live.ago", { time: fmtDuration(secondsSince(j.started, now)) })}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Ended({ items }: { items: LiveRun[] }) {
-  const t = useT();
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-ui">
-        <thead>
-          <tr>
-            <th className={TH}>{t("live.col.run")}</th>
-            <th className={TH}>{t("live.col.state")}</th>
-            <th className={TH}>{t("live.col.best")}</th>
-            <th className={TH}>{t("live.col.duration")}</th>
-            <th className={TH}>{t("live.col.ended")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const r = item.run;
-            return (
-              <tr key={r.id} className="group">
-                <td className={TD}>
-                  <Link to={`/runs/${r.id}`} className="font-medium" title={r.model || undefined}>
-                    {runHeading(r.model, r.dataset)}
-                  </Link>
-                  <span className="ml-2 text-ink-2">{splitTitle(r.title).details}</span>
-                </td>
-                <td className={TD}>
-                  <StatePill tone={toneOf(r.tone)}>{r.state_label}</StatePill>
-                </td>
-                <td className={`${TD} tabular-nums`}>{r.best_val != null ? `${r.metric_name} ${fmtMetric(r.best_val)}` : NO_VALUE}</td>
-                <td className={`${TD} tabular-nums`}>{fmtDuration(r.duration_s)}</td>
-                <td className={`${TD} tabular-nums`}>{item.ended_at != null ? fmtDateTime(new Date(item.ended_at * 1000)) : NO_VALUE}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -298,12 +256,12 @@ function Remote({ remote: r, now }: { remote: RemoteSync; now: number }) {
             {since == null ? t("live.remote.never") : t("live.remote.synced", { time: fmtDuration(since) })}
           </span>
         </div>
-        <StatePill tone={health === "ok" ? "ok" : health === "failed" || health === "never" ? "error" : "warn"}>{t(`live.remote.health.${health}`)}</StatePill>
+        <StateText tone={health === "ok" ? "ok" : health === "failed" || health === "never" ? "error" : "warn"}>{t(`live.remote.health.${health}`)}</StateText>
       </div>
       {r.ok && <p className="m-0 text-xs text-ink-2">{t("live.remote.files", { n: r.files_copied, size: fmtSize(r.bytes) })}</p>}
       {!r.ok && (
-        <p className="m-0 flex items-start gap-2 text-ui">
-          <LevelIcon level="error" className="mt-0.5" />
+        <p className="m-0 text-ui">
+          <Level level="error" />
           <span>{t("live.remote.failed", { reason })}</span>
         </p>
       )}

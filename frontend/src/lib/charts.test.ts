@@ -85,6 +85,10 @@ describe("tokens of index.css and palettes of charts.ts", () => {
     expect(t.ruleStrong).toBe(tokens["rule-strong"]);
     expect(t.surface).toBe(tokens["surface"]);
     expect(t.surface2).toBe(tokens["surface-2"]);
+    for (const name of ["metric", "loss"] as const) {
+      const { bg, ink, ink2, rule, data } = t.tints[name];
+      expect([bg, ink, ink2, rule, data]).toEqual(["bg", "ink", "ink-2", "rule", "data"].map((k) => tokens[`${name}-${k}`]));
+    }
     expect(t.series).toEqual([1, 2, 3, 4, 5, 6].map((i) => tokens[`series-${i}`]));
   };
 
@@ -132,6 +136,10 @@ describe("contrast of the text tokens", () => {
       ["critical", "critical-soft"],
       ["accent", "accent-soft"],
       ["ink-2", "surface-2"],
+      ["metric-ink", "metric-bg"],
+      ["metric-ink-2", "metric-bg"],
+      ["loss-ink", "loss-bg"],
+      ["loss-ink-2", "loss-bg"],
       ["slab-ink", "slab"],
       ["slab-ink-2", "slab"],
     ]) {

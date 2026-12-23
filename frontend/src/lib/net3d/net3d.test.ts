@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { brightness, decode, mixValues, patchAttention, tokenPlace, topIndices, transpose, type Matrix } from "./data";
+import { brightness, decode, finalValues, headAttention, mixValues, patchAttention, tokenPlace, topIndices, transpose, type Matrix } from "./data";
+import { boundsAt, figure, looksAt, STOPS, type Box, type PieceKey } from "./figure";
 import { blockLayout, neuronPlate } from "./layout";
+import { inkPixels } from "./ramps";
 
 const b64 = (bytes: ArrayLike<number>) => btoa(String.fromCharCode(...Array.from(bytes)));
 const m = (shape: number[], data: number[]): Matrix => ({ shape, data: Float32Array.from(data) });
@@ -49,6 +51,25 @@ describe("the values of the network", () => {
     expect(changed.neurons[1]).toBe(0);
   });
 
+  it("give each head of a block its own brightness", () => {
+    const attn = m([2, 2, 3], [9, 9, 9, 9, 9, 9, 0.5, 0.25, 0.1, 0.3, 0, 0.75]);
+    [0.5, 0.2, 0, 1].forEach((v, i) => expect(headAttention(attn, 1, 1, 0.5)[i]).toBeCloseTo(v));
+  });
+
+  it("read the answer from the class token, or from the mean of the patches without one", () => {
+    const out = m([3, 2], [1, 2, 3, 4, 5, 8]);
+    expect([...finalValues(out, 1, true).data]).toEqual([1, 2]);
+    expect([...finalValues(out, 1, false).data]).toEqual([4, 6]);
+  });
+
+  it("leave empty the cells that were not stored, and paint a stored zero as zero", () => {
+    const px = new Uint8Array(12);
+    inkPixels(px, 3, "signed", [0, 1], 1);
+    expect([...px.slice(0, 3)]).toEqual([24, 28, 33]);
+    [255, 204, 226].forEach((v, i) => expect(Math.abs(px[4 + i]! - v)).toBeLessThanOrEqual(1));
+    expect([...px.slice(8, 12)]).toEqual([20, 25, 31, 255]);
+  });
+
   it("name the token of a row", () => {
     expect(tokenPlace(vitTiny, 0)).toEqual({ kind: "class" });
     expect(tokenPlace(vitTiny, 15)).toEqual({ kind: "patch", row: 2, col: 1 });
@@ -86,5 +107,47 @@ describe("the block drawn to scale", () => {
       const { rows, cols } = neuronPlate(u);
       expect(rows * cols).toBeGreaterThanOrEqual(u);
     }
+  });
+});
+
+describe("the figure of the whole network", () => {
+  const sizes = {
+    tiny: vitTiny,
+    base: { ...vitTiny, dim: 768, heads: 12, units: 3072 },
+    huge: { ...vitTiny, grid: [16, 16], dim: 1280, heads: 16, units: 5120, blocks: 32 },
+    single: { ...vitTiny, heads: 1, blocks: 1 },
+  };
+  const upper: PieceKey[] = ["image", "patches", "tokens", "stack", "final", "answer"];
+  const lower: PieceKey[] = ["input", "norm1", "heads", "looks", "sum1", "norm2", "neurons", "sum2"];
+
+  it.each(Object.entries(sizes))("puts the pieces of %s in order, none over another, and the block inside its outline", (_, s) => {
+    const f = figure(s, 7);
+    const edge = (b: Box, side: 1 | -1) => b.x + (side * b.w) / 2;
+    for (const row of [upper, lower])
+      row.slice(1).forEach((k, i) => expect(edge(f.boxes[k], -1)).toBeGreaterThan(edge(f.boxes[row[i]!], 1) + 2));
+    for (const k of lower) {
+      expect(edge(f.boxes[k], 1)).toBeLessThan(edge(f.frame, 1));
+      expect(f.boxes[k].y - f.boxes[k].h / 2).toBeGreaterThan(f.frame.y - f.frame.h / 2);
+    }
+    expect(f.cards).toHaveLength(s.blocks);
+    expect(f.cards.every(Number.isFinite)).toBe(true);
+    expect(f.heads.rows * f.heads.cols).toBeGreaterThanOrEqual(s.heads);
+    expect(f.final.rows * f.final.cols).toBeGreaterThanOrEqual(s.dim);
+  });
+
+  it("frames every stop inside the whole", () => {
+    const f = figure(vitTiny, 7);
+    const all = boundsAt(f, null);
+    for (const stop of STOPS) {
+      const b = boundsAt(f, stop);
+      expect(b.w).toBeGreaterThan(0);
+      expect(b.w).toBeLessThan(all.w);
+    }
+  });
+
+  it("measures how much of the attention goes to the most looked-at patches", () => {
+    const r = looksAt([0.1, 0.4, 0.05, 0.3], 2);
+    expect(r.best).toBe(1);
+    expect(r.share).toBeCloseTo(0.7);
   });
 });

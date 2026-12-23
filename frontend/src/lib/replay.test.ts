@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { EpochMap, ReplaySamples, RunDetail } from "./api";
+import type { ReplaySamples, RunDetail } from "./api";
 import {
   olderEpoch,
-  ReplayClock, blend, byChanges, changesOf, countsAt, epochMs, epochSentence, fmtTrained, fullestCell, limits, linePath,
-  packing, profileOf, slotsByEpoch, storedIndex, travel, turnsAt,
+  ReplayClock, byChanges, changesOf, countsAt, epochMs, epochSentence, fmtTrained, fullestCell, limits, linePath,
+  packing, slotsByEpoch, storedIndex, travel, turnsAt,
 } from "./replay";
 
 // Five samples of two classes over three epochs; sample 1 changes its answer twice.
@@ -173,24 +173,5 @@ describe("drawing", () => {
     const [lo, hi] = limits([[2, 2]])!;
     expect(lo).toBeLessThan(2);
     expect(hi).toBeGreaterThan(2);
-  });
-
-  const map = { layers: ["patch_embed", "blocks.0", "blocks.1"], epochs: [1, 2], values: [[9, 9], [10, 100], [1, 0]], log: true } as unknown as EpochMap;
-
-  it("keeps the blocks of a transformer, counted from one, in log scale", () => {
-    const p = profileOf(map)!;
-    expect(p.names).toEqual(["1", "2"]);
-    expect(p.rows).toEqual([[1, 0], [2, null]]);
-    expect(p.raw).toEqual([[10, 1], [100, 0]]);
-  });
-
-  it("keeps every layer of a network without blocks", () => {
-    expect(profileOf({ ...map, layers: ["stem", "layer1.0", "layer1.1"], log: false })!.names).toEqual(["stem", "layer1.0", "layer1.1"]);
-    expect(profileOf({ ...map, layers: ["stem"], values: [[1, 2]] })).toBeNull();
-  });
-
-  it("blends two profiles", () => {
-    expect(blend([0, null, 2], [10, 4, null], 0.5)).toEqual([5, 4, 2]);
-    expect(blend([1], undefined, 0.5)).toEqual([1]);
   });
 });

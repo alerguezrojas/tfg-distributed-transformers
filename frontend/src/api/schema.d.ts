@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/api/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Benchmarks launched from the web
+         * @description Newest first. The reports they write are in ``/predictor/benchmarks``.
+         */
+        get: operations["list_benchmarks_api_benchmarks_get"];
+        put?: never;
+        /**
+         * Measure this machine
+         * @description Starts it as a detached process, only when nothing else is running: it measures the GPU.
+         */
+        post: operations["start_benchmark_api_benchmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/benchmarks/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a benchmark */
+        post: operations["stop_benchmark_api_benchmarks__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare": {
         parameters: {
             query?: never;
@@ -103,6 +144,100 @@ export interface paths {
          *     the dataset is on this machine.
          */
         get: operations["get_example_image_api_datasets__name__classes__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a network or a dataset
+         * @description Starts it as a detached process. Only names of the catalogue; it checks the free space first.
+         */
+        post: operations["start_download_api_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a download */
+        post: operations["stop_download_api_downloads__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datasets worth a try
+         * @description MedMNIST datasets the project can read and does not have yet, grouped by what they are good for.
+         */
+        get: operations["explore_datasets_api_explore_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Networks worth a try
+         * @description Shelves of timm networks that no run has trained yet, each with the figures that put it there.
+         */
+        get: operations["explore_models_api_explore_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search all of timm */
+        get: operations["search_models_api_explore_models_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -736,6 +871,27 @@ export interface paths {
          *     map of ``epoch`` (default: the best one) on it.
          */
         get: operations["get_case_image_api_runs__run_id__cases__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A run against its prediction and a benchmark of the same setup
+         * @description Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,
+         *     image size, batch and precision (if there is one) and as the run measured them.
+         */
+        get: operations["get_run_check_api_runs__run_id__check_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1555,6 +1711,57 @@ export interface components {
             /** Model */
             model: string;
         };
+        /** BenchmarkJob */
+        BenchmarkJob: {
+            /**
+             * Batch
+             * @description Batch size being measured.
+             */
+            batch?: number | null;
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /** Command */
+            command: string;
+            /** Config */
+            config: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Gpu */
+            gpu: number;
+            /** Id */
+            id: string;
+            /**
+             * Model
+             * @description Empty: the config's.
+             */
+            model: string;
+            /** Precision */
+            precision: string;
+            /**
+             * Report
+             * @description Id of the report it wrote.
+             */
+            report?: string | null;
+            /** Started */
+            started: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "finished" | "failed" | "unknown";
+            /**
+             * Step
+             * @description Measurements started, of ``steps``; 0 while it loads the model.
+             */
+            step: number;
+            /** Steps */
+            steps: number;
+            /** Stopped */
+            stopped: boolean;
+        };
         /** BenchmarkPrecision */
         BenchmarkPrecision: {
             /** Fp32 Img S */
@@ -1565,6 +1772,51 @@ export interface components {
             tc_img_s: number;
             /** Tc Precision */
             tc_precision: string;
+        };
+        /** BenchmarkRequest */
+        BenchmarkRequest: {
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /**
+             * Compare Precision
+             * @description Also fp32 against the best Tensor-core precision.
+             * @default false
+             */
+            compare_precision: boolean;
+            /**
+             * Config
+             * @description Config whose dataset and options are measured.
+             */
+            config: string;
+            /**
+             * Gpu
+             * @default 0
+             */
+            gpu: number;
+            /**
+             * Model
+             * @description None: the config's.
+             */
+            model?: string | null;
+            /**
+             * Overrides
+             * @description Options of a run that change its speed: input size, gradient checkpointing and accumulation.
+             */
+            overrides?: {
+                [key: string]: string;
+            };
+            /**
+             * Precision
+             * @default fp32
+             * @enum {string}
+             */
+            precision: "fp32" | "tf32" | "amp" | "bf16";
+            /**
+             * Tracing
+             * @description Also with trace simple, to see what recording costs.
+             * @default false
+             */
+            tracing: boolean;
         };
         /** BenchmarkRow */
         BenchmarkRow: {
@@ -1583,6 +1835,8 @@ export interface components {
             /** Trace */
             trace: string;
         };
+        /** BenchmarkStop */
+        BenchmarkStop: Record<string, never>;
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -2811,6 +3065,11 @@ export interface components {
         DatasetRow: {
             best?: components["schemas"]["DatasetBest"] | null;
             /**
+             * Downloadable
+             * @description Explore can download it.
+             */
+            downloadable: boolean;
+            /**
              * External
              * @description Validation only: models are tested on it, not trained.
              */
@@ -2921,6 +3180,17 @@ export interface components {
              */
             primary: boolean;
         };
+        /** DatasetShelf */
+        DatasetShelf: {
+            /** Datasets */
+            datasets: components["schemas"]["ExploreDataset"][];
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
+        };
         /** DatasetSizes */
         DatasetSizes: {
             /** Test */
@@ -2982,6 +3252,52 @@ export interface components {
              */
             scope: "model" | "family" | "other";
         };
+        /** DownloadRequest */
+        DownloadRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "model" | "dataset";
+            /** Name */
+            name: string;
+        };
+        /**
+         * DownloadState
+         * @description Where a download stands.
+         */
+        DownloadState: {
+            /**
+             * Done
+             * @description Bytes received.
+             * @default 0
+             */
+            done: number;
+            /**
+             * Error
+             * @description Why it failed.
+             * @default
+             */
+            error: string;
+            /**
+             * Job Id
+             * @description The download running or failed.
+             */
+            job_id?: string | null;
+            /**
+             * State
+             * @description here: on this machine; absent: it can be downloaded; running: on its way; failed: the last try did not end well.
+             * @enum {string}
+             */
+            state: "here" | "absent" | "running" | "failed";
+            /**
+             * Total
+             * @description Bytes of the whole file.
+             */
+            total: number;
+        };
+        /** DownloadStop */
+        DownloadStop: Record<string, never>;
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -3387,6 +3703,133 @@ export interface components {
             series: {
                 [key: string]: (number | null)[];
             };
+        };
+        /** ExploreDataset */
+        ExploreDataset: {
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            download: components["schemas"]["DownloadState"];
+            /** Headline */
+            headline: string;
+            /** License */
+            license: string;
+            /** N Classes */
+            n_classes: number;
+            /** N Images */
+            n_images: number;
+            /** Name */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            /**
+             * Pictures
+             * @description Example pictures in /explore/<name>_<k>.png.
+             */
+            pictures: number;
+            /**
+             * Reason
+             * @description What makes it worth a try.
+             */
+            reason: string;
+            /** Source */
+            source: string;
+            /** Task */
+            task: string;
+            /** Url */
+            url: string;
+        };
+        /** ExploreDatasets */
+        ExploreDatasets: {
+            /**
+             * Folder
+             * @description This machine's profile has a folder for them.
+             */
+            folder: boolean;
+            /** Shelves */
+            shelves: components["schemas"]["DatasetShelf"][];
+        };
+        /**
+         * ExploreModel
+         * @description A network of timm the project can train.
+         */
+        ExploreModel: {
+            /**
+             * Checked
+             * @description Built with the project's classifier and tried with a 224 px image.
+             */
+            checked: boolean;
+            /**
+             * Created
+             * @description Date its weights were published (ISO).
+             */
+            created: string;
+            download: components["schemas"]["DownloadState"];
+            /** Family */
+            family: string;
+            /** Family Label */
+            family_label: string;
+            /**
+             * Idea
+             * @description What sets its family apart, in the language of the request ('' if not described).
+             */
+            idea: string;
+            /**
+             * Img Size
+             * @description Side (px) of the images it was prepared for.
+             */
+            img_size: number;
+            /** License */
+            license: string;
+            /**
+             * Name
+             * @description `model.name` for a config, weights tag included.
+             */
+            name: string;
+            /** Non Commercial */
+            non_commercial: boolean;
+            /** Params M */
+            params_m: number;
+            /**
+             * Reason
+             * @description What its figures do not say (how it learnt); '' when there is nothing to add.
+             */
+            reason: string;
+            /**
+             * Resize To
+             * @description `model.img_size` to train it on 224 px images, when it needs it.
+             */
+            resize_to: number | null;
+            /**
+             * Top1
+             * @description ImageNet-1k accuracy (%) published by timm.
+             */
+            top1: number | null;
+            /** Top1 Px */
+            top1_px: number | null;
+            /** Url */
+            url: string;
+        };
+        /** ExploreModels */
+        ExploreModels: {
+            /**
+             * Built
+             * @description Date of the catalogue.
+             */
+            built: string;
+            /**
+             * Points
+             * @description Every checked network with an accuracy at 224 to 256 px.
+             */
+            points: components["schemas"]["ModelPointXY"][];
+            /** @description The ViT-B/16 the project trains most. */
+            reference: components["schemas"]["ModelPointXY"];
+            /** Shelves */
+            shelves: components["schemas"]["ModelShelf"][];
+            /** Total */
+            total: number;
         };
         /** Finding */
         Finding: {
@@ -4371,6 +4814,18 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * ModelPointXY
+         * @description A network on the map of accuracy against size.
+         */
+        ModelPointXY: {
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+            /** Top1 */
+            top1: number;
+        };
         /** ModelResult */
         ModelResult: {
             /** Best Val */
@@ -4464,6 +4919,24 @@ export interface components {
              * @description Year of the paper that introduced it.
              */
             year: number;
+        };
+        /** ModelSearch */
+        ModelSearch: {
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Total */
+            total: number;
+        };
+        /** ModelShelf */
+        ModelShelf: {
+            /** Key */
+            key: string;
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
         };
         /**
          * ModelSpeed
@@ -5553,6 +6026,104 @@ export interface components {
              */
             summary: string[];
         };
+        /**
+         * RunCheckRow
+         * @description One quantity: what was predicted, what a benchmark says and what the run measured.
+         */
+        RunCheckRow: {
+            /** Benchmark */
+            benchmark?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Key
+             * @description epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) | energy (Wh per epoch) | f1 (BigEarthNet only)
+             */
+            key: string;
+            /** Measured */
+            measured: number;
+            /** Predicted */
+            predicted?: number | null;
+            /**
+             * Predicted Error Pct
+             * @description (predicted - measured) / measured.
+             */
+            predicted_error_pct?: number | null;
+        };
+        /**
+         * RunCheckView
+         * @description A run against its prediction and a benchmark of the same setup.
+         */
+        RunCheckView: {
+            /**
+             * Available
+             * @description False when there is nothing to compare; ``reason`` says why.
+             */
+            available: boolean;
+            /** Benchmark Id */
+            benchmark_id?: string | null;
+            /**
+             * Benchmark Notes
+             * @default []
+             */
+            benchmark_notes: string[];
+            /**
+             * Can Measure
+             * @description Whether a benchmark of this setup could be compared (one GPU or DDP).
+             * @default false
+             */
+            can_measure: boolean;
+            /**
+             * Gpu
+             * @description GPU a benchmark has to run on to be comparable.
+             */
+            gpu?: string | null;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             * @default
+             */
+            kind: string;
+            /**
+             * No Benchmark
+             * @description Why no benchmark report can be compared.
+             * @default
+             */
+            no_benchmark: string;
+            /**
+             * No Prediction
+             * @description Why there is no prediction.
+             * @default
+             */
+            no_prediction: string;
+            /**
+             * Prediction Notes
+             * @default []
+             */
+            prediction_notes: string[];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["RunCheckRow"][];
+            /**
+             * Run Notes
+             * @description What the run measured and cannot be compared.
+             * @default []
+             */
+            run_notes: string[];
+            /**
+             * Setup
+             * @description The setup both were asked about, in one line.
+             * @default
+             */
+            setup: string;
+        };
         /** RunDetail */
         RunDetail: {
             /** Command */
@@ -5776,6 +6347,13 @@ export interface components {
         RunPredictionRow: {
             /** Batch Per Gpu */
             batch_per_gpu?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Benchmark S
+             * @description The same epoch by a benchmark of the same network, GPU, image size, batch and precision (null without one).
+             */
+            benchmark_s?: number | null;
             /** Error Pct */
             error_pct?: number | null;
             /** Gpu */
@@ -5834,6 +6412,11 @@ export interface components {
         RunRow: {
             /** Best Val */
             best_val?: number | null;
+            /**
+             * Curve
+             * @description Validation value of ``metric_name`` after each epoch, to draw how the run learned; a long run is thinned to a few dozen points, always with its best and its last.
+             */
+            curve?: number[];
             /** Dataset */
             dataset: string;
             /** Duration S */
@@ -6846,6 +7429,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_benchmarks_api_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"][];
+                };
+            };
+        };
+    };
+    start_benchmark_api_benchmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_benchmark_api_benchmarks__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_compare_api_compare_get: {
         parameters: {
             query: {
@@ -6980,6 +7652,148 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_download_api_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_download_api_downloads__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_datasets_api_explore_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreDatasets"];
+                };
+            };
+        };
+    };
+    explore_models_api_explore_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreModels"];
+                };
+            };
+        };
+    };
+    search_models_api_explore_models_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSearch"];
                 };
             };
             /** @description Validation Error */
@@ -7965,6 +8779,37 @@ export interface operations {
             };
         };
     };
+    get_run_check_api_runs__run_id__check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCheckView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_classes_api_runs__run_id__classes_get: {
         parameters: {
             query?: {
@@ -8583,6 +9428,8 @@ export interface operations {
             query: {
                 step: number;
                 block: number;
+                /** @description Only `x` and `out`: the tokens that come in and go out. */
+                tokens?: boolean;
             };
             header?: never;
             path: {

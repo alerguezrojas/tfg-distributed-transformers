@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Download } from "lucide-react";
+import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useT } from "../../i18n";
 import { api, type RunLog } from "../../lib/api";
@@ -158,11 +158,9 @@ function Lines({ log, term, onTerm, following, onMore }: { log: RunLog; term: st
         </IconButton>
         <span className="mx-1 h-5 w-px bg-rule" aria-hidden />
         <Button type="button" onClick={() => goToIssue(-1)} disabled={!hasIssues} title={hasIssues ? undefined : t("log.noIssues")}>
-          <ChevronUp aria-hidden size={14} strokeWidth={1.8} />
           {t("log.prevIssue")}
         </Button>
         <Button type="button" onClick={() => goToIssue(1)} disabled={!hasIssues} title={hasIssues ? undefined : t("log.noIssues")}>
-          <ChevronDown aria-hidden size={14} strokeWidth={1.8} />
           {t("log.nextIssue")}
         </Button>
         <Check label={t("log.wrap")} checked={wrap} onChange={(e) => setWrap(e.target.checked)} className="ml-2" />
@@ -173,7 +171,6 @@ function Lines({ log, term, onTerm, following, onMore }: { log: RunLog; term: st
             </Button>
           )}
           <Button type="button" onClick={download} disabled={shown.length === 0}>
-            <Download aria-hidden size={14} strokeWidth={1.6} />
             {whole ? t("log.download") : t("log.downloadShown")}
           </Button>
         </div>

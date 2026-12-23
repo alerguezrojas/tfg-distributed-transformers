@@ -1,36 +1,71 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { BeforeLaunch } from "../components/launch/BeforeLaunch";
-import { JobsList } from "../components/launch/JobsList";
 import { LaunchFormView } from "../components/launch/LaunchFormView";
-import { QueueSection } from "../components/launch/QueueSection";
 import { RelaunchBanner } from "../components/launch/RelaunchBanner";
-import { PageHead } from "../components/ui/primitives";
+import { Measure } from "../components/predictor/MeasureForm";
+import { PageHead, Segmented } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type LaunchOptions, type PrefillResult } from "../lib/api";
+import { useDebounced } from "../lib/debounce";
 import { useFitsSticky } from "../lib/stickyHooks";
 import { cn } from "../lib/utils";
-import { applyPrefill, badNumbers, diffForm, initialForm, newKey, parseFrom, toBody, type FormState } from "../lib/launch";
+import { applyPrefill, badNumbers, diffForm, newKey, parseFrom, parseStart, startForm, toBody, type FormState, type Start } from "../lib/launch";
 
-/** The value after it has stayed the same for ``ms`` (each change of the form is a request). */
-function useDebounced<T>(value: T, ms: number): T {
-  const [seen, setSeen] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setSeen(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return seen;
-}
-
-/** Launch: what to train, where, how and what to record, with the estimate and the checks beside
- * it. Launching opens the job; the job's page follows it and links to its run. ``?from=run:<id>``
- * (or ``job:<id>``) fills the form from an earlier run: "relaunch with changes". */
+/** Launch a training or a benchmark of this machine (``?view=benchmark``; ``&measure=<run>`` fills it
+ * in with the setup of a run). A new report opens in the Predictor, with the others. */
 export function LaunchPage() {
   const t = useT();
-  const from = parseFrom(useSearchParams()[0].get("from"));
+  const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
+  const benchmark = search.get("view") === "benchmark";
+  const measure = search.get("measure");
+  const onReport = useCallback((id: string) => navigate(`/predictor?view=benchmark&bench=${encodeURIComponent(id)}`), [navigate]);
+  return (
+    <Page className="flex flex-col gap-4">
+      <PageHead
+        title={t("launch.title")}
+        help={benchmark ? undefined : t("launch.lead")}
+        tabs={
+          <Segmented
+            label={t("launch.view")}
+            look="tabs"
+            options={[
+              { value: "training", label: t("launch.view.training") },
+              { value: "benchmark", label: t("launch.view.benchmark") },
+            ]}
+            value={benchmark ? "benchmark" : "training"}
+            onChange={(v) => setSearch(v === "benchmark" ? { view: v } : {})}
+          />
+        }
+      >
+        {benchmark ? (
+          <Link to="/predictor?view=benchmark" className="text-ui">
+            {t("bench.toReports")}
+          </Link>
+        ) : (
+          <Link to="/live" className="text-ui">
+            {t("launch.toLive")}
+          </Link>
+        )}
+      </PageHead>
+      {benchmark ? <Measure key={measure ?? ""} from={measure} onReport={onReport} /> : <Training />}
+    </Page>
+  );
+}
+
+/** What to train, where, how and what to record, with the estimate and the checks beside
+ * it. Launching opens the job; the job's page follows it and links to its run. ``?from=run:<id>``
+ * (or ``job:<id>``) fills the form from an earlier run: "relaunch with changes"; ``?config=`` and
+ * ``?model=`` start it on a dataset or a network of Explore. */
+function Training() {
+  const t = useT();
+  const [search] = useSearchParams();
+  const from = parseFrom(search.get("from"));
+  const start = from ? null : parseStart(search);
   const options = useQuery({ queryKey: ["launch-options"], queryFn: api.launchOptions, staleTime: 10_000 });
   // Asked once: the form's starting point must not move under the person while they edit.
   const original = useQuery({
@@ -43,24 +78,21 @@ export function LaunchPage() {
   });
   const waiting = from != null && original.isPending;
   return (
-    <Page className="flex flex-col gap-4">
-      <PageHead title={t("launch.title")} help={t("launch.lead")} />
+    <>
       {options.isPending && <p className="text-ink-2">{t("launch.loading")}</p>}
       {options.data && waiting && <p className="text-ink-2">{t("launch.from.loading")}</p>}
       {original.error && <Notice>{t("launch.from.error", { message: original.error.message })}</Notice>}
       {options.error && <Notice>{t("launch.loadError", { message: options.error.message })}</Notice>}
-      {options.data && !waiting && (options.data.configs.length === 0 ? <Notice>{t("launch.noConfigs")}</Notice> : <Launcher key={from ? `${from.kind}:${from.id}` : "new"} options={options.data} prefill={original.data} />)}
-      {options.data && <QueueSection readOnly={options.data.read_only} locked={!options.data.read_only && options.data.write_locked} />}
-      <JobsList />
-    </Page>
+      {options.data && !waiting && (options.data.configs.length === 0 ? <Notice>{t("launch.noConfigs")}</Notice> : <Launcher key={search.toString()} options={options.data} prefill={original.data} start={start} />)}
+    </>
   );
 }
 
-function Launcher({ options, prefill }: { options: LaunchOptions; prefill: PrefillResult | undefined }) {
+function Launcher({ options, prefill, start: from }: { options: LaunchOptions; prefill: PrefillResult | undefined; start: Start | null }) {
   const t = useT();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => (prefill ? applyPrefill(options, prefill.form) : initialForm(options)));
+  const [form, setForm] = useState<FormState>(() => (prefill ? applyPrefill(options, prefill.form) : startForm(options, from)));
   const [start] = useState(form); // what the form held when it opened: the diff is against it
   const changes = useMemo(() => (prefill ? diffForm(start, form) : []), [prefill, start, form]);
   const [confirming, setConfirming] = useState<"launch" | "queue" | null>(null);

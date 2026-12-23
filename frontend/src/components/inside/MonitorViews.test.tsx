@@ -2,9 +2,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers, createQueryClient } from "../../App";
-import type { CamEvolution, CaseSet, DynamicsView, EmbeddingView } from "../../lib/api";
+import type { CamEvolution, DynamicsView, EmbeddingView } from "../../lib/api";
 import { ThemeProvider } from "../../lib/theme";
-import { CamEvolutionView } from "./CamEvolutionView";
+import { CamStrip } from "../overview/CamStrip";
 import { DynamicsView as DynamicsPanel } from "./DynamicsView";
 import { EmbeddingsView } from "./EmbeddingsView";
 
@@ -155,20 +155,6 @@ describe("Dynamics", () => {
   });
 });
 
-const caseSet = (over: Partial<CaseSet> = {}): CaseSet => ({
-  available: true,
-  epoch: 5,
-  epochs: [1, 5],
-  classes: ["ISUP 0", "ISUP 1"],
-  ordinal: true,
-  image_source: "thumbnail",
-  cases: [
-    { index: 0, label: 0, pred: 0, probs: [0.8, 0.2], has_cam: true },
-    { index: 1, label: 1, pred: 0, probs: [0.6, 0.4], has_cam: true },
-  ],
-  ...over,
-});
-
 const evolution = (k: number): CamEvolution => ({
   index: k,
   pos: 4,
@@ -181,43 +167,17 @@ const evolution = (k: number): CamEvolution => ({
   ],
 });
 
-describe("Grad-CAM evolution", () => {
-  it("shows the original and a map per epoch captioned with the class it explains", async () => {
-    mockApi({ [`/api/runs/${ID}/cases`]: caseSet(), [`/api/runs/${ID}/cases/0/evolution`]: evolution(0), [`/api/runs/${ID}/cases/1/evolution`]: evolution(1) });
-    show(<CamEvolutionView runId={ID} />);
-    expect(await screen.findByText("Epoch 1, explains ISUP 1")).toBeInTheDocument();
-    expect(screen.getByText("Epoch 5, class not stored")).toBeInTheDocument();
-    expect(screen.getByText("Original, ISUP 0")).toBeInTheDocument();
-    expect(screen.getByText("Showing 2 of the 10 epochs that stored a map, evenly spaced.")).toBeInTheDocument();
-    const map = screen.getByAltText("Epoch 1, explains ISUP 1");
-    expect(map.getAttribute("src")).toContain(`/api/runs/${ID}/cases/0/image`);
+describe("Grad-CAM evolution of a case", () => {
+  it("asks for nothing until it is opened, then shows a map per epoch with the class it explains", async () => {
+    mockApi({ [`/api/runs/${ID}/cases/1/evolution`]: evolution(1) });
+    show(<CamStrip runId={ID} k={1} />);
+    expect(urls).toEqual([]);
+    await userEvent.click(screen.getByText("Where it looked at each epoch"));
+    const map = await screen.findByAltText("Epoch 1, explains ISUP 1");
+    expect(map.getAttribute("src")).toContain(`/api/runs/${ID}/cases/1/image`);
     expect(map.getAttribute("src")).toContain("layer=cam");
     expect(map.getAttribute("src")).toContain("epoch=1");
-  });
-
-  it("follows the case picked", async () => {
-    mockApi({ [`/api/runs/${ID}/cases`]: caseSet(), [`/api/runs/${ID}/cases/0/evolution`]: evolution(0), [`/api/runs/${ID}/cases/1/evolution`]: evolution(1) });
-    show(<CamEvolutionView runId={ID} />);
-    await screen.findByText("Epoch 1, explains ISUP 1");
-    await userEvent.selectOptions(screen.getByLabelText("Panel case"), "1");
-    expect(await screen.findByText("Original, ISUP 1")).toBeInTheDocument();
-    expect(urls.some((u) => u.endsWith("/cases/1/evolution"))).toBe(true);
-  });
-
-  it("gives the reason when the cases are not available", async () => {
-    mockApi({ [`/api/runs/${ID}/cases`]: caseSet({ available: false, reason: "This view needs a single-label (multiclass) task; this run has a binary task.", cases: [] }) });
-    show(<CamEvolutionView runId={ID} />);
-    expect(await screen.findByText(/needs a single-label/)).toBeInTheDocument();
-    expect(urls.some((u) => u.includes("/evolution"))).toBe(false);
-  });
-
-  it("says how to get maps when no epoch stored any", async () => {
-    mockApi({
-      [`/api/runs/${ID}/cases`]: caseSet({ cases: [{ index: 0, label: 0, pred: 0, probs: [1, 0], has_cam: false }] }),
-      [`/api/runs/${ID}/cases/0/evolution`]: { ...evolution(0), total: 0, epochs: [] },
-    });
-    show(<CamEvolutionView runId={ID} />);
-    expect(await screen.findByText(/stored no Grad-CAM maps/)).toBeInTheDocument();
-    expect(screen.getByText("monitor.gradcam: 16")).toBeInTheDocument();
+    expect(screen.getByText("Epoch 5, class not stored")).toBeInTheDocument();
+    expect(screen.getByText(/Showing 2 of the 10 epochs that stored a map, evenly spaced\./)).toBeInTheDocument();
   });
 });

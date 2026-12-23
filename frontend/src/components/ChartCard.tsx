@@ -1,5 +1,4 @@
 import type { EChartsCoreOption } from "echarts/core";
-import { Download } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { saveText, slug, toCsv } from "../lib/download";
@@ -19,12 +18,14 @@ interface Props {
   height?: number;
   /** Between the title and the drawing (a summary bar, for example). */
   header?: ReactNode;
+  /** A click on a point that carries a name. */
+  onPick?: (name: string) => void;
   children?: ReactNode;
 }
 
 /** A chart on its surface with the two alternatives to the drawing: the values as a table and a
  * small button that saves them as CSV (the file is built in the browser). */
-export function ChartCard({ title, note, option, label, table, height = 280, header, children }: Props) {
+export function ChartCard({ title, note, option, label, table, height = 280, header, onPick, children }: Props) {
   const t = useT();
   return (
     <Plate className="flex flex-col">
@@ -36,16 +37,16 @@ export function ChartCard({ title, note, option, label, table, height = 280, hea
         <Button
           type="button"
           title={t("chart.csv", { title })}
-          className="-my-1 shrink-0 border-transparent bg-transparent px-1.5 text-ink-2"
+          className="-my-1 shrink-0 border-transparent bg-transparent px-1.5 text-xs text-ink-2"
           onClick={() => saveText(`${slug(title)}.csv`, toCsv(table), "text/csv")}
           aria-label={t("chart.csv", { title })}
         >
-          <Download aria-hidden size={15} strokeWidth={1.6} />
+          CSV
         </Button>
       </div>
       {header}
       <div className="pt-3">
-        <EChart option={option} height={height} label={label} />
+        <EChart option={option} height={height} label={label} onPick={onPick} />
       </div>
       {children}
       <details className="pt-1 text-xs text-ink-2">

@@ -201,12 +201,14 @@ def trust(predictor: Predictor, gpu: str) -> schemas.PredictorTrust:
     errors = [r.error_pct for r in snap.records
               if r.error_pct is not None and target is not None and r.gpu == target.name]
     median = typical_abs_error(errors)
-    sentence = validation_sentence(errors, target.name if target else gpu)
+    # Until every run has been checked, finding none on this GPU says nothing.
+    sentence = "" if snap.running and not errors else \
+        validation_sentence(errors, target.name if target else gpu)
     if snap.running:
         sentence += tr(" Still checking the runs ({d} of {t}).",
                        " Aún se están comprobando los runs ({d} de {t}).", d=snap.done, t=snap.total)
     return schemas.PredictorTrust(gpu=gpu, n_runs=len(errors), median_abs_pct=median,
-                                  sentence=sentence, done=snap.done, total=snap.total,
+                                  sentence=sentence.strip(), done=snap.done, total=snap.total,
                                   running=snap.running)
 
 
@@ -474,7 +476,8 @@ def run_predictions(predictor: Predictor) -> schemas.RunPredictions:
         batch_per_gpu=r.batch_per_gpu, img_size=r.img_size, n_train=r.n_train,
         predicted_s=r.predicted_s, measured_s=r.measured_s, error_pct=r.error_pct,
         predicted_wh=r.predicted_wh, measured_wh=r.measured_wh, kind=_kind_label(r.kind),
-        throughput=r.throughput, skipped=r.skipped, notes=list(r.notes)) for r in snap.records]
+        throughput=r.throughput, skipped=r.skipped, notes=list(r.notes),
+        benchmark_s=r.benchmark_s, benchmark_error_pct=r.benchmark_error_pct) for r in snap.records]
     return schemas.RunPredictions(rows=rows, done=snap.done, total=snap.total, running=snap.running)
 
 
@@ -544,6 +547,43 @@ def run_live_estimate(predictor: Predictor, run: RunInfo) -> schemas.RunLiveEsti
         energy_epoch_wh=est.energy_wh, throughput=describe_throughput(est.throughput_model),
         bottleneck=est.bottleneck,
         kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu), **common)
+
+
+def run_check(predictor: Predictor, run: RunInfo) -> schemas.RunCheckView:
+    """``run`` next to what the predictor says of its setup and to a benchmark of that setup. The
+    prediction is computed now, with today's formulas; the run never fed it."""
+    c = predictor.engine.check(run)
+    if c is None:
+        return schemas.RunCheckView(available=False, reason=tr(
+            "The predictor models full fine-tuning, not a linear probe.",
+            "El predictor modela el ajuste completo, no una sonda lineal."))
+    inp = c.inputs
+    known = gpu_spec(inp.gpu) if inp.gpu else None
+    gpu = known.name if known else inp.gpu
+    setup = ", ".join(filter(None, (
+        f"{inp.n_gpus} x {gpu}" if gpu and (inp.n_gpus or 1) > 1 else gpu,
+        tr("batch {b}", "batch {b}", b=inp.batch_per_gpu) if inp.batch_per_gpu else "",
+        inp.precision, f"{inp.img_size} px")))
+    view = schemas.RunCheckView(
+        available=bool(c.rows), setup=setup, no_prediction=c.estimate.skipped,
+        prediction_notes=list(c.estimate.notes), kind=_kind_label(c.kind),
+        benchmark_id=c.benchmark.report if c.benchmark else None, no_benchmark=c.no_benchmark,
+        benchmark_notes=list(c.benchmark.notes) if c.benchmark else [], gpu=gpu,
+        run_notes=[tr("This run recorded the energy of only one of its GPUs, so it is not compared.",
+                      "Este run solo registró la energía de una de sus GPU, así que no se compara.")]
+        if c.partial_energy else [],
+        can_measure=inp.strategy in ("single", "ddp") and gpu is not None,
+        rows=[schemas.RunCheckRow(
+            key=r.key, predicted=r.predicted, benchmark=r.benchmark, measured=r.measured,
+            predicted_error_pct=r.predicted_error, benchmark_error_pct=r.benchmark_error)
+            for r in c.rows if r.measured is not None])
+    if not view.available:
+        view.reason = (tr("No epoch has finished yet.", "Todavía no ha terminado ninguna época.")
+                       if not c.estimate.skipped or c.benchmark else
+                       tr("There is no prediction or benchmark to compare with. {p}. {b}",
+                          "No hay predicción ni benchmark con los que comparar. {p}. {b}",
+                          p=c.estimate.skipped[:1].upper() + c.estimate.skipped[1:], b=c.no_benchmark))
+    return view
 
 
 def _epochs_of(manifest: Mapping | None, config: Mapping[str, str]) -> int:

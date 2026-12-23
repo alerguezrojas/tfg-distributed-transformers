@@ -51,6 +51,26 @@ export function patchAttention(attn: Matrix, prefix: number, head: number | null
   return out;
 }
 
+/** The same for each head of one block, ``[head * patches + i]``, as brightness up to ``top``. */
+export function headAttention(attn: Matrix, prefix: number, block: number, top: number): Float32Array {
+  const [, heads = 0, tokens = 0] = attn.shape;
+  const patches = tokens - prefix;
+  return Float32Array.from({ length: heads * patches }, (_, k) => {
+    const v = attn.data[(block * heads + Math.floor(k / patches)) * tokens + prefix + (k % patches)]!;
+    return top && v > 0 ? Math.min(1, v / top) : 0;
+  });
+}
+
+/** The numbers the answer is read from: the class token after the last block, or the mean of the
+ * patches in a network without one. */
+export function finalValues(out: Matrix, prefix: number, hasCls: boolean): Matrix {
+  const [n = 0, dim = 0] = out.shape;
+  if (hasCls) return { shape: [1, dim], data: out.data.slice(0, dim) };
+  const data = new Float32Array(dim);
+  for (let r = prefix; r < n; r++) for (let c = 0; c < dim; c++) data[c]! += out.data[r * dim + c]! / (n - prefix);
+  return { shape: [1, dim], data };
+}
+
 /** Indices of the ``n`` largest values of ``values[from, from + size)``, relative to ``from``. */
 export function topIndices(values: ArrayLike<number>, from: number, size: number, n: number): number[] {
   const best: number[] = [];

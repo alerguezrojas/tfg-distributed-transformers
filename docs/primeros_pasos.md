@@ -89,6 +89,9 @@ uv run paravit.py train --strategy single --config configs/medmnist_breast_local
 
 Notas:
 
+- Si ya tienen un perfil de máquina con `data_roots.medmnist`, el paso 1 puede ser
+  `uv run paravit.py download dataset medmnist_breast`, o el botón de la web en *Dataset*, pestaña
+  *Explorar* (para los subconjuntos que ofrece).
 - Con `--epochs 1` el calentamiento (`warmup_epochs`) se baja solo a 0 y se avisa por el log; un
   YAML que ya traiga `warmup_epochs >= epochs` sigue fallando en el validador.
 - Sin GPU se entrena en CPU, más despacio (unos minutos con este dataset).
@@ -100,7 +103,7 @@ Resultado:
 
 ```bash
 uv run paravit.py runs                 # lista los runs, con su métrica de validación y de test
-uv run paravit.py web                  # el nuevo run aparece el primero de la lista
+uv run paravit.py web                  # el nuevo run es el primero de la lista, bajo la portada
 ```
 
 Los artefactos quedan en dos sitios: `logs/local/medmnist_breast/single/vit_tiny_patch16_224/`
@@ -135,7 +138,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
    decoradores, no como `if`s en el entrenador.
 8. `src/performance_model.py`: el predictor analítico; es puro (sin torch ni I/O).
 9. `src/analysis/`, `src/web/`, `src/api/` y `frontend/`: análisis NumPy de las predicciones, lógica
-   de lectura de `logs/` (y panel Streamlit), API y web. Lanzar entrenamientos pasa por `src/jobs/`.
+   de lectura de `logs/` (y panel Streamlit), API y web. Lanzar entrenamientos, benchmarks y
+   descargas pasa por `src/jobs/`; el catálogo de *Explorar* está en `src/explore/`.
 10. `tests/`: todo en CPU; `tests/integration/test_behaviour_golden.py` fija los números exactos
     del entrenamiento.
 

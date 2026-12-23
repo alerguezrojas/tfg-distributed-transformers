@@ -6,23 +6,32 @@
 
 ## Estado actual
 
-> Actualizado el 22/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 23/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Para retomar (22/12/2026), en este orden:**
+**Dónde estamos:** publicada la **1.16.0** (23/12/2026), con todo el trabajo de la web en `main`. No
+queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
+cambió el código).
 
-0. **La red en 3D y la estética de la web: hechas** (a petición del autor, 22/12, tras ver un
-   prototipo que le gustó). Tres PR: (1) **captura** de lo que hace una imagen dentro de la red
-   durante el entrenamiento y su API ([`diseno_red3d.md`](diseno_red3d.md)), hecho; (2) **vista en
-   3D** en Inside, con la red entera y cada bloque matriz a matriz, a escala y con sus valores, al
-   estilo de LLM Visualization de Bycroft, y el bloque en 3D en la ficha de los ViT, hecho; (3) **estética
-   de toda la web**, hecha: sistema "Mesa" ([`web_v2.md`](web_v2.md), "Sistema visual"), conservando
-   pestañas y apartados. **Falta** el visto bueno del autor y, si lo quiere, la letra Source Sans
-   (paquete nuevo del frontend: pedir permiso).
+**Para retomar (23/12/2026), en este orden:**
+
+0. **La web: aspecto nuevo, hecho** ([`web_v2.md`](web_v2.md), 5b a 5d). El autor eligió las referencias
+   (Steep en claro, Linear en oscuro) y ha ido aprobando por partes: portada con las imágenes en órbita,
+   avance de pantalla en pantalla, lista de runs con tarjetas y curvas; el mismo estilo está ya en
+   *Comparar* y *En curso*. También explorar y descargar, benchmarks desde *Lanzar*, cada run frente a
+   su predicción y su benchmark, y la red en 3D como figura de la arquitectura
+   ([`diseno_red3d.md`](diseno_red3d.md)).
+   **Siguiente:** (a) el **índice en SQLite** para que la web arranque al momento, evaluado y medido
+   ([`research/web_datos_y_despliegue.md`](research/web_datos_y_despliegue.md)); (b) notas y etiquetas en
+   los runs, con las diferencias de configuración; (c) recomendador de configuración con el predictor.
+   **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
+   *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
+   títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
+   dos cosas; preguntar al tutor por un servidor de la Universidad).
    **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
    `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
    Actualizar en cuanto salga.
@@ -146,6 +155,10 @@ logs originales de HistoEncoder sin versionar y no se le hace checkout encima. D
   ([`web_v2.md`](web_v2.md), "Página Modelos").
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
+
+**Publicado en la 1.16.0 (23/12/2026):** consola en directo, *En curso* con avisos, `paravit sync`, cola de
+trabajos, decoradores EMA, presupuesto y reintentos, red en 3D, aspecto nuevo de la web con portada,
+explorar y descargar, benchmarks desde la web, y memoria en AMP con los bytes bajo autocast.
 
 **Publicado en la 1.15.0 (19/12/2026):** la validación del coste fijo por kernel en dos GPU (no se
 adopta), los puntos de control por sesión, el tiempo por clase de operación y el primer

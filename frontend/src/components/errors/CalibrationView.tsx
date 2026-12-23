@@ -9,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
 import { KpiStrip } from "../overview/KpiStrip";
-import { LevelList, Section, type Tone } from "../ui/primitives";
+import { NoteList, Section, type Tone } from "../ui/primitives";
 import { DataSwitch, NumberSlider, Result, ScopeNote, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -71,7 +71,7 @@ function Body({ r }: { r: CalibrationResult }) {
           { label: "Class-wise ECE", value: f4(r.classwise_ece), note: t("err.cal.classwiseNote") },
         ]}
       />
-      <LevelList items={[{ level: LEVEL[r.level] ?? "info", text: r.reading }]} />
+      <NoteList items={[{ level: LEVEL[r.level] ?? "info", text: r.reading }]} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <ChartCard
           title={t("err.cal.reliability")}

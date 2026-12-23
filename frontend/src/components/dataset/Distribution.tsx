@@ -9,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
 import { Block } from "../predictor/common";
-import { Segmented, StatePill, type Tone } from "../ui/primitives";
+import { Segmented, StateText, type Tone } from "../ui/primitives";
 
 const TAG_TONE: Record<string, Tone> = { metadata: "ok", run: "info", reference: "warn", none: "neutral" };
 
@@ -30,7 +30,7 @@ export function Distribution({ view, split, onSplit }: { view: DatasetView; spli
       <div className="flex flex-col gap-1" role="note" aria-label={t("ds.dist.sourceTitle")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h3 className="m-0 text-ui font-semibold">{t("ds.dist.sourceTitle")}</h3>
-          <StatePill tone={TAG_TONE[d.source] ?? "neutral"}>{t(`ds.dist.tag.${d.source}` as "ds.dist.tag.none")}</StatePill>
+          <StateText tone={TAG_TONE[d.source] ?? "neutral"}>{t(`ds.dist.tag.${d.source}` as "ds.dist.tag.none")}</StateText>
           {d.run_id && (
             <Link to={`/runs/${encodeURIComponent(d.run_id)}`} className="text-ui">
               {t("ds.dist.openRun")}

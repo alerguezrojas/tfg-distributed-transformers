@@ -6,7 +6,7 @@ import { datasetName, modelName } from "../../lib/names";
 import { splitTitle } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
 import { Block } from "../predictor/common";
-import { EmptyState, StatusDot, TD, TH, toneOf } from "../ui/primitives";
+import { EmptyState, TD, TH } from "../ui/primitives";
 
 /** The best runs of the dataset by its main metric: the same figures as the table of Runs (the first
  * one is the card of ``/api/runs/best``), with the way on to Compare and to the filtered table. */
@@ -44,10 +44,7 @@ export function BestRuns({ view }: { view: DatasetView }) {
                       {run.model ? modelName(run.model) : t("names.unknownModel")}
                     </Link>
                     <span className="ml-2 text-ink-2">{splitTitle(run.title).details}</span>
-                    <span className="ml-2 inline-flex items-center gap-1.5 whitespace-nowrap text-ink-2">
-                      <StatusDot tone={toneOf(run.state === "completed" ? "ok" : "info")} />
-                      {run.state_label}
-                    </span>
+                    {run.state !== "completed" && <span className="ml-2 whitespace-nowrap text-ink-2">{run.state_label}</span>}
                   </td>
                   <td className={cn(TD, "text-right font-semibold tabular-nums", i > 0 && "font-normal")}>{fmtMetric(run.best_val)}</td>
                   <td className={cn(TD, "text-right tabular-nums max-sm:hidden")}>{fmtMetric(run.test)}</td>

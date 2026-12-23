@@ -476,3 +476,44 @@ def test_a_gpu_named_as_a_run_records_it_resolves_to_the_table_entry(client):
     r = client.get("/api/predictor/estimate?gpu=Tesla%20V100-PCIE-32GB&strategy=single&n_gpus=1&precision=amp")
     assert r.status_code == 200 and r.json()["params"]["gpu"] == "Tesla V100"
     assert client.get("/api/predictor/estimate?gpu=Nonexistent%20GPU").status_code == 422
+
+
+# ── Expected and measured of one run ──────────────────────────────────────────────────────
+
+def test_a_run_is_checked_against_its_prediction_and_its_benchmark(client):
+    url = f"/api/runs/{DAY}_100000/check"
+    body = client.get(url).json()
+    assert body["available"] and body["benchmark_id"] is None and body["can_measure"]
+    # Checked before the report exists: the table has to notice it when it arrives.
+    assert next(r for r in _wait(client)["rows"] if r["run_id"] == f"{DAY}_100000")["benchmark_s"] is None
+    epoch = body["rows"][0]
+    assert epoch["key"] == "epoch" and epoch["measured"] == pytest.approx(100.0)
+    assert epoch["benchmark"] is None and epoch["predicted"] > 0
+    folder = client.app.state.store.root / "logs" / "kaggle" / "benchmark"
+    folder.mkdir(parents=True)
+    (folder / "benchmark_04062026_173251.csv").write_text(
+        BENCH.replace("vit_base_patch16_224,85.81,200.8", f"{MODEL},5.53,34.3"), encoding="utf-8")
+    body = client.get(url).json()
+    assert body["benchmark_id"] == "benchmark_04062026_173251" and body["no_benchmark"] == ""
+    epoch = body["rows"][0]
+    assert epoch["benchmark"] == pytest.approx(5000 / 71 + 2500 / 210)
+    assert epoch["benchmark_error_pct"] == pytest.approx(epoch["benchmark"] - 100.0)
+    row = next(r for r in _wait(client)["rows"] if r["run_id"] == f"{DAY}_100000")
+    assert row["benchmark_s"] == pytest.approx(epoch["benchmark"])
+
+
+def test_the_check_of_an_unknown_run_is_404(client):
+    assert client.get("/api/runs/01012020_000000/check").status_code == 404
+
+
+def test_while_checking_it_does_not_claim_there_are_no_runs():
+    from types import SimpleNamespace
+
+    from src.api.predictor import trust
+    from src.api.predictor_runs import Snapshot
+
+    def said(running: bool) -> str:
+        snap = Snapshot(records=[], total=5, done=0 if running else 5, running=running)
+        return trust(SimpleNamespace(engine=SimpleNamespace(snapshot=lambda: snap)), "Tesla T4").sentence
+    assert said(True) == "Still checking the runs (0 of 5)."
+    assert "not checked" in said(False)

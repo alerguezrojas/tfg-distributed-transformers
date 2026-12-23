@@ -77,6 +77,21 @@ def dataset_location(dataset: str, environ=None,
     return None
 
 
+def active_dataset_folder(dataset: str, environ=None, machines_dir: Path | None = None) -> Path | None:
+    """``data_roots.<dataset>`` of the active profile, existing or not (what a training reads). With
+    no active profile, the first existing folder among them all."""
+    environ = os.environ if environ is None else environ
+    where = Path(machines_dir) if machines_dir else MACHINES_DIR
+    try:
+        sel = select_machine(None, environ, machines_dir=where)
+    except SystemExit:
+        sel = None
+    if sel is None:
+        return dataset_root(dataset, environ, where)
+    entry = _entry(sel.profile, dataset)
+    return Path(str(entry["root"])).expanduser() if entry and entry.get("root") else None
+
+
 def dataset_root(dataset: str, environ=None, machines_dir: Path | None = None) -> Path | None:
     """First existing ``data_roots.<dataset>`` folder among the profiles (active one first), or None."""
     found = dataset_location(dataset, environ, machines_dir)

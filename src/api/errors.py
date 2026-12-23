@@ -371,8 +371,7 @@ def _view_labels() -> dict[str, str]:
             "curves": tr("ROC and PR", "ROC y PR"), "calibration": tr("Calibration", "Calibración"),
             "operating": tr("Operating point", "Punto de operación"),
             "subgroups": tr("Subgroups", "Subgrupos"),
-            "misclassified": tr("Misclassified", "Mal clasificadas"),
-            "samples": tr("Samples", "Muestras")}
+            "samples": tr("Samples", "Muestras"), "difficulty": tr("Difficulty", "Dificultad")}
 
 
 def _views(ld: Loaded | None, has_groups: bool, source: str) -> list[S.ErrorView]:
@@ -383,7 +382,7 @@ def _views(ld: Loaded | None, has_groups: bool, source: str) -> list[S.ErrorView
         ("confusion", ok, needs_monitor()), ("per-class", ok, needs_monitor()),
         ("curves", ok, needs_monitor()), ("calibration", ok, needs_monitor()),
         ("operating", ok, needs_monitor()), ("subgroups", ok and has_groups, needs_groups()),
-        ("misclassified", val, needs_val()), ("samples", val, needs_val()),
+        ("samples", val, needs_val()), ("difficulty", val, needs_val()),
     ]
     return [S.ErrorView(key=k, label=labels[k], available=bool(a), needs=n) for k, a, n in spec]
 

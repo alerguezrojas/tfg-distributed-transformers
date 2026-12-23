@@ -17,12 +17,14 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, R
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, flow, inside, launch_routes, live_stream, model_catalog,
+from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+                     launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views,
                      predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
@@ -381,10 +383,12 @@ def get_flow_neuron(run_id: str, block: int = Query(ge=0), neuron: int = Query(g
 @router.get("/runs/{run_id}/flow/tensors", response_model=schemas.FlowTensors,
             summary="Every matrix of one block")
 def get_flow_tensors(run_id: str, step: int = Query(ge=0), block: int = Query(ge=0),
+                     tokens: bool = Query(default=False, description="Only `x` and `out`: the tokens "
+                                          "that come in and go out."),
                      store: RunStore = Depends(get_store)) -> schemas.FlowTensors:
     """All the matrices the first image goes through in ``block`` and the weights that produce them
     (only at ``tensor_steps``)."""
-    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block)
+    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block, tokens)
 
 
 def _selection(store: RunStore, runs: str) -> list:
@@ -495,6 +499,10 @@ class LanguageMiddleware:
             i18n.reset_lang(token)
 
 
+#: Vite names each built file after its content: a new build has other names, so they never go stale.
+ASSET_CACHE = "public, max-age=31536000, immutable"
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with the single-page-app fallback: an unknown path serves ``index.html``
     (the React router resolves it). The API keeps its own 404s."""
@@ -503,11 +511,17 @@ class SPAStaticFiles(StaticFiles):
         if path == "api" or path.startswith("api/"):
             raise StarletteHTTPException(status_code=404)
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            # The page names the files of its build: it is asked for every time (a 304 if it is the same).
+            known = path.startswith("assets/")
+            response.headers["Cache-Control"] = ASSET_CACHE if known else "no-cache"
+            return response
         except StarletteHTTPException as exc:
             if exc.status_code != 404:
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
 
 
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
@@ -518,8 +532,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
-                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch routes "
-                              "write (docs/web_v2.md); the rest is read-only.")
+                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
+                              "download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -532,9 +546,12 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
     app.add_middleware(LanguageMiddleware)
+    # Text only: it leaves out the pictures and the live stream (text/event-stream) by itself.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
+    app.state.explore = explore.Explorer(app.state.store, app.state.datasets, base / "jobs")
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
@@ -542,6 +559,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(queue_routes.router)
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
+    app.include_router(explore_routes.router)
+    app.include_router(benchmark_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
@@ -553,8 +572,9 @@ def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = 
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root, read_only=read_only, token=token), host=HOST, port=port,
-                log_level="info")
+    app = create_app(root, read_only=read_only, token=token)
+    app.state.store.warm()
+    uvicorn.run(app, host=HOST, port=port, log_level="info")
 
 
 def dist_ready(dist: Path | None = None) -> bool:

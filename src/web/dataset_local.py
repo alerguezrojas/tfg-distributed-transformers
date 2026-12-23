@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from src.data.cards import card_of
 from src.web.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image
 
 SPLIT_ORDER = ("train", "val", "test")
@@ -162,7 +163,7 @@ def _panda(name: str, root: Path, n_classes: int) -> Counts | None:
 
 
 def _medmnist(name: str, npz: Path, classes: tuple[str, ...], task: str,
-              negative: str | None) -> Counts | None:
+              negative: str | None, positive: int = 0) -> Counts | None:
     try:
         data = np.load(npz)
     except (OSError, ValueError):
@@ -179,7 +180,7 @@ def _medmnist(name: str, npz: Path, classes: tuple[str, ...], task: str,
                 counts = labels.sum(axis=0).astype(int)
                 out.append(SplitCounts(split, n, tuple(int(c) for c in counts), float(labels.sum() / n)))
             elif task == "binary":
-                pos = int((labels.reshape(n, -1)[:, 0] == 0).sum())       # label 0 is the positive class
+                pos = int((labels.reshape(n, -1)[:, 0] == positive).sum())
                 out.append(SplitCounts(split, n, (pos, n - pos)))
             else:
                 counts = np.bincount(labels.reshape(-1).astype(int), minlength=len(classes))[:len(classes)]
@@ -201,7 +202,8 @@ def counts(name: str, layout: Layout, classes: tuple[str, ...], task: str,
     if name in PANDA_FAMILY:
         return _panda(name, layout.root, len(classes))
     if name.startswith("medmnist_"):
-        return _medmnist(name, key_file(name, layout), classes, task, negative)
+        return _medmnist(name, key_file(name, layout), classes, task, negative,
+                         card_of(name).positive_label)
     return None
 
 
@@ -238,7 +240,8 @@ def _panda_examples(name: str, root: Path, n_classes: int) -> list[Example | Non
     return out
 
 
-def _medmnist_examples(npz: Path, classes: tuple[str, ...], task: str) -> list[Example | None]:
+def _medmnist_examples(npz: Path, classes: tuple[str, ...], task: str,
+                       positive: int = 0) -> list[Example | None]:
     """The first train sample of each class, already rendered: the ``.npz`` is read once (a
     compressed array is read whole), so the pictures never need it again."""
     try:
@@ -252,7 +255,7 @@ def _medmnist_examples(npz: Path, classes: tuple[str, ...], task: str) -> list[E
         if task == "multilabel":
             picks = [np.flatnonzero(labels[:, k] == 1) for k in range(len(classes))]
         elif task == "binary":
-            picks = [np.flatnonzero(labels[:, 0] == 0), np.flatnonzero(labels[:, 0] != 0)]
+            picks = [np.flatnonzero(labels[:, 0] == positive), np.flatnonzero(labels[:, 0] != positive)]
         else:
             picks = [np.flatnonzero(labels[:, 0] == k) for k in range(len(classes))]
         images = np.asarray(data["train_images"])
@@ -277,7 +280,7 @@ def examples(name: str, layout: Layout, classes: tuple[str, ...], task: str,
     if name in PANDA_FAMILY:
         return _panda_examples(name, layout.root, len(classes))
     if name.startswith("medmnist_"):
-        return _medmnist_examples(key_file(name, layout), classes, task)
+        return _medmnist_examples(key_file(name, layout), classes, task, card_of(name).positive_label)
     return [None] * n_entries
 
 

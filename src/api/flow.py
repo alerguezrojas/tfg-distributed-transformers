@@ -210,7 +210,8 @@ def neuron(run: RunInfo, s: int, block: int, unit: int) -> schemas.FlowNeuron:
     return schemas.FlowNeuron(sample=s, block=block, neuron=unit, steps=steps, values=values)
 
 
-def tensors(run: RunInfo, step: int, block: int) -> schemas.FlowTensors:
+def tensors(run: RunInfo, step: int, block: int, tokens: bool = False) -> schemas.FlowTensors:
+    """The matrices of one block; with ``tokens``, only the ones that come in and go out."""
     path = _pick(run, "tensors", step)
     try:
         with np.load(path, allow_pickle=False) as z:
@@ -224,6 +225,8 @@ def tensors(run: RunInfo, step: int, block: int) -> schemas.FlowTensors:
     if not mine:
         _range(tr("block", "bloque"), block, sum(n.endswith(".ln1") for n in names))
         raise _bad(path)
+    if tokens:
+        mine = [n for n in mine if n == f"{prefix}x"]
     after = f"b{block + 1:02d}.x" if f"b{block + 1:02d}.x" in names else "out"
     z = _read(path, [*mine, after, "epoch"])
     arrays = {n.removeprefix(prefix): _blob(z[n]) for n in mine}

@@ -12,6 +12,14 @@ anteriores siguen funcionando sin cambios.
 | `medmnist_derma` | multiclase | 7 | 3 | [medmnist.md](medmnist.md) |
 | `medmnist_path` | multiclase | 9 | 3 | [medmnist.md](medmnist.md) |
 | `medmnist_chest` | multi-etiqueta | 14 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_pneumonia` | binaria | 1 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_retina` | multiclase, ordinal | 5 | 3 | [medmnist.md](medmnist.md) |
+| `medmnist_blood` | multiclase | 8 | 3 | [medmnist.md](medmnist.md) |
+| `medmnist_oct` | multiclase | 4 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_tissue` | multiclase | 8 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_organa` | multiclase | 11 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_organc` | multiclase | 11 | 1 | [medmnist.md](medmnist.md) |
+| `medmnist_organs` | multiclase | 11 | 1 | [medmnist.md](medmnist.md) |
 | `panda` | multiclase | 6 | 3 | [panda.md](panda.md) |
 | `sicapv2` (solo evaluación) | multiclase | 6 | 3 | [sicapv2.md](sicapv2.md) |
 | `arvaniti_tma` (solo evaluación) | multiclase | 6 | 3 | [arvaniti.md](arvaniti.md) |
@@ -19,6 +27,9 @@ anteriores siguen funcionando sin cambios.
 `sicapv2` y `arvaniti_tma` son conjuntos de **validación externa** de los modelos de PANDA:
 reutilizan su lector y su tarea (`external_spec` en `src/data/panda.py`), con una partición solo
 `test` y mosaicos a la escala física de PANDA; no se entrenan.
+
+Los subconjuntos de MedMNIST a 28 px se pueden descargar desde la web (*Dataset*, pestaña
+*Explorar*) o con `uv run paravit.py download dataset <nombre>` ([detalle](medmnist.md#descarga)).
 
 ## Qué decide la ficha y qué decide la tarea
 
@@ -127,8 +138,8 @@ un dataset multiclase de un canal y otro binario.
 - El **DDP heterogéneo** (GPU+CPU) normaliza una pérdida sigmoide elemento a elemento, así
   que solo admite tareas `multilabel` y `binary`.
 - La pérdida **focal** y `pos_weight` existen solo para tareas sigmoide.
-- La **web** sigue siendo específica de BigEarthNet en la galería de clases y las
-  estadísticas del dataset; las curvas y métricas de cualquier run sí se ven bien. Los runs de
+- El **panel clásico** (Streamlit) reserva la galería de clases y las estadísticas completas para
+  BigEarthNet; las curvas y métricas de cualquier run sí se ven bien. Los runs de
   otros datasets se guardan en `logs/{env}/<dataset>/{mode}/{model}/` y la web los etiqueta con
   el nombre del dataset.
 - El diseño cubre la **clasificación de imágenes 2D** (multi-etiqueta, multiclase y binaria).

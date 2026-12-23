@@ -3,7 +3,7 @@ import { useT } from "../../i18n";
 import type { RunDetail } from "../../lib/api";
 import { filterSettings } from "../../lib/details";
 import { isFolded, visibleRows } from "../../lib/rows";
-import { Input, Panel, ShowAllButton, TD, TH } from "../ui/primitives";
+import { Input, ShowAllButton, TD, TH } from "../ui/primitives";
 
 const FOLD_AT = 14;
 
@@ -35,7 +35,7 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
           {term.trim() ? t("settings.countOf", { n: found.length, total: detail.settings.length + 1 }) : t("settings.count", { n: detail.settings.length + 1 })}
         </p>
       </div>
-      <Panel className="overflow-clip">
+      <div>
         <table className="w-full border-separate border-spacing-0 text-ui">
           <caption className="sr-only">{t("settings.caption")}</caption>
           <thead>
@@ -59,7 +59,7 @@ export function SettingsTable({ detail }: { detail: RunDetail }) {
           </tbody>
         </table>
         {isFolded(found.length, FOLD_AT) && <ShowAllButton expanded={all} total={found.length} onToggle={() => setAll(!all)} />}
-      </Panel>
+      </div>
     </div>
   );
 }

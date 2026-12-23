@@ -240,7 +240,7 @@ def _foreign_busy(spec: JobSpec, gpus: list[hardware.GpuInfo], jobs_dir: Path) -
     taken = {g.index for g in gpus if g.index in spec.gpus and preflight.is_taken(g)}
     if not taken:
         return False
-    ours = {i for j in runner.list_jobs(jobs_dir) if preflight.occupies(j) for i in j["gpus"]}
+    ours = {i for j in preflight.occupying(jobs_dir) for i in j["gpus"]}
     return bool(taken - ours)
 
 

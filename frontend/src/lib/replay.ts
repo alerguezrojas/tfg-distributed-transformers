@@ -1,7 +1,7 @@
 // Logic of the replay of a training: the clock every figure follows, where each monitored sample
 // sits in the matrix at each epoch, and the sentence of the epoch. Pure (no React, no DOM).
 import { t } from "../i18n";
-import type { EpochMap, ReplaySamples, RunDetail } from "./api";
+import type { ReplaySamples, RunDetail } from "./api";
 
 // -- Clock -------------------------------------------------------------------------------------
 
@@ -305,43 +305,4 @@ export function linePath(values: (number | null | undefined)[], [lo, hi]: [numbe
     pen = true;
   });
   return d;
-}
-
-// -- Blocks ------------------------------------------------------------------------------------
-
-export interface Profile {
-  /** Names of the layers as they are written on the axis. */
-  names: string[];
-  /** Per stored epoch, one value per layer, ready to draw (log10 in a log map). */
-  rows: (number | null)[][];
-  /** The same values as they were measured. */
-  raw: (number | null)[][];
-  epochs: number[];
-  log: boolean;
-}
-
-/** The layers of a map as a profile by depth: the blocks of a transformer when it has them
- * (counted from one, like the rest of the page), else every layer of the map. */
-export function profileOf(map: EpochMap): Profile | null {
-  const blocks = map.layers.map((l, i) => ({ l, i })).filter((x) => /^blocks\.\d+$/.test(x.l));
-  const rows = blocks.length >= 2 ? blocks : map.layers.map((l, i) => ({ l, i }));
-  if (rows.length < 2 || map.epochs.length === 0) return null;
-  const raw = map.epochs.map((_, e) => rows.map(({ i }) => map.values[i]?.[e] ?? null));
-  const draw = (v: number | null) => (v == null || (map.log && v <= 0) ? null : map.log ? Math.log10(v) : v);
-  return {
-    names: rows.map(({ l }) => (blocks.length >= 2 ? String(Number(l.slice(7)) + 1) : l)),
-    rows: raw.map((r) => r.map(draw)),
-    raw,
-    epochs: map.epochs,
-    log: map.log,
-  };
-}
-
-/** Between two profiles, at the fraction ``u``; a layer missing in either keeps what there is. */
-export function blend(a: (number | null)[], b: (number | null)[] | undefined, u: number): (number | null)[] {
-  if (!b) return a;
-  return a.map((v, i) => {
-    const w = b[i] ?? null;
-    return v == null ? w : w == null ? v : v + (w - v) * u;
-  });
 }

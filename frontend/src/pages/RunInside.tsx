@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
-import { InsideBench } from "../components/inside/InsideBench";
 import { NET_ONLY_PARAMS } from "../components/inside/netParams";
 import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
@@ -16,7 +15,8 @@ const Net3D = lazy(() => import("../components/inside/Net3D").then((m) => ({ def
 
 type Mode = "net" | "tour" | "bench" | "xray";
 
-/** "Inside the model": the network in 3D (``?mode=net``, when the run recorded it), a guided tour of the run's network (the entry), a workbench with
+/** "Inside the model": the network in 3D (the entry, when the run recorded it), a guided tour of what
+ * the monitor measured in it (``?mode=tour``; the entry otherwise), a workbench with
  * metric, epoch and block linked, followed by every view of the per-layer study, and, when the run
  * has a radiograph, the X-ray mode (``?mode=xray``). Old links with ``?tab=`` open the workbench on
  * that view. */
@@ -29,7 +29,8 @@ export function RunInside() {
   const xray = detail.has_xray;
   const asked = params.get("mode");
   const net = detail.has_flow;
-  const mode: Mode = asked === "net" && net ? "net" : asked === "xray" && xray ? "xray" : asked === "bench" || params.has("tab") ? "bench" : "tour";
+  const entry: Mode = net ? "net" : "tour";
+  const mode: Mode = asked === "xray" && xray ? "xray" : asked === "bench" || params.has("tab") ? "bench" : asked === "tour" ? "tour" : entry;
   // The scroll goes back to the top by itself when the mode changes (useScrollRestoration).
   const setMode = (m: Mode) => {
     setParams(
@@ -37,12 +38,9 @@ export function RunInside() {
         const next = new URLSearchParams(prev);
         if (m !== "xray") for (const k of XRAY_ONLY_PARAMS) next.delete(k);
         if (m !== "net") for (const k of NET_ONLY_PARAMS) next.delete(k);
-        if (m !== "tour") next.set("mode", m);
-        else {
-          next.delete("mode");
-          next.delete("tab");
-        }
-        if (m === "xray" || m === "net") next.delete("tab");
+        if (m !== entry) next.set("mode", m);
+        else next.delete("mode");
+        if (m !== "bench") next.delete("tab");
         return next;
       },
       { replace: true },
@@ -80,13 +78,7 @@ export function RunInside() {
       ) : mode === "tour" ? (
         <InsideTour runId={id} bestEpoch={best} onBench={() => setMode("bench")} />
       ) : (
-        <>
-          <InsideBench runId={id} bestEpoch={best} />
-          <section aria-labelledby="all-views" className="flex flex-col gap-4 pt-4">
-            <h2 id="all-views" className="m-0 text-base font-semibold">{t("inside.allViews")}</h2>
-            <InsideSection runId={id} hasLayers />
-          </section>
-        </>
+        <InsideSection runId={id} hasLayers bestEpoch={best} />
       )}
     </Page>
   );

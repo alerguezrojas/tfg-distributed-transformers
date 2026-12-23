@@ -85,7 +85,7 @@ se activan con `--set`. Qué hacen: [guía de uso](../docs/guia_de_uso.md#media-
 
 | Config | Dataset | Para qué |
 |---|---|---|
-| `medmnist_*_local.yaml` | MedMNIST (breast, chest, derma, path) | Baselines de MedMNIST con vit_tiny en local ([ficha](../docs/datasets/medmnist.md)). |
+| `medmnist_*_local.yaml` | MedMNIST (breast, chest, derma, path, pneumonia, retina, blood, oct, tissue, organa, organc, organs) | Baselines de MedMNIST con vit_tiny en local, uno por subconjunto ([ficha](../docs/datasets/medmnist.md)). |
 | `train_panda.yaml` | PANDA (ISUP 0-5) | Biopsias de próstata como mosaicos de 1024 px reescalados a 512 ([ficha](../docs/datasets/panda.md)). Requiere preparar los mosaicos con `scripts/prepare_panda.py`. |
 | `train_panda_histoencoder.yaml` | PANDA | Igual que `train_panda.yaml` con HistoEncoder (`histoencoder_prostate_s`, XCiT-S/16 preentrenado en próstata con DINO) en vez del ViT de ImageNet; [guía de modelos](../docs/modelos/README.md). |
 | `train_panda_36.yaml` | PANDA | Swin-T con mosaicos de 36 tiles (`mosaics_l1_36x256`, 1536 px) reescalados a 768: el mismo tamaño por tile que la base y más tejido. `prepare_panda.py --n-tiles 36`. |

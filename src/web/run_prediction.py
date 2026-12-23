@@ -72,6 +72,14 @@ def benchmark_gpu(meta: Mapping | None) -> tuple[str, str] | None:
     return None
 
 
+def machine_gpu(parsed: Sequence[tuple], env: str, model: str) -> tuple[str, str] | None:
+    """Like ``benchmark_gpu``, from the reports of ``model`` written on the run's own environment,
+    and only if they all name the same GPU: a report of another machine says nothing about it."""
+    names = {str(m["hardware_name"]) for e, mo, m, _df in parsed
+             if e == env and mo == model and m.get("hardware_name")}
+    return (names.pop(), "benchmark report of the same model") if len(names) == 1 else None
+
+
 def real_energy_per_epoch(frame) -> float | None:
     """Mean measured energy per epoch (Wh) from an epoch table: train (J to Wh) plus eval (Wh);
     None when the run measured neither."""

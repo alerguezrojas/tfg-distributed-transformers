@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { namedBlocks } from "../../lib/blocks";
 import { api } from "../../lib/api";
 import { isFolded, visibleRows } from "../../lib/rows";
-import { Segmented, Select, ShowAllButton, Status, TD, TH } from "../ui/primitives";
+import { Segmented, Select, ShowAllButton, StateText, TD, TH } from "../ui/primitives";
 import { HowToRead, Notice, queryStatus } from "./common";
 
 const FOLD_AT = 10;
@@ -82,9 +82,9 @@ export function AlertsPanel({ runId }: { runId: string }) {
                   <tr key={i} className="group hover:bg-surface-2">
                     <td className={`${TD} whitespace-nowrap`}>{a.time?.replace("T", " ").replace("+00:00", "") ?? "-"}</td>
                     <td className={TD}>
-                      <Status tone={a.level === "critical" ? "error" : "warn"}>
+                      <StateText tone={a.level === "critical" ? "error" : "warn"}>
                         {a.level === "critical" ? t("alerts.levelCritical") : t("alerts.levelWarning")}
-                      </Status>
+                      </StateText>
                     </td>
                     <td className={`${TD} whitespace-nowrap text-ui`}>{a.code}</td>
                     <td className={`${TD} whitespace-nowrap`}>{a.group || "-"}</td>

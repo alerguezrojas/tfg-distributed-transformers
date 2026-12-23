@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { t as tr, useT } from "../../i18n";
 import { api, type BenchmarkItem, type BenchmarkView as Report } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
@@ -11,32 +12,51 @@ import { DownloadCsvButton, Legend } from "../compare/ChartPanel";
 import { ChartCard } from "../ChartCard";
 import { HowToRead, queryStatus } from "../inside/common";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
-import { EmptyState, Select, TD, TH } from "../ui/primitives";
+import { buttonClass, EmptyState, Select, TD, TH } from "../ui/primitives";
 import { Block, Field, NumberField } from "./common";
 
-/** The reports `paravit benchmark` wrote to logs/: what the machine measured, not predicted. */
+/** The reports that the benchmarks wrote to logs/, launched from the web (Launch) or from the terminal:
+ * what a machine measured, not predicted. */
 export function BenchmarkView({ bench, onBench }: { bench: string | null; onBench: (id: string) => void }) {
   const t = useT();
   const list = useQuery({ queryKey: ["benchmarks"], queryFn: api.benchmarks });
   const items = list.data;
   if (!items) return queryStatus(list, t("pred.bm.what"));
   if (!items.length) {
-    return <EmptyState command="uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64">{t("pred.bm.empty")}</EmptyState>;
+    return (
+      <div className="flex flex-col items-start gap-4">
+        <EmptyState command="uv run paravit.py benchmark --model vit_base_patch16_224 --batch-sizes 32,64">{t("pred.bm.empty")}</EmptyState>
+        <MeasureLink />
+      </div>
+    );
   }
   const id = items.some((i) => i.id === bench) ? bench! : items[0]!.id;
   return (
-    <div className="flex flex-col gap-4">
-      <Field label={t("pred.bm.report")}>
-        <Select aria-label={t("pred.bm.reportAria")} value={id} onChange={(e) => onBench(e.target.value)} className="max-w-xl">
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {label(i)}
-            </option>
-          ))}
-        </Select>
-      </Field>
+    <Block first title={t("pred.bm.reports")}>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <Field label={t("pred.bm.report")}>
+          <Select aria-label={t("pred.bm.reportAria")} value={id} onChange={(e) => onBench(e.target.value)} className="max-w-xl">
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>
+                {label(i)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <MeasureLink />
+      </div>
       <Report id={id} />
-    </div>
+    </Block>
+  );
+}
+
+/** Measuring is launching something on the GPU: it is done in Launch, with the rest. */
+function MeasureLink() {
+  const t = useT();
+  return (
+    <Link to="/launch?view=benchmark" className={buttonClass()}>
+      {t("bench.title")}
+    </Link>
   );
 }
 
@@ -75,7 +95,7 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
 
       {viable && (
         <Block title={t("pred.bm.byBatch")} note={t("pred.bm.byBatchNote")}>
-          <Legend items={legend} />
+          {legend.length > 1 && <Legend items={legend} />}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <ChartCard title={t("pred.bm.throughput")} option={throughputOption(r, theme)} label={t("pred.bm.throughputLabel")} table={{ header: table.header, rows: table.rows }} height={280} />
             <ChartCard title={t("pred.bm.peak")} note={r.free_vram_gb ? t("pred.bm.freeNote", { gb: r.free_vram_gb }) : undefined} option={vramOption(r, theme)} label={t("pred.bm.peakLabel")} table={{ header: table.header, rows: table.rows }} height={280} />
@@ -139,32 +159,6 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
             </p>
           )}
         </div>
-        {r.cost.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-ui">
-              <caption className="sr-only">{t("pred.bm.costCaption")}</caption>
-              <thead>
-                <tr>
-                  {[t("pred.cost.provider"), t("pred.cost.gpu"), t("pred.cost.price"), t("pred.cost.cost")].map((h, i) => (
-                    <th key={h} scope="col" className={cn(TH, i === 0 && "pl-0", i > 1 && "text-right", i === 3 && "pr-0")}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {r.cost.map((c) => (
-                  <tr key={`${c.provider}|${c.gpu}`} className="group hover:bg-surface-2">
-                    <td className={cn(TD, "pl-0")}>{c.provider}</td>
-                    <td className={TD}>{c.gpu}</td>
-                    <td className={cn(TD, "text-right tabular-nums")}>${c.usd_per_hour.toFixed(2)}</td>
-                    <td className={cn(TD, "pr-0 text-right font-semibold tabular-nums")}>${c.cost_usd.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </Block>
 
       <Block title={t("pred.bm.every")}>

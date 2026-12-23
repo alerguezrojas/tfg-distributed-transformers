@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import type { CheckResponse, EstimateView } from "../../lib/api";
 import { fmtInt } from "../../lib/format";
@@ -128,7 +129,11 @@ export function BeforeLaunch({ check, error, stale, invalid, readOnly, locked, e
       )}
       {launchError && <p role="alert" className="m-0 text-ui text-critical">{t("launch.launchError", { message: launchError })}</p>}
       {queueError && <p role="alert" className="m-0 text-ui text-critical">{t("launch.queue.error", { message: queueError })}</p>}
-      {queued && <p role="status" className="m-0 text-ui">{queued}</p>}
+      {queued && (
+        <p role="status" className="m-0 text-ui">
+          {queued} <Link to="/live">{t("launch.queue.see")}</Link>
+        </p>
+      )}
       <div className="flex flex-col gap-2">
         <Button primary type="button" disabled={!canLaunch || !!confirming} onClick={onLaunch} aria-describedby={why ? "launch-why" : undefined} className="justify-center">
           {launching ? t("launch.launching") : t("launch.launch")}

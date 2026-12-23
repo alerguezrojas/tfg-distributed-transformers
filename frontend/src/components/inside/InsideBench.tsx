@@ -12,7 +12,7 @@ import {
 import { useLiveMs } from "../../lib/live";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
-import { LevelList, Plate, Select } from "../ui/primitives";
+import { NoteList, Plate, Select } from "../ui/primitives";
 import { Slider } from "./common";
 import { NetworkFigure } from "./NetworkFigure";
 
@@ -100,7 +100,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
               (() => {
                 const list = epochAlertList(alerts.data.alerts, epoch);
                 return list.length ? (
-                  <LevelList
+                  <NoteList
                     items={list.map(({ row, count }) => ({
                       level: row.level === "critical" ? ("error" as const) : ("warn" as const),
                       text: namedBlocks(count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message),

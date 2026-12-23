@@ -38,6 +38,7 @@ class RunSummary:
     energy_kwh: float | None = None
     epochs_done: int = 0
     planned_epochs: int | None = None
+    curve: tuple[float, ...] = ()       # validation value of the main metric, epoch by epoch
 
     @property
     def running(self) -> bool:
@@ -154,4 +155,5 @@ def summarize(run, df: pd.DataFrame | None = None, state: RunState | None = None
         best=out.best_metric if has_metric else None,
         best_epoch=out.best_epoch if has_metric else None,
         test=test, duration_s=_duration(snap), energy_kwh=energy_kwh(df),
-        epochs_done=len(snap.epochs), planned_epochs=snap.planned_epochs)
+        epochs_done=len(snap.epochs), planned_epochs=snap.planned_epochs,
+        curve=tuple(e.metric for e in snap.epochs if e.metric is not None))
