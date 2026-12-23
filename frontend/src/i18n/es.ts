@@ -251,6 +251,9 @@ export const es: Record<MessageKey, string> = {
   "precision.fp16": "media precisión (FP16)",
 
   // KPI band
+  "standing.best": "El mejor de los {n} runs de {dataset} por {metric} de validación, {gap} por encima del siguiente:",
+  "standing.tied": "Empatado como mejor de los {n} runs de {dataset} por {metric} de validación, con",
+  "standing.place": "Puesto {place} de {n} runs de {dataset} por {metric} de validación, a {gap} del mejor:",
   "kpi.validation": "{metric} de validación",
   "kpi.atEpoch": "en la época {epoch}",
   "kpi.since": "desde la época {epoch} ({value})",

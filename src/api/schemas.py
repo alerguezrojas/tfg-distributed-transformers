@@ -104,6 +104,20 @@ class LiveProgress(BaseModel):
     n_batches: int | None = None
 
 
+class RunStanding(BaseModel):
+    """Where a run stands among the ones of its dataset, by the validation of the main metric."""
+
+    dataset: str
+    metric_name: str
+    value: float
+    place: int = Field(description="1 is the best; runs with the same value share it.")
+    n_runs: int = Field(description="Finished runs of the dataset with that metric, this one included.")
+    rival_id: str = Field(description="The best of the others.")
+    rival_model: str
+    rival_started_at: str
+    rival_value: float
+
+
 class RunDetail(BaseModel):
     run: RunRow
     verdict: VerdictOut

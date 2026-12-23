@@ -11,6 +11,7 @@ import type { Kpi } from "../components/overview/KpiStrip";
 import { LearningCards } from "../components/overview/LearningCards";
 import { PredictLink } from "../components/predictor/PredictLink";
 import { RunDetailsSection } from "../components/overview/RunDetailsSection";
+import { Standing } from "../components/overview/Standing";
 import { RunNote } from "../components/overview/RunNote";
 import { NoteList, type Tone } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
@@ -88,6 +89,7 @@ export function RunOverview() {
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
             <div className="flex min-w-0 flex-col gap-1.5">
               <p className="m-0 max-w-[80ch] text-base">{verdict.headline}</p>
+              <Standing run={run} />
               {notes.length > 0 && <NoteList items={notes} className="text-ink-2" />}
             </div>
             <PredictLink runId={run.id} />

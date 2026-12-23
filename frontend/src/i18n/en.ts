@@ -250,6 +250,9 @@ export const en = {
   "precision.fp16": "half precision (FP16)",
 
   // KPI band
+  "standing.best": "The best of the {n} {dataset} runs by validation {metric}, {gap} above the next one:",
+  "standing.tied": "Tied for the best of the {n} {dataset} runs by validation {metric}, with",
+  "standing.place": "Place {place} of {n} {dataset} runs by validation {metric}, {gap} below the best:",
   "kpi.validation": "Validation {metric}",
   "kpi.atEpoch": "at epoch {epoch}",
   "kpi.since": "since epoch {epoch} ({value})",

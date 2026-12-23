@@ -1450,6 +1450,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place of a run among the ones of its dataset
+         * @description With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+         *     record the metric or if there is no other to compare it with.
+         */
+        get: operations["get_standing_api_runs__run_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -6622,6 +6643,39 @@ export interface components {
              */
             verdict: string;
         };
+        /**
+         * RunStanding
+         * @description Where a run stands among the ones of its dataset, by the validation of the main metric.
+         */
+        RunStanding: {
+            /** Dataset */
+            dataset: string;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * N Runs
+             * @description Finished runs of the dataset with that metric, this one included.
+             */
+            n_runs: number;
+            /**
+             * Place
+             * @description 1 is the best; runs with the same value share it.
+             */
+            place: number;
+            /**
+             * Rival Id
+             * @description The best of the others.
+             */
+            rival_id: string;
+            /** Rival Model */
+            rival_model: string;
+            /** Rival Started At */
+            rival_started_at: string;
+            /** Rival Value */
+            rival_value: number;
+            /** Value */
+            value: number;
+        };
         /** SampleDetail */
         SampleDetail: {
             /**
@@ -9855,6 +9909,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_standing_api_runs__run_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStanding"] | null;
                 };
             };
             /** @description Validation Error */

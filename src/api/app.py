@@ -30,7 +30,7 @@ from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets,
                      model_routes,
                      monitor_views, note_routes,
                      predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
-from src.api.best import best_by_dataset
+from src.api.best import best_by_dataset, standing
 from src.api.index_store import IndexStore
 from src.api import write_security
 from src.api.service import RunStore
@@ -94,6 +94,16 @@ def best_runs(store: RunStore = Depends(get_store)) -> list[schemas.BestRun]:
     metric (fixed in its card: QWK, F1 or AUC), whichever metric the run chose its best epoch with;
     runs that did not record it are left out and counted. Declared before ``/runs/{run_id}``."""
     return best_by_dataset(store.ranking_rows())
+
+
+@router.get("/runs/{run_id}/standing", response_model=schemas.RunStanding | None,
+            summary="Place of a run among the ones of its dataset")
+def get_standing(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunStanding | None:
+    """With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+    record the metric or if there is no other to compare it with."""
+    if store.get(run_id) is None:
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
+    return standing(store.ranking_rows(), run_id)
 
 
 @router.get("/runs/{run_id}", response_model=schemas.RunDetail, summary="Run summary")

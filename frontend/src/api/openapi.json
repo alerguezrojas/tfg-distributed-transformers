@@ -12040,6 +12040,63 @@
         "title": "RunRow",
         "type": "object"
       },
+      "RunStanding": {
+        "description": "Where a run stands among the ones of its dataset, by the validation of the main metric.",
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Finished runs of the dataset with that metric, this one included.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "place": {
+            "description": "1 is the best; runs with the same value share it.",
+            "title": "Place",
+            "type": "integer"
+          },
+          "rival_id": {
+            "description": "The best of the others.",
+            "title": "Rival Id",
+            "type": "string"
+          },
+          "rival_model": {
+            "title": "Rival Model",
+            "type": "string"
+          },
+          "rival_started_at": {
+            "title": "Rival Started At",
+            "type": "string"
+          },
+          "rival_value": {
+            "title": "Rival Value",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dataset",
+          "metric_name",
+          "value",
+          "place",
+          "n_runs",
+          "rival_id",
+          "rival_model",
+          "rival_started_at",
+          "rival_value"
+        ],
+        "title": "RunStanding",
+        "type": "object"
+      },
       "SampleDetail": {
         "properties": {
           "available": {
@@ -19207,6 +19264,57 @@
           }
         },
         "summary": "Replay: every monitored sample's prediction at every epoch",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/standing": {
+      "get": {
+        "description": "With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not\nrecord the metric or if there is no other to compare it with.",
+        "operationId": "get_standing_api_runs__run_id__standing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunStanding"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Standing Api Runs  Run Id  Standing Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place of a run among the ones of its dataset",
         "tags": [
           "runs"
         ]

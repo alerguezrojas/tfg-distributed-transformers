@@ -73,6 +73,22 @@ def best_by_dataset(rows: Sequence[schemas.RunRow]) -> list[schemas.BestRun]:
     return out
 
 
+def standing(rows: Sequence[schemas.RunRow], run_id: str) -> schemas.RunStanding | None:
+    """Puesto de un run entre los de su dataset, con la misma regla y las mismas cifras que
+    ``best_by_dataset`` (``None`` si no compite o no hay otro). Los empatados comparten puesto."""
+    mine = next((r for r in rows if r.id == run_id), None)
+    found = _pool(rows, mine.dataset) if mine else None
+    if found is None or len(found.runs) < 2 or not any(r.id == run_id for r in found.runs):
+        return None
+    mine = next(r for r in found.runs if r.id == run_id)         # con la métrica con la que se compite
+    others = [r for r in found.runs if r.id != run_id]
+    top = max(others, key=lambda r: (r.best_val, r.started_at))
+    return schemas.RunStanding(
+        dataset=mine.dataset, metric_name=found.metric, value=mine.best_val,
+        place=1 + sum(r.best_val > mine.best_val for r in others), n_runs=len(found.runs),
+        rival_id=top.id, rival_model=top.model, rival_started_at=top.started_at, rival_value=top.best_val)
+
+
 def top_runs(rows: Sequence[schemas.RunRow], dataset: str,
              limit: int) -> tuple[_Pool, list[schemas.RunRow]] | None:
     """Los ``limit`` mejores runs de ``dataset`` por ``best_val`` de su métrica principal (la misma
