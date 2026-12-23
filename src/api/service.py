@@ -7,14 +7,15 @@ se busca en el registro de runs ya descubierto (sin coincidencia, no existe).
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import statistics
 import threading
 import time
-from collections import OrderedDict
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections import OrderedDict, deque
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -23,18 +24,24 @@ import numpy as np
 
 from src.analysis.inspection_cost import RunMeasure
 from src.api import schemas
+from src.api.index_store import (
+    IndexStore, dump_measure, dump_summary, load_measure, load_summary,
+)
 from src.data.cards import card_of
 from src.run_manifest import read_manifest
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
 from src.web.compare_tables import METRIC_LABELS
 from src.web.eval_parser import parse_eval_csv
-from src.web.events_reader import RunState
+from src.web.events_reader import FINAL_STATES, RunState
 from src.web.inspector_data import layer_matrix
 from src.web.log_parser import load_epoch_frame
 from src.web.run_details import command_of, run_settings
-from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_info, resolve_metric
+from src.web.run_meta import (
+    F1, MetricInfo, has_values, load_run_meta, long_name_text, metric_info, resolve_metric,
+)
 from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
 from src.web.run_select import gpu_count
+from src.web.size_limit import max_bytes
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import LANGS, get_lang, tr, use_lang
 
@@ -42,6 +49,7 @@ _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
 _BUCKET_S = 30               # resolution of the "no writes for a while" check
 _MAX_CACHED = 512
+_MAX_STATES = 16             # events of a run in memory: several MB each, only of the runs being looked at
 _MAX_COLUMNS = 300           # time resolution of a heatmap: longer series are thinned
 
 # Labels of the run states (the Streamlit web keeps its own, with colours, in ui/theme.py).
@@ -290,10 +298,12 @@ def thin_curve(values: Sequence[float], most: int = CURVE_POINTS) -> list[float]
 
 
 class RunStore:
-    """Runs of one project root, with the registry and the per-run results cached."""
+    """Runs of one project root, with the registry and the per-run results cached: in memory and,
+    with an ``index``, also between starts (finished runs only)."""
 
-    def __init__(self, root: Path, registry_ttl_s: float = 5.0) -> None:
+    def __init__(self, root: Path, registry_ttl_s: float = 5.0, index: IndexStore | None = None) -> None:
         self.root = Path(root)
+        self._index = index
         self._ttl = registry_ttl_s
         self._runs: dict[str, RunInfo] = {}
         self._loaded_at = -math.inf
@@ -301,7 +311,11 @@ class RunStore:
         self._summaries.most = 4096         # small, and the list needs all of them, in each language
         self._reading = threading.RLock()   # one reader at a time: the warm-up and the page do not repeat a run
         self._states = _Lru()
+        self._states.most = _MAX_STATES
+        self._latest = _Lru()
+        self._latest.most = 4096
         self._measures = _Lru()
+        self._measures.most = 4096          # like the summaries: the Launch page needs all of them
 
     # ── registry ───────────────────────────────────────────────────────────────
 
@@ -344,6 +358,25 @@ class RunStore:
                 self._states.put(key, (version, state))
         return state
 
+    def latest(self, run: RunInfo) -> RunState | None:
+        """The end of :meth:`state`: its last epoch, batch and sample, and every alert, without the
+        rest. It is small, so that of every run stays in memory: the page of what is running asks for
+        all the recent ones every few seconds."""
+        key, version = str(run.events_path), _version(run.events_path)
+        found = self._latest.get(key)
+        if found and found[0] == version:
+            return found[1]
+        state = self.state(run)
+        if state is None or state.too_large:
+            return state
+        end = RunState(
+            run_start=state.run_start, epoch_ends=state.epoch_ends[-1:], batches=deque(list(state.batches)[-1:]),
+            current_epoch=state.current_epoch, planned_epochs=state.planned_epochs,
+            systems=deque(list(state.systems)[-1:]), alerts=state.alerts, run_end=state.run_end,
+            last_event_time=state.last_event_time, mtime=state.mtime, n_events=state.n_events)
+        self._latest.put(key, (version, end))
+        return end
+
     def frame(self, run: RunInfo):
         """The run's epoch table (the CSV, else the parsed log), read again on every call."""
         return load_epoch_frame(str(run.log_path),
@@ -362,22 +395,81 @@ class RunStore:
         with self._reading:
             found = self._summaries.get(key)
             if found is None:
-                test = held_out_metric(run, parse_eval_csv)
-                found = self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
+                version = self._index_version(run)      # before reading: a later write does not match it
+                found = self._indexed(f"summary:{get_lang()}", run, version, load_summary)
+                if found is None:
+                    found = self._summarize(run, version, now)
+                self._summaries.put(key, found)
         return found
+
+    def _summarize(self, run: RunInfo, version: str, now: float) -> RunSummary:
+        """The summary in the language of the request. A finished run goes to the index in every
+        language, since the files are read only once for all of them."""
+        test = held_out_metric(run, parse_eval_csv)
+        frame, state = self.frame(run), self.state(run)
+        out = summarize(run, frame, state, test, now)
+        if self._index is not None and out.state in FINAL_STATES and self._current(run):
+            asked = get_lang()
+            for lang in LANGS:
+                with use_lang(lang):
+                    s = out if lang == asked else summarize(run, frame, state, test, now)
+                    self._index.put(f"summary:{lang}", self._index_key(run), version, dump_summary(s))
+        return out
+
+    # ── index ──────────────────────────────────────────────────────────────────
+
+    def _index_key(self, run: RunInfo) -> str:
+        return run.log_path.relative_to(self.root).as_posix()
+
+    def _index_version(self, run: RunInfo) -> str:
+        """Name, date and size of every file the run's results come from, and the limit to read them."""
+        paths = [run.log_path, run.events_path, run.epoch_csv_path, run.manifest_path, *run.test_csv_paths]
+        out: list[Any] = [max_bytes()]
+        for path in paths:
+            try:
+                st = path.stat() if path is not None else None
+            except OSError:
+                st = None
+            out.append([path.name, st.st_mtime_ns, st.st_size] if path is not None and st is not None else None)
+        return json.dumps(out)
+
+    @staticmethod
+    def _current(run: RunInfo) -> bool:
+        """Whether the run's metadata, read when the runs were listed, is still what its files say.
+        Asked after taking the version: old metadata must not be stored under a newer version."""
+        return load_run_meta(run) == run.meta
+
+    def _indexed(self, kind: str, run: RunInfo, version: str, load: Callable[[Any], Any]) -> Any:
+        """What the index holds for ``run``, or None (no index, another version, or unreadable)."""
+        if self._index is None:
+            return None
+        value = self._index.get(kind, self._index_key(run), version)
+        if value is IndexStore.MISSING:
+            return None
+        try:
+            return load(value)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return None
 
     def warm(self) -> threading.Thread:
         """Read every run in the background, in each language: the first visit to the list then finds
-        it done (hundreds of runs take several seconds). A run that cannot be read is left for the
-        request that asks for it, which reports the error."""
+        it done (hundreds of runs take several seconds the first time; with the index, an instant).
+        A run that cannot be read is left for the request that asks for it, which reports the error."""
         def read() -> None:
-            for lang in reversed(LANGS):
-                with use_lang(lang):
-                    for run in self.runs():
+            runs = self.runs()
+            for run in runs:
+                for lang in reversed(LANGS):
+                    with use_lang(lang):
                         try:
                             self.summary(run)
                         except Exception:  # noqa: BLE001 - see the docstring
                             continue
+                try:
+                    self.measure(run)
+                except Exception:  # noqa: BLE001 - see the docstring
+                    continue
+            if self._index is not None:
+                self._index.keep_only(self._index_key(r) for r in runs)
         thread = threading.Thread(target=read, name="paravit-warm", daemon=True)
         thread.start()
         return thread
@@ -464,17 +556,28 @@ class RunStore:
         return epochs[top], test
 
     def measures(self) -> list[RunMeasure]:
-        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``),
-        cached per file version. Runs still in progress are left out: their epochs are not all there."""
-        out = []
-        for run in self.runs():
-            paths = [run.events_path, run.log_path, run.epoch_csv_path]
-            key = (run.run_id, *(_version(p) for p in paths))
-            if key not in self._measures:
-                self._measures.put(key, self._measure(run))
-            if self._measures[key] is not None:
-                out.append(self._measures[key])
-        return out
+        """What each finished run says about the cost of recording (``src/analysis/inspection_cost.py``).
+        Runs still in progress are left out: their epochs are not all there."""
+        return [m for run in self.runs() if (m := self.measure(run)) is not None]
+
+    def measure(self, run: RunInfo) -> RunMeasure | None:
+        """The run's :class:`RunMeasure` (cached per file version), None when it says nothing."""
+        key = (run.run_id, *(_version(p) for p in (run.events_path, run.log_path, run.epoch_csv_path)))
+        if key in self._measures:
+            return self._measures[key]
+        with self._reading:
+            if key in self._measures:
+                return self._measures[key]
+            version = self._index_version(run)
+            found = self._indexed("measure", run, version, load_measure)
+            if found is not None:
+                # The id is not only the run's: it gets a tag when another run has the same timestamp.
+                found = replace(found, run_id=run.run_id)
+            else:
+                found = self._measure(run)
+                if found is not None and self._index is not None and self._current(run):
+                    self._index.put("measure", self._index_key(run), version, dump_measure(found))
+            return self._measures.put(key, found)
 
     def _measure(self, run: RunInfo) -> RunMeasure | None:
         s = self.summary(run)

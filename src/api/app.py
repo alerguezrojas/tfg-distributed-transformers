@@ -29,6 +29,7 @@ from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets,
                      monitor_views,
                      predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
+from src.api.index_store import IndexStore
 from src.api import write_security
 from src.api.service import RunStore
 from src import i18n
@@ -525,16 +526,17 @@ class SPAStaticFiles(StaticFiles):
 
 
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
-               token: str | None = None) -> FastAPI:
+               token: str | None = None, index: IndexStore | None = None) -> FastAPI:
     """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``.
     ``read_only`` turns off the routes that launch and stop jobs; ``token`` is the write token (None: not
-    required): the routes that write need the cookie that ``?token=`` sets."""
+    required): the routes that write need the cookie that ``?token=`` sets. ``index`` keeps what is read
+    of the finished runs between starts (None: only in memory)."""
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
                               "download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
-    app.state.store = RunStore(root or ROOT)
+    app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
         read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
@@ -572,7 +574,7 @@ def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = 
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    app = create_app(root, read_only=read_only, token=token)
+    app = create_app(root, read_only=read_only, token=token, index=IndexStore(root or ROOT))
     app.state.store.warm()
     uvicorn.run(app, host=HOST, port=port, log_level="info")
 

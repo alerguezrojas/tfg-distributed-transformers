@@ -669,15 +669,16 @@ La interfaz principal (`uv run paravit.py web`). Diseño, rutas y reglas en [web
 | Capa | Dónde | Qué hace |
 |---|---|---|
 | Frontend | `frontend/` (React, TypeScript, Vite) | Páginas y gráficas. Los tipos salen del esquema de la API (`pnpm gen:api`) |
-| API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda en memoria lo leído, por versión de fichero |
+| API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda lo leído por versión de fichero: en memoria y, los runs terminados, en un índice SQLite desechable (`index_store.py`) |
 | Lectura | `src/web/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis, compartidos con el panel de Streamlit |
 | Procesos | `src/jobs/` | Entrenamientos, cola, benchmarks y descargas, siempre como procesos aparte |
 | Catálogos | `src/explore/`, `src/models/cards.py`, `src/data/cards.py` | Redes y datasets, los usados y los que se pueden descargar |
 
 La API no importa torch: lo que lo necesita (perfilar una red) corre en un proceso hijo
 (`profile_worker.py`). Escucha solo en 127.0.0.1; las rutas que escriben pasan por una guardia común
-con token y se apagan con `--read-only`. No hay base de datos: la fuente son los ficheros de `logs/`
-([evaluación de un índice en SQLite](research/web_datos_y_despliegue.md)).
+con token y se apagan con `--read-only`. La fuente son siempre los
+ficheros de `logs/`; el índice solo evita releerlos en cada arranque
+([evaluación](research/web_datos_y_despliegue.md)).
 
 ## Dashboard web
 

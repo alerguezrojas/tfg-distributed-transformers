@@ -907,9 +907,21 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   validación por época (`RunRow.curve`, en su propia escala; un punto si solo hubo una época). Un run
   largo se reduce a unas 40 épocas, siempre con la primera, la última y la mejor.
 - **Un estado por run:** `RunStore` guarda los eventos leídos de cada run en su última versión, no una
-  copia por cada escritura.
-- **Primera carga:** al arrancar, `RunStore.warm()` lee todos los runs en segundo plano en los dos
-  idiomas (unos segundos con 277 runs), para que la lista salga al momento.
+  copia por cada escritura, y solo de los 16 últimos que se han abierto. *En curso*, que consulta cada
+  pocos segundos todos los recientes, usa `RunStore.latest`: el final de cada run (última época, lote y
+  muestra, y las alertas), que ocupa poco y se guarda para todos.
+- **Índice de runs** (`src/api/index_store.py`): lo calculado de cada run terminado (su resumen en los dos
+  idiomas y lo que mide del coste de inspeccionar) se guarda en `~/.cache/paravit/runs_index.sqlite3`. Al
+  arrancar, `RunStore.warm()` recorre los runs en segundo plano y solo lee los que el índice no tiene: con
+  277 runs, de 12 a 1,3 s hasta tener la lista.
+  - **Es una copia, no un almacén:** la fuente es `logs/`. Se puede borrar en cualquier momento.
+  - **Cuándo se rehace:** cada entrada lleva el nombre, la fecha y el tamaño de los ficheros del run, el
+    límite de lectura (`PARAVIT_WEB_MAX_BYTES`) y una huella del código que la calculó (`CODE`). Si algo
+    cambia, se vuelve a leer; no hay número de versión que subir a mano. Un módulo nuevo que intervenga en el cálculo debe entrar en `CODE`; lo vigila un test.
+  - **Qué no se guarda:** los runs sin terminar, porque su estado depende de la hora.
+  - **Si falla:** un fichero dañado se borra y se rehace; uno bloqueado o sin permiso se ignora. La web
+    funciona igual, solo que más despacio.
+  - Solo lo usa `paravit web`: los tests y `create_app` sin `index` trabajan en memoria.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
   cifra es la de la columna "Best val" cuando el run eligió su mejor época con la métrica principal.
   Cada dataset tiene una **métrica principal fija** en su ficha (`DatasetCard.primary_metric`, sin
