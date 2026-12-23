@@ -1,4 +1,4 @@
-"""Derived state of a run for the tables and headers of the web (pure, no Streamlit).
+"""Derived state of a run for the tables and headers of the web (pure).
 
 The states are those of ``events_reader`` (running, completed, ...). A run with an
 ``events_*.jsonl`` takes it from the stream (``run_end`` status, else recency of the writes).

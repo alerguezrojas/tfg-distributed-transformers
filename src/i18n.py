@@ -1,8 +1,8 @@
 """Idioma de las frases que genera el servidor (docs/web_idiomas.md, sección 3).
 
 Un ``ContextVar`` guarda el idioma de la petición en curso: la API lo fija con la cabecera
-``X-Paravit-Lang`` (``src/api/app.py``) y Streamlit no lo toca, así que sigue en inglés. Quien
-construye una frase llama a :func:`tr` con las dos versiones. Módulo puro: sin Streamlit, sin
+``X-Paravit-Lang`` (``src/api/app.py``); sin ella, inglés. Quien
+construye una frase llama a :func:`tr` con las dos versiones. Módulo puro: sin
 torch, sin I/O.
 """
 from __future__ import annotations
@@ -73,14 +73,7 @@ def pct(value: str) -> str:
     return f"{value} %" if is_es() else f"{value}%"
 
 
-def join_and(items: list[str]) -> str:
-    """``"a, b and c"`` / ``"a, b y c"``."""
-    if len(items) < 2:
-        return "".join(items)
-    return ", ".join(items[:-1]) + tr(" and ", " y ") + items[-1]
-
-
 def cat(en: str, catalog: dict[str, str]) -> str:
     """``en`` as is, or its Spanish entry of ``catalog`` (keyed by the English text) in Spanish.
-    For module constants that other code (tests, Streamlit) keeps comparing in English."""
+    For module constants that other code (tests) keeps comparing in English."""
     return catalog.get(en, en) if is_es() else en

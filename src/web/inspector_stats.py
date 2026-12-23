@@ -1,4 +1,4 @@
-"""Pure helpers of the clinical views of the Inspector (no Streamlit, no torch).
+"""Pure helpers of the clinical views of the Inspector (no torch).
 
 Bootstrap intervals for the Curves view, the operating point of the Clinical view, the
 interpretation of the calibration slope/intercept and the subgroup tables. The numerics live in
@@ -12,7 +12,6 @@ import math
 from typing import Any, Sequence
 
 import numpy as np
-import pandas as pd
 
 from src.analysis.bootstrap import metrics_with_ci
 from src.analysis.curves import roc_curve
@@ -34,16 +33,6 @@ def ci_note(n_boot: int, alpha: float = ALPHA, seed: int = DEFAULT_SEED) -> str:
     return tr("{c}% CI, percentile bootstrap, n={n} resamples (seed {s}).",
               "IC del {c} %, bootstrap por percentiles, n={n} remuestreos (semilla {s}).",
               c=f"{100 * (1 - alpha):.0f}", n=fmt_int(n_boot), s=seed)
-
-
-def fmt_ci(estimate: float, lo: float, hi: float, pattern: str = "{:.3f}") -> str:
-    """``0.912 [0.887, 0.934]``; ``—`` for an undefined estimate, no brackets without interval."""
-    if estimate is None or not math.isfinite(estimate):
-        return "-"
-    out = pattern.format(estimate)
-    if lo is not None and hi is not None and math.isfinite(lo) and math.isfinite(hi):
-        out += f" [{pattern.format(lo)}, {pattern.format(hi)}]"
-    return out
 
 
 # ── Bootstrap of the standard metrics ───────────────────────────────────────────
@@ -76,15 +65,6 @@ def class_ci(probs, targets, task: str, threshold: float = 0.5, n_boot: int = 10
                                                         "specificity")
     return [macro_ci(p[:, [c]], y[:, [c]], "binary", threshold, n_boot, seed + c, alpha, which)
             for c in range(p.shape[1])]
-
-
-def ci_column(cis: Sequence[dict[str, dict[str, float]]], metric: str) -> list[str]:
-    """One formatted ``est [lo, hi]`` string per class for ``metric`` (``—`` if not computed)."""
-    out = []
-    for ci in cis:
-        v = ci.get(metric)
-        out.append("-" if v is None else fmt_ci(v["estimate"], v["lo"], v["hi"]))
-    return out
 
 
 # ── Operating point (Clinical view) ─────────────────────────────────────────────
@@ -202,32 +182,6 @@ def clinical_report(probs, targets, cls: int, criterion: str = "fixed", threshol
             "n": int(len(y)), "n_boot": int(n_boot), "seed": seed, "criterion": criterion}
 
 
-def confusion_2x2(counts: dict[str, int]) -> pd.DataFrame:
-    """Rows = actual, columns = predicted."""
-    return pd.DataFrame(
-        [[counts["tp"], counts["fn"]], [counts["fp"], counts["tn"]]],
-        index=pd.Index(["Actual positive", "Actual negative"]),
-        columns=["Predicted positive", "Predicted negative"])
-
-
-def point_frame(report: dict[str, Any]) -> pd.DataFrame:
-    """Table ``Metric, Value [95% CI]`` of a ``clinical_report``."""
-    names = {"sensitivity": "Sensitivity (recall)", "specificity": "Specificity",
-             "ppv": "PPV (precision)", "npv": "NPV", "f1": "F1", "accuracy": "Accuracy"}
-    m = report["metrics"]
-    return pd.DataFrame({"Metric": [names[k] for k in POINT_METRICS],
-                         "Value": [fmt_ci(m[k]["estimate"], m[k]["lo"], m[k]["hi"])
-                                   for k in POINT_METRICS]})
-
-
-def cutoffs_frame(rows: Sequence[dict[str, Any]]) -> pd.DataFrame:
-    """Table of the ordinal "grade >= k" cut-offs of ``analysis.clinical.clinical_cutoffs``."""
-    cols = {"label": "Cut-off", "n_pos": "n+", "n_neg": "n-", "sensitivity": "Sensitivity",
-            "specificity": "Specificity", "ppv": "PPV", "npv": "NPV", "auc": "AUC"}
-    df = pd.DataFrame(list(rows), columns=list(cols)).rename(columns=cols)
-    return df.round({c: 3 for c in ("Sensitivity", "Specificity", "PPV", "NPV", "AUC")})
-
-
 # ── Calibration ─────────────────────────────────────────────────────────────────
 
 _SLOPE_TOL = 0.1       # |slope - 1| treated as "close to 1" when there is no standard error
@@ -273,19 +227,6 @@ def interpret_citl(intercept: float, tol: float = 0.1) -> str:
               "predicho (riesgo sobreestimado).", i=intercept)
 
 
-def calibration_class_table(classes: Sequence[str], per_class: dict, stats: dict,
-                            ace: Sequence[float] | None = None) -> pd.DataFrame:
-    """Per-class calibration: positives, ECE, MCE, Brier, adaptive ECE, slope and intercept."""
-    fits = stats["per_class"]
-    cols = {"Class": list(classes), "Positives": np.asarray(per_class["n_pos"]),
-            "ECE": per_class["ece"], "MCE": per_class["mce"], "Brier": per_class["brier"]}
-    if ace is not None:
-        cols["ACE (equal mass)"] = np.asarray(ace, dtype=float)
-    cols["Slope"] = [f["slope"] for f in fits]
-    cols["Intercept (CITL)"] = [f["intercept_citl"] for f in fits]
-    return pd.DataFrame(cols)
-
-
 # ── Subgroups ───────────────────────────────────────────────────────────────────
 
 SUBGROUP_LABELS = {"auc": "AUC", "f1": "F1", "sensitivity": "Sensitivity",
@@ -318,30 +259,3 @@ def bin_groups(values, n_bins: int = 4, max_unique: int = 12) -> np.ndarray:
         if a.dtype.kind == "f":
             return np.where(np.isfinite(a), a.astype(str), tr("missing", "sin dato"))
     return a.astype(str)
-
-
-def subgroup_frame(result: dict) -> pd.DataFrame:
-    """One row per group (plus ``All samples``): ``n`` and every metric as ``est [lo, hi]``."""
-    rows = []
-    for e in [{**result["overall"], "group": "All samples"}, *result["groups"]]:
-        row: dict[str, Any] = {"Group": str(e["group"]),
-                               "n": f"{e['n']} (small)" if e["small"] else str(e["n"])}
-        for m, label in SUBGROUP_LABELS.items():
-            lo, hi = (e["ci"][m] if e["ci"] else (_NAN, _NAN))
-            row[label] = fmt_ci(e["metrics"][m], lo, hi)
-        rows.append(row)
-    return pd.DataFrame(rows)
-
-
-def _s(v) -> str:
-    return "-" if v is None else str(v)
-
-
-def gap_frame(result: dict) -> pd.DataFrame:
-    """Max-min gap of every metric with the groups that set it (NaN gap without two groups)."""
-    rows = []
-    for m, label in SUBGROUP_LABELS.items():
-        g = result["gap"][m]
-        rows.append({"Metric": label, "Gap (max - min)": g["gap"], "Best group": _s(g["max_group"]),
-                     "Best": g["max"], "Worst group": _s(g["min_group"]), "Worst": g["min"]})
-    return pd.DataFrame(rows)

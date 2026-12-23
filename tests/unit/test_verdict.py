@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from src.analysis.verdict import (
@@ -15,7 +16,7 @@ from src.run_manifest import read_manifest
 from src.web.events_reader import RunState
 from src.web.run_meta import resolve_meta
 from src.web.run_meta import QWK
-from src.web.verdict_adapters import snapshot_from_csv, snapshot_from_frame, snapshot_from_state
+from src.web.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 NOW = datetime(2026, 11, 30, 15, 0, 0)
 _LOGS = Path(__file__).resolve().parents[2] / "logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k"
@@ -235,7 +236,8 @@ def test_snapshot_from_state_run_end():
 def test_real_run_from_logs():
     manifest = read_manifest(_LOGS / f"run_{_RUN}.json")
     meta = resolve_meta(manifest=manifest, run_start=None, log_path=None, dataset="panda")
-    snap = snapshot_from_csv(_LOGS / f"epoch_metrics_{_RUN}.csv", meta)
+    frame = pd.read_csv(_LOGS / f"epoch_metrics_{_RUN}.csv")
+    snap = snapshot_from_frame(frame, meta)
     v = verdict(snap, NOW)
     assert v.state is State.FINISHED
     assert v.best_epoch == 14

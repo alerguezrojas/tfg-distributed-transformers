@@ -1,4 +1,4 @@
-"""One-line summary of a run for the Runs table and the head of the Run page (pure, no Streamlit).
+"""One-line summary of a run for the Runs table and the head of the Run page (pure).
 
 Joins what the web knows about a run (the events stream when there is one, else its epoch table
 from the CSV or the log, plus the held-out test CSVs) into a :class:`RunSummary`: state, verdict

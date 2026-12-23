@@ -87,12 +87,13 @@ function TrainingViews({ detail, training }: { detail: RunDetail; training: Trai
   );
 }
 
-/** From the events of the run: each batch and what the predictor said against what it took. */
+/** From the stream of the run: each batch and what the predictor said against what it took. */
 function FromEvents({ runId }: { runId: string }) {
   const t = useT();
   const { state } = useRunStream(runId);
-  // Without the events of the run there is nothing measured to compare with.
-  if (state.header == null && state.timeline.length === 0) return null;
+  // Without the events of the run there is nothing measured to compare with; its batches can come from
+  // the table of an older run.
+  const hasEvents = state.header != null || state.timeline.length > 0;
   return (
     <>
       {state.batches.points.length > 0 && (
@@ -100,9 +101,11 @@ function FromEvents({ runId }: { runId: string }) {
           <LiveSignals state={state} rest />
         </Section>
       )}
-      <Section title={t("console.prediction")} description={t("console.predictionDesc")}>
-        <LivePrediction runId={runId} state={state} />
-      </Section>
+      {hasEvents && (
+        <Section title={t("console.prediction")} description={t("console.predictionDesc")}>
+          <LivePrediction runId={runId} state={state} />
+        </Section>
+      )}
     </>
   );
 }

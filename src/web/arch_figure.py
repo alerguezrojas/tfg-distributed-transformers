@@ -1,6 +1,6 @@
 """Formal architecture figure: ``arch_spec`` dict → SVG string.
 
-Pure (no Streamlit, no torch). The drawing follows the figures of the original papers
+Pure (no torch). The drawing follows the figures of the original papers
 (docs/inspeccion.md): ViT (Dosovitskiy et al. 2021, Fig. 1), Swin (Liu et al. 2021, Fig. 3),
 ConvNeXt (Liu et al. 2022), ResNet (He et al. 2016, Table 1) and EfficientNet (Tan and Le 2019,
 Table 1), each with the detail of its block. Every label and number comes from the spec, which is

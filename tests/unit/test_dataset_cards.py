@@ -1,5 +1,5 @@
 """Fichas de presentación (src/data/cards.py) frente al registro, y la parte pura que enseña la página
-Dataset: la galería de BigEarthNet extraída de Streamlit, los perfiles de máquina y el ranking."""
+Dataset: la galería de BigEarthNet, los perfiles de máquina y el ranking."""
 from __future__ import annotations
 
 import numpy as np

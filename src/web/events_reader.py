@@ -2,8 +2,8 @@
 
 While a run trains, rank 0 appends one JSON object per line next to the run's
 ``train_*.log`` (same timestamp). This module follows that file incrementally and
-folds the events into a :class:`RunState` that the "Live" tab renders. Pure: no
-Streamlit, no torch, no GPU — the web only reads.
+folds the events into a :class:`RunState` that the web shows. Pure: no
+torch, no GPU; the web only reads.
 
 Schema v1 (every line carries ``v``, ``type`` and ``time``): ``run_start``,
 ``epoch_start``, ``batch``, ``epoch_end``, ``early_stop``, ``heartbeat``, ``run_end``
@@ -23,11 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from src.log_storage import content_size, event_files, open_events, read_tail, stored
+from src.log_storage import content_size, open_events, stored
 from src.web.size_limit import too_large_note
-from src.web.run_registry import (
-    _DEFAULT_DATASET, _TIMESTAMP_RE, RunInfo, _env_mode_model_from_path, timestamp_sort_key,
-)
 
 SUPPORTED_VERSION = 1
 MAX_BATCHES = 2000                  # per-batch events kept in memory (most recent)
@@ -324,70 +321,3 @@ class EventsFollower:
 
 
 # ── Discovery ───────────────────────────────────────────────────────────────────
-
-@dataclass
-class EventsFile:
-    """An ``events_*.jsonl`` (or its ``.gz``) found under logs/, with the run it belongs to."""
-
-    timestamp: str
-    path: Path
-    env: str = "local"
-    mode: str = "single"
-    model: str = ""
-    dataset: str = _DEFAULT_DATASET
-    mtime: float = 0.0
-    finished: bool = False       # a run_end line exists
-    active: bool = False         # not finished and written to recently
-
-    @property
-    def label(self) -> str:
-        """Same compact label the sidebar uses for the run."""
-        base = RunInfo(timestamp=self.timestamp, log_path=self.path, trace_mode="simple",
-                       env=self.env, mode=self.mode, model=self.model,
-                       dataset=self.dataset).label
-        return f"{base} ({self.env}, {self.dataset})"
-
-
-def has_run_end(path: Path) -> bool:
-    """True if the end of the file holds a ``run_end`` event (reads only the tail)."""
-    try:
-        tail = read_tail(path, _TAIL_BYTES)
-    except OSError:
-        return False
-    for line in tail.splitlines():
-        if b'"run_end"' in line:
-            ev = parse_event(line)
-            if ev is not None and ev["type"] == "run_end":
-                return True
-    return False
-
-
-def discover_event_files(root: Path = Path("."), now: float | None = None,
-                         stalled_after_s: float = DEFAULT_STALLED_AFTER_S) -> list[EventsFile]:
-    """Finds every ``events_*.jsonl`` under ``<root>/logs``, active runs first.
-
-    Within each group the newest run (by its timestamp) comes first. A run is
-    *active* if its file has no ``run_end`` and was modified within ``stalled_after_s``.
-    """
-    logs_root = root / "logs"
-    if not logs_root.exists():
-        return []
-    now = time.time() if now is None else now
-    found: list[EventsFile] = []
-    for path in event_files(logs_root):
-        m = _TIMESTAMP_RE.search(path.stem)
-        if not m:
-            continue
-        env, mode, model, dataset = _env_mode_model_from_path(path, logs_root)
-        try:
-            mtime = path.stat().st_mtime
-        except OSError:
-            continue
-        finished = has_run_end(path)
-        found.append(EventsFile(
-            timestamp=m.group(1), path=path, env=env, mode=mode, model=model,
-            dataset=dataset, mtime=mtime, finished=finished,
-            active=not finished and now - mtime <= stalled_after_s))
-    found.sort(key=lambda e: timestamp_sort_key(e.timestamp), reverse=True)
-    found.sort(key=lambda e: not e.active)      # stable: active first
-    return found

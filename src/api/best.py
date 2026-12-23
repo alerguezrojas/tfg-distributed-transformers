@@ -6,7 +6,7 @@ terminados que la registraron, con su mejor valor de validación de esa métrica
 su mejor época con otra (``RunStore.ranking_rows`` pone esa cifra en ``best_val``); los que no la
 registraron quedan fuera y se cuentan en ``n_without_metric``. Si el dataset no tiene métrica
 principal en la ficha, o ningún run la registró, se usa la regla anterior (``primary=False``; ``missing_metric`` dice cuál faltaba): la métrica que más runs usan (si empatan, la del
-run más reciente), como en ``runs_table.comparison_line``.
+run más reciente).
 """
 from __future__ import annotations
 
@@ -71,6 +71,22 @@ def best_by_dataset(rows: Sequence[schemas.RunRow]) -> list[schemas.BestRun]:
             started_at=top.started_at, best_val=top.best_val, test=top.test, n_runs=len(pool),
             primary=found.primary, n_without_metric=found.n_without_metric, missing_metric=found.missing))
     return out
+
+
+def standing(rows: Sequence[schemas.RunRow], run_id: str) -> schemas.RunStanding | None:
+    """Puesto de un run entre los de su dataset, con la misma regla y las mismas cifras que
+    ``best_by_dataset`` (``None`` si no compite o no hay otro). Los empatados comparten puesto."""
+    mine = next((r for r in rows if r.id == run_id), None)
+    found = _pool(rows, mine.dataset) if mine else None
+    if found is None or len(found.runs) < 2 or not any(r.id == run_id for r in found.runs):
+        return None
+    mine = next(r for r in found.runs if r.id == run_id)         # con la métrica con la que se compite
+    others = [r for r in found.runs if r.id != run_id]
+    top = max(others, key=lambda r: (r.best_val, r.started_at))
+    return schemas.RunStanding(
+        dataset=mine.dataset, metric_name=found.metric, value=mine.best_val,
+        place=1 + sum(r.best_val > mine.best_val for r in others), n_runs=len(found.runs),
+        rival_id=top.id, rival_model=top.model, rival_started_at=top.started_at, rival_value=top.best_val)
 
 
 def top_runs(rows: Sequence[schemas.RunRow], dataset: str,

@@ -11,6 +11,7 @@ import { modelName } from "./names";
 /** "35 MB", "1.2 GB": what a download weighs. */
 export function fmtBytes(bytes: number): string {
   if (bytes >= 1e9) return `${fmtInt(bytes / 1e9, 1)} GB`;
+  if (bytes > 0 && bytes < 1e5) return `${fmtInt(Math.max(bytes / 1e3, 1))} kB`;
   return `${fmtInt(bytes / 1e6, bytes < 1e7 ? 1 : 0)} MB`;
 }
 

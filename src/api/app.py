@@ -29,7 +29,10 @@ from starlette.types import Scope
 from src.api import (
     benchmark_routes,
     cases,
+    classify,
+    classify_routes,
     compare,
+    comparison_routes,
     dataset_routes,
     datasets,
     disk,
@@ -37,6 +40,7 @@ from src.api import (
     explore,
     explore_routes,
     flow,
+    import_routes,
     inside,
     launch_routes,
     live_stream,
@@ -54,10 +58,11 @@ from src.api import (
     training,
     xray,
 )
-from src.api.best import best_by_dataset
+from src.api.best import best_by_dataset, standing
 from src.api.index_store import IndexStore
 from src.api import write_security
 from src.api.service import RunStore
+from src.saved_comparisons import ComparisonsFile
 from src import i18n
 from src.i18n import tr
 
@@ -120,6 +125,16 @@ def best_runs(store: RunStore = Depends(get_store)) -> list[schemas.BestRun]:
     return best_by_dataset(store.ranking_rows())
 
 
+@router.get("/runs/{run_id}/standing", response_model=schemas.RunStanding | None,
+            summary="Place of a run among the ones of its dataset")
+def get_standing(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunStanding | None:
+    """With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+    record the metric or if there is no other to compare it with."""
+    if store.get(run_id) is None:
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
+    return standing(store.ranking_rows(), run_id)
+
+
 @router.get("/runs/{run_id}", response_model=schemas.RunDetail, summary="Run summary")
 def get_run(run_id: str, store: RunStore = Depends(get_store)) -> schemas.RunDetail:
     """Configuration, final metrics, verdict and per-epoch curves of one run."""
@@ -174,7 +189,7 @@ async def get_stream(run_id: str, request: Request,
     # The Run page's state: how a run without run_end (one that only has a log) ended.
     known = (await run_in_threadpool(store.summary, run)).state
     body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected,
-                              known_status=known)
+                              known_status=known, batch_csv=run.batch_csv_path)
     return StreamingResponse(body, media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
@@ -474,7 +489,7 @@ def content_security_policy(script_hashes: list[str]) -> str:
         "default-src 'self'",
         " ".join(["script-src 'self'", *script_hashes]),
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
+        "img-src 'self' data: blob:",
         "font-src 'self'",
         "object-src 'none'",
         "base-uri 'none'",
@@ -571,8 +586,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
-                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "note, checkpoint deletion, download, benchmark and report routes write (docs/web_v2.md); the rest is read-only.")
+                  description="API over the logs/ of a ParaViT-Lab project. It mostly reads; "
+                              "every route that writes goes through the same guard (docs/web_v2.md).")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.disk_lock = threading.Lock()
@@ -580,7 +595,9 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
         read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
     # Innermost first: the body limit and the token cookie sit inside the host check and headers.
-    app.add_middleware(write_security.BodyLimitMiddleware)
+    app.add_middleware(write_security.BodyLimitMiddleware,
+                       larger={classify_routes.UPLOAD_PATH: classify.MAX_IMAGE_BYTES,
+                               import_routes.UPLOAD_PATH: import_routes.MAX_ZIP_BYTES})
     app.add_middleware(write_security.TokenCookieMiddleware, token=token)
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
@@ -588,6 +605,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.add_middleware(LanguageMiddleware)
     # Text only: it leaves out the pictures and the live stream (text/event-stream) by itself.
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+    app.state.comparisons = ComparisonsFile(app.state.store.root / "logs")
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
@@ -597,6 +615,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(errors.router)
     app.include_router(note_routes.router)
     app.include_router(disk.router)
+    app.include_router(comparison_routes.router)
+    app.include_router(import_routes.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)
@@ -605,6 +625,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)
     app.include_router(benchmark_routes.router)
+    app.include_router(classify_routes.router)
     app.include_router(report_routes.router)
 
     if (dist / "index.html").is_file():

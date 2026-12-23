@@ -13,6 +13,7 @@ import { PerClassView } from "../components/errors/PerClassView";
 import { RocPrView } from "../components/errors/RocPrView";
 import { SamplesView } from "../components/errors/SamplesView";
 import { SubgroupsView } from "../components/errors/SubgroupsView";
+import { TryImage } from "../components/errors/TryImage";
 import { PageHead, Segmented } from "../components/ui/primitives";
 import { type RunDetail } from "../lib/api";
 import { errorsApi, type DataChoice, type Source } from "../lib/errorsApi";
@@ -141,6 +142,8 @@ export function RunErrors() {
           {view?.available && View && <View />}
         </ErrorsCtx.Provider>
       )}
+      {/* It needs a checkpoint, not the validation data of the views above. */}
+      <TryImage key={id} runId={id} />
     </Page>
   );
 }

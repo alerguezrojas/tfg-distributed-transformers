@@ -333,16 +333,6 @@ def test_log_fields_record_freeze_and_backbone_source():
         "freeze_backbone=true | backbone=transformers"
 
 
-def test_config_line_parser_reads_the_new_keys(tmp_path):
-    from src.web.tabs.benchmark.validate import _is_linear_probe
-    line = ("Configuración: modelo=x | batch=8/GPU | dataset=panda | seed=1 | "
-            "freeze_backbone={} | backbone=transformers")
-    for value, expected in (("true", True), ("false", False)):
-        log = tmp_path / f"{value}.log"
-        log.write_text(line.format(value) + "\n")
-        assert _is_linear_probe(types.SimpleNamespace(log_path=log)) is expected
-
-
 @pytest.mark.parametrize("name,side", [("resnet18", 64), ("vit_tiny_patch16_224", 224)])
 def test_gradcam_works_with_a_frozen_backbone(name, side):
     import numpy as np

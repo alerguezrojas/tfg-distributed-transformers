@@ -2,16 +2,15 @@
 
 One entry point for everything that runs in a terminal, where the compute lives:
 launch trainings (any strategy), estimate before training (analytic), run a real
-benchmark, evaluate on the test split, write a run report and open the dashboard. The web stays
-read-only (visualisation); anything that needs a GPU is driven from here — the
-same separation used by Weights & Biases / MLflow / TensorBoard.
+benchmark, evaluate on the test split, write a run report and open the web (`paravit web`), which launches
+the same commands as separate processes and follows them reading ``logs/``.
 
     uv run paravit.py --help
     uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
     uv run paravit.py train   --strategy single --config configs/train.yaml
     uv run paravit.py train   --strategy ddp --n-gpus 2 --config configs/train_demo_ddp.yaml
     uv run paravit.py eval    --checkpoint checkpoints/local/single/vit_base_patch16_224/<sello>/best.pt --split test
-    uv run paravit.py dashboard
+    uv run paravit.py web
 
 (``uv run tfg.py`` keeps working as a backward-compatible alias.)
 
@@ -1061,17 +1060,6 @@ def doctor(
 
 
 @app.command()
-def dashboard(
-    port: int = typer.Option(8501, help="Port for the Streamlit server."),
-    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
-) -> None:
-    """Open the read-only web dashboard (Overview · Live · Inspector · Run results ·
-    Compare · Estimate/Benchmark · Dataset). Plan a config without running with `paravit estimate`."""
-    cmd = [sys.executable, "-m", "streamlit", "run", "src/web/app.py", "--server.port", str(port)]
-    _run(cmd, dry_run)
-
-
-@app.command()
 def download(
     kind: str = typer.Argument(..., help="model | dataset"),
     name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
@@ -1134,8 +1122,7 @@ def web(
     read_only: bool = typer.Option(False, "--read-only", help="Do not let the web launch or stop "
                                    "trainings (the Launch page only shows the jobs)."),
 ) -> None:
-    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /.
-    The Streamlit dashboard (`paravit dashboard`) stays until the new one reaches parity."""
+    """Serve the web v2 (FastAPI + React, docs/web_v2.md): API on /api and the built frontend on /."""
     from src.api import write_security
     from src.api.app import DIST, dist_ready, serve
 
@@ -1154,6 +1141,13 @@ def web(
     console.print(f"ParaViT-Lab web v2 at {url}  (OpenAPI schema: /openapi.json)"
                   + ("  [read-only]" if read_only else ""))
     serve(port, read_only=read_only, token=token)
+
+
+@app.command(hidden=True)
+def dashboard() -> None:
+    """Old name of the web (the Streamlit dashboard, removed in 2026): the same as `paravit web`."""
+    console.print("[yellow]`paravit dashboard` is now `paravit web`.[/yellow]")
+    web(port=8600, no_token=False, read_only=False)
 
 
 def _run_row(r) -> dict:
@@ -1268,6 +1262,36 @@ def health(
     typer.echo(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) if json_out
                else rh.render_text(report))
     raise typer.Exit(report.exit_code)
+
+
+@app.command("import")
+def import_cmd(
+    origin: Path = typer.Argument(..., exists=True, help="A zip (the output of a Kaggle kernel) or a folder."),
+    logs: Path = typer.Option(ROOT / "logs", "--logs", help="Folder of the runs."),
+) -> None:
+    """Bring into logs/ the runs trained on another machine, each to its folder. It never overwrites a
+    file: what is already there stays."""
+    from rich.markup import escape
+
+    from src.log_storage import human
+    from src.run_import import BadArchive, import_runs
+
+    try:
+        r = import_runs(origin, logs)
+    except BadArchive as exc:
+        raise typer.BadParameter(f"{origin}: {exc}") from None
+    except OSError as exc:
+        console.print(f"[red]Error:[/] {escape(str(exc))}. What was copied stays; run it again to finish.", soft_wrap=True)
+        raise typer.Exit(1) from None
+    console.print(f"{len(r.runs)} new runs, {r.benchmarks} benchmark reports: {r.files} files ({human(r.bytes)})")
+    for path in r.runs:
+        console.print(f"  {escape(path)}", soft_wrap=True)
+    if r.repeated:
+        console.print(f"{r.repeated} files were already here ({r.runs_present} runs)")
+    for title, paths in (("another file has this name, left as it was", r.different),
+                         ("the archive does not say which run folder it goes to", r.unplaced)):
+        for path in paths:
+            console.print(f"[yellow]not copied:[/] {escape(path)} ({title})", soft_wrap=True)
 
 
 @app.command()

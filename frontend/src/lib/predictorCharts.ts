@@ -119,6 +119,47 @@ export function scalingRows(s: PredictorScalingView): TableData {
   };
 }
 
+// -- Short training of a benchmark --------------------------------------------------------------------
+
+type Study = NonNullable<BenchmarkView["study"]>;
+
+export const fmtLr = (lr: number) => lr.toExponential(1);
+
+function lossOption(points: Study["steps"], t: ChartTheme, x: Record<string, unknown>, name: string, head: (x: number) => string, mark?: number | null): EChartsCoreOption {
+  return {
+    ...base(t, { left: 8, right: 24, top: 24, bottom: 44, containLabel: true }),
+    tooltip: {
+      ...tooltipStyle(t),
+      trigger: "axis",
+      formatter: (ps: { value: [number, number] }[]) => (ps[0] ? `${head(ps[0].value[0])}<br/>loss <b>${ps[0].value[1].toFixed(3)}</b>` : ""),
+    },
+    xAxis: { name, nameLocation: "middle", nameGap: 28, ...axisName(t), ...quiet, splitLine: { show: false }, ...x },
+    yAxis: { type: "value", min: 0, axisLabel: axisLabel(t), ...quiet, ...gridLines(t) },
+    series: [
+      {
+        type: "line",
+        data: points.map((p) => (p.x === mark ? { value: [p.x, p.loss], symbolSize: 13, itemStyle: { color: t.surface, borderColor: t.accent, borderWidth: 3 } } : [p.x, p.loss])),
+        symbol: "circle",
+        symbolSize: 5,
+        color: t.accent,
+        lineStyle: { width: 2, color: t.accent, join: "round", cap: "round" },
+      },
+    ],
+  };
+}
+
+/** The loss as the learning rate grows, with the point where it fell fastest marked. */
+export const lrSweepOption = (s: Study, t: ChartTheme) =>
+  lossOption(s.lr_curve, t, { type: "log", max: "dataMax", axisLabel: { ...axisLabel(t), formatter: (v: number) => v.toExponential(0) } }, "Learning rate", (x) => `LR ${fmtLr(x)}`, s.suggested_lr);
+
+export const stepsOption = (s: Study, t: ChartTheme) =>
+  lossOption(s.steps, t, { type: "value", min: 1, max: "dataMax", minInterval: 1, axisLabel: axisLabel(t) }, msg("pred.bm.study.step"), (x) => msg("pred.bm.study.stepN", { n: x }));
+
+export const studyRows = (points: Study["steps"], x: string, fmt: (x: number) => string): TableData => ({
+  header: [x, "Loss"],
+  rows: points.map((p) => [fmt(p.x), p.loss.toFixed(3)]),
+});
+
 // -- Benchmark -----------------------------------------------------------------------------------------
 
 function traces(b: BenchmarkView): string[] {

@@ -1,5 +1,5 @@
 """A finished run against what was expected of it: the predictor's answer and a benchmark of the
-same setup, next to what the run measured (pure: no Streamlit, no torch, no files but one table).
+same setup, next to what the run measured (pure: no torch, no files but one table).
 
 The three sources are independent: the prediction is a formula fed with the run's own setup, the
 benchmark is a few steps timed on the same GPU model, and the run is the whole training. They are

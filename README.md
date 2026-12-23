@@ -89,9 +89,8 @@ uv run paravit.py train --strategy single --config configs/medmnist_breast_local
 uv run paravit.py web           # muestra el enlace para abrirla (puerto 8600)
 ```
 
-La web escucha solo en el propio equipo. Sin Node, `uv run paravit.py dashboard` abre el panel
-clásico, hecho con Streamlit. `uv run paravit.py menu` guía paso a paso desde el terminal y
-`--help` describe cada comando.
+La web escucha solo en el propio equipo. `uv run paravit.py menu` guía paso a paso desde el
+terminal y `--help` describe cada comando.
 
 ## La web
 

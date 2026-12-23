@@ -1,5 +1,5 @@
 """API de la página Predictor (src/api/predictor*.py): la API llama a ``performance_model`` y los
-números son los de ``predict`` y de la página de Streamlit; no hay cálculos duplicados.
+números son los de ``predict``; no hay cálculos duplicados.
 
 Los perfiles de modelos fuera de la tabla se simulan con un ``run`` falso (el real lanza un proceso
 con torch). Los runs son de juguete en una carpeta temporal, con manifiesto, para comprobar que el
@@ -137,7 +137,7 @@ def test_the_answer_is_what_predict_returns(client):
     assert a["energy_total_wh"] == pytest.approx(p.energy_total_wh)
     assert a["speedup"] == pytest.approx(1.91, abs=0.01)             # docs/performance_model.md, 4
     assert a["epoch_s"] > a["train_epoch_s"]                          # validation is on top
-    # The sentence is the Streamlit page's, from the training-only numbers.
+    # The sentence comes from the training-only numbers.
     plan = Plan(model="vit_base_patch16_224", gpu="Tesla T4", n_gpus=2, strategy="ddp",
                 epoch_s=p.time_per_epoch_train_s, epochs=15, total_s=p.time_total_train_s,
                 vram_gb=p.vram_per_gpu_gb, gpu_vram_gb=16.0, fits=True,
@@ -233,6 +233,36 @@ def test_benchmark_reports_are_listed_and_summarised(tmp_path, client):
     assert [(r["batch"], r["oom"]) for r in view["rows"]] == [(16, False), (32, False), (64, True)]
     assert view["gpu_hours"] == pytest.approx(68.0 * 10 / 60) and view["cost"]
     assert view["sentence"].startswith("vit_base on T4, measured")
+
+
+STUDY = """#study_lr,suggested_lr,min_loss_lr,diverged_lr
+#study_lr,{suggested},2.637e-03,
+#study_lr_curve_lrs,1.000e-07,1.000e-05,2.637e-03
+#study_lr_curve_losses,0.7,0.5,0.3
+#study_conv,fit_a,best_f1
+#study_conv,0.4,0.49
+#study_conv_steps,1,2
+#study_conv_losses,0.72,0.52
+#study_grad,noise_scale,suggested_batch_size
+#study_grad,0.01,8
+"""
+
+
+def test_the_short_training_of_a_report_gives_what_it_measured(client):
+    folder = client.app.state.store.root / "logs" / "kaggle" / "benchmark"
+    folder.mkdir(parents=True)
+    url = "/api/predictor/benchmarks/benchmark_04062026_173251"
+    path = folder / "benchmark_04062026_173251.csv"
+    path.write_text(BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] is None
+    path.write_text(STUDY.format(suggested="1.000e-05") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"] == {
+        "suggested_lr": 1e-5, "min_loss_lr": 2.637e-3, "diverged_lr": None,
+        "lr_curve": [{"x": 1e-7, "loss": 0.7}, {"x": 1e-5, "loss": 0.5}, {"x": 2.637e-3, "loss": 0.3}],
+        "steps": [{"x": 1.0, "loss": 0.72}, {"x": 2.0, "loss": 0.52}]}
+    # The start of the sweep is not a suggestion: the loss never fell.
+    path.write_text(STUDY.format(suggested="1.000e-07") + BENCH, encoding="utf-8")
+    assert client.get(url).json()["study"]["suggested_lr"] is None
 
 
 def test_a_benchmark_id_is_never_a_path(client):
@@ -517,3 +547,41 @@ def test_while_checking_it_does_not_claim_there_are_no_runs():
         return trust(SimpleNamespace(engine=SimpleNamespace(snapshot=lambda: snap)), "Tesla T4").sentence
     assert said(True) == "Still checking the runs (0 of 5)."
     assert "not checked" in said(False)
+
+
+# ── Recommended settings ──────────────────────────────────────────────────────────────────
+
+_ASK = "/api/predictor/recommend?model=vit_base_patch16_224&gpu=Tesla%20T4&train=7433&val=1593&disk=ram"
+
+
+def test_the_recommendation_is_a_configuration_the_estimate_agrees_with(client):
+    r = client.get(f"{_ASK}&n_gpus=2&hours=4").json()
+    p = r["params"]
+    assert (p["strategy"], p["n_gpus"], p["precision"]) == ("ddp", 2, "amp")
+    assert p["batch"] == 2 * r["batch_per_gpu"]
+    query = "&".join(f"{k}={v}" for k, v in p.items() if v is not None)
+    answer = client.get(f"/api/predictor/estimate?{query}").json()["answer"]
+    assert answer["epoch_s"] == pytest.approx(r["epoch_s"])
+    assert answer["vram_gb"] == pytest.approx(r["vram_gb"]) and answer["fits"]
+    assert p["epochs"] == r["epochs_fit"] == int(4 * 3600 // r["epoch_s"])
+    assert answer["total_s"] <= 4 * 3600
+    assert [o["batch"] for o in r["options"] if o["chosen"]] == [p["batch"]]
+
+
+def test_the_safe_epochs_use_the_error_measured_on_that_gpu(client):
+    assert client.get(f"{_ASK}&n_gpus=1&hours=4").json()["epochs_safe"] is None   # nothing checked yet
+    _wait(client)
+    r = client.get(f"{_ASK}&n_gpus=1&hours=4").json()
+    error = r["trust"]["median_abs_pct"]
+    assert error > 0
+    assert r["epochs_safe"] == int(4 * 3600 * (1 - error / 100) // r["epoch_s"]) < r["epochs_fit"]
+
+
+def test_without_a_time_the_epochs_of_the_form_stay(client):
+    r = client.get(f"{_ASK}&n_gpus=1&epochs=7").json()
+    assert r["params"]["epochs"] == 7 and r["epochs_fit"] is None and r["hours"] is None
+
+
+def test_the_recommendation_checks_its_parameters(client):
+    for bad in ("n_gpus=9", "gpu=Tesla%20T5", "hours=0", "hours=nan", "model=not_a_model"):
+        assert client.get(f"/api/predictor/recommend?{bad}").status_code == 422, bad

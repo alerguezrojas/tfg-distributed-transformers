@@ -1,10 +1,10 @@
-"""Run verdict: one sentence and one state that sum a run up (pure: no Streamlit, no torch, no I/O).
+"""Run verdict: one sentence and one state that sum a run up (pure: no torch, no I/O).
 
 The web opens each page with a conclusion instead of charts. The caller normalises whatever
 it has (the events stream, an ``epoch_metrics_*.csv``) into a :class:`RunSnapshot`
 (``src/web/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
 :class:`Verdict`. The text is English unless the request asks for Spanish (``src/i18n.py``: the API sets the
-language, Streamlit does not). Contract: ``docs/inspeccion.md``.
+language). Contract: ``docs/inspeccion.md``.
 
 Alert kinds (``src/training/alerts.py``) are split in two:
 
@@ -60,12 +60,6 @@ class State(enum.Enum):
     FINISHED = "finished"
     FAILED = "failed"
     NO_DATA = "no_data"
-
-
-_TONE = {
-    State.STARTING: "info", State.RUNNING_IMPROVING: "ok", State.RUNNING_PLATEAU: "info", State.RUNNING_PROBLEM: "warn",
-    State.STALLED: "warn", State.FINISHED: "ok", State.FAILED: "error", State.NO_DATA: "info",
-}
 
 
 @dataclass(frozen=True)
@@ -196,7 +190,7 @@ _BASE_TEXT = {
                                   "Ratio actualización/peso fuera de rango"),
 }
 #: Spanish phrases of the alert codes that have no English entry above (English falls back to the
-#: code itself, as Streamlit always did).
+#: code itself).
 _ES_TEXT = {
     "dataloader_bound": "El DataLoader limita el entrenamiento",
     "gpu_memory_high": "Memoria de la GPU casi llena",

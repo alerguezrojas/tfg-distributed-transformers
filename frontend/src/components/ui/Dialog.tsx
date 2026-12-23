@@ -19,6 +19,13 @@ export function Dialog({ title, children, actions, onCancel }: { title: string; 
         e.preventDefault();
         onCancel();
       }}
+      // Chrome closes it at the third Escape whatever onCancel decided: ask again, and if the answer is
+      // still no, it comes back.
+      onClose={() => {
+        if (box.current?.open !== false) return;
+        onCancel();
+        requestAnimationFrame(() => box.current?.isConnected && !box.current.open && box.current.showModal());
+      }}
     >
       <h2 id={id} className="m-0 text-base font-medium">{title}</h2>
       {children && <div className="mt-2 text-ui text-ink-2">{children}</div>}

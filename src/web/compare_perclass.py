@@ -1,5 +1,5 @@
-"""F1 per class of several runs side by side, without Streamlit: one row per class, one column per
-run, at the last epoch of each. Pure (pandas): shared by the Streamlit tab and the web v2 API."""
+"""F1 per class of several runs side by side: one row per class, one column per
+run, at the last epoch of each. Pure (pandas)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping

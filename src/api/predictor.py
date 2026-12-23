@@ -26,6 +26,7 @@ from src.performance_model import (
     DEFAULT_MICRO_BATCHES, DISK_RIO, GPU_TABLE, MODEL_TABLE, N_FULL_TRAIN, N_SUBSET_TRAIN,
     STRATEGIES, THROUGHPUT_FITS, ModelSpec, gpu_spec, predict, predict_quality, throughput_fit,
 )
+from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
 from src.web import predictor_tables as tables
 from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
@@ -321,6 +322,48 @@ def scaling(predictor: Predictor, params: schemas.PredictorParams) -> schemas.Pr
                                cost=_costs(hours, p.gpu))
 
 
+# ── Recommended settings ───────────────────────────────────────────────────────────────────
+
+def recommend_settings(predictor: Predictor, params: schemas.PredictorParams,
+                       hours: float | None = None) -> schemas.RecommendView:
+    """Batch, strategy and precision for the network and the GPUs of ``params`` (its own are ignored),
+    and the epochs that fit in ``hours``."""
+    p = check(params.model_copy(update={"strategy": "ddp" if params.n_gpus > 1 else "single"}),
+              predictor.known_models())
+    spec = model_card(predictor.profiles, p)
+    gpu = GPU_TABLE[p.gpu]
+    record = trust(predictor, p.gpu)
+    rec = recommend(spec, gpu, p.n_gpus, p.train, p.val, p.disk, p.rc)
+    base = {"n_gpus_available": p.n_gpus, "gpu_vram_gb": gpu.vram_gb, "hours": hours, "trust": record}
+    if rec is None:
+        return schemas.RecommendView(params=None, **base)
+    split = rec.n_gpus if rec.strategy == "ddp" else 1
+
+    def fit(epoch_s: float, error_pct: float = 0.0) -> int | None:
+        return None if hours is None else epochs_in(hours, epoch_s, error_pct)
+
+    best = rec.chosen.prediction
+    epoch_s = best.time_per_epoch_total_s
+    epochs_fit = fit(epoch_s)
+    chosen = p.model_copy(update={
+        "strategy": rec.strategy, "n_gpus": rec.n_gpus, "precision": rec.precision,
+        "batch": rec.chosen.batch_per_gpu * split, "micro_batches": DEFAULT_MICRO_BATCHES,
+        "epochs": min(max(epochs_fit, 1), LIMITS.epochs[1]) if epochs_fit is not None else p.epochs})
+    return schemas.RecommendView(
+        params=chosen, batch_per_gpu=rec.chosen.batch_per_gpu, epoch_s=epoch_s,
+        vram_gb=best.vram_per_gpu_gb, bottleneck=best.bottleneck, reason=rec.reason,
+        epochs_fit=epochs_fit,
+        epochs_safe=(fit(epoch_s, record.median_abs_pct)
+                     if record.median_abs_pct is not None and record.median_abs_pct < 100 else None),
+        options=[schemas.RecommendedBatch(
+            batch_per_gpu=o.batch_per_gpu, batch=o.batch_per_gpu * split,
+            epoch_s=o.prediction.time_per_epoch_total_s, vram_gb=o.prediction.vram_per_gpu_gb,
+            energy_epoch_wh=o.prediction.energy_per_epoch_wh,
+            epochs_fit=fit(o.prediction.time_per_epoch_total_s), chosen=o is rec.chosen)
+            for o in rec.options],
+        notes=list(best.notes), **base)
+
+
 # ── Benchmark reports ──────────────────────────────────────────────────────────────────────
 
 def _bench_paths(store: RunStore) -> dict[str, Path]:
@@ -433,12 +476,31 @@ def benchmark(store: RunStore, bench_id: str, epochs: int = 30) -> schemas.Bench
         params_m=_float(meta.get("total_params_M")),
         sentence=benchmark_line(str(meta.get("model_name", "-")), gpu_name, best, fastest, max_batch) or "",
         best_img_s=best, fastest_epoch_min=fastest, max_batch=max_batch, bound=bound, rows=rows,
-        precision=precision, ddp=ddp, details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
+        precision=precision, ddp=ddp, study=_study(meta), details=_details(meta), epochs=epochs, gpu_hours=gpu_hours,
         cost=_costs(gpu_hours, gpu_name) if gpu_hours else [])
 
 
+def _study(meta: Mapping) -> schemas.BenchmarkStudy | None:
+    """The learning-rate sweep and the loss of the short training of the report, if it did them."""
+    study = meta.get("study") or {}
+
+    def points(xs: str, losses: str) -> list[schemas.StudyPoint]:
+        return [schemas.StudyPoint(x=x, loss=y) for x, y in zip(study.get(xs, []), study.get(losses, []))
+                if math.isfinite(x) and math.isfinite(y)]
+
+    curve, steps = points("lr_curve_lrs", "lr_curve_losses"), points("conv_steps", "conv_losses")
+    if not curve and not steps:
+        return None
+    lr = study.get("lr") or {}
+    suggested = _float(lr.get("suggested_lr"))
+    if suggested and curve and suggested <= curve[0].x * 1.01:
+        suggested = None
+    return schemas.BenchmarkStudy(suggested_lr=suggested or None, min_loss_lr=_float(lr.get("min_loss_lr")) or None,
+                                  diverged_lr=_float(lr.get("diverged_lr")) or None, lr_curve=curve, steps=steps)
+
+
 def _details(meta: Mapping) -> list[str]:
-    """System, memory and disk lines of a report (what the Streamlit expander lists)."""
+    """System, memory and disk lines of a report."""
     out = []
     gpu = meta.get("gpu") or {}
     if gpu.get("cuda_cores"):

@@ -30,7 +30,6 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |
 | [Idiomas de la web](web_idiomas.md) | Glosario y reglas de traducción |
-| [Panel clásico](panel_streamlit.md) | Manual del panel de Streamlit, que convive con la web |
 
 ## Resultados
 

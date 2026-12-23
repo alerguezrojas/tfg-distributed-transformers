@@ -314,7 +314,7 @@ export function barsHeight(rows: number): number {
 
 // -- Speedup --------------------------------------------------------------------------------------------
 
-/** Within this distance of 1 a speedup counts as "the same" (as in the Streamlit page). */
+/** Within this distance of 1 a speedup counts as "the same". */
 export const SAME_SPEED = 0.05;
 
 /** Rows of the speedup, fastest first, with the name of each run. */

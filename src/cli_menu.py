@@ -125,7 +125,7 @@ def run_menu() -> None:
         console.print(Panel(
             "[bold]1[/] · Estimate (analytic, no GPU)\n[bold]2[/] · Train\n"
             "[bold]3[/] · Benchmark (empirical, real)\n[bold]4[/] · Evaluate on test\n"
-            "[bold]5[/] · Open dashboard\n[bold]0[/] · Exit",
+            "[bold]5[/] · Open the web\n[bold]0[/] · Exit",
             title="ParaViT-Lab — what do you want to do?", border_style="cyan", expand=False))
         choice = Prompt.ask("Choose", choices=["0", "1", "2", "3", "4", "5"], default="1")
 
@@ -205,7 +205,6 @@ def run_menu() -> None:
                 kw["max_batches"] = _opt_int("Max batches (blank = all)")
             _confirm_run(build_eval_cmd(ckpt, config, split=split, **kw))
         elif choice == "5":
-            port = IntPrompt.ask("Port", default=8501)
-            _confirm_run([sys.executable, "-m", "streamlit", "run", "src/web/app.py",
-                          "--server.port", str(port)])
+            port = IntPrompt.ask("Port", default=8600)
+            _confirm_run([sys.executable, "paravit.py", "web", "--port", str(port)])
         console.print()   # blank line before the menu shows again
