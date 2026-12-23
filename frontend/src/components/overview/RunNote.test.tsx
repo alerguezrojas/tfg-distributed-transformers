@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { RouterProvider, createMemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Providers, createQueryClient } from "../../App";
 import type { RunChanges, RunRow } from "../../lib/api";
@@ -9,6 +9,8 @@ import { ChangesSection } from "./ChangesSection";
 import { RunNote } from "./RunNote";
 
 const OPEN = { read_only: false, write_locked: false };
+
+const routed = (node: React.ReactNode) => <RouterProvider router={createMemoryRouter([{ path: "*", element: node }])} />;
 
 function setup(node: React.ReactNode, routes: Record<string, unknown>, runs: RunRow[] = []) {
   const fetch = vi.fn(async (...[input]: [string, RequestInit?]) => {
@@ -21,7 +23,7 @@ function setup(node: React.ReactNode, routes: Record<string, unknown>, runs: Run
   client.setQueryData(["runs"], runs);
   render(
     <Providers client={client}>
-      <MemoryRouter>{node}</MemoryRouter>
+      {routed(node)}
     </Providers>,
   );
   return fetch;
@@ -65,7 +67,7 @@ describe("the note of a run", () => {
       }
       return new Response(JSON.stringify(url === "/api/runs/r1" ? { run: runRow({ id: "r1", user_note: "the other", tags: ["b"] }) } : url === "/api/notes" ? { problem: null, detail: "" } : OPEN));
     }));
-    render(<Providers client={createQueryClient()}><MemoryRouter><RunNote run={runRow({ id: "r1", user_note: "old", tags: [] })} /></MemoryRouter></Providers>);
+    render(<Providers client={createQueryClient()}>{routed(<RunNote run={runRow({ id: "r1", user_note: "old", tags: [] })} />)}</Providers>);
     const edit = await screen.findByRole("button", { name: "Edit the note" });
     await waitFor(() => expect(edit).toBeEnabled());
     await userEvent.click(edit);
