@@ -122,6 +122,6 @@ def changes(run_id: str, store: RunStore = Depends(get_store)) -> RunChanges:
     if base is None:
         return RunChanges(base_id=None, settings=[], environment=[])
     diff = settings_diff([base, run])
-    return RunChanges(base_id=base.run_id, base_title=store.row(base).title, 
+    return RunChanges(base_id=base.run_id, base_title=store.row(base).title,
                       same_model=base.model == run.model if base.model and run.model else None,
                       compared=sum(s.key != TRACE for s in [*diff.config, *diff.config_same]), settings=diff.config, environment=[s for s in diff.environment if s.key not in _NOISE])
