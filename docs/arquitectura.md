@@ -662,7 +662,27 @@ output:
 ### `configs/train_cluster_v3.yaml` — clúster VERODE con regularización v3
 Igual que `train_cluster.yaml` más `label_smoothing: 0.1`, `mixup_alpha: 0.2`, `dropout: 0.3`, `weight_decay: 0.1`.
 
+## Web (API y frontend)
+
+La interfaz principal (`uv run paravit.py web`). Diseño, rutas y reglas en [web_v2.md](web_v2.md).
+
+| Capa | Dónde | Qué hace |
+|---|---|---|
+| Frontend | `frontend/` (React, TypeScript, Vite) | Páginas y gráficas. Los tipos salen del esquema de la API (`pnpm gen:api`) |
+| API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda en memoria lo leído, por versión de fichero |
+| Lectura | `src/web/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis, compartidos con el panel de Streamlit |
+| Procesos | `src/jobs/` | Entrenamientos, cola, benchmarks y descargas, siempre como procesos aparte |
+| Catálogos | `src/explore/`, `src/models/cards.py`, `src/data/cards.py` | Redes y datasets, los usados y los que se pueden descargar |
+
+La API no importa torch: lo que lo necesita (perfilar una red) corre en un proceso hijo
+(`profile_worker.py`). Escucha solo en 127.0.0.1; las rutas que escriben pasan por una guardia común
+con token y se apagan con `--read-only`. No hay base de datos: la fuente son los ficheros de `logs/`
+([evaluación de un índice en SQLite](research/web_datos_y_despliegue.md)).
+
 ## Dashboard web
+
+> Panel clásico. Convive con la web de arriba y comparte con ella la lectura de los logs.
+
 
 `src/web/` — interfaz Streamlit profesional para gestionar y analizar el proyecto de principio a fin. **UI en inglés** (post-seminario 3) y **arquitectura modular (SRP)**: `app.py` es un orquestador delgado (~100 líneas: page config + CSS + run activo + `st.navigation`) que registra las 5 páginas y delega en módulos `render(ctx)`. **Tema visual** en `.streamlit/config.toml` (primario azul #1A5276, toolbar mínima) — sin él Streamlit usa su rojo por defecto.
 

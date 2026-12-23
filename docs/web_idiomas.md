@@ -107,7 +107,7 @@ español por alguien del campo, no como una traducción automática:
   página, valores con `{n}` para los parámetros) y `es.ts` se declara con el mismo tipo, así que
   TypeScript no compila si falta una traducción. `useT()` devuelve `t(clave, params)`; el idioma
   vive en `localStorage` (`paravit-lang`), se puede forzar con `?lang=es` y pone `<html lang>`.
-  El selector va en la barra superior, junto al del tema ("English" / "Español"). Los formatos de
+  El selector va en la barra lateral, junto al del tema ("English" / "Español"). Los formatos de
   número salen de un solo módulo (`lib/format.ts`) que sigue la regla de §1.
 - **Frases del servidor** (veredictos, lecturas, notas, "needs"): el cliente manda la cabecera
   `X-Paravit-Lang: es`; un middleware la pone en un `ContextVar` (`src/i18n.py`, por omisión

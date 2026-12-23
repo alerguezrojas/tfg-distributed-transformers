@@ -13,7 +13,7 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.16.0** (23/12/2026), con todo el trabajo de la web en `main`. No
+**Dónde estamos:** publicada la **1.16.1** (23/12/2026; la 1.16.0 más la documentación al día), con todo el trabajo de la web en `main`. No
 queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
@@ -35,30 +35,13 @@ cambió el código).
    **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
    `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
    Actualizar en cuanto salga.
-1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
-   hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
-   fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
-   línea de tiempo filtrable y log en directo ([`web_v2.md`](web_v2.md), "Flujo en directo").
-   **Segundo PR hecho (20/12):** gráficas por batch en directo (pérdida, LR, img/s, paso y espera
-   de datos), panel de GPU con su historia y predicho frente a medido (`/api/runs/{id}/estimate`:
-   tiempo por época, img/s por GPU y pico de memoria). **Hallazgo:** el predictor no sabe si el
-   dataset está en memoria y aplica el límite de disco (130 img/s en SSD) a MedMNIST: en DermaMNIST
-   acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Arreglado
-   (20/12):** la ficha del dataset dice si se carga en memoria (`DatasetCard.in_memory`) y el
-   predictor quita entonces el suelo de disco; en los 82 runs de MedMNIST el error mediano del
-   tiempo por época baja de 366 % a 18,5 % (§2, "Dataset en memoria"). **Hecha (20/12):** página
-   *Active* / *En curso* (`GET /api/live`) con todo lo que se está ejecutando, los trabajos sin run
-   y lo terminado en las últimas 12 h, contador en la cabecera y avisos del navegador (fin, fallo,
-   silencio, alerta crítica) desde cualquier página abierta ([`web_v2.md`](web_v2.md), "Lo que
-   está en curso"). **Hechos (20/12, a petición del autor):** desglose del paso en directo
-   (preparación, *forward*, *backward*, optimizador y otros en cada evento `batch` y en la consola,
-   PR #442), `paravit sync` para seguir desde la web los runs de VERODE (PR #443) y cola de
-   trabajos con "relanzar con cambios" (PR #444); los tres comprobados en la 3060 Ti y la web real.
-   **Probado `paravit sync` contra VERODE** (21/12, solo lectura, con la VPN activa): 122 ficheros en
-   1,1 s, nada versionado cambia y la segunda pasada no copia nada; la cola salió vacía, como
-   `squeue`. **Siguiente:** verlo con un trabajo de Slurm en marcha (cola con filas y run en directo),
-   mostrar la cola en *Active* y, de la lista de ideas del 20/12, notas y etiquetas
-   en los runs con diff de configuración y el recomendador de configuración con el predictor.
+1. **Seguir un entrenamiento en directo: hecho** (19 a 21/12, a petición del autor;
+   [`web_v2.md`](web_v2.md), "Flujo en directo" y "Lo que está en curso"): consola con gráficas por batch,
+   GPU y predicho frente a medido, desglose del paso, *En curso* con la cola y avisos del navegador,
+   `paravit sync` para VERODE y "relanzar con cambios". De paso, el predictor dejó de aplicar el límite de
+   disco a los datasets en memoria (en 82 runs de MedMNIST, error mediano por época de 366 a 18,5 %).
+   **Siguiente:** ver `paravit sync` con un trabajo de Slurm en marcha; el 21/12 se probó contra VERODE en
+   solo lectura, con la cola vacía.
    **Hecho (21/12, a petición del autor):** decoradores nuevos: media móvil de los pesos
    (`training.ema_decay`), presupuesto de tiempo o energía (`training.max_hours`,
    `training.max_energy_wh`) y `@retry` ([guía](guia_de_uso.md#media-de-pesos-y-presupuesto)).
@@ -285,8 +268,8 @@ por GPU y empata con DDP desde lote 48. Hallazgo: con ZeRO-1 guardar el checkpoi
   (PR #367).
 
 **Cerrado el 04/12/2026 (también en la 1.8.0).**
-- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, que se cerrará al
-  pasar a `main` en la próxima versión; entradas en `CHANGELOG.md`, *Unreleased*): CSP con el hash
+- **Refuerzos de seguridad de la API de la web v2** (PR #341; incidencia #336, cerrada con la
+  1.8.0; entradas en `CHANGELOG.md`): CSP con el hash
   del script inline calculado con un parser de HTML, cabeceras `nosniff`, `Referrer-Policy` y
   `X-Frame-Options`, sin `/docs` ni `/redoc` (se mantiene `/openapi.json`), degradación ante
   especificaciones de arquitectura mal formadas, tope de 1 GB por fichero leído
