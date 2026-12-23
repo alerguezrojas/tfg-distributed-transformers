@@ -521,42 +521,39 @@ tests y build.
 
 ## 5b. Sistema visual
 
-Dirección **Mesa** (22/12/2026). Sustituye a Lámina (15/12), que al autor le seguía pareciendo hecha
-con IA. El diagnóstico fue que lo delataban la estructura y el texto (títulos en pregunta, párrafos
-de ayuda en cada sección, la misma plantilla con el texto en el margen, cifras enormes, aire de
-sobra), no el color. La referencia ahora es una herramienta de trabajo diario, Weights & Biases: una
-mesa gris con paneles blancos, densa y con pocos textos. Las páginas, las pestañas y los apartados
-son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de interfaz en
+Dirección del 23/12/2026, elegida por el autor a partir de dos referencias: **Steep** para el tema claro
+y **Linear** para el oscuro. Sustituye a Mesa (22/12) y a Lámina (15/12), que le seguían pareciendo
+hechas con IA. Es una sola estructura con dos aspectos: las páginas, pestañas y apartados son los
+mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz en
 `frontend/src/components/ui/primitives.tsx`.
 
-- **Armazón** (`components/Layout.tsx`): barra lateral oscura con las páginas, la búsqueda y las
-  preferencias; por debajo de 1024 px pasa a barra superior. El contenido usa todo el ancho, hasta
-  1720 px.
-- **Panel**: lo que se lee junto va en un panel blanco (`.panel`, `.plate`), radio de 3 px, filete
-  fino y sin sombra. `Section` es un panel con una cabecera de una línea: título, ayuda y acciones;
-  con `flush` el contenido (una tabla) llega a los bordes. Un panel dentro de otro pierde el marco:
-  no hay cajas dentro de cajas.
-- **Texto**: títulos con sustantivos ("Entrenamiento", "Errores"), nunca en pregunta. La explicación
-  de una página o sección no ocupa sitio: está en el botón `?` de su título (`Help`), y el "Cómo
-  leerla" de una gráfica empieza plegado. Los hallazgos generados de los datos sí se ven, en cuerpo
-  normal.
-- **Cabecera de página** (`PageHead`): título, ayuda, un dato y los controles a la derecha. Si la
-  página tiene vistas (`tabs`), sus pestañas ocupan el lugar del título, que repetiría la pestaña del
-  run; queda para los lectores de pantalla. `Segmented` tiene dos aspectos: `tabs` para elegir qué se
-  ve y botones unidos para cambiar cómo se ve.
-- **Color.** Mesa `#F0F2F4` (en oscuro `#0C0E10`), paneles `#FFFFFF` (`#15181B`), dos niveles de texto
-  y filetes grises. Los dos colores principales siguen siendo los de la tinción de las biopsias: azul
-  de hematoxilina (`accent #2A5CA8`) para la métrica de validación y el forward, rosa de eosina
-  (`val-loss #B8326A`) para la pérdida de validación y el backward; entrenamiento en gris. La interfaz
-  marca lo elegido con tinta y grosor; el acento queda para los enlaces y el foco. Lo fallado va en
-  `serious`.
-- **Superficies oscuras** (`slab`): la barra lateral y donde se miran imágenes o la red en 3D.
-- **Tipografía**: Archivo variable, auto-alojada (`@fontsource-variable/archivo`, CSP `font-src
-  'self'`), con el eje de anchura para las cabeceras de tabla (`.narrow`). Escala corta: 12, 13, 14 y
-  18 px. Cifras tabulares; monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni
-  flechas en los enlaces.
-- **Estado**: un punto y su texto (`StatePill`, `Status`); los avisos, una lista en un panel.
-- **Listas**: los datasets y los modelos son líneas de una tabla, no tarjetas.
+- **Reglas que han salido de los comentarios del autor:** sin iconos ni puntos de estado, ni emojis; el
+  estado se escribe con palabras y solo cuando no es el normal. Textos cuidados, no coloquiales. Lo que
+  se lanza está en *Lanzar*. En modo solo lectura no desaparece nada: se ve desactivado y dice por qué.
+- **Armazón** (`components/Layout.tsx`): barra lateral con las páginas, la búsqueda y las preferencias;
+  por debajo de 1024 px pasa a barra superior. El contenido va centrado, con el mismo ancho máximo
+  en todas las páginas (`.page-w`).
+- **Tarjeta o página:** una tarjeta rellena (`.panel`, `.plate`) es para gráficas, formularios y cosas
+  que se eligen (un dataset, una red, un run que se compara). Las tablas y el texto van sobre la
+  página, separados por reglas. Una tarjeta dentro de otra pierde el marco.
+- **Claro:** página blanca, tarjetas gris claro de 24 px de radio sin borde, botones redondos y azul para la
+  métrica de validación. **Oscuro:** casi negro, tarjetas de 12 px con un filete, botones de 6 px,
+  violeta para los datos y lima solo en la acción principal.
+- **Letra:** títulos con remates (`.display`: Georgia o la equivalente del sistema) en los dos temas; el
+  resto y todas las cifras, en Inter si está instalada y, si no, en Archivo variable, auto-alojada (CSP
+  `font-src 'self'`). Cifras
+  tabulares; monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni flechas.
+- **Texto:** títulos con sustantivos, nunca en pregunta. La explicación de una página o sección se abre
+  al pulsar su título, que lleva un subrayado de puntos: ese subrayado significa siempre "se abre aquí
+  mismo". Los hallazgos sacados de los datos sí se ven.
+- **Cabecera de página** (`PageHead`): título, un dato y los controles a la derecha. `Segmented` tiene dos
+  aspectos: `tabs` para elegir qué se ve y botones unidos para cambiar cómo se ve.
+- **Accesibilidad:** lo que se pulsa mide al menos 24 px; el foco se ve; el contraste se comprueba con
+  tests en los dos temas.
+- **Lista de runs, *En curso* y *Comparar*** comparten piezas: la foto del dataset
+  (`components/dataset/DatasetPicture`), la curva de validación de cada run (`components/runs/Curve`, de
+  `RunRow.curve`: como mucho 40 puntos más el mejor) y la cifra grande. En *Comparar*, la curva de cada
+  run elegido lleva el color que tiene en las gráficas; los que se promedian por semilla lo comparten.
 - **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`, `lib/errorCharts.ts`): rejilla casi
   invisible, punto de la mejor época con su valor y sombreado donde sube la pérdida (solo si el
   veredicto lo dice: `lossShadeFrom`). Rampa azul para magnitudes y divergente para cambios; las
@@ -703,18 +700,15 @@ son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de
   de la página de un run (Overview, Training, Inside the model, Log) usan `refetchInterval` de 5 s
   (`useLiveMs`, que comparte la consulta `["run", id]` y no añade peticiones); al terminar el run
   el último refresco trae los datos finales y se apaga solo. TanStack no refresca en pestañas en
-  segundo plano. La subbarra muestra "Live" con un punto que late (solo con movimiento permitido) y
-  la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
+  segundo plano. La subbarra dice la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
   lector no suba.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
   La línea de la mejor época se dibuja con `markLine` (filete `rule-strong`, etiqueta "best").
-- **Nivel de los problemas del veredicto**: icono de aviso solo para los graves y de nota para los
-  informativos (`problem_levels` en `RunDetail.verdict`, calculado en `analysis/verdict.py` con la
-  misma regla que ordena los problemas). La columna "Notes" de Runs muestra solo el primero (o el
-  motivo del fallo), truncado con puntos suspensivos y el texto completo en `title`; por debajo de
-  640 px el estado queda como un punto con su etiqueta en `aria-label`.
+- **Nivel de los problemas del veredicto** (`problem_levels` en `RunDetail.verdict`, calculado en
+  `analysis/verdict.py`): se escribe con una palabra. La lista de runs muestra solo el primero, o el
+  motivo del fallo, y el texto completo en `title`.
 - **Contraste**: todos los tokens de texto, `ink-3` incluido, llegan a 4,5:1 sobre `page`,
   `surface` y `surface-2` en los dos temas (lo comprueba `charts.test.ts`).
 - **Peso**: ECharts ya se importaba por módulos (`echarts/core` con los gráficos, componentes y
@@ -722,15 +716,12 @@ son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de
   `EChartCanvas.tsx`), de modo que la página Runs y el trozo de Run no lo descargan (el trozo de
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
-  veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
-  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
+  veredicto, los datasets en tarjetas (`DatasetStrip`), los runs elegidos en tarjetas y su lista
+  buscable (`RunPicker`), semillas promediadas o no y referencia, una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
   `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
   cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
-- **Panel o no**: un `Panel` (borde y fondo `surface`) solo contiene gráficas y tablas. Los
-  resúmenes, lecturas y descripciones van directos sobre la página, separados por reglas y
-  espacio, no en tarjetas anidadas.
 - **Tablas**: cabecera fija de 32 px sobre `surface-2`, filas de 36 px, reglas de 1 px y, en
   estrecho, columnas secundarias ocultas o desplazamiento horizontal dentro del panel (`TH`/`TD`).
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
@@ -760,7 +751,17 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
 - La carpeta no puede llamarse `cover/`: `.gitignore` la excluye (informes de cobertura) y Tailwind
   no lee lo ignorado.
 
-**Lanzar un benchmark** está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con
+## 5d. Explorar, descargar, medir y comprobar
+
+- **Explorar** (`src/explore/`, `src/api/explore.py`): en *Dataset* y *Modelos*, estantes con lo que aún
+  no se ha probado (redes de timm y datasets de MedMNIST) y por qué se recomienda cada uno, además del
+  buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
+- **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
+  aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
+- **Comprobar un run** (`src/web/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
+  entrenamiento frente a su predicción y a un benchmark de la misma configuración.
+
+**Lanzar un benchmark** (`src/jobs/benchmarks.py`, `POST /api/benchmarks`) está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con
 `&measure=<run>` se rellena con la configuración de un run). *Predictor > Benchmarks* enseña los
 informes y enlaza a ella; al terminar, el informe nuevo se abre ahí.
 
@@ -905,6 +906,8 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 - **Lista por días:** ordenada por fecha, los runs van bajo el día en que empezaron. Cada fila dibuja su
   validación por época (`RunRow.curve`, en su propia escala; un punto si solo hubo una época). Un run
   largo se reduce a unas 40 épocas, siempre con la primera, la última y la mejor.
+- **Un estado por run:** `RunStore` guarda los eventos leídos de cada run en su última versión, no una
+  copia por cada escritura.
 - **Primera carga:** al arrancar, `RunStore.warm()` lee todos los runs en segundo plano en los dos
   idiomas (unos segundos con 277 runs), para que la lista salga al momento.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
