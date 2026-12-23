@@ -105,6 +105,8 @@ def test_a_run_in_progress_keeps_one_state_not_one_per_write(client):
 def test_warm_reads_every_run_once_in_each_language(client, monkeypatch):
     from src.api import service
 
+    # A run written today is read again every _BUCKET_S seconds: here the clock must not decide.
+    monkeypatch.setattr(service, "_BUCKET_S", 10**12)
     store = client.app.state.store
     store.warm().join(timeout=30)
     seen = []

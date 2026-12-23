@@ -1,4 +1,4 @@
-"""Unit tests for the unified CLI command builders (src/cli.py).
+"""Unit tests for the unified CLI command builders (src/commands.py).
 
 Only the pure argv builders are tested — the Typer commands just assemble these
 and shell out, so covering the builders covers what could break.
@@ -12,8 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.cli import (build_train_cmd, build_benchmark_cmd, build_eval_cmd, STRATEGIES,
-                     _run_row, resolve_dataset_n)
+from src.cli import STRATEGIES, _run_row, resolve_dataset_n
+from src.commands import build_train_cmd, build_benchmark_cmd, build_eval_cmd
 from src.performance_model import N_FULL_TRAIN, N_SUBSET_TRAIN
 from src.runs.run_registry import discover_runs
 
@@ -286,7 +286,7 @@ def test_train_without_machine_adds_nothing():
 
 
 def test_eval_benchmark_predict_forward_machine():
-    from src.cli import build_predict_cmd
+    from src.commands import build_predict_cmd
     assert build_eval_cmd("a.pt", "c.yaml", machine="local")[-2:] == ["--machine", "local"]
     assert build_benchmark_cmd(None, None, 1, None, overrides=["a.b=1"])[-2:] == ["--set", "a.b=1"]
     cmd = build_predict_cmd("a.pt", "c.yaml", ["img.png"], machine="kaggle", overrides=["x=1"])

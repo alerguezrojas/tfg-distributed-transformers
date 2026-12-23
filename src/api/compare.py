@@ -1,5 +1,5 @@
 """Página Compare de la API: reutiliza ``src/views/compare_*`` y ``src/runs/seed_agg`` y la
-deja en el formato de ``schemas.py``. Solo lee ``logs/``.
+deja en el formato de ``*_schemas.py``. Solo lee ``logs/``.
 
 Los ids de los runs vienen de la query (``?runs=a,b,c``): cada uno se valida con la expresión
 regular de ``service.valid_run_id`` y se busca en el registro ya descubierto; nunca forma parte de
@@ -20,7 +20,7 @@ import pandas as pd
 from src.analysis.config_diff import (
     diff_settings, is_complete, run_config, run_environment, split_paths,
 )
-from src.api import schemas
+from src.api import compare_schemas
 from src.machine import DEFAULT_DATASET
 from src.run_manifest import read_config_line, read_manifest
 from src.api.service import RunStore, _num, state_label, valid_run_id
@@ -183,7 +183,7 @@ def _paired_for(series: Sequence[Series], entries: Sequence[Entry]) -> Paired | 
 
 
 def _headline(series: Sequence[Series], entries: list[Entry], metric: MetricInfo,
-              test_metric: MetricInfo) -> schemas.CompareHeadline | None:
+              test_metric: MetricInfo) -> compare_schemas.CompareHeadline | None:
     paired = _paired_for(series, entries)
     text = compare_sentence(entries, metric.name, paired, test_metric.name)
     if not text:
@@ -191,32 +191,32 @@ def _headline(series: Sequence[Series], entries: list[Entry], metric: MetricInfo
     # The same sentence with a placeholder for each series, so the page can name them itself.
     holes = [replace(e, label=f"{{s{i}}}") for i, e in enumerate(entries)]
     template = compare_sentence(holes, metric.name, paired, test_metric.name)
-    return schemas.CompareHeadline(
+    return compare_schemas.CompareHeadline(
         text=text, template=template, basis=basis_of(entries),
-        paired=None if paired is None else schemas.ComparePaired(
+        paired=None if paired is None else compare_schemas.ComparePaired(
             diff=paired.diff, lo=paired.lo, hi=paired.hi, metric=paired.metric))
 
 
 def _table(series: list[Series], entries: list[Entry], metric: MetricInfo,
-           test_metric: MetricInfo) -> schemas.CompareTable:
+           test_metric: MetricInfo) -> compare_schemas.CompareTable:
     frame = summary_frame(series, metric, entries, test_metric,
                           status=state_label,
                           duration=_fmt_duration)
     layout = table_layout(frame, [e.time_s for e in entries])
-    return schemas.CompareTable(
-        columns=[schemas.CompareColumn(key=name, label=column_label(name), result=result,
+    return compare_schemas.CompareTable(
+        columns=[compare_schemas.CompareColumn(key=name, label=column_label(name), result=result,
                                        identical=identical, empty=empty, best=sorted(best))
                  for name, result, identical, empty, best in layout],
         rows=[[str(v) for v in row] for row in frame.itertuples(index=False)])
 
 
-def _metrics(series: list[Series], metric: MetricInfo) -> list[schemas.CompareMetricRow]:
+def _metrics(series: list[Series], metric: MetricInfo) -> list[compare_schemas.CompareMetricRow]:
     matrix = metric_matrix(series, metric)
     if matrix.empty:
         return []
     best = best_per_row(matrix)
     labels = list(matrix.columns)
-    return [schemas.CompareMetricRow(
+    return [compare_schemas.CompareMetricRow(
         name=str(name), values=[_num(v) for v in row],
         best=labels.index(best[name]) if name in best else None)
         for name, row in matrix.iterrows()]
@@ -234,7 +234,7 @@ def _curve_columns(series: Sequence[Series], metric: MetricInfo) -> list[str]:
     return [c for c in columns if any(_has(d, c) for d in dfs)]
 
 
-def _curve(index: int, s: Series, column: str) -> schemas.CompareCurve | None:
+def _curve(index: int, s: Series, column: str) -> compare_schemas.CompareCurve | None:
     """One series of a curve set: a single run's values, or the per-epoch mean and standard
     deviation over the seeds of a group."""
     if s.n == 1:
@@ -242,17 +242,17 @@ def _curve(index: int, s: Series, column: str) -> schemas.CompareCurve | None:
         if "epoch" not in df.columns or not _has(df, column):
             return None
         rows = df[["epoch", column]].dropna(subset=["epoch"])
-        return schemas.CompareCurve(series=index, epochs=[int(e) for e in rows["epoch"]],
+        return compare_schemas.CompareCurve(series=index, epochs=[int(e) for e in rows["epoch"]],
                                     mean=[_num(v) for v in rows[column]])
     band = curve_band(s.dfs, column)
     if band.empty or not band["mean"].notna().any():
         return None
-    return schemas.CompareCurve(
+    return compare_schemas.CompareCurve(
         series=index, epochs=[int(e) for e in band["epoch"]], mean=[_num(v) for v in band["mean"]],
         std=[_num(v) for v in band["std"]], n=[int(v) for v in band["n"]])
 
 
-def _curve_sets(series: list[Series], metric: MetricInfo) -> list[schemas.CompareCurveSet]:
+def _curve_sets(series: list[Series], metric: MetricInfo) -> list[compare_schemas.CompareCurveSet]:
     out = []
     for column in _curve_columns(series, metric):
         curves = [c for i, s in enumerate(series) if (c := _curve(i, s, column)) is not None]
@@ -262,13 +262,13 @@ def _curve_sets(series: list[Series], metric: MetricInfo) -> list[schemas.Compar
         higher = None if column == "epoch_time" else column not in _LOWER_IS_BETTER
         label = (cat(_CURVE_NAMES[column], _CURVE_NAMES_ES) if column in _CURVE_NAMES
                  else tr("Validation {n}", "{n} de validación", n=name) if name else column)
-        out.append(schemas.CompareCurveSet(
+        out.append(compare_schemas.CompareCurveSet(
             key=column, label=label,
             higher_is_better=higher, curves=curves))
     return out
 
 
-def _energy(runs: Sequence[RunInfo], frames: dict[str, pd.DataFrame]) -> list[schemas.CompareEnergy]:
+def _energy(runs: Sequence[RunInfo], frames: dict[str, pd.DataFrame]) -> list[compare_schemas.CompareEnergy]:
     """Energy of each run split in training and evaluation (Wh), for the runs that measured it."""
     out = []
     for r in runs:
@@ -276,11 +276,11 @@ def _energy(runs: Sequence[RunInfo], frames: dict[str, pd.DataFrame]) -> list[sc
         train = float(df["energy_train_wh"].dropna().sum()) if _has(df, "energy_train_wh") else 0.0
         evals = float(df["energy_eval_wh"].dropna().sum()) if _has(df, "energy_eval_wh") else 0.0
         if train or evals:
-            out.append(schemas.CompareEnergy(run_id=r.run_id, train_wh=train, eval_wh=evals))
+            out.append(compare_schemas.CompareEnergy(run_id=r.run_id, train_wh=train, eval_wh=evals))
     return out
 
 
-def _perclass(runs: Sequence[RunInfo]) -> schemas.ComparePerClass | None:
+def _perclass(runs: Sequence[RunInfo]) -> compare_schemas.ComparePerClass | None:
     """F1 per class at the last epoch of each run, for the runs that wrote a per-class CSV (two or
     more are needed to compare)."""
     f1: dict[str, pd.Series] = {}
@@ -295,18 +295,18 @@ def _perclass(runs: Sequence[RunInfo]) -> schemas.ComparePerClass | None:
     mat = perclass_matrix(f1)
     if mat.empty:
         return None
-    return schemas.ComparePerClass(
+    return compare_schemas.ComparePerClass(
         classes=[str(c) for c in mat.index], run_ids=list(mat.columns),
         f1=[[_num(v) for v in row] for row in mat.itertuples(index=False)],
         never_detected=never_detected(mat))
 
 
-def _setting(row) -> schemas.CompareSetting:
-    return schemas.CompareSetting(key=row.key, values=list(row.values),
+def _setting(row) -> compare_schemas.CompareSetting:
+    return compare_schemas.CompareSetting(key=row.key, values=list(row.values),
                                   unset=list(row.unset) or [False] * len(row.values))
 
 
-def _settings(rows) -> list[schemas.CompareSetting]:
+def _settings(rows) -> list[compare_schemas.CompareSetting]:
     return [_setting(r) for r in rows]
 
 
@@ -330,7 +330,7 @@ def _launch_options(run: RunInfo, config: dict[str, str]) -> dict[str, str]:
     return out
 
 
-def settings_diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
+def settings_diff(runs: Sequence[RunInfo]) -> compare_schemas.CompareDiff:
     """What differs between the runs' configuration and environment (manifest, else the log line
     for the configuration; the environment only exists in the manifest). Only a manifest written
     by the run (``training`` or ``events``) has its whole configuration: a key it lacks was left at
@@ -349,23 +349,23 @@ def settings_diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
         a + b for a, b in zip(diff_settings(others, complete), diff_settings(options)))
     path_rows = [r for group in diff_settings(paths, complete) for r in group]
     env, env_same, env_single = diff_settings(envs)
-    return schemas.CompareDiff(
+    return compare_schemas.CompareDiff(
         config=_settings(config), environment=_settings(env),
         config_same=_settings(config_same), environment_same=_settings(env_same),
         config_single=_settings(config_single), environment_single=_settings(env_single),
         paths=_settings(path_rows))
 
 
-def _run_ref(r: RunInfo, state: str) -> schemas.CompareRun:
-    return schemas.CompareRun(
+def _run_ref(r: RunInfo, state: str) -> compare_schemas.CompareRun:
+    return compare_schemas.CompareRun(
         id=r.run_id, started=r.started, model=r.model, parts=r.name_parts(), dataset=r.dataset,
         env=r.env, mode=r.mode, precision=r.precision or "fp32", state=state,
         state_label=state_label(state))
 
 
-def _series_ref(s: Series) -> schemas.CompareSeries:
+def _series_ref(s: Series) -> compare_schemas.CompareSeries:
     r = s.runs[0]
-    return schemas.CompareSeries(
+    return compare_schemas.CompareSeries(
         run_ids=[x.run_id for x in s.runs], n=s.n, seeds=s.seeds,
         parts=r.name_parts(with_seed=s.n == 1), model=r.model,
         started=r.started if s.n == 1 else "", label=s.label)
@@ -383,7 +383,7 @@ def _unique_labels(series: list[Series]) -> None:
 # ── Views ──────────────────────────────────────────────────────────────────────────────────
 
 def compare_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
-                 ) -> schemas.CompareView:
+                 ) -> compare_schemas.CompareView:
     """Everything of the Compare page for ``runs`` (one dataset). ``aggregate`` None means
     "average the seeds when there are some"."""
     key = ("view", get_lang(), str(store.root), tuple(r.run_id for r in runs), aggregate, _stamp(runs))
@@ -391,7 +391,7 @@ def compare_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | Non
 
 
 def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
-                ) -> schemas.CompareView:
+                ) -> compare_schemas.CompareView:
     dataset = runs[0].dataset
     pool = [r for r in store.runs() if r.dataset == dataset]
     frames = _epoch_frames(runs)
@@ -402,7 +402,7 @@ def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
     _unique_labels(series)
     tests = held_out_values(series, test_metric, parse_eval_csv)
     entries = series_entries(series, metric, tests)
-    return schemas.CompareView(
+    return compare_schemas.CompareView(
         dataset=dataset, metric_name=metric.name, test_metric_name=test_metric.name,
         can_aggregate=can_aggregate, aggregated=aggregated,
         runs=[_run_ref(r, run_state(r)) for r in runs],
@@ -415,7 +415,7 @@ def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
 
 
 def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
-                 ) -> schemas.SpeedupView:
+                 ) -> compare_schemas.SpeedupView:
     """Every selected run against one baseline: the epoch time over theirs. The default baseline
     is a single-GPU fp32 simple-trace run (the natural 1.00x); ``baseline`` is a run id."""
     key = ("speedup", get_lang(), str(store.root), tuple(r.run_id for r in runs), baseline, _stamp(runs))
@@ -423,12 +423,12 @@ def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
 
 
 def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | None
-                   ) -> schemas.SpeedupView:
+                   ) -> compare_schemas.SpeedupView:
     frames = _epoch_frames(runs)
     timed = [(r, float(frames[r.run_id]["epoch_time"].dropna().mean())) for r in runs
              if _has(frames[r.run_id], "epoch_time")]
     if len(timed) < 2:
-        return schemas.SpeedupView(
+        return compare_schemas.SpeedupView(
             available=False, reason=tr("Speedup needs two selected runs with epoch timing.",
                                        "El speedup necesita dos runs seleccionados con tiempos por época."))
     ids = [r.run_id for r, _ in timed]
@@ -446,15 +446,15 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
     for r, t in timed:
         sp = speed(t)
         is_base = r.run_id == base_r.run_id
-        rows.append(schemas.SpeedupRow(
+        rows.append(compare_schemas.SpeedupRow(
             run_id=r.run_id, mean_epoch_s=t, speedup=sp, baseline=is_base,
             notes=[] if is_base or sp is None else speedup_notes(r, base_r, sp)))
     others = [(r, speed(t)) for r, t in timed if r.run_id != base_r.run_id]
     notes = []
     if any(r.mode == "model_parallel" for r, _ in others):
-        notes.append(schemas.SpeedupNote(level="info", text=note_text(MODEL_PARALLEL_NOTE)))
+        notes.append(compare_schemas.SpeedupNote(level="info", text=note_text(MODEL_PARALLEL_NOTE)))
     if any(r.mode == "ddp_hetero" and sp is not None and sp < 1 for r, sp in others):
-        notes.append(schemas.SpeedupNote(level="warn", text=note_text(HETERO_NOTE)))
+        notes.append(compare_schemas.SpeedupNote(level="warn", text=note_text(HETERO_NOTE)))
 
     prediction = None
     if base_r.mode == "single":
@@ -465,7 +465,7 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
                                                    r.model)
                 if predicted and sp:
                     err = (predicted - sp) / sp * 100
-                    prediction = schemas.SpeedupPrediction(
+                    prediction = compare_schemas.SpeedupPrediction(
                         run_id=r.run_id, predicted=predicted, measured=sp, error_pct=err,
                         within=abs(err) <= PREDICTION_TOLERANCE)
                 break           # the first comparable run, with or without a prediction
@@ -474,10 +474,10 @@ def _build_speedup(store: RunStore, runs: Sequence[RunInfo], baseline: str | Non
     # Perfect scaling is drawn from the baseline, so only runs of its machine are placed on it.
     distributed = [(r, t) for r, t in timed if r.mode in DISTRIBUTED_MODES and r.env == base_r.env]
     if base_r.mode == "single" and distributed:
-        scaling = schemas.ScalingView(
+        scaling = compare_schemas.ScalingView(
             workers=list(_WORKERS), theoretical_min=[base_t / w / 60 for w in _WORKERS],
-            points=[schemas.ScalingPoint(run_id=r.run_id, workers=2, epoch_min=t / 60)
+            points=[compare_schemas.ScalingPoint(run_id=r.run_id, workers=2, epoch_min=t / 60)
                     for r, t in distributed])
-    return schemas.SpeedupView(
+    return compare_schemas.SpeedupView(
         available=True, excluded=len(runs) - len(timed), baseline_id=base_r.run_id,
         candidates=ids, rows=rows, notes=notes, prediction=prediction, scaling=scaling)

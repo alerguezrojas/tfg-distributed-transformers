@@ -42,7 +42,10 @@ def main() -> None:
         os.environ["XDG_CACHE_HOME"] = str(Path(tmp, "cache"))      # nor the index of the runs of this machine
         root = Path(tmp, "project")
         build(root)
-        from src.api.app import serve
+        from src.api.app import create_app, serve
+        from src.api.index_store import IndexStore
+        # The index first: what is tested is the pages, not how long a slow machine takes to read all the runs.
+        create_app(root, index=IndexStore(root)).state.store.warm().join()
         serve(int(sys.argv[1]), root=root)
 
 

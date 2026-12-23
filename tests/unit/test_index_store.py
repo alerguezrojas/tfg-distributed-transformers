@@ -258,7 +258,7 @@ def test_the_fingerprint_covers_every_module_the_results_come_from():
             "print(*(m.__file__ for n, m in sorted(sys.modules.items()) if n.startswith('src.') and m.__file__))")
     done = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, check=True)
     # Shapes of the answers and empty packages: they do not take part in the calculation.
-    outside = {REPO / "src/api/schemas.py", REPO / "src/api/launch_schemas.py"}
+    outside = {REPO / "src/api" / f"{name}_schemas.py" for name in ("run", "launch")}
     used = {Path(p) for p in done.stdout.split() if Path(p).name != "__init__.py"} - outside
     assert used <= set(code_files())
     assert len(code_fingerprint()) == 64

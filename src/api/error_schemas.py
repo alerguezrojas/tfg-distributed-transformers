@@ -1,6 +1,5 @@
 """Modelos de respuesta de la pestaña Errors (``src/api/errors.py``).
 
-Aparte de ``schemas.py`` para que las dos pestañas que se desarrollan a la vez no se pisen.
 Todo número que pueda ser indefinido (NaN) viaja como ``null``: JSON no tiene NaN.
 """
 from __future__ import annotations

@@ -97,6 +97,17 @@ class ProfileStore:
         except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
             return _MISSING
 
+    def _profile(self, key: str, args: list[str]):
+        """The answer of the worker, kept under ``key``; ``_MISSING`` if it failed. Whoever waited for
+        another request to profile the same takes its answer instead of profiling it again."""
+        with self._one_at_a_time:
+            cached = self._get(key)
+            if cached is _MISSING:
+                cached = self._run(args)
+                if cached is not _MISSING:
+                    self._put(key, cached)
+        return cached
+
     # ── lookups ─────────────────────────────────────────────────────────────────
 
     def model(self, name: str, in_chans: int, num_classes: int, img_size: int,
@@ -113,11 +124,9 @@ class ProfileStore:
         if cached is _MISSING:
             if not compute:
                 return PENDING
-            with self._one_at_a_time:
-                cached = self._run(["model", name, str(in_chans), str(num_classes), str(img_size)])
+            cached = self._profile(key, ["model", name, str(in_chans), str(num_classes), str(img_size)])
             if cached is _MISSING:
                 return None
-            self._put(key, cached)
         return None if cached is None else ModelSpec(**cached)
 
     def dataset(self, name: str, compute: bool = True):
@@ -130,11 +139,9 @@ class ProfileStore:
         if cached is _MISSING:
             if not compute:
                 return PENDING
-            with self._one_at_a_time:
-                cached = self._run(["dataset", name])
+            cached = self._profile(key, ["dataset", name])
             if cached is _MISSING:
                 return None
-            self._put(key, cached)
         return None if cached is None else (int(cached[0]), int(cached[1]))
 
     def catalog(self) -> dict[str, dict] | None:
@@ -145,9 +152,7 @@ class ProfileStore:
         key = f"catalog|v2|{newest}"                  # v2: with loose_images
         cached = self._get(key)
         if cached is _MISSING:
-            with self._one_at_a_time:
-                cached = self._run(["catalog"])
+            cached = self._profile(key, ["catalog"])
             if cached is _MISSING:
                 return None
-            self._put(key, cached)
         return cached if isinstance(cached, dict) else None

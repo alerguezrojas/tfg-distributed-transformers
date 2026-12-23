@@ -4,7 +4,7 @@ import time
 
 from typer.testing import CliRunner
 
-from src import cli
+from src import cli, cli_jobs, commands
 from src.jobs import runner
 
 CONFIG = "configs/train.yaml"
@@ -13,7 +13,7 @@ OK = [sys.executable, "-c", "print('hola')"]
 
 def test_train_without_detach_is_unchanged(monkeypatch):
     seen = []
-    monkeypatch.setattr(cli, "_run", lambda cmd, dry: seen.append(cmd))
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry: seen.append(cmd))
     result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--dry-run"])
     assert result.exit_code == 0
     assert seen[0][1].endswith(".py")
@@ -40,7 +40,7 @@ def test_detach_rejects_invalid_spec():
 def test_detach_then_jobs_commands(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "JOBS_DIR", tmp_path)
     monkeypatch.setattr(runner, "LOGS_DIR", tmp_path / "no-logs")      # not the real logs/
-    monkeypatch.setattr(cli, "build_train_cmd", lambda *a, **k: list(OK))
+    monkeypatch.setattr(commands, "build_train_cmd", lambda *a, **k: list(OK))
     cli_runner = CliRunner()
     result = cli_runner.invoke(cli.app, ["train", "--config", CONFIG, "--detach"])
     assert result.exit_code == 0
@@ -58,7 +58,7 @@ def test_detach_then_jobs_commands(monkeypatch, tmp_path):
 
 def test_gpus_is_applied_in_the_foreground(monkeypatch):
     seen = []
-    monkeypatch.setattr(cli, "_run", lambda cmd, dry, env=None: seen.append(env))
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry, env=None: seen.append(env))
     result = CliRunner().invoke(cli.app, ["train", "--config", CONFIG, "--gpus", "1"])
     assert result.exit_code == 0
     assert seen == [{"CUDA_VISIBLE_DEVICES": "1", "CUDA_DEVICE_ORDER": "PCI_BUS_ID"}]
@@ -167,11 +167,11 @@ def test_jobs_queue_lists_removes_pauses_and_resumes(monkeypatch, tmp_path):
 def test_queue_errors_name_the_queue_option_not_detach():
     import typer
     import pytest
-    opts = {**cli._NOT_DETACHABLE, "queue": True, "detach": False, "resume": "x"}
+    opts = {**cli_jobs._NOT_DETACHABLE, "queue": True, "detach": False, "resume": "x"}
     with pytest.raises(typer.BadParameter, match="^--queue does not support --resume"):
-        cli._detach_train(opts)
+        cli_jobs.detach_train(opts)
     with pytest.raises(typer.BadParameter, match="^--detach does not support --resume"):
-        cli._detach_train({**opts, "queue": False, "detach": True})
+        cli_jobs.detach_train({**opts, "queue": False, "detach": True})
 
 
 def test_jobs_queue_survives_damaged_entries_and_a_missing_fcntl(monkeypatch, tmp_path):

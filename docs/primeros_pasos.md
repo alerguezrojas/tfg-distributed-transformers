@@ -122,7 +122,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 
 ## 5. Mapa mental del código
 
-1. `paravit.py` → `src/cli.py`: CLI Typer; cada subcomando lanza un script de `scripts/`.
+1. `paravit.py` → `src/cli.py`: CLI Typer; cada subcomando lanza un script de `scripts/` con la
+   orden que arma `src/commands.py`.
 2. `scripts/train_*.py`: un punto de entrada por estrategia, todos sobre el mismo lanzador; las
    estrategias se registran en `src/training/strategies.py`.
 3. `src/data/`: una ficha `DatasetSpec` por dataset, con registro por nombre (`data.name`).

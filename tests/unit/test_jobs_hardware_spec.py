@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from src import cli
+from src import commands
 from src.jobs import hardware
 from src.jobs.spec import PRESETS, JobSpec, gpu_env
 
@@ -61,7 +61,7 @@ def test_default_spec_is_valid():
 def test_command_equals_build_train_cmd():
     spec = JobSpec(strategy="single", config=CONFIG, model=TINY, epochs=2, seed=3,
                    precision="amp", layers=("plot",), fn=("timing",), monitor=True)
-    expected = cli.build_train_cmd("single", CONFIG, model=TINY, epochs=2, seed=3,
+    expected = commands.build_train_cmd("single", CONFIG, model=TINY, epochs=2, seed=3,
                                    precision="amp", layers=["plot"], fn=["timing"],
                                    monitor=True, n_gpus=2)
     assert spec.command() == expected

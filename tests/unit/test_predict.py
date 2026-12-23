@@ -217,7 +217,8 @@ def test_medmnist_reader_gives_grayscale_or_rgb_arrays(tmp_path):
 
 def test_cli_predict_dry_run_builds_the_command():
     from typer.testing import CliRunner
-    from src.cli import app, build_predict_cmd
+    from src.cli import app
+    from src.commands import build_predict_cmd
     r = CliRunner().invoke(app, ["predict", "a.png", "dir/", "--checkpoint", "x.pt",
                                  "--checkpoint", "y.pt", "--config", "c.yaml", "--out", "p.csv",
                                  "--batch-size", "4", "--device", "cpu", "--dry-run"])

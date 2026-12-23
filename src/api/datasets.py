@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 from src.api import dataset_schemas as ds
-from src.api import schemas
+from src.api import run_schemas
 from src.api.best import best_by_dataset, primary_name, top_runs
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
@@ -499,7 +499,7 @@ class DatasetCatalog:
 
     # runs
 
-    def _runs(self, info: Info, rows: list[schemas.RunRow]) -> ds.DatasetRuns:
+    def _runs(self, info: Info, rows: list[run_schemas.RunRow]) -> ds.DatasetRuns:
         mine = [r for r in rows if r.dataset == info.name]
         ranked = top_runs(rows, info.name, MAX_BEST)
         if ranked is None:

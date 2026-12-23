@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.api import schemas  # noqa: E402
+from src.api import run_schemas  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.api.model_catalog import ModelCatalog  # noqa: E402
 from src.models.cards import CARDS  # noqa: E402
@@ -22,7 +22,7 @@ SWIN = "swin_tiny_patch4_window7_224"
 
 
 def _row(id_, model, best, dataset="panda", metric="QWK", test=None):
-    return schemas.RunRow(
+    return run_schemas.RunRow(
         id=id_, title=f"{model} ({id_})", started_at="2026-12-01T10:00:00", dataset=dataset, env="local", mode="single",
         model=model, precision="amp", state="completed", state_label="", tone="ok", verdict="", metric_name=metric,
         best_val=best, test=test)

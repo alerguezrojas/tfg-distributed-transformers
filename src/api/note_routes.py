@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from src.api import schemas
+from src.api import compare_schemas
 from src.api.compare import TRACE, settings_diff
 from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
@@ -48,9 +48,9 @@ class RunChanges(BaseModel):
                                                               "two did not record which.")
     compared: int = Field(default=0, description="Configuration settings that could be compared; 0 is not \"nothing "
                                                  "changed\" but \"nothing recorded\".")
-    settings: list[schemas.CompareSetting] = Field(
+    settings: list[compare_schemas.CompareSetting] = Field(
         description="Settings that differ; ``values`` is [base run, this run].")
-    environment: list[schemas.CompareSetting] = Field(description="The same of the machine and "
+    environment: list[compare_schemas.CompareSetting] = Field(description="The same of the machine and "
                                                                                        "its libraries (without the commit).")
 
 
