@@ -25,7 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+from src.api import (benchmark_routes, cases, compare, comparison_routes, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
                      launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views, note_routes,
@@ -34,6 +34,7 @@ from src.api.best import best_by_dataset
 from src.api.index_store import IndexStore
 from src.api import write_security
 from src.api.service import RunStore
+from src.saved_comparisons import ComparisonsFile
 from src import i18n
 from src.i18n import tr
 
@@ -546,7 +547,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
+                              "note, comparison, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -561,6 +562,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.add_middleware(LanguageMiddleware)
     # Text only: it leaves out the pictures and the live stream (text/event-stream) by itself.
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+    app.state.comparisons = ComparisonsFile(app.state.store.root / "logs")
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
@@ -569,6 +571,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(note_routes.router)
+    app.include_router(comparison_routes.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)

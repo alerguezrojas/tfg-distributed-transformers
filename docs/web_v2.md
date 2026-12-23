@@ -267,6 +267,8 @@ datos), `image_source: "thumbnail"` y `sample_id`, `detail` y `provider` a `null
 
 ### Endpoints de la página Compare
 
+Las comparaciones guardadas (`/api/comparisons`) se describen en "Comparaciones guardadas".
+
 | Ruta | Respuesta |
 |---|---|
 | `GET /api/compare?runs=a,b,c&aggregate=` | `CompareView`: veredicto (`headline.text` y `template` con `{s0}`, `{s1}`... para que la página nombre las series), tabla de valores finales (columnas con `result`, `identical`, `empty` y `best`), métricas en la mejor época, conjuntos de curvas (media y desviación si la serie agrega semillas), energía por run, F1 por clase y `diff` (qué cambió: ajustes de configuración y de entorno que difieren entre los runs, con los iguales aparte (`*_same`: al menos dos runs lo registraron y coinciden), lo que registró un solo run (`*_single`) y las rutas (`paths`, que dependen del equipo). Sin valor hay dos casos: `unset` es verdadero si la configuración del run es completa, un manifiesto `training` o `events`, y no tiene la clave, así que usó el valor por defecto del código y cuenta como diferencia (`data.name` ausente se rellena con el dataset por defecto, `src.machine.DEFAULT_DATASET`, el mismo que `dataset_name_from_config`); si no, el run no registró el dato (p. ej. un manifiesto `log`, reconstruido) y nunca es una diferencia. Lógica en `src/analysis/config_diff.py`) |
@@ -927,6 +929,20 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
     las rutas y el commit. Incluye lo elegido en la línea de comandos que no está en la configuración:
     traza, `micro_batches` y `split_block`. Si un run no registró su modelo o sus ajustes, lo dice en
     lugar de darlos por iguales.
+- **Comparaciones guardadas** (`src/saved_comparisons.py`, `src/api/comparison_routes.py`): en *Comparar* se
+  guarda con un nombre la selección que se está viendo y después se abre, se renombra o se borra (con
+  confirmación). Lo que se guarda es la cadena de consulta de la página, nunca una dirección: solo
+  `dataset`, `runs`, `ref`, `agg` y `base`, con los runs obligatorios y como mucho 2000 caracteres.
+  - **Rutas:** `GET /api/comparisons` (la más nueva primero, y por qué no se pueden leer si es el caso),
+    `POST /api/comparisons` (crear), `POST /api/comparisons/{id}` (renombrar, con el nombre que se había
+    leído en `seen`) y `DELETE /api/comparisons/{id}`. Las que escriben llevan la guardia común
+    (`X-Paravit-Action: comparison`) y los mismos códigos de error que las notas; en solo lectura se ven,
+    y los botones salen desactivados con el motivo.
+  - **Fichero:** `logs/comparisons.json`, hasta 200, tratado como las notas (`src/user_file.py`, común a los
+    dos): escritura atómica, candado sobre la carpeta, copia en `comparisons.json.bak` y un fichero dañado,
+    o ausente con copia, no se pisa.
+  - **Runs que ya no existen:** el enlace se abre igual sin ellos y *Comparar* dice sus identificadores.
+    Vale para cualquier enlace, no solo para las guardadas.
 - **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
   inspección, no los resultados. Al terminar cada entrenamiento se compactan los runs que llevan un día
   quietos, sin perder un byte. En el PC del autor, con 277 runs, de 1,76 a 1,07 GB.

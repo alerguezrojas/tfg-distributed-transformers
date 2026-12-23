@@ -15,6 +15,7 @@ import { DatasetStrip } from "../components/compare/DatasetStrip";
 import { DiffSection } from "../components/compare/DiffSection";
 import { FinalTable } from "../components/compare/FinalTable";
 import { RunPicker } from "../components/compare/RunPicker";
+import { SavedComparisons } from "../components/compare/SavedComparisons";
 import { Check, EmptyState, PageTitle, Section, Segmented, Select } from "../components/ui/primitives";
 import { api, type CompareView, type RunRow } from "../lib/api";
 import {
@@ -62,6 +63,13 @@ export function ComparePage() {
     if (state && stale) navigate({ search: compareSearch(state, search) }, { replace: true });
   }, [state, stale, search, navigate]);
 
+  // Runs the address asked for that are not there: the rewrite above drops them, so they are kept to be
+  // told, for as long as what is left of the selection stays.
+  const [missing, setMissing] = useState({ selection: "", ids: "" });
+  const selection = (state?.runs ?? []).join();
+  const gone = rows && state ? (raw.runs ?? []).filter((id) => !rows.some((r) => r.id === id)).join(", ") : "";
+  if (gone && (missing.selection !== selection || missing.ids !== gone)) setMissing({ selection, ids: gone });
+
   if (rowsQ.isPending) {
     return (
       <Page>
@@ -87,7 +95,7 @@ export function ComparePage() {
 
   const update = (patch: Partial<CompareState>) =>
     navigate({ search: compareSearch({ ...state, ...patch }, search) }, { replace: true });
-  return <Comparison state={state} rows={rows} update={update} dark={dark} />;
+  return <Comparison state={state} rows={rows} update={update} dark={dark} missing={missing.selection === selection ? missing.ids : ""} />;
 }
 
 function Comparison({
@@ -95,11 +103,14 @@ function Comparison({
   rows,
   update,
   dark,
+  missing,
 }: {
   state: CompareState;
   rows: RunRow[];
   update: (patch: Partial<CompareState>) => void;
   dark: boolean;
+  /** Ids the address asked for that no run has. */
+  missing: string;
 }) {
   const t = useT();
   const ids = state.runs ?? [];
@@ -127,6 +138,8 @@ function Comparison({
             {view && t("cmp.rankedBy", { metric: view.metric_name })}
           </p>
         </div>
+        <SavedComparisons current={ids.length >= 2 ? compareSearch(state) : null} />
+        {missing && <p role="status" className="m-0 text-ui [overflow-wrap:anywhere]">{t("cmp.missingRuns", { ids: missing })}</p>}
         <DatasetStrip rows={rows} chosen={state.dataset} onChoose={(dataset) => update({ dataset, runs: defaultRuns(rows, dataset), ref: null, baseline: null })} />
         <RunPicker
           pool={pool}

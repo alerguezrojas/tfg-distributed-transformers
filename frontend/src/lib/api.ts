@@ -56,6 +56,10 @@ export type RunChanges = components["schemas"]["RunChanges"];
 export type RunNoteView = components["schemas"]["RunNoteView"];
 export type NoteBody = components["schemas"]["NoteBody"];
 export type NotesStatus = components["schemas"]["NotesStatus"];
+export type SavedComparison = components["schemas"]["SavedComparisonView"];
+export type SavedComparisonList = components["schemas"]["SavedComparisons"];
+export type ComparisonBody = components["schemas"]["ComparisonBody"];
+export type ComparisonRename = components["schemas"]["ComparisonRename"];
 export type RunCheckView = components["schemas"]["RunCheckView"];
 export type RunCheckRow = components["schemas"]["RunCheckRow"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
@@ -156,7 +160,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "comparison";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -214,6 +218,10 @@ export const api = {
   dynamics: (id: string) => getJson<DynamicsView>(runPath(id, "dynamics")),
   compare: (ids: string[], aggregate: boolean | null) =>
     getJson<CompareView>("/api/compare" + query({ runs: ids.join(","), aggregate })),
+  comparisons: () => getJson<SavedComparisonList>("/api/comparisons"),
+  saveComparison: (body: ComparisonBody) => postJson<SavedComparison>("/api/comparisons", "comparison", body),
+  renameComparison: (id: string, body: ComparisonRename) => postJson<SavedComparison>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", body),
+  deleteComparison: (id: string) => postJson<SavedComparisonList>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", null, "DELETE"),
   predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
   estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
   predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),

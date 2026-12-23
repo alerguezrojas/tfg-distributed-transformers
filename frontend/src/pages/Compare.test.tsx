@@ -238,3 +238,91 @@ describe("Runs page selection", () => {
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor", "Dataset", "Models"]);
   });
 });
+
+describe("Saved comparisons", () => {
+  const SAVED = { id: "a".repeat(32), name: "The two backbones", search: "?dataset=panda&runs=r1,r2,r3", created: "2026-12-23T10:00:00" };
+  const list = (...items: (typeof SAVED)[]) => ({ items, problem: null, detail: "" });
+  const OPTIONS = { read_only: false, write_locked: false };
+  const BASE = { "/api/runs": ROWS, [COMPARE]: compareView(), [SPEEDUP]: speedupView(), "/api/launch/options": OPTIONS };
+
+  /** A server that keeps the saved comparisons; returns what was written. */
+  function server(routes: Record<string, unknown>, items: (typeof SAVED)[]) {
+    const writes: { method: string; url: string; body: unknown }[] = [];
+    let kept = items;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        if (method !== "GET") {
+          const body = init?.body ? (JSON.parse(init.body as string) as typeof SAVED) : null;
+          writes.push({ method, url, body });
+          if (method === "DELETE") kept = kept.filter((c) => !url.endsWith(c.id));
+          else if (url === "/api/comparisons") kept = [{ ...SAVED, ...body!, id: "b".repeat(32) }, ...kept];
+          else kept = kept.map((c) => (url.endsWith(c.id) ? { ...c, name: body!.name } : c));
+          return new Response(JSON.stringify(method === "DELETE" ? list(...kept) : kept[0]), { status: 200 });
+        }
+        if (url === "/api/comparisons") return new Response(JSON.stringify(list(...kept)), { status: 200 });
+        if (url in routes) return new Response(JSON.stringify(routes[url]), { status: 200 });
+        return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+      }),
+    );
+    return writes;
+  }
+
+  it("saves the selection on screen under a name", async () => {
+    const writes = server(BASE, []);
+    renderAt("/compare?runs=r1,r2,r3");
+    const save = await screen.findByRole("button", { name: "Save comparison" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await userEvent.type(screen.getByRole("textbox", { name: "Name of the comparison" }), "Mine");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("link", { name: "Mine" })).toHaveAttribute("aria-current", "page");
+    expect(writes).toEqual([{ method: "POST", url: "/api/comparisons", body: { name: "Mine", search: "?dataset=panda&runs=r1,r2,r3" } }]);
+  });
+
+  it("opens a saved one, renames it and deletes it after asking", async () => {
+    const writes = server(BASE, [SAVED]);
+    renderAt("/compare?dataset=medmnist_breast&runs=m1");
+    await userEvent.click(await screen.findByText("Saved comparisons (1)"));
+    await userEvent.click(screen.getByRole("link", { name: SAVED.name }));
+    expect(screen.getByTestId("where").textContent).toBe(`/compare${SAVED.search}`);
+
+    const rename = screen.getByRole("button", { name: `Rename ${SAVED.name}` });
+    await waitFor(() => expect(rename).toBeEnabled());
+    await userEvent.click(rename);
+    const field = screen.getByRole("textbox", { name: "Name of the comparison" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Backbones");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("link", { name: "Backbones" })).toBeInTheDocument();
+    expect(writes[0]!.body).toEqual({ name: "Backbones", seen: SAVED.name });
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete Backbones" }));
+    expect(writes).toHaveLength(1);
+    const ask = screen.getByRole("group", { name: "Delete the saved comparison Backbones?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Backbones" })).not.toBeInTheDocument());
+    expect(writes[1]).toEqual({ method: "DELETE", url: `/api/comparisons/${SAVED.id}`, body: null });
+  });
+
+  it("says which runs of a link are gone", async () => {
+    server(BASE, []);
+    renderAt("/compare?dataset=panda&runs=r1,gone1,r2,r3,gone2");
+    expect(await screen.findByText(/Runs of this link that no longer exist: gone1, gone2\./)).toHaveAttribute("role", "status");
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=r1,r2,r3"));
+    // It stays once the address no longer names them.
+    expect(screen.getByText(/no longer exist: gone1, gone2/)).toBeInTheDocument();
+  });
+
+  it("in read-only mode shows them with the buttons disabled and the reason", async () => {
+    server({ ...BASE, "/api/launch/options": { read_only: true, write_locked: false } }, [SAVED]);
+    renderAt("/compare?runs=r1,r2,r3");
+    expect(await screen.findByText("The web is in read-only mode.")).toBeInTheDocument();
+    await userEvent.click(await screen.findByText("Saved comparisons (1)"));
+    for (const name of ["Save comparison", `Rename ${SAVED.name}`, `Delete ${SAVED.name}`]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(screen.getByRole("link", { name: SAVED.name })).toBeInTheDocument();
+  });
+});

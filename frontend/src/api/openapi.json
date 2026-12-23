@@ -2838,6 +2838,52 @@
         "title": "CompareView",
         "type": "object"
       },
+      "ComparisonBody": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "search": {
+            "maxLength": 2001,
+            "title": "Search",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "search"
+        ],
+        "title": "ComparisonBody",
+        "type": "object"
+      },
+      "ComparisonRename": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the change was made on: if it is no longer that one (another tab), nothing is written (412).",
+            "title": "Seen"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ComparisonRename",
+        "type": "object"
+      },
       "ConfigChoice": {
         "properties": {
           "batch_size": {
@@ -12372,6 +12418,73 @@
         "title": "SampleRow",
         "type": "object"
       },
+      "SavedComparisonView": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "search": {
+            "description": "Query string of the Compare page, with its \"?\".",
+            "title": "Search",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "search",
+          "created"
+        ],
+        "title": "SavedComparisonView",
+        "type": "object"
+      },
+      "SavedComparisons": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "items": {
+            "description": "Newest first; empty if the file cannot be read.",
+            "items": {
+              "$ref": "#/components/schemas/SavedComparisonView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "damaged",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "items",
+          "problem",
+          "detail"
+        ],
+        "title": "SavedComparisons",
+        "type": "object"
+      },
       "ScalingPoint": {
         "properties": {
           "epoch_min": {
@@ -14478,7 +14591,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, comparison, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -14720,6 +14833,162 @@
         "summary": "Speedup of the compared runs against a baseline",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/comparisons": {
+      "get": {
+        "operationId": "list_comparisons_api_comparisons_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisons"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The saved comparisons",
+        "tags": [
+          "comparisons"
+        ]
+      },
+      "post": {
+        "description": "Goes to ``logs/comparisons.json``. The runs are not checked: they may be gone later anyway.",
+        "operationId": "create_comparison_api_comparisons_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisonView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save a comparison",
+        "tags": [
+          "comparisons"
+        ]
+      }
+    },
+    "/api/comparisons/{comparison_id}": {
+      "delete": {
+        "description": "Answers with the ones that are left.",
+        "operationId": "delete_comparison_api_comparisons__comparison_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Comparison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisons"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a saved comparison",
+        "tags": [
+          "comparisons"
+        ]
+      },
+      "post": {
+        "operationId": "rename_comparison_api_comparisons__comparison_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Comparison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedComparisonView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename a saved comparison",
+        "tags": [
+          "comparisons"
         ]
       }
     },

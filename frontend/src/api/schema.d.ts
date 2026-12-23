@@ -89,6 +89,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved comparisons */
+        get: operations["list_comparisons_api_comparisons_get"];
+        put?: never;
+        /**
+         * Save a comparison
+         * @description Goes to ``logs/comparisons.json``. The runs are not checked: they may be gone later anyway.
+         */
+        post: operations["create_comparison_api_comparisons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename a saved comparison */
+        post: operations["rename_comparison_api_comparisons__comparison_id__post"];
+        /**
+         * Delete a saved comparison
+         * @description Answers with the ones that are left.
+         */
+        delete: operations["delete_comparison_api_comparisons__comparison_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/datasets": {
         parameters: {
             query?: never;
@@ -2746,6 +2788,23 @@ export interface components {
             table: components["schemas"]["CompareTable"];
             /** Test Metric Name */
             test_metric_name: string;
+        };
+        /** ComparisonBody */
+        ComparisonBody: {
+            /** Name */
+            name: string;
+            /** Search */
+            search: string;
+        };
+        /** ComparisonRename */
+        ComparisonRename: {
+            /** Name */
+            name: string;
+            /**
+             * Seen
+             * @description The name the change was made on: if it is no longer that one (another tab), nothing is written (412).
+             */
+            seen?: string | null;
         };
         /** ConfigChoice */
         ConfigChoice: {
@@ -6778,6 +6837,32 @@ export interface components {
             /** True */
             true: string;
         };
+        /** SavedComparisonView */
+        SavedComparisonView: {
+            /** Created */
+            created: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Search
+             * @description Query string of the Compare page, with its "?".
+             */
+            search: string;
+        };
+        /** SavedComparisons */
+        SavedComparisons: {
+            /** Detail */
+            detail: string;
+            /**
+             * Items
+             * @description Newest first; empty if the file cannot be read.
+             */
+            items: components["schemas"]["SavedComparisonView"][];
+            /** Problem */
+            problem: ("damaged" | "missing") | null;
+        };
         /** ScalingPoint */
         ScalingPoint: {
             /** Epoch Min */
@@ -7701,6 +7786,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeedupView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_comparisons_api_comparisons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
+                };
+            };
+        };
+    };
+    create_comparison_api_comparisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_comparison_api_comparisons__comparison_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisonView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comparison_api_comparisons__comparison_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedComparisons"];
                 };
             };
             /** @description Validation Error */
