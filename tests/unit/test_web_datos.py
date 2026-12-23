@@ -12,12 +12,12 @@ import pytest
 
 from src.analysis import layer_study as ls
 from src.run_manifest import read_log_markers
-from src.web.architecture_view import complete_spec, diagnose, spec_of, stage_rows
-from src.web.inspector_data import layer_matrix
-from src.web.run_meta import resolve_meta
-from src.web.run_registry import RunInfo
-from src.web.run_status import finished_log_state, settle_state
-from src.web.run_summary import summarize
+from src.views.architecture_view import complete_spec, diagnose, spec_of, stage_rows
+from src.runs.inspector_data import layer_matrix
+from src.runs.run_meta import resolve_meta
+from src.runs.run_registry import RunInfo
+from src.runs.run_status import finished_log_state, settle_state
+from src.runs.run_summary import summarize
 
 NOW = 1_800_000_000.0
 _OLD = NOW - 7200
@@ -239,7 +239,7 @@ def test_a_tenfold_gradient_gap_is_not_called_similar():
 
 
 def test_figure_tooltip_names_the_geometric_mean_on_a_log_scale():
-    from src.web.arch_figure import _Painter
+    from src.views.arch_figure import _Painter
     log = _Painter({"a": 1.0, "b": 100.0}, True, 0.0, 2.0)
     assert "geometric mean of 2 modules" in log.fill(["a", "b"], "blocks")[2]
     lin = _Painter({"a": 1.0, "b": 3.0}, False, 0.0, 4.0)

@@ -5,9 +5,9 @@ from pathlib import Path
 import pandas as pd
 
 from src.run_manifest import build_manifest, write_manifest
-from src.web.run_meta import (
+from src.runs.run_meta import (
     AUC, F1, QWK, metric_info, resolve_meta, resolve_metric)
-from src.web.run_registry import RunInfo, discover_runs
+from src.runs.run_registry import RunInfo, discover_runs
 
 CFG = ("2026-11-19 19:12:56 [INFO ] Configuración: modelo=vit_small_patch16_224 | "
        "batch=16/GPU (global=16) | epochs=15 | lr=0.0001 | precision=amp | "

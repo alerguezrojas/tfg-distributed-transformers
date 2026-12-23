@@ -14,9 +14,9 @@ from src.api.service import RunStore
 from src.i18n import tr
 from src.jobs import reports
 from src.log_storage import content_size, stored
-from src.web.inspector_data import resolve_inspect_dir
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.runs.inspector_data import resolve_inspect_dir
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 router = APIRouter(prefix="/api", tags=["reports"])
 

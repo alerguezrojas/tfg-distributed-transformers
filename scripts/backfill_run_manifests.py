@@ -29,7 +29,7 @@ from src.log_storage import event_files, stored  # noqa: E402
 from src.run_manifest import (  # noqa: E402
     anonymize_run_start, build_manifest, manifest_from_log, manifest_path, read_run_start, write_manifest)
 from src.machine import data_root_paths  # noqa: E402
-from src.web.run_registry import _env_mode_model_from_path  # noqa: E402
+from src.runs.run_registry import _env_mode_model_from_path  # noqa: E402
 
 _LOG_TS = re.compile(r"^train_(?:deep_)?(\d{8}_\d{6})\.log$")
 

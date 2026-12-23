@@ -61,7 +61,7 @@ def test_order_is_canonical():
 
 def test_benchmark_parser_reads_precision_blocks(tmp_path):
     """The parser must round-trip the #precision and #precision_cmp blocks."""
-    from src.web.benchmark_parser import parse_benchmark_csv
+    from src.runs.benchmark_parser import parse_benchmark_csv
 
     csv = tmp_path / "benchmark_prec.csv"
     csv.write_text(

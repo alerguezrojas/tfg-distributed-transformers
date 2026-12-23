@@ -12,7 +12,7 @@ from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
 from src.i18n import tr
 from src.run_notes import MAX_TAG, MAX_TAGS, MAX_TEXT, NoteChanged, NotesUnreadable, RunNote, make_note
-from src.web.run_registry import RunInfo, timestamp_sort_key
+from src.runs.run_registry import RunInfo, timestamp_sort_key
 
 router = APIRouter(prefix="/api", tags=["runs"])
 # They change with nearly every run and say nothing of what was trained; Compare does list them.

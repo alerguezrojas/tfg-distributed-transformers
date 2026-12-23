@@ -19,7 +19,7 @@ import re
 from xml.sax.saxutils import escape
 
 from src.models.arch_format import fmt_shape
-from src.web.architecture_view import color_range, fmt_params, scaled
+from src.views.architecture_view import color_range, fmt_params, scaled
 from src.i18n import tr
 
 

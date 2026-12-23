@@ -25,7 +25,7 @@ from PIL import Image, UnidentifiedImageError
 from src.data.cards import card_of
 from src.i18n import tr
 from src.run_manifest import read_manifest
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 ROOT = Path(__file__).resolve().parents[2]          # the code; the runs may live under another root
 MAX_IMAGE_BYTES = 20_000_000

@@ -134,8 +134,8 @@ en la [guía de uso](guia_de_uso.md); los configs disponibles, en
 7. `src/training/decorators/`: comportamiento transversal (trazas, monitor, gráficos) como
    decoradores, no como `if`s en el entrenador.
 8. `src/performance_model.py`: el predictor analítico; es puro (sin torch ni I/O).
-9. `src/analysis/`, `src/web/`, `src/api/` y `frontend/`: análisis NumPy de las predicciones, lógica
-   de lectura de `logs/`, API y web. Lanzar entrenamientos, benchmarks y
+9. `src/analysis/`, `src/runs/`, `src/views/`, `src/api/` y `frontend/`: análisis NumPy de las
+   predicciones, lectura de `logs/`, lo que enseña cada página, API y web. Lanzar entrenamientos, benchmarks y
    descargas pasa por `src/jobs/`; el catálogo de *Explorar* está en `src/explore/`.
 10. `tests/`: todo en CPU; `tests/integration/test_behaviour_golden.py` fija los números exactos
     del entrenamiento.

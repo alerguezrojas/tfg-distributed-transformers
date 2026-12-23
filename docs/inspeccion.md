@@ -339,7 +339,7 @@ Reglas de emisión:
 ## Veredicto de un run
 
 `src/analysis/verdict.py` (puro) resume un run en una frase y un estado para que la web abra cada
-pantalla con una conclusión. Los adaptadores de `src/web/verdict_adapters.py` convierten los eventos
+pantalla con una conclusión. Los adaptadores de `src/runs/verdict_adapters.py` convierten los eventos
 (`RunState`) o un `epoch_metrics_*.csv` en un `RunSnapshot`; `verdict(snapshot, now)` devuelve un
 `Verdict` con `state`, `tone` (`ok`/`info`/`warn`/`error`), `headline` (en inglés, como la web),
 `problems`, `best_epoch`, `best_metric` y `eta` (media de las últimas 3 épocas por las que faltan).
@@ -558,7 +558,7 @@ Decisiones de método:
 
 ### Vistas clínicas (pestaña Errors de la página Run)
 
-La web usa estas funciones en cuatro sitios (`src/web/inspector_stats.py` reúne los helpers puros):
+La web usa estas funciones en cuatro sitios (`src/views/inspector_stats.py` reúne los helpers puros):
 
 - **ROC and PR:** AUC, AP, F1, sensibilidad, especificidad y exactitud macro con IC95 (`metrics_with_ci`),
   y opcionalmente IC por clase (un *bootstrap* por columna; en multiclase solo AUC y AP). Control de

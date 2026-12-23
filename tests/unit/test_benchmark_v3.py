@@ -277,7 +277,7 @@ def test_recommend_compute_bound_scales_out():
 
 def test_benchmark_parser_v3_reads_new_blocks():
     import csv, tempfile
-    from src.web.benchmark_parser import parse_benchmark_csv
+    from src.runs.benchmark_parser import parse_benchmark_csv
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, newline="") as f:
         w = csv.writer(f)
@@ -322,7 +322,7 @@ def test_benchmark_parser_v3_reads_new_blocks():
 
 def test_benchmark_parser_parse_ddp_scenarios():
     import csv, tempfile
-    from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
+    from src.runs.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False, newline="") as f:
         w = csv.writer(f)

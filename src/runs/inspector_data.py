@@ -1,7 +1,7 @@
 """Pure helpers behind the "Inspector" page (no torch: unit-testable).
 
 Three kinds of input, all produced by the trainer and only read here (docs/inspeccion.md):
-the folded events of a run (:class:`~src.web.events_reader.RunState`: ``system``, ``batch``,
+the folded events of a run (:class:`~src.runs.events_reader.RunState`: ``system``, ``batch``,
 ``layers``, ``histograms``…), the ``inspect_<ts>/`` arrays loaded with ``src.analysis.io`` and the
 per-sample analysis of ``src.analysis``. This module turns them into DataFrames, matrices and
 images ready to plot; the page modules only draw.
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from src.i18n import pct as pct_text, tr
-from src.web.run_registry import (
+from src.runs.run_registry import (
     RunInfo, _env_mode_model_from_path,
 )
 

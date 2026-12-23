@@ -1,5 +1,4 @@
-"""Summary of a run for the Runs table and the Run page (src/web/run_summary.py) and the rows of
-the table (src/web/runs_table.py)."""
+"""Summary of a run for the Runs table and the Run page (src/runs/run_summary.py)."""
 from __future__ import annotations
 
 import json
@@ -10,10 +9,10 @@ import pandas as pd
 import pytest
 
 from src.analysis.verdict import RunSnapshot, State, verdict
-from src.web.events_reader import RunState
-from src.web.run_registry import RunInfo
-from src.web.run_summary import RunSummary, energy_kwh, fold_events, held_out_metric, summarize
-from src.web.predictor_summary import duration_text
+from src.runs.events_reader import RunState
+from src.runs.run_registry import RunInfo
+from src.runs.run_summary import RunSummary, energy_kwh, fold_events, held_out_metric, summarize
+from src.views.predictor_summary import duration_text
 
 NOW = 1_800_000_000.0
 _OLD = NOW - 7200

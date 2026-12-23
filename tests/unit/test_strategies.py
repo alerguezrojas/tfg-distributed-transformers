@@ -264,7 +264,7 @@ def test_fsdp_has_no_deep_trace():
 
 def test_jobspec_and_web_reject_deep_for_fsdp():
     from src.jobs.spec import JobSpec
-    from src.web import launch_form as lf
+    from src.views import launch_form as lf
     assert lf.trace_choices("fsdp") == ("simple",)
     assert not lf.monitor_supported("fsdp")
     assert lf.monitor_supported("ddp")

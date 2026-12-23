@@ -12,7 +12,7 @@ def _find_files(pattern):
 
 class TestLogParser:
     def test_parses_all_logs(self):
-        from src.web.log_parser import parse_log
+        from src.runs.log_parser import parse_log
         logs = _find_files("train_*.log")
         assert len(logs) > 0, "No training logs found"
         for log_path in logs:
@@ -22,7 +22,7 @@ class TestLogParser:
             assert "val_f1" in df.columns
 
     def test_simple_trace_produces_rows(self):
-        from src.web.log_parser import parse_log
+        from src.runs.log_parser import parse_log
         simple_logs = [p for p in _find_files("train_*.log")
                        if "deep" not in p.name]
         if not simple_logs:
@@ -32,7 +32,7 @@ class TestLogParser:
         assert len(df) >= 1
 
     def test_energy_columns_parsed_when_present(self):
-        from src.web.log_parser import parse_log
+        from src.runs.log_parser import parse_log
         logs = _find_files("train_*.log")
         for log_path in logs:
             text = log_path.read_text(errors="replace")
@@ -48,7 +48,7 @@ class TestLogParser:
           A) val_f1=X  best=X  val_acc=X   (cluster)
           B) val_f1=X  val_acc=X  best=X   (local)
         Un regex posicional fijo dejaba uno de los dos a 0 epochs."""
-        from src.web.log_parser import _parse_deep
+        from src.runs.log_parser import _parse_deep
         a = ("2026-05-07 10:56:58 [INFO ] [E001/30] ══ RESUMEN  "
              "train_loss=0.1657 train_f1=0.5865 train_acc=0.9295 | "
              "val_loss=0.1628 val_f1=0.6121 best=0.6121 val_acc=0.9306 | "
@@ -67,7 +67,7 @@ class TestLogParser:
     def test_real_deep_logs_parse_nonempty(self):
         """Los logs deep reales (train_deep_*.log) que completaron al menos un
         epoch deben parsear >0 filas (regresión del v1 cluster invisible)."""
-        from src.web.log_parser import parse_log
+        from src.runs.log_parser import parse_log
         deep_logs = [p for p in _find_files("train_deep_*.log")]
         if not deep_logs:
             pytest.skip("No hay logs deep")
@@ -85,7 +85,7 @@ class TestLogParser:
         """Los regex [energy]/[timed] deben casar también DDPTrainer y
         HeterogeneousDDPTrainer, no sólo 'Trainer'. (Bug del demo distribuido:
         el panel de energía no aparecía porque el regex pedía 'Trainer' literal.)"""
-        from src.web.log_parser import (
+        from src.runs.log_parser import (
             _ENERGY_TRAIN, _ENERGY_EVAL, _TIMED_TRAIN, _TIMED_EVAL,
         )
         train_line = ("2026-06-04 15:00:35 [INFO ] [energy] "
@@ -109,7 +109,7 @@ class TestLogParser:
     def test_energy_extracted_from_real_distributed_log(self):
         """Sobre el log real del demo heterogéneo, parse_log debe rellenar las
         columnas de energía con valores no nulos."""
-        from src.web.log_parser import parse_log
+        from src.runs.log_parser import parse_log
         hetero_logs = [p for p in _find_files("train_*.log")
                        if "ddp_hetero" in str(p)]
         if not hetero_logs:
@@ -149,7 +149,7 @@ class TestEpochMetricsCSV:
 
 class TestPerclassParser:
     def test_all_perclass_csvs_parseable(self):
-        from src.web.perclass_parser import parse_perclass_csv
+        from src.runs.perclass_parser import parse_perclass_csv
         csvs = _find_files("perclass_metrics_*.csv")
         assert len(csvs) > 0, "No perclass CSVs found"
         for p in csvs:
@@ -159,7 +159,7 @@ class TestPerclassParser:
             assert "f1" in df.columns
 
     def test_f1_values_valid(self):
-        from src.web.perclass_parser import parse_perclass_csv
+        from src.runs.perclass_parser import parse_perclass_csv
         csvs = _find_files("perclass_metrics_*.csv")
         for p in csvs[:3]:
             df = parse_perclass_csv(p)
@@ -170,7 +170,7 @@ class TestPerclassParser:
 
 class TestBenchmarkParser:
     def test_all_benchmark_csvs_parseable(self):
-        from src.web.benchmark_parser import parse_benchmark_csv
+        from src.runs.benchmark_parser import parse_benchmark_csv
         csvs = _find_files("benchmark_*.csv")
         assert len(csvs) > 0, "No benchmark CSVs found"
         for p in csvs:
@@ -179,14 +179,14 @@ class TestBenchmarkParser:
             assert isinstance(df, pd.DataFrame)
 
     def test_meta_has_model_name(self):
-        from src.web.benchmark_parser import parse_benchmark_csv
+        from src.runs.benchmark_parser import parse_benchmark_csv
         csvs = _find_files("benchmark_*.csv")
         for p in csvs[:3]:
             meta, _ = parse_benchmark_csv(p)
             assert "model_name" in meta
 
     def test_benchmark_df_has_batch_size(self):
-        from src.web.benchmark_parser import parse_benchmark_csv
+        from src.runs.benchmark_parser import parse_benchmark_csv
         csvs = _find_files("benchmark_*.csv")
         for p in csvs[:3]:
             _, df = parse_benchmark_csv(p)
@@ -196,7 +196,7 @@ class TestBenchmarkParser:
 
 class TestConfusionMatrixParser:
     def test_all_confusion_csvs_parseable(self):
-        from src.web.confusion_matrix_parser import parse_confusion_matrix_csv
+        from src.runs.confusion_matrix_parser import parse_confusion_matrix_csv
         csvs = _find_files("confusion_matrix_*.csv")
         if not csvs:
             pytest.skip("No confusion matrix CSVs found")
@@ -206,7 +206,7 @@ class TestConfusionMatrixParser:
             assert "epoch" in df.columns
 
     def test_matrix_values_in_range(self):
-        from src.web.confusion_matrix_parser import parse_confusion_matrix_csv
+        from src.runs.confusion_matrix_parser import parse_confusion_matrix_csv
         csvs = _find_files("confusion_matrix_*.csv")
         if not csvs:
             pytest.skip("No confusion matrix CSVs found")
@@ -219,12 +219,12 @@ class TestConfusionMatrixParser:
 
 class TestRunRegistry:
     def test_discovers_runs(self):
-        from src.web.run_registry import discover_runs
+        from src.runs.run_registry import discover_runs
         runs = discover_runs(ROOT)
         assert len(runs) > 0
 
     def test_run_has_required_attrs(self):
-        from src.web.run_registry import discover_runs
+        from src.runs.run_registry import discover_runs
         runs = discover_runs(ROOT)
         for run in runs[:5]:
             assert hasattr(run, "log_path")
@@ -236,12 +236,12 @@ class TestRunRegistry:
             assert run.log_path.exists()
 
     def test_run_label_not_empty(self):
-        from src.web.run_registry import discover_runs
+        from src.runs.run_registry import discover_runs
         runs = discover_runs(ROOT)
         for run in runs[:5]:
             assert run.label.strip() != ""
 
     def test_benchmark_csvs_discovered(self):
-        from src.web.run_registry import discover_benchmark_csvs
+        from src.runs.run_registry import discover_benchmark_csvs
         csvs = discover_benchmark_csvs(ROOT)
         assert len(csvs) > 0

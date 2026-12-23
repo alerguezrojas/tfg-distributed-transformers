@@ -166,7 +166,7 @@ class TestOutputLayout:
                 == Path("medmnist_derma/single/vit_tiny"))
 
     def test_web_reads_the_dataset_from_the_path(self):
-        from src.web.run_registry import _DEFAULT_DATASET, _env_mode_model_from_path
+        from src.runs.run_registry import _DEFAULT_DATASET, _env_mode_model_from_path
         from src.data.registry import DEFAULT_DATASET
         assert _DEFAULT_DATASET == DEFAULT_DATASET              # web keeps its own literal
         root = Path("logs")

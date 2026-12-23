@@ -16,7 +16,7 @@ from src.i18n import tr
 from src.jobs import runner
 from src.log_storage import compact
 from src.run_manifest import read_manifest
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 router = APIRouter(prefix="/api", tags=["disk"])
 

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.web.run_registry import RunInfo, discover_runs  # noqa: E402
+from src.runs.run_registry import RunInfo, discover_runs  # noqa: E402
 
 
 # ── filter_runs ────────────────────────────────────────────────────────────────

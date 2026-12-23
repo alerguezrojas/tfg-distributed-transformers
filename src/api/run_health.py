@@ -21,7 +21,7 @@ from typing import Any
 from src.analysis.verdict import SERIOUS_KINDS
 from src.api.service import RunStore
 from src.log_storage import is_packed
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 SCHEMA = 1
 EXIT_OK, EXIT_ERROR, EXIT_CRITICAL, EXIT_FAILED = 0, 1, 3, 4

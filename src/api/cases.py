@@ -24,11 +24,11 @@ from src.analysis.io import MonitorSet, load_epoch, load_groups, load_monitor_se
 from src.api import schemas
 from src.api.service import _num
 from src.run_manifest import read_manifest
-from src.web import case_images
-from src.web.dataset_view import inspect_dir_of
+from src.explore import case_images
+from src.explore.dataset_view import inspect_dir_of
 from src.i18n import cat, tr
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 THUMB_SIDE = 256            # a monitor thumbnail (64 px) is shown at this size
 MAX_SIDE = 512              # largest side of any image served

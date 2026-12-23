@@ -15,7 +15,7 @@ import pytest
 
 from src import run_import
 from src.run_import import BadArchive, import_runs, wanted
-from src.web.run_registry import discover_runs
+from src.runs.run_registry import discover_runs
 
 STAMP = "20122026_101500"
 RUN = {f"train_{STAMP}.log": b"log", f"run_{STAMP}.json": b"{}", f"events_{STAMP}.jsonl": b'{"v":1}\n',

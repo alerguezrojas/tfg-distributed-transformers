@@ -16,10 +16,10 @@ import numpy as np
 from src.api import cases, schemas
 from src.api.training import _epoch_times
 from src.i18n import tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.events_reader import RunState
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.events_reader import RunState
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 MAX_CLASSES = 12            # more classes than this do not fit as a matrix of visible samples
 

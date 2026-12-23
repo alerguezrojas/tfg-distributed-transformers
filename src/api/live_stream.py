@@ -39,8 +39,8 @@ from typing import Any
 from starlette.concurrency import run_in_threadpool
 
 from src.log_storage import content_size, open_events, stored
-from src.web.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
-from src.web.log_anomalies import is_anomaly
+from src.runs.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
+from src.runs.log_anomalies import is_anomaly
 
 POLL_S = 1.0                 # how often the files are looked at
 PING_S = 15.0                # a comment after this long without an update

@@ -11,13 +11,13 @@ from collections.abc import Callable, Sequence
 
 import pandas as pd
 
-from src.web.compare_headline import Entry
+from src.views.compare_headline import Entry
 from src.i18n import is_es, tr
-from src.web.compare_tables import best_positions, hide_identical_columns
-from src.web.run_meta import AUC, MetricInfo
-from src.web.run_registry import RunInfo
-from src.web.run_status import run_state
-from src.web.seed_agg import Series, fmt_mean_std, run_numbers
+from src.views.compare_tables import best_positions, hide_identical_columns
+from src.runs.run_meta import AUC, MetricInfo
+from src.runs.run_registry import RunInfo
+from src.runs.run_status import run_state
+from src.runs.seed_agg import Series, fmt_mean_std, run_numbers
 
 DASH = "-"          # a value that does not exist
 ENERGY = "Energy (kWh)"

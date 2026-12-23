@@ -1,4 +1,4 @@
-"""Página Compare de la API: reutiliza la lógica de ``src/web`` (``compare_*``, ``seed_agg``) y la
+"""Página Compare de la API: reutiliza ``src/views/compare_*`` y ``src/runs/seed_agg`` y la
 deja en el formato de ``schemas.py``. Solo lee ``logs/``.
 
 Los ids de los runs vienen de la query (``?runs=a,b,c``): cada uno se valida con la expresión
@@ -24,25 +24,25 @@ from src.api import schemas
 from src.machine import DEFAULT_DATASET
 from src.run_manifest import read_config_line, read_manifest
 from src.api.service import RunStore, _num, state_label, valid_run_id
-from src.web.compare_headline import (
+from src.views.compare_headline import (
     Entry, Paired, basis_of, compare_sentence, held_out_values, load_paired, paired_paths,
     pred_paths, series_entries,
 )
-from src.web.compare_perclass import last_epoch_f1, never_detected, perclass_matrix
-from src.web.compare_speedup import (
+from src.views.compare_perclass import last_epoch_f1, never_detected, perclass_matrix
+from src.views.compare_speedup import (
     DISTRIBUTED_MODES, HETERO_NOTE, MODEL_PARALLEL_NOTE, PREDICTION_TOLERANCE, baseline_rank,
     is_plain_ddp, note_text, predicted_2gpu_speedup, speedup_notes,
 )
-from src.web.compare_summary import column_label, summary_frame, table_layout
+from src.views.compare_summary import column_label, summary_frame, table_layout
 from src.i18n import cat, get_lang, tr
-from src.web.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
-from src.web.eval_parser import parse_eval_csv
-from src.web.log_parser import load_epoch_frame
-from src.web.run_details import flatten_config
-from src.web.run_meta import F1, MetricInfo, resolve_metric
-from src.web.run_registry import RunInfo, discover_benchmark_csvs
-from src.web.run_status import run_state
-from src.web.seed_agg import Series, build_series, curve_band, group_runs
+from src.views.compare_tables import METRIC_LABELS, best_per_row, metric_matrix
+from src.runs.eval_parser import parse_eval_csv
+from src.runs.log_parser import load_epoch_frame
+from src.runs.run_details import flatten_config
+from src.runs.run_meta import F1, MetricInfo, resolve_metric
+from src.runs.run_registry import RunInfo, discover_benchmark_csvs
+from src.runs.run_status import run_state
+from src.runs.seed_agg import Series, build_series, curve_band, group_runs
 
 MAX_RUNS = 12
 _CONFIG = "config"

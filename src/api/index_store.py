@@ -21,14 +21,14 @@ from typing import Any
 
 from src.analysis.inspection_cost import RunMeasure
 from src.analysis.verdict import State, Verdict
-from src.web.run_summary import RunSummary
+from src.runs.run_summary import RunSummary
 
 _REPO = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = 1              # of the table; what the entries say is covered by ``code_fingerprint``
 _BUSY_S = 2.0
 
 #: The code an entry depends on. ``test_index_store.py`` checks that nothing imported is missing.
-CODE = ("src/web/*.py", "src/analysis/*.py", "src/data/cards.py", "src/data/bigearthnet_classes.py",
+CODE = ("src/runs/*.py", "src/views/*.py", "src/analysis/*.py", "src/data/cards.py", "src/data/bigearthnet_classes.py",
         "src/i18n.py", "src/run_manifest.py", "src/log_storage.py", "src/run_notes.py", "src/user_file.py", "src/api/service.py", "src/api/index_store.py")
 
 

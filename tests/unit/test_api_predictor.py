@@ -25,7 +25,7 @@ from src.api.predictor_runs import (  # noqa: E402
 )
 from src.api.profiles import PENDING, ProfileStore, table_spec  # noqa: E402
 from src.performance_model import MODEL_TABLE, predict  # noqa: E402
-from src.web.predictor_summary import Plan, prediction_line  # noqa: E402
+from src.views.predictor_summary import Plan, prediction_line  # noqa: E402
 
 DAY = "01122026"
 MODEL = "vit_tiny_patch16_224"
@@ -431,7 +431,7 @@ def test_the_live_rate_of_a_data_parallel_run_is_per_process_and_pays_the_sync(c
 
 def test_the_process_rate_keeps_the_strategys_overhead_and_drops_the_disk():
     from types import SimpleNamespace
-    from src.web.run_estimate import _process_rate
+    from src.runs.run_estimate import _process_rate
     # Disk-bound epoch (t_io 100 s > compute 10 s) with a x2 barrier factor: 2 * (100 + 5).
     p = SimpleNamespace(t_compute_s=10.0, t_io_s=100.0, t_sync_s=5.0, time_per_epoch_train_s=210.0)
     assert _process_rate(p, 3000, 2) == pytest.approx(1500 / 30.0)        # 2 * (10 + 5)

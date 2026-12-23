@@ -407,7 +407,7 @@ def test_user_falls_back_to_the_current_user(monkeypatch):
 
 
 def test_web_and_scripts_read_the_expanded_values(tmp_path, monkeypatch):
-    from src.web.data_paths import bigearthnet_paths
+    from src.explore.data_paths import bigearthnet_paths
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "b" / "S2").mkdir(parents=True)
     (tmp_path / "b" / "metadata.parquet").write_bytes(b"x")

@@ -1,10 +1,10 @@
-"""Helpers puros de las vistas clínicas del Inspector (src/web/inspector_stats.py)."""
+"""Helpers puros de las vistas clínicas del Inspector (src/views/inspector_stats.py)."""
 import numpy as np
 import pytest
 
 from src.analysis import (calibration_curve_stats, load_groups, metrics_with_ci,
                           operating_point)
-from src.web import inspector_stats as s
+from src.views import inspector_stats as s
 from tests.fixtures.make_inspect_fixture import make_inspect_fixture
 
 

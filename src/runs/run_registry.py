@@ -18,7 +18,7 @@ from pathlib import Path
 
 from src.i18n import is_es
 from src.log_storage import event_files
-from src.web.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
+from src.runs.run_meta import MetricInfo, RunMeta, load_run_meta, metric_info
 
 _TIMESTAMP_RE = re.compile(r"(\d{8}_\d{6})")
 _TEST_CSV_RE = re.compile(r"^(?:test|eval)_(\d{8}_\d{6})\.csv$")
@@ -81,7 +81,7 @@ class RunInfo:
     events_path: Path | None = None
     # Run manifest (run_<ts>.json, docs/eventos.md): dataset, task, metric, config.
     manifest_path: Path | None = None
-    # What the run is (src/web/run_meta.py), read once by discover_runs.
+    # What the run is (src/runs/run_meta.py), read once by discover_runs.
     meta: RunMeta | None = None
     # Show seconds in the label: set when two runs would otherwise share one.
     label_seconds: bool = False

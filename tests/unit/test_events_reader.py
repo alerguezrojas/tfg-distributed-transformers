@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from src.web.events_reader import (
+from src.runs.events_reader import (
     COMPLETED, EARLY_STOPPED, FAILED, RUNNING, STALLED, WAITING,
     EventsFollower, RunState, parse_event,
 )
-from src.web.run_registry import discover_runs, timestamp_sort_key
+from src.runs.run_registry import discover_runs, timestamp_sort_key
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "events_17102026_120000.jsonl"
 
@@ -126,7 +126,7 @@ def test_missing_file_and_truncation(tmp_path):
 
 def test_batches_are_bounded(tmp_path):
     p = tmp_path / "events_17102026_120000.jsonl"
-    from src.web import events_reader
+    from src.runs import events_reader
     n = events_reader.MAX_BATCHES + 50
     p.write_text("".join(_line(type="batch", epoch=1, batch=i, n_batches=n, metrics={})
                          for i in range(n)), encoding="utf-8")
@@ -265,7 +265,7 @@ def test_heartbeat_is_a_known_event_that_keeps_the_run_alive():
 
 
 def test_interrupted_run_is_final():
-    from src.web.events_reader import INTERRUPTED, FINAL_STATES
+    from src.runs.events_reader import INTERRUPTED, FINAL_STATES
     s = _state(_line(type="run_start", epochs=5),
                _line(type="run_end", status="interrupted", epochs_run=0, best=None,
                      error="KeyboardInterrupt: "))

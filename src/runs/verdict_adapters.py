@@ -1,8 +1,8 @@
 """Adapters that build a :class:`~src.analysis.verdict.RunSnapshot` from what the web reads.
 
 The verdict itself (``src/analysis/verdict.py``) is pure and knows no file format. Here the
-events stream (:class:`~src.web.events_reader.RunState`) and the ``epoch_metrics_*.csv`` of
-older runs are normalised. The main metric comes from ``src/web/run_meta.py``
+events stream (:class:`~src.runs.events_reader.RunState`) and the ``epoch_metrics_*.csv`` of
+older runs are normalised. The main metric comes from ``src/runs/run_meta.py``
 (QWK in PANDA, AUC in MedMNIST, F1 otherwise), the same logic as the Live tab and the registry.
 """
 from __future__ import annotations
@@ -10,8 +10,8 @@ from __future__ import annotations
 import math
 
 from src.analysis.verdict import EpochPoint, RunSnapshot
-from src.web.events_reader import RunState
-from src.web.run_meta import F1, MetricInfo, RunMeta, metric_info
+from src.runs.events_reader import RunState
+from src.runs.run_meta import F1, MetricInfo, RunMeta, metric_info
 
 #: Key of ``epoch_end.val`` for the metrics whose name differs from the CSV column.
 _EVENT_KEY = {"f1_optimal": "f1_at_optimal_threshold"}

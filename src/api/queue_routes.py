@@ -13,7 +13,7 @@ from src.api.launch_routes import LaunchState, _fingerprint, get_state, write_gu
 from src.i18n import tr
 from src.jobs import job_queue
 from src.jobs.spec import JobSpec
-from src.web import launch_form as lf
+from src.views import launch_form as lf
 
 router = APIRouter(prefix="/api", tags=["queue"])
 DONE_SHOWN = 10

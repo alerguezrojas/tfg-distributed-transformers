@@ -4,9 +4,9 @@ from pathlib import Path
 import yaml
 
 from src.run_manifest import build_manifest, write_manifest
-from src.web.data_paths import bigearthnet_paths
-from src.web.run_registry import RunInfo
-from src.web.run_select import (
+from src.explore.data_paths import bigearthnet_paths
+from src.runs.run_registry import RunInfo
+from src.runs.run_select import (
     gpu_count, order_classes, run_classes)
 
 NAV = ["overview", "run", "compare"]
@@ -74,7 +74,7 @@ def test_gpu_count_model_parallel_devices(tmp_path):
 
 
 def test_run_classes_prefers_manifest_then_bigearthnet_then_empty():
-    from src.web.run_meta import RunMeta
+    from src.runs.run_meta import RunMeta
     panda = _run("17102026_110000", dataset="panda",
                  meta=RunMeta(dataset="panda", classes=("ISUP 0", "ISUP 1")))
     assert run_classes(panda) == ("ISUP 0", "ISUP 1")
@@ -83,7 +83,7 @@ def test_run_classes_prefers_manifest_then_bigearthnet_then_empty():
 
 
 def test_order_classes_follows_dataset_order_or_keeps_given():
-    from src.web.run_meta import RunMeta
+    from src.runs.run_meta import RunMeta
     panda = _run("17102026_110000", dataset="panda",
                  meta=RunMeta(dataset="panda", classes=("b", "a", "c")))
     assert order_classes(panda, ["a", "b", "c"]) == ["b", "a", "c"]

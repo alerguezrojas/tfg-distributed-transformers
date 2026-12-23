@@ -14,7 +14,7 @@ from src.api.app import ROOT, create_app  # noqa: E402
 from src.api.service import LAYER_METRICS, valid_run_id  # noqa: E402
 from src.analysis import layer_study as ls  # noqa: E402
 from src.api import inside  # noqa: E402
-from src.web.events_reader import RunState  # noqa: E402
+from src.runs.events_reader import RunState  # noqa: E402
 
 STAMP = "01122026_100000"
 BLOCKS = [f"backbone.blocks.{i}" for i in range(3)]
@@ -408,7 +408,7 @@ def test_frontend_openapi_is_in_sync():
 
 
 def test_architecture_svg_escapes_quotes_in_the_model_name():
-    from src.web.arch_figure import _attr
+    from src.views.arch_figure import _attr
     assert _attr('x" onload="alert(1)') == "x&quot; onload=&quot;alert(1)"
     assert _attr("a<b&c") == "a&lt;b&amp;c"
 

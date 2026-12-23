@@ -9,7 +9,7 @@ from src.api import classify, classify_schemas as cs
 from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
 from src.i18n import tr
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 router = APIRouter(prefix="/api", tags=["classify"])
 

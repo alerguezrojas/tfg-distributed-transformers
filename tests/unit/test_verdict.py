@@ -1,4 +1,4 @@
-"""Run verdict (src/analysis/verdict.py) and its adapters (src/web/verdict_adapters.py)."""
+"""Run verdict (src/analysis/verdict.py) and its adapters (src/runs/verdict_adapters.py)."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -13,10 +13,10 @@ from src.analysis.verdict import (
 )
 from src.analysis.verdict import _rise_start, _with_rise_from
 from src.run_manifest import read_manifest
-from src.web.events_reader import RunState
-from src.web.run_meta import resolve_meta
-from src.web.run_meta import QWK
-from src.web.verdict_adapters import snapshot_from_frame, snapshot_from_state
+from src.runs.events_reader import RunState
+from src.runs.run_meta import resolve_meta
+from src.runs.run_meta import QWK
+from src.runs.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 NOW = datetime(2026, 11, 30, 15, 0, 0)
 _LOGS = Path(__file__).resolve().parents[2] / "logs/verode/panda/single/vit_base_patch16_224.augreg2_in21k_ft_in1k"
