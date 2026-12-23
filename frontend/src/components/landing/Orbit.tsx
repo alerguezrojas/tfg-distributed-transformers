@@ -1,70 +1,61 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { LAP_S, PATCHES, places, track, type Track } from "../../lib/cover";
+import { LAP_S } from "../../lib/cover";
+import type { CoverScene } from "../../lib/coverScene";
+import { useTheme } from "../../lib/theme";
 
 const SOURCE = "/landing/pictures.webp";
-const ENTER_MS = 1400;
 
-/** The pictures around the name, on a canvas behind it. They fade in once, turn while ``moving`` and
- * make way as the reader scrolls; standing still, only a change of size draws again. */
+/** The ring of pictures around the name, in 3D on a canvas behind it. It arrives turning fast and
+ * settles; it leans a little with the pointer and opens up as the reader scrolls. Without WebGL there
+ * is only the name. */
 export function Orbit({ name, moving }: { name: RefObject<HTMLElement | null>; moving: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const turn = useRef(0.03);
-  const shown = useRef(0); // how far the entrance has got, kept when it stops and starts again
+  const host = useRef<HTMLDivElement>(null);
+  const { dark } = useTheme();
+  const turn = useRef(0.02);
+  const age = useRef(0); // seconds in motion: the entrance is not repeated after a stop
+  const wake = useRef<() => void>(() => undefined);
+  const going = useRef(moving);
 
   useEffect(() => {
-    const el = canvas.current;
-    const ctx = el?.getContext("2d");
+    going.current = moving;
+    wake.current();
+  }, [moving]);
+
+  useEffect(() => {
+    const box = host.current;
     const title = name.current;
-    if (!el || !ctx || !title) return;
-    const img = new Image();
+    if (!box || !title || typeof WebGL2RenderingContext === "undefined") return;
+    // A canvas of its own for every scene: a context that was let go cannot be used again.
+    const canvas = document.createElement("canvas");
+    canvas.className = "absolute inset-0 size-full opacity-0 transition-opacity duration-700";
+    box.append(canvas);
+    let scene: CoverScene | null = null;
+    let gone = false;
     let ready = false;
+    let visible = true;
     let id = 0;
     let last = 0;
-    let visible = true;
-    let fit: { key: string; track: Track } | null = null; // worked out again only when a size changes
+    const pointer = { x: 0, y: 0 };
+    const lean = { x: 0, y: 0 };
 
-    const draw = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      if (el.width !== Math.round(w * ratio) || el.height !== Math.round(h * ratio)) {
-        el.width = Math.round(w * ratio);
-        el.height = Math.round(h * ratio);
-      }
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      const box = title.getBoundingClientRect();
-      const own = el.getBoundingClientRect();
-      const cx = box.left - own.left + box.width / 2;
-      const cy = box.top - own.top + box.height / 2;
-      const key = [w, h, box.width, box.height].map(Math.round).join(" ");
-      if (fit?.key !== key) fit = { key, track: track({ width: w, height: h, halfW: box.width / 2, halfH: box.height / 2 }) };
-      const tr = fit.track;
-      const enter = 1 - (1 - shown.current) ** 3;
-      const away = moving ? Math.min(Math.max(-own.top / h, 0), 1) : 0;
-      const grow = 1 + 0.12 * (1 - enter) + 0.5 * away;
-      ctx.globalAlpha = enter;
-      const side = img.naturalHeight;
-      const cut = side / PATCHES;
-      for (const p of places({ ...tr, rx: tr.rx * grow, ry: tr.ry * grow }, turn.current)) {
-        if (p.gap === 0) {
-          ctx.drawImage(img, p.picture * side, 0, side, side, cx + p.x - p.size / 2, cy + p.y - p.size / 2, p.size, p.size);
-          continue;
-        }
-        const patch = p.size / PATCHES;
-        const step = patch * (1 + p.gap);
-        const start = -(step * (PATCHES - 1) + patch) / 2;
-        for (let r = 0; r < PATCHES; r++)
-          for (let c = 0; c < PATCHES; c++)
-            ctx.drawImage(img, p.picture * side + c * cut, r * cut, cut, cut, cx + p.x + start + c * step, cy + p.y + start + r * step, patch, patch);
-      }
+    const fit = () => {
+      const own = box.getBoundingClientRect();
+      const t = title.getBoundingClientRect();
+      if (!own.width || !own.height) return;
+      scene?.fit(
+        { width: own.width, height: own.height, centre: t.left - own.left + t.width / 2, middle: t.top - own.top + t.height / 2, halfW: t.width / 2, halfH: t.height / 2 },
+        getComputedStyle(box.parentElement!).backgroundColor,
+      );
     };
-
+    const draw = () => scene?.draw(turn.current, lean, going.current ? Math.min(Math.max(window.scrollY / box.clientHeight, 0), 1) : 0);
     const tick = (now: number) => {
-      const dt = last ? Math.min(now - last, 100) : 0;
+      const dt = last ? Math.min(now - last, 100) / 1000 : 0;
       last = now;
-      turn.current = (turn.current + dt / 1000 / LAP_S) % 1;
-      shown.current = Math.min(shown.current + dt / ENTER_MS, 1);
+      age.current += dt;
+      turn.current = (turn.current + (dt / LAP_S) * (1 + 16 * Math.exp(-age.current / 0.7))) % 1;
+      const ease = 1 - Math.exp(-dt * 3);
+      lean.x += (pointer.x - lean.x) * ease;
+      lean.y += (pointer.y - lean.y) * ease;
       draw();
       id = requestAnimationFrame(tick);
     };
@@ -72,34 +63,57 @@ export function Orbit({ name, moving }: { name: RefObject<HTMLElement | null>; m
       cancelAnimationFrame(id);
       last = 0;
       if (!ready) return;
-      if (moving && visible) id = requestAnimationFrame(tick);
-      else if (!moving) {
-        shown.current = 1;
-        draw();
-      }
+      if (!going.current) draw();
+      else if (visible) id = requestAnimationFrame(tick);
     };
+    wake.current = run;
 
-    img.onload = () => {
-      ready = true;
-      run();
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
-    img.src = SOURCE;
-    const size = new ResizeObserver(() => ready && draw());
-    size.observe(el);
+    window.addEventListener("pointermove", onPointer, { passive: true });
+    const size = new ResizeObserver(() => {
+      if (!ready) return;
+      fit();
+      draw();
+    });
+    size.observe(box);
     size.observe(title);
     // Out of sight it costs nothing.
     const seen = new IntersectionObserver(([e]) => {
       visible = !!e?.isIntersecting;
       run();
     });
-    seen.observe(el);
+    seen.observe(box);
+
+    void import("../../lib/coverScene").then((m) => {
+      if (gone) return;
+      try {
+        scene = new m.CoverScene(canvas, SOURCE, () => {
+          if (gone) return;
+          ready = true;
+          fit();
+          draw();
+          canvas.style.opacity = "1";
+          run();
+        });
+      } catch {
+        // No WebGL on this machine: the name alone is a cover too.
+      }
+    });
     return () => {
+      gone = true;
       cancelAnimationFrame(id);
-      img.onload = null;
+      wake.current = () => undefined;
+      window.removeEventListener("pointermove", onPointer);
       size.disconnect();
       seen.disconnect();
+      scene?.dispose();
+      canvas.remove();
     };
-  }, [name, moving]);
+  }, [name, dark]);
 
-  return <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />;
+  return <div ref={host} aria-hidden className="pointer-events-none absolute inset-0" />;
 }

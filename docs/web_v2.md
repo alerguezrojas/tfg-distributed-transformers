@@ -739,18 +739,20 @@ son los de antes. Los valores viven en `frontend/src/index.css` y los bloques de
 ## 5c. Portada
 
 `/` abre con una portada (`components/landing/`, geometría pura en `lib/cover.ts`): el nombre en
-grande, con la letra de los títulos, y doce imágenes de los datasets que giran a su alrededor. Al pasar
-por delante se separan en trozos, que es lo que un ViT hace con cada imagen. Debajo va qué hace la
+grande, con la letra de los títulos, y imágenes de los datasets que giran a su alrededor en un anillo en 3D.
+Al pasar por delante se separan en trozos, que es lo que un ViT hace con cada imagen; al alejarse se
+juntan, se difuminan y pasan por detrás del nombre. Debajo va qué hace la
 herramienta y, seguida, la lista de runs con su menú: es la misma página que `/runs`, a la que se
 entra directamente con ese enlace y desde el menú. La marca del menú vuelve a la portada.
 
-- Se dibuja en un canvas y solo mientras se ve. Se puede parar, y arranca parada si el sistema pide
-  menos movimiento (`prefers-reduced-motion`).
-- La elipse sale del tamaño de la pantalla y del nombre: ninguna imagen toca el nombre ni a otra
-  (`lib/cover.test.ts` lo comprueba en siete tamaños). En un móvil salen por los lados y vuelven.
-- `public/landing/pictures.webp`: doce imágenes de 192 px en una tira, sacadas de los ejemplos por clase
-  de la API. BigEarthNet v2.0 (CDLA-Permissive-1.0), clases 0, 5, 7, 10, 14, 16, 17 y 18; PathMNIST 4 y
-  6, ChestMNIST 11 y RetinaMNIST 2 (MedMNIST v2, CC BY 4.0). La atribución está al pie de la
+- Se dibuja con three.js (`lib/coverScene.ts`, se descarga aparte) y solo mientras se ve. Se inclina un
+  poco con el ratón. Se puede parar, y arranca parada si el sistema pide menos movimiento
+  (`prefers-reduced-motion`). Sin WebGL queda el nombre solo.
+- El anillo sale del tamaño de la pantalla y del nombre (`lib/cover.ts`): ninguna imagen tapa el nombre
+  por delante (`lib/cover.test.ts` lo comprueba en ocho tamaños).
+- `public/landing/pictures.webp`: dieciséis imágenes de 192 px en una tira, sacadas de los ejemplos por clase
+  de la API. BigEarthNet v2.0 (CDLA-Permissive-1.0), clases 0, 5, 6, 7, 10, 12, 14, 15, 16, 17 y 18;
+  PathMNIST 4, 6 y 8, ChestMNIST 11 y RetinaMNIST 2 (MedMNIST v2, CC BY 4.0). La atribución está al pie de la
   descripción. De PANDA no hay ninguna: sus imágenes no van en el repositorio.
 - La carpeta no puede llamarse `cover/`: `.gitignore` la excluye (informes de cobertura) y Tailwind
   no lee lo ignorado.

@@ -34,7 +34,7 @@ export function Cover() {
     <>
       <section aria-label="ParaViT-Lab" className="relative h-svh min-h-[30rem] overflow-hidden bg-page">
         <Orbit name={name} moving={moving} />
-        <div className="absolute inset-x-0 top-[46%] flex -translate-y-1/2 justify-center">
+        <div className="absolute inset-x-0 top-[44%] flex -translate-y-1/2 justify-center">
           <h1 ref={name} className="display m-0 text-[min(10vw,24vh,17rem)] max-sm:text-[12.5vw] leading-none tracking-[-0.03em] whitespace-nowrap">
             ParaViT-Lab
           </h1>
