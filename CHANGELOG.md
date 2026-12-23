@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Barridos**: el mismo entrenamiento varias veces cambiando un solo ajuste, encolado de una vez desde
+  *Lanzar* o con `paravit train --queue --sweep training.lr=0.0001,0.0003`. *En curso* enseña qué obtuvo cada
+  valor y los abre en *Comparar*; con semillas da la media y la desviación
+  ([`docs/web_v2.md`](docs/web_v2.md), "Barridos").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run

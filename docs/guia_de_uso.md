@@ -212,6 +212,21 @@ estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten 
 ### Cola de trabajos: `--queue` y `paravit jobs queue`
 
 ```bash
+
+#### Barridos: el mismo entrenamiento con varios valores
+
+```bash
+uv run paravit.py train --config configs/train.yaml --queue --sweep training.lr=0.0001,0.0003,0.001
+uv run paravit.py train --config configs/train.yaml --queue --sweep seed=1,2,3
+uv run paravit.py jobs sweeps                 # qué pasó con cada valor
+uv run paravit.py jobs sweeps --cancel <id>   # quita de la cola los que no han empezado
+```
+
+`--sweep` pone en la cola un entrenamiento por valor (de 2 a 12) y no cambia nada más. Sirven los campos
+`model`, `seed`, `batch_size`, `precision` y `epochs`, y las claves de config que admite `--set` en un job.
+Con `--dry-run` enseña los comandos sin encolar. En la web está en *Lanzar*, "Varios a la vez"
+([`web_v2.md`](web_v2.md), "Barridos").
+
 # En vez de lanzar, se añade a la cola; arranca solo cuando no hay ningún job en marcha
 uv run paravit.py train --strategy single --config configs/train.yaml --epochs 20 --queue
 uv run paravit.py train --strategy ddp --config configs/train.yaml --gpus 0,1 --queue

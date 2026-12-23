@@ -33,6 +33,7 @@ from src.jobs.spec import ROOT, JobSpec
 
 QUEUE_DIR = "queue"
 DONE_DIR = "done"
+SWEEPS_DIR = "sweeps"               # what became of each value of a sweep (sweeps.py)
 LOCK_FILE = ".lock"                 # held by the live worker
 EDIT_LOCK_FILE = ".edit.lock"       # held while the entries are edited
 PAUSED_FILE = "paused"
@@ -77,6 +78,10 @@ REASON_INTERRUPTED = "the worker ended before it launched this entry"
 
 def queue_dir(jobs_dir: Path | None = None) -> Path:
     return Path(jobs_dir or runner.JOBS_DIR) / QUEUE_DIR
+
+
+def sweeps_dir(jobs_dir: Path | None = None) -> Path:
+    return Path(jobs_dir or runner.JOBS_DIR) / SWEEPS_DIR
 
 
 def _ensure(jobs_dir: Path | None) -> Path:
@@ -152,17 +157,51 @@ def _write(path: Path, data: dict) -> None:
 
 def enqueue(spec: JobSpec, jobs_dir: Path | None = None, source: str = "cli") -> dict:
     """Validate ``spec`` and add it at the end. Raises ``ValueError`` listing the problems."""
-    problems = spec.validate()
+    return enqueue_all([spec], jobs_dir, source)[0]
+
+
+def enqueue_all(specs: list[JobSpec], jobs_dir: Path | None = None, source: str = "cli",
+                sweep: dict | None = None) -> list[dict]:
+    """Add them at the end, together and in order; none if one is not valid. ``sweep`` (``id``, ``key``
+    and a value per spec) says that they are the same training with one setting changed."""
+    problems = [p for spec in specs for p in spec.validate()]
     if problems:
         raise ValueError("; ".join(problems))
     with _editing(jobs_dir) as base:
         last = max([e["seq"] for e in _entries(base)] + [e["seq"] for e in _entries(base / DONE_DIR)],
                    default=0)
         seq = max(last + 1, int(time.time() * 1000))
-        entry = {"id": secrets.token_hex(4), "spec": spec.to_dict(), "user": getpass.getuser(),
-                 "queued": time.time(), "source": source}
-        _write(base / _name(seq, entry["id"]), entry)
-    return {**entry, "seq": seq}
+        entries = [{"id": secrets.token_hex(4), "spec": spec.to_dict(), "user": getpass.getuser(),
+                    "queued": time.time(), "source": source} for spec in specs]
+        if sweep:
+            for entry, value in zip(entries, sweep["values"]):
+                entry["sweep"] = {"id": sweep["id"], "key": sweep["key"], "value": value}
+            folder = sweeps_dir(jobs_dir)
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            _write(folder / f"{sweep['id']}.json", {
+                "id": sweep["id"], "key": sweep["key"], "created": time.time(), "user": getpass.getuser(),
+                "source": source, "spec": entries[0]["spec"],
+                "items": [{"value": v, "entry_id": e["id"]} for v, e in zip(sweep["values"], entries)]})
+        for i, entry in enumerate(entries):
+            _write(base / _name(seq + i, entry["id"]), entry)
+    return [{**entry, "seq": seq + i} for i, entry in enumerate(entries)]
+
+
+def _tell_sweep(base: Path, entry: dict, **result) -> None:
+    """Write in the file of its sweep, if it has one, how an entry ended (the history is trimmed).
+    With the edit lock held."""
+    sweep = entry.get("sweep")
+    if not isinstance(sweep, dict) or not re.fullmatch(r"[0-9]{8}_[0-9]{6}_[0-9a-f]{4}", str(sweep.get("id"))):
+        return
+    path = base.parent / SWEEPS_DIR / f"{sweep['id']}.json"
+    data = _read(path)
+    items = data.get("items") if data else None
+    if not isinstance(items, list):
+        return
+    for item in items:
+        if isinstance(item, dict) and item.get("entry_id") == entry["id"]:
+            item.update({k: v for k, v in result.items() if v is not None})
+    _write(path, data)
 
 
 def pending(jobs_dir: Path | None = None) -> list[dict]:
@@ -235,6 +274,9 @@ def finish(entry: dict, job_id: str | None = None, reason: str | None = None,
     data.update(state=LAUNCHED if job_id else DISCARDED, job_id=job_id, reason=reason,
                 finished=time.time())
     _write(path, data)
+    if "sweep" in data:
+        with _editing(jobs_dir) as base:
+            _tell_sweep(base, data, state=data["state"], job_id=job_id, reason=reason)
 
 
 def mark_interrupted(jobs_dir: Path | None = None) -> int:
@@ -247,6 +289,7 @@ def mark_interrupted(jobs_dir: Path | None = None) -> int:
                 data.update(state=INTERRUPTED, finished=time.time(),
                             reason=REASON_INTERRUPTED)
                 _write(base / DONE_DIR / e["file"], data)
+                _tell_sweep(base, data, state=INTERRUPTED, reason=REASON_INTERRUPTED)
                 n += 1
     return n
 
