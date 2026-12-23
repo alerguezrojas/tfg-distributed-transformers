@@ -4,7 +4,6 @@ ZeRO-1 da los mismos pesos que DDP sin ZeRO, ``consolidate_state_dict`` deja gua
 completo del optimizador y ``--resume`` continúa igual que el run sin interrumpir; ``fp16`` y
 ``powersgd`` entrenan con pérdida finita.
 """
-import gc
 import os
 import socket
 
@@ -17,6 +16,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from src.training.ddp_options import DDPOptions, wrap_zero_optimizer
 from src.training.ddp_trainer import DDPTrainer
+from src.training.process_group import close_process_group
 
 N_CLASSES = 5
 STEPS = 6
@@ -59,23 +59,9 @@ def _worker(rank, port, tmp, scenario, opts):
     # torch 2.15, but on a machine with CUDA the guard passes and a CPU device index fails). These
     # workers run on CPU, so the call becomes a no-op (only in this spawned process).
     torch.cuda.synchronize = lambda *a, **k: None
-    try:
-        out = SCENARIOS[scenario](tmp, rank, opts)
-        torch.save(out, f"{tmp}/{scenario}_r{rank}.pt")
-        dist.barrier()
-    finally:
-        _teardown()
-
-
-def _teardown():
-    """Libera DDP y ZeRO antes de cerrar el grupo de procesos.
-
-    Los escenarios dejan ciclos de referencias (p. ej. el ``consolidate_state_dict`` envuelto en
-    ``_saves``) que, sin recolectar, se destruyen al salir del intérprete, con el grupo ya cerrado:
-    gloo aborta con "terminate called without an active exception" (SIGABRT intermitente en CI).
-    """
-    gc.collect()
-    dist.destroy_process_group()
+    out = SCENARIOS[scenario](tmp, rank, opts)
+    torch.save(out, f"{tmp}/{scenario}_r{rank}.pt")
+    close_process_group()
 
 
 def _train(tmp, rank, opts):
@@ -208,10 +194,8 @@ def _inf_worker(rank, port, tmp):
     os.environ["MASTER_PORT"] = str(port)
     dist.init_process_group("gloo", rank=rank, world_size=2)
     torch.cuda.synchronize = lambda *a, **k: None
-    try:
-        _inf_scenario(rank, tmp)
-    finally:
-        _teardown()
+    _inf_scenario(rank, tmp)
+    close_process_group()
 
 
 def _inf_scenario(rank, tmp):
@@ -245,7 +229,6 @@ def _inf_scenario(rank, tmp):
     state_holder["w"] = torch.cat([p.detach().flatten() for p in model.parameters()])
     state_holder["losses"] = losses
     torch.save(state_holder, f"{tmp}/inf_r{rank}.pt")
-    dist.barrier()
 
 
 def test_powersgd_survives_an_overflow_on_one_rank(tmp_path):

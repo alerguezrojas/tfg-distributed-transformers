@@ -118,7 +118,8 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
   incompatible con el driver → reinstalar cu118. Detalle en [`docs/infraestructura.md`](docs/infraestructura.md).
 - Los PR de seguridad de Dependabot se abren contra `main` (la rama por defecto), ignorando
   `target-branch`: cambiar la base a `develop` antes de mergear (`gh api -X PATCH repos/{owner}/{repo}/pulls/N -f base=develop`).
-- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`.
+- NCCL no admite dos ranks en la misma GPU; gloo no admite `ReduceOp.AVG`. El grupo se
+  cierra con `close_process_group` (`src/training/process_group.py`): con gloo, salir sin esperar aborta.
 - Los tests y la CI usan torch CPU; no asumir CUDA en tests.
 - PC del autor con 15 GB de RAM: la batería de tests llega a ~4,5 GB; nunca dos a la vez y, en
   local, con `systemd-run --user --scope -p MemoryMax=5G` (el 23/11 `systemd-oomd` cerró la sesión).

@@ -35,6 +35,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - La web guarda en memoria los eventos de los 16 últimos runs abiertos y no los de todos: recién
   arrancada ocupa unos 150 MB, y unos 420 MB la primera vez, cuando tiene que leerlo todo.
 
+### Corregido
+
+- Un entrenamiento repartido con gloo (CPU, o GPU distintas) podía acabar con el código de error de un
+  proceso abortado ("terminate called without an active exception") con todo ya entrenado y guardado: un
+  hilo de gloo seguía soltando tensores mientras Python se cerraba. Es lo que hacía fallar de vez en cuando
+  las pruebas de FSDP en GitHub (#457). El cierre está en `src/training/process_group.py`.
+
 ## [1.16.1] - 2026-12-23
 
 Solo documentación.
