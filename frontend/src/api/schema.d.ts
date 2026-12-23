@@ -2489,6 +2489,12 @@ export interface components {
         };
         /** ClassifyInfo */
         ClassifyInfo: {
+            /**
+             * Expects
+             * @description The image the model was trained on, in words.
+             * @default
+             */
+            expects: string;
             /** Max Bytes */
             max_bytes: number;
             /**
@@ -2504,7 +2510,7 @@ export interface components {
             reason: string;
             /**
              * Weights
-             * @description Checkpoint file that will be read (best.pt or last.pt).
+             * @description Checkpoint file that will be read.
              * @default
              */
             weights: string;

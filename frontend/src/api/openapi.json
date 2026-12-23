@@ -2208,6 +2208,12 @@
       },
       "ClassifyInfo": {
         "properties": {
+          "expects": {
+            "default": "",
+            "description": "The image the model was trained on, in words.",
+            "title": "Expects",
+            "type": "string"
+          },
           "max_bytes": {
             "title": "Max Bytes",
             "type": "integer"
@@ -2225,7 +2231,7 @@
           },
           "weights": {
             "default": "",
-            "description": "Checkpoint file that will be read (best.pt or last.pt).",
+            "description": "Checkpoint file that will be read.",
             "title": "Weights",
             "type": "string"
           }

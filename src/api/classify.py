@@ -20,8 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
+from src.data.cards import card_of
 from src.i18n import tr
 from src.run_manifest import read_manifest
 from src.web.run_registry import RunInfo
@@ -33,10 +34,14 @@ TIMEOUT_S = 180
 #: Formats of PIL that are accepted, with the extension ``predict.py`` expects of each.
 FORMATS = {"PNG": ".png", "JPEG": ".jpg", "TIFF": ".tif", "BMP": ".bmp"}
 CONTENT_TYPES = ("image/png", "image/jpeg", "image/tiff", "image/bmp")
+MEDMNIST_SIZE = 28                                  # DEFAULT_SIZE of src/data/medmnist.py (imports torch)
+NICENESS = 10                                       # it gives way to whatever else is running
 DEFAULT_DATASET = "bigearthnet"                    # src/data/registry.py
 #: Datasets whose images are not medical; any other carries the "not for diagnosis" notice.
 NOT_MEDICAL = (DEFAULT_DATASET,)
 _WEIGHTS = ("best.pt", "last.pt")                   # src/training/checkpoints.py, which imports torch
+_EPOCH_WEIGHTS = "checkpoint_epoch_*.pt"            # the same, with checkpoint.keep: all
+_MOSAIC = re.compile(r"(\d+)x(\d+)$")                # mosaics_l1_16x256: 16 tiles of 256 px
 _THRESHOLD = re.compile(r"^Umbral\s*:\s*([0-9.]+)", re.MULTILINE)
 _BUSY = threading.Lock()
 
@@ -65,27 +70,64 @@ class TimedOut(RuntimeError):
 class Setup:
     """What a run needs to classify an image."""
     config: dict
-    folder: Path                    # of its checkpoints
-    weights: str                    # the file that will be read
+    checkpoint: Path                # the file that will be read
     dataset: str
+    task: str
+    expects: str                    # which image the model was trained on, in words
 
 
-def _checkpoint_folder(run: RunInfo, root: Path, cfg: dict, stamp: str) -> Path | None:
-    """``<checkpoint.dir>/<dataset>/<mode>/<model>/<stamp>``, the part after ``checkpoint.dir``
-    being the one of the logs under ``logs/<env>/`` (TrainingSessionBuilder)."""
+def _weights(folder: Path) -> Path | None:
+    """The file ``predict.py`` would take of a run's folder: ``best.pt``, ``last.pt`` or, with
+    ``checkpoint.keep: all``, the newest ``checkpoint_epoch_NNN.pt``."""
+    for name in _WEIGHTS:
+        if (folder / name).is_file():
+            return folder / name
+    epochs = [f for f in folder.glob(_EPOCH_WEIGHTS) if f.is_file()]
+    return max(epochs, key=lambda f: (f.stat().st_mtime, f.name)) if epochs else None
+
+
+def _find_checkpoint(run: RunInfo, root: Path, cfg: dict) -> Path | None:
+    """In ``<checkpoint.dir>/<dataset>/<mode>/<model>/<stamp>``, the part after ``checkpoint.dir``
+    being the one of the logs under ``logs/<env>/`` (TrainingSessionBuilder). The manifest cannot
+    lead outside ``checkpoints/``: the path is checked as written, without following links (a
+    folder of ``checkpoints/`` may well be a link to another disk)."""
     where = (run.manifest_path or run.log_path).parent
     try:
-        inside = where.relative_to(root / "logs").parts[1:]
+        env, *inside = where.relative_to(root / "logs").parts
     except ValueError:
         return None
+    allowed = os.path.normpath(root / "checkpoints") + os.sep
     declared = (cfg.get("checkpoint") or {}).get("dir")
-    bases = [Path(os.path.expanduser(str(declared)))] if declared else []
-    bases.append(Path("checkpoints") / where.relative_to(root / "logs").parts[0])
+    bases = [os.path.expanduser(str(declared))] if declared else []
+    bases.append(os.path.join("checkpoints", env))
     for base in bases:
-        folder = root.joinpath(base, *inside, stamp)          # an absolute base replaces root
-        if folder.is_dir() and any((folder / name).is_file() for name in _WEIGHTS):
-            return folder
+        folder = os.path.normpath(os.path.join(root, base, *inside, run.timestamp))
+        if folder.startswith(allowed) and (found := _weights(Path(folder))):
+            return found
     return None
+
+
+def expected_input(name: str, data: dict, in_channels: int) -> str:
+    """Which image the model of the run was trained on: from the card of the dataset and the
+    run's ``data.*``. Empty when there is nothing certain to say."""
+    card = card_of(name)
+    if card.default_mosaics:
+        folder = Path(str(data.get("mosaics") or card.default_mosaics)).name
+        side = data.get("image_size") or card.input_size
+        tiles = _MOSAIC.search(folder)
+        if tiles:
+            return tr("A mosaic of {n} tissue tiles of {t} px ({f}), resized to {s} px.",
+                      "Un mosaico de {n} teselas de tejido de {t} px ({f}), a {s} px.",
+                      n=tiles[1], t=tiles[2], f=folder, s=side)
+        return tr("A mosaic of tissue tiles ({f}), resized to {s} px.",
+                  "Un mosaico de teselas de tejido ({f}), a {s} px.", f=folder, s=side)
+    if name.startswith("medmnist_"):
+        side = data.get("size") or MEDMNIST_SIZE
+        colour = tr("grayscale", "en grises") if in_channels == 1 else tr("colour", "en color")
+        return tr("A {s} x {s} px {c} image, as in the dataset; any other is resized to that size.",
+                  "Una imagen de {s} x {s} px {c}, como las del dataset; cualquier otra se redimensiona a ese tamaño.",
+                  s=side, c=colour)
+    return ""
 
 
 def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None) -> Setup:
@@ -102,33 +144,38 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None) -> Setu
     if name not in datasets:
         raise Unavailable(tr("The dataset of this run is not known by this version: {d}",
                              "Esta versión no conoce el dataset de este run: {d}", d=name))
-    if not datasets[name]["loose_images"]:
+    entry = datasets[name]
+    if not entry["loose_images"]:
         raise Unavailable(tr("The samples of {d} are not a single image file: loose images cannot be classified.",
                              "Las muestras de {d} no son un único fichero de imagen: no se pueden clasificar imágenes sueltas.",
                              d=name))
-    folder = _checkpoint_folder(run, root, cfg, str(manifest.get("run_id") or run.timestamp))
-    if folder is None:
-        raise Unavailable(tr("The checkpoint of this run is not on this machine.",
-                             "El checkpoint de este run no está en esta máquina."))
-    weights = next(name for name in _WEIGHTS if (folder / name).is_file())
-    return Setup(cfg, folder, weights, name)
+    checkpoint = _find_checkpoint(run, root, cfg)
+    if checkpoint is None:
+        raise Unavailable(tr("There is no checkpoint of this run under checkpoints/ on this machine.",
+                             "No hay ningún checkpoint de este run en checkpoints/ en esta máquina."))
+    return Setup(cfg, checkpoint, name, entry["task"],
+                 expected_input(name, cfg["data"], int(entry["in_channels"])))
 
 
 def image_extension(data: bytes) -> str:
-    """The extension of an accepted image. Only the header is read. Raises :class:`BadImage`."""
+    """The extension of an accepted image, which is decoded whole (a cut file is refused here, not
+    by the script); its size is checked before. Raises :class:`BadImage`."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(data)) as im:
-                kind, (width, height) = im.format, im.size
+            with Image.open(io.BytesIO(data), formats=tuple(FORMATS)) as im:
+                # MPO: the multi-picture JPEG of many phones; the first picture is the photo.
+                kind, (width, height) = "JPEG" if im.format == "MPO" else im.format, im.size
+                if width * height <= MAX_PIXELS:
+                    im.load()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as err:
         raise BadImage(tr("The image has too many pixels.", "La imagen tiene demasiados píxeles.")) from err
+    except UnidentifiedImageError as err:
+        raise BadImage(tr("The file is not a PNG, JPEG, TIFF or BMP image.",
+                          "El fichero no es una imagen PNG, JPEG, TIFF o BMP.")) from err
     except (OSError, ValueError, SyntaxError) as err:
-        raise BadImage(tr("The file is not an image that can be read.",
-                          "El fichero no es una imagen que se pueda leer.")) from err
-    if kind not in FORMATS:
-        raise BadImage(tr("Only PNG, JPEG, TIFF and BMP images are accepted.",
-                          "Solo se admiten imágenes PNG, JPEG, TIFF y BMP."))
+        raise BadImage(tr("The image cannot be read whole: the file is damaged or cut short.",
+                          "La imagen no se puede leer entera: el fichero está dañado o incompleto.")) from err
     if width * height > MAX_PIXELS:
         raise BadImage(tr("The image has too many pixels ({w} x {h}).",
                           "La imagen tiene demasiados píxeles ({w} x {h}).", w=width, h=height))
@@ -136,23 +183,32 @@ def image_extension(data: bytes) -> str:
 
 
 def command(config: Path, checkpoint: Path, image: Path, out: Path) -> list[str]:
-    return [sys.executable, str(ROOT / "scripts" / "predict.py"), "--config", str(config),
+    nice = shutil.which("nice")
+    low = [nice, "-n", str(NICENESS)] if nice else []
+    return [*low, sys.executable, str(ROOT / "scripts" / "predict.py"), "--config", str(config),
             "--checkpoint", str(checkpoint), "--device", "cpu", "--out", str(out), str(image)]
 
 
-def read_answer(out: Path, stdout: str) -> dict:
-    """The CSV of ``predict.py`` (one image) plus the threshold it prints for sigmoid tasks."""
+def read_answer(out: Path, stdout: str, task: str = "") -> dict:
+    """The CSV of ``predict.py`` (one image) plus the threshold it prints for sigmoid tasks. A binary
+    task has one output: its negative is an answer too, with the rest of the probability."""
     with open(out, newline="", encoding="utf-8") as f:
         row = next(csv.DictReader(f))
     found = _THRESHOLD.search(stdout)
     grade = row.get("expected_grade")
     predicted = row["predicted"].split(";") if found else [row["predicted"]]
+    predicted = [p for p in predicted if p != "-"]
+    classes = [{"name": k[2:], "probability": float(v)} for k, v in row.items() if k.startswith("p_")]
+    if task == "binary":
+        negative = tr("not {c}", "no {c}", c=classes[0]["name"])
+        classes.append({"name": negative, "probability": round(1 - classes[0]["probability"], 5)})
+        predicted = predicted or [negative]
     return {
-        "predicted": [p for p in predicted if p != "-"],
+        "predicted": predicted,
         "expected_grade": float(grade) if grade else None,
         "threshold": float(found[1]) if found else None,
         "threshold_stored": "[aviso] el checkpoint no guarda el umbral" not in stdout,
-        "classes": [{"name": k[2:], "probability": float(v)} for k, v in row.items() if k.startswith("p_")],
+        "classes": classes,
     }
 
 
@@ -168,7 +224,7 @@ def classify(setup: Setup, data: bytes) -> dict:
             image.write_bytes(data)
             config.write_text(yaml.safe_dump(setup.config, sort_keys=False), encoding="utf-8")
             try:
-                done = subprocess.run(command(config, setup.folder, image, out), cwd=ROOT, timeout=TIMEOUT_S,
+                done = subprocess.run(command(config, setup.checkpoint, image, out), cwd=ROOT, timeout=TIMEOUT_S,
                                       capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                                       env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
             except subprocess.TimeoutExpired as err:
@@ -177,7 +233,7 @@ def classify(setup: Setup, data: bytes) -> dict:
                 lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
                 why = lines[-1] if lines else f"exit code {done.returncode}"
                 raise Failed(why.replace(f"{folder}{os.sep}", "")[-500:])
-            return read_answer(out, done.stdout)
+            return read_answer(out, done.stdout, setup.task)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     finally:

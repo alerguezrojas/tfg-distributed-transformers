@@ -35,7 +35,7 @@ def get_classify(run_id: str, request: Request, store: RunStore = Depends(get_st
         setup = _setup(request, _run(store, run_id), store)
     except classify.Unavailable as err:
         return cs.ClassifyInfo(reason=str(err), max_bytes=classify.MAX_IMAGE_BYTES)
-    return cs.ClassifyInfo(reason="", weights=setup.weights, medical=setup.dataset not in classify.NOT_MEDICAL,
+    return cs.ClassifyInfo(reason="", weights=setup.checkpoint.name, expects=setup.expects, medical=setup.dataset not in classify.NOT_MEDICAL,
                            max_bytes=classify.MAX_IMAGE_BYTES)
 
 

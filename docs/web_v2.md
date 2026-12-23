@@ -471,20 +471,29 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`; `last.pt` si no hay otro), `medical` y `max_bytes` |
+| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`, `last.pt` o, con `checkpoint.keep: all`, el `checkpoint_epoch_NNN.pt` más reciente), `expects` (qué imagen espera el modelo), `medical` y `max_bytes` |
 | `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
 
+- Junto al selector se dice qué imagen espera el modelo, sacada de la ficha del dataset y de `data.*` del
+  run (número y tamaño de las teselas del mosaico en PANDA, lado de la imagen en MedMNIST): con otra entrada
+  la respuesta cambia sin ningún aviso. También se dice que el modelo responde siempre con sus clases, aunque
+  la imagen no sea de su dominio. En las tareas binarias el negativo es una respuesta más («no <clase>»).
+- `paravit predict` aplica la orientación EXIF de la foto, como el navegador en la vista previa; los
+  lectores de los datasets no cambian. El proceso se lanza con prioridad baja (`nice`).
 - La web no importa torch: `src/api/classify.py` lanza `scripts/predict.py` como proceso aparte (argv, sin
   shell), siempre con `--device cpu` y sin GPU visible, de uno en uno (409) y con un máximo de 180 s (504).
-- La config es la que guardó el manifiesto del run y el checkpoint, la carpeta que le corresponde
-  (`<checkpoint.dir>/<dataset>/<modo>/<modelo>/<sello>/`). Ninguna ruta llega del cliente. El apartado sale
-  desactivado, con el motivo, si no hay manifiesto, si el dataset no admite imágenes sueltas (BigEarthNet),
-  si el checkpoint no está en esta máquina o en solo lectura. Los `checkpoint_epoch_*.pt` sueltos de los
-  runs antiguos, sin carpeta propia, no se usan: no se sabe de qué run son.
+- La config es la que guardó el manifiesto del run y el checkpoint, el de su carpeta
+  (`<checkpoint.dir>/<dataset>/<modo>/<modelo>/<sello>/`), siempre dentro de `checkpoints/` (se comprueba la
+  ruta sin resolver enlaces, así que una carpeta de `checkpoints/` puede estar en otro disco). Ninguna ruta
+  llega del cliente. El apartado sale desactivado, con el motivo, si no hay manifiesto, si el dataset no
+  admite imágenes sueltas (BigEarthNet), si no hay checkpoint bajo `checkpoints/` o en solo lectura. Los
+  `checkpoint_epoch_*.pt` sueltos de los runs antiguos, sin carpeta propia, no se usan: no se sabe de qué
+  run son.
 - La subida pasa por la misma guardia que el resto de rutas que escriben (cabecera
   `X-Paravit-Action: classify`, origen, token y solo lectura), cambiando solo el tipo de contenido. El tope de
   20 MB es de esta ruta; las demás siguen en 64 KB. Se comprueba con PIL que es un formato admitido y que no
-  pasa de 50 millones de píxeles antes de decodificarla. La imagen y la config van a una carpeta temporal
+  pasa de 50 millones de píxeles; después se decodifica entera, y una imagen cortada da 422. Los JPEG
+  con varias imágenes de los móviles (MPO) valen como JPEG. La imagen y la config van a una carpeta temporal
   0700 que se borra siempre.
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y

@@ -129,10 +129,12 @@ export const en = {
 
   // Log page
   "try.title": "Try an image",
-  "try.desc": "Upload one image and the best checkpoint of the run classifies it on the CPU, as paravit predict-images does. The image is not kept.",
+  "try.desc": "Upload one image and the checkpoint of the run classifies it on the CPU, as paravit predict does. The image is not kept.",
   "try.choose": "Image (PNG, JPEG, TIFF or BMP, up to {size})",
+  "try.expects": "The model expects:",
+  "try.weights": "Weights: {file}",
   "try.running": "Classifying. Loading the model takes a few seconds.",
-  "try.caveat": "A prediction of the model on one loose image, not an evaluation.",
+  "try.caveat": "A prediction of the model on one loose image, not an evaluation. The model always answers with its classes, even if the image is not of its kind.",
   "try.medical": "It is not valid for diagnosis.",
   "try.predicted": "Predicted class",
   "try.none": "No class over the threshold",

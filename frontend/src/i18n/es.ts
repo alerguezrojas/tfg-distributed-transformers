@@ -130,10 +130,12 @@ export const es: Record<MessageKey, string> = {
 
   // Log page
   "try.title": "Probar una imagen",
-  "try.desc": "Se sube una imagen y el mejor checkpoint del run la clasifica en CPU, igual que paravit predict-images. La imagen no se guarda.",
+  "try.desc": "Se sube una imagen y el checkpoint del run la clasifica en CPU, igual que paravit predict. La imagen no se guarda.",
   "try.choose": "Imagen (PNG, JPEG, TIFF o BMP, hasta {size})",
+  "try.expects": "El modelo espera:",
+  "try.weights": "Pesos: {file}",
   "try.running": "Clasificando. Cargar el modelo tarda unos segundos.",
-  "try.caveat": "Es una predicción del modelo sobre una imagen suelta, no una evaluación.",
+  "try.caveat": "Es una predicción del modelo sobre una imagen suelta, no una evaluación. El modelo siempre responde con sus clases, aunque la imagen no sea de su dominio.",
   "try.medical": "No sirve para diagnosticar.",
   "try.predicted": "Clase predicha",
   "try.none": "Ninguna clase supera el umbral",

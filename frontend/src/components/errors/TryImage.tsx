@@ -40,11 +40,17 @@ export function TryImage({ runId }: { runId: string }) {
       {queryStatus(info, t("try.title"))}
       {data && (
         <div className="flex flex-col gap-3 text-ui">
+          {data.expects && (
+            <p id={`${inputId}-expects`} className="m-0 max-w-[85ch]">
+              <span className="text-ink-2">{t("try.expects")}</span> {data.expects}
+            </p>
+          )}
           <label htmlFor={inputId} className="flex flex-col gap-1.5">
             <span className="text-ink-2">{t("try.choose", { size: fmtBytes(data.max_bytes) })}</span>
             <input
               id={inputId}
               type="file"
+              aria-describedby={data.expects ? `${inputId}-expects` : undefined}
               accept={Object.values(TYPES).join(",")}
               disabled={!write.can || !!data.reason || run.isPending}
               onChange={(e) => {
@@ -54,6 +60,7 @@ export function TryImage({ runId }: { runId: string }) {
               className="max-w-full file:mr-3 file:h-8 file:cursor-pointer file:rounded-button file:border file:border-rule file:bg-page file:px-3.5 file:text-ui file:text-ink disabled:opacity-50"
             />
           </label>
+          {data.weights && <p className="m-0 text-ink-2">{t("try.weights", { file: data.weights })}</p>}
           {blocked && <p className="m-0 text-ink-2">{blocked}</p>}
           {refused && <p role="alert" className="m-0 text-critical">{refused}</p>}
           {!data.reason && (

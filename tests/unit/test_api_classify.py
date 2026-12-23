@@ -9,6 +9,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -71,9 +73,10 @@ def fake(monkeypatch):
     seen, real = [], subprocess.run
 
     def run(cmd, **kwargs):
-        if not cmd[1].endswith("predict.py"):            # the reading of the dataset registry
+        script = next((i for i, part in enumerate(cmd) if part.endswith("predict.py")), None)
+        if script is None:                               # the reading of the dataset registry
             return real(cmd, **kwargs)
-        args = dict(zip(cmd[2:-1:2], cmd[3:-1:2]))
+        args = dict(zip(cmd[script + 1:-1:2], cmd[script + 2:-1:2]))
         image = Path(cmd[-1])
         seen.append({"cmd": cmd, "env": kwargs["env"], "timeout": kwargs["timeout"], "image": image.read_bytes(),
                      "mode": image.parent.stat().st_mode & 0o777, "folder": image.parent,
@@ -92,6 +95,8 @@ def send(client, run_id, data=None, headers=GOOD):
 def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env, fake):
     client, run_id, root = env
     info = client.get(f"/api/runs/{run_id}/classify").json()
+    expects = info.pop("expects")
+    assert "28 x 28 px colour image" in expects
     assert info == {"reason": "", "weights": "best.pt", "medical": True, "max_bytes": classify.MAX_IMAGE_BYTES}
     image = png()
     out = send(client, run_id, image)
@@ -100,16 +105,17 @@ def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env
                           "classes": [{"name": "a", "probability": 0.25}, {"name": "b", "probability": 0.75}]}
     call, = fake
     cmd = call["cmd"]
-    assert cmd[0] == sys.executable and cmd[1].endswith("scripts/predict.py")
+    assert cmd[:3] == [shutil.which("nice"), "-n", "10"]                  # low priority
+    assert cmd[3] == sys.executable and cmd[4].endswith("scripts/predict.py")
     assert cmd[cmd.index("--device") + 1] == "cpu" and call["env"]["CUDA_VISIBLE_DEVICES"] == ""
-    assert Path(cmd[cmd.index("--checkpoint") + 1]) == root.joinpath("checkpoints", "local", *FOLDER, TS)
+    assert Path(cmd[cmd.index("--checkpoint") + 1]) == root.joinpath("checkpoints", "local", *FOLDER, TS, "best.pt")
     assert call["config"] == CONFIG and call["image"] == image and call["timeout"] == classify.TIMEOUT_S
     assert cmd[-1].endswith("image.png") and call["mode"] == 0o700 and not call["folder"].exists()
 
 
 @pytest.mark.parametrize("config, weights, reason", [
     (None, True, "did not record its config"),
-    (CONFIG, False, "not on this machine"),
+    (CONFIG, False, "no checkpoint of this run"),
     ({**CONFIG, "data": {"name": "bigearthnet"}}, True, "not a single image file"),
     ({**CONFIG, "data": {"name": "nope"}}, True, "not known"),
 ])
@@ -124,7 +130,7 @@ def test_why_a_run_cannot_classify(tmp_path, fake, config, weights, reason):
 
 def test_what_is_not_an_accepted_image_is_refused(env, fake, monkeypatch):
     client, run_id, _ = env
-    assert "not an image" in send(client, run_id, b"not an image").json()["detail"]
+    assert "not a PNG, JPEG" in send(client, run_id, b"not an image").json()["detail"]
     assert "PNG, JPEG" in send(client, run_id, png(kind="GIF")).json()["detail"]
     monkeypatch.setattr(classify, "MAX_PIXELS", 100)
     assert "too many pixels" in send(client, run_id).json()["detail"]
@@ -195,6 +201,90 @@ def test_sigmoid_answers_keep_the_classes_over_the_threshold(tmp_path):
     out.write_text("file,predicted,prob,p_a\nx,-,0.2,0.2\n")
     got = classify.read_answer(out, "[aviso] el checkpoint no guarda el umbral; se usa 0.5\nUmbral     : 0.50\n")
     assert got["predicted"] == [] and not got["threshold_stored"]
+
+
+def test_the_page_is_told_which_image_the_model_expects():
+    from src.data import medmnist, panda
+    from src.data.cards import card_of
+
+    assert classify.MEDMNIST_SIZE == medmnist.DEFAULT_SIZE
+    assert card_of("panda").default_mosaics == panda.DEFAULT_MOSAIC_DIR
+    assert card_of("panda").input_size == panda.DEFAULT_IMAGE_SIZE
+    assert "16 tissue tiles of 256 px (mosaics_l1_16x256), resized to 512 px" in classify.expected_input("panda", {}, 3)
+    other = classify.expected_input("panda", {"mosaics": "mosaics_l1_36x256", "image_size": 768}, 3)
+    assert "36 tissue tiles" in other and "768 px" in other
+    assert "(mine), resized" in classify.expected_input("panda", {"mosaics": "/data/mine"}, 3)
+    assert "36 tissue tiles" in classify.expected_input("sicapv2", {}, 3)
+    assert "64 x 64 px grayscale" in classify.expected_input("medmnist_chest", {"size": 64}, 1)
+
+
+def test_keep_all_takes_the_newest_epoch_file(tmp_path, fake):
+    folder = make_run(tmp_path, weights=False)
+    folder.mkdir(parents=True)
+    for epoch, when in ((3, 100), (12, 200)):
+        path = folder / f"checkpoint_epoch_{epoch:03d}.pt"
+        path.write_bytes(b"toy")
+        os.utime(path, (when, when))
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    assert client.get(f"/api/runs/{run_id}/classify").json()["weights"] == "checkpoint_epoch_012.pt"
+    assert send(client, run_id).status_code == 200
+    cmd = fake[0]["cmd"]
+    assert cmd[cmd.index("--checkpoint") + 1] == str(folder / "checkpoint_epoch_012.pt")
+
+
+@pytest.mark.parametrize("declared", ["../elsewhere", "{tmp}/elsewhere", "checkpoints/../elsewhere"])
+def test_the_manifest_cannot_lead_outside_checkpoints(tmp_path, declared):
+    config = {**CONFIG, "checkpoint": {"dir": declared.format(tmp=tmp_path)}}
+    make_run(tmp_path, config, weights=False)
+    outside = tmp_path.joinpath("elsewhere", *FOLDER, TS)
+    outside.mkdir(parents=True)
+    (outside / "best.pt").write_bytes(b"toy")
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    assert "no checkpoint" in client.get(f"/api/runs/{run_id}/classify").json()["reason"]
+
+
+def test_a_stamp_in_the_manifest_is_not_a_path_and_a_linked_folder_is_followed(tmp_path, fake):
+    folder = make_run(tmp_path, weights=False)
+    manifest = tmp_path.joinpath("logs", "local", *FOLDER, f"run_{TS}.json")
+    manifest.write_text(json.dumps({**json.loads(manifest.read_text()), "run_id": "../../../../../../elsewhere"}))
+    disk = tmp_path / "disk"                                             # checkpoints/local on another disk
+    disk.joinpath(*FOLDER, TS).mkdir(parents=True)
+    disk.joinpath(*FOLDER, TS, "best.pt").write_bytes(b"toy")
+    (tmp_path / "checkpoints").mkdir()
+    (tmp_path / "checkpoints" / "local").symlink_to(disk)
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    assert send(client, run_id).status_code == 200
+    assert fake[0]["cmd"][fake[0]["cmd"].index("--checkpoint") + 1] == str(folder / "best.pt")
+
+
+def test_phone_jpegs_are_accepted_and_cut_images_refused(env, fake):
+    client, run_id, _ = env
+    out = io.BytesIO()
+    Image.new("RGB", (16, 16), "red").save(out, "MPO", save_all=True, append_images=[Image.new("RGB", (16, 16))])
+    jpeg = {**GOOD, "Content-Type": "image/jpeg"}
+    assert send(client, run_id, out.getvalue(), jpeg).status_code == 200
+    assert fake[0]["cmd"][-1].endswith("image.jpg")
+    for kind in ("PNG", "JPEG", "BMP"):
+        whole = png((64, 64), kind)
+        cut = send(client, run_id, whole[:len(whole) // 2])
+        assert cut.status_code == 422 and "damaged or cut short" in cut.json()["detail"], kind
+    spanish = send(client, run_id, png((64, 64))[:200], {**GOOD, "X-Paravit-Lang": "es"})
+    assert "incompleto" in spanish.json()["detail"]
+    assert len(fake) == 1
+
+
+def test_the_negative_of_a_binary_task_is_an_answer(tmp_path):
+    out = tmp_path / "out.csv"
+    out.write_text("file,predicted,prob,p_malignant\nx,-,0.2,0.2\n")
+    got = classify.read_answer(out, "Umbral     : 0.50\n", "binary")
+    assert got["predicted"] == ["not malignant"]
+    assert got["classes"] == [{"name": "malignant", "probability": 0.2},
+                              {"name": "not malignant", "probability": 0.8}]
+    out.write_text("file,predicted,prob,p_malignant\nx,malignant,0.9,0.9\n")
+    assert classify.read_answer(out, "Umbral     : 0.50\n", "binary")["predicted"] == ["malignant"]
 
 
 def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypatch):

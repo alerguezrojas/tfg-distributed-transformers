@@ -4,10 +4,16 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Corregido
+
+- `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a
+  como las enseña cualquier visor. El entrenamiento no cambia.
+
 ### Añadido
 
 - **Probar una imagen desde la web**: en la página *Errors* de un run se sube una imagen y su checkpoint la
-  clasifica en CPU con `scripts/predict.py`, con la probabilidad de cada clase
+  clasifica en CPU con `scripts/predict.py`, con la probabilidad de cada clase y diciendo qué imagen espera
+  el modelo
   ([`docs/web_v2.md`](docs/web_v2.md), "Probar una imagen").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en

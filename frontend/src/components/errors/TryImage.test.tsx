@@ -5,7 +5,7 @@ import { Providers, createQueryClient } from "../../App";
 import type { Classification, ClassifyInfo } from "../../lib/api";
 import { TryImage } from "./TryImage";
 
-const INFO: ClassifyInfo = { reason: "", weights: "best.pt", medical: true, max_bytes: 20 * 1024 * 1024 };
+const INFO: ClassifyInfo = { reason: "", weights: "last.pt", expects: "A mosaic of 16 tissue tiles.", medical: true, max_bytes: 20 * 1024 * 1024 };
 const answer = (n: number): Classification => ({
   predicted: [`class ${n - 1}`],
   threshold_stored: true,
@@ -46,6 +46,8 @@ describe("try an image", () => {
   it("sends the file itself and shows the class, the image and every probability", async () => {
     const api = mockApi(INFO, answer(3));
     show();
+    expect(await screen.findByText("A mosaic of 16 tissue tiles.")).toBeInTheDocument();
+    expect(screen.getByText("Weights: last.pt")).toBeInTheDocument();
     const file = await upload("lesion.tif", "");
     expect(await screen.findByText("Predicted class")).toBeInTheDocument();
     const [url, init] = api.mock.calls.find(([, i]) => i?.method === "POST")!;
@@ -54,7 +56,7 @@ describe("try an image", () => {
     expect(init!.headers).toMatchObject({ "Content-Type": "image/tiff", "X-Paravit-Action": "classify" });
     expect(screen.getByRole("img", { name: "Uploaded image" })).toHaveAttribute("src", "blob:preview");
     expect(within(screen.getByRole("list", { name: "Probability of each class" })).getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.getByText(/not an evaluation\. It is not valid for diagnosis\./)).toBeInTheDocument();
+    expect(screen.getByText(/not of its kind\. It is not valid for diagnosis\./)).toBeInTheDocument();
   });
 
   it("keeps the ten most probable of many classes", async () => {
