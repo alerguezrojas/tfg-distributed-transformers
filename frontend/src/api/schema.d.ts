@@ -453,6 +453,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the notes can be read */
+        get: operations["notes_status_api_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/benchmarks": {
         parameters: {
             query?: never;
@@ -5177,6 +5194,8 @@ export interface components {
         };
         /** NoteBody */
         NoteBody: {
+            /** @description The note the change was made on: if it is no longer that one (another tab), nothing is written (412). */
+            seen?: components["schemas"]["RunNoteView"] | null;
             /** Tags */
             tags?: string[];
             /**
@@ -5184,6 +5203,16 @@ export interface components {
              * @default
              */
             text: string;
+        };
+        /**
+         * NotesStatus
+         * @description Whether the notes can be read; if not, no run shows its own.
+         */
+        NotesStatus: {
+            /** Detail */
+            detail: string;
+            /** Problem */
+            problem: ("damaged" | "missing") | null;
         };
         /** OperatingResult */
         OperatingResult: {
@@ -6090,16 +6119,21 @@ export interface components {
              */
             base_title: string;
             /**
+             * Compared
+             * @description Configuration settings that could be compared; 0 is not "nothing changed" but "nothing recorded".
+             * @default 0
+             */
+            compared: number;
+            /**
              * Environment
              * @description The same of the machine and its libraries (without the commit).
              */
             environment: components["schemas"]["CompareSetting"][];
             /**
              * Same Model
-             * @description ``base_id`` trained the same model.
-             * @default false
+             * @description ``base_id`` trained the same model; null if one of the two did not record which.
              */
-            same_model: boolean;
+            same_model?: boolean | null;
             /**
              * Settings
              * @description Settings that differ; ``values`` is [base run, this run].
@@ -8182,6 +8216,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notes_status_api_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesStatus"];
                 };
             };
         };

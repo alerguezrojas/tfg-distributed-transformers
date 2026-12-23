@@ -41,7 +41,7 @@ describe("the note of a run", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
     const [, init] = fetch.mock.calls.find(([url]) => url === "/api/runs/r1/note")!;
-    expect(JSON.parse(String(init!.body))).toEqual({ text: "higher LR", tags: ["bueno", "tutor"] });
+    expect(JSON.parse(String(init!.body))).toEqual({ text: "higher LR", tags: ["bueno", "tutor"], seen: { text: "", tags: [] } });
     expect(init!.headers).toMatchObject({ "X-Paravit-Action": "note" });
   });
 
@@ -56,6 +56,33 @@ describe("the note of a run", () => {
     expect(screen.getByLabelText("Note")).toHaveValue("before and after");
   });
 
+  it("shows what another tab saved before replacing it", async () => {
+    const posts: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push((JSON.parse(String(init.body)) as { seen: unknown }).seen);
+        return new Response(JSON.stringify(posts.length === 1 ? { detail: "Changed somewhere else" } : { text: "", tags: [] }), { status: posts.length === 1 ? 412 : 200 });
+      }
+      return new Response(JSON.stringify(url === "/api/runs/r1" ? { run: runRow({ id: "r1", user_note: "the other", tags: ["b"] }) } : url === "/api/notes" ? { problem: null, detail: "" } : OPEN));
+    }));
+    render(<Providers client={createQueryClient()}><MemoryRouter><RunNote run={runRow({ id: "r1", user_note: "old", tags: [] })} /></MemoryRouter></Providers>);
+    const edit = await screen.findByRole("button", { name: "Edit the note" });
+    await waitFor(() => expect(edit).toBeEnabled());
+    await userEvent.click(edit);
+    await userEvent.type(screen.getByLabelText("Note"), " one");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("It is now: the other #b. Saving again replaces it with this one.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Note")).toHaveValue("old one");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(posts).toEqual([{ text: "old", tags: [] }, { text: "the other", tags: ["b"] }]));
+  });
+
+  it("says that the notes cannot be read instead of looking empty", async () => {
+    setup(<RunNote run={runRow()} />, { "/api/launch/options": OPEN, "/api/notes": { problem: "damaged", detail: "run_notes.json cannot be read" } });
+    expect(await screen.findByText("run_notes.json cannot be read")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a note" })).toBeDisabled();
+  });
+
   it("is shown but cannot be changed in read-only mode", async () => {
     setup(<RunNote run={runRow({ user_note: "mine", tags: ["a"] })} />, { "/api/launch/options": { ...OPEN, read_only: true } });
     expect(await screen.findByText("The web is in read-only mode.")).toBeInTheDocument();
@@ -67,7 +94,7 @@ describe("the note of a run", () => {
 
 describe("what changed since the previous run", () => {
   const CHANGES: RunChanges = {
-    base_id: "r0", base_title: "vit_tiny, AMP (1 Dec 10:00)", same_model: true,
+    base_id: "r0", base_title: "vit_tiny, AMP (1 Dec 10:00)", same_model: true, compared: 9,
     settings: [{ key: "training.lr", values: ["0.001", "0.003"], unset: [false, false] }, { key: "training.ema", values: [null, "0.9"], unset: [true, false] }],
     environment: [{ key: "gpu", values: ["Tesla T4", "RTX 3060 Ti"], unset: [false, false] }],
   };
@@ -86,5 +113,12 @@ describe("what changed since the previous run", () => {
     setup(<ChangesSection runId="r1" />, { "/api/runs/r1/changes": { ...CHANGES, settings: [], environment: [] } });
     expect(await screen.findByText(/The recorded settings are the same/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("does not say that nothing changed when nothing was recorded, nor that the model is the same", async () => {
+    setup(<ChangesSection runId="r1" />, { "/api/runs/r1/changes": { ...CHANGES, same_model: null, compared: 0, settings: [], environment: [] } });
+    expect(await screen.findByText(/no settings recorded in both runs/)).toBeInTheDocument();
+    expect(screen.getByText(/did not record its model/)).toBeInTheDocument();
+    expect(screen.queryByText(/The recorded settings are the same/)).not.toBeInTheDocument();
   });
 });

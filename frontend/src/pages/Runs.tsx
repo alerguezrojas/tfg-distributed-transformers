@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Curve } from "../components/runs/Curve";
 import { DatasetCards } from "../components/runs/DatasetCards";
 import { RunningNow } from "../components/runs/RunningNow";
+import { NotesNotice } from "../components/runs/NotesNotice";
 import { TagList } from "../components/runs/TagList";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
@@ -55,6 +56,32 @@ const COLUMNS: Column[] = [
   { key: null, id: "notes", label: "runs.col.notes", hide: "max-xl:hidden" },
 ];
 
+/** The free text. The address follows a moment later (the router updates it in a transition), so what
+ * is being typed is kept here, until the field is left or the browser goes back. */
+function SearchBox({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  const t = useT();
+  const [typed, setTyped] = useState<string | null>(null);
+  useEffect(() => {
+    const forget = () => setTyped(null);
+    window.addEventListener("popstate", forget);
+    return () => window.removeEventListener("popstate", forget);
+  }, []);
+  return (
+    <Input
+      type="search"
+      placeholder={t("runs.filter")}
+      aria-label={t("runs.filter")}
+      className="w-full"
+      value={typed ?? value}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(e.target.value);
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  );
+}
+
 export function RunsPage() {
   const t = useT();
   const { data, error, isPending } = useQuery({
@@ -65,11 +92,8 @@ export function RunsPage() {
   });
   // The filter is in the address: other pages link to it, and it is still there on the way back from a run.
   const [search, setSearch] = useSearchParams();
-  const [filter, setFilter] = useState<RunFilter>(() => filterFrom(search));
-  useEffect(() => {
-    const next = new URLSearchParams(filterParams(filter));
-    if (next.toString() !== new URLSearchParams(filterParams(filterFrom(search))).toString()) setSearch(next, { replace: true });
-  }, [filter, search, setSearch]);
+  const filter = useMemo(() => filterFrom(search), [search]);
+  const setFilter = useCallback((f: RunFilter) => setSearch(filterParams(f), { replace: true }), [setSearch]);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
   const navigate = useNavigate();
@@ -117,6 +141,7 @@ export function RunsPage() {
         note={rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
       />
 
+      <NotesNotice />
       {running.length > 0 && <RunningNow runs={running} />}
       <DatasetCards runs={data} live={running.length > 0} chosen={filter.dataset} onChoose={(dataset) => setFilter({ ...filter, dataset })} />
 
@@ -126,14 +151,7 @@ export function RunsPage() {
         className="z-20 flex flex-wrap gap-2 bg-page py-2 sm:sticky sm:top-[var(--sticky-top)]"
       >
         <div className="relative min-w-48 flex-1 sm:max-w-72">
-          <Input
-            type="search"
-            placeholder={t("runs.filter")}
-            aria-label={t("runs.filter")}
-            className="w-full"
-            value={filter.text}
-            onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-          />
+          <SearchBox value={filter.text} onChange={(text) => setFilter({ ...filter, text })} />
         </div>
         <Select
           aria-label={t("runs.dataset")}

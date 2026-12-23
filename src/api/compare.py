@@ -310,6 +310,26 @@ def _settings(rows) -> list[schemas.CompareSetting]:
     return [_setting(r) for r in rows]
 
 
+TRACE = "trace"
+_SPLIT, _OPTIONS = "split_block", ("micro_batches", "split_block")
+
+
+def _launch_options(run: RunInfo, config: dict[str, str]) -> dict[str, str]:
+    """What was chosen on the command line and is not in ``config``: how a model was split between
+    GPUs (from the log line) and the trace. They leave ``config``: a run of another strategy does
+    not have them at their default, it does not have them."""
+    line = read_config_line(run.log_path)
+    out = {TRACE: run.trace_mode}
+    for key in _OPTIONS:
+        value = config.pop(key, None) or line.get(key)
+        if value:
+            out[key] = value
+    first, _, blocks = out.get(_SPLIT, "").partition("/")
+    if first.isdigit() and blocks.isdigit() and 2 * int(first) == int(blocks):
+        out[_SPLIT] = "auto"        # older logs wrote the half that "auto" picks
+    return out
+
+
 def settings_diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
     """What differs between the runs' configuration and environment (manifest, else the log line
     for the configuration; the environment only exists in the manifest). Only a manifest written
@@ -323,8 +343,10 @@ def settings_diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
     for cfg, m, full in zip(configs, manifests, complete):
         if full:           # the dataset the code picks without ``data.name`` (the registry needs torch)
             cfg.setdefault(_DATA_NAME, DEFAULT_DATASET)
+    options = [_launch_options(r, cfg) for r, cfg in zip(runs, configs)]
     others, paths = split_paths(configs)
-    config, config_same, config_single = diff_settings(others, complete)
+    config, config_same, config_single = (
+        a + b for a, b in zip(diff_settings(others, complete), diff_settings(options)))
     path_rows = [r for group in diff_settings(paths, complete) for r in group]
     env, env_same, env_single = diff_settings(envs)
     return schemas.CompareDiff(

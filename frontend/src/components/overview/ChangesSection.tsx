@@ -17,9 +17,9 @@ export function ChangesSection({ runId }: { runId: string }) {
   return (
     <Section id="changes" title={t("changes.title")} description={t("changes.help")}>
       <p className="m-0 max-w-[80ch]">
-        {t(data.same_model ? "changes.sameModel" : "changes.sameDataset")}{" "}
+        {t(data.same_model === null ? "changes.unknownModel" : data.same_model ? "changes.sameModel" : "changes.sameDataset")}{" "}
         <Link to={`/runs/${data.base_id}`}>{data.base_title}</Link>
-        {none && <>. {t("changes.none")}</>}
+        {none && <>. {t(data.compared ? "changes.none" : "changes.notRecorded")}</>}
       </p>
       {!none && <Table data={data} />}
       <Link to={compareHref([data.base_id, runId])} className="w-fit text-ui">

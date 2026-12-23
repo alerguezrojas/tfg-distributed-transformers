@@ -12,6 +12,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   ([`docs/web_v2.md`](docs/web_v2.md), "Notas").
 - **Qué cambió respecto al run anterior**: el resumen de un run enseña los ajustes que difieren del último
   run anterior del mismo modelo y dataset.
+- **Comparar** y "qué cambió" incluyen la traza y, en los runs repartidos entre GPU, `micro_batches` y
+  `split_block`, que se eligen en la línea de comandos y no estaban en la configuración.
 - La lista de runs guarda sus filtros en la dirección de la página: siguen al volver de un run y se pueden
   guardar en favoritos.
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
