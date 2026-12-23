@@ -934,7 +934,8 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   - **Dónde va cada run:** a la ruta que tenía bajo `logs/`; si el zip no la trae, a
     `logs/imported/` según el dataset, el modo y el modelo de su manifiesto. Si no se puede saber, se dice y no se copia.
   - **Nada se sobrescribe:** lo que ya está se cuenta como repetido si es igual y se nombra si es distinto.
-    El log se copia el último, así un run a medio copiar no sale en la lista.
+    El log se copia el último, así un run a medio copiar no sale en la lista. Si el log difiere del que hay, no
+    se copia nada de ese run; si el run ya está en otra carpeta, no entra dos veces.
 - **Puesto del run** (`GET /api/runs/{id}/standing`): el resumen dice en qué puesto queda entre los runs de su
   dataset, con la misma regla que *Mejor resultado*. Los que no compiten no lo enseñan.
 - **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
