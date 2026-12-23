@@ -230,6 +230,20 @@ cola que falla no detiene la cola, y una entrada que ya no pasa la validación (
 config desapareció) se descarta con su motivo, visible en `jobs queue` y en la página Launch. La
 web (Launch, «Add to queue») usa la misma cola.
 
+#### Barridos: el mismo entrenamiento con varios valores
+
+```bash
+uv run paravit.py train --config configs/train.yaml --queue --sweep training.lr=0.0001,0.0003,0.001
+uv run paravit.py train --config configs/train.yaml --queue --sweep seed=1,2,3
+uv run paravit.py jobs sweeps                 # qué pasó con cada valor
+uv run paravit.py jobs sweeps --cancel <id>   # quita de la cola los que no han empezado
+```
+
+`--sweep` pone en la cola un entrenamiento por valor (de 2 a 12) y no cambia nada más. Sirven los campos
+`model`, `seed`, `batch_size`, `precision` y `epochs`, y las claves de config que admite `--set` en un job,
+salvo el tamaño de imagen (imagen y red cambian juntas). Con `--dry-run` enseña los comandos sin encolar. En la web está en *Lanzar*, "Varios a la vez"
+([`web_v2.md`](web_v2.md), "Barridos").
+
 ### `eval` — el número honesto final
 
 ```bash
