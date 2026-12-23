@@ -2,7 +2,7 @@
 
 Un run con GB de eventos o de log agotaría la memoria del servidor de la web. Por encima del
 límite el run se marca como demasiado grande para la web, con un mensaje, en vez de leerlo. El
-límite es 1 GB y se cambia con ``PARAVIT_WEB_MAX_BYTES`` (bytes). Puro: sin Streamlit ni torch.
+límite es 1 GB y se cambia con ``PARAVIT_WEB_MAX_BYTES`` (bytes). Puro: sin torch.
 """
 from __future__ import annotations
 

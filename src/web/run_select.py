@@ -1,28 +1,19 @@
-"""Logic of the web that does not need Streamlit: choosing a run, linking to it, comparing
-datasets, counting GPUs.
+"""Small rules of the web about runs: order of the classes, classes of a run, GPUs it used.
 
-* ``filter_runs_by`` / ``filter_options``: the filters and the search box of the Runs page,
-  meant for hundreds of runs.
-* ``query_target`` / ``query_params_for``: direct links (``?run=<id>`` and the older ``&tab=<page>``).
-* ``best_test_by_dataset``: best held-out test result per dataset, each with the main
-  metric of its own task (QWK for PANDA, macro F1 for BigEarthNet, ...).
+* ``run_id`` / ``metric_from_aggregate``: the id in the links and the main metric of a test CSV.
 * ``gpu_count``: how many GPUs a run used (to turn wall time into GPU time).
 * ``run_classes``: class names of a run, from its manifest (written from its
   ``DatasetSpec``), so the web never imports the dataset registry (it needs torch).
 
-Pure: no Streamlit, no torch.
+Pure: no torch.
 """
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from pathlib import Path
+from collections.abc import Mapping, Sequence
 
 from src.data.bigearthnet_classes import CLASSES as BIGEARTHNET_CLASSES
 from src.run_manifest import read_config_line, read_manifest
-from src.web.eval_parser import parse_eval_csv
-
-ALL = "All"
 
 # Key of the aggregate line of an eval CSV (scripts/eval.py) holding each main metric.
 _AGG_KEY = {"f1": "f1_t05", "f1_optimal": "f1_opt", "auc": "auc", "qwk": "qwk"}
@@ -37,57 +28,7 @@ def run_id(run) -> str:
     return run.run_id
 
 
-def _is_all(value: str | None) -> bool:
-    return not value or value == ALL
-
-
-def filter_runs_by(runs: Iterable, query: str = "", *, dataset: str | None = None,
-                   model: str | None = None, mode: str | None = None,
-                   env: str | None = None) -> list:
-    """Runs matching every filter (``None`` / ``"All"`` = no filter) whose label, model,
-    dataset, env or mode contain every word of ``query`` (case-insensitive)."""
-    words = query.lower().split()
-    out = []
-    for r in runs:
-        if not _is_all(dataset) and r.dataset != dataset:
-            continue
-        if not _is_all(model) and r.model != model:
-            continue
-        if not _is_all(mode) and r.mode != mode:
-            continue
-        if not _is_all(env) and r.env != env:
-            continue
-        hay = " ".join((r.label, r.model, r.dataset, r.env, r.mode, r.timestamp)).lower()
-        if all(w in hay for w in words):
-            out.append(r)
-    return out
-
-
-def filter_options(runs: Iterable, field: str) -> list[str]:
-    """``["All", ...]`` with the distinct non-empty values of a RunInfo attribute."""
-    return [ALL, *sorted({getattr(r, field) for r in runs if getattr(r, field)})]
-
-
 # ── Direct links ──────────────────────────────────────────────────────────────
-
-def query_target(params: Mapping, runs: Sequence,
-                 nav_keys: Sequence[str]) -> tuple[str | None, str | None]:
-    """``(run label, page key)`` a URL asks for; each is ``None`` when absent or unknown
-    (a stale link degrades to the default instead of failing)."""
-    rid, tab = params.get("run"), params.get("tab")
-    label = next((r.label for r in runs if run_id(r) == rid), None) if rid else None
-    return label, (tab if tab in nav_keys else None)
-
-
-def query_params_for(run, nav: str | None) -> dict[str, str]:
-    """Query string of a view (the inverse of :func:`query_target`)."""
-    out: dict[str, str] = {}
-    if run is not None:
-        out["run"] = run_id(run)
-    if nav:
-        out["tab"] = nav
-    return out
-
 
 # ── Held-out test results per dataset ─────────────────────────────────────────
 
@@ -95,31 +36,6 @@ def metric_from_aggregate(metric_key: str, aggregate: Mapping) -> float | None:
     """Value of the run's main metric in an eval CSV aggregate (``None`` if it lacks it)."""
     value = aggregate.get(_AGG_KEY.get(metric_key, "f1_t05"))
     return float(value) if isinstance(value, (int, float)) else None
-
-
-def best_test_by_dataset(runs: Iterable,
-                            parse: Callable[[Path], tuple] = parse_eval_csv) -> list[dict]:
-    """Best held-out test result per dataset, scored with each dataset's main metric.
-
-    Datasets are never mixed in one ranking: each row is the best (run, test CSV) of its own
-    dataset by the metric of that dataset's runs. ``Evaluated`` counts the runs of the
-    dataset with at least one test CSV."""
-    best: dict[str, dict] = {}
-    evaluated: dict[str, set] = {}
-    for r in runs:
-        metric = r.main_metric
-        for path in r.test_csv_paths:
-            _per_class, agg = parse(path)
-            value = metric_from_aggregate(metric.key, agg)
-            if value is None:
-                continue
-            evaluated.setdefault(r.dataset, set()).add(run_id(r))
-            cur = best.get(r.dataset)
-            if cur is None or value > cur["Test"]:
-                best[r.dataset] = {"Dataset": r.dataset, "Metric": metric.name,
-                                   "Test": round(value, 4), "Run": r.label,
-                                   "Model": r.model or "-"}
-    return [{**row, "Evaluated": len(evaluated[ds])} for ds, row in sorted(best.items())]
 
 
 # ── GPUs of a run ─────────────────────────────────────────────────────────────

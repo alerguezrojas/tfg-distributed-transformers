@@ -7,9 +7,7 @@ older runs are normalised. The main metric comes from ``src/web/run_meta.py``
 """
 from __future__ import annotations
 
-import csv
 import math
-from pathlib import Path
 
 from src.analysis.verdict import EpochPoint, RunSnapshot
 from src.web.events_reader import RunState
@@ -97,27 +95,10 @@ def _rows_metric(rows: list[dict], meta: RunMeta | None,
     return metric
 
 
-def snapshot_from_csv(csv_path: Path | str, meta: RunMeta | None = None, *,
-                      test_metric: float | None = None) -> RunSnapshot:
-    """Snapshot of a finished run that only has its ``epoch_metrics_*.csv`` (older runs).
-
-    ``meta`` (``load_run_meta``) gives the main metric and the planned epochs; without it the
-    metric is the macro F1. If the CSV lacks the main metric's column (older runs did not log
-    the AUC or the QWK) the F1 is used, as everywhere else in the web.
-    """
-    with Path(csv_path).open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    return snapshot_from_rows(rows, _rows_metric(rows, meta), meta.epochs if meta else None,
-                              test_metric=test_metric,
-                              early_stop_epoch=meta.early_stop_epoch if meta else None,
-                              log_finished=bool(meta and meta.log_finished),
-                              budget_stop=bool(meta and meta.budget_stop))
-
-
 def snapshot_from_frame(df, meta: RunMeta | None = None, *, metric: MetricInfo | None = None,
                         ended: bool = True, last_event_time: float | None = None,
                         test_metric: float | None = None) -> RunSnapshot:
-    """Same as :func:`snapshot_from_csv` for the epoch DataFrame the web loads (CSV or log).
+    """Snapshot of a run that only has its epoch DataFrame (older runs: CSV or parsed log).
 
     ``metric`` overrides the one of ``meta`` (``RunInfo.main_metric`` knows the dataset's default
     even when the run has no metadata)."""

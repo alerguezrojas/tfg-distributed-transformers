@@ -8,7 +8,8 @@
 >
 > **Actualización (01/12/2026):** el autor pidió una web más profesional y se abre una **web v2**
 > (FastAPI + React) en paralelo, que reutiliza esta lógica: [`web_v2.md`](web_v2.md). Esa es
-> ahora la interfaz principal; el panel de Streamlit se conserva como panel clásico.
+> la única interfaz desde el 23/12/2026: el panel de Streamlit que describe este documento se retiró
+> (su código, en la etiqueta `v1.16.1`).
 
 ## 1. Diagnóstico
 

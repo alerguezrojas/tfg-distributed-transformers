@@ -50,11 +50,6 @@ def verdict(spec: JobSpec, jobs_dir: Path | None, gpus: Callable = hardware.gpus
     return Verdict(wait=bool(bad))
 
 
-def problems_of(spec: JobSpec, jobs_dir: Path | None, gpus: Callable = hardware.gpus) -> str:
-    """The reason an entry is discarded (empty if it can be launched or must wait)."""
-    return verdict(spec, jobs_dir, gpus).reason
-
-
 def busy(jobs_dir: Path | None) -> bool:
     """Some job (from the queue or not) runs, or has just been launched. Without ``/proc`` no
     state can be read (every job is ``unknown``), so a recent unknown job counts as running."""

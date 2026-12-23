@@ -7,7 +7,7 @@ import { ThemeProvider } from "../lib/theme";
 import type { BenchmarkJob } from "../lib/api";
 import { runDetail, runRow } from "../test/fixtures";
 import { launchOptions } from "../test/launchFixtures";
-import { benchmark, estimate, options, prediction, quality, runPredictions, scaling } from "../test/predictorFixtures";
+import { benchmark, estimate, options, prediction, quality, recommendation, runPredictions, scaling } from "../test/predictorFixtures";
 
 // ECharts needs a canvas, which jsdom does not have: the options are checked in predictorCharts.test.ts.
 vi.mock("../components/EChart", () => ({
@@ -112,6 +112,42 @@ describe("Predictor page", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("gpu=H100");
   });
 
+  it("chooses the settings for the hours there are and hands them to the estimate", async () => {
+    mockApi({ ...API, "/api/predictor/recommend": (u: URL) => recommendation({ hours: Number(u.searchParams.get("hours")) }) });
+    renderAt("/predictor?view=settings");
+    expect(await screen.findByText("For ViT-B/16 on 2 x Tesla T4: ddp, amp and batch 32 per GPU (64 in total).")).toBeInTheDocument();
+    // What the recommendation answers is not asked for.
+    for (const label of ["Strategy", "Precision", "Epochs"]) expect(screen.queryByLabelText(label)).toBeNull();
+    const table = screen.getByRole("table", { name: "Batches compared" });
+    expect(within(table).getByRole("row", { current: true })).toHaveTextContent(/^32recommended6460 s240/);
+    expect(screen.getByText("207 if it runs slower, by the usual error")).toBeInTheDocument();
+    const hours = screen.getByLabelText("Hours available");
+    await userEvent.clear(hours);
+    await userEvent.type(hours, "4");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("hours=4"));
+    expect((await screen.findAllByText("Epochs in 4 h")).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "See the estimate with these settings" }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/precision=amp.*batch=64&epochs=240/));
+    expect(screen.getByTestId("where")).not.toHaveTextContent("view=");
+  });
+
+  it("with one GPU asks for one, and with two again for both", async () => {
+    mockApi({ ...API, "/api/predictor/recommend": recommendation() });
+    renderAt("/predictor?view=settings&strategy=single&n_gpus=1");
+    const gpus = await screen.findByLabelText("Number of GPUs");
+    expect(gpus).toHaveValue(1);
+    await userEvent.clear(gpus);
+    await userEvent.type(gpus, "2");
+    await waitFor(() => expect(urls.some((u) => u.startsWith("/api/predictor/recommend") && u.includes("n_gpus=2"))).toBe(true));
+    expect(gpus).toHaveValue(2);
+  });
+
+  it("says when the network does not fit in any way", async () => {
+    mockApi({ ...API, "/api/predictor/recommend": recommendation({ params: null, options: [] }) });
+    renderAt("/predictor?view=settings");
+    expect(await screen.findByText("ViT-B/16 does not fit in 16 GB GPUs, neither with batch 1 nor split in two.")).toBeInTheDocument();
+  });
+
   it("shows the formulas and the F1 to expect under the answer, and the record of the predictor apart", async () => {
     mockApi(API);
     renderAt("/predictor");
@@ -137,6 +173,15 @@ describe("Predictor page", () => {
     expect(within(screen.getByRole("table", { name: /Predicted and measured epoch time of every run/ })).getAllByRole("row")).toHaveLength(3);
   });
 
+  it("shows the short training of a report, and says when the loss never fell", async () => {
+    const study = { suggested_lr: null, min_loss_lr: 0.0026, diverged_lr: 0.18, lr_curve: [{ x: 1e-7, loss: 0.7 }, { x: 0.0026, loss: 0.3 }], steps: [{ x: 1, loss: 0.72 }] };
+    mockApi({ ...API, "/api/predictor/benchmarks/benchmark_04062026_173251": { ...benchmark(), study } });
+    renderAt("/predictor?view=benchmark");
+    expect(await screen.findByText("Short test training")).toBeInTheDocument();
+    expect(screen.getByText("The loss did not clearly fall")).toBeInTheDocument();
+    expect(screen.getAllByText("2.6e-3")[0]).toBeInTheDocument();
+  });
+
   it("lists the benchmark reports, or says how to make one", async () => {
     mockApi(API);
     renderAt("/predictor?view=benchmark");
@@ -144,6 +189,7 @@ describe("Predictor page", () => {
     expect(screen.getByText("Distributed scaling")).toBeInTheDocument();
     vi.unstubAllGlobals();
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    expect(screen.queryByText("Short test training")).not.toBeInTheDocument();
     mockApi({ ...API, "/api/predictor/benchmarks": [] });
     renderAt("/predictor?view=benchmark");
     expect(await screen.findByText(/There are no benchmark reports/)).toBeInTheDocument();

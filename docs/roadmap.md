@@ -81,8 +81,8 @@ cambió el código).
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
 5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
    HistoEncoder por hospital se decide cuando se retome el artículo.
-6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
-   desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
+6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía,
+   Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
 **Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
 datos están en el repo (los de MatViT, en `logs/verode/medmnist_path/`). PathMNIST está en

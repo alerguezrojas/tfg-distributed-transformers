@@ -9,6 +9,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from src.training.ddp_trainer import DDPTrainer
+from src.training.process_group import close_process_group
 from src.training.trainer import Trainer
 
 N_CLASSES = 5
@@ -30,29 +31,23 @@ def _worker(rank, port, tmp):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     os.environ["MASTER_PORT"] = str(port)
     dist.init_process_group("gloo", rank=rank, world_size=2)
-    try:
-        x, y = _data()
-        xs, ys = x[rank * 4:(rank + 1) * 4], y[rank * 4:(rank + 1) * 4]   # 2 micro-lotes de 2
-        model = _model()
-        tr = DDPTrainer(model, torch.optim.SGD(model.parameters(), lr=0.1), None,
-                        torch.device("cpu"), checkpoint_dir=f"{tmp}/ck{rank}", rank=rank,
-                        world_size=2, grad_accum_steps=ACCUM)
-        calls = {"no_sync": 0}
-        original = tr.model.no_sync
+    x, y = _data()
+    xs, ys = x[rank * 4:(rank + 1) * 4], y[rank * 4:(rank + 1) * 4]   # 2 micro-lotes de 2
+    model = _model()
+    tr = DDPTrainer(model, torch.optim.SGD(model.parameters(), lr=0.1), None,
+                    torch.device("cpu"), checkpoint_dir=f"{tmp}/ck{rank}", rank=rank,
+                    world_size=2, grad_accum_steps=ACCUM)
+    calls = {"no_sync": 0}
+    original = tr.model.no_sync
 
-        def counting():
-            calls["no_sync"] += 1
-            return original()
-        tr.model.no_sync = counting
-        tr.train_epoch(DataLoader(TensorDataset(xs, ys), batch_size=2))
-        weights = torch.cat([p.detach().flatten() for p in tr.model.parameters()])
-        torch.save({"w": weights, "no_sync": calls["no_sync"]}, f"{tmp}/r{rank}.pt")
-        # Both ranks done before tearing gloo down: destroying it while the other rank still
-        # has work in flight aborted rank 0 now and then in the CI ("terminate called without
-        # an active exception").
-        dist.barrier()
-    finally:
-        dist.destroy_process_group()
+    def counting():
+        calls["no_sync"] += 1
+        return original()
+    tr.model.no_sync = counting
+    tr.train_epoch(DataLoader(TensorDataset(xs, ys), batch_size=2))
+    weights = torch.cat([p.detach().flatten() for p in tr.model.parameters()])
+    torch.save({"w": weights, "no_sync": calls["no_sync"]}, f"{tmp}/r{rank}.pt")
+    close_process_group()
 
 
 def test_ddp_accumulation_syncs_once_per_group_and_matches_global_batch(tmp_path):

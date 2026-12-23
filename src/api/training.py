@@ -2,8 +2,8 @@
 
 Reutiliza la lógica pura de ``src/web`` (``inspector_data``: ``system_frames``, ``energy_wh``,
 ``batch_performance``, ``diagnose_data_wait``; ``log_anomalies``) y solo lee ficheros ya
-descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch ni
-Streamlit. Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
+descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch.
+Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
 aquí solo va lo que no está en él.
 """
 from __future__ import annotations
@@ -33,8 +33,7 @@ MAX_LOG_LINES = 20000
 _MAX_LINE_CHARS = 4000      # a progress bar rewriting itself can make one enormous line
 _MAX_ANOMALIES = 5
 
-# One sentence per view: the option that produces its data (the same as ``View.needs`` of the
-# Streamlit tab, src/web/tabs/run_view/progress.py).
+# One sentence per view: the option that produces its data (or why there is none).
 NEEDS_EPOCH = "No epoch has finished yet."
 NEEDS_PACE = "Needs an epoch time or --layers batch-monitor."
 NEEDS_SYSTEM = "Needs --trace with monitor.system_interval_s above 0."
@@ -101,7 +100,7 @@ def _epoch_times(state: RunState | None, frame: pd.DataFrame) -> dict[int, float
     return out
 
 
-def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
+def _pace(state: RunState | None, frame: pd.DataFrame, batch_table: bool = False) -> schemas.TrainingPace:
     times = _epoch_times(state, frame)
     perf = epoch_performance(state.epoch_ends) if state is not None else pd.DataFrame()
     batches = batch_performance(state.batch_rows()) if state is not None else pd.DataFrame()
@@ -147,7 +146,7 @@ def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
     return schemas.TrainingPace(
         available=True, needs=_needs(NEEDS_PACE), epochs=pace_epochs, batches=pace_batches, kpis=kpis,
         diagnosis=schemas.PaceDiagnosis(level=level, text=text),
-        batch_hint="" if pace_batches else _needs(NEEDS_BATCH))
+        batch_hint="" if pace_batches or batch_table else _needs(NEEDS_BATCH))
 
 
 # ── System ─────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +193,7 @@ def _system(state: RunState | None) -> schemas.TrainingSystem:
 def training_view(run: RunInfo, state: RunState | None, frame: pd.DataFrame,
                   epochs: list[int], live: bool) -> schemas.TrainingView:
     return schemas.TrainingView(
-        run_id=run.run_id, live=live, curves=_curves(frame, epochs), pace=_pace(state, frame),
+        run_id=run.run_id, live=live, curves=_curves(frame, epochs), pace=_pace(state, frame, run.batch_csv_path is not None),
         system=_system(state))
 
 

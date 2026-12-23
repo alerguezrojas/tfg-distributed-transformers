@@ -1,4 +1,4 @@
-"""The sentences that open the Predictor page (pure: no Streamlit, no torch).
+"""The sentences that open the Predictor page (pure: no torch).
 
 One answers for the chosen configuration (time per epoch and in total, memory per GPU, energy) and
 carries the predictor's typical error; the other says how well the predictor has done against the
@@ -12,11 +12,24 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from src.i18n import tr
-from src.web.runs_table import duration_text
 
 _VENDOR_PREFIXES = ("NVIDIA ", "Tesla ", "GeForce ")
 _MODEL_SUFFIX = "_patch16_224"
 _KWH_PRECISE_BELOW = 0.1        # below this many kWh the energy shows three decimals
+NO_VALUE = "-"
+_SECONDS_PER_MINUTE = 60
+
+
+def duration_text(seconds: float | None) -> str:
+    """'45 s', '32 min', '1 h 05 min'; '-' when unknown."""
+    if seconds is None:
+        return NO_VALUE
+    if seconds < _SECONDS_PER_MINUTE:
+        return f"{round(seconds)} s"
+    total = round(seconds / _SECONDS_PER_MINUTE)
+    if total < _SECONDS_PER_MINUTE:
+        return f"{total} min"
+    return f"{total // _SECONDS_PER_MINUTE} h {total % _SECONDS_PER_MINUTE:02d} min"
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,9 @@
-"""What the predictor needs to know about a real run (pure: no Streamlit, no torch).
+"""What the predictor needs to know about a real run (pure: no torch).
 
 The rules the Predictor page uses to set a run next to its estimate: which run is left out (a
 linear probe), the per-GPU batch and split sizes it recorded, and which benchmark report goes
 with it. They read the run's ``Configuración:`` line as a dict (``run_manifest.read_config_line``)
-so the Streamlit tab and the web v2 API share them.
+so every page of the web shares them.
 """
 from __future__ import annotations
 

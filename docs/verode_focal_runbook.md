@@ -115,6 +115,6 @@ git commit -m "feat: focal vs BCE full-dataset runs on Verode V100"
 git push origin feature/critical-fixes
 ```
 
-Luego, en local, `git pull` y abrir el dashboard:
-`uv run streamlit run src/web/app.py` → **Compare** (los dos runs) y
-**Run → Errors → Per class** (F1 por clase, clases raras).
+Luego, en local, `git pull` y abrir la web:
+`uv run paravit.py web` → **Comparar** (los dos runs) y
+**Run → Errores → Por clase** (F1 por clase, clases raras).

@@ -745,6 +745,68 @@
         "title": "BenchmarkStop",
         "type": "object"
       },
+      "BenchmarkStudy": {
+        "description": "The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also\nhas a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).",
+        "properties": {
+          "diverged_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diverged Lr"
+          },
+          "lr_curve": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Lr Curve",
+            "type": "array"
+          },
+          "min_loss_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Loss Lr"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StudyPoint"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "suggested_lr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.",
+            "title": "Suggested Lr"
+          }
+        },
+        "required": [
+          "suggested_lr",
+          "min_loss_lr",
+          "diverged_lr",
+          "lr_curve",
+          "steps"
+        ],
+        "title": "BenchmarkStudy",
+        "type": "object"
+      },
       "BenchmarkView": {
         "properties": {
           "best_img_s": {
@@ -877,6 +939,16 @@
           "sentence": {
             "title": "Sentence",
             "type": "string"
+          },
+          "study": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenchmarkStudy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vram_gb": {
             "anyOf": [
@@ -2614,7 +2686,7 @@
         "description": "What the page draws as one entry: a run, or the runs of one configuration that differ only\nin the seed (mean and standard deviation over them).",
         "properties": {
           "label": {
-            "description": "The label the Streamlit page draws (date and short name).",
+            "description": "Date and short name of the series.",
             "title": "Label",
             "type": "string"
           },
@@ -6311,6 +6383,76 @@
         "title": "HistogramSet",
         "type": "object"
       },
+      "ImportResult": {
+        "properties": {
+          "benchmarks": {
+            "description": "New benchmark reports.",
+            "title": "Benchmarks",
+            "type": "integer"
+          },
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "different": {
+            "description": "Not copied, because another file has that name (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Different",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "n_different": {
+            "title": "N Different",
+            "type": "integer"
+          },
+          "n_unplaced": {
+            "title": "N Unplaced",
+            "type": "integer"
+          },
+          "repeated": {
+            "description": "Files already here with the same content.",
+            "title": "Repeated",
+            "type": "integer"
+          },
+          "runs": {
+            "description": "Runs that were not here.",
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runs_present": {
+            "description": "Runs whose log was already here.",
+            "title": "Runs Present",
+            "type": "integer"
+          },
+          "unplaced": {
+            "description": "Files of a run whose folder in logs/ the zip does not say (the first ones).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs",
+          "runs_present",
+          "benchmarks",
+          "files",
+          "bytes",
+          "repeated",
+          "different",
+          "n_different",
+          "unplaced",
+          "n_unplaced"
+        ],
+        "title": "ImportResult",
+        "type": "object"
+      },
       "Interval": {
         "description": "A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).",
         "properties": {
@@ -9670,7 +9812,7 @@
             "type": "integer"
           },
           "sentence": {
-            "description": "The one-line answer, the same sentence the Streamlit page opens with.",
+            "description": "The one-line answer that opens the page.",
             "title": "Sentence",
             "type": "string"
           },
@@ -10702,6 +10844,197 @@
           "message"
         ],
         "title": "Reading",
+        "type": "object"
+      },
+      "RecommendView": {
+        "properties": {
+          "batch_per_gpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Per Gpu"
+          },
+          "bottleneck": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottleneck"
+          },
+          "epoch_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch S"
+          },
+          "epochs_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole epochs in the hours asked for.",
+            "title": "Epochs Fit"
+          },
+          "epochs_safe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same if the prediction fell short by the predictor's median error on this GPU.",
+            "title": "Epochs Safe"
+          },
+          "gpu_vram_gb": {
+            "title": "Gpu Vram Gb",
+            "type": "number"
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hours"
+          },
+          "n_gpus_available": {
+            "title": "N Gpus Available",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "options": {
+            "description": "Every batch that fits, up to the largest one measured.",
+            "items": {
+              "$ref": "#/components/schemas/RecommendedBatch"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictorParams"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recommended configuration, ready for the other endpoints; null when the network fits in no way."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this batch: 'saturated' (a larger one is at most 5 % faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by batch for this GPU: the largest compared) or 'given' (the measured speed that was given is the same for every batch: the smallest from 16 up).",
+            "title": "Reason"
+          },
+          "trust": {
+            "$ref": "#/components/schemas/PredictorTrust"
+          },
+          "vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Gb"
+          }
+        },
+        "required": [
+          "params",
+          "n_gpus_available",
+          "gpu_vram_gb",
+          "trust"
+        ],
+        "title": "RecommendView",
+        "type": "object"
+      },
+      "RecommendedBatch": {
+        "properties": {
+          "batch": {
+            "description": "Global batch: the one per GPU by the GPUs that share the data.",
+            "title": "Batch",
+            "type": "integer"
+          },
+          "batch_per_gpu": {
+            "title": "Batch Per Gpu",
+            "type": "integer"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "energy_epoch_wh": {
+            "title": "Energy Epoch Wh",
+            "type": "number"
+          },
+          "epoch_s": {
+            "title": "Epoch S",
+            "type": "number"
+          },
+          "epochs_fit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole epochs that fit in the hours asked for.",
+            "title": "Epochs Fit"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "batch_per_gpu",
+          "batch",
+          "epoch_s",
+          "vram_gb",
+          "energy_epoch_wh",
+          "chosen"
+        ],
+        "title": "RecommendedBatch",
         "type": "object"
       },
       "RemoteSync": {
@@ -12170,6 +12503,63 @@
         "title": "RunRow",
         "type": "object"
       },
+      "RunStanding": {
+        "description": "Where a run stands among the ones of its dataset, by the validation of the main metric.",
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "n_runs": {
+            "description": "Finished runs of the dataset with that metric, this one included.",
+            "title": "N Runs",
+            "type": "integer"
+          },
+          "place": {
+            "description": "1 is the best; runs with the same value share it.",
+            "title": "Place",
+            "type": "integer"
+          },
+          "rival_id": {
+            "description": "The best of the others.",
+            "title": "Rival Id",
+            "type": "string"
+          },
+          "rival_model": {
+            "title": "Rival Model",
+            "type": "string"
+          },
+          "rival_started_at": {
+            "title": "Rival Started At",
+            "type": "string"
+          },
+          "rival_value": {
+            "title": "Rival Value",
+            "type": "number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "dataset",
+          "metric_name",
+          "value",
+          "place",
+          "n_runs",
+          "rival_id",
+          "rival_model",
+          "rival_started_at",
+          "rival_value"
+        ],
+        "title": "RunStanding",
+        "type": "object"
+      },
       "SampleDetail": {
         "properties": {
           "available": {
@@ -12976,6 +13366,25 @@
           "note"
         ],
         "title": "StrategyChoice",
+        "type": "object"
+      },
+      "StudyPoint": {
+        "properties": {
+          "loss": {
+            "title": "Loss",
+            "type": "number"
+          },
+          "x": {
+            "description": "Learning rate, or training step.",
+            "title": "X",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "loss"
+        ],
+        "title": "StudyPoint",
         "type": "object"
       },
       "SubgroupResult": {
@@ -15016,7 +15425,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, comparison, download, benchmark and report routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. It mostly reads; every route that writes goes through the same guard (docs/web_v2.md).",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -16735,6 +17144,248 @@
         ]
       }
     },
+    "/api/predictor/recommend": {
+      "get": {
+        "description": "``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are\nignored; ``n_gpus`` is how many GPUs there are.",
+        "operationId": "get_recommendation_api_predictor_recommend_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000,
+                  "minimum": 0.1,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hours"
+            }
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "default": "vit_base_patch16_224",
+              "title": "Model",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gpu",
+            "required": false,
+            "schema": {
+              "default": "Tesla T4",
+              "title": "Gpu",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "default": "ddp",
+              "title": "Strategy",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n_gpus",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "N Gpus",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "micro_batches",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "Micro Batches",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "precision",
+            "required": false,
+            "schema": {
+              "default": "fp32",
+              "title": "Precision",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disk",
+            "required": false,
+            "schema": {
+              "default": "ssd",
+              "title": "Disk",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "bigearthnet_subset",
+              "title": "Dataset",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "train",
+            "required": false,
+            "schema": {
+              "default": 5000,
+              "maximum": 5000000,
+              "minimum": 100,
+              "title": "Train",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "val",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000000,
+                  "minimum": 100,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Val"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batch",
+            "required": false,
+            "schema": {
+              "default": 96,
+              "maximum": 4096,
+              "minimum": 1,
+              "title": "Batch",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "epochs",
+            "required": false,
+            "schema": {
+              "default": 15,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Epochs",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "img_size",
+            "required": false,
+            "schema": {
+              "default": 224,
+              "title": "Img Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_chans",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 64,
+              "minimum": 1,
+              "title": "In Chans",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "num_classes",
+            "required": false,
+            "schema": {
+              "default": 19,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Num Classes",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rc",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 5000.0,
+                  "minimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batch, strategy and precision for a network, some GPUs and a time",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
     "/api/predictor/runs": {
       "get": {
         "description": "What the predictor said for each run's own setup next to what it measured. The first call\nstarts the pass over the logs in the background; ``running`` says whether it is still going.",
@@ -17273,6 +17924,39 @@
           }
         },
         "summary": "Best run of each dataset",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/import": {
+      "post": {
+        "description": "The body is the zip. Only the files a run writes are copied, each to its folder; one that is\nalready there is never replaced. One import at a time.",
+        "operationId": "import_zip_api_runs_import_post",
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bring the runs of a zip into logs/",
         "tags": [
           "runs"
         ]
@@ -20064,6 +20748,57 @@
         "summary": "The report file",
         "tags": [
           "reports"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/standing": {
+      "get": {
+        "description": "With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not\nrecord the metric or if there is no other to compare it with.",
+        "operationId": "get_standing_api_runs__run_id__standing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunStanding"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Standing Api Runs  Run Id  Standing Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place of a run among the ones of its dataset",
+        "tags": [
+          "runs"
         ]
       }
     },

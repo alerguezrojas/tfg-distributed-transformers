@@ -610,6 +610,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/predictor/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batch, strategy and precision for a network, some GPUs and a time
+         * @description ``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are
+         *     ignored; ``n_gpus`` is how many GPUs there are.
+         */
+        get: operations["get_recommendation_api_predictor_recommend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/runs": {
         parameters: {
             query?: never;
@@ -785,6 +806,27 @@ export interface paths {
         get: operations["best_runs_api_runs_best_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the runs of a zip into logs/
+         * @description The body is the zip. Only the files a run writes are copied, each to its folder; one that is
+         *     already there is never replaced. One import at a time.
+         */
+        post: operations["import_zip_api_runs_import_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1536,6 +1578,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place of a run among the ones of its dataset
+         * @description With the metric, figures and runs of ``/runs/best``. Null while the run trains, if it did not
+         *     record the metric or if there is no other to compare it with.
+         */
+        get: operations["get_standing_api_runs__run_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -2044,6 +2107,26 @@ export interface components {
         };
         /** BenchmarkStop */
         BenchmarkStop: Record<string, never>;
+        /**
+         * BenchmarkStudy
+         * @description The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
+         *     has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).
+         */
+        BenchmarkStudy: {
+            /** Diverged Lr */
+            diverged_lr: number | null;
+            /** Lr Curve */
+            lr_curve: components["schemas"]["StudyPoint"][];
+            /** Min Loss Lr */
+            min_loss_lr: number | null;
+            /** Steps */
+            steps: components["schemas"]["StudyPoint"][];
+            /**
+             * Suggested Lr
+             * @description Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.
+             */
+            suggested_lr: number | null;
+        };
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -2086,6 +2169,7 @@ export interface components {
             rows: components["schemas"]["BenchmarkRow"][];
             /** Sentence */
             sentence: string;
+            study?: components["schemas"]["BenchmarkStudy"] | null;
             /** Vram Gb */
             vram_gb?: number | null;
         };
@@ -2810,7 +2894,7 @@ export interface components {
         CompareSeries: {
             /**
              * Label
-             * @description The label the Streamlit page draws (date and short name).
+             * @description Date and short name of the series.
              */
             label: string;
             /** Model */
@@ -4363,6 +4447,47 @@ export interface components {
             /** Series */
             series: components["schemas"]["HistogramEpoch"][];
         };
+        /** ImportResult */
+        ImportResult: {
+            /**
+             * Benchmarks
+             * @description New benchmark reports.
+             */
+            benchmarks: number;
+            /** Bytes */
+            bytes: number;
+            /**
+             * Different
+             * @description Not copied, because another file has that name (the first ones).
+             */
+            different: string[];
+            /** Files */
+            files: number;
+            /** N Different */
+            n_different: number;
+            /** N Unplaced */
+            n_unplaced: number;
+            /**
+             * Repeated
+             * @description Files already here with the same content.
+             */
+            repeated: number;
+            /**
+             * Runs
+             * @description Runs that were not here.
+             */
+            runs: number;
+            /**
+             * Runs Present
+             * @description Runs whose log was already here.
+             */
+            runs_present: number;
+            /**
+             * Unplaced
+             * @description Files of a run whose folder in logs/ the zip does not say (the first ones).
+             */
+            unplaced: string[];
+        };
         /**
          * Interval
          * @description A point estimate with its bootstrap interval (``lo`` and ``hi`` are null without one).
@@ -5695,7 +5820,7 @@ export interface components {
             recommended_batch: number;
             /**
              * Sentence
-             * @description The one-line answer, the same sentence the Streamlit page opens with.
+             * @description The one-line answer that opens the page.
              */
             sentence: string;
             /** Speedup */
@@ -6114,6 +6239,71 @@ export interface components {
             message: string;
             /** Value */
             value?: number | null;
+        };
+        /** RecommendView */
+        RecommendView: {
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /** Bottleneck */
+            bottleneck?: string | null;
+            /** Epoch S */
+            epoch_s?: number | null;
+            /**
+             * Epochs Fit
+             * @description Whole epochs in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /**
+             * Epochs Safe
+             * @description The same if the prediction fell short by the predictor's median error on this GPU.
+             */
+            epochs_safe?: number | null;
+            /** Gpu Vram Gb */
+            gpu_vram_gb: number;
+            /** Hours */
+            hours?: number | null;
+            /** N Gpus Available */
+            n_gpus_available: number;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Options
+             * @description Every batch that fits, up to the largest one measured.
+             */
+            options?: components["schemas"]["RecommendedBatch"][];
+            /** @description The recommended configuration, ready for the other endpoints; null when the network fits in no way. */
+            params: components["schemas"]["PredictorParams"] | null;
+            /**
+             * Reason
+             * @description Why this batch: 'saturated' (a larger one is at most 5 % faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by batch for this GPU: the largest compared) or 'given' (the measured speed that was given is the same for every batch: the smallest from 16 up).
+             */
+            reason?: string | null;
+            trust: components["schemas"]["PredictorTrust"];
+            /** Vram Gb */
+            vram_gb?: number | null;
+        };
+        /** RecommendedBatch */
+        RecommendedBatch: {
+            /**
+             * Batch
+             * @description Global batch: the one per GPU by the GPUs that share the data.
+             */
+            batch: number;
+            /** Batch Per Gpu */
+            batch_per_gpu: number;
+            /** Chosen */
+            chosen: boolean;
+            /** Energy Epoch Wh */
+            energy_epoch_wh: number;
+            /** Epoch S */
+            epoch_s: number;
+            /**
+             * Epochs Fit
+             * @description Whole epochs that fit in the hours asked for.
+             */
+            epochs_fit?: number | null;
+            /** Vram Gb */
+            vram_gb: number;
         };
         /**
          * RemoteSync
@@ -6835,6 +7025,39 @@ export interface components {
              */
             verdict: string;
         };
+        /**
+         * RunStanding
+         * @description Where a run stands among the ones of its dataset, by the validation of the main metric.
+         */
+        RunStanding: {
+            /** Dataset */
+            dataset: string;
+            /** Metric Name */
+            metric_name: string;
+            /**
+             * N Runs
+             * @description Finished runs of the dataset with that metric, this one included.
+             */
+            n_runs: number;
+            /**
+             * Place
+             * @description 1 is the best; runs with the same value share it.
+             */
+            place: number;
+            /**
+             * Rival Id
+             * @description The best of the others.
+             */
+            rival_id: string;
+            /** Rival Model */
+            rival_model: string;
+            /** Rival Started At */
+            rival_started_at: string;
+            /** Rival Value */
+            rival_value: number;
+            /** Value */
+            value: number;
+        };
         /** SampleDetail */
         SampleDetail: {
             /**
@@ -7186,6 +7409,16 @@ export interface components {
             reason: string;
             /** Trace Choices */
             trace_choices: string[];
+        };
+        /** StudyPoint */
+        StudyPoint: {
+            /** Loss */
+            loss: number;
+            /**
+             * X
+             * @description Learning rate, or training step.
+             */
+            x: number;
         };
         /** SubgroupResult */
         SubgroupResult: {
@@ -8887,6 +9120,53 @@ export interface operations {
             };
         };
     };
+    get_recommendation_api_predictor_recommend_get: {
+        parameters: {
+            query?: {
+                hours?: number | null;
+                model?: string;
+                gpu?: string;
+                strategy?: string;
+                n_gpus?: number;
+                micro_batches?: number;
+                precision?: string;
+                disk?: string;
+                dataset?: string;
+                train?: number;
+                val?: number | null;
+                batch?: number;
+                epochs?: number;
+                img_size?: number;
+                in_chans?: number;
+                num_classes?: number;
+                rc?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_run_predictions_api_predictor_runs_get: {
         parameters: {
             query?: never;
@@ -9176,6 +9456,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestRun"][];
+                };
+            };
+        };
+    };
+    import_zip_api_runs_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
                 };
             };
         };
@@ -10436,6 +10740,37 @@ export interface operations {
                 };
                 content: {
                     "text/html": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_standing_api_runs__run_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStanding"] | null;
                 };
             };
             /** @description Validation Error */

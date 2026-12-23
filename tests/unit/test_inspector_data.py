@@ -23,8 +23,6 @@ def test_system_frames_and_energy():
     wh = d.energy_wh(gpu)
     assert wh[0] == pytest.approx((10 * 100 + 20 * 150) / 3600)
     assert wh[1] == pytest.approx(30 * 50 / 3600)
-    summ = d.system_summary(gpu)
-    assert summ["Power peak (W)"].tolist() == [200.0, 50.0]
 
 
 def test_energy_leaves_out_the_holes_in_the_sampling():
@@ -41,7 +39,7 @@ def test_energy_leaves_out_the_holes_in_the_sampling():
 def test_system_frames_without_gpus_and_empty():
     gpu, host = d.system_frames([{"type": "system", "time": 1.0, "gpus": [], "cpu_pct": 5}])
     assert gpu.empty and len(host) == 1
-    assert d.energy_wh(gpu) == {} and d.system_summary(gpu).empty
+    assert d.energy_wh(gpu) == {}
     gpu, host = d.system_frames([])
     assert gpu.empty and host.empty
 
@@ -81,16 +79,14 @@ def test_layer_matrix_orders_and_thins():
     assert d.layer_matrix([], "grad_norm")[1] == []
 
 
-def test_update_ratio_status_and_histograms():
-    assert [d.update_ratio_status(v) for v in (1e-6, 1e-3, 0.5, 0.0, None)] == \
-        ["low", "healthy", "high", "unknown", "unknown"]
+def test_histograms_skip_the_malformed_groups():
     h = {2: {"groups": [{"name": "g", "edges": list(range(33)), "counts": [1] * 32},
                         {"name": "bad", "edges": [0, 1], "counts": [1, 2]}]}}
     out = d.histograms_for_epoch(h, 2)
     assert list(out) == ["g"] and d.histograms_for_epoch(h, 9) == {}
 
 
-def test_prediction_table_filters_and_flips():
+def test_prediction_table_marks_the_flips():
     probs = np.array([[.9, .1, 0], [.2, .7, .1], [.1, .2, .7], [.6, .3, .1]])
     targets = np.eye(3, dtype=np.uint8)[[0, 0, 2, 0]]
     prev = np.array([[.9, .1, 0], [.8, .1, .1], [.7, .2, .1], [.6, .3, .1]])
@@ -99,11 +95,6 @@ def test_prediction_table_filters_and_flips():
     assert t["correct"].tolist() == [True, False, True, True]
     assert t["flip"].tolist() == ["", "to_wrong", "to_right", ""]
     assert t["pred"].tolist() == ["a", "b", "c", "a"]
-    assert d.filter_table(t, outcome="wrong")["pos"].tolist() == [1]
-    assert d.filter_table(t, true_class=0, pred_class=0)["pos"].tolist() == [0, 3]
-    assert d.filter_table(t, flips_only="changed")["pos"].tolist() == [1, 2]
-    assert d.filter_table(t, flips_only="to_right")["pos"].tolist() == [2]
-    assert d.filter_table(t, sort="Loss (highest first)")["pos"].tolist() == [1, 3, 2, 0]
 
 
 def test_prediction_table_binary_and_multilabel():
@@ -116,9 +107,7 @@ def test_prediction_table_binary_and_multilabel():
     assert m["pred"].tolist() == ["x", "none"] and m["true"].tolist() == ["x", "none"]
 
 
-def test_trajectory_and_labels():
-    tr = d.trajectory_frame([1, 2], [np.array([[.1, .9]]), np.array([[.4, .6]])], 0, ["a", "b"])
-    assert len(tr) == 4 and tr[tr["epoch"] == 2]["prob"].tolist() == pytest.approx([0.4, 0.6])
+def test_labels():
     y = np.array([[1, 0], [1, 1], [0, 0]])
     assert d.primary_label(y, ["a", "b"]).tolist() == ["a", "multiple", "none"]
     assert d.predicted_label([[.2, .8]], ["a", "b"]).tolist() == ["b"]
@@ -127,9 +116,6 @@ def test_trajectory_and_labels():
 def test_images():
     img = np.zeros((8, 8, 3), np.uint8)
     assert d.upscale(img, 32).shape == (32, 32, 3)
-    card = d.outcome_card(img, True, 32)
-    assert tuple(card[0, 0]) == d.GREEN and tuple(card[16, 16]) == (0, 0, 0)
-    assert tuple(d.outcome_card(img, False, 32)[0, 0]) == d.RED
     cam = np.zeros((14, 14), np.uint8)
     cam[:, 7:] = 255
     assert (d.cam_overlay(img, cam, alpha=0.0, size=32) == 0).all()     # alpha 0: solo la imagen
@@ -143,17 +129,8 @@ def test_thin_epochs():
     assert len(out) <= 8 and out[0] == 1 and out[-1] == 50
 
 
-def test_discovery_and_resolution(tmp_path):
+def test_resolve_inspect_dir(tmp_path):
     folder = make_inspector_run(tmp_path, ts="25102026_120000")
-    make_inspector_run(tmp_path, ts="24102026_100000", with_events=False)
-    make_inspector_run(tmp_path, ts="23102026_100000", with_inspect=False)
-    runs = d.discover_inspector_runs(tmp_path)
-    by_ts = {r.timestamp: r for r in runs}
-    assert set(by_ts) == {"25102026_120000", "24102026_100000", "23102026_100000"}
-    assert by_ts["25102026_120000"].events_path and by_ts["25102026_120000"].inspect_dir
-    assert by_ts["24102026_100000"].events_path is None and by_ts["24102026_100000"].inspect_dir
-    assert by_ts["23102026_100000"].inspect_dir is None
-    assert runs[0].timestamp == "25102026_120000"                      # más reciente primero
     ms = {"dir": "inspect_25102026_120000"}
     assert d.resolve_inspect_dir(folder / "events_25102026_120000.jsonl", ms) == \
         folder / "inspect_25102026_120000"
@@ -205,10 +182,6 @@ def test_reader_collects_alerts_bounded_and_histogram_kinds():
     s.apply({"type": "histograms", "epoch": 3, "kind": "activations", "groups": []})
     s.apply({"type": "histograms", "epoch": 3, "kind": ["x"], "groups": []})
     assert s.n_ignored == 2 and 3 not in s.histograms and 3 not in s.grad_histograms
-    assert d.events_have(s)["histograms"] is True
-    only_grad = RunState()
-    only_grad.apply({"type": "histograms", "epoch": 1, "kind": "gradients", "groups": []})
-    assert d.events_have(only_grad)["histograms"] is True
 
 
 def test_alert_frame_is_chronological_and_tolerant():
@@ -223,38 +196,9 @@ def test_alert_frame_is_chronological_and_tolerant():
     assert d.alert_frame([]).empty and list(d.alert_frame([]).columns) == d.ALERT_COLUMNS
 
 
-def test_active_alerts_latest_per_code_critical_first_with_window():
-    evs = [_alert(1.0, "warning", "overfitting", epoch=1),
-           _alert(2.0, "warning", "overfitting", epoch=4),
-           _alert(3.0, "critical", "nan_loss", epoch=2),
-           _alert(4.0, "warning", "gpu_temp_high", epoch=None),
-           _alert(5.0, "warning", "dataloader_bound", epoch=5)]
-    # en curso, época 5, ventana 1: nan_loss (ep 2) ya no está activa
-    live = d.active_alerts(evs, current_epoch=5)
-    assert [a["code"] for a in live] == ["dataloader_bound", "gpu_temp_high", "overfitting"]
-    assert [a["epoch"] for a in live if a["code"] == "overfitting"] == [4]
-    # run terminado: todos los códigos, el crítico primero
-    done = d.active_alerts(evs)
-    assert done[0]["code"] == "nan_loss" and done[0]["level"] == "critical" and len(done) == 4
-    assert d.active_alerts([], current_epoch=3) == []
-
-
-def test_active_alerts_are_per_code_and_group():
+def test_alert_frame_keeps_the_group():
     evs = [_alert(1.0, "warning", "grad_explosion", epoch=2, group="blocks.0"),
            _alert(2.0, "warning", "grad_explosion", epoch=2, group="blocks.1"),
            _alert(3.0, "warning", "grad_explosion", epoch=2, group="blocks.0")]
-    act = d.active_alerts(evs, current_epoch=2)
-    assert sorted(a["group"] for a in act) == ["blocks.0", "blocks.1"]
-    assert d.alert_title(act[0]) == "Grad explosion"
-    assert d.alert_detail(act[0]).startswith("Epoch 2, blocks.")
     assert d.alert_frame(evs)["group"].tolist() == ["blocks.0", "blocks.1", "blocks.0"]
     assert d.alert_frame([_alert(1.0, "warning", "x", value=None)])["group"].tolist() == [""]
-
-
-def test_alert_line():
-    assert d.alert_line(_alert(1.0, "critical", "nan_loss", epoch=3)) == \
-        "NaN loss: Epoch 3. msg nan_loss"
-    assert d.alert_line({"code": "gpu_temp_high"}) == "GPU temp high"
-    assert d.alert_title({"code": "gpu_memory_high"}) == "GPU memory high"
-    assert d.alert_detail({"epoch": 2, "group": "gpu0", "message": "92% used"}) == \
-        "Epoch 2, gpu0. 92% used"
