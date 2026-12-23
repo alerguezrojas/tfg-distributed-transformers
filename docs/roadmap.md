@@ -31,8 +31,19 @@ cambió el código).
    perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB. Y **notas y
    etiquetas** en los runs, con lo que cambió respecto al anterior y los filtros de la lista en la dirección.
    Los entrenamientos nuevos guardan **menos *embeddings*** (`monitor.embeddings_every`): alrededor de un
-   tercio de lo que ocupaban. **Siguiente:** recomendador de configuración con el predictor. **Propuesto al autor:** lanzar barridos (varios runs cambiando un ajuste),
-   comparaciones guardadas, probar una imagen desde la web y retirar Streamlit.
+   tercio de lo que ocupaban.
+   **Hecho el 23/12 (en `develop`, sin publicar; el autor pidió trabajar en las doce propuestas):** barridos
+   (#465), *Elegir ajustes* en el predictor (#466), probar una imagen (#470), comparaciones guardadas (#468),
+   informe desde la web (#463), aviso con una nota sin guardar (#462), página *Espacio* con borrado de
+   checkpoints (#469), importar runs y puesto del run (#467), estudio de convergencia (#471), panel de
+   Streamlit retirado (#472, su código queda en la etiqueta `v1.16.1`), fallos intermitentes de las pruebas
+   de FSDP (#464 y #473, cierran #457) y `src/web` repartido en `src/runs`, `src/views` y `src/explore`.
+   **Quedan de esas doce:** pruebas en un navegador real en la CI y dividir los ficheros más grandes
+   (`schemas.py`, `errors.py`, `cli.py`).
+   **Defecto conocido:** el batch que sugiere `--convergence-study` sale siempre 8, porque
+   `gradient_noise_scale` (`src/training/convergence_study.py`) usa la variación de la norma y no la del
+   gradiente. La web no lo enseña. **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta
+   PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
