@@ -10917,6 +10917,31 @@
         "title": "ReplayView",
         "type": "object"
       },
+      "ReportFile": {
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "number"
+          },
+          "outdated": {
+            "description": "The run has written more events since.",
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "Bytes of the file.",
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finished",
+          "size",
+          "outdated"
+        ],
+        "title": "ReportFile",
+        "type": "object"
+      },
       "ReportRequest": {
         "additionalProperties": false,
         "properties": {},
@@ -11878,51 +11903,34 @@
             "title": "Error",
             "type": "string"
           },
-          "finished": {
+          "file": {
             "anyOf": [
               {
-                "type": "number"
+                "$ref": "#/components/schemas/ReportFile"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Finished"
+            "description": "The report that can be opened: the last one that went well, even if a later attempt did not."
           },
           "inspected": {
-            "description": "The run has --monitor data: without it the report has no evaluation nor dynamics sections.",
+            "description": "Whether there is --monitor data (without it the report has no evaluation nor dynamics sections); 'pending' if the run is still in its first epoch.",
+            "enum": [
+              "yes",
+              "pending",
+              "no"
+            ],
             "title": "Inspected",
-            "type": "boolean"
+            "type": "string"
           },
           "reason": {
             "description": "Why no report can be written; empty if one can.",
             "title": "Reason",
             "type": "string"
           },
-          "size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Bytes of the file.",
-            "title": "Size"
-          },
-          "started": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Started"
-          },
           "state": {
+            "description": "Of the last attempt.",
             "enum": [
               "none",
               "running",

@@ -68,13 +68,13 @@ def wait(client, run_id, timeout=90):
 def test_the_real_report_is_written_outside_logs_and_served_isolated(env):
     client, run_id, root = env
     before = client.get(f"/api/runs/{run_id}/report").json()
-    assert before["state"] == "none" and before["reason"] == "" and before["inspected"] is True
+    assert before["state"] == "none" and before["reason"] == "" and before["inspected"] == "yes"
     logs = sorted(p for p in (root / "logs").rglob("*"))
 
     assert post(client, run_id).status_code == 200
     done = wait(client, run_id)
     assert done["state"] == "ready", done["error"]
-    assert done["size"] > 0 and done["finished"] >= done["started"]
+    assert done["file"]["size"] > 0 and done["file"]["outdated"] is False
     assert sorted(p for p in (root / "logs").rglob("*")) == logs          # nothing written there
     assert preflight.gpu_jobs(root / "jobs") == []                        # not a GPU job
 
@@ -95,7 +95,7 @@ def test_a_run_without_monitor_data_says_so(tmp_path, monkeypatch):
     make_inspector_run(tmp_path, with_inspect=False)
     client = _client(tmp_path)
     run_id = client.get("/api/runs").json()[0]["id"]
-    assert client.get(f"/api/runs/{run_id}/report").json()["inspected"] is False
+    assert client.get(f"/api/runs/{run_id}/report").json()["inspected"] == "no"
 
 
 def test_a_run_without_events_cannot_have_a_report(tmp_path):
@@ -134,7 +134,44 @@ def test_one_report_at_a_time_and_the_new_one_replaces_the_old(env, fake):
     fake.code = writes
     post(client, run_id)
     assert wait(client, run_id)["state"] == "ready"
-    assert len(runner.list_jobs(reports.folder(root / "jobs"))) == 1
+    assert len(runner.list_jobs(reports.folder(root / "jobs"))) == 1      # the failed one is gone
+
+
+def test_a_failed_attempt_leaves_the_good_report(env, fake):
+    client, run_id, root = env
+    writes = fake.code
+    post(client, run_id)
+    good = wait(client, run_id)["file"]
+    fake.code = "import os; os._exit(3)"
+    post(client, run_id)
+    out = wait(client, run_id)
+    assert (out["state"], out["file"], out["error"]) == ("failed", good, "exit code 3")
+    assert client.get(f"/api/runs/{run_id}/report/html").text == "<p>ok</p>"
+    fake.code = writes                                   # the failed one goes, and at most one good stays
+    post(client, run_id)
+    assert wait(client, run_id)["state"] == "ready"
+    assert len(runner.list_jobs(reports.folder(root / "jobs"))) == 2
+
+
+def test_a_report_of_a_run_that_went_on_is_out_of_date(env, fake):
+    client, run_id, root = env
+    post(client, run_id)
+    assert wait(client, run_id)["file"]["outdated"] is False
+    (events,) = (root / "logs").rglob("events_*.jsonl")
+    with events.open("a") as f:
+        f.write("{}\n")
+    assert client.get(f"/api/runs/{run_id}/report").json()["file"]["outdated"] is True
+
+
+def test_the_reason_of_a_boxed_traceback_is_its_last_line(tmp_path):
+    box = "+--- Traceback (most recent call last) ---+\n| in report:10 |\n+----+\nBadZipFile: not a zip"
+    job = runner.start([sys.executable, "-c", f"print({box!r}); raise SystemExit(1)"], {"run_id": "r"},
+                       jobs_dir=reports.folder(tmp_path))
+    end = time.monotonic() + 20
+    while runner.list_jobs(reports.folder(tmp_path))[0]["status"] == runner.RUNNING and time.monotonic() < end:
+        time.sleep(0.05)
+    attempt, good = reports.latest("r", tmp_path)
+    assert (attempt.id, attempt.error, good) == (job.id, "BadZipFile: not a zip", None)
 
 
 def test_writing_is_guarded(env, fake):

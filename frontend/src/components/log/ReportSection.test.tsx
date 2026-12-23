@@ -5,8 +5,8 @@ import { Providers, createQueryClient } from "../../App";
 import type { RunReport } from "../../lib/api";
 import { ReportSection } from "./ReportSection";
 
-const NONE: RunReport = { state: "none", reason: "", inspected: true, error: "" };
-const READY: RunReport = { ...NONE, state: "ready", started: 1_766_480_000, finished: 1_766_480_030, size: 4_500_000 };
+const NONE: RunReport = { state: "none", reason: "", inspected: "yes", error: "" };
+const READY: RunReport = { ...NONE, state: "ready", file: { finished: 1_766_480_030, size: 4_500_000, outdated: false } };
 
 function mockApi(report: RunReport, after: RunReport = report, options: object = { read_only: false, write_locked: false }) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
@@ -40,11 +40,25 @@ describe("report of a run", () => {
   });
 
   it("is disabled in read-only mode, saying why, and warns without monitor data", async () => {
-    mockApi({ ...NONE, inspected: false }, NONE, { read_only: true, write_locked: false });
+    mockApi({ ...NONE, inspected: "no" }, NONE, { read_only: true, write_locked: false });
     show();
     expect(await screen.findByText(/read-only mode/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Write report" })).toBeDisabled();
     expect(screen.getByText(/no --monitor data/)).toBeInTheDocument();
+  });
+
+  it("keeps offering the good report while another is written, after one fails and when it is out of date", async () => {
+    mockApi({ ...READY, state: "failed", error: "disk full", file: { ...READY.file!, outdated: true } });
+    show();
+    expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
+    expect(screen.getByRole("link", { name: "Open" })).toBeInTheDocument();
+    expect(screen.getByText(/has moved on since/)).toBeInTheDocument();
+  });
+
+  it("does not say that a run in its first epoch has no monitor", async () => {
+    mockApi({ ...NONE, inspected: "pending" });
+    show();
+    expect(await screen.findByText(/has not saved any epoch yet/)).toBeInTheDocument();
   });
 
   it("shows why it failed", async () => {

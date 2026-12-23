@@ -143,6 +143,8 @@ export const es: Record<MessageKey, string> = {
   "report.download": "Descargar",
   "report.failed": "No se pudo generar el informe: {error}",
   "report.noMonitor": "Este run no tiene datos de --monitor: el informe no lleva las secciones de evaluación ni de dinámica del entrenamiento.",
+  "report.monitorPending": "El monitor aún no ha guardado ninguna época: un informe generado ahora no lleva las secciones de evaluación ni de dinámica del entrenamiento.",
+  "report.outdated": "El run ha avanzado desde que se generó este informe: hay que generarlo de nuevo para incluir lo último.",
   "report.readOnly": "La web está en modo de solo lectura: no puede generar informes.",
   "report.locked": "Para generar un informe hay que abrir la web con el enlace que imprime paravit web.",
   "logpage.logDesc": "El log del entrenamiento. Se cargan primero las últimas líneas y sigue al run mientras entrena.",

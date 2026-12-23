@@ -304,16 +304,18 @@ servidor: `src/jobs/reports.py` lo lanza como proceso aparte con la maquinaria d
 `jobs/reports/<id>/`, de uno en uno (pedir otro mientras tanto da 409) y sin contar como trabajo que
 ocupa la GPU. La salida es `jobs/reports/<id>/report.html`, nunca `logs/`; de cada run se conserva el
 último. Sin datos de `--monitor` el informe sale sin las secciones de evaluación y de dinámica, y la
-página lo dice; un run sin fichero de eventos no admite informe.
+página lo dice; un run sin fichero de eventos no admite informe. Mientras se genera otro, y si falla, el
+último que salió bien se puede seguir abriendo. Si el run ha avanzado desde entonces, la página avisa
+(`outdated`: el tamaño de los eventos ya no es el mismo).
 
 | Ruta | Qué hace |
 |---|---|
-| `GET /api/runs/{run_id}/report` | `RunReport`: `state` (`none`, `running`, `ready`, `failed`), `reason` (por qué no se puede), `inspected`, fechas, tamaño y motivo del fallo |
+| `GET /api/runs/{run_id}/report` | `RunReport`: `state` (`none`, `running`, `ready`, `failed`), `reason` (por qué no se puede), `inspected` (`yes`, `pending`, `no`), `file` (el que se puede abrir: fecha, tamaño y `outdated`) y motivo del fallo |
 | `POST /api/runs/{run_id}/report` | Lo genera. Misma guardia que Launch (`X-Paravit-Action: report`, solo lectura, token) y cuerpo `{}`: ninguna ruta llega del cliente |
 | `GET /api/runs/{run_id}/report/html` | El fichero, para abrirlo o, con `?download=1`, descargarlo |
 
 El informe lleva plotly en línea, que la CSP de la web prohíbe. En vez de relajarla, esa respuesta lleva
-la suya: `sandbox allow-scripts` sin `allow-same-origin`, `default-src 'none'` y `connect-src 'none'`.
+la suya: `sandbox allow-scripts allow-downloads` sin `allow-same-origin`, `default-src 'none'` y `connect-src 'none'`.
 La pestaña que lo abre tiene un origen opaco y no puede pedir nada: sus scripts dibujan las figuras pero
 no alcanzan la API. Se prefirió a ofrecer solo la descarga porque mirar un informe no exige guardar un
 fichero de varios MB, y la descarga (`Content-Disposition: attachment`) sigue ahí. Comprobado en Chrome:

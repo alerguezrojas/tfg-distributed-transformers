@@ -6126,6 +6126,21 @@ export interface components {
             epochs: number[];
             samples: components["schemas"]["ReplaySamples"];
         };
+        /** ReportFile */
+        ReportFile: {
+            /** Finished */
+            finished: number;
+            /**
+             * Outdated
+             * @description The run has written more events since.
+             */
+            outdated: boolean;
+            /**
+             * Size
+             * @description Bytes of the file.
+             */
+            size: number;
+        };
         /** ReportRequest */
         ReportRequest: Record<string, never>;
         /** RunAlerts */
@@ -6579,27 +6594,22 @@ export interface components {
              * @default
              */
             error: string;
-            /** Finished */
-            finished?: number | null;
+            /** @description The report that can be opened: the last one that went well, even if a later attempt did not. */
+            file?: components["schemas"]["ReportFile"] | null;
             /**
              * Inspected
-             * @description The run has --monitor data: without it the report has no evaluation nor dynamics sections.
+             * @description Whether there is --monitor data (without it the report has no evaluation nor dynamics sections); 'pending' if the run is still in its first epoch.
+             * @enum {string}
              */
-            inspected: boolean;
+            inspected: "yes" | "pending" | "no";
             /**
              * Reason
              * @description Why no report can be written; empty if one can.
              */
             reason: string;
             /**
-             * Size
-             * @description Bytes of the file.
-             */
-            size?: number | null;
-            /** Started */
-            started?: number | null;
-            /**
              * State
+             * @description Of the last attempt.
              * @enum {string}
              */
             state: "none" | "running" | "ready" | "failed";

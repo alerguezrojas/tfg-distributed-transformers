@@ -3,7 +3,8 @@ maquinaria que los entrenamientos (``runner``) y en su carpeta, ``jobs/reports/<
 
 Construir un informe tarda y usa mucha memoria, así que nunca se hace dentro del servidor y solo se
 genera uno a la vez. No toca la GPU: está fuera de ``preflight.occupying``. La salida es
-``report.html`` en la carpeta del trabajo, nunca en ``logs/``; de cada run se conserva el último."""
+``report.html`` en la carpeta del trabajo, nunca en ``logs/``. De cada run se conserva el último que salió
+bien: el anterior no se borra hasta que hay otro, y si el nuevo falla sigue sirviendo."""
 from __future__ import annotations
 
 import shutil
@@ -13,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.jobs import runner
+from src.log_storage import content_size
 
 FOLDER = "reports"          # inside the jobs folder
 OUTPUT = "report.html"
@@ -37,6 +39,7 @@ class Report:
     finished: float | None
     size: int | None
     error: str
+    events_size: int | None     # content of the events it was written from
 
 
 def folder(jobs_dir: Path | None = None) -> Path:
@@ -52,7 +55,7 @@ def _error(job: dict, base: Path) -> str:
     lines = [line.strip() for line in (runner.tail(job["id"], 0, base) or "").splitlines() if line.strip()]
     if not lines:
         return f"exit code {job['exit_code']}" if job["exit_code"] is not None else ""
-    traceback = any(line.startswith("Traceback") for line in lines)
+    traceback = any("Traceback (most recent call last)" in line for line in lines)     # typer draws a box around it
     return (lines[-1] if traceback else " ".join(lines))[-_ERROR_CHARS:]
 
 
@@ -65,12 +68,14 @@ def _read(job: dict, jobs_dir: Path | None) -> Report:
     done = runner.exit_info(job["id"], base) or {}
     return Report(job["id"], job["spec"].get("run_id", ""), status, job["started"], done.get("ended"),
                   path.stat().st_size if status == "ready" else None,
-                  _error(job, base) if status == "failed" else "")
+                  _error(job, base) if status == "failed" else "", job["spec"].get("events_size"))
 
 
-def latest(run_id: str, jobs_dir: Path | None = None) -> Report | None:
-    job = next((j for j in runner.list_jobs(folder(jobs_dir)) if j["spec"].get("run_id") == run_id), None)
-    return _read(job, jobs_dir) if job else None
+def latest(run_id: str, jobs_dir: Path | None = None) -> tuple[Report | None, Report | None]:
+    """The last attempt and the last report that can be read, which is an earlier one while another
+    is being written or after it failed."""
+    found = [_read(j, jobs_dir) for j in runner.list_jobs(folder(jobs_dir)) if j["spec"].get("run_id") == run_id]
+    return (found[0] if found else None), next((r for r in found if r.status == "ready"), None)
 
 
 def start(run_id: str, events: Path, jobs_dir: Path | None = None) -> str:
@@ -84,9 +89,10 @@ def start(run_id: str, events: Path, jobs_dir: Path | None = None) -> str:
             if running["spec"].get("run_id") != run_id:
                 raise Busy(running["spec"].get("run_id", ""))
             return running["id"]
-        for job in jobs:                            # the new one replaces the earlier ones of the run
-            if job["spec"].get("run_id") == run_id:
+        good = latest(run_id, jobs_dir)[1]
+        for job in jobs:                            # of the earlier ones only the last good one stays
+            if job["spec"].get("run_id") == run_id and (good is None or job["id"] != good.id):
                 shutil.rmtree(runner.job_dir(job["id"], base), ignore_errors=True)
         command = lambda job: [sys.executable, "-u", str(runner.ROOT / "paravit.py"), "report",  # noqa: E731
                                str(Path(events).resolve()), "--output", str(job / OUTPUT)]
-        return runner.start(command, {"run_id": run_id}, jobs_dir=base).id
+        return runner.start(command, {"run_id": run_id, "events_size": content_size(events)}, jobs_dir=base).id

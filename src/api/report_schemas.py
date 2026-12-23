@@ -10,12 +10,18 @@ class ReportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ReportFile(BaseModel):
+    finished: float
+    size: int = Field(description="Bytes of the file.")
+    outdated: bool = Field(description="The run has written more events since.")
+
+
 class RunReport(BaseModel):
-    state: Literal["none", "running", "ready", "failed"]
+    state: Literal["none", "running", "ready", "failed"] = Field(description="Of the last attempt.")
     reason: str = Field(description="Why no report can be written; empty if one can.")
-    inspected: bool = Field(description="The run has --monitor data: without it the report has no "
-                                        "evaluation nor dynamics sections.")
-    started: float | None = None
-    finished: float | None = None
-    size: int | None = Field(default=None, description="Bytes of the file.")
+    inspected: Literal["yes", "pending", "no"] = Field(
+        description="Whether there is --monitor data (without it the report has no evaluation nor dynamics "
+                    "sections); 'pending' if the run is still in its first epoch.")
+    file: ReportFile | None = Field(default=None, description="The report that can be opened: the last one that "
+                                                              "went well, even if a later attempt did not.")
     error: str = ""

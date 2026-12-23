@@ -3,6 +3,8 @@ Launch (``write_guard``) y corre como proceso aparte (``src/jobs/reports.py``). 
 aislado: su JavaScript no comparte origen con la web (docs/web_v2.md, Informe)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
@@ -11,7 +13,7 @@ from src.api.launch_routes import LaunchState, get_state, get_store, write_guard
 from src.api.service import RunStore
 from src.i18n import tr
 from src.jobs import reports
-from src.log_storage import stored
+from src.log_storage import content_size, stored
 from src.web.inspector_data import resolve_inspect_dir
 from src.web.run_registry import RunInfo
 from src.web.size_limit import too_large_note
@@ -19,8 +21,8 @@ from src.web.size_limit import too_large_note
 router = APIRouter(prefix="/api", tags=["reports"])
 
 #: The report carries plotly inline. ``sandbox`` without ``allow-same-origin`` gives the page an
-#: opaque origin and ``default-src 'none'`` leaves it no way to ask anything: it cannot use the API.
-REPORT_CSP = ("sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; "
+#: opaque origin (``allow-downloads`` is for the button that saves a figure) and ``default-src 'none'`` leaves it no way to ask anything: it cannot use the API.
+REPORT_CSP = ("sandbox allow-scripts allow-downloads; default-src 'none'; script-src 'unsafe-inline'; "
               "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; "
               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
@@ -40,23 +42,33 @@ def _unavailable(run: RunInfo) -> str:
     return too_large_note(stored(run.events_path)) or ""
 
 
-def _inspected(run: RunInfo, store: RunStore) -> bool:
+def _inspected(run: RunInfo, store: RunStore) -> Literal["yes", "pending", "no"]:
     if run.events_path is None:
-        return False
-    state = store.state(run)
-    folder = resolve_inspect_dir(run.events_path, getattr(state, "monitor_start", None), store.root)
+        return "no"
+    started = getattr(store.state(run), "monitor_start", None)
+    folder = resolve_inspect_dir(run.events_path, started, store.root)
     if folder is None:                  # the same guess as the report's own loader
         folder = run.events_path.parent / f"inspect_{run.events_path.name.split('.')[0].removeprefix('events_')}"
-    return folder.is_dir() and any(folder.glob("epoch_*.npz"))
+    if folder.is_dir() and any(folder.glob("epoch_*.npz")):
+        return "yes"
+    return "pending" if started and store.summary(run).running else "no"
+
+
+def _outdated(run: RunInfo, found: reports.Report) -> bool:
+    try:
+        return run.events_path is not None and found.events_size != content_size(run.events_path)
+    except OSError:
+        return False
 
 
 def _view(run: RunInfo, store: RunStore, state: LaunchState) -> rs.RunReport:
-    found = reports.latest(run.run_id, state.jobs_dir)
-    base = rs.RunReport(state="none", reason=_unavailable(run), inspected=_inspected(run, store))
-    if found is None:
-        return base
-    return base.model_copy(update=dict(state=found.status, started=found.started,
-                                       finished=found.finished, size=found.size, error=found.error))
+    attempt, good = reports.latest(run.run_id, state.jobs_dir)
+    failed = attempt is not None and attempt.status == "failed"
+    return rs.RunReport(
+        state=attempt.status if attempt else "none", reason=_unavailable(run), inspected=_inspected(run, store),
+        file=rs.ReportFile(finished=good.finished or good.started, size=good.size, outdated=_outdated(run, good))
+        if good else None,
+        error=(attempt.error or tr("the process was cut short", "el proceso se cortó sin terminar")) if failed else "")
 
 
 @router.get("/runs/{run_id}/report", response_model=rs.RunReport, summary="The report of a run")
@@ -93,8 +105,8 @@ def get_report_html(run_id: str, download: bool = False, state: LaunchState = De
                     store: RunStore = Depends(get_store)) -> FileResponse:
     """The last report written for the run, to open (sandboxed) or, with ``download``, to save."""
     run = _run(store, run_id)
-    found = reports.latest(run.run_id, state.jobs_dir)
-    if found is None or found.status != "ready":
+    found = reports.latest(run.run_id, state.jobs_dir)[1]
+    if found is None:
         raise HTTPException(status_code=404, detail=tr("There is no report of this run.",
                                                        "No hay informe de este run."))
     stamp = run.events_path.name.split(".")[0].removeprefix("events_") if run.events_path else found.id

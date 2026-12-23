@@ -142,6 +142,8 @@ export const en = {
   "report.download": "Download",
   "report.failed": "The report could not be written: {error}",
   "report.noMonitor": "This run has no --monitor data: the report has no evaluation nor training dynamics sections.",
+  "report.monitorPending": "The monitor has not saved any epoch yet: a report written now has no evaluation nor training dynamics sections.",
+  "report.outdated": "The run has moved on since this report was written: write it again to include the latest.",
   "report.readOnly": "The web is in read-only mode: it cannot write reports.",
   "report.locked": "To write a report, open the web with the link that paravit web prints.",
   "logpage.logDesc": "The training log. The last lines load first, and it follows the run while it trains.",
