@@ -599,13 +599,16 @@ cd frontend
 pnpm install --frozen-lockfile
 pnpm dev                                     # Vite en 127.0.0.1:5173, proxy de /api al 8600
 pnpm test                                    # Vitest
+pnpm build && pnpm test:e2e                  # en Chrome, sobre una copia temporal de logs/
 pnpm typecheck && pnpm lint
 pnpm build                                   # frontend/dist, lo que sirve `paravit web`
 pnpm gen:api                                 # tras tocar schemas.py o las rutas
 ```
 
 El CI (`.github/workflows/ci.yml`, job `frontend`) ejecuta instalación congelada, typecheck, lint,
-tests y build.
+tests y build. El job `browser` abre la web construida en Chrome (`frontend/e2e/`): todas las páginas en
+escritorio y móvil, sin errores de consola ni desplazamiento lateral, y los recorridos que escriben.
+`e2e/server.py` la sirve sobre una copia temporal de los `logs/` que están en git, nunca sobre los reales.
 
 ## 5b. Sistema visual
 

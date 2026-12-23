@@ -64,6 +64,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- **Pruebas en un navegador real** (`frontend/e2e/`, `pnpm test:e2e`, trabajo `browser` de la CI): cada página
+  en Chrome, en escritorio y móvil, sin errores ni desplazamiento lateral, y los recorridos que escriben
+  (notas, comparaciones, borrar checkpoints) sobre una copia temporal de `logs/`. Dependencia nueva, solo de
+  desarrollo: `@playwright/test`.
 - `src/web` desaparece: con el panel retirado solo quedaba lógica común. Leer e interpretar los runs está en
   `src/runs/`, lo que enseñan las páginas en `src/views/` y las rutas y datos de los datasets en
   `src/explore/`. `tests/unit/test_layers.py` comprueba que ninguna capa importa las de encima.
