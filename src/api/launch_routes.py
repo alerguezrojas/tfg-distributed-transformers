@@ -1,4 +1,4 @@
-"""Rutas de la página Launch: las únicas de la API que escriben (docs/web_v2.md, "Rutas que escriben").
+"""Rutas de la página Launch y la guardia de todas las que escriben (docs/web_v2.md, "Rutas que escriben").
 
 Todo lo que no es un GET pasa por ``write_guard``, la dependencia común de seguridad: modo solo
 lectura, token (cookie), cabecera propia, ``Content-Type: application/json``, ``Origin`` y ``Sec-Fetch-Site``.
@@ -92,8 +92,8 @@ def write_guard(action: str, *, writes: bool = True) -> Callable[[Request], None
     def guard(request: Request) -> None:
         state: LaunchState = request.app.state.launch
         if writes and state.read_only:
-            raise _forbidden("The web is in read-only mode (paravit web --read-only): it does not launch or stop jobs.",
-                             "La web está en modo solo lectura (paravit web --read-only): no lanza ni para jobs.")
+            raise _forbidden("The web is in read-only mode (paravit web --read-only): it does not change anything.",
+                             "La web está en modo solo lectura (paravit web --read-only): no cambia nada.")
         if writes and write_locked(request, state):
             raise _forbidden("Writing needs the link that paravit web prints: open the web with it (it sets a cookie).",
                              "Para escribir hay que abrir la web con el enlace que imprime paravit web (pone una cookie).")

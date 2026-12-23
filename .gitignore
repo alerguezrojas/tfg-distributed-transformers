@@ -77,6 +77,8 @@ logs/**/inspect_*/
 logs/**/events_*.jsonl
 logs/**/events_*.jsonl.gz
 logs/**/.*.tmp
+# The previous version of the user's notes on the runs (run_notes.json can be committed)
+logs/run_notes.json.bak
 logs/**/test_preds_*.npz
 
 # Training logs at any depth under logs/ are always committed

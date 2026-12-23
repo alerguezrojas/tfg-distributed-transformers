@@ -453,6 +453,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the notes can be read */
+        get: operations["notes_status_api_notes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/predictor/benchmarks": {
         parameters: {
             query?: never;
@@ -871,6 +888,23 @@ export interface paths {
          *     map of ``epoch`` (default: the best one) on it.
          */
         get: operations["get_case_image_api_runs__run_id__cases__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed since the previous run */
+        get: operations["changes_api_runs__run_id__changes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1351,6 +1385,27 @@ export interface paths {
         get: operations["get_log_api_runs__run_id__log_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write the note and tags of a run
+         * @description Replaces the run's note; with no text and no tags it removes it. It goes to
+         *     ``logs/run_notes.json``, never to the files of the run.
+         */
+        post: operations["write_note_api_runs__run_id__note_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5137,6 +5192,28 @@ export interface components {
              */
             direction: "up" | "down";
         };
+        /** NoteBody */
+        NoteBody: {
+            /** @description The note the change was made on: if it is no longer that one (another tab), nothing is written (412). */
+            seen?: components["schemas"]["RunNoteView"] | null;
+            /** Tags */
+            tags?: string[];
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * NotesStatus
+         * @description Whether the notes can be read; if not, no run shows its own.
+         */
+        NotesStatus: {
+            /** Detail */
+            detail: string;
+            /** Problem */
+            problem: ("damaged" | "missing") | null;
+        };
         /** OperatingResult */
         OperatingResult: {
             /** Auc */
@@ -6027,6 +6104,43 @@ export interface components {
             summary: string[];
         };
         /**
+         * RunChanges
+         * @description What was set differently from the run before.
+         */
+        RunChanges: {
+            /**
+             * Base Id
+             * @description The run it is compared with: the latest earlier one of the same dataset and model, else of the same dataset; null if this was the first.
+             */
+            base_id: string | null;
+            /**
+             * Base Title
+             * @default
+             */
+            base_title: string;
+            /**
+             * Compared
+             * @description Configuration settings that could be compared; 0 is not "nothing changed" but "nothing recorded".
+             * @default 0
+             */
+            compared: number;
+            /**
+             * Environment
+             * @description The same of the machine and its libraries (without the commit).
+             */
+            environment: components["schemas"]["CompareSetting"][];
+            /**
+             * Same Model
+             * @description ``base_id`` trained the same model; null if one of the two did not record which.
+             */
+            same_model?: boolean | null;
+            /**
+             * Settings
+             * @description Settings that differ; ``values`` is [base run, this run].
+             */
+            settings: components["schemas"]["CompareSetting"][];
+        };
+        /**
          * RunCheckRow
          * @description One quantity: what was predicted, what a benchmark says and what the run measured.
          */
@@ -6340,6 +6454,13 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** RunNoteView */
+        RunNoteView: {
+            /** Tags */
+            tags: string[];
+            /** Text */
+            text: string;
+        };
         /**
          * RunPredictionRow
          * @description What the predictor said for one run's own setup, and what the run measured.
@@ -6472,6 +6593,11 @@ export interface components {
             state: string;
             /** State Label */
             state_label: string;
+            /**
+             * Tags
+             * @description The user's tags.
+             */
+            tags?: string[];
             /** Test */
             test?: number | null;
             /**
@@ -6484,6 +6610,12 @@ export interface components {
              * @description Verdict tone: ok | info | warn | error.
              */
             tone: string;
+            /**
+             * User Note
+             * @description What the user wrote about the run (``note`` is the web's own).
+             * @default
+             */
+            user_note: string;
             /**
              * Verdict
              * @description One-sentence verdict.
@@ -8088,6 +8220,26 @@ export interface operations {
             };
         };
     };
+    notes_status_api_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesStatus"];
+                };
+            };
+        };
+    };
     get_benchmarks_api_predictor_benchmarks_get: {
         parameters: {
             query?: never;
@@ -8766,6 +8918,37 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    changes_api_runs__run_id__changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunChanges"];
                 };
             };
             /** @description Validation Error */
@@ -9575,6 +9758,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_note_api_runs__run_id__note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunNoteView"];
                 };
             };
             /** @description Validation Error */

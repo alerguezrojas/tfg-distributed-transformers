@@ -31,13 +31,13 @@ function mockApi(routes: Record<string, unknown>) {
   );
 }
 
-function renderRuns() {
+function renderRuns(at = "/runs") {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false, staleTime: 10_000, refetchOnWindowFocus: false } });
   return render(
     <ThemeProvider>
       <Providers client={client}>
-        <MemoryRouter initialEntries={["/runs"]}>
+        <MemoryRouter initialEntries={[at]}>
           <AppRoutes />
         </MemoryRouter>
       </Providers>
@@ -65,6 +65,36 @@ describe("Runs: running now", () => {
     renderRuns();
     await screen.findByRole("button", { name: "PANDA" });
     expect(screen.queryByRole("region", { name: "Running now" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Runs: notes, tags and the filter in the address", () => {
+  const own = { ...ROWS[1]!, note: "Overfitting since epoch 3", tags: ["bueno"], user_note: "The one for the paper" };
+
+  it("shows the user's note before the web's, and filters by tag", async () => {
+    mockApi({ "/api/runs": [own, ROWS[2]], "/api/runs/best": BEST });
+    renderRuns();
+    const row = (await screen.findByText("The one for the paper")).closest("tr")!;
+    expect(within(row).getByText("#bueno")).toBeInTheDocument();
+    expect(within(row).queryByText(/Overfitting/)).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Tag" }), "bueno");
+    expect(screen.getByText("1 of 2 runs")).toBeInTheDocument();
+  });
+
+  it("opens filtered from the address and has no tag filter without tags", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns("/runs?dataset=panda&state=completed");
+    expect(await screen.findByText("1 of 3 runs")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Tag" })).not.toBeInTheDocument();
+  });
+
+  it("starts clean from a link to the list", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    await userEvent.type(await screen.findByRole("searchbox"), "vit-b");
+    await userEvent.click(screen.getAllByRole("link", { name: "ViT-B/16" }).find((x) => x.closest("tr"))!);
+    await userEvent.click(await screen.findByRole("link", { name: "Runs" }));
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
   });
 });
 

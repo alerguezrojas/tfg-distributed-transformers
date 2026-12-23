@@ -8683,6 +8683,67 @@
         "title": "MoveRequest",
         "type": "object"
       },
+      "NoteBody": {
+        "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunNoteView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note the change was made on: if it is no longer that one (another tab), nothing is written (412)."
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Tags",
+            "type": "array"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "NoteBody",
+        "type": "object"
+      },
+      "NotesStatus": {
+        "description": "Whether the notes can be read; if not, no run shows its own.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "damaged",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "problem",
+          "detail"
+        ],
+        "title": "NotesStatus",
+        "type": "object"
+      },
       "OperatingResult": {
         "properties": {
           "auc": {
@@ -10902,6 +10963,69 @@
         "title": "RunAlerts",
         "type": "object"
       },
+      "RunChanges": {
+        "description": "What was set differently from the run before.",
+        "properties": {
+          "base_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run it is compared with: the latest earlier one of the same dataset and model, else of the same dataset; null if this was the first.",
+            "title": "Base Id"
+          },
+          "base_title": {
+            "default": "",
+            "title": "Base Title",
+            "type": "string"
+          },
+          "compared": {
+            "default": 0,
+            "description": "Configuration settings that could be compared; 0 is not \"nothing changed\" but \"nothing recorded\".",
+            "title": "Compared",
+            "type": "integer"
+          },
+          "environment": {
+            "description": "The same of the machine and its libraries (without the commit).",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Environment",
+            "type": "array"
+          },
+          "same_model": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``base_id`` trained the same model; null if one of the two did not record which.",
+            "title": "Same Model"
+          },
+          "settings": {
+            "description": "Settings that differ; ``values`` is [base run, this run].",
+            "items": {
+              "$ref": "#/components/schemas/CompareSetting"
+            },
+            "title": "Settings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_id",
+          "settings",
+          "environment"
+        ],
+        "title": "RunChanges",
+        "type": "object"
+      },
       "RunCheckRow": {
         "description": "One quantity: what was predicted, what a benchmark says and what the run measured.",
         "properties": {
@@ -11519,6 +11643,27 @@
         "title": "RunLog",
         "type": "object"
       },
+      "RunNoteView": {
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "tags"
+        ],
+        "title": "RunNoteView",
+        "type": "object"
+      },
       "RunPredictionRow": {
         "description": "What the predictor said for one run's own setup, and what the run measured.",
         "properties": {
@@ -11836,6 +11981,14 @@
             "title": "State Label",
             "type": "string"
           },
+          "tags": {
+            "description": "The user's tags.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
           "test": {
             "anyOf": [
               {
@@ -11855,6 +12008,12 @@
           "tone": {
             "description": "Verdict tone: ok | info | warn | error.",
             "title": "Tone",
+            "type": "string"
+          },
+          "user_note": {
+            "default": "",
+            "description": "What the user wrote about the run (``note`` is the web's own).",
+            "title": "User Note",
             "type": "string"
           },
           "verdict": {
@@ -14319,7 +14478,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -15291,6 +15450,27 @@
         "summary": "One network",
         "tags": [
           "models"
+        ]
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "operationId": "notes_status_api_notes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether the notes can be read",
+        "tags": [
+          "runs"
         ]
       }
     },
@@ -16833,6 +17013,48 @@
           }
         },
         "summary": "Image of one case",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/changes": {
+      "get": {
+        "operationId": "changes_api_runs__run_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunChanges"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What changed since the previous run",
         "tags": [
           "runs"
         ]
@@ -18847,6 +19069,59 @@
           }
         },
         "summary": "Training log (tail)",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/note": {
+      "post": {
+        "description": "Replaces the run's note; with no text and no tags it removes it. It goes to\n``logs/run_notes.json``, never to the files of the run.",
+        "operationId": "write_note_api_runs__run_id__note_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunNoteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write the note and tags of a run",
         "tags": [
           "runs"
         ]

@@ -30,6 +30,7 @@ from src.api.index_store import (
 from src.data.cards import card_of
 from src.log_storage import stored
 from src.run_manifest import read_manifest
+from src.run_notes import NotesFile
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
 from src.web.compare_tables import METRIC_LABELS
 from src.web.eval_parser import parse_eval_csv
@@ -305,6 +306,7 @@ class RunStore:
     def __init__(self, root: Path, registry_ttl_s: float = 5.0, index: IndexStore | None = None) -> None:
         self.root = Path(root)
         self._index = index
+        self.notes = NotesFile(self.root / "logs")
         self._ttl = registry_ttl_s
         self._runs: dict[str, RunInfo] = {}
         self._loaded_at = -math.inf
@@ -414,12 +416,12 @@ class RunStore:
             for lang in LANGS:
                 with use_lang(lang):
                     s = out if lang == asked else summarize(run, frame, state, test, now)
-                    self._index.put(f"summary:{lang}", self._index_key(run), version, dump_summary(s))
+                    self._index.put(f"summary:{lang}", self.run_key(run), version, dump_summary(s))
         return out
 
     # ── index ──────────────────────────────────────────────────────────────────
 
-    def _index_key(self, run: RunInfo) -> str:
+    def run_key(self, run: RunInfo) -> str:
         return run.log_path.relative_to(self.root).as_posix()
 
     def _index_version(self, run: RunInfo) -> str:
@@ -445,7 +447,7 @@ class RunStore:
         """What the index holds for ``run``, or None (no index, another version, or unreadable)."""
         if self._index is None:
             return None
-        value = self._index.get(kind, self._index_key(run), version)
+        value = self._index.get(kind, self.run_key(run), version)
         if value is IndexStore.MISSING:
             return None
         try:
@@ -471,7 +473,7 @@ class RunStore:
                 except Exception:  # noqa: BLE001 - see the docstring
                     continue
             if self._index is not None:
-                self._index.keep_only(self._index_key(r) for r in runs)
+                self._index.keep_only(self.run_key(r) for r in runs)
         thread = threading.Thread(target=read, name="paravit-warm", daemon=True)
         thread.start()
         return thread
@@ -486,6 +488,7 @@ class RunStore:
             note, level = v.headline, "serious"
         if run.dup_tag and not note:
             note, level = duplicate_note(), "info"
+        own = self.notes.get(self.run_key(run))
         return schemas.RunRow(
             id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
@@ -495,7 +498,8 @@ class RunStore:
             metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
             energy_kwh=_num(s.energy_kwh), epochs_done=s.epochs_done,
-            planned_epochs=s.planned_epochs, curve=thin_curve(s.curve))
+            planned_epochs=s.planned_epochs, curve=thin_curve(s.curve),
+            tags=list(own.tags), user_note=own.text)
 
     def rows(self) -> list[schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
@@ -578,7 +582,7 @@ class RunStore:
             else:
                 found = self._measure(run)
                 if found is not None and self._index is not None and self._current(run):
-                    self._index.put("measure", self._index_key(run), version, dump_measure(found))
+                    self._index.put("measure", self.run_key(run), version, dump_measure(found))
             return self._measures.put(key, found)
 
     def _measure(self, run: RunInfo) -> RunMeasure | None:

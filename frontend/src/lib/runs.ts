@@ -8,18 +8,37 @@ export interface RunFilter {
   text: string;
   dataset: string; // "" = all
   state: string; // "" = all
+  tag: string; // "" = all
 }
 
-export const NO_FILTER: RunFilter = { text: "", dataset: "", state: "" };
+export const NO_FILTER: RunFilter = { text: "", dataset: "", state: "", tag: "" };
 
-/** Runs matching the free text (title, model, dataset, env, verdict: by id and by readable name,
- * so 'vit_base' and 'ViT-B' both find a ViT-B/16) and the two selectors. */
+/** The filter as it goes in the address of the page (`?q=&dataset=&state=&tag=`), only what is set. */
+const PARAMS: Record<keyof RunFilter, string> = { text: "q", dataset: "dataset", state: "state", tag: "tag" };
+
+export function filterFrom(search: URLSearchParams): RunFilter {
+  const read = (k: keyof RunFilter) => search.get(PARAMS[k]) ?? "";
+  return { text: read("text"), dataset: read("dataset"), state: read("state"), tag: read("tag") };
+}
+
+export function filterParams(f: RunFilter): Record<string, string> {
+  return Object.fromEntries((Object.keys(PARAMS) as (keyof RunFilter)[]).filter((k) => f[k]).map((k) => [PARAMS[k], f[k]]));
+}
+
+/** The tags typed in one line, separated by commas. */
+export function parseTags(text: string): string[] {
+  return text.split(",").map((x) => x.trim().replace(/^#+/, "").trim()).filter(Boolean);
+}
+
+/** Runs matching the free text (title, model, dataset, env, verdict, the user's note and tags: by id and by readable name,
+ * so 'vit_base' and 'ViT-B' both find a ViT-B/16) and the selectors. */
 export function filterRuns(runs: RunRow[], f: RunFilter): RunRow[] {
   const words = f.text.toLowerCase().split(/\s+/).filter(Boolean);
   return runs.filter((r) => {
     if (f.dataset && r.dataset !== f.dataset) return false;
     if (f.state && r.state !== f.state) return false;
-    const hay = `${r.title} ${r.model} ${modelName(r.model)} ${r.dataset} ${datasetName(r.dataset)} ${r.env} ${r.verdict}`.toLowerCase();
+    if (f.tag && !(r.tags ?? []).includes(f.tag)) return false;
+    const hay = `${r.title} ${r.model} ${modelName(r.model)} ${r.dataset} ${datasetName(r.dataset)} ${r.env} ${r.verdict} ${r.user_note ?? ""} ${(r.tags ?? []).join(" ")}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
