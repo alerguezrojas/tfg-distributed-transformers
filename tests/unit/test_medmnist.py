@@ -33,6 +33,14 @@ class TestSpecs:
         ("medmnist_derma", "multiclass", 3, 7),
         ("medmnist_path", "multiclass", 3, 9),
         ("medmnist_chest", "multilabel", 1, 14),
+        ("medmnist_pneumonia", "binary", 1, 1),
+        ("medmnist_retina", "multiclass", 3, 5),
+        ("medmnist_blood", "multiclass", 3, 8),
+        ("medmnist_oct", "multiclass", 1, 4),
+        ("medmnist_tissue", "multiclass", 1, 8),
+        ("medmnist_organa", "multiclass", 1, 11),
+        ("medmnist_organc", "multiclass", 1, 11),
+        ("medmnist_organs", "multiclass", 1, 11),
     ])
     def test_registered(self, name, task, channels, n_classes):
         spec = get_dataset_spec(name)
@@ -43,6 +51,11 @@ class TestSpecs:
 
     def test_breast_positive_class_is_malignant(self):
         assert get_dataset_spec("medmnist_breast").classes == ("malignant",)
+
+    def test_pneumonia_is_the_positive_class_and_retina_is_a_grade(self):
+        assert get_dataset_spec("medmnist_pneumonia").classes == ("pneumonia",)
+        assert mm.encode_targets(np.array([[0], [1]]), mm.SUBSETS["medmnist_pneumonia"]).tolist() == [[0.0], [1.0]]
+        assert [n for n in mm.SUBSETS if get_dataset_spec(n).ordinal] == ["medmnist_retina"]
 
     def test_every_size_has_a_checksum(self):
         for subset in mm.SUBSETS.values():
@@ -61,12 +74,27 @@ class TestFiles:
             mm.npz_filename(mm.SUBSETS["medmnist_breast"], 32)
 
     def test_download_rejects_a_corrupt_file(self, tmp_path, monkeypatch):
-        def fake_retrieve(url, dest):
+        def fake_retrieve(url, dest, hook=None):
             Path(dest).write_bytes(b"not the real file")
         monkeypatch.setattr(mm.urllib.request, "urlretrieve", fake_retrieve)
+        monkeypatch.setattr("src.training.fn_decorators.time.sleep", lambda s: None)
         with pytest.raises(IOError, match="MD5 mismatch"):
             mm.download(mm.SUBSETS["medmnist_breast"], tmp_path)
         assert list(tmp_path.iterdir()) == []          # nothing half-written left
+
+    def test_a_download_stopped_half_way_leaves_nothing_and_reports_progress(self, tmp_path, monkeypatch):
+        seen = []
+
+        def cut(url, dest, hook):
+            Path(dest).write_bytes(b"half")
+            hook(1, 100, 250)
+            hook(3, 100, 250)                          # the last block is not full
+            raise SystemExit(143)                      # what the SIGTERM handler raises
+        monkeypatch.setattr(mm.urllib.request, "urlretrieve", cut)
+        with pytest.raises(SystemExit):
+            mm.download(mm.SUBSETS["medmnist_blood"], tmp_path, progress=lambda *a: seen.append(a))
+        assert seen == [(100, 250), (250, 250)]
+        assert list(tmp_path.iterdir()) == []
 
     def test_download_skips_a_valid_file(self, tmp_path, monkeypatch):
         subset = mm.SUBSETS["medmnist_breast"]

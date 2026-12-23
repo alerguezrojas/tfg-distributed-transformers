@@ -43,9 +43,9 @@ export function OperatingView() {
   const chosen = criteria.includes(criterion) ? criterion : "fixed";
   const names = ov.classes;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {ov.task === "multiclass" && <p className="m-0 max-w-3xl text-ui text-ink-2">{t("err.op.oneVsRest")}</p>}
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <DataSwitch value={data} />
         {names.length > 1 && (
           <LabelledSelect label={t("err.mis.class")} value={cls} onChange={(v) => setCls(Number(v))}>
@@ -58,7 +58,7 @@ export function OperatingView() {
         )}
         <Segmented label={t("err.op.how")} options={criteria.map((c) => ({ value: c, label: t(CRITERION_LABELS[c]) }))} value={chosen} onChange={setCriterion} />
       </div>
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {chosen === "fixed" && <ThresholdSlider value={scope.threshold ?? defaultThreshold(ov.threshold)} hint={t("err.op.fixedHint")} />}
         {chosen === "sensitivity" && (
           <LabelledSelect label={t("err.op.atLeast")} value={target} onChange={(v) => setTarget(Number(v))}>
@@ -71,7 +71,7 @@ export function OperatingView() {
         )}
         <Check label={t("err.op.setPrev")} checked={ownPrevalence} onChange={(e) => setOwnPrevalence(e.target.checked)} />
         {ownPrevalence && (
-          <label className="flex flex-col gap-1 text-ui">
+          <label className="inline-flex items-center gap-2 text-ui">
             <span className="text-ink-2">{t("err.op.prevalence")}</span>
             <Input type="number" min={0.1} max={99.9} step={0.1} value={prevalencePct} onChange={(e) => setPrevalencePct(Number(e.target.value))} className="w-28" />
           </label>

@@ -129,16 +129,18 @@ def test_series_entries_know_the_setup_and_whether_the_run_ended():
     df = pd.DataFrame({"epoch": [1, 2], "val_qwk": [0.5, 0.6]})
 
     def meta(epochs, **kw):
-        return SimpleNamespace(**{"epochs": epochs, "log_finished": False, "early_stop_epoch": None, **kw})
+        return SimpleNamespace(**{"epochs": epochs, "log_finished": False, "early_stop_epoch": None,
+                                  "budget_stop": False, **kw})
 
-    cases = [meta(2), meta(3), meta(3, early_stop_epoch=2), meta(3, log_finished=True), None]
+    cases = [meta(2), meta(3), meta(3, early_stop_epoch=2), meta(3, log_finished=True), None,
+             meta(3, early_stop_epoch=2, log_finished=True, budget_stop=True)]
     series = []
     for i, m in enumerate(cases):
         run = _fake_run(str(i), f"day {i}")
         run.meta = m
         series.append(Series(str(i), [run], [df]))
     entries = series_entries(series, QWK_METRIC, {})
-    assert [e.finished for e in entries] == [True, False, True, True, True]
+    assert [e.finished for e in entries] == [True, False, True, True, True, False]
     assert entries[0].setup == ("local", False)
 
 

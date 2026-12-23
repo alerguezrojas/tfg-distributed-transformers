@@ -14,7 +14,7 @@ from typing import Sequence
 
 from src.config_io import load_config
 from src.jobs.hardware import GpuInfo
-from src.jobs.preflight import MAX_BUSY_MB
+from src.jobs.preflight import is_taken
 from src.jobs.spec import (CONFIGS_DIR, FNS, INSPECTS, LAYERS, OVERRIDE_KEYS, PRECISIONS, PRESETS,
                            TRACES, JobSpec)
 from src.performance_model import (
@@ -134,7 +134,7 @@ def strategy_options(gpus: Sequence[GpuInfo]) -> list[StrategyOption]:
 
 
 def is_free(gpu: GpuInfo) -> bool:
-    return gpu.memory_used_mb < MAX_BUSY_MB and not gpu.processes
+    return not is_taken(gpu) and not gpu.processes
 
 
 def default_gpus(strategy: str, gpus: Sequence[GpuInfo]) -> list[int]:
@@ -333,14 +333,15 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
              model_name: str | None, epochs: int | None, batch_size: int | None,
              free_gb: float | None = None,
              resolve: run_estimate.SpecResolver | None = None,
-             zero_optimizer: bool = False) -> Estimate:
+             zero_optimizer: bool = False, dataset: str | None = None) -> Estimate:
     """Analytic estimate of the run of ``spec`` on ``gpu_name``, as ``paravit estimate`` does.
 
     The per-GPU batch of the form is the global one divided over the data-parallel GPUs (the
     predictor takes the global batch). ``zero_optimizer`` (the config's ``distributed.zero_optimizer``)
     only counts with ``ddp``: Adam's state is split among the GPUs, which lowers the memory (the
-    time is not modelled). Nothing is guessed: with a missing figure the answer
-    is ``skipped`` with the reason."""
+    time is not modelled). ``dataset`` gives the disk: no disk floor for a dataset held in memory
+    (``run_estimate.disk_of``), as for the run once launched. Nothing is guessed: with a missing
+    figure the answer is ``skipped`` with the reason."""
     resolve = resolve or run_estimate.resolve_spec
     need = {"model": model_name, "batch size": batch_size, "epochs": epochs,
             "training images": n_train, "input channels": in_chans, "number of classes": num_classes}
@@ -364,7 +365,8 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
         extra["zero1"] = True
     batch = batch_size * (n if strategy in _DATA_PARALLEL else 1)
     p = predict(strategy, model_name, gpu.name, n_gpus=n, dataset_size=n_train, batch=batch,
-                precision=precision, epochs=epochs, val_size=n_val, model=model, **extra)
+                precision=precision, epochs=epochs, val_size=n_val, model=model,
+                disk_type=run_estimate.disk_of(dataset), **extra)
     if p is None:
         return Estimate(skipped="The predictor does not model this configuration.")
     stages = n if strategy in ("model_parallel", "pipeline") else 1

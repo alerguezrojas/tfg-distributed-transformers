@@ -1,4 +1,3 @@
-import { Download } from "lucide-react";
 import type { EChartsCoreOption } from "echarts/core";
 import type { ReactNode } from "react";
 import { downloadCsv } from "../../lib/compare";
@@ -13,7 +12,6 @@ export function DownloadCsvButton({ filename, data, label }: { filename: string;
   const t = useT();
   return (
     <Button type="button" className="h-8 px-3 text-xs" onClick={() => downloadCsv(filename, data.header, data.rows)}>
-      <Download aria-hidden size={13} strokeWidth={1.6} />
       {label ?? t("cmp.downloadCsv")}
     </Button>
   );

@@ -78,8 +78,8 @@ describe("predicted against measured", () => {
 
   it("lists every run, with the reason a run has no error", () => {
     const t = runsTable([prediction("a"), prediction("z", { gpu: null, predicted_s: null, error_pct: null })], names);
-    expect(t.rows[0]).toEqual(["Run A", "Tesla T4", "120.0", "100.0", "+20 %", "validation (out-of-sample)"]);
+    expect(t.rows[0]).toEqual(["Run A", "Tesla T4", "120.0", "+20 %", "-", "-", "100.0", "validation (out-of-sample)"]);
     expect(t.rows[1]![0]).toBe("z");
-    expect(t.rows[1]!.slice(2, 5)).toEqual(["-", "100.0", "-"]);
+    expect(t.rows[1]!.slice(2, 7)).toEqual(["-", "-", "-", "-", "100.0"]);
   });
 });

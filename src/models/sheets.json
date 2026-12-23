@@ -5,6 +5,7 @@
   "features": 192,
   "gflops": 1.2535,
   "saved_gb": 0.03,
+  "saved_amp_gb": 0.0169,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -44,6 +45,16 @@
   "summary": false,
   "default_tag": "augreg_in21k_ft_in1k",
   "license": "apache-2.0",
+  "block": {
+   "grid": [14, 14],
+   "n_prefix": 1,
+   "has_cls": true,
+   "heads": 3,
+   "dim": 192,
+   "units": 768,
+   "blocks": 12,
+   "params": 5524416
+  },
   "measured": [
    {"gpu": "Tesla V100", "img_size": 224, "batch": 32, "img_s": 725.3},
    {"gpu": "Tesla V100", "img_size": 224, "batch": 64, "img_s": 1259.0}
@@ -55,6 +66,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0594,
+  "saved_amp_gb": 0.0334,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -94,6 +106,16 @@
   "summary": false,
   "default_tag": "augreg_in21k_ft_in1k",
   "license": "apache-2.0",
+  "block": {
+   "grid": [14, 14],
+   "n_prefix": 1,
+   "has_cls": true,
+   "heads": 6,
+   "dim": 384,
+   "units": 1536,
+   "blocks": 12,
+   "params": 21665664
+  },
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 318.5},
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 404.2},
@@ -121,6 +143,7 @@
   "features": 768,
   "gflops": 17.5631,
   "saved_gb": 0.1182,
+  "saved_amp_gb": 0.0664,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -160,6 +183,16 @@
   "summary": false,
   "default_tag": "augreg2_in21k_ft_in1k",
   "license": "apache-2.0",
+  "block": {
+   "grid": [14, 14],
+   "n_prefix": 1,
+   "has_cls": true,
+   "heads": 12,
+   "dim": 768,
+   "units": 3072,
+   "blocks": 12,
+   "params": 85798656
+  },
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 146.2},
    {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 62.0},
@@ -178,6 +211,7 @@
   "features": 1024,
   "gflops": 61.5537,
   "saved_gb": 0.3124,
+  "saved_amp_gb": 0.1758,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -229,6 +263,16 @@
   "summary": false,
   "default_tag": "augreg_in21k_ft_in1k",
   "license": "apache-2.0",
+  "block": {
+   "grid": [14, 14],
+   "n_prefix": 1,
+   "has_cls": true,
+   "heads": 16,
+   "dim": 1024,
+   "units": 4096,
+   "blocks": 24,
+   "params": 303301632
+  },
   "measured": []
  },
  "matvit_small_patch16_224": {
@@ -237,6 +281,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0591,
+  "saved_amp_gb": 0.0334,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -276,6 +321,7 @@
   "summary": false,
   "default_tag": "",
   "license": "Apache-2.0",
+  "block": null,
   "measured": []
  },
  "deit3_small_patch16_224": {
@@ -284,6 +330,7 @@
   "features": 384,
   "gflops": 4.5985,
   "saved_gb": 0.0667,
+  "saved_amp_gb": 0.037,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -323,6 +370,16 @@
   "summary": false,
   "default_tag": "fb_in1k",
   "license": "apache-2.0",
+  "block": {
+   "grid": [14, 14],
+   "n_prefix": 1,
+   "has_cls": true,
+   "heads": 6,
+   "dim": 384,
+   "units": 1536,
+   "blocks": 12,
+   "params": 21674496
+  },
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 379.8},
    {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 155.1},
@@ -339,6 +396,7 @@
   "features": 384,
   "gflops": 6.1236,
   "saved_gb": 0.1035,
+  "saved_amp_gb": 0.0566,
   "patch": 14,
   "convolutional": false,
   "stages": [
@@ -378,6 +436,7 @@
   "summary": false,
   "default_tag": "mim_in22k",
   "license": "mit",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 248.9},
    {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 99.8},
@@ -394,6 +453,7 @@
   "features": 1280,
   "gflops": 166.6227,
   "saved_gb": 0.6737,
+  "saved_amp_gb": 0.3798,
   "patch": 14,
   "convolutional": false,
   "stages": [
@@ -453,6 +513,16 @@
   "summary": false,
   "default_tag": "",
   "license": "CC BY-NC 4.0",
+  "block": {
+   "grid": [16, 16],
+   "n_prefix": 0,
+   "has_cls": false,
+   "heads": 16,
+   "dim": 1280,
+   "units": 5120,
+   "blocks": 32,
+   "params": 630762240
+  },
   "measured": []
  },
  "xcit_small_12_p16_224": {
@@ -461,6 +531,7 @@
   "features": 384,
   "gflops": 4.7954,
   "saved_gb": 0.1144,
+  "saved_amp_gb": 0.0645,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -511,6 +582,7 @@
   "summary": true,
   "default_tag": "fb_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 8, "img_s": 50.3},
    {"gpu": "RTX 3060 Ti", "img_size": 512, "batch": 16, "img_s": 57.6}
@@ -522,6 +594,7 @@
   "features": 384,
   "gflops": 4.7954,
   "saved_gb": 0.1141,
+  "saved_amp_gb": 0.0645,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -572,6 +645,7 @@
   "summary": true,
   "default_tag": "",
   "license": "Apache-2.0",
+  "block": null,
   "measured": []
  },
  "histoencoder_prostate_m": {
@@ -580,6 +654,7 @@
   "features": 512,
   "gflops": 16.0831,
   "saved_gb": 0.2813,
+  "saved_amp_gb": 0.1599,
   "patch": 16,
   "convolutional": false,
   "stages": [
@@ -642,6 +717,7 @@
   "summary": true,
   "default_tag": "",
   "license": "Apache-2.0",
+  "block": null,
   "measured": []
  },
  "swin_tiny_patch4_window7_224": {
@@ -650,6 +726,7 @@
   "features": 768,
   "gflops": 4.4898,
   "saved_gb": 0.1072,
+  "saved_amp_gb": 0.07,
   "patch": 4,
   "convolutional": false,
   "stages": [
@@ -716,6 +793,7 @@
   "summary": false,
   "default_tag": "ms_in1k",
   "license": "mit",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 188.8},
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 250.1},
@@ -743,6 +821,7 @@
   "features": 768,
   "gflops": 5.9389,
   "saved_gb": 0.1875,
+  "saved_amp_gb": 0.1185,
   "patch": 4,
   "convolutional": false,
   "stages": [
@@ -809,6 +888,7 @@
   "summary": false,
   "default_tag": "ms_in1k",
   "license": "mit",
+  "block": null,
   "measured": [
    {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 22.7},
    {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 68.2}
@@ -820,6 +900,7 @@
   "features": 512,
   "gflops": 5.5513,
   "saved_gb": 0.3133,
+  "saved_amp_gb": null,
   "patch": null,
   "convolutional": false,
   "stages": [
@@ -885,6 +966,7 @@
   "summary": true,
   "default_tag": "in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 14.2},
    {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 43.3}
@@ -896,6 +978,7 @@
   "features": 768,
   "gflops": 4.4548,
   "saved_gb": 0.1092,
+  "saved_amp_gb": 0.0606,
   "patch": 4,
   "convolutional": true,
   "stages": [
@@ -968,6 +1051,7 @@
   "summary": false,
   "default_tag": "in12k_ft_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 250.6},
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 299.2},
@@ -994,6 +1078,7 @@
   "features": 768,
   "gflops": 8.6829,
   "saved_gb": 0.1742,
+  "saved_amp_gb": 0.0959,
   "patch": 4,
   "convolutional": true,
   "stages": [
@@ -1084,6 +1169,7 @@
   "summary": false,
   "default_tag": "in12k_ft_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "Tesla T4", "img_size": 512, "batch": 16, "img_s": 22.6},
    {"gpu": "Tesla V100", "img_size": 512, "batch": 16, "img_s": 70.7}
@@ -1095,6 +1181,7 @@
   "features": 2048,
   "gflops": 4.0871,
   "saved_gb": 0.0863,
+  "saved_amp_gb": 0.0442,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1165,6 +1252,7 @@
   "summary": false,
   "default_tag": "a1_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 282.6},
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 343.3},
@@ -1191,6 +1279,7 @@
   "features": 1280,
   "gflops": 0.3845,
   "saved_gb": 0.0885,
+  "saved_amp_gb": 0.0444,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1297,6 +1386,7 @@
   "summary": true,
   "default_tag": "ra_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 8, "img_s": 286.6},
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 490.2},
@@ -1323,6 +1413,7 @@
   "features": 1536,
   "gflops": 0.9612,
   "saved_gb": 0.1711,
+  "saved_amp_gb": 0.0859,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1439,6 +1530,7 @@
   "summary": true,
   "default_tag": "ra2_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 298.2},
    {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 131.2},
@@ -1455,6 +1547,7 @@
   "features": 1280,
   "gflops": 2.8486,
   "saved_gb": 0.1555,
+  "saved_amp_gb": 0.0784,
   "patch": null,
   "convolutional": true,
   "stages": [
@@ -1576,6 +1669,7 @@
   "summary": true,
   "default_tag": "in21k_ft_in1k",
   "license": "apache-2.0",
+  "block": null,
   "measured": [
    {"gpu": "RTX 3060 Ti", "img_size": 224, "batch": 16, "img_s": 246.5},
    {"gpu": "RTX 3060 Ti", "img_size": 384, "batch": 16, "img_s": 125.3},

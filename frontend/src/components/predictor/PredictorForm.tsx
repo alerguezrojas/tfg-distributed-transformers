@@ -26,7 +26,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
   const gpu = options.gpus.find((g) => g.name === params.gpu);
 
   return (
-    <Panel className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-x-5 gap-y-4 px-6 py-6 sm:px-7">
+    <Panel className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-x-5 gap-y-4 p-4">
       <Field label={t("pred.form.model")}>
         <Select
           aria-label={t("pred.form.model")}
@@ -132,7 +132,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
         <Select aria-label={t("pred.form.disk")} value={params.disk} onChange={(e) => set("disk", e.target.value)}>
           {options.disks.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {d === "ram" ? t("pred.form.diskRam") : d}
             </option>
           ))}
         </Select>

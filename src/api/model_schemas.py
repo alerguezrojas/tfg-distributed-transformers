@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from src.api.schemas import FlowShape
+
 
 class ModelStage(BaseModel):
     """A stretch of the network that works on one grid with the same number of channels."""
@@ -118,6 +120,8 @@ class ModelResult(ModelComparison):
 class ModelView(ModelRow):
     idea: str = Field(description="How this kind of network looks at an image, in the language of the request.")
     seen: list[list[int]] = Field(description="For every block, the box [x0, y0, x1, y1] (px, end excluded) of the input that reaches the centre position.")
+    block: FlowShape | None = Field(default=None, description="Sizes of its blocks, for the 3D figure; null "
+                                    "if they are not timm's standard ViT block.")
     summary: str = Field(description="What else reaches every position through the channels ('' if nothing).")
     weights_note: str
     weights: list[ModelWeights]

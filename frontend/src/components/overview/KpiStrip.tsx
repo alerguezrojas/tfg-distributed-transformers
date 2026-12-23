@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import type { KpiSpec } from "../../lib/overview";
 import { cn } from "../../lib/utils";
 
 export interface Kpi {
@@ -9,33 +10,29 @@ export interface Kpi {
   /** Change against a reference ("+0.132 since epoch 1 (0.696)"): in the good colour when the
    * figure improved (``good``, the default), in plain ink when it got worse. */
   delta?: { text: string; reference: string; good?: boolean };
+  from?: KpiSpec["from"];
 }
 
-/** The figures of a run, on the page: an ink rule on top of each and the value in ink. */
+/** The figures of a run in one band: cells parted by a hairline, all of the same height. */
 export function KpiStrip({ items, label }: { items: Kpi[]; label: string }) {
   return (
-    <section
-      aria-label={label}
-      // Under four figures the cells keep their quarter of the width instead of stretching.
-      style={{ "--kpi-w": `${items.length * 25}%` } as CSSProperties}
-      className={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-x-6 gap-y-5",
-        items.length < 4 && "lg:max-w-[var(--kpi-w)]",
-      )}
-    >
-      {items.map((k) => (
-        <div key={k.label} className="border-t border-ink pt-2">
-          <div className="text-ui text-ink-2">{k.label}</div>
-          <div className="tnum mt-0.5 text-[26px] leading-8 font-medium tracking-[-0.01em] text-ink">{k.value}</div>
-          {k.delta ? (
-            <div className="text-xs leading-[18px] text-ink-2">
-              <span className={k.delta.good === false ? "font-semibold text-ink" : "font-semibold text-good"}>{k.delta.text}</span> {k.delta.reference}
-            </div>
-          ) : (
-            k.note && <div className="text-xs leading-[18px] text-ink-2">{k.note}</div>
-          )}
-        </div>
-      ))}
+    <section aria-label={label} className="overflow-hidden border-y border-rule">
+      {/* Every cell has its line on the left and on top; the outer ones are cut by the band. */}
+      <div className="-mt-px -ml-4 flex flex-wrap">
+        {items.map((k) => (
+          <div key={k.label} className="min-w-[150px] flex-1 border-t border-l border-rule-soft px-4 py-3">
+            <div className="text-xs text-ink-2">{k.label}</div>
+            <div className="tnum text-xl font-semibold text-ink">{k.value}</div>
+            {k.delta ? (
+              <div className="text-xs text-ink-2">
+                <span className={cn("font-semibold", k.delta.good === false ? "text-ink" : "text-good")}>{k.delta.text}</span> {k.delta.reference}
+              </div>
+            ) : (
+              k.note && <div className="text-xs text-ink-2">{k.note}</div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

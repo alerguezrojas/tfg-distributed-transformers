@@ -69,6 +69,8 @@ BaseTrainer (ABC)
     ├── LayerHooksDecorator        # aspecto: forward hooks en capas Linear
     ├── ConfusionMatrixDecorator   # aspecto: CSV por clase + matriz de co-activación N×N tras cada eval
     ├── BatchMonitorDecorator      # aspecto: CSV con running loss por batch
+    ├── EMADecorator               # entrenamiento: valida y guarda la media móvil de los pesos
+    ├── BudgetDecorator            # entrenamiento: para el run antes de pasar de unas horas o Wh
     └── EpochController            # Template Method: define fit() con hooks _on_*
         └── TracingDecorator       # controlador: logging a consola y/o fichero
             └── DeepTracingDecorator  # controlador: hereda TracingDecorator + trazado profundo
@@ -88,7 +90,7 @@ src/training/
   losses.py                # FocalLoss multi-label + pos_weight ('auto' del metadata) + build_criterion
   config_validator.py      # validate_config() — valida el YAML antes de entrenar
   logger_setup.py          # setup_logger() con formato timestamp
-  fn_decorators.py         # decoradores @ de Python: timed, log_call, measure_energy, retry_on_cuda_oom
+  fn_decorators.py         # decoradores @ de Python: timed, log_call, measure_energy, retry_on_cuda_oom, retry
   decorators/
     base.py                # TrainerDecorator + EpochController (con early stopping: patience)
     tracing.py             # TracingDecorator (consola o fichero según logger=)
@@ -97,6 +99,8 @@ src/training/
     layer_hooks.py         # LayerHooksDecorator (aspecto, forward hooks)
     confusion.py           # ConfusionMatrixDecorator — perclass_metrics_*.csv + confusion_matrix_*.csv
     batch_monitor.py       # BatchMonitorDecorator — CSV con running loss por batch
+    ema.py                 # EMADecorator — training.ema_decay
+    budget.py              # BudgetDecorator — training.max_hours / max_energy_wh
     metric_reporters.py    # LossReporter, F1Reporter, AccuracyReporter, PrecisionRecallReporter
     __init__.py
 ```
@@ -105,7 +109,7 @@ src/training/
 
 **Decoradores OOP (Patrón Decorator GoF)** — `decorators/`
 
-Envuelven el objeto trainer completo. Hay tres subtipos:
+Envuelven el objeto trainer completo. Hay cuatro subtipos:
 - **Controladores** (`EpochController`): controlan el bucle; solo uno activo por ejecución
   - `TracingDecorator` — logging a consola (`logger=None`) o a fichero (`logger=Logger`); imprime marcador de epoch y ETA
   - `DeepTracingDecorator` — extiende `TracingDecorator`; añade hooks en cada capa y tabla por bloque del ViT
@@ -114,6 +118,9 @@ Envuelven el objeto trainer completo. Hay tres subtipos:
   - `LayerHooksDecorator` — captura activaciones de capas Linear cada N epochs
   - `ConfusionMatrixDecorator` — dos CSVs por eval epoch: F1/prec/rec por clase (`perclass_metrics_*.csv`) + matriz 19×19 normalizada (`confusion_matrix_*.csv`) (celda (i,j) = P(predice j | verdadero es i), diagonal = recall)
   - `BatchMonitorDecorator` — CSV con running loss cada N batches dentro del epoch
+- **De entrenamiento** (`TrainerDecorator`): cambian lo que se evalúa o cuánto dura el run, así que salen de la config (`training.*`), no de `--layers`, y están en **todos los ranks**; van pegados al `Trainer`, por dentro de los aspectos
+  - `EMADecorator` — media móvil de los pesos, actualizada en el *hook* del paso del optimizador (`register_step_post_hook`: respeta la acumulación y los pasos que AMP descarta). De `eval_epoch` al siguiente `train_epoch` el modelo **contiene** la media, de modo que métricas, checkpoints y monitores de fin de época ven los mismos pesos
+  - `BudgetDecorator` — responde a `stop_request()`, la pregunta que `EpochController` hace a la pila tras cada época (salvo la última). Devuelve un `StopRequest(reason, text)` si otra época no cabe; en distribuido decide el rank 0 y lo difunde. Una capa nueva que necesite parar el run solo tiene que redefinir ese método
 - **Metric reporters** (`TrainerDecorator`): cada uno imprime una métrica independiente; activables con `--metrics`
   - `LossReporter` — cachea train_loss en train_epoch, imprime train+val loss tras eval_epoch
   - `F1Reporter` — ídem para F1 macro
@@ -127,6 +134,7 @@ Envuelven funciones individuales, no objetos. Se aplican a métodos del trainer 
 - `@log_call` — traza de entrada/salida
 - `@measure_energy` — muestrea potencia GPU en hilo de fondo, informa Julios/Wh
 - `@retry_on_cuda_oom` — reintenta una vez tras liberar caché CUDA en OOM
+- `@retry(OSError, attempts=3)` — reintenta fallos pasajeros con esperas crecientes; lo usan la escritura de checkpoints (`atomic_save`, disco compartido por red) y la descarga de MedMNIST. Solo para funciones que se pueden repetir desde cero, nunca para una época
 
 Todos rutean a `logging.getLogger("trainer")` cuando hay fichero de log activo; caen a `print()` en modo `--trace off`.
 
@@ -224,6 +232,13 @@ Con `--xray` (o `monitor.xray.enabled`, que implica el monitor) se añade la **r
   mide con eventos CUDA cada módulo hoja, cada bloque y el paso entero. El coste de sus propias
   estadísticas se resta de los bloques y se guarda aparte (`overhead_ms`). Escribe `step_<EEE>.npz`
   en el batch siguiente, fuera del paso medido.
+
+Con ella va la **red en movimiento** (`src/training/flow.py`, contrato en
+[diseno_red3d.md](diseno_red3d.md)): `FlowMonitor`, otro `TrainingListener`, pasa las mismas imágenes
+por la red cada pocos batches, en un forward aparte sin gradiente, y guarda la atención del token de
+clase y la activación de cada neurona (`flow_<SSSSSS>.npz`), además de todas las matrices de una
+imagen antes de entrenar y en la última época (`tensors_<SSSSSS>.npz`). Solo en ViT con el bloque
+estándar de timm. Los *hooks* de `--trace deep` y `LayerHooksDecorator` ignoran esos forwards.
 
 Sus fallos solo desactivan la radiografía con un aviso, y los tests comprueban que los pesos
 finales no cambian con ella.

@@ -10,6 +10,9 @@ reales: ``metadata.parquet`` (BigEarthNet), ``splits.csv`` (PANDA y los externos
 MedMNIST. Cuando el dataset está en la máquina la web cuenta de nuevo sobre los ficheros y estas
 cifras solo son la referencia.
 
+``in_memory`` dice si el dataset se carga entero en memoria (los ``.npz`` de MedMNIST): entonces
+no se lee un fichero por imagen y el predictor no le pone el suelo de disco (``DISK_RIO["ram"]``).
+
 ``primary_metric`` es la métrica con la que la web compara los runs de un dataset (bloque "Mejor por
 dataset" y página Dataset): una fija por dataset, distinta de la ``select_by`` con la que cada run
 elige su mejor época (esa no cambia). Es la del benchmark o el reto de cada dataset: QWK en PANDA y los
@@ -34,7 +37,9 @@ class DatasetCard:
     input_size: int = 224                       # side (px) the models receive by default
     external: bool = False                      # validation only: it is not trained on
     negative_class: str | None = None           # binary: name of the class the output is not
+    positive_label: int = 0                     # binary: the label of the files that is the positive class
     primary_metric: str | None = None           # key of the metric the web ranks its runs by (qwk | auc | f1)
+    in_memory: bool = False                     # loaded whole into memory: no file read per image
 
     @property
     def total(self) -> int:
@@ -65,19 +70,51 @@ _CARDS = (
         "medmnist_breast", "image", (("train", 546), ("val", 78), ("test", 156)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Al-Dhabyani et al., 2020",
         url="https://medmnist.com", doc="medmnist.md",
-        negative_class="normal, benign", primary_metric="auc"),
+        negative_class="normal, benign", primary_metric="auc", in_memory=True),
     DatasetCard(
         "medmnist_derma", "image", (("train", 7_007), ("val", 1_003), ("test", 2_005)),
         license="CC BY-NC 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); HAM10000, Tschandl et al., 2018",
-        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
     DatasetCard(
         "medmnist_path", "patch", (("train", 89_996), ("val", 10_004), ("test", 7_180)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); NCT-CRC-HE-100K, Kather et al., 2019",
-        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
     DatasetCard(
         "medmnist_chest", "image", (("train", 78_468), ("val", 11_219), ("test", 22_433)),
         license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); ChestX-ray14, Wang et al., 2017",
-        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc"),
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_pneumonia", "image", (("train", 4_708), ("val", 524), ("test", 624)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Kermany et al., 2018",
+        url="https://medmnist.com", doc="medmnist.md", negative_class="normal", positive_label=1, primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_retina", "image", (("train", 1_080), ("val", 120), ("test", 400)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); DeepDRiD, Liu et al., 2022",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_blood", "image", (("train", 11_959), ("val", 1_712), ("test", 3_421)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Acevedo et al., 2020",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_oct", "image", (("train", 97_477), ("val", 10_832), ("test", 1_000)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); Kermany et al., 2018",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_tissue", "image", (("train", 165_466), ("val", 23_640), ("test", 47_280)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); BBBC051, Woloshuk et al., 2021",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organa", "image", (("train", 34_561), ("val", 6_491), ("test", 17_778)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organc", "image", (("train", 12_975), ("val", 2_392), ("test", 8_216)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
+    DatasetCard(
+        "medmnist_organs", "image", (("train", 13_932), ("val", 2_452), ("test", 8_827)),
+        license="CC BY 4.0", source="MedMNIST v2 (Yang et al., Sci. Data 2023); LiTS, Bilic et al., 2023",
+        url="https://medmnist.com", doc="medmnist.md", primary_metric="auc", in_memory=True),
 )
 
 CARDS: dict[str, DatasetCard] = {c.name: c for c in _CARDS}

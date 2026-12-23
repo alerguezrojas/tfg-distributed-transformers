@@ -458,6 +458,114 @@
         "title": "BenchmarkItem",
         "type": "object"
       },
+      "BenchmarkJob": {
+        "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batch size being measured.",
+            "title": "Batch"
+          },
+          "batch_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Batch Sizes",
+            "type": "array"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "description": "Empty: the config's.",
+            "title": "Model",
+            "type": "string"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Id of the report it wrote.",
+            "title": "Report"
+          },
+          "started": {
+            "title": "Started",
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "finished",
+              "failed",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "description": "Measurements started, of ``steps``; 0 while it loads the model.",
+            "title": "Step",
+            "type": "integer"
+          },
+          "steps": {
+            "title": "Steps",
+            "type": "integer"
+          },
+          "stopped": {
+            "title": "Stopped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stopped",
+          "model",
+          "config",
+          "precision",
+          "batch_sizes",
+          "gpu",
+          "started",
+          "step",
+          "steps",
+          "command"
+        ],
+        "title": "BenchmarkJob",
+        "type": "object"
+      },
       "BenchmarkPrecision": {
         "properties": {
           "fp32_img_s": {
@@ -484,6 +592,84 @@
           "speedup"
         ],
         "title": "BenchmarkPrecision",
+        "type": "object"
+      },
+      "BenchmarkRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_sizes": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Batch Sizes",
+            "type": "array"
+          },
+          "compare_precision": {
+            "default": false,
+            "description": "Also fp32 against the best Tensor-core precision.",
+            "title": "Compare Precision",
+            "type": "boolean"
+          },
+          "config": {
+            "description": "Config whose dataset and options are measured.",
+            "maxLength": 200,
+            "title": "Config",
+            "type": "string"
+          },
+          "gpu": {
+            "default": 0,
+            "maximum": 63.0,
+            "minimum": 0.0,
+            "title": "Gpu",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: the config's.",
+            "title": "Model"
+          },
+          "overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Options of a run that change its speed: input size, gradient checkpointing and accumulation.",
+            "maxProperties": 4,
+            "title": "Overrides",
+            "type": "object"
+          },
+          "precision": {
+            "default": "fp32",
+            "enum": [
+              "fp32",
+              "tf32",
+              "amp",
+              "bf16"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "tracing": {
+            "default": false,
+            "description": "Also with trace simple, to see what recording costs.",
+            "title": "Tracing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config",
+          "batch_sizes"
+        ],
+        "title": "BenchmarkRequest",
         "type": "object"
       },
       "BenchmarkRow": {
@@ -551,6 +737,12 @@
           "oom"
         ],
         "title": "BenchmarkRow",
+        "type": "object"
+      },
+      "BenchmarkStop": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "BenchmarkStop",
         "type": "object"
       },
       "BenchmarkView": {
@@ -1428,6 +1620,12 @@
             "title": "Can Launch",
             "type": "boolean"
           },
+          "can_queue": {
+            "default": false,
+            "description": "Like can_launch, but a job running on the same GPUs does not block it.",
+            "title": "Can Queue",
+            "type": "boolean"
+          },
           "checks": {
             "items": {
               "$ref": "#/components/schemas/CheckItem"
@@ -1479,6 +1677,11 @@
             },
             "title": "Problems",
             "type": "array"
+          },
+          "queue_needs_confirmation": {
+            "default": false,
+            "title": "Queue Needs Confirmation",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3606,6 +3809,11 @@
               }
             ]
           },
+          "downloadable": {
+            "description": "Explore can download it.",
+            "title": "Downloadable",
+            "type": "boolean"
+          },
           "external": {
             "description": "Validation only: models are tested on it, not trained.",
             "title": "External",
@@ -3692,6 +3900,7 @@
           "metric_name",
           "external",
           "present",
+          "downloadable",
           "n_runs"
         ],
         "title": "DatasetRow",
@@ -3812,6 +4021,37 @@
           "best"
         ],
         "title": "DatasetRuns",
+        "type": "object"
+      },
+      "DatasetShelf": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreDataset"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "note",
+          "datasets"
+        ],
+        "title": "DatasetShelf",
         "type": "object"
       },
       "DatasetSizes": {
@@ -3989,6 +4229,87 @@
           "factor"
         ],
         "title": "DeepCostView",
+        "type": "object"
+      },
+      "DownloadRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "model",
+              "dataset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "DownloadRequest",
+        "type": "object"
+      },
+      "DownloadState": {
+        "description": "Where a download stands.",
+        "properties": {
+          "done": {
+            "default": 0,
+            "description": "Bytes received.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "error": {
+            "default": "",
+            "description": "Why it failed.",
+            "title": "Error",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The download running or failed.",
+            "title": "Job Id"
+          },
+          "state": {
+            "description": "here: on this machine; absent: it can be downloaded; running: on its way; failed: the last try did not end well.",
+            "enum": [
+              "here",
+              "absent",
+              "running",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "Bytes of the whole file.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "total"
+        ],
+        "title": "DownloadState",
+        "type": "object"
+      },
+      "DownloadStop": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "DownloadStop",
         "type": "object"
       },
       "DynamicsSample": {
@@ -4945,6 +5266,261 @@
         "title": "Evolution",
         "type": "object"
       },
+      "ExploreDataset": {
+        "properties": {
+          "config": {
+            "description": "Config that trains on it.",
+            "title": "Config",
+            "type": "string"
+          },
+          "download": {
+            "$ref": "#/components/schemas/DownloadState"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "n_classes": {
+            "title": "N Classes",
+            "type": "integer"
+          },
+          "n_images": {
+            "title": "N Images",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "boolean"
+          },
+          "pictures": {
+            "description": "Example pictures in /explore/<name>_<k>.png.",
+            "title": "Pictures",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "What makes it worth a try.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "headline",
+          "reason",
+          "task",
+          "ordinal",
+          "n_classes",
+          "n_images",
+          "license",
+          "source",
+          "url",
+          "config",
+          "pictures",
+          "download"
+        ],
+        "title": "ExploreDataset",
+        "type": "object"
+      },
+      "ExploreDatasets": {
+        "properties": {
+          "folder": {
+            "description": "This machine's profile has a folder for them.",
+            "title": "Folder",
+            "type": "boolean"
+          },
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetShelf"
+            },
+            "title": "Shelves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shelves",
+          "folder"
+        ],
+        "title": "ExploreDatasets",
+        "type": "object"
+      },
+      "ExploreModel": {
+        "description": "A network of timm the project can train.",
+        "properties": {
+          "checked": {
+            "description": "Built with the project's classifier and tried with a 224 px image.",
+            "title": "Checked",
+            "type": "boolean"
+          },
+          "created": {
+            "description": "Date its weights were published (ISO).",
+            "title": "Created",
+            "type": "string"
+          },
+          "download": {
+            "$ref": "#/components/schemas/DownloadState"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "family_label": {
+            "title": "Family Label",
+            "type": "string"
+          },
+          "idea": {
+            "description": "What sets its family apart, in the language of the request ('' if not described).",
+            "title": "Idea",
+            "type": "string"
+          },
+          "img_size": {
+            "description": "Side (px) of the images it was prepared for.",
+            "title": "Img Size",
+            "type": "integer"
+          },
+          "license": {
+            "title": "License",
+            "type": "string"
+          },
+          "name": {
+            "description": "`model.name` for a config, weights tag included.",
+            "title": "Name",
+            "type": "string"
+          },
+          "non_commercial": {
+            "title": "Non Commercial",
+            "type": "boolean"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          },
+          "reason": {
+            "description": "What its figures do not say (how it learnt); '' when there is nothing to add.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "resize_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`model.img_size` to train it on 224 px images, when it needs it.",
+            "title": "Resize To"
+          },
+          "top1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ImageNet-1k accuracy (%) published by timm.",
+            "title": "Top1"
+          },
+          "top1_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top1 Px"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "family",
+          "family_label",
+          "idea",
+          "reason",
+          "params_m",
+          "top1",
+          "top1_px",
+          "img_size",
+          "resize_to",
+          "license",
+          "non_commercial",
+          "created",
+          "checked",
+          "url",
+          "download"
+        ],
+        "title": "ExploreModel",
+        "type": "object"
+      },
+      "ExploreModels": {
+        "properties": {
+          "built": {
+            "description": "Date of the catalogue.",
+            "title": "Built",
+            "type": "string"
+          },
+          "points": {
+            "description": "Every checked network with an accuracy at 224 to 256 px.",
+            "items": {
+              "$ref": "#/components/schemas/ModelPointXY"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ModelPointXY",
+            "description": "The ViT-B/16 the project trains most."
+          },
+          "shelves": {
+            "items": {
+              "$ref": "#/components/schemas/ModelShelf"
+            },
+            "title": "Shelves",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "built",
+          "total",
+          "shelves",
+          "points",
+          "reference"
+        ],
+        "title": "ExploreModels",
+        "type": "object"
+      },
       "Finding": {
         "properties": {
           "level": {
@@ -5015,6 +5591,377 @@
           "to_right"
         ],
         "title": "FlipCount",
+        "type": "object"
+      },
+      "FlowArray": {
+        "description": "An array as it was stored: little-endian floats in base64, C order.",
+        "properties": {
+          "data": {
+            "title": "Data",
+            "type": "string"
+          },
+          "dtype": {
+            "description": "float16 | float32.",
+            "enum": [
+              "f2",
+              "f4"
+            ],
+            "title": "Dtype",
+            "type": "string"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shape",
+          "dtype",
+          "data"
+        ],
+        "title": "FlowArray",
+        "type": "object"
+      },
+      "FlowFrame": {
+        "description": "One sample at one step.",
+        "properties": {
+          "attn": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][head][token]`: where the class token looks."
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          },
+          "units": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][neuron]`: activation at the class token."
+          },
+          "write": {
+            "$ref": "#/components/schemas/FlowArray",
+            "description": "`[block][neuron]`: size of what the neuron adds to the token per unit of activation."
+          }
+        },
+        "required": [
+          "step",
+          "sample",
+          "attn",
+          "units",
+          "write"
+        ],
+        "title": "FlowFrame",
+        "type": "object"
+      },
+      "FlowIndex": {
+        "description": "What was recorded of the network in motion (docs/diseno_red3d.md).",
+        "properties": {
+          "attn_scale": {
+            "default": [],
+            "description": "Per block, the value drawn at full brightness (99.7th percentile over the whole run).",
+            "items": {
+              "type": "number"
+            },
+            "title": "Attn Scale",
+            "type": "array"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "classes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "contrib_scale": {
+            "default": [],
+            "description": "Same for |activation| x write.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Contrib Scale",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/XraySampleInfo"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshots": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlowSnapshot"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "tensor_steps": {
+            "default": [],
+            "description": "Steps with every matrix of the first sample.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tensor Steps",
+            "type": "array"
+          },
+          "units_scale": {
+            "default": [],
+            "items": {
+              "type": "number"
+            },
+            "title": "Units Scale",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "FlowIndex",
+        "type": "object"
+      },
+      "FlowNeuron": {
+        "description": "One neuron through the training, for one image.",
+        "properties": {
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "neuron": {
+            "title": "Neuron",
+            "type": "integer"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "values": {
+            "description": "Its activation at each step.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sample",
+          "block",
+          "neuron",
+          "steps",
+          "values"
+        ],
+        "title": "FlowNeuron",
+        "type": "object"
+      },
+      "FlowShape": {
+        "description": "Sizes of the network, as the capture found them.",
+        "properties": {
+          "blocks": {
+            "title": "Blocks",
+            "type": "integer"
+          },
+          "dim": {
+            "description": "Numbers per token.",
+            "title": "Dim",
+            "type": "integer"
+          },
+          "grid": {
+            "description": "(h, w) of the patches.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "has_cls": {
+            "title": "Has Cls",
+            "type": "boolean"
+          },
+          "heads": {
+            "title": "Heads",
+            "type": "integer"
+          },
+          "n_prefix": {
+            "description": "Tokens before the patches (class token, registers).",
+            "title": "N Prefix",
+            "type": "integer"
+          },
+          "params": {
+            "title": "Params",
+            "type": "integer"
+          },
+          "units": {
+            "description": "Neurons in the MLP of each block.",
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grid",
+          "n_prefix",
+          "has_cls",
+          "dim",
+          "heads",
+          "units",
+          "blocks",
+          "params"
+        ],
+        "title": "FlowShape",
+        "type": "object"
+      },
+      "FlowSnapshot": {
+        "properties": {
+          "batch": {
+            "description": "Batch of the epoch; 0 before the training.",
+            "title": "Batch",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "probs": {
+            "description": "`[sample][class]`: the answer at that step.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Probs",
+            "type": "array"
+          },
+          "step": {
+            "description": "Training batches done when it was taken (0: before training). With gradient accumulation the weights change every few of them.",
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "epoch",
+          "batch",
+          "probs"
+        ],
+        "title": "FlowSnapshot",
+        "type": "object"
+      },
+      "FlowTensors": {
+        "description": "Every matrix of the first sample inside one block, and the block's weights if stored.",
+        "properties": {
+          "arrays": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FlowArray"
+            },
+            "description": "x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.",
+            "title": "Arrays",
+            "type": "object"
+          },
+          "block": {
+            "title": "Block",
+            "type": "integer"
+          },
+          "epoch": {
+            "title": "Epoch",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "epoch",
+          "block",
+          "arrays"
+        ],
+        "title": "FlowTensors",
         "type": "object"
       },
       "FormulaRow": {
@@ -6258,6 +7205,168 @@
         "title": "LayerStudy",
         "type": "object"
       },
+      "LiveAlert": {
+        "description": "The latest health alert of a run (event `alert`, docs/eventos.md).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "level": {
+            "description": "warning | critical",
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "code",
+          "message"
+        ],
+        "title": "LiveAlert",
+        "type": "object"
+      },
+      "LiveBoard": {
+        "description": "Everything running on this machine's logs now, for the page Active (polled).",
+        "properties": {
+          "active": {
+            "description": "Runs `running` or `stalled` whose latest event is less than a day old, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LiveRun"
+            },
+            "title": "Active",
+            "type": "array"
+          },
+          "ended": {
+            "description": "Runs that ended (`run_end`) in the last hours, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LiveRun"
+            },
+            "title": "Ended",
+            "type": "array"
+          },
+          "jobs": {
+            "description": "Web jobs with no run yet: still starting, or ended recently without producing one (they failed before training).",
+            "items": {
+              "$ref": "#/components/schemas/JobRow"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "now": {
+            "description": "Server time (Unix), to measure ages against.",
+            "title": "Now",
+            "type": "number"
+          },
+          "recent_hours": {
+            "description": "How far back `ended` and `jobs` look.",
+            "title": "Recent Hours",
+            "type": "number"
+          },
+          "remotes": {
+            "default": [],
+            "description": "Remote clusters synced into `logs/` (`paravit sync`); empty when none was ever configured.",
+            "items": {
+              "$ref": "#/components/schemas/RemoteSync"
+            },
+            "title": "Remotes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "now",
+          "active",
+          "ended",
+          "jobs",
+          "recent_hours"
+        ],
+        "title": "LiveBoard",
+        "type": "object"
+      },
+      "LiveGpu": {
+        "description": "One GPU in the latest `system` event of a run.",
+        "properties": {
+          "mem_total_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Total Mb"
+          },
+          "mem_used_mb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mem Used Mb"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power W"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "util_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Util Pct"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LiveGpu",
+        "type": "object"
+      },
       "LiveProgress": {
         "description": "Where a run that is still training is (only for state `running`).",
         "properties": {
@@ -6310,6 +7419,167 @@
           }
         },
         "title": "LiveProgress",
+        "type": "object"
+      },
+      "LiveRun": {
+        "description": "A run that is training, went silent or ended a short while ago.",
+        "properties": {
+          "best_epoch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Epoch"
+          },
+          "criticals": {
+            "default": 0,
+            "description": "Health alerts of level critical so far.",
+            "title": "Criticals",
+            "type": "integer"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of `run_end`, once it ended.",
+            "title": "Ended At"
+          },
+          "eta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Expected end, ISO 8601 (local time), while running.",
+            "title": "Eta"
+          },
+          "gpus": {
+            "default": [],
+            "description": "Latest `system` sample (inspection on).",
+            "items": {
+              "$ref": "#/components/schemas/LiveGpu"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "gpus_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of that sample.",
+            "title": "Gpus At"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The web job that launched it, if any.",
+            "title": "Job Id"
+          },
+          "last_alert": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveAlert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_critical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveAlert"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest alert of level critical."
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of its latest event (or of its latest write when it has no events).",
+            "title": "Last Event At"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveProgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while it is `running`."
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunRow"
+          },
+          "samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training images per second of one process: latest batch event, else the latest epoch.",
+            "title": "Samples Per S"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of `run_start`.",
+            "title": "Started At"
+          },
+          "warnings": {
+            "default": 0,
+            "description": "Health alerts of level warning so far.",
+            "title": "Warnings",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "LiveRun",
         "type": "object"
       },
       "LlrdStudy": {
@@ -6794,6 +8064,30 @@
         "title": "ModelPoint",
         "type": "object"
       },
+      "ModelPointXY": {
+        "description": "A network on the map of accuracy against size.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "params_m": {
+            "title": "Params M",
+            "type": "number"
+          },
+          "top1": {
+            "title": "Top1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "params_m",
+          "top1"
+        ],
+        "title": "ModelPointXY",
+        "type": "object"
+      },
       "ModelResult": {
         "properties": {
           "best_val": {
@@ -6949,6 +8243,58 @@
         "title": "ModelRow",
         "type": "object"
       },
+      "ModelSearch": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "models"
+        ],
+        "title": "ModelSearch",
+        "type": "object"
+      },
+      "ModelShelf": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ExploreModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "note",
+          "models"
+        ],
+        "title": "ModelShelf",
+        "type": "object"
+      },
       "ModelSpeed": {
         "description": "A measured training speed (one GPU, AMP, clean steps).",
         "properties": {
@@ -7038,6 +8384,17 @@
             "description": "Batch of the predicted costs.",
             "title": "Batch",
             "type": "integer"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlowShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sizes of its blocks, for the 3D figure; null if they are not timm's standard ViT block."
           },
           "costs": {
             "items": {
@@ -7306,6 +8663,24 @@
           "capture_pct"
         ],
         "title": "MonitorCostView",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "title": "MoveRequest",
         "type": "object"
       },
       "OperatingResult": {
@@ -7625,6 +9000,20 @@
       "PaceBatches": {
         "description": "Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.",
         "properties": {
+          "bwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Bwd Time S",
+            "type": "array"
+          },
           "data_time_s": {
             "items": {
               "anyOf": [
@@ -7639,10 +9028,66 @@
             "title": "Data Time S",
             "type": "array"
           },
+          "fwd_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Fwd Time S",
+            "type": "array"
+          },
           "n_events": {
             "description": "Batch events kept by the server (the most recent ones).",
             "title": "N Events",
             "type": "integer"
+          },
+          "opt_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Opt Time S",
+            "type": "array"
+          },
+          "other_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Other Time S",
+            "type": "array"
+          },
+          "prep_time_s": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Prep Time S",
+            "type": "array"
           },
           "progress": {
             "description": "Fractional epoch: (epoch - 1) + batch / n_batches.",
@@ -7686,7 +9131,12 @@
           "progress",
           "samples_per_s",
           "step_time_s",
-          "data_time_s"
+          "data_time_s",
+          "prep_time_s",
+          "fwd_time_s",
+          "bwd_time_s",
+          "opt_time_s",
+          "other_time_s"
         ],
         "title": "PaceBatches",
         "type": "object"
@@ -8699,6 +10149,58 @@
         "title": "PredictorTrust",
         "type": "object"
       },
+      "PrefillResult": {
+        "description": "The form of an earlier run or job, rebuilt; ``notes`` says what could not be carried over.",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/LaunchForm"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PrefillSource"
+          }
+        },
+        "required": [
+          "source",
+          "form",
+          "notes"
+        ],
+        "title": "PrefillResult",
+        "type": "object"
+      },
+      "PrefillSource": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "run",
+              "job"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "PrefillSource",
+        "type": "object"
+      },
       "QualityPoint": {
         "properties": {
           "epoch": {
@@ -8806,6 +10308,260 @@
         "title": "QualityView",
         "type": "object"
       },
+      "QueueAdded": {
+        "properties": {
+          "already_queued": {
+            "title": "Already Queued",
+            "type": "boolean"
+          },
+          "item": {
+            "$ref": "#/components/schemas/QueueItem"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueView"
+          },
+          "worker_started": {
+            "title": "Worker Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "item",
+          "already_queued",
+          "worker_started",
+          "queue"
+        ],
+        "title": "QueueAdded",
+        "type": "object"
+      },
+      "QueueDone": {
+        "description": "An entry the worker already took: its job, or why it was not launched.",
+        "properties": {
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "launching",
+              "launched",
+              "discarded",
+              "interrupted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "queued",
+          "finished",
+          "job_id",
+          "reason",
+          "strategy",
+          "config",
+          "model",
+          "command_short"
+        ],
+        "title": "QueueDone",
+        "type": "object"
+      },
+      "QueueItem": {
+        "description": "A pending entry: ``position`` counts from 1 (the next to launch).",
+        "properties": {
+          "command_short": {
+            "title": "Command Short",
+            "type": "string"
+          },
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "gpus": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Gpus",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "number"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "queued",
+          "user",
+          "gpus",
+          "strategy",
+          "config",
+          "model",
+          "command_short"
+        ],
+        "title": "QueueItem",
+        "type": "object"
+      },
+      "QueueJob": {
+        "description": "One line of a remote cluster's queue (Slurm `squeue`).",
+        "properties": {
+          "elapsed": {
+            "description": "Time used, as the scheduler prints it (0:12:03).",
+            "title": "Elapsed",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "description": "Slurm state: PENDING, RUNNING, COMPLETING...",
+            "title": "State",
+            "type": "string"
+          },
+          "where": {
+            "description": "Node while running, reason while pending.",
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "elapsed",
+          "where"
+        ],
+        "title": "QueueJob",
+        "type": "object"
+      },
+      "QueueView": {
+        "properties": {
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/QueueDone"
+            },
+            "title": "Done",
+            "type": "array"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "worker": {
+            "enum": [
+              "running",
+              "paused",
+              "stopped"
+            ],
+            "title": "Worker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "worker",
+          "pending",
+          "done"
+        ],
+        "title": "QueueView",
+        "type": "object"
+      },
       "Reading": {
         "properties": {
           "code": {
@@ -8839,6 +10595,136 @@
           "message"
         ],
         "title": "Reading",
+        "type": "object"
+      },
+      "RemoteSync": {
+        "description": "A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).",
+        "properties": {
+          "bytes": {
+            "default": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "clock_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Remote clock minus this one (s); applied to the age of the events of its runs.",
+            "title": "Clock Offset S"
+          },
+          "env": {
+            "description": "Folder of `logs/` its runs land in; the `env` of those runs.",
+            "title": "Env",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short reason of the failure (no host or user).",
+            "title": "Error"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "files_copied": {
+            "default": 0,
+            "title": "Files Copied",
+            "type": "integer"
+          },
+          "last_ok": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest good sync.",
+            "title": "Last Ok"
+          },
+          "last_try": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix time of the latest attempt.",
+            "title": "Last Try"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "description": "The latest attempt worked.",
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/QueueJob"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not configured or unreadable.",
+            "title": "Queue"
+          },
+          "queue_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue At"
+          },
+          "runs": {
+            "default": [],
+            "description": "Run ids touched by the latest sync.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "env",
+          "ok"
+        ],
+        "title": "RemoteSync",
         "type": "object"
       },
       "ReplaySamples": {
@@ -9016,6 +10902,177 @@
         "title": "RunAlerts",
         "type": "object"
       },
+      "RunCheckRow": {
+        "description": "One quantity: what was predicted, what a benchmark says and what the run measured.",
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark"
+          },
+          "benchmark_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Error Pct"
+          },
+          "key": {
+            "description": "epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) | energy (Wh per epoch) | f1 (BigEarthNet only)",
+            "title": "Key",
+            "type": "string"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "number"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted"
+          },
+          "predicted_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "(predicted - measured) / measured.",
+            "title": "Predicted Error Pct"
+          }
+        },
+        "required": [
+          "key",
+          "measured"
+        ],
+        "title": "RunCheckRow",
+        "type": "object"
+      },
+      "RunCheckView": {
+        "description": "A run against its prediction and a benchmark of the same setup.",
+        "properties": {
+          "available": {
+            "description": "False when there is nothing to compare; ``reason`` says why.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "benchmark_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Id"
+          },
+          "benchmark_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Benchmark Notes",
+            "type": "array"
+          },
+          "can_measure": {
+            "default": false,
+            "description": "Whether a benchmark of this setup could be compared (one GPU or DDP).",
+            "title": "Can Measure",
+            "type": "boolean"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GPU a benchmark has to run on to be comparable.",
+            "title": "Gpu"
+          },
+          "kind": {
+            "default": "",
+            "description": "calibration (in-sample) | validation (out-of-sample)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "no_benchmark": {
+            "default": "",
+            "description": "Why no benchmark report can be compared.",
+            "title": "No Benchmark",
+            "type": "string"
+          },
+          "no_prediction": {
+            "default": "",
+            "description": "Why there is no prediction.",
+            "title": "No Prediction",
+            "type": "string"
+          },
+          "prediction_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Prediction Notes",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunCheckRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "run_notes": {
+            "default": [],
+            "description": "What the run measured and cannot be compared.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Notes",
+            "type": "array"
+          },
+          "setup": {
+            "default": "",
+            "description": "The setup both were asked about, in one line.",
+            "title": "Setup",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "RunCheckView",
+        "type": "object"
+      },
       "RunDetail": {
         "properties": {
           "command": {
@@ -9080,6 +11137,12 @@
             ],
             "description": "GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.",
             "title": "Gpus Used"
+          },
+          "has_flow": {
+            "default": false,
+            "description": "The run recorded the network in motion (see /flow).",
+            "title": "Has Flow",
+            "type": "boolean"
           },
           "has_layers": {
             "description": "The run has layer or activation events (see /layers).",
@@ -9204,6 +11267,188 @@
         "title": "RunLayers",
         "type": "object"
       },
+      "RunLiveEstimate": {
+        "description": "What the predictor says for a run's own setup, without its measurements: the live console\nsets it next to what the run measures while it trains.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "batch_per_gpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Per Gpu"
+          },
+          "bottleneck": {
+            "default": "",
+            "description": "What sets the predicted epoch time: compute | io | sync.",
+            "title": "Bottleneck",
+            "type": "string"
+          },
+          "compute_samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One GPU's compute capacity with the whole model (r_c at the precision), without sync or bubble.",
+            "title": "Compute Samples Per S"
+          },
+          "energy_epoch_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Epoch Wh"
+          },
+          "epoch_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training and validation of one epoch, seconds.",
+            "title": "Epoch S"
+          },
+          "eval_epoch_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eval Epoch S"
+          },
+          "gpu": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu"
+          },
+          "img_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Img Size"
+          },
+          "kind": {
+            "default": "",
+            "description": "calibration (in-sample) | validation (out-of-sample)",
+            "title": "Kind",
+            "type": "string"
+          },
+          "n_gpus": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Gpus"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "reason": {
+            "default": "",
+            "description": "Why there is no estimate (what the run did not record).",
+            "title": "Reason",
+            "type": "string"
+          },
+          "throughput": {
+            "default": "",
+            "description": "Where the predicted throughput comes from, in words.",
+            "title": "Throughput",
+            "type": "string"
+          },
+          "train_epoch_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Epoch S"
+          },
+          "train_samples_per_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Training images per second of one process with the disk out of the way (its share of the epoch over compute + sync, bubble and transfers included): what `epoch_end.train.samples_per_s` measures on rank 0. Per GPU in data parallel; the one process of a split model.",
+            "title": "Train Samples Per S"
+          },
+          "vram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` (compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).",
+            "title": "Vram Gb"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "RunLiveEstimate",
+        "type": "object"
+      },
       "RunLog": {
         "description": "The tail of a run's training log.",
         "properties": {
@@ -9287,6 +11532,29 @@
               }
             ],
             "title": "Batch Per Gpu"
+          },
+          "benchmark_error_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Error Pct"
+          },
+          "benchmark_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same epoch by a benchmark of the same network, GPU, image size, batch and precision (null without one).",
+            "title": "Benchmark S"
           },
           "error_pct": {
             "anyOf": [
@@ -9465,6 +11733,14 @@
               }
             ],
             "title": "Best Val"
+          },
+          "curve": {
+            "description": "Validation value of ``metric_name`` after each epoch, to draw how the run learned; a long run is thinned to a few dozen points, always with its best and its last.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Curve",
+            "type": "array"
           },
           "dataset": {
             "title": "Dataset",
@@ -12043,12 +14319,133 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/benchmarks": {
+      "get": {
+        "description": "Newest first. The reports they write are in ``/predictor/benchmarks``.",
+        "operationId": "list_benchmarks_api_benchmarks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkJob"
+                  },
+                  "title": "Response List Benchmarks Api Benchmarks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Benchmarks launched from the web",
+        "tags": [
+          "benchmarks"
+        ]
+      },
+      "post": {
+        "description": "Starts it as a detached process, only when nothing else is running: it measures the GPU.",
+        "operationId": "start_benchmark_api_benchmarks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Measure this machine",
+        "tags": [
+          "benchmarks"
+        ]
+      }
+    },
+    "/api/benchmarks/{job_id}/stop": {
+      "post": {
+        "operationId": "stop_benchmark_api_benchmarks__job_id__stop_post",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a benchmark",
+        "tags": [
+          "benchmarks"
+        ]
+      }
+    },
     "/api/compare": {
       "get": {
         "description": "Headline, table of final values, metrics at the best epoch, overlaid curves, energy and F1\nper class of the runs ``runs`` (comma-separated ids, 1 to 12, one dataset). ``aggregate``\naverages the runs that differ only in the seed (default: when there are some).",
@@ -12281,6 +14678,215 @@
         "summary": "Example picture of one class",
         "tags": [
           "datasets"
+        ]
+      }
+    },
+    "/api/downloads": {
+      "post": {
+        "description": "Starts it as a detached process. Only names of the catalogue; it checks the free space first.",
+        "operationId": "start_download_api_downloads_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download a network or a dataset",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/downloads/{job_id}/stop": {
+      "post": {
+        "operationId": "stop_download_api_downloads__job_id__stop_post",
+        "parameters": [
+          {
+            "description": "Job id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "description": "Job id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop a download",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/datasets": {
+      "get": {
+        "description": "MedMNIST datasets the project can read and does not have yet, grouped by what they are good for.",
+        "operationId": "explore_datasets_api_explore_datasets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreDatasets"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Datasets worth a try",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/models": {
+      "get": {
+        "description": "Shelves of timm networks that no run has trained yet, each with the figures that put it there.",
+        "operationId": "explore_models_api_explore_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreModels"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Networks worth a try",
+        "tags": [
+          "explore"
+        ]
+      }
+    },
+    "/api/explore/models/search": {
+      "get": {
+        "operationId": "search_models_api_explore_models_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 80,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 24,
+              "maximum": 60,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 5000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search all of timm",
+        "tags": [
+          "explore"
         ]
       }
     },
@@ -12524,6 +15130,100 @@
           }
         },
         "summary": "What the Launch form offers",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/launch/prefill": {
+      "get": {
+        "description": "Rebuilds the Launch form to run something again with changes. Nothing is launched. Exactly\none of ``run`` or ``job``. ``notes`` lists what the form could not carry over.",
+        "operationId": "get_prefill_api_launch_prefill_get",
+        "parameters": [
+          {
+            "description": "Run id.",
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Run id.",
+              "title": "Run"
+            }
+          },
+          {
+            "description": "Job id.",
+            "in": "query",
+            "name": "job",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Job id.",
+              "title": "Job"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrefillResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The form of an earlier run or job",
+        "tags": [
+          "launch"
+        ]
+      }
+    },
+    "/api/live": {
+      "get": {
+        "description": "Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,\nfor the page Active (polled; see ``src/api/live_board.py``).",
+        "operationId": "live_api_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What is running now",
         "tags": [
           "launch"
         ]
@@ -13388,6 +16088,252 @@
         ]
       }
     },
+    "/api/queue": {
+      "get": {
+        "description": "Pending entries in launch order, the worker's state (running, paused or stopped) and the\nlast ten entries already taken, each with its job or the reason it was not launched.",
+        "operationId": "get_queue_api_queue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The queue of trainings",
+        "tags": [
+          "queue"
+        ]
+      },
+      "post": {
+        "description": "Validates the form like ``/launch`` (a job running on the same GPUs is no obstacle: that is\nwhat the queue is for), stores the entry and starts the worker if none is alive. Warnings need\n``confirm_warnings``. The same ``idempotency_key`` returns the first entry and adds nothing.",
+        "operationId": "add_api_queue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a training to the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/pause": {
+      "post": {
+        "description": "Nothing new is launched; the job that runs is not touched.",
+        "operationId": "pause_api_queue_pause_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/resume": {
+      "post": {
+        "operationId": "resume_api_queue_resume_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume the queue",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/{entry_id}": {
+      "delete": {
+        "operationId": "remove_api_queue__entry_id__delete",
+        "parameters": [
+          {
+            "description": "Queue entry id (8 hex digits).",
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "description": "Queue entry id (8 hex digits).",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a pending entry",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
+    "/api/queue/{entry_id}/move": {
+      "post": {
+        "description": "One place ``up`` (earlier) or ``down``; 409 if it is already at that end.",
+        "operationId": "move_api_queue__entry_id__move_post",
+        "parameters": [
+          {
+            "description": "Queue entry id (8 hex digits).",
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "description": "Queue entry id (8 hex digits).",
+              "pattern": "^[0-9a-f]{8}$",
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move a pending entry",
+        "tags": [
+          "queue"
+        ]
+      }
+    },
     "/api/runs": {
       "get": {
         "description": "Every run found under ``logs/``, newest first, with a one-sentence verdict.",
@@ -13889,6 +16835,49 @@
         "summary": "Image of one case",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/check": {
+      "get": {
+        "description": "Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,\nimage size, batch and precision (if there is one) and as the run measured them.",
+        "operationId": "get_run_check_api_runs__run_id__check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCheckView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A run against its prediction and a benchmark of the same setup",
+        "tags": [
+          "predictor"
         ]
       }
     },
@@ -15348,6 +18337,305 @@
         ]
       }
     },
+    "/api/runs/{run_id}/estimate": {
+      "get": {
+        "description": "Epoch time, images per second, peak memory and energy the predictor gives for the run's\nrecorded setup, without its measurements. Read-only; it may profile the model the first time.",
+        "operationId": "get_run_estimate_api_runs__run_id__estimate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunLiveEstimate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The predictor's answer for a run's own setup (live console)",
+        "tags": [
+          "predictor"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow": {
+      "get": {
+        "description": "Sizes of the network, followed images, and every snapshot of the training with the answer the\nnetwork gave. Without recording: 200 with ``available: false`` and the reason.",
+        "operationId": "get_flow_api_runs__run_id__flow_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowIndex"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The network in motion: what was recorded",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/frame": {
+      "get": {
+        "description": "Attention of the class token per head and the activation of every MLP neuron (404 if that\nstep or image was not recorded).",
+        "operationId": "get_flow_frame_api_runs__run_id__flow_frame_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Step",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowFrame"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attention and neurons of one image at one step",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/neuron": {
+      "get": {
+        "description": "Activation of one MLP neuron for one image at every recorded step.",
+        "operationId": "get_flow_neuron_api_runs__run_id__flow_neuron_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "neuron",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Neuron",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sample",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sample",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowNeuron"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One neuron through the training",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/flow/tensors": {
+      "get": {
+        "description": "All the matrices the first image goes through in ``block`` and the weights that produce them\n(only at ``tensor_steps``).",
+        "operationId": "get_flow_tensors_api_runs__run_id__flow_tensors_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Step",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "block",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Block",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only `x` and `out`: the tokens that come in and go out.",
+            "in": "query",
+            "name": "tokens",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only `x` and `out`: the tokens that come in and go out.",
+              "title": "Tokens",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowTensors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Every matrix of one block",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/runs/{run_id}/histograms": {
       "get": {
         "description": "The histograms of one layer ``group`` at every epoch, for ``kind`` weights or gradients.",
@@ -15644,6 +18932,79 @@
           }
         },
         "summary": "Replay: every monitored sample's prediction at every epoch",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/stream": {
+      "get": {
+        "description": "What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).\nIt resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without\neither, it starts with the whole events file and the tail of the log. It ends when the run does\n(a run without ``run_end``: with the state the Run page gives it).",
+        "operationId": "get_stream_api_runs__run_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Server-Sent Events: update, end"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live stream of events and log (SSE)",
         "tags": [
           "runs"
         ]

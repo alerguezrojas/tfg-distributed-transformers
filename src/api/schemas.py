@@ -2,7 +2,11 @@
 frontend (``pnpm gen:api``)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+from src.api.launch_schemas import JobRow
 
 
 class RunRow(BaseModel):
@@ -31,6 +35,9 @@ class RunRow(BaseModel):
     energy_kwh: float | None = None
     epochs_done: int = 0
     planned_epochs: int | None = None
+    curve: list[float] = Field(default_factory=list, description="Validation value of ``metric_name`` "
+                               "after each epoch, to draw how the run learned; a long run is thinned "
+                               "to a few dozen points, always with its best and its last.")
 
 
 class BestRun(BaseModel):
@@ -120,6 +127,7 @@ class RunDetail(BaseModel):
     has_layers: bool = Field(description="The run has layer or activation events (see /layers).")
     has_xray: bool = Field(default=False, description="The run has radiograph files (`xray_*` or "
                            "`step_*`, see /xray): the X-ray mode of Inside the model.")
+    has_flow: bool = Field(default=False, description="The run recorded the network in motion (see /flow).")
     live: LiveProgress | None = Field(
         default=None, description="Current epoch and batch while the run is `running`; else null.")
 
@@ -665,6 +673,12 @@ class PaceBatches(BaseModel):
     samples_per_s: list[float | None]
     step_time_s: list[float | None]
     data_time_s: list[float | None]
+    # Split of ``step_time_s`` (docs/eventos.md); all None in a run that predates it.
+    prep_time_s: list[float | None]
+    fwd_time_s: list[float | None]
+    bwd_time_s: list[float | None]
+    opt_time_s: list[float | None]
+    other_time_s: list[float | None]
 
 
 class PaceKpis(BaseModel):
@@ -1032,6 +1046,41 @@ class RunPredictionRow(BaseModel):
     throughput: str
     skipped: str = ""
     notes: list[str] = []
+    benchmark_s: float | None = Field(
+        default=None, description="The same epoch by a benchmark of the same network, GPU, image "
+                                  "size, batch and precision (null without one).")
+    benchmark_error_pct: float | None = None
+
+
+class RunCheckRow(BaseModel):
+    """One quantity: what was predicted, what a benchmark says and what the run measured."""
+
+    key: str = Field(description="epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) "
+                                 "| energy (Wh per epoch) | f1 (BigEarthNet only)")
+    predicted: float | None = None
+    benchmark: float | None = None
+    measured: float
+    predicted_error_pct: float | None = Field(default=None, description="(predicted - measured) / measured.")
+    benchmark_error_pct: float | None = None
+
+
+class RunCheckView(BaseModel):
+    """A run against its prediction and a benchmark of the same setup."""
+
+    available: bool = Field(description="False when there is nothing to compare; ``reason`` says why.")
+    reason: str = ""
+    rows: list[RunCheckRow] = []
+    setup: str = Field(default="", description="The setup both were asked about, in one line.")
+    no_prediction: str = Field(default="", description="Why there is no prediction.")
+    prediction_notes: list[str] = []
+    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
+    benchmark_id: str | None = None
+    no_benchmark: str = Field(default="", description="Why no benchmark report can be compared.")
+    benchmark_notes: list[str] = []
+    run_notes: list[str] = Field(default=[], description="What the run measured and cannot be compared.")
+    gpu: str | None = Field(default=None, description="GPU a benchmark has to run on to be comparable.")
+    can_measure: bool = Field(default=False, description="Whether a benchmark of this setup could be "
+                                                         "compared (one GPU or DDP).")
 
 
 class RunPredictions(BaseModel):
@@ -1050,6 +1099,39 @@ class PredictionSetup(BaseModel):
     notes: list[str] = []
 
 
+class RunLiveEstimate(BaseModel):
+    """What the predictor says for a run's own setup, without its measurements: the live console
+    sets it next to what the run measures while it trains."""
+
+    available: bool
+    reason: str = Field(default="", description="Why there is no estimate (what the run did not record).")
+    gpu: str | None = None
+    n_gpus: int | None = None
+    batch_per_gpu: int | None = None
+    img_size: int | None = None
+    precision: str | None = None
+    epoch_s: float | None = Field(default=None, description="Training and validation of one epoch, seconds.")
+    train_epoch_s: float | None = None
+    eval_epoch_s: float | None = None
+    train_samples_per_s: float | None = Field(
+        default=None, description="Training images per second of one process with the disk out of "
+                                  "the way (its share of the epoch over compute + sync, bubble and "
+                                  "transfers included): what `epoch_end.train.samples_per_s` "
+                                  "measures on rank 0. Per GPU in data parallel; the one process "
+                                  "of a split model.")
+    compute_samples_per_s: float | None = Field(
+        default=None, description="One GPU's compute capacity with the whole model (r_c at the "
+                                  "precision), without sync or bubble.")
+    bottleneck: str = Field(default="", description="What sets the predicted epoch time: compute | io | sync.")
+    vram_gb: float | None = Field(
+        default=None, description="Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` "
+                                  "(compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).")
+    energy_epoch_wh: float | None = None
+    throughput: str = Field(default="", description="Where the predicted throughput comes from, in words.")
+    kind: str = Field(default="", description="calibration (in-sample) | validation (out-of-sample)")
+    notes: list[str] = []
+
+
 # ── Radiograph of a run (docs/diseno_radiografia.md) ───────────────────────────────────────
 
 class XraySampleInfo(BaseModel):
@@ -1059,6 +1141,85 @@ class XraySampleInfo(BaseModel):
     pos: int = Field(description="Position in `monitor_set.npz`.")
     label: list[int] = Field(description="True classes (indices in `classes`).")
     thumbnail: str | None = Field(default=None, description="The monitor's thumbnail as a PNG data URI.")
+
+
+class FlowShape(BaseModel):
+    """Sizes of the network, as the capture found them."""
+
+    grid: list[int] = Field(description="(h, w) of the patches.")
+    n_prefix: int = Field(description="Tokens before the patches (class token, registers).")
+    has_cls: bool
+    dim: int = Field(description="Numbers per token.")
+    heads: int
+    units: int = Field(description="Neurons in the MLP of each block.")
+    blocks: int
+    params: int
+
+
+class FlowSnapshot(BaseModel):
+    step: int = Field(description="Training batches done when it was taken (0: before training). With gradient "
+                      "accumulation the weights change every few of them.")
+    epoch: int
+    batch: int = Field(description="Batch of the epoch; 0 before the training.")
+    probs: list[list[float | None]] = Field(description="`[sample][class]`: the answer at that step.")
+
+
+class FlowIndex(BaseModel):
+    """What was recorded of the network in motion (docs/diseno_red3d.md)."""
+
+    available: bool
+    reason: str | None = None
+    model: str | None = None
+    classes: list[str] = []
+    task: str | None = None
+    shape: FlowShape | None = None
+    samples: list[XraySampleInfo] = []
+    snapshots: list[FlowSnapshot] = []
+    tensor_steps: list[int] = Field(default=[], description="Steps with every matrix of the first sample.")
+    attn_scale: list[float] = Field(default=[], description="Per block, the value drawn at full "
+                                    "brightness (99.7th percentile over the whole run).")
+    units_scale: list[float] = []
+    contrib_scale: list[float] = Field(default=[], description="Same for |activation| x write.")
+    notes: list[str] = []
+
+
+class FlowArray(BaseModel):
+    """An array as it was stored: little-endian floats in base64, C order."""
+
+    shape: list[int]
+    dtype: Literal["f2", "f4"] = Field(description="float16 | float32.")
+    data: str
+
+
+class FlowFrame(BaseModel):
+    """One sample at one step."""
+
+    step: int
+    sample: int
+    attn: FlowArray = Field(description="`[block][head][token]`: where the class token looks.")
+    units: FlowArray = Field(description="`[block][neuron]`: activation at the class token.")
+    write: FlowArray = Field(description="`[block][neuron]`: size of what the neuron adds to the "
+                             "token per unit of activation.")
+
+
+class FlowNeuron(BaseModel):
+    """One neuron through the training, for one image."""
+
+    sample: int
+    block: int
+    neuron: int
+    steps: list[int]
+    values: list[float | None] = Field(description="Its activation at each step.")
+
+
+class FlowTensors(BaseModel):
+    """Every matrix of the first sample inside one block, and the block's weights if stored."""
+
+    step: int
+    epoch: int
+    block: int
+    arrays: dict[str, FlowArray] = Field(description="x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, "
+                                         "mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.")
 
 
 class XrayIndex(BaseModel):
@@ -1173,3 +1334,90 @@ class XrayStep(BaseModel):
     bins: int
     blocks: list[XrayBlockTime]
     modules: list[XrayModule]
+
+
+# ── What is running now (page Active) ───────────────────────────────────────────────────────
+
+class LiveAlert(BaseModel):
+    """The latest health alert of a run (event `alert`, docs/eventos.md)."""
+
+    level: str = Field(description="warning | critical")
+    code: str
+    message: str
+    epoch: int | None = None
+
+
+class LiveGpu(BaseModel):
+    """One GPU in the latest `system` event of a run."""
+
+    name: str
+    util_pct: float | None = None
+    mem_used_mb: float | None = None
+    mem_total_mb: float | None = None
+    power_w: float | None = None
+    temp_c: float | None = None
+
+
+class LiveRun(BaseModel):
+    """A run that is training, went silent or ended a short while ago."""
+
+    run: RunRow
+    progress: LiveProgress | None = Field(default=None, description="Only while it is `running`.")
+    best_epoch: int | None = None
+    eta: str | None = Field(default=None, description="Expected end, ISO 8601 (local time), while running.")
+    started_at: float | None = Field(default=None, description="Unix time of `run_start`.")
+    last_event_at: float | None = Field(default=None, description="Unix time of its latest event "
+                                        "(or of its latest write when it has no events).")
+    ended_at: float | None = Field(default=None, description="Unix time of `run_end`, once it ended.")
+    samples_per_s: float | None = Field(default=None, description="Training images per second of one "
+                                        "process: latest batch event, else the latest epoch.")
+    gpus: list[LiveGpu] = Field(default=[], description="Latest `system` sample (inspection on).")
+    gpus_at: float | None = Field(default=None, description="Unix time of that sample.")
+    warnings: int = Field(default=0, description="Health alerts of level warning so far.")
+    criticals: int = Field(default=0, description="Health alerts of level critical so far.")
+    last_alert: LiveAlert | None = None
+    last_critical: LiveAlert | None = Field(default=None, description="Latest alert of level critical.")
+    job_id: str | None = Field(default=None, description="The web job that launched it, if any.")
+
+
+class QueueJob(BaseModel):
+    """One line of a remote cluster's queue (Slurm `squeue`)."""
+
+    id: str
+    name: str
+    state: str = Field(description="Slurm state: PENDING, RUNNING, COMPLETING...")
+    elapsed: str = Field(description="Time used, as the scheduler prints it (0:12:03).")
+    where: str = Field(description="Node while running, reason while pending.")
+
+
+class RemoteSync(BaseModel):
+    """A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`)."""
+
+    name: str
+    env: str = Field(description="Folder of `logs/` its runs land in; the `env` of those runs.")
+    last_try: float | None = Field(default=None, description="Unix time of the latest attempt.")
+    last_ok: float | None = Field(default=None, description="Unix time of the latest good sync.")
+    ok: bool = Field(description="The latest attempt worked.")
+    error: str | None = Field(default=None, description="Short reason of the failure (no host or user).")
+    error_code: str | None = None
+    files_copied: int = 0
+    bytes: int = 0
+    runs: list[str] = Field(default=[], description="Run ids touched by the latest sync.")
+    clock_offset_s: float | None = Field(default=None, description="Remote clock minus this one (s); "
+                                         "applied to the age of the events of its runs.")
+    queue: list[QueueJob] | None = Field(default=None, description="Null: not configured or unreadable.")
+    queue_at: float | None = None
+
+
+class LiveBoard(BaseModel):
+    """Everything running on this machine's logs now, for the page Active (polled)."""
+
+    now: float = Field(description="Server time (Unix), to measure ages against.")
+    active: list[LiveRun] = Field(description="Runs `running` or `stalled` whose latest event is "
+                                  "less than a day old, newest first.")
+    ended: list[LiveRun] = Field(description="Runs that ended (`run_end`) in the last hours, newest first.")
+    jobs: list[JobRow] = Field(description="Web jobs with no run yet: still starting, or ended "
+                               "recently without producing one (they failed before training).")
+    recent_hours: float = Field(description="How far back `ended` and `jobs` look.")
+    remotes: list[RemoteSync] = Field(default=[], description="Remote clusters synced into `logs/` "
+                                      "(`paravit sync`); empty when none was ever configured.")

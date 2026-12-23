@@ -9,7 +9,7 @@ import {
   axisName,
   esc,
   gridLines,
-  legendStyle,
+  legendRows, legendStyle,
   lineOption,
   tooltipStyle,
   type ChartTheme,
@@ -94,7 +94,7 @@ function unitLines(
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    grid: { ...FRAME, top: legended ? 66 + 24 * Math.floor(Math.max(lines.length - 1, 0) / 3) : 28 },
+    grid: { ...FRAME, top: legended ? 38 + 20 * legendRows([...lines.map((l) => l.name), ...(opts.point ? [opts.point.label] : [])]) : 28 },
     legend: legended ? { ...legendStyle(t), itemWidth: 18, data: [...lines.map((l) => l.name), ...(opts.point ? [opts.point.label] : [])] } : { show: false },
     tooltip: {
       ...tooltipStyle(t),

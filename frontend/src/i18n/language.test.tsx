@@ -91,9 +91,7 @@ describe("language selector", () => {
   it("offers English and Español next to the theme, and starts in English", async () => {
     renderAt("/runs");
     const group = await screen.findByRole("group", { name: en["lang.label"] });
-    // Short visible labels, full accessible names.
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["EN", "ES"]);
-    expect(within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["English", "Español"]);
+    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["English", "Español"]);
     expect(within(group).getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("group", { name: en["theme.label"] })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
@@ -167,10 +165,8 @@ const PAGES: [string, string][] = [
   ["Log", `/runs/${ID}/log`],
   ["Compare", "/compare?runs=r1,r2,r3"],
   ["Predictor", "/predictor"],
-  ["Predictor, quality", "/predictor?view=quality"],
-  ["Predictor, scaling", "/predictor?view=scaling"],
+  ["Predictor, accuracy", "/predictor?view=accuracy"],
   ["Predictor, benchmark", "/predictor?view=benchmark"],
-  ["Predictor, real runs", "/predictor?view=runs"],
 ];
 
 describe("every page in Spanish", () => {

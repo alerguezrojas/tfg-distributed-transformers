@@ -52,6 +52,13 @@ export type BenchmarkView = components["schemas"]["BenchmarkView"];
 export type RunPredictions = components["schemas"]["RunPredictions"];
 export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type RunCheckView = components["schemas"]["RunCheckView"];
+export type RunCheckRow = components["schemas"]["RunCheckRow"];
+export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
+export type LiveBoard = components["schemas"]["LiveBoard"];
+export type RemoteSync = components["schemas"]["RemoteSync"];
+export type LiveRun = components["schemas"]["LiveRun"];
+export type LiveGpu = components["schemas"]["LiveGpu"];
 export type LaunchOptions = components["schemas"]["LaunchOptions"];
 export type LaunchForm = components["schemas"]["LaunchForm"];
 export type LaunchRequest = components["schemas"]["LaunchRequest"];
@@ -64,6 +71,11 @@ export type GpuView = components["schemas"]["GpuView"];
 export type StrategyChoice = components["schemas"]["StrategyChoice"];
 export type ConfigChoice = components["schemas"]["ConfigChoice"];
 export type LoggingPreset = components["schemas"]["LoggingPreset"];
+export type QueueView = components["schemas"]["QueueView"];
+export type QueueItem = components["schemas"]["QueueItem"];
+export type QueueDone = components["schemas"]["QueueDone"];
+export type QueueAdded = components["schemas"]["QueueAdded"];
+export type PrefillResult = components["schemas"]["PrefillResult"];
 export type JobRow = components["schemas"]["JobRow"];
 export type JobDetail = components["schemas"]["JobDetail"];
 export type FormulaRow = components["schemas"]["FormulaRow"];
@@ -78,12 +90,29 @@ export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];
 export type DatasetExample = components["schemas"]["DatasetExample"];
 export type XrayIndex = components["schemas"]["XrayIndex"];
+export type FlowIndex = components["schemas"]["FlowIndex"];
+export type FlowShape = components["schemas"]["FlowShape"];
+export type FlowFrame = components["schemas"]["FlowFrame"];
+export type FlowArray = components["schemas"]["FlowArray"];
+export type FlowNeuron = components["schemas"]["FlowNeuron"];
+export type FlowTensors = components["schemas"]["FlowTensors"];
 export type XraySampleInfo = components["schemas"]["XraySampleInfo"];
 export type XraySample = components["schemas"]["XraySample"];
 export type XrayAttention = components["schemas"]["XrayAttention"];
 export type XrayStep = components["schemas"]["XrayStep"];
 export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
+
+export type DownloadState = components["schemas"]["DownloadState"];
+export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
+export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
+export type DownloadKind = components["schemas"]["DownloadRequest"]["kind"];
+export type ExploreModel = components["schemas"]["ExploreModel"];
+export type ExploreModels = components["schemas"]["ExploreModels"];
+export type ModelPoint = components["schemas"]["ModelPointXY"];
+export type ModelSearch = components["schemas"]["ModelSearch"];
+export type ExploreDataset = components["schemas"]["ExploreDataset"];
+export type ExploreDatasets = components["schemas"]["ExploreDatasets"];
 
 export interface ArchitectureParams {
   metric?: string;
@@ -121,13 +150,15 @@ export async function getJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** The writes of the Launch page. ``action`` is the value of the header the server requires
+/** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export async function postJson<T>(path: string, action: "check" | "launch" | "stop", body: unknown): Promise<T> {
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark";
+
+export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
-    method: "POST",
+    method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
-    body: JSON.stringify(body),
+    body: method === "DELETE" ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -163,6 +194,13 @@ export const api = {
   camEvolution: (id: string, k: number) => getJson<CamEvolution>(runPath(id, `cases/${k}/evolution`)),
   embeddings: (id: string, epoch: number | null, method: "pca" | "umap") =>
     getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
+  flow: (id: string) => getJson<FlowIndex>(runPath(id, "flow")),
+  flowFrame: (id: string, step: number, sample: number) => getJson<FlowFrame>(runPath(id, "flow/frame") + query({ step, sample })),
+  flowNeuron: (id: string, sample: number, block: number, neuron: number) =>
+    getJson<FlowNeuron>(runPath(id, "flow/neuron") + query({ sample, block, neuron })),
+  flowTensors: (id: string, step: number, block: number) => getJson<FlowTensors>(runPath(id, "flow/tensors") + query({ step, block })),
+  /** Only the tokens that come into the block (``x``) and the ones that go out (``out``). */
+  flowTokens: (id: string, step: number, block: number) => getJson<FlowTensors>(runPath(id, "flow/tensors") + query({ step, block, tokens: "true" })),
   xray: (id: string) => getJson<XrayIndex>(runPath(id, "xray")),
   xraySample: (id: string, epoch: number, sample: number) =>
     getJson<XraySample>(runPath(id, "xray/sample") + query({ epoch, sample })),
@@ -181,14 +219,32 @@ export const api = {
     getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
   runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
   predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
+  runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
+  runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
   launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),
+  prefill: (from: { kind: "run" | "job"; id: string }) => getJson<PrefillResult>("/api/launch/prefill" + query({ [from.kind]: from.id })),
+  queue: () => getJson<QueueView>("/api/queue"),
+  queueAdd: (req: LaunchRequest) => postJson<QueueAdded>("/api/queue", "queue", req),
+  queueRemove: (id: string) => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}`, "queue", null, "DELETE"),
+  queueMove: (id: string, direction: "up" | "down") => postJson<QueueView>(`/api/queue/${encodeURIComponent(id)}/move`, "queue", { direction }),
+  queuePause: () => postJson<QueueView>("/api/queue/pause", "queue", {}),
+  queueResume: () => postJson<QueueView>("/api/queue/resume", "queue", {}),
   jobs: () => getJson<JobRow[]>("/api/jobs"),
+  live: () => getJson<LiveBoard>("/api/live"),
   job: (id: string) => getJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
   stopJob: (id: string) => postJson<JobDetail>(`/api/jobs/${encodeURIComponent(id)}/stop`, "stop", {}),
   datasets: () => getJson<DatasetRow[]>("/api/datasets"),
   dataset: (name: string) => getJson<DatasetView>(`/api/datasets/${encodeURIComponent(name)}`),
+  exploreDatasets: () => getJson<ExploreDatasets>("/api/explore/datasets"),
+  exploreModels: () => getJson<ExploreModels>("/api/explore/models"),
+  searchModels: (q: string, limit: number, offset: number) => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset })),
+  download: (what: { kind: DownloadKind; name: string }) => postJson<DownloadState>("/api/downloads", "download", what),
+  stopDownload: (id: string) => postJson<DownloadState>(`/api/downloads/${encodeURIComponent(id)}/stop`, "stop", {}),
+  benchmarkJobs: () => getJson<BenchmarkJob[]>("/api/benchmarks"),
+  startBenchmark: (what: BenchmarkRequest) => postJson<BenchmarkJob>("/api/benchmarks", "benchmark", what),
+  stopBenchmark: (id: string) => postJson<BenchmarkJob>(`/api/benchmarks/${encodeURIComponent(id)}/stop`, "stop", {}),
   models: () => getJson<ModelCatalog>("/api/models"),
   model: (name: string) => getJson<ModelView>(`/api/models/${encodeURIComponent(name)}`),
   speedup: (ids: string[], baseline: string | null) =>

@@ -89,6 +89,7 @@ alias). `--help` funciona en cada subcomando.
 | `health` | Estado, veredicto y alertas de un run, en texto o JSON | No |
 | `report` | Informe HTML autocontenido de un run | No |
 | `arch` | Descripción formal de una red: tabla por etapas y figura | No |
+| `download` | Descarga los pesos de una red de timm o un subconjunto de MedMNIST | No |
 | `web` | Abre la web en `http://127.0.0.1:8600` | No |
 | `dashboard` | Abre el panel clásico en `http://localhost:8501` | No |
 
@@ -128,7 +129,8 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 ```
 
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
-`logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmark*. Con
+`logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmarks* (también se puede
+lanzar desde la web, en *Lanzar*). Con
 `--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
@@ -174,7 +176,7 @@ Opciones principales:
 | (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
-| `--detach`, `--gpus` | | Lanza en segundo plano como un job (ver abajo) |
+| `--detach`, `--queue`, `--gpus` | | Lanza en segundo plano como un job, o lo pone en la cola (ver abajo) |
 
 Los scripts de `scripts/` (`train_single_gpu.py`, `train_ddp.py`, `train_model_parallel.py`,
 `train_heterogeneous_ddp.py`) pueden ejecutarse también directamente: son envoltorios del mismo
@@ -205,6 +207,27 @@ lanzar, o con la variable `PARAVIT_JOB_ID` del job). El job inyecta esa variable
 como `job_id` en su manifiesto: así `jobs status` enlaza el job con su run sin adivinar. Con `--detach` los valores se validan contra una lista blanca (la config debe
 estar dentro de `configs/`, `--set` solo admite algunas claves) y no se admiten `--data-root`,
 `--resume`, `--launcher` ni las opciones multinodo; para eso, sin `--detach`.
+
+### Cola de trabajos: `--queue` y `paravit jobs queue`
+
+```bash
+# En vez de lanzar, se añade a la cola; arranca solo cuando no hay ningún job en marcha
+uv run paravit.py train --strategy single --config configs/train.yaml --epochs 20 --queue
+uv run paravit.py train --strategy ddp --config configs/train.yaml --gpus 0,1 --queue
+
+uv run paravit.py jobs queue             # pendientes en orden, estado del trabajador y últimos lanzados
+uv run paravit.py jobs queue --remove <id>
+uv run paravit.py jobs queue --pause     # no se lanza nada nuevo (el job en curso sigue)
+uv run paravit.py jobs queue --resume
+```
+
+`--queue` valida igual que `--detach` (misma lista blanca y mismas opciones no admitidas) y deja la
+entrada en `jobs/queue/`. Un trabajador aparte (se arranca solo al encolar si no hay uno vivo; solo
+puede haber uno) toma la primera entrada cuando ningún job corre, la revalida, la lanza como un job
+normal (`jobs list`, `jobs log`…) y espera a que acabe; cuando la cola se vacía, sale. Un job de la
+cola que falla no detiene la cola, y una entrada que ya no pasa la validación (por ejemplo, su
+config desapareció) se descarta con su motivo, visible en `jobs queue` y en la página Launch. La
+web (Launch, «Add to queue») usa la misma cola.
 
 ### `eval` — el número honesto final
 
@@ -460,6 +483,9 @@ training:
   mixup_alpha: 0.2
   grad_accum_steps: 1                   # opcional: paso del optimizador cada k lotes (ver «Memoria»)
   grad_checkpointing: false             # opcional: activation checkpointing del backbone
+  ema_decay: null                       # opcional: media móvil de los pesos, p. ej. 0.999 (ver «Media de pesos»)
+  max_hours: null                       # opcional: termina bien antes de pasar de estas horas
+  max_energy_wh: null                   # opcional: lo mismo con la energía de la GPU, en Wh
 checkpoint:
   dir: "checkpoints/local"
   keep: best_last                       # best_last (defecto: best.pt + last.pt) | all (uno por época mejorada)
@@ -479,6 +505,36 @@ ordenadas (`ordinal=True` en su ficha, p. ej. un grado de cáncer).
 
 Las claves de `data:` dependen del dataset elegido con `data.name`. Los datasets disponibles y
 cómo añadir uno nuevo están en [`datasets/README.md`](datasets/README.md).
+
+### Media de pesos y presupuesto
+
+Dos decoradores que actúan sobre el entrenamiento, desactivados por defecto. Se activan en el YAML,
+con `--set` o en las opciones avanzadas de Launch:
+
+```bash
+uv run paravit.py train --config configs/medmnist_derma_local.yaml --set training.ema_decay=0.999
+uv run paravit.py train --config configs/train.yaml --set training.max_hours=8.5
+```
+
+- `training.ema_decay: d` (entre 0 y 1, habitual 0,999): guarda una **media móvil de los pesos**
+  (EMA) que se actualiza tras cada paso del optimizador, y **valida y guarda esa media** en vez de
+  los pesos del último paso. El entrenamiento no cambia (mismas pérdidas y mismos pasos); cambia lo
+  que se evalúa. `best.pt` y `last.pt` llevan la media en `model_state_dict`, así que `eval` y
+  `predict` la usan sin hacer nada; `last.pt` añade los pesos de entrenamiento para que `--resume`
+  siga exactamente donde estaba (reanudar desde `best.pt`, o con `checkpoint.keep: all`, que no
+  guarda `last.pt`, parte de la media y avisa). Cuesta una copia más de los pesos en la GPU (unos 0,35 GB en
+  ViT-B), que el predictor no cuenta. En runs muy cortos la media va por detrás de los pesos y
+  puede validar peor. Con un *learning rate* que ya baja hasta casi cero la ganancia puede ser nula:
+  en ViT-Ti sobre DermaMNIST (5 épocas, 3 semillas, `0.99`) el mejor AUC cambió entre −0,0008 y
+  +0,0004, sin coste apreciable de tiempo. No se admite con `fsdp` ni con `--trace deep` (batch-table).
+- `training.max_hours: h` y `training.max_energy_wh: e`: **presupuesto** del run. Al acabar cada
+  época suma lo gastado y lo que costó la época más cara; si no cabe otra, el run termina ahí, con
+  su checkpoint, sus métricas y su log completos, en vez de que lo corte la sesión de Kaggle o el
+  `--time` de Slurm. Sigue luego con `--resume` (cada run tiene su propio presupuesto). El tiempo
+  cuenta desde que el entrenador está construido: conviene dejar unos minutos de margen para la
+  carga de datos. La primera época se hace siempre. La web lo cuenta como
+  «parado por su presupuesto» y Compare no usa su coste como el de un entrenamiento completo. La energía sale del contador de la propia GPU
+  (Volta o posterior; suma las de todos los ranks) e incluye a cualquier otro proceso que la use.
 
 ### Memoria: acumulación de gradientes y activation checkpointing
 
@@ -681,18 +737,34 @@ uv run paravit.py web                                           # http://127.0.0
 
 La web lee `logs/` y escucha solo en `127.0.0.1`; para usarla desde otro equipo, un túnel SSH. Al
 arrancar muestra un enlace con un código de un solo arranque: quien abra la web con ese enlace puede
-lanzar y parar entrenamientos. Con `--read-only` nadie puede. La interfaz está en inglés y en
-español, en claro y en oscuro.
+lanzar y parar entrenamientos y benchmarks y descargar datasets y redes. Con `--read-only` nadie
+puede. La interfaz está en inglés y en español, en claro, en oscuro o según el sistema.
+
+En `/` se ve primero la portada: las imágenes de los datasets en una órbita 3D (se puede parar), lo
+que hace la aplicación y, debajo, la lista de runs.
 
 | Página | Para qué |
 |---|---|
-| **Runs** | Entrenamientos en curso, el mejor resultado de cada dataset y la lista completa, con filtros |
-| **Run** | Un entrenamiento: resumen, curvas y reproducción época a época, errores, interior del modelo y registro |
-| **Comparar** | Hasta 12 runs de un mismo dataset: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
-| **Lanzar** | Formulario, estimación previa, comprobaciones y entrenamientos lanzados desde esta máquina |
-| **Predictor** | Tiempo, memoria y energía de una configuración, con las fórmulas y su error frente a runs reales |
-| **Dataset** | Clases, particiones y resultados de cada dataset |
-| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una: cómo mira la imagen, etapas, coste, resultados y pesos |
+| **Runs** | Entrenamientos en curso, una tarjeta por dataset con su mejor resultado (al pulsarla filtra la lista) y los runs por días, con su curva de validación |
+| **Run** | Un entrenamiento: resumen, consola mientras entrena, curvas y reproducción época a época, errores, interior del modelo y registro |
+| **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
+| **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
+| **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
+| **Predictor** | Tiempo, memoria y energía de una configuración, su error frente a runs reales y los informes de benchmark |
+| **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
+| **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
+
+**Explorar.** Cada recomendación dice su motivo. Una descarga sigue aunque se cierre la web, y
+después se puede abrir *Lanzar* ya relleno con ese dataset o esa red. Desde el terminal es
+`uv run paravit.py download model|dataset <nombre>` ([datasets](datasets/medmnist.md#descarga),
+[modelos](modelos/README.md#explorar-y-descargar-redes-de-timm)).
+
+**Benchmark.** Se lanza en *Lanzar* y solo arranca si la GPU está libre. El informe queda en `logs/`
+y se abre en *Predictor*, pestaña *Benchmarks*.
+
+**Esperado y medido.** El resumen de un run pone, para una época típica, lo que dice el predictor, lo
+que midió un benchmark y lo que hizo el run. El benchmark solo se usa si coincide en red, GPU, tamaño
+de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dice qué.
 
 ![Página Runs](img/web/runs.png)
 
@@ -701,9 +773,10 @@ español, en claro y en oscuro.
 ![Un paso de entrenamiento, módulo a módulo](img/web/radiografia.png)
 
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
-para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía
-([inspección](inspeccion.md)). Cuando faltan, la página dice qué opción los genera. La arquitectura y
-la API están en [la web por dentro](web_v2.md).
+para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en
+3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con
+los valores medidos ([contrato](diseno_red3d.md)). Cuando faltan, la página dice qué opción los
+genera. La arquitectura y la API están en [la web por dentro](web_v2.md).
 
 El **panel clásico** (`uv run paravit.py dashboard`, `http://localhost:8501`) está hecho con Streamlit,
 no necesita Node y es el que permite importar runs de otra máquina. Su manual está en
@@ -742,4 +815,4 @@ uv run pytest -q         # más de 3.000 pruebas en CPU, las mismas que ejecuta 
 | `Illegal instruction` al importar torch | CPU sin AVX2 (nodos de login antiguos) | Ejecutar en un nodo de cómputo |
 | El benchmark estima tiempos muy distintos del run | Subconjunto cacheado en RAM tras la primera época | Esperado en datasets pequeños: el disco deja de ser el límite |
 | `[energy] GPU no disponible` | `nvidia-ml-py` no instalado o sin acceso al driver | `uv sync`; el aviso no afecta al entrenamiento |
-| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* o copiarlos a `logs/` |
+| La web no muestra un run | Artefactos fuera de `logs/` | Importarlos desde *Dataset → Import* del panel clásico o copiarlos a `logs/` |

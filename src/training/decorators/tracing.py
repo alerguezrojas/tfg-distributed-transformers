@@ -10,7 +10,7 @@ import math
 import time
 from pathlib import Path
 
-from src.training.base_trainer import BaseTrainer
+from src.training.base_trainer import BaseTrainer, StopRequest
 from src.training.metrics import eta_str
 from src.training.decorators.base import EpochController
 
@@ -114,6 +114,13 @@ class TracingDecorator(EpochController):
     def _on_early_stop(self, epoch: int, best_f1: float):
         self._emit(
             f"[Early stopping] Sin mejora en {self._patience} epochs consecutivos. "
+            f"Parado en epoch {epoch}. Mejor Val {self._best_label}: {best_f1:.4f}"
+        )
+
+    def _on_stop_request(self, epoch: int, best_f1: float, request: StopRequest):
+        # Same marker as above: the web reads it to tell an early stop from a cut log
+        self._emit(
+            f"[Early stopping] {request.text}. "
             f"Parado en epoch {epoch}. Mejor Val {self._best_label}: {best_f1:.4f}"
         )
 

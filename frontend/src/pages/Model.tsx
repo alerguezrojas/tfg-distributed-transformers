@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
@@ -8,7 +7,7 @@ import { RankList } from "../components/model/RankList";
 import { SeenFigure } from "../components/model/SeenFigure";
 import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
 import { Block } from "../components/predictor/common";
-import { EmptyState, PageTitle, Plate, Segmented, TD, TH } from "../components/ui/primitives";
+import { EmptyState, PageHead, Plate, Segmented, TD, TH } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
 import { useT, type TFunction } from "../i18n";
 import { ApiError, api, type ModelView } from "../lib/api";
@@ -17,9 +16,12 @@ import { datasetName, modelName } from "../lib/names";
 import { fmtGb } from "../lib/predictor";
 import { cn, fmtMetric } from "../lib/utils";
 
+const ModelBlock3D = lazy(() => import("../components/model/ModelBlock3D").then((m) => ({ default: m.ModelBlock3D })));
+
 const SECTIONS = [
   ["summary", "secnav.summary"],
   ["view", "secnav.view"],
+  ["block", "secnav.block"],
   ["stages", "secnav.stages"],
   ["cost", "secnav.cost"],
   ["results", "secnav.results"],
@@ -38,10 +40,9 @@ export function ModelPage() {
   });
   return (
     <>
-      <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-8">
+      <SectionNav items={SECTIONS.filter(([id]) => id !== "block" || q.data?.block).map(([id, label]) => ({ id, label: t(label) }))} />
+      <Page className="flex flex-col gap-4">
         <Link to="/models" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
-          <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
           {t("md.page.back")}
         </Link>
         {q.isPending && <p className="text-ink-2">{t("md.page.loading")}</p>}
@@ -61,14 +62,18 @@ function Body({ view }: { view: ModelView }) {
   const t = useT();
   return (
     <>
-      <header id="summary" className="flex flex-col gap-1.5">
-        <PageTitle>{modelName(view.id)}</PageTitle>
-        <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
-      </header>
+      <PageHead id="summary" title={modelName(view.id)} note={view.headline} />
       <KpiStrip label={t("md.kpi.label")} items={kpis(view, t)} />
       <Block id="view" title={t("md.view.title")} note={view.idea}>
         <SeenFigure view={view} />
       </Block>
+      {view.block && (
+        <Block id="block" title={t("md.block.title")} note={t("md.block.lead")}>
+          <Suspense fallback={<p className="text-ink-2">{t("status.loading", { what: t("net.what") })}</p>}>
+            <ModelBlock3D shape={view.block} />
+          </Suspense>
+        </Block>
+      )}
       <Stages view={view} />
       <Cost view={view} />
       <Results view={view} />
@@ -283,7 +288,6 @@ function Facts({ view }: { view: ModelView }) {
             {view.papers.map((p) => (
               <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className="w-fit">
                 {p.title}
-                <ExternalLink aria-hidden size={12} strokeWidth={1.6} className="ml-1 inline align-baseline" />
                 <span className="sr-only"> {t("nav.newTab")}</span>
                 <span className="block text-xs text-ink-2">{p.authors}, {p.year}</span>
               </a>
@@ -291,7 +295,6 @@ function Facts({ view }: { view: ModelView }) {
             {view.doc_url && (
               <a href={view.doc_url} target="_blank" rel="noreferrer" className="w-fit">
                 {t("md.facts.docs")}
-                <ExternalLink aria-hidden size={12} strokeWidth={1.6} className="ml-1 inline align-baseline" />
                 <span className="sr-only"> {t("nav.newTab")}</span>
               </a>
             )}

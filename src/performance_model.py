@@ -176,8 +176,12 @@ GPU_TABLE: dict[str, GpuSpec] = {
 
 # Disk throughput in IMAGES/second (includes TIFF decode + transform), calibrated
 # from the real I/O probes: Kaggle SSD ≈ 130 img/s. Override with a real measure.
+# "ram": a dataset loaded whole into memory (the MedMNIST .npz; DatasetCard.in_memory) reads no
+# file per image, so there is no disk floor. Not fitted: checked out of sample on the 82 MedMNIST
+# runs of logs/ (3060 Ti, V100 and T4, 20/12/2026), whose median |epoch-time error| was 366 % with the
+# SSD floor and is 18.5 % without it (docs/performance_model.md, section 2, "Dataset en memoria").
 DISK_RIO: dict[str, float] = {
-    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "unknown": 130.0,
+    "nvme": 220.0, "ssd": 130.0, "hdd": 45.0, "nfs": 100.0, "ram": math.inf, "unknown": 130.0,
 }
 
 # Nominal interconnect bandwidth in bytes/s, used as the all-reduce bus bandwidth when a GPU
@@ -197,10 +201,15 @@ class ModelSpec:
     calibrated: bool = True  # False = profiled automatically (its time is not calibrated on its own runs)
     # GB that autograd saves for the backward pass of one image (fp32, parameters excluded;
     # src/model_profile.saved_activation_gb). Two uses: the memory-TRAFFIC feature of the
-    # three-term throughput model and, times K, the activation term of the VRAM estimate
+    # three-term throughput model and, times K, the activation term of the fp32 VRAM estimate
     # (estimate_vram_gb). None = not measured: the throughput falls back to the FLOPs-only MFU
     # estimate and the VRAM to ``act_gb_per_img``.
     saved_gb_per_img: float | None = None
+    # The same bytes counted under CPU autocast (saved_activation_gb(..., amp=True)): what each
+    # operation really keeps in 2 B and what stays in 4 B. The activation term of the AMP/bf16
+    # VRAM estimate (K_SAVED_AUTOCAST); None = not measured: AMP falls back to
+    # K_SAVED_AMP × saved_gb_per_img.
+    saved_amp_gb_per_img: float | None = None
 
 
 # Curated from timm / the literature (forward GFLOPs at 224²).
@@ -214,13 +223,20 @@ class ModelSpec:
 # T4), the others scaled by hidden_dim×layers; resnet/effnet are estimates.
 # saved_gb_per_img: measured with src/model_profile.saved_activation_gb(name, 3, 19, 224)
 # on 23/11/2026 (CPU, flash attention, parameters excluded).
+# saved_amp_gb_per_img: the same with amp=True (CPU autocast, bf16), 19/12/2026.
 MODEL_TABLE: dict[str, ModelSpec] = {
-    "vit_tiny_patch16_224":  ModelSpec("vit_tiny_patch16_224", 5.7, 1.3, 0.024, saved_gb_per_img=0.0300),
-    "vit_small_patch16_224": ModelSpec("vit_small_patch16_224", 22.0, 4.6, 0.047, saved_gb_per_img=0.0594),
-    "vit_base_patch16_224":  ModelSpec("vit_base_patch16_224", 85.8, 17.6, 0.093, saved_gb_per_img=0.1182),
-    "vit_large_patch16_224": ModelSpec("vit_large_patch16_224", 303.0, 61.6, 0.260, saved_gb_per_img=0.3124),
-    "resnet50":              ModelSpec("resnet50", 25.6, 4.1, 0.100, saved_gb_per_img=0.0863),
-    "efficientnet_b0":       ModelSpec("efficientnet_b0", 5.3, 0.4, 0.060, saved_gb_per_img=0.0885),
+    "vit_tiny_patch16_224":  ModelSpec("vit_tiny_patch16_224", 5.7, 1.3, 0.024, saved_gb_per_img=0.0300,
+                                    saved_amp_gb_per_img=0.0169),
+    "vit_small_patch16_224": ModelSpec("vit_small_patch16_224", 22.0, 4.6, 0.047, saved_gb_per_img=0.0594,
+                                    saved_amp_gb_per_img=0.0334),
+    "vit_base_patch16_224":  ModelSpec("vit_base_patch16_224", 85.8, 17.6, 0.093, saved_gb_per_img=0.1182,
+                                    saved_amp_gb_per_img=0.0664),
+    "vit_large_patch16_224": ModelSpec("vit_large_patch16_224", 303.0, 61.6, 0.260, saved_gb_per_img=0.3124,
+                                    saved_amp_gb_per_img=0.1758),
+    "resnet50":              ModelSpec("resnet50", 25.6, 4.1, 0.100, saved_gb_per_img=0.0863,
+                                    saved_amp_gb_per_img=0.0442),
+    "efficientnet_b0":       ModelSpec("efficientnet_b0", 5.3, 0.4, 0.060, saved_gb_per_img=0.0885,
+                                    saved_amp_gb_per_img=0.0444),
 }
 
 # Bytes per parameter when only storing the model (no optimizer), by precision.
@@ -325,12 +341,13 @@ def estimate_act_gb_per_img(gflops_fwd: float, convolutional: bool = False) -> f
 
 def spec_from_profile(name: str, params_m: float, gflops_fwd: float,
                       convolutional: bool = False,
-                      saved_gb_per_img: float | None = None) -> ModelSpec:
+                      saved_gb_per_img: float | None = None,
+                      saved_amp_gb_per_img: float | None = None) -> ModelSpec:
     """ModelSpec for a profiled model: measured params/FLOPs (and, when given, saved
-    activation GB for the throughput model) + estimated activation memory."""
+    activation GB, in fp32 and under autocast) + estimated activation memory."""
     return ModelSpec(name, params_m, gflops_fwd,
                      estimate_act_gb_per_img(gflops_fwd, convolutional), calibrated=False,
-                     saved_gb_per_img=saved_gb_per_img)
+                     saved_gb_per_img=saved_gb_per_img, saved_amp_gb_per_img=saved_amp_gb_per_img)
 
 
 # ── Parameter estimators ─────────────────────────────────────────────────────────
@@ -461,10 +478,11 @@ def train_throughput(model: ModelSpec, gpu: GpuSpec, precision: str, batch_per_g
 
 def estimate_rio(disk_type: str = "ssd", nfs: bool = False,
                  measured: float | None = None) -> float:
-    """Disk throughput r_io (img/s). A measured probe wins; otherwise the table."""
+    """Disk throughput r_io (img/s). A measured probe wins; otherwise the table. A dataset held
+    in memory ("ram") reads no file, wherever the files came from, so NFS does not apply to it."""
     if measured and measured > 0:
         return measured
-    key = "nfs" if nfs else disk_type
+    key = "nfs" if nfs and disk_type != "ram" else disk_type
     return DISK_RIO.get(key, DISK_RIO["unknown"])
 
 
@@ -562,6 +580,21 @@ K_SAVED_AMP_WINDOWED: float = 0.64
 # get this K but were NOT measured; other windowed architectures take the common K.
 # hiera_*_abswin_* (and maxvit) are excluded on purpose.
 WINDOWED_PREFIXES: tuple[str, ...] = ("swin_", "swinv2")
+# AMP/bf16 with the saved bytes counted under autocast (ModelSpec.saved_amp_gb_per_img, 19/12/2026;
+# docs/performance_model.md §3.1, "Bajo autocast"; CPU autocast with CUDA's fp32 policy emulated):
+# Peak = 16·P + K · saved_amp · batch, with the static term BYTES_PER_PARAM_GRAD_OPT and no fp16
+# copy term (both free: 15.8 B/param, K 1.025). One K for every family, Swin included: least squares
+# on the relative error over the 109 AMP points of docs/research/datos/memoria_bytes_guardados.csv
+# without maxvit (fit 1.0231; mean |error| 1.2 %, max 5.0 %; with K fitted leaving out each family,
+# 1.4 % / 5.2 %). Per family the slope is 1.00-1.05: what is saved plus the backward's transient
+# buffers. Out-of-sample (docs/research/datos/memoria_autocast_validacion.csv, each configuration
+# once): on one GPU (47: real runs of ViT-S, MatViT and XCiT-S, the elastic-cost study, the 1536 px
+# V100 probe, ViT-B on a T4) the mean |error| drops from 12.1 % to 3.7 % (max 11.8 %), mostly short
+# and more so for small networks (ViT-Ti -2.5 to -11.8 %, not in the calibration); with DDP on 2 × T4
+# (8) it goes from 5.7 % to 7.3 %, short in both: what DDP adds is not modelled.
+# scripts/memory_autocast_study.py. maxvit gets no autocast figure (saved_activation_gb refuses it:
+# its masked attention would keep the N×N matrix in the CPU count, not on the GPU).
+K_SAVED_AUTOCAST: float = 1.02
 
 
 def saved_bytes_factor(model: ModelSpec, precision: str) -> float:
@@ -577,15 +610,57 @@ def uses_saved_memory_model(model: ModelSpec) -> bool:
     return model.saved_gb_per_img is not None and model.saved_gb_per_img > 0
 
 
+def uses_autocast_memory_model(model: ModelSpec, precision: str) -> bool:
+    """True when the AMP/bf16 activations come from the bytes saved under autocast."""
+    return (precision in ("amp", "bf16") and model.saved_amp_gb_per_img is not None
+            and model.saved_amp_gb_per_img > 0)
+
+
+@dataclass(frozen=True)
+class VramTerms:
+    """The terms of :func:`estimate_vram_gb` for ONE GPU before dividing by ``stages``."""
+    weights_opt_gb: float     # weights + gradients + Adam (ZeRO-1 share), + fp16 copy if counted
+    act_gb: float             # activations of the batch
+    overhead_gb: float        # CUDA_OVERHEAD_GB on the by-rule path, 0 on the fitted ones
+    source: str               # "autocast" | "saved" | "rule"
+    k: float | None = None    # K of the saved-bytes paths
+    saved_gb: float | None = None  # per-image saved GB those paths multiply
+    fp16_copy: bool = False   # the extra 2 B/param fp16 copy is counted
+
+
+def vram_terms(model: ModelSpec, batch: int, precision: str = "fp32",
+               optimizer_shards: int = 1) -> VramTerms:
+    """Breakdown of the VRAM estimate (see :func:`estimate_vram_gb`); the CLI and the web show it."""
+    p = model.params_m * 1e6
+    static_gb = BYTES_PER_PARAM_GRAD_OPT * p / 1e9
+    if optimizer_shards > 1:
+        static_gb -= (1 - 1 / optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * p / 1e9
+    amp = precision in ("amp", "bf16")
+    if uses_autocast_memory_model(model, precision):
+        return VramTerms(static_gb, K_SAVED_AUTOCAST * model.saved_amp_gb_per_img * batch, 0.0,
+                         "autocast", K_SAVED_AUTOCAST, model.saved_amp_gb_per_img)
+    if amp:
+        static_gb += 2 * p / 1e9               # extra fp16 copy of weights+grad
+    if uses_saved_memory_model(model):
+        k = saved_bytes_factor(model, precision)
+        return VramTerms(static_gb, k * model.saved_gb_per_img * batch, 0.0, "saved", k,
+                         model.saved_gb_per_img, fp16_copy=amp)
+    act_gb = model.act_gb_per_img * batch * (0.6 if amp else 1.0)   # half-precision activations
+    return VramTerms(static_gb, act_gb, CUDA_OVERHEAD_GB, "rule", fp16_copy=amp)
+
+
 def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
                      stages: int = 1, optimizer_shards: int = 1) -> float:
     """Peak VRAM (GB) for training: weights+grad+optimizer + activations (+ overhead).
 
-    With a measured ``saved_gb_per_img`` the activations are ``K · saved · batch`` (see
+    Under AMP/bf16 with a measured ``saved_amp_gb_per_img`` (the saved bytes counted under
+    autocast) the peak is ``16 B · P + K_SAVED_AUTOCAST · saved_amp · batch``: the share of each
+    tensor kept in 2 B is measured, not assumed, so one K holds for ViTs, CNNs and Swin. Otherwise,
+    with a measured ``saved_gb_per_img`` the activations are ``K · saved · batch`` (see
     :func:`saved_bytes_factor`): that figure grows with the resolution and the architecture, so
-    the estimate holds at 1536 px and for CNNs. Without it, the model's per-image figure
+    the estimate holds at 1536 px and for CNNs. Without either, the model's per-image figure
     (``act_gb_per_img``, by rule for unmeasured models) × 0.6 under AMP, plus CUDA_OVERHEAD_GB.
-    The saved-bytes fit already is the ``max_memory_allocated`` peak, so it adds no overhead
+    The saved-bytes fits already are the ``max_memory_allocated`` peak, so they add no overhead
     (the CUDA context, 0.3-0.5 GB, is left to USABLE_VRAM_FRACTION).
     ``stages > 1`` (model parallel / pipeline): each GPU holds ~1/stages of the blocks,
     so of the weights, optimizer state and the activations of the batch (GPipe keeps those
@@ -593,19 +668,8 @@ def estimate_vram_gb(model: ModelSpec, batch: int, precision: str = "fp32",
     ``optimizer_shards = N > 1`` (ZeRO-1, DDP only): each GPU keeps 1/N of Adam's state, so the
     peak drops by ``(1 − 1/N) · 8 B · P`` (see ADAM_STATE_BYTES_PER_PARAM); weights and gradients
     stay whole. With 1 (default) the result is the plain one."""
-    p = model.params_m * 1e6
-    weights_opt_gb = BYTES_PER_PARAM_GRAD_OPT * p / 1e9
-    if optimizer_shards > 1:
-        weights_opt_gb -= (1 - 1 / optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * p / 1e9
-    if precision in ("amp", "bf16"):
-        weights_opt_gb += 2 * p / 1e9          # extra fp16 copy of weights+grad
-    if uses_saved_memory_model(model):
-        act_gb = saved_bytes_factor(model, precision) * model.saved_gb_per_img * batch
-        return (weights_opt_gb + act_gb) / max(1, stages)
-    act_gb = model.act_gb_per_img * batch
-    if precision in ("amp", "bf16"):
-        act_gb *= 0.6                          # half-precision activations
-    return (weights_opt_gb + act_gb) / max(1, stages) + CUDA_OVERHEAD_GB
+    t = vram_terms(model, batch, precision, optimizer_shards)
+    return (t.weights_opt_gb + t.act_gb) / max(1, stages) + t.overhead_gb
 
 
 def fits_in_memory(model: ModelSpec, gpu: GpuSpec, batch: int,
@@ -1011,10 +1075,12 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     if precision != "fp32" and ep.bottleneck == "io":
         notes.append(tr("I/O floor active under this precision: if the dataset is RAM-cached "
                         "the real run stays compute-bound and uses ~half this time/energy — "
-                        "pass a measured throughput (rc/rio) to calibrate.",
+                        "pass a measured throughput (rc/rio) to calibrate, or disk 'ram' if the "
+                        "dataset is loaded whole into memory.",
                         "Límite de E/S activo con esta precisión: si el dataset está en la caché "
                         "de RAM, el run real sigue limitado por cómputo y usa ~la mitad de este "
-                        "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar."))
+                        "tiempo y energía; pasar un throughput medido (rc/rio) para calibrar, o "
+                        "el disco 'ram' si el dataset se carga entero en memoria."))
 
     return Prediction(
         strategy=strategy, model_name=model.name, gpu_name=gpu.name, n_gpus=n_gpus,

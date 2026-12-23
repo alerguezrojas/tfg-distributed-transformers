@@ -124,3 +124,27 @@ def get_run_setup(run_id: str, store: RunStore = Depends(get_store)) -> schemas.
     if run is None:
         raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
     return predictor.run_setup(store, run)
+
+
+@router.get("/runs/{run_id}/estimate", response_model=schemas.RunLiveEstimate,
+            summary="The predictor's answer for a run's own setup (live console)")
+def get_run_estimate(run_id: str, store: RunStore = Depends(get_store),
+                     pred: predictor.Predictor = Depends(get_predictor)) -> schemas.RunLiveEstimate:
+    """Epoch time, images per second, peak memory and energy the predictor gives for the run's
+    recorded setup, without its measurements. Read-only; it may profile the model the first time."""
+    run = store.get(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
+    return predictor.run_live_estimate(pred, run)
+
+
+@router.get("/runs/{run_id}/check", response_model=schemas.RunCheckView,
+            summary="A run against its prediction and a benchmark of the same setup")
+def get_run_check(run_id: str, store: RunStore = Depends(get_store),
+                  pred: predictor.Predictor = Depends(get_predictor)) -> schemas.RunCheckView:
+    """Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,
+    image size, batch and precision (if there is one) and as the run measured them."""
+    run = store.get(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=tr("Run not found", "Run no encontrado"))
+    return predictor.run_check(pred, run)

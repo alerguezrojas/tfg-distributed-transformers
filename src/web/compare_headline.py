@@ -78,9 +78,12 @@ def _setup_of(s: Series) -> tuple[str, bool] | None:
 
 
 def _finished(s: Series) -> bool:
-    """False if a run of the series has fewer epochs than planned and no sign of having ended."""
+    """False if a run of the series has fewer epochs than planned and no sign of having ended, or
+    if its time or energy budget cut it."""
     for r, df in zip(s.runs, s.dfs):
         m = r.meta
+        if m is not None and m.budget_stop:      # cut by its budget: its cost is not the whole one
+            return False
         if m is None or m.epochs is None or m.log_finished or m.early_stop_epoch is not None:
             continue
         if len(df) < m.epochs:

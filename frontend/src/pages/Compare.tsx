@@ -11,6 +11,7 @@ import {
   SpeedSection,
   type Ctx,
 } from "../components/compare/CompareSections";
+import { DatasetStrip } from "../components/compare/DatasetStrip";
 import { DiffSection } from "../components/compare/DiffSection";
 import { FinalTable } from "../components/compare/FinalTable";
 import { RunPicker } from "../components/compare/RunPicker";
@@ -110,10 +111,14 @@ function Comparison({
     placeholderData: keepPreviousData,
   });
   const view = ids.length >= 2 ? q.data : undefined;
-  const datasets = [...new Set(rows.map((r) => r.dataset))].sort();
+  // Each chosen run wears the colour it has in the charts below; those averaged together share it.
+  const colorOf = useMemo(() => {
+    const colors = compareColors(dark);
+    return new Map(view?.series.flatMap((s, i) => s.run_ids.map((id) => [id, colors[i % colors.length]!] as const)));
+  }, [view, dark]);
 
   return (
-    <Page className="flex flex-col gap-10 md:gap-12">
+    <Page className="flex flex-col gap-4">
       <header className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline gap-x-4">
           <PageTitle>{t("cmp.title")}</PageTitle>
@@ -122,23 +127,14 @@ function Comparison({
             {view && t("cmp.rankedBy", { metric: view.metric_name })}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          {datasets.length > 1 && (
-            <label className="flex items-center gap-2 text-ui text-ink-2">
-              {t("cmp.dataset")}
-              <Select
-                value={state.dataset}
-                aria-label={t("cmp.dataset")}
-                onChange={(e) => update({ dataset: e.target.value, runs: defaultRuns(rows, e.target.value), ref: null, baseline: null })}
-              >
-                {datasets.map((d) => (
-                  <option key={d} value={d}>
-                    {datasetName(d)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          )}
+        <DatasetStrip rows={rows} chosen={state.dataset} onChoose={(dataset) => update({ dataset, runs: defaultRuns(rows, dataset), ref: null, baseline: null })} />
+        <RunPicker
+          pool={pool}
+          selected={ids}
+          colorOf={colorOf}
+          onChange={(runs) => update({ runs, baseline: null, ref: state.ref && runs.includes(state.ref) ? state.ref : null })}
+        />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 empty:hidden">
           {view?.can_aggregate && (
             <Segmented
               label={t("cmp.seedGroup")}
@@ -152,11 +148,6 @@ function Comparison({
           )}
           {view && <ReferencePicker view={view} state={state} update={update} />}
         </div>
-        <RunPicker
-          pool={pool}
-          selected={ids}
-          onChange={(runs) => update({ runs, baseline: null, ref: state.ref && runs.includes(state.ref) ? state.ref : null })}
-        />
       </header>
 
       {ids.length < 2 && <EmptyState>{t("cmp.selectTwo")}</EmptyState>}
@@ -212,7 +203,7 @@ function Results({ view, ids, state, update, dark }: { view: CompareView; ids: s
   return (
     <>
       {view.headline && (
-        <p className="m-0 max-w-[880px] text-[clamp(20px,2.4vw,26px)] leading-[1.4] tracking-[-0.01em]">
+        <p className="m-0 max-w-[110ch] text-base">
           {fillTemplate(view.headline.template, distinct).map((f, i) =>
             f.name ? (
               <strong key={i} className="font-semibold">

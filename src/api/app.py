@@ -13,17 +13,21 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import Response
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (cases, compare, dataset_routes, datasets, errors, inside, launch_routes, model_catalog, model_routes,
+from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+                     launch_routes, live_stream, model_catalog,
+                     model_routes,
                      monitor_views,
-                     predictor, predictor_routes, replay, schemas, training, xray)
+                     predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api import write_security
 from src.api.service import RunStore
@@ -124,6 +128,28 @@ def get_log(run_id: str, lines: int = Query(default=training.DEFAULT_LOG_LINES, 
     can say it is showing the tail) and the lines that report an anomaly. A log over
     ``PARAVIT_WEB_MAX_BYTES`` is not read."""
     return training.log_view(_run_or_404(store, run_id), lines)
+
+
+@router.get("/runs/{run_id}/stream", summary="Live stream of events and log (SSE)",
+            response_class=StreamingResponse,
+            responses={200: {"content": {"text/event-stream": {}},
+                             "description": "Server-Sent Events: update, end"}})
+async def get_stream(run_id: str, request: Request,
+                     last_event_id: str | None = Header(default=None, max_length=64),
+                     cursor: str | None = Query(default=None, max_length=64),
+                     store: RunStore = Depends(get_store)) -> StreamingResponse:
+    """What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).
+    It resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without
+    either, it starts with the whole events file and the tail of the log. It ends when the run does
+    (a run without ``run_end``: with the state the Run page gives it)."""
+    run = _run_or_404(store, run_id)
+    start = live_stream.Cursor.parse(last_event_id) or live_stream.Cursor.parse(cursor)
+    # The Run page's state: how a run without run_end (one that only has a log) ended.
+    known = (await run_in_threadpool(store.summary, run)).state
+    body = live_stream.stream(run.events_path, run.log_path, start, request.is_disconnected,
+                              known_status=known)
+    return StreamingResponse(body, media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.get("/runs/{run_id}/layers", response_model=schemas.RunLayers, summary="Layer heatmaps")
@@ -328,6 +354,43 @@ def get_xray_step(run_id: str, epoch: int = Query(ge=0),
     return _xray_call(xray.step, _run_or_404(store, run_id), epoch)
 
 
+@router.get("/runs/{run_id}/flow", response_model=schemas.FlowIndex,
+            summary="The network in motion: what was recorded")
+def get_flow(run_id: str, store: RunStore = Depends(get_store)) -> schemas.FlowIndex:
+    """Sizes of the network, followed images, and every snapshot of the training with the answer the
+    network gave. Without recording: 200 with ``available: false`` and the reason."""
+    return _xray_call(flow.index, _run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/flow/frame", response_model=schemas.FlowFrame,
+            summary="Attention and neurons of one image at one step")
+def get_flow_frame(run_id: str, step: int = Query(ge=0), sample: int = Query(default=0, ge=0),
+                   store: RunStore = Depends(get_store)) -> schemas.FlowFrame:
+    """Attention of the class token per head and the activation of every MLP neuron (404 if that
+    step or image was not recorded)."""
+    return _xray_call(flow.frame, _run_or_404(store, run_id), step, sample)
+
+
+@router.get("/runs/{run_id}/flow/neuron", response_model=schemas.FlowNeuron,
+            summary="One neuron through the training")
+def get_flow_neuron(run_id: str, block: int = Query(ge=0), neuron: int = Query(ge=0),
+                    sample: int = Query(default=0, ge=0),
+                    store: RunStore = Depends(get_store)) -> schemas.FlowNeuron:
+    """Activation of one MLP neuron for one image at every recorded step."""
+    return _xray_call(flow.neuron, _run_or_404(store, run_id), sample, block, neuron)
+
+
+@router.get("/runs/{run_id}/flow/tensors", response_model=schemas.FlowTensors,
+            summary="Every matrix of one block")
+def get_flow_tensors(run_id: str, step: int = Query(ge=0), block: int = Query(ge=0),
+                     tokens: bool = Query(default=False, description="Only `x` and `out`: the tokens "
+                                          "that come in and go out."),
+                     store: RunStore = Depends(get_store)) -> schemas.FlowTensors:
+    """All the matrices the first image goes through in ``block`` and the weights that produce them
+    (only at ``tensor_steps``)."""
+    return _xray_call(flow.tensors, _run_or_404(store, run_id), step, block, tokens)
+
+
 def _selection(store: RunStore, runs: str) -> list:
     """The runs of ``?runs=`` (see :func:`compare.resolve_runs`) or the HTTP error they deserve."""
     try:
@@ -436,6 +499,10 @@ class LanguageMiddleware:
             i18n.reset_lang(token)
 
 
+#: Vite names each built file after its content: a new build has other names, so they never go stale.
+ASSET_CACHE = "public, max-age=31536000, immutable"
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with the single-page-app fallback: an unknown path serves ``index.html``
     (the React router resolves it). The API keeps its own 404s."""
@@ -444,11 +511,17 @@ class SPAStaticFiles(StaticFiles):
         if path == "api" or path.startswith("api/"):
             raise StarletteHTTPException(status_code=404)
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            # The page names the files of its build: it is asked for every time (a 304 if it is the same).
+            known = path.startswith("assets/")
+            response.headers["Cache-Control"] = ASSET_CACHE if known else "no-cache"
+            return response
         except StarletteHTTPException as exc:
             if exc.status_code != 404:
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
 
 
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
@@ -459,8 +532,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # No /docs or /redoc: they load Swagger UI from a CDN without SRI, in the API's own origin.
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
-                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch routes "
-                              "write (docs/web_v2.md); the rest is read-only.")
+                  description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
+                              "download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -473,15 +546,21 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
     app.add_middleware(LanguageMiddleware)
+    # Text only: it leaves out the pictures and the live stream (text/event-stream) by itself.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
+    app.state.explore = explore.Explorer(app.state.store, app.state.datasets, base / "jobs")
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
+    app.include_router(queue_routes.router)
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
+    app.include_router(explore_routes.router)
+    app.include_router(benchmark_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
@@ -493,8 +572,9 @@ def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = 
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root, read_only=read_only, token=token), host=HOST, port=port,
-                log_level="info")
+    app = create_app(root, read_only=read_only, token=token)
+    app.state.store.warm()
+    uvicorn.run(app, host=HOST, port=port, log_level="info")
 
 
 def dist_ready(dist: Path | None = None) -> bool:

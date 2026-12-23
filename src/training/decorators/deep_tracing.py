@@ -133,6 +133,10 @@ class DeepTracingDecorator(TracingDecorator):
             raise ValueError("--trace deep (batch-table) usa su propio bucle de entrenamiento, "
                              "que no acumula gradientes: quiten training.grad_accum_steps "
                              "o la inspección batch-table")
+        if self._needs_own_train_loop() and getattr(self._trainer, "ema_decay", None):
+            raise ValueError("--trace deep (batch-table) usa su propio bucle de entrenamiento y no "
+                             "recupera los pesos de entrenamiento tras validar con la media: "
+                             "quiten training.ema_decay o la inspección batch-table")
         prec = getattr(self._trainer, "precision", "fp32")
         if self._needs_own_train_loop() and prec not in ("fp32", None):
             self._emit(f"[aviso] --trace deep (batch-table) corre en fp32; la precisión "
@@ -170,8 +174,8 @@ class DeepTracingDecorator(TracingDecorator):
 
     def _fwd_hook(self, name: str):
         def hook(_m, _i, output):
-            if not isinstance(output, torch.Tensor):
-                return
+            if not isinstance(output, torch.Tensor) or not torch.is_grad_enabled():
+                return                       # a monitor's observation forward, not a training step
             with torch.no_grad():
                 # detach() drops autograd graph; float() avoids precision loss on fp16
                 f = output.detach().float()

@@ -130,3 +130,11 @@ de una hora, ha caído el vigilante o el nodo de login. Un script de bash que se
 edita ni se actualiza con `git pull` (bash lo lee a trozos): para código nuevo, un *worktree* aparte
 (`git worktree add ~/paravit_wt <commit>`) con el `.venv` del repositorio principal.
 
+## 5. Seguir un entrenamiento desde la web local
+
+Los logs de un run de VERODE se quedan en el clúster hasta que se copian. Para verlos en directo en
+la página *Active* de la web (`paravit web`), `paravit sync --machine verode` los trae a
+`logs/verode/` cada pocos segundos reutilizando la conexión SSH maestra que abre el autor (nunca pide
+ni guarda contraseñas; el host y el usuario no están en el repositorio). Pasos, formato del estado y
+desfase de reloj: [`docs/web_v2.md`](../docs/web_v2.md#seguir-un-clúster-remoto-paravit-sync). La
+sección `remote:` de `configs/machines/verode.yaml` lista las carpetas de logs y el comando de la cola.

@@ -112,6 +112,76 @@ comando que la CLI, como proceso aparte que sobrevive a la web). Todo el código
 | `POST /api/launch` | Revalida todo y lanza; devuelve el job (idempotente por clave) |
 | `GET /api/jobs`, `GET /api/jobs/{id}` | Lista y detalle (estado, cola de la salida, `run_id` cuando existe su manifiesto) |
 | `POST /api/jobs/{id}/stop` | SIGTERM y luego SIGKILL, solo a lo que `runner` verifica como suyo |
+| `GET /api/launch/prefill?run=<id>` (o `?job=<id>`) | Sin efectos: el formulario de un run o un job reconstruido, con `notes` y `source` (ver «Relanzar con cambios») |
+| `GET /api/queue` | La cola: pendientes en orden, estado del trabajador (`running`, `paused`, `stopped`) y los 10 últimos que salieron, con su `job_id` o el motivo |
+| `POST /api/queue` | Mismo cuerpo que `/launch` (clave de idempotencia y `confirm_warnings`); revalida y añade al final; arranca el trabajador si no hay uno vivo |
+| `DELETE /api/queue/{id}`, `POST /api/queue/{id}/move` | Quitar un pendiente (404 si ya salió); subir o bajar un puesto (`{"direction": "up" \| "down"}`; 409 si ya está en el extremo) |
+| `POST /api/queue/pause`, `POST /api/queue/resume` | Pausar o reanudar (reanudar arranca el trabajador si hay pendientes) |
+
+**Cola de trabajos (`src/jobs/job_queue.py`, `queue_worker.py`).** Una entrada de la cola no es un
+job: son ficheros `jobs/queue/<seq>_<id>.json` con el `JobSpec` validado, quién y cuándo, y su
+orden es el del nombre (mover es intercambiar dos `seq`). Un trabajador (`python -m
+src.jobs.queue_worker`, proceso aparte con `start_new_session` y salida en
+`jobs/queue/worker.log`) toma la primera entrada **solo cuando ningún job está en marcha** (sondeo
+cada 5 s; cuentan también los jobs que no vienen de la cola), la revalida (`JobSpec.validate` y
+preflight: con errores la descarta, con el motivo, y sigue; un aviso como «GPU en uso» no la
+descarta porque la persona ya lo confirmó), la lanza con `runner.launch` y espera a que termine.
+La entrada pasa a `jobs/queue/done/` (se guardan 50) con el `job_id` resultante o el motivo. Un
+job de la cola que falla **no detiene** la cola. El módulo se llama `job_queue` y no `queue` porque
+`wrap.py` se ejecuta como script con esta carpeta primera en `sys.path` y taparía el `queue` de la
+biblioteca estándar.
+
+- *Instancia única:* el trabajador toma `flock(LOCK_EX | LOCK_NB)` sobre `jobs/queue/.lock` y lo
+  mantiene mientras vive; si ya hay otro, sale en el acto. El núcleo suelta el cerrojo si el
+  proceso muere, así que un trabajador caído nunca bloquea al siguiente. `worker_alive` prueba el
+  mismo cerrojo; las lecturas no crean ficheros (tampoco con `--read-only`).
+- *Si muere a mitad:* los jobs en marcha no se tocan (tienen su propia sesión). La entrada que
+  estaba lanzando ya se había movido a `done/` como `launching` **antes** de lanzar, así que al
+  arrancar el siguiente trabajador pasa a `interrupted` y no se reintenta (como mucho una vez, nunca
+  dos). El resto sigue pendiente hasta que se encole algo o se reanude (`ensure_worker`).
+- *Sin entradas huérfanas:* un trabajador que arranca reintenta el cerrojo 2 s (puede coincidir con
+  otro que sale) y, al soltarlo, vuelve a mirar `pending()` y `paused`: si queda algo, retoma el
+  cerrojo y sigue. Si aun así no hay trabajador (murió, o el servidor cayó antes de arrancarlo), la
+  página muestra «Resume» con entradas pendientes, y `resume` arranca uno.
+- *Esperar no es descartar:* el trabajador mira la primera entrada **sin tomarla** y espera (sondeo
+  de 5 s) si una GPU elegida tiene memoria ocupada por algo que no es un job (otro usuario, un
+  `paravit train` en primer plano), si un `--detach` se coló entre `busy()` y la toma, o si
+  `nvidia-smi` devolvió una lista vacía (un parpadeo; tras 60 sondeos seguidos se descarta con
+  motivo). Solo se descarta lo que no puede arreglarse esperando (spec inválido, config o dataset
+  que ya no están, GPU inexistente). Al encolar, el aviso «GPU en uso» solo sale si la memoria
+  ocupada no la explica un job de ParaViT en marcha.
+- *Entradas dañadas:* una entrada editada a mano (`spec` que no es un dict, `queued` no numérico) se
+  ignora al leer la cola (`GET /api/queue` y `paravit jobs queue` no fallan); una que pasa ese filtro
+  pero lanza cualquier excepción se descarta con su motivo y la cola sigue.
+- *Sin `/proc`* (macOS) `runner.status` siempre devuelve `unknown`: el trabajador cuenta como
+  ocupado todo job `unknown` lanzado hace menos de 6 h, así que no los lanza en tanda; un job
+  caído sin `exit.json` bloquea la cola hasta entonces (quitarlo de `jobs/` o esperar).
+- *Sin `fcntl`* (Windows) la cola queda desactivada: `fcntl` se importa al usarlo, `paravit web`
+  arranca igual, las lecturas funcionan, `check` da `can_queue: false` y las escrituras responden
+  503 (`--queue` y `jobs queue` dan un error con el motivo). `train --detach` sigue valiendo.
+- *Motivos del histórico:* los fijos del trabajador (entrada interrumpida) salen en el idioma de la
+  petición; los que vienen de `JobSpec.validate` o del preflight se muestran tal cual, en inglés.
+  Reintentar un `POST /api/queue` con la misma clave cuando la entrada ya salió devuelve esa
+  entrada (`position: 0`, `already_queued`); si se quitó a mano, 409.
+- *Pausa:* el fichero `jobs/queue/paused`; el trabajador acaba el job en curso y sale sin tomar
+  más. `resume` lo borra y, si hay pendientes, arranca otro trabajador.
+- *Al encolar:* el chequeo ignora «ningún job en las mismas GPU» (para eso está la cola), pero no
+  el resto ni los avisos; `check` devuelve `can_queue` y `queue_needs_confirmation` aparte de
+  `can_launch`. Las claves de idempotencia de la cola llevan el prefijo `queue:`, así que no chocan
+  con las de `/launch`.
+
+**Relanzar con cambios (`src/api/prefill.py`).** `GET /api/launch/prefill` devuelve el formulario
+de un run (`?run=`) o de un job (`?job=`); nada se lanza. De un job sale su `spec` (lo que se
+lanzó); de un run, del job que lo lanzó si su `job.json` sigue ahí y, si no, de su manifiesto
+`run_<sello>.json` (`mode` da la estrategia, `command` se lee con `shlex`: `--config`, `--model`,
+`--epochs`, `--seed`, `--batch-size`, `--precision`, `--set`, opciones de registro; lo que falta
+sale de la `config` del manifiesto). Lo que no cabe en el formulario va a `notes` y no se inventa:
+config que ya no existe, opciones (`--xray`, `--resume`, `--set` de claves no permitidas, perfil de
+máquina), GPU que esta máquina no tiene, run de otro entorno (rutas y GPU) o sin manifiesto. La web
+abre `/launch?from=run:<id>` (o `job:<id>`) desde la cabecera del run y del detalle del job, muestra
+«Based on run …», las notas y un diff de lo que se cambia respecto al original («Changed: epochs
+10 → 20»; los campos cambiados llevan un filo de acento). Se pide una sola vez: el punto de partida
+no se mueve mientras se edita.
 
 **Coste medido del registro (`overhead`).** Si el formulario activa el monitor o `--trace deep`,
 `check` devuelve `overhead` con lo que esas opciones costaron en runs anteriores, nunca una
@@ -141,7 +211,7 @@ Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
 | Amenaza | Defensa |
 |---|---|
-| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch` o `stop`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
+| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop` o `queue`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
 | DNS rebinding | `TrustedHostMiddleware` (el nombre del `Host` solo puede ser `127.0.0.1` o `localhost`) y el chequeo de `Origin`; el servidor escucha solo en 127.0.0.1 |
 | Otro usuario de la misma máquina (puede llegar a 127.0.0.1) | Token de escritura al estilo Jupyter: `paravit web` genera `secrets.token_urlsafe(32)` al arrancar, lo guarda en `~/.cache/paravit/web_token` (0600, el fichero se recrea sin seguir enlaces) e imprime `http://127.0.0.1:<puerto>/?token=...`. Pedir cualquier página con el token correcto (comparación en tiempo constante) pone la cookie `paravit_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`) y redirige a la URL sin el token. `write_guard` exige la cookie en las rutas que escriben (403 con la instrucción si falta); las lecturas siguen abiertas y `check` no la exige. `paravit web --no-token` lo desactiva: entonces cualquier usuario local que alcance el puerto puede lanzar y parar jobs; úsese solo en una máquina de un solo usuario. El token llega ya generado a `create_app(token=...)`: no se lee el fichero en cada petición. Con `--read-only` no hay token (nada escribe) |
 | Doble clic o reintento | Clave de idempotencia generada por el cliente (16 a 64 caracteres), guardada con la huella del formulario: la misma clave devuelve el mismo job y no lanza otro; con otro formulario, 409. Un cerrojo cubre validar y lanzar, así que dos peticiones no pasan a la vez el preflight; el botón se desactiva y se ignora el segundo clic |
@@ -226,6 +296,146 @@ resumen y la energía usan todas las muestras. La energía es la integral trapez
 muestreada, no una medida. `RunDetail.live` (`epoch`, `epochs`, `batch`, `n_batches`) solo existe
 mientras el run está `running`. La ruta del log sale del `RunInfo` ya descubierto, nunca de la URL.
 
+### Flujo en directo (consola)
+
+Módulo `src/api/live_stream.py` (sin torch). Una sola ruta, de solo lectura:
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/runs/{run_id}/stream` | `text/event-stream` (Server-Sent Events). Sigue por posición en bytes el `events_*.jsonl` y el `train_*.log` del run y envía lo añadido desde la última lectura. Mensajes: `update` (`{"events": [...], "log": [{"n", "text", "anomaly"}]}`, con `"reset": true` si el fichero de eventos se sustituyó), `end` (`{"status"}`: `completed`, `early_stopped`, `failed`, `interrupted`, `stalled` o `unknown`) y un comentario `: ping` cada 15 s sin novedades |
+
+- **Reanudable.** Cada `update` lleva `id: <bytes de eventos>.<bytes del log>.<línea siguiente>`; el
+  navegador lo devuelve en `Last-Event-ID` al reconectar (o se pasa `?cursor=`) y el flujo sigue
+  ahí, sin repetir ni perder nada. Si el `run_end` ya se envió antes del cursor, responde `end` al
+  momento.
+- **Primera conexión:** todo el fichero de eventos y los últimos 64 KB del log (desde una línea
+  entera, con su número real). Más de 1 MB por fichero se envía en varios `update` seguidos, sin
+  esperar entre ellos.
+- **Solo líneas completas:** una línea a medio escribir espera a la siguiente lectura; de una línea
+  de más de 1 MB se descarta el primer MB para que no detenga el flujo (el resto llega como una
+  línea más); un fichero más corto que el cursor se ha sustituido y se vuelve a leer desde el
+  principio (si es el de eventos, el `update` lleva `reset` y el cliente empieza sus eventos de
+  nuevo).
+- **Eventos aligerados:** los del bucle (`epoch_start`, `batch`, `epoch_end`, `early_stop`,
+  `heartbeat`, `system`, `alert`, `run_end`) van enteros; `run_start` sin la configuración (con los
+  dispositivos de `env.devices`) y los de inspección (`layers`, `histograms`, `xray`...) solo con
+  tipo, momento y época: sus páginas los leen enteros.
+- **Final:** tras el `run_end`, o si nada se ha escrito en `DEFAULT_STALLED_AFTER_S` (180 s; un run
+  vivo escribe al menos el `heartbeat` cada 30 s), el servidor envía `end` y el cliente cierra. Sin
+  `run_end`, el estado es el que da la página Run si es final (los runs que solo tienen log: 103 de
+  los 271 del repositorio el 19/12/2026); si no, `stalled` para un run con eventos que se cortó y
+  `unknown` para uno solo con log. La lectura y el parseo van en un hilo aparte
+  (`run_in_threadpool`): un fichero de eventos grande no frena al resto de la API. A
+  los 30 min el servidor cierra la conexión y el navegador reconecta con su id (ninguna conexión
+  queda abierta indefinidamente). Lee los ficheros una vez por segundo y deja de leer en cuanto
+  el cliente se va.
+
+### Lo que está en curso (página *Active*)
+
+Módulo `src/api/live_board.py` (sin torch), ruta en `src/api/launch_routes.py`. No lanza ni para
+nada (también responde con `--read-only`); como `GET /api/jobs`, puede anotar en `jobs/<id>/job.json`
+el run de un trabajo recién lanzado:
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/live` | `LiveBoard`: `active` (runs `running` o `waiting` con un evento de los últimos 180 s, y `stalled` cuyo último evento tiene menos de un día), `ended` (runs con `run_end` en las últimas `RECENT_HOURS` = 12 h, como mucho 10), `jobs` (trabajos de la web sin run: arrancando o terminados antes de su primer evento) y `now` |
+
+- Cada run lleva su fila de Runs y lo que necesita la vista de conjunto: época y batch en curso,
+  fin previsto, mejor valor y época, img/s del último evento `batch` (si no, de la última época;
+  por proceso en `ddp`, `fsdp` y `heterogeneous`), la última muestra `system` de cada GPU, el
+  número de alertas por nivel con la última, y el trabajo de la web que lo lanzó.
+- **Entrenando pide un evento reciente**, no solo un fichero reciente: el estado de la web mira la
+  fecha del fichero, y una copia de logs que no la conserva (`cp`, `scp` sin `-p`) haría pasar por
+  vivo a un run muerto (y luego avisaría de que se quedó en silencio). Un run demasiado grande para
+  leerlo se coloca por la fecha y la cola de su fichero (`run_state`). Los runs sin eventos
+  (`--trace off`) salen mientras escriben su log, pero no pasan a terminados ni dan avisos: sin
+  `run_end` no se sabe cuándo acabaron.
+- **Coste:** antes de leer nada descarta, con un `stat`, los runs cuyos eventos y log no se han
+  tocado en el último día (unos 0,15 s con los 271 runs del repositorio al releer el registro). Los
+  que quedan salen de `RunStore` como en la página Runs: mientras un run escribe, cada consulta
+  vuelve a plegar su fichero de eventos entero (unos 0,1 s por cada 10 MB; el mayor del repositorio
+  tiene 9,3 MB). Si llegan runs con ficheros mucho mayores, el siguiente paso es un lector
+  incremental por fichero en `RunStore`.
+- **Una consulta, no un flujo por run:** la página y la cabecera piden la misma consulta
+  (`["live"]`) cada 5 s mientras algo entrena y cada 15 s si no, también con la pestaña en segundo
+  plano (`refetchIntervalInBackground`). El navegador limita las conexiones por origen, así que
+  abrir un SSE por run no escalaría.
+- **Avisos del navegador** (`useLiveNotices`, montado en `Layout`): comparando una respuesta con la
+  anterior, avisa cuando un run termina (con su estado y mejor valor), falla, se detiene a mano, se
+  queda en silencio o lanza una alerta crítica nueva, y cuando un trabajo de la web falla (o se
+  detiene: código de salida negativo) antes de entrenar. Los
+  activa el lector con un botón (el navegador pide permiso; la elección se guarda en
+  `localStorage`), solo funcionan con una pestaña de la web abierta y no repiten lo que ya había
+  pasado al abrirla. Clicar un aviso abre el run o el trabajo.
+- La cabecera muestra junto a *Active* cuántos runs entrenan (más los trabajos arrancando), y el
+  bloque *Running now* de Runs enlaza a la página.
+
+### Seguir un clúster remoto (`paravit sync`)
+
+Los entrenamientos de VERODE (Slurm) escriben sus logs en el clúster. `paravit sync` los copia a
+`logs/<env del perfil>/` (para `verode`, `logs/verode/`) con su fecha original; como están en
+`logs/`, la página *Active* ya los muestra en directo, con su consola. Módulos `src/remote/sync.py` y
+`src/remote/state.py` (sin torch).
+
+**Seguridad.** La web no guarda ni pide contraseñas ni abre conexiones SSH: no llama a nada de esto.
+`paravit sync` solo reutiliza una conexión que abre el autor (`BatchMode=yes`: nunca pregunta una
+contraseña; `ControlMaster=no`: nunca abre una maestra; `ConnectTimeout` corto) y, si no está abierta,
+falla limpiamente y lo deja en el estado. El usuario y el host nunca están en el repositorio: vienen de
+`--host` / `PARAVIT_SYNC_HOST` y las opciones de SSH de `--ssh-option` (repetible) /
+`PARAVIT_SYNC_SSH_OPTS`. Del perfil de máquina (`configs/machines/verode.yaml`, sección `remote:`) sale
+solo lo no personal: `logs_dirs` (rutas relativas al home remoto, sin `..`) y `queue_cmd` (opcional).
+
+```bash
+# 1) En otra terminal, la conexión maestra (pide la contraseña una vez; déjenla abierta)
+ssh -M -N -o ControlPath=$HOME/.ssh/cm-verode usuario@host-verode
+# 2) Comprobarla (sin contraseña)
+ssh -O check -o ControlPath=$HOME/.ssh/cm-verode usuario@host-verode
+# 3) Sincronizar cada 30 s (sin --every, una sola pasada)
+paravit sync --machine verode --host usuario@host-verode \
+    --ssh-option "-o ControlPath=$HOME/.ssh/cm-verode" --every 30
+```
+
+Alternativa: un alias en `~/.ssh/config` (`Host verode` con `ControlPath`, y `ControlMaster auto` si
+quieren que la primera sesión la abra) y `paravit sync --machine verode --host verode`.
+
+**Qué copia.** En remoto, `find <dir> -type f -mmin -N` de `train_*.log`, `events_*.jsonl`,
+`run_*.json` y `*.csv` (N = `--since-hours`, 24 por defecto; sin checkpoints), y `rsync -a --no-links
+--update --files-from=- --protect-args`: conserva la fecha, copia solo lo que cambió, no pisa un
+fichero local más nuevo, no sigue enlaces simbólicos y no usa nunca `--delete` (lo que se borre en el
+clúster se queda aquí). El `find` por ssh lleva las rutas con `shlex.quote` (y la tilde sin comillas,
+para que el remoto la expanda); a rsync se le pasa la ruta sin comillas y sin el `~/` inicial (con
+`--protect-args` rsync no deja que el remoto la interprete, y su directorio de trabajo ya es el home).
+Un código 24 de rsync (ficheros que desaparecen entre el listado y la copia) cuenta como éxito.
+
+**Estado para la web**, `jobs/remote/<perfil>.json` (`jobs/` está ignorado; escritura atómica;
+`runner.list_jobs` ignora la carpeta porque no tiene forma de id de trabajo):
+
+```json
+{"name": "verode", "env": "verode", "last_try": 1766250000.0, "last_ok": 1766250000.0, "ok": true,
+ "error": null, "error_code": null, "files_copied": 3, "bytes": 20480, "runs": ["20122026_100000"],
+ "clock_offset_s": -42, "queue_at": 1766250001.0,
+ "queue": [{"id": "4711", "name": "vit_base", "state": "RUNNING", "elapsed": "0:12:03", "where": "nodo01"}]}
+```
+
+`error` es un texto corto sin host ni usuario (`error_code`: `no_connection`, `timeout`,
+`remote_failed`, `rsync_failed`, `no_rsync`); un fallo conserva el último `last_ok` y la última cola.
+`queue` es `null` si el perfil no tiene `queue_cmd` o no se pudo leer (no hace fallar la sincronización).
+
+**En la web.** `GET /api/live` añade `remotes` (solo lee esos ficheros, no toca la red). La página
+*Active* muestra la sección *Remote clusters / Clústeres remotos* si hay alguno: hace cuánto fue la
+última sincronización buena, el aviso con el comando para relanzarla si el último intento falló o
+pasaron más de 5 minutos, y la cola de Slurm. Los runs sincronizados salen en *Training* con su `env`
+(`verode`).
+
+**Desfase de reloj.** Los eventos y las fechas de fichero de un run remoto llevan la hora del clúster
+(`rsync -a` conserva el mtime), y "entrenando" exige un evento de menos de 180 s. Cada pasada mide
+`date +%s` remoto frente al local (`clock_offset_s`). Para los runs de ese `env`, `/api/live` decide el
+estado con la hora del clúster (hora local + desfase): sin `run_end`, un último evento de menos de
+180 s es `running` (o `waiting`) y uno más viejo, `stalled`, sea cual sea el estado que calculó
+`RunStore` con el reloj local. Los tiempos que devuelve (inicio, último evento, fin, muestra de GPU) se
+pasan a la hora de este equipo, así que *Elapsed* y *Last event* de la página son correctos. Los runs
+locales no cambian.
+
 ### Endpoints de la pestaña Errors
 
 Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
@@ -278,6 +488,7 @@ La pestaña activa viaja en la URL (`?tab=architecture`) y `?theme=dark|light` f
 | `GET /api/predictor/benchmarks` y `/benchmarks/{id}?epochs=` | Informes de `paravit benchmark` de `logs/` y su lectura (rendimiento por lote, memoria, precisión, DDP, coste) |
 | `GET /api/predictor/runs` | `RunPredictions`: cada run de `logs/` predicho con la configuración que registró (manifiesto primero, luego el log), con su error |
 | `GET /api/runs/{id}/prediction` | `PredictionSetup`: el formulario de un run (o por qué no se puede), para el enlace "Predict this configuration" |
+| `GET /api/runs/{id}/estimate` | `RunLiveEstimate`: la respuesta del predictor para la configuración que registró el run, sin sus medidas (tiempo por época, imágenes por segundo de un proceso sin el límite de disco, con la sincronización y la burbuja, y la capacidad de cómputo de una GPU, pico de memoria en GB decimales como `max_memory_allocated`, energía, cuello de botella y si es calibración o validación), o por qué no la hay. Es lo que compara la consola con lo que mide el run; un run que aún entrena también la tiene |
 
 Todos los parámetros se validan con listas blancas o rangos (422 si no). El nombre de una GPU tal
 como lo registra un run (`Tesla V100-PCIE-32GB`) se resuelve a su entrada de la tabla. La API sigue
@@ -310,28 +521,39 @@ tests y build.
 
 ## 5b. Sistema visual
 
-Dirección **Lámina** (15/12/2026). Sustituye a la H del 04/12 (superficies blancas muy redondeadas
-sobre gris, acento violeta, píldoras, pila isométrica), que al autor le seguía recordando a una
-plantilla hecha con IA. La referencia es la lámina de un artículo: tinta sobre blanco, filetes en
-lugar de cajas y el color reservado para los datos. Los valores viven en `frontend/src/index.css` y
-los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
+Dirección del 23/12/2026, elegida por el autor a partir de dos referencias: **Steep** para el tema claro
+y **Linear** para el oscuro. Sustituye a Mesa (22/12) y a Lámina (15/12), que le seguían pareciendo
+hechas con IA. Es una sola estructura con dos aspectos: las páginas, pestañas y apartados son los
+mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz en
+`frontend/src/components/ui/primitives.tsx`.
 
-- **Color.** Página y superficies blancas (`#FFFFFF`; en oscuro, `#101214`), dos niveles de texto
-  (`ink #15181B`, `ink-2 #59616A`) y filetes grises. Los dos colores principales son los de la
-  tinción de las biopsias: azul de hematoxilina (`accent #2A5CA8`) para la métrica de validación y el
-  forward, rosa de eosina (`val-loss #B8326A`) para la pérdida de validación y el backward;
-  entrenamiento en gris. La interfaz marca lo elegido con tinta y grosor, no con color; el acento
-  queda para los enlaces y el foco. Lo fallado va en `serious`.
-- **Superficies oscuras** (`slab`) solo donde se miran imágenes: el visor de la radiografía.
-- **Tipografía**: Archivo variable, auto-alojada (`@fontsource-variable/archivo`, CSP `font-src
-  'self'`), con el eje de anchura para las cabeceras de tabla (`.narrow`). Cifras tabulares;
-  monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni flechas en los enlaces.
-- **Forma**: radios de 2-3 px, sin sombras y sin píldoras. Una sección (`Section`) pone su título y
-  su lectura en el margen izquierdo y las figuras al lado, como en una revista; una figura o gráfica
-  cuelga de un filete (`Plate`); las tablas van directas sobre la página, con la cabecera sobre un
-  filete de tinta. `Panel` (con marco) queda para lo que se maneja como una unidad: un formulario, un
-  aviso, el log.
-- **Estado**: un punto y su texto (`StatePill`, `Status`); los avisos, una lista entre filetes.
+- **Reglas que han salido de los comentarios del autor:** sin iconos ni puntos de estado, ni emojis; el
+  estado se escribe con palabras y solo cuando no es el normal. Textos cuidados, no coloquiales. Lo que
+  se lanza está en *Lanzar*. En modo solo lectura no desaparece nada: se ve desactivado y dice por qué.
+- **Armazón** (`components/Layout.tsx`): barra lateral con las páginas, la búsqueda y las preferencias;
+  por debajo de 1024 px pasa a barra superior. El contenido va centrado, con el mismo ancho máximo
+  en todas las páginas (`.page-w`).
+- **Tarjeta o página:** una tarjeta rellena (`.panel`, `.plate`) es para gráficas, formularios y cosas
+  que se eligen (un dataset, una red, un run que se compara). Las tablas y el texto van sobre la
+  página, separados por reglas. Una tarjeta dentro de otra pierde el marco.
+- **Claro:** página blanca, tarjetas gris claro de 24 px de radio sin borde, botones redondos y azul para la
+  métrica de validación. **Oscuro:** casi negro, tarjetas de 12 px con un filete, botones de 6 px,
+  violeta para los datos y lima solo en la acción principal.
+- **Letra:** títulos con remates (`.display`: Georgia o la equivalente del sistema) en los dos temas; el
+  resto y todas las cifras, en Inter si está instalada y, si no, en Archivo variable, auto-alojada (CSP
+  `font-src 'self'`). Cifras
+  tabulares; monoespaciada solo para comandos y código. Sin etiquetas en mayúsculas ni flechas.
+- **Texto:** títulos con sustantivos, nunca en pregunta. La explicación de una página o sección se abre
+  al pulsar su título, que lleva un subrayado de puntos: ese subrayado significa siempre "se abre aquí
+  mismo". Los hallazgos sacados de los datos sí se ven.
+- **Cabecera de página** (`PageHead`): título, un dato y los controles a la derecha. `Segmented` tiene dos
+  aspectos: `tabs` para elegir qué se ve y botones unidos para cambiar cómo se ve.
+- **Accesibilidad:** lo que se pulsa mide al menos 24 px; el foco se ve; el contraste se comprueba con
+  tests en los dos temas.
+- **Lista de runs, *En curso* y *Comparar*** comparten piezas: la foto del dataset
+  (`components/dataset/DatasetPicture`), la curva de validación de cada run (`components/runs/Curve`, de
+  `RunRow.curve`: como mucho 40 puntos más el mejor) y la cifra grande. En *Comparar*, la curva de cada
+  run elegido lleva el color que tiene en las gráficas; los que se promedian por semilla lo comparten.
 - **Gráficas** (`lib/charts.ts`, `lib/insideCharts.ts`, `lib/errorCharts.ts`): rejilla casi
   invisible, punto de la mejor época con su valor y sombreado donde sube la pérdida (solo si el
   veredicto lo dice: `lossShadeFrom`). Rampa azul para magnitudes y divergente para cambios; las
@@ -371,6 +593,9 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `IntersectionObserver` en la banda central de la ventana. El banco guarda `metric`, `epoch` y
   `block` (base 1) en la URL; la ficha del bloque pide `/attention?sample=` de la última muestra de
   esa época.
+- **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
+  `src/api/flow.py`): la entrada de Inside si `RunDetail.has_flow`. Todo en
+  [diseno_red3d.md](diseno_red3d.md), §4 y §6.
 - **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
   lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo
   si `RunDetail.has_xray`. Rutas: `GET /runs/{id}/xray` (índice: épocas con muestra y con paso,
@@ -421,7 +646,7 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 - **Página Run, cinco pestañas previstas** (subbarra): *Overview*, *Training*, *Errors* (fase 3b), *Inside the model* y *Log*. **Training** (`/runs/:id/training`, "How did training go?")
   tiene un solo segmentado (`?view=curves|replay|pace|system`); las vistas sin datos pasan al
   final atenuadas (`muted`) y, al elegirlas, una frase dice la opción que las produce. Cada gráfica
-  va en un `ChartCard` (la gráfica, "Show the values as a table" y un botón pequeño "CSV" que genera
+  va en un `ChartCard` (la gráfica, "Show as a table" y un icono de descarga del CSV, que genera
   el fichero en el cliente, `lib/download.ts`). *Curves*: pérdidas, todas las métricas `val_*`
   (la principal en el acento y con el punto de la mejor época; a partir de la cuarta, punteadas),
   línea discontinua del test y línea fina en la mejor época de cada gráfica. *Pace*: cifras, el
@@ -431,22 +656,59 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   (se quedan las líneas que coinciden, con el texto marcado), aviso de anomalías, descarga de lo
   que se ve y, si el servidor solo envió la cola, el aviso y un botón para cargar hasta 20 000
   líneas.
+- **Console** (`/runs/:id/console`, `pages/RunConsole.tsx`; lógica pura en `lib/console.ts`, el
+  `EventSource` en `lib/consoleStream.ts`): el run según ocurre, del flujo `/stream`. *Progress*:
+  época y batch, transcurrido, tiempo restante (época media × lo que falta, descontando la parte
+  hecha de la época en curso; sin ninguna época terminada, el ritmo de la actual), mejor valor de
+  la métrica de selección y su época y barras del run y de la época. Dice si la conexión está en directo, reintentando, cerrada o rechazada
+  por el servidor (un error HTTP: no se inventa un final), y avisa si el run lleva más de 75 s sin
+  escribir nada. Un run sin eventos lo dice en vez de quedarse esperando. *Training signals*
+  (`components/console/LiveCharts.tsx`, datos en `lib/consoleCharts.ts`): con los eventos `batch`
+  (`--layers batch-monitor`), pérdida del batch y media de la época, learning rate, muestras por
+  segundo y tiempo del paso apilado con la espera del DataLoader, sobre la época fraccionaria
+  (`epoch − 1 + batch / n_batches`) y con las mismas gráficas que la pestaña Training; sin ellos,
+  la pérdida de entrenamiento y validación por época y el aviso de la opción. *En qué se va el paso*
+  (`StepBreakdown`, funciones puras `stepSplit`/`stepPartsMs` en `lib/consoleCharts.ts`): con las
+  claves `prep/fwd/bwd/opt/other_time_s` del evento `batch` ([desglose](eventos.md)), una barra con
+  la mediana de los últimos 50 batches (espera de datos, preparación, *forward*, *backward*,
+  optimizador y otros, en % y ms; los porcentajes reparten la suma de las medianas) y, debajo, cada
+  batch apilado en ms. Con más de un proceso la etiqueta del *backward* dice "+ sincronización de
+  gradientes". Un run sin desglose (anterior, heterogéneo, varias GPU en model-parallel o `--trace deep` con `batch-table`) conserva solo la gráfica de espera y paso y lo avisa. La
+  API (`PaceBatches` en `/training`) expone las mismas cinco series, `None` en un run antiguo. *GPUs*: la muestra
+  actual de cada GPU (solo mientras sigue vivo) y su historia de uso, memoria, potencia y
+  temperatura, con las gráficas y tablas de la vista System. Cada serie guarda como mucho 3000
+  puntos: al pasar, se queda uno de cada dos y de los nuevos uno de cada `stride`, así que todo el
+  run sigue dibujado con la misma densidad. *Predicted and measured*: `/estimate` frente a lo
+  medido, con las reglas de la comparación con runs reales: tiempo por época (mediana sin la
+  primera época), imágenes por segundo de entrenamiento por proceso (mediana de
+  `epoch_end.train.samples_per_s` sin la primera; antes de acabar una época, mediana de los 50
+  eventos de batch más recientes) frente a su parte de la época entre el tiempo de cómputo más el de
+  sincronización del predictor (por GPU en paralelismo de datos; el proceso único con el modelo
+  repartido, burbuja incluida) y pico de memoria (máximo de `gpu_peak_alloc_mb`, MiB, pasado a GB
+  decimales; con el modelo repartido es la GPU más llena y el predictor da la media por etapa, y la
+  consola lo avisa). Avisa cuando el predictor toma la
+  época como limitada por el disco (un fichero por imagen: si están en la caché de memoria del
+  sistema, su tiempo por época es una cota superior; los datasets cargados en memoria no tienen
+  ese suelo), cuando el run guarda inspección (su coste entra en lo medido) y,
+  con varias GPU, que lo medido es del proceso 0. *Timeline*: lo más reciente arriba, con filtros
+  (épocas, alertas, registros de inspección); cada época con su métrica, pérdida de validación,
+  duración y si es la mejor. *Live log*: sobre la placa oscura, sigue el final salvo que se suba;
+  *Pause* congela la vista y cuenta las líneas que llegan debajo; filtro de anomalías. Guarda las
+  últimas 5000 líneas y 2000 elementos de la línea de tiempo. Un run terminado muestra lo mismo
+  con su historia completa y el final del log.
 - **Refresco en directo** (`lib/live.ts`): mientras `run.state === "running"` todas las consultas
   de la página de un run (Overview, Training, Inside the model, Log) usan `refetchInterval` de 5 s
   (`useLiveMs`, que comparte la consulta `["run", id]` y no añade peticiones); al terminar el run
   el último refresco trae los datos finales y se apaga solo. TanStack no refresca en pestañas en
-  segundo plano. La subbarra muestra "Live" con un punto que late (solo con movimiento permitido) y
-  la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
+  segundo plano. La subbarra dice la época y el lote actuales (`RunDetail.live`). El log sigue el final del texto mientras el
   lector no suba.
 - **Mapa capa x tiempo**: con más de 60 columnas (una por captura del monitor, ~700 en un run
   largo) las celdas van contiguas, sin borde, para que no se lea como un código de barras. Vive en
   *Inside the model* (pestaña "Layer x time"), junto a "Layer x epoch" (una columna por época).
   La línea de la mejor época se dibuja con `markLine` (filete `rule-strong`, etiqueta "best").
-- **Nivel de los problemas del veredicto**: icono de aviso solo para los graves y de nota para los
-  informativos (`problem_levels` en `RunDetail.verdict`, calculado en `analysis/verdict.py` con la
-  misma regla que ordena los problemas). La columna "Notes" de Runs muestra solo el primero (o el
-  motivo del fallo), truncado con puntos suspensivos y el texto completo en `title`; por debajo de
-  640 px el estado queda como un punto con su etiqueta en `aria-label`.
+- **Nivel de los problemas del veredicto** (`problem_levels` en `RunDetail.verdict`, calculado en
+  `analysis/verdict.py`): se escribe con una palabra. La lista de runs muestra solo el primero, o el
+  motivo del fallo, y el texto completo en `title`.
 - **Contraste**: todos los tokens de texto, `ink-3` incluido, llegan a 4,5:1 sobre `page`,
   `surface` y `surface-2` en los dos temas (lo comprueba `charts.test.ts`).
 - **Peso**: ECharts ya se importaba por módulos (`echarts/core` con los gráficos, componentes y
@@ -454,19 +716,54 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
   `EChartCanvas.tsx`), de modo que la página Runs y el trozo de Run no lo descargan (el trozo de
   Run pasa de 610 a 32 kB; ECharts queda en su propio trozo de ~597 kB).
 - **Compare** (`pages/Compare.tsx`, `components/compare/`, `lib/compare*.ts`): cabecera con el
-  veredicto en grande y controles (dataset, semillas promediadas o no, referencia), selector de runs
-  buscable con chips (`RunPicker`), una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
+  veredicto, los datasets en tarjetas (`DatasetStrip`), los runs elegidos en tarjetas y su lista
+  buscable (`RunPicker`), semillas promediadas o no y referencia, una sección "What changed" (`DiffSection`, `lib/compareDiff.ts`) con solo la configuración y el entorno que difieren y un contador de los iguales (los registrados por un solo run y las rutas van en bloques plegados; "default" frente a "not recorded"), y secciones como las del Overview. Los runs se nombran con
   `lib/names.ts`; la frase usa los nombres sin las partes comunes (como Streamlit). Doce colores de
   serie (`COMPARE_LIGHT`/`COMPARE_DARK`, 3:1 comprobado en `compareCharts.test.ts`) y la leyenda va
   como texto fuera del gráfico. Cada gráfica lleva su tabla y un botón de CSV que se genera en el
   cliente (`ChartPanel`). En Runs, casillas para elegir (un dataset, hasta 12) y botón "Compare".
-- **Panel o no**: un `Panel` (borde y fondo `surface`) solo contiene gráficas y tablas. Los
-  resúmenes, lecturas y descripciones van directos sobre la página, separados por reglas y
-  espacio, no en tarjetas anidadas.
 - **Tablas**: cabecera fija de 32 px sobre `surface-2`, filas de 36 px, reglas de 1 px y, en
   estrecho, columnas secundarias ocultas o desplazamiento horizontal dentro del panel (`TH`/`TD`).
 - **Responsive**: la barra superior se envuelve en estrecho; las rejillas de dos columnas
   usan `minmax(0, 1fr)` para que una gráfica no desborde la página a 400 px.
+
+## 5c. Portada
+
+`/` abre con una portada (`components/landing/`, geometría pura en `lib/cover.ts`): el nombre en
+grande, con la letra de los títulos, y imágenes de los datasets que giran a su alrededor en un anillo en 3D.
+Al pasar por delante se separan en trozos, que es lo que un ViT hace con cada imagen; al alejarse se
+juntan, se difuminan y pasan por detrás del nombre. Debajo va qué hace la
+herramienta y, seguida, la lista de runs con su menú: es la misma página que `/runs`, a la que se
+entra directamente con ese enlace y desde el menú. La marca del menú vuelve a la portada.
+
+- Un gesto de scroll (rueda o teclas) lleva a la parada siguiente, con animación y ocupando la pantalla:
+  portada, presentación y runs (`lib/coverStops.ts`, `components/landing/useStops.ts`). Dentro de la
+  lista el scroll es libre. En pantallas táctiles lo hace el navegador con `scroll-snap`.
+- Se dibuja con three.js (`lib/coverScene.ts`, se descarga aparte) y solo mientras se ve. Se inclina un
+  poco con el ratón. Se puede parar, y arranca parada si el sistema pide menos movimiento
+  (`prefers-reduced-motion`). Sin WebGL queda el nombre solo.
+- El anillo sale del tamaño de la pantalla y del nombre (`lib/cover.ts`): ninguna imagen tapa el nombre
+  por delante (`lib/cover.test.ts` lo comprueba en ocho tamaños).
+- `public/landing/pictures.webp`: dieciséis imágenes de 192 px en una tira, sacadas de los ejemplos por clase
+  de la API. BigEarthNet v2.0 (CDLA-Permissive-1.0), clases 0, 5, 6, 7, 10, 12, 14, 15, 16, 17 y 18;
+  PathMNIST 4, 6 y 8, ChestMNIST 11 y RetinaMNIST 2 (MedMNIST v2, CC BY 4.0). La atribución está al pie de la
+  descripción. De PANDA no hay ninguna: sus imágenes no van en el repositorio.
+- La carpeta no puede llamarse `cover/`: `.gitignore` la excluye (informes de cobertura) y Tailwind
+  no lee lo ignorado.
+
+## 5d. Explorar, descargar, medir y comprobar
+
+- **Explorar** (`src/explore/`, `src/api/explore.py`): en *Dataset* y *Modelos*, estantes con lo que aún
+  no se ha probado (redes de timm y datasets de MedMNIST) y por qué se recomienda cada uno, además del
+  buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
+- **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
+  aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
+- **Comprobar un run** (`src/web/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
+  entrenamiento frente a su predicción y a un benchmark de la misma configuración.
+
+**Lanzar un benchmark** (`src/jobs/benchmarks.py`, `POST /api/benchmarks`) está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con
+`&measure=<run>` se rellena con la configuración de un run). *Predictor > Benchmarks* enseña los
+informes y enlaza a ella; al terminar, el informe nuevo se abre ahí.
 
 ## 6. Paridad con Streamlit y plan por fases
 
@@ -478,13 +775,15 @@ los bloques de interfaz en `frontend/src/components/ui/primitives.tsx`.
 
 ### Navegación
 
-Barra superior con seis destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
-**Predictor** y **Dataset**) y **Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
+Barra superior con siete destinos, los cinco de Streamlit (**Runs**, **Compare**, **Launch**,
+**Predictor** y **Dataset**), **Active** (lo que está en curso, con avisos del navegador) y
+**Models**. La página de un run tiene su subbarra con cinco pestañas, cada una con
 una pregunta:
 
 | Pestaña | Ruta | Pregunta |
 |---|---|---|
 | Overview | `/runs/:id` | ¿Qué tal salió y por qué? (ya hecha) |
+| Console | `/runs/:id/console` | ¿Por dónde va ahora? Progreso, gráficas por batch y de GPU, predicho frente a medido, línea de tiempo y log en directo |
 | Training | `/runs/:id/training` | ¿Cómo fue el entrenamiento? Curvas, reproducción, ritmo, sistema |
 | Errors | `/runs/:id/errors` | ¿Dónde y cómo se equivoca? |
 | Inside the model | `/runs/:id/inside` | ¿Qué pasa dentro de la red? (hecha) |
@@ -600,6 +899,17 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 - **En curso:** los runs con estado `running` de `/api/runs` (época hecha de las planificadas,
   `duration_s` como tiempo transcurrido y, tras la primera época, estimación lineal del total).
   La consulta de Runs se repite cada 5 s mientras haya alguno; sin ninguno no se dibuja el bloque.
+- **Tarjetas de dataset** (`components/runs/DatasetCards.tsx`): foto real, mejor resultado y un gráfico
+  con cada run como un punto, por orden de fecha, y la línea del mejor hasta entonces. Al pulsar una se
+  filtra la lista. La foto sale de `/api/datasets/{name}/classes/{k}/image` y falta si los datos no
+  están en la máquina.
+- **Lista por días:** ordenada por fecha, los runs van bajo el día en que empezaron. Cada fila dibuja su
+  validación por época (`RunRow.curve`, en su propia escala; un punto si solo hubo una época). Un run
+  largo se reduce a unas 40 épocas, siempre con la primera, la última y la mejor.
+- **Un estado por run:** `RunStore` guarda los eventos leídos de cada run en su última versión, no una
+  copia por cada escritura.
+- **Primera carga:** al arrancar, `RunStore.warm()` lee todos los runs en segundo plano en los dos
+  idiomas (unos segundos con 277 runs), para que la lista salga al momento.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
   cifra es la de la columna "Best val" cuando el run eligió su mejor época con la métrica principal.
   Cada dataset tiene una **métrica principal fija** en su ficha (`DatasetCard.primary_metric`, sin

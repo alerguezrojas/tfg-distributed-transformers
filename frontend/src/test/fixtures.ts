@@ -65,6 +65,7 @@ export function runRow(over: Partial<RunRow> = {}): RunRow {
     energy_kwh: null,
     epochs_done: 3,
     planned_epochs: 3,
+    curve: [0.8, 0.915, 0.9],
     ...over,
   };
 }
@@ -114,6 +115,7 @@ export function runDetail(): RunDetail {
     gpus_used: null,
     has_layers: true,
     has_xray: false,
+    has_flow: false,
   };
 }
 

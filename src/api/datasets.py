@@ -24,6 +24,7 @@ from src.api.best import best_by_dataset, primary_name, top_runs
 from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
 from src.data.cards import DatasetCard, card_of
+from src.explore.local import DATASET_BYTES
 from src.i18n import fmt_int, tr
 from src.web import dataset_local as local
 from src.web.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
@@ -72,6 +73,18 @@ _HEADLINES = {
                       "{n} parches de histología colorrectal de {k} tipos de tejido"),
     "medmnist_chest": ("{n} chest X-rays with {k} findings, several per image",
                        "{n} radiografías de tórax con {k} hallazgos, varios por imagen"),
+    "medmnist_pneumonia": ("{n} chest X-rays of children, with pneumonia or not",
+                           "{n} radiografías de tórax infantil, con neumonía o sin ella"),
+    "medmnist_retina": ("{n} photographs of the retina in {k} grades of diabetic retinopathy",
+                        "{n} fotografías de la retina en {k} grados de retinopatía diabética"),
+    "medmnist_blood": ("{n} blood cells of {k} types under the microscope",
+                       "{n} células de la sangre de {k} tipos al microscopio"),
+    "medmnist_oct": ("{n} slices of the retina (OCT) with {k} diagnoses",
+                     "{n} cortes de la retina (OCT) con {k} diagnósticos"),
+    "medmnist_tissue": ("{n} kidney cells of {k} types", "{n} células de riñón de {k} tipos"),
+    "medmnist_organa": ("{n} axial CT slices of {k} organs", "{n} cortes axiales de TC de {k} órganos"),
+    "medmnist_organc": ("{n} coronal CT slices of {k} organs", "{n} cortes coronales de TC de {k} órganos"),
+    "medmnist_organs": ("{n} sagittal CT slices of {k} organs", "{n} cortes sagitales de TC de {k} órganos"),
 }
 
 _SAMPLES = {
@@ -298,7 +311,7 @@ class DatasetCatalog:
                 ordinal=info.ordinal, n_classes=len(info.classes), in_channels=info.in_channels, sizes=sizes,
                 total=total, size_source=source, unit=_units(card),
                 metric_name=top.metric_name if top else (primary_name(info.name) or info.meta.metric.name), external=card.external,
-                present=local.available(info.name, found.layout),
+                present=local.available(info.name, found.layout), downloadable=info.name in DATASET_BYTES,
                 n_runs=sum(1 for r in rows if r.dataset == info.name),
                 best=None if top is None else ds.DatasetBest(
                     run_id=top.run_id, title=top.title, model=top.model, metric_name=top.metric_name,

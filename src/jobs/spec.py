@@ -22,7 +22,8 @@ FNS = ("timing", "energy")
 INSPECTS = ("model-summary", "grad-monitor", "batch-table", "anomalies")
 OVERRIDE_KEYS = ("data.num_workers", "training.lr", "training.grad_accum_steps",
                  "training.grad_checkpointing", "training.warmup_epochs",
-                 "training.early_stopping_patience", "data.image_size", "model.img_size")
+                 "training.early_stopping_patience", "training.ema_decay",
+                 "training.max_hours", "training.max_energy_wh", "data.image_size", "model.img_size")
 RANGES = {"epochs": (1, 1000), "batch_size": (1, 4096), "seed": (0, 2 ** 31),
           "n_gpus": (1, 16), "micro_batches": (1, 256)}
 

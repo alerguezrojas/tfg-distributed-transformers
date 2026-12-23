@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { BestRuns } from "../components/dataset/BestRuns";
 import { Distribution } from "../components/dataset/Distribution";
@@ -8,7 +7,7 @@ import { FactSheet } from "../components/dataset/FactSheet";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
 import { KpiStrip, type Kpi } from "../components/overview/KpiStrip";
-import { PageTitle, StatePill } from "../components/ui/primitives";
+import { PageTitle, StateText } from "../components/ui/primitives";
 import { SectionNav } from "../components/ui/SectionNav";
 import { useT, type TFunction } from "../i18n";
 import { ApiError, api, type DatasetView } from "../lib/api";
@@ -44,9 +43,8 @@ export function DatasetPage() {
   return (
     <>
       <SectionNav items={SECTIONS.map(([id, label]) => ({ id, label: t(label) }))} />
-      <Page className="flex flex-col gap-8">
+      <Page className="flex flex-col gap-4">
         <Link to="/datasets" className="inline-flex w-fit items-center gap-1.5 text-ui text-ink-2 hover:text-ink">
-          <ArrowLeft aria-hidden size={14} strokeWidth={1.6} />
           {t("ds.page.back")}
         </Link>
         {q.isPending && <p className="text-ink-2">{t("ds.page.loading")}</p>}
@@ -69,11 +67,8 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
       <header id="summary" className="flex flex-col gap-1.5">
         <PageTitle>{datasetName(view.name)}</PageTitle>
         <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <StatePill tone="neutral">{t(taskKey(view.task, view.ordinal))}</StatePill>
-          {view.external && <StatePill tone="info">{t("ds.external")}</StatePill>}
-          <StatePill tone={view.data.present ? "ok" : "warn"}>{view.data.present ? t("ds.here") : t("ds.notHere")}</StatePill>
-        </div>
+        {view.external && <p className="m-0 text-ui text-ink-2">{t("ds.external")}</p>}
+        {!view.data.present && <StateText tone="warn">{t("ds.notHere")}</StateText>}
       </header>
 
       <KpiStrip label={t("ds.kpi.label")} items={sizeKpis(view, t)} />

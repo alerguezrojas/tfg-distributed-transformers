@@ -45,6 +45,9 @@ MONITOR_DEFAULTS: dict = {
 XRAY_DEFAULTS: dict = {
     "enabled": False, "samples": 4, "attention_rows": 1, "queries": 6, "key_grid": 16,
     "step": True, "step_batch": 10, "histogram_bins": 32,
+    # The network in motion (docs/diseno_red3d.md): snapshots during the epoch and full matrices.
+    "flow": True, "flow_every": 10, "flow_max": 120, "flow_share": 0.03,
+    "tensors": True, "tensors_max_mb": 160, "weights_max_params": 30_000_000,
 }
 
 
@@ -62,6 +65,21 @@ def forward_module(model: nn.Module) -> nn.Module:
     alone could issue collectives); a pipeline wrapper is kept (it places tensors)."""
     from src.training.checkpoints import unwrap_ddp
     return unwrap_ddp(model)
+
+
+@contextlib.contextmanager
+def whole_batch(model: nn.Module):
+    """A pipelined model (GPipe) runs the forward once per micro-batch, and a hook would keep only
+    the last one: inside, the forward takes the batch whole."""
+    module = forward_module(model)
+    micro = getattr(module, "micro_batches", None)
+    if micro:
+        module.micro_batches = 1
+    try:
+        yield
+    finally:
+        if micro:
+            module.micro_batches = micro
 
 
 def core_classifier(model: nn.Module) -> nn.Module:
@@ -421,6 +439,15 @@ class PredictionMonitor(TrainingListener):
         self._xray_pending = (epoch, xray, xray_s) if xray is not None else None
         return path
 
+    def panel_images(self, n: int) -> tuple[torch.Tensor | None, np.ndarray]:
+        """The first ``n`` images of the panel and their positions in ``monitor_set.npz``
+        (``None`` without a panel)."""
+        positions = self._panel[:n]
+        if self._indices is None or not len(positions):
+            return None, positions
+        return (torch.stack([self._val[int(self._indices[p])][0] for p in positions]),
+                positions)
+
     # ── X-ray (docs/diseno_radiografia.md) ───────────────────────────────────
 
     def _xray_sample(self, model, core, device) -> dict | None:
@@ -432,8 +459,7 @@ class PredictionMonitor(TrainingListener):
             return None
         try:
             from src.training.xray import capture_sample
-            positions = self._panel[:n]
-            images = torch.stack([self._val[int(self._indices[p])][0] for p in positions])
+            images, positions = self.panel_images(n)
             return capture_sample(model, core, images.to(device), positions, cfg,
                                   getattr(self._trainer, "_autocast", None))
         except Exception as exc:  # noqa: BLE001 — never stop the training

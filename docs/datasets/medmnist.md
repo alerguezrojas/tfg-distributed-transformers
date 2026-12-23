@@ -15,23 +15,40 @@ imágenes. Cada subconjunto viene ya dividido en train/val/test y en un único f
 | `medmnist_derma` | DermaMNIST, dermatoscopia (HAM10000) | multiclase | 3 | 7 | 7 007 / 1 003 / 2 005 | **CC BY-NC 4.0** |
 | `medmnist_path` | PathMNIST, histología colorrectal | multiclase | 3 | 9 | 89 996 / 10 004 / 7 180 | CC BY 4.0 |
 | `medmnist_chest` | ChestMNIST, radiografía de tórax (ChestX-ray14) | multi-etiqueta | 1 | 14 | 78 468 / 11 219 / 22 433 | CC BY 4.0 |
+| `medmnist_pneumonia` | PneumoniaMNIST, radiografía de tórax infantil | binaria (neumonía) | 1 | 1 | 4 708 / 524 / 624 | CC BY 4.0 |
+| `medmnist_retina` | RetinaMNIST, fondo de ojo (retinopatía diabética) | multiclase, 5 grados ordenados | 3 | 5 | 1 080 / 120 / 400 | CC BY 4.0 |
+| `medmnist_blood` | BloodMNIST, células de la sangre | multiclase | 3 | 8 | 11 959 / 1 712 / 3 421 | CC BY 4.0 |
+| `medmnist_oct` | OCTMNIST, tomografía de coherencia óptica de retina | multiclase | 1 | 4 | 97 477 / 10 832 / 1 000 | CC BY 4.0 |
+| `medmnist_tissue` | TissueMNIST, células de la corteza del riñón | multiclase | 1 | 8 | 165 466 / 23 640 / 47 280 | CC BY 4.0 |
+| `medmnist_organa` | OrganAMNIST, TC abdominal, plano axial | multiclase | 1 | 11 | 34 561 / 6 491 / 17 778 | CC BY 4.0 |
+| `medmnist_organc` | OrganCMNIST, TC abdominal, plano coronal | multiclase | 1 | 11 | 12 975 / 2 392 / 8 216 | CC BY 4.0 |
+| `medmnist_organs` | OrganSMNIST, TC abdominal, plano sagital | multiclase | 1 | 11 | 13 932 / 2 452 / 8 827 | CC BY 4.0 |
 
 - En **BreastMNIST** la etiqueta original es 0 = maligno y 1 = normal/benigno. La clase positiva
-  del modelo es **maligno**.
+  del modelo es **maligno**. En PneumoniaMNIST la clase positiva es **neumonía**.
+- **RetinaMNIST** tiene las clases ordenadas: añade el QWK a sus métricas.
 - **DermaMNIST** es solo para uso no comercial; hay que citar también su fuente (HAM10000).
 - Cada subconjunto deriva de un dataset original que conviene citar si se publica: BreastMNIST
   (Al-Dhabyani et al., 2020), DermaMNIST (HAM10000, Tschandl et al., 2018), PathMNIST
-  (NCT-CRC-HE-100K, Kather et al., 2019) y ChestMNIST (ChestX-ray14, Wang et al., 2017).
+  (NCT-CRC-HE-100K, Kather et al., 2019) y ChestMNIST (ChestX-ray14, Wang et al., 2017). PneumoniaMNIST y OCTMNIST (Kermany et al., 2018),
+  RetinaMNIST (DeepDRiD, Liu et al., 2022), BloodMNIST (Acevedo et al., 2020), TissueMNIST
+  (BBBC051, Woloshuk et al., 2021) y los tres OrganMNIST (LiTS, Bilic et al., 2023).
 
 ## Descarga
 
 ```bash
-# Los cuatro subconjuntos a 28 px (~310 MB en total), con verificación MD5
+# Los doce subconjuntos a 28 px (unos 600 MB en total), con verificación MD5
 uv run python scripts/download_medmnist.py --root /ruta/a/datasets/medmnist
 
 # Solo algunos, o a otra resolución (64, 128 o 224 px; los de 224 pesan mucho más)
 uv run python scripts/download_medmnist.py --root <carpeta> --datasets medmnist_breast --size 224
 ```
+
+También se descarga un subconjunto a 28 px desde la web (*Dataset*, pestaña *Explorar*) o con
+`uv run paravit.py download dataset medmnist_blood`. Los dos guardan en la carpeta
+`data_roots.medmnist` del [perfil de máquina](../guia_de_uso.md#perfiles-de-máquina-y---set),
+comprueban antes el espacio libre y después el MD5. La web ofrece en *Explorar* ocho subconjuntos:
+los de pneumonia, retina, blood, oct, tissue, organa, organc y organs.
 
 El lector usa directamente los `.npz` oficiales (`<subset>.npz` para 28 px y
 `<subset>_<tamaño>.npz` para el resto), así que no hace falta el paquete `medmnist`.
@@ -45,7 +62,8 @@ data:
   size: 28                                          # 28 (por defecto) | 64 | 128 | 224
 ```
 
-Hay un config local por subconjunto: `configs/medmnist_{breast,derma,path,chest}_local.yaml`.
+Hay un config local por subconjunto, `configs/medmnist_<subconjunto>_local.yaml`. Todos usan
+`vit_tiny` y eligen el checkpoint por AUC de validación (`select_by: auc`).
 
 **Preprocesado:** las imágenes se escalan a [0, 1], se reescalan a 224×224 (la entrada del ViT) y
 se normalizan: estadísticas de ImageNet en RGB y media/desviación 0,5 en escala de grises. **No se
@@ -69,6 +87,9 @@ el área bajo la curva ROC (media macro).
 | Google AutoML Vision | 0.919 / 0.861 | 0.914 / 0.768 | 0.944 / 0.728 | 0.778 / 0.948 |
 
 ## Resultados propios
+
+Solo hay resultados de BreastMNIST, DermaMNIST, PathMNIST y ChestMNIST. De los otros ocho todavía
+no hay ninguno en este documento.
 
 **vit_tiny_patch16_224** preentrenado en ImageNet, imágenes de 28 px reescaladas a 224, sin
 augmentation, AdamW con LLRD 0.75, lr 1e-4, batch 128, early stopping con paciencia 5,

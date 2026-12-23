@@ -18,6 +18,7 @@ import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from src.data.cards import card_of
 from src.i18n import cat, tr
 from src.training.ddp_options import config_line_variant
 from src.performance_model import (
@@ -49,6 +50,12 @@ _MISSING_ES = {"GPU name": "el nombre de la GPU", "dataset size": "el tamaño de
 
 DatasetInput = Callable[[str], "tuple[int, int] | None"]
 SpecResolver = Callable[[str, int, int, int], "ModelSpec | None"]
+
+
+def disk_of(dataset: str | None) -> str:
+    """The predictor's disk for ``dataset``: ``"ram"`` when its card says it is loaded whole into
+    memory (no disk floor), ``"ssd"`` otherwise (also for an unknown or missing name)."""
+    return "ram" if dataset and card_of(dataset).in_memory else "ssd"
 
 
 def dataset_input(name: str) -> tuple[int, int] | None:
@@ -88,6 +95,9 @@ class RunEstimateInputs:
     notes: tuple[str, ...] = ()
     micro_batches: int | None = None   # GPipe micro-batches (pipeline runs)
     variant: str = ""                  # ddp with ZeRO / gradient compression: not modelled
+    grad_checkpointing: bool = False   # memory options: they change the speed (the benchmark has them)
+    grad_accum_steps: int = 1
+    disk: str = "ssd"                  # "ram" for a dataset held in memory (no disk floor)
 
     @property
     def missing(self) -> list[str]:
@@ -107,6 +117,15 @@ class RunEstimate:
     throughput_model: str = ""
     gpu: str | None = None
     skipped: str = ""                  # why there is no estimate ("" when there is)
+    # The rest of the answer, for the live console (src/api/predictor.py, ``run_live_estimate``):
+    train_s: float | None = None       # training part of ``predicted_s``
+    eval_s: float | None = None        # validation part
+    train_ips_per_gpu: float | None = None
+    # Training images per second of ONE process when the data do not hold it back (what its
+    # ``StepTimer`` measures): its share of the epoch over the compute + sync time.
+    process_rate: float | None = None
+    vram_gb: float | None = None       # peak per GPU, decimal GB (max_memory_allocated)
+    bottleneck: str = ""               # compute | io | sync
     notes: tuple[str, ...] = field(default_factory=tuple)
 
     @property
@@ -196,12 +215,17 @@ def inputs_from_run(*, model: str, dataset: str, mode: str, precision: str | Non
     gpu, source = _device_name(manifest), _FROM_MANIFEST
     if gpu is None:
         gpu, source = fallback_gpu if fallback_gpu else (None, "")
+    disk = disk_of(dataset)
+    if disk == "ram":
+        notes.append(tr("dataset held in memory: no disk floor",
+                        "dataset cargado en memoria: sin suelo de disco"))
     return RunEstimateInputs(
         model=model, dataset=dataset, strategy=strategy, precision=precision or "fp32",
         img_size=img_size, in_chans=in_chans, num_classes=num_classes, n_train=n_train,
         n_val=n_val, batch_per_gpu=batch, n_gpus=n_gpus, gpu=gpu, gpu_source=source,
         notes=tuple(notes), micro_batches=_int(config_line.get("micro_batches")),
-        variant=variant)
+        variant=variant, disk=disk, grad_checkpointing=tcfg.get("grad_checkpointing") is True,
+        grad_accum_steps=_int(tcfg.get("grad_accum_steps")) or 1)
 
 
 def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],
@@ -226,14 +250,29 @@ def estimate_run(inp: RunEstimateInputs, epoch_times_s: Sequence[float | None],
     extra = {"micro_batches": inp.micro_batches} if inp.micro_batches else {}
     p = predict(inp.strategy, inp.model, inp.gpu, n_gpus=inp.n_gpus, dataset_size=inp.n_train,
                 batch=batch, precision=inp.precision, epochs=1, val_size=inp.n_val, model=spec,
-                **extra)
+                disk_type=inp.disk, **extra)
     if p is None:
         return skip(tr("the predictor does not model this configuration",
                        "el predictor no modela esta configuración"))
     notes = (*inp.notes, *p.notes)
+    process_rate = _process_rate(p, inp.n_train, inp.n_gpus if inp.strategy in _DATA_PARALLEL else 1)
     if inp.gpu_source != _FROM_MANIFEST:
         notes = (*notes, tr("GPU name taken from the {s}", "nombre de la GPU tomado de: {s}",
                             s=cat(inp.gpu_source, _SOURCE_ES)))
     return RunEstimate(predicted_s=p.time_per_epoch_total_s, measured_s=measured,
                        energy_wh=p.energy_per_epoch_wh, throughput_model=p.throughput_model,
-                       gpu=inp.gpu, notes=notes)
+                       gpu=inp.gpu, notes=notes, train_s=p.time_per_epoch_train_s,
+                       eval_s=p.time_per_epoch_eval_s, train_ips_per_gpu=p.train_ips_per_gpu,
+                       vram_gb=p.vram_per_gpu_gb, bottleneck=p.bottleneck,
+                       process_rate=process_rate)
+
+
+def _process_rate(p, n_train: int, processes: int) -> float | None:
+    """Images per second of one process with the disk out of the way: the predicted training
+    time with ``max(t_compute, t_io)`` replaced by ``t_compute`` (any overhead factor of the
+    strategy kept), and each process's share of the epoch. Data-parallel processes split the
+    data; one process drives every stage of a split model (bubble and transfers included)."""
+    busy, bound = p.t_compute_s + p.t_sync_s, max(p.t_compute_s, p.t_io_s) + p.t_sync_s
+    if not (busy > 0 and bound > 0 and p.time_per_epoch_train_s > 0):
+        return None
+    return (n_train / max(1, processes)) / (p.time_per_epoch_train_s * busy / bound)

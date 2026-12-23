@@ -94,7 +94,8 @@ def weights_label(card: ModelCard, tag: str) -> str:
 def spec_of(card: ModelCard, sheet: dict) -> ModelSpec:
     """The predictor's card: the curated entry if there is one, else the measures of the sheet."""
     return table_spec(card.id, 3, sheet["img_size"]) or spec_from_profile(
-        card.id, sheet["params"] / 1e6, sheet["gflops"], sheet["convolutional"], sheet["saved_gb"])
+        card.id, sheet["params"] / 1e6, sheet["gflops"], sheet["convolutional"], sheet["saved_gb"],
+        sheet.get("saved_amp_gb"))
 
 
 def full_view(sheet: dict) -> int | None:
@@ -164,7 +165,7 @@ class ModelCatalog:
         sheet = sheets()[card.id]
         tags = Counter(split_tag(r.model) for r in self._store.runs() if card_for(r.model) is card)
         return ms.ModelView(
-            **self._row(card, sum(tags.values())), idea=tr(*FAMILIES[card.family].idea), seen=sheet["seen"],
+            **self._row(card, sum(tags.values())), idea=tr(*FAMILIES[card.family].idea), seen=sheet["seen"], block=sheet.get("block"),
             summary=summary_text(card, sheet), weights_note=tr(*card.weights_note) if card.weights_note else "",
             weights=self._weights(card, sheet, tags), batch=BATCH, costs=costs(card, sheet),
             measured=[ms.ModelSpeed(**m) for m in sheet["measured"]], speeds=speeds(card),

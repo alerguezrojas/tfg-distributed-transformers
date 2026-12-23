@@ -261,6 +261,18 @@ def log_finished(log_path: str | Path, tail_bytes: int = 16384) -> bool:
         return False
 
 
+def stopped_by_budget(log_path: str | Path, tail_bytes: int = 16384) -> bool:
+    """Did ``training.max_hours`` / ``max_energy_wh`` end the run (``BudgetDecorator``)? Its
+    training is incomplete, unlike the one that stopped because it no longer improved."""
+    try:
+        with open(log_path, "rb") as f:
+            size = f.seek(0, 2)
+            f.seek(max(size - tail_bytes, 0))
+            return b"[Early stopping] Presupuesto de " in f.read()
+    except OSError:
+        return False
+
+
 _LEADING_INT = re.compile(r"\d+")
 
 

@@ -11,12 +11,10 @@ import { Button, Section, Segmented } from "../ui/primitives";
 import { ReplayCams } from "./ReplayCams";
 import { ReplayCurves } from "./ReplayCurves";
 import { ReplayMatrix } from "./ReplayMatrix";
-import { ReplayProfile } from "./ReplayProfile";
 import { ReplaySample } from "./ReplaySample";
 
 /** The training played back in a few seconds: one clock moves the curves, the monitored samples
- * from answer to answer, the maps of where the model looked and the profile by depth. What the run
- * did not record is left out, with the reason when it is the samples. */
+ * from answer to answer and the maps of where the model looked. What the run did not record is left out, with the reason when it is the samples. */
 export function ReplayView({ detail }: { detail: RunDetail }) {
   const id = detail.run.id;
   const live = useLiveMs(id);
@@ -30,8 +28,8 @@ export function ReplayView({ detail }: { detail: RunDetail }) {
   }, [q.data, epochs]);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
+    <div className="flex flex-col gap-4">
+      <div className="plate pt-0">
         <Transport clock={clock} epochs={epochs} elapsed={elapsed} />
         <Happened detail={detail} clock={clock} samples={samples} />
         <ReplayCurves detail={detail} clock={clock} />
@@ -43,7 +41,6 @@ export function ReplayView({ detail }: { detail: RunDetail }) {
           <ReplayCams runId={id} clock={clock} samples={samples} epochs={epochs} />
         </>
       )}
-      {detail.has_layers && <ReplayProfile runId={id} clock={clock} epochs={epochs} />}
     </div>
   );
 }
@@ -59,7 +56,7 @@ function Transport({ clock, epochs, elapsed }: { clock: ReplayClock; epochs: num
   const total = fmtTrained(elapsed[last]);
   const text = t("replay.epochOf", { epoch: epochs[index] ?? "-", total: epochs[last] ?? "-" });
   return (
-    <div className="sticky top-[var(--sticky-top)] z-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-ink bg-page py-2.5">
+    <div className="sticky top-[var(--sticky-top)] z-10 -mx-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-t-surface border-b border-rule-soft bg-surface px-4 py-2.5">
       <Button primary onClick={() => (playing ? clock.pause() : clock.play())} className="w-28 justify-center">
         {playing ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} />}
         {t(playing ? "xray.pause" : "xray.play")}
@@ -95,7 +92,7 @@ function Happened({ detail, clock, samples }: { detail: RunDetail; clock: Replay
   const index = useEpochIndex(clock);
   const playing = usePlaying(clock);
   return (
-    <p aria-live={playing ? "off" : "polite"} className="m-0 min-h-[4.5rem] max-w-prose py-4 text-base sm:min-h-[3.75rem]">
+    <p aria-live={playing ? "off" : "polite"} className="m-0 min-h-[4.5rem] max-w-prose py-3 text-base sm:min-h-[3.5rem]">
       {epochSentence(detail, index, samples)}
     </p>
   );

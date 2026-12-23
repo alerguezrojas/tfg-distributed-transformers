@@ -7,35 +7,33 @@ import { namedBlocks } from "../lib/blocks";
 import { AlertsPanel } from "./inside/AlertsView";
 import { ArchitecturePanel } from "./inside/ArchitectureViewPanel";
 import { AttentionPanel } from "./inside/AttentionView";
-import { CamEvolutionView } from "./inside/CamEvolutionView";
-import { DynamicsView } from "./inside/DynamicsView";
 import { EmbeddingsView } from "./inside/EmbeddingsView";
 import { EpochMapView } from "./inside/EpochMapView";
 import { HistogramsPanel } from "./inside/HistogramsView";
 import { LayerTimeView } from "./inside/LayerTimeView";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
+import { InsideBench } from "./inside/InsideBench";
 import { LlrdView } from "./inside/LlrdView";
 import { Notice, queryStatus } from "./inside/common";
-import { LevelList, Plate, Tabs, type Tone } from "./ui/primitives";
+import { NoteList, Plate, Tabs, type Tone } from "./ui/primitives";
 
 const MONITOR_TABS = [
-  ["epoch-map", "inside.tab.epochMap"],
+  ["blocks", "inside.tab.blocks"],
+  ["epoch-map", "inside.tab.change"],
   ["layer-time", "inside.tab.layerTime"],
   ["llrd", "inside.tab.llrd"],
   ["architecture", "inside.tab.architecture"],
   ["attention", "inside.tab.attention"],
   ["histograms", "inside.tab.histograms"],
   ["embeddings", "inside.tab.embeddings"],
-  ["dynamics", "inside.tab.dynamics"],
-  ["gradcam", "inside.tab.gradcam"],
   ["alerts", "inside.tab.alerts"],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 type TabId = (typeof MONITOR_TABS)[number][0];
 
 /** The body of the "Inside the model" page: per-layer study, architecture figure, attention,
  * histograms and alerts. Without the monitor (``hasLayers`` false) only the alerts remain. */
-export function InsideSection({ runId, hasLayers }: { runId: string; hasLayers: boolean }) {
+export function InsideSection({ runId, hasLayers, bestEpoch = null }: { runId: string; hasLayers: boolean; bestEpoch?: number | null }) {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const [sample, setSample] = useState<number | null>(null);
@@ -64,19 +62,25 @@ export function InsideSection({ runId, hasLayers }: { runId: string; hasLayers: 
           {t("inside.noMonitorB")}
         </Notice>
       )}
-      {hasLayers && <Readings runId={runId} />}
       <div className="flex flex-col gap-4">
         <Tabs label={t("insidepage.title")} tabs={tabs} value={tab} onChange={setTab} panelId="inside-panel" />
         <div role="tabpanel" id="inside-panel" aria-labelledby={`tab-${tab}`}>
-          <TabPanel tab={tab} runId={runId} sample={sample} onSample={setSample} />
+          <TabPanel tab={tab} runId={runId} bestEpoch={bestEpoch} sample={sample} onSample={setSample} />
         </div>
       </div>
     </div>
   );
 }
 
-function TabPanel(p: { tab: TabId; runId: string; sample: number | null; onSample: (i: number) => void }) {
+function TabPanel(p: { tab: TabId; runId: string; bestEpoch: number | null; sample: number | null; onSample: (i: number) => void }) {
   switch (p.tab) {
+    case "blocks":
+      return (
+        <div className="flex flex-col gap-4">
+          <InsideBench runId={p.runId} bestEpoch={p.bestEpoch} />
+          <Readings runId={p.runId} />
+        </div>
+      );
     case "epoch-map":
     case "llrd":
       return <StudyPanel tab={p.tab} runId={p.runId} />;
@@ -90,10 +94,6 @@ function TabPanel(p: { tab: TabId; runId: string; sample: number | null; onSampl
       return <HistogramsPanel runId={p.runId} />;
     case "embeddings":
       return <EmbeddingsView runId={p.runId} />;
-    case "dynamics":
-      return <DynamicsView runId={p.runId} />;
-    case "gradcam":
-      return <CamEvolutionView runId={p.runId} />;
     case "alerts":
       return <AlertsPanel runId={p.runId} />;
   }
@@ -117,7 +117,7 @@ function Readings({ runId }: { runId: string }) {
   return (
     <Plate>
       <h3 className="mb-2 text-base font-semibold">{t("inside.readings")}</h3>
-      <LevelList
+      <NoteList
         items={readings.map((r) => ({ level: (r.level === "warning" ? "warn" : "info") as Tone, text: namedBlocks(r.message) }))}
       />
     </Plate>

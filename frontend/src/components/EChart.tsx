@@ -9,6 +9,8 @@ interface Props {
   option: EChartsCoreOption;
   height: number;
   label: string;
+  /** Called with the name of the point that was clicked, for the points that carry one. */
+  onPick?: (name: string) => void;
 }
 
 /** A chart box: ``height`` already includes the X axis, so the box never scrolls inside. The

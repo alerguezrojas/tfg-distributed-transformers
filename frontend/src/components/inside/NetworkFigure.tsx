@@ -57,7 +57,7 @@ export function NetworkFigure(p: Props) {
   // In the steps that do not look at the blocks they fold into one row, so the figure fits.
   const folded = !p.onBlock && (!p.paint || (!!p.lit && p.lit.size > 0 && !p.lit.has("blocks")));
   return (
-    <figure className="m-0 flex flex-col border-b border-ink text-ink" aria-label={t("tour.figureAria", { n: p.blockNames.length })}>
+    <figure className="m-0 flex flex-col text-ink" aria-label={t("tour.figureAria", { n: p.blockNames.length })}>
       {p.input && (
         <Row lit={dim(p.lit, "input")} title={t("tour.input")}>
           {p.input}
@@ -93,7 +93,7 @@ export function NetworkFigure(p: Props) {
 
 function Row({ lit, title, note, sub, children }: { lit: string; title: string; note?: string; sub?: string; children?: ReactNode }) {
   return (
-    <div className={cn("border-t border-rule py-2.5 first:border-ink motion-safe:transition-opacity motion-safe:duration-500", lit)}>
+    <div className={cn("border-t border-rule-soft py-2.5 first:border-t-0 first:pt-0 motion-safe:transition-opacity motion-safe:duration-500", lit)}>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-ui font-semibold">{title}</span>
         {note && <span className="text-xs whitespace-nowrap text-ink-2 tabular-nums">{note}</span>}

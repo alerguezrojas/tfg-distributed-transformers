@@ -1,68 +1,88 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/standard.css";
 
-/* Visual system "Lámina" (15/12/2026; docs/web_v2.md, section "Sistema visual"): the pages read
- * like the figures of a paper. The interface is ink on white and colour is kept for the data; its
- * two main colours are those of the stain of the biopsies, haematoxylin blue (validation metric)
- * and eosin pink (validation loss). Dark surfaces only where images are looked at.
+/* Visual system, trial of 22/12/2026: one structure, two looks. Light after Steep (white page, pale
+ * grey cards of 24 px, pill buttons, a serif title, and tinted cards whose text and data are the dark
+ * step of the same hue: blue for the validation metric, peach for the loss, once per page); dark
+ * after Linear (near-black, 12 px cards with a hairline, 6 px buttons, colour only in the data and
+ * lime only on the main action).
  * Light by default; dark follows the system unless <html data-theme="light"> forces light, and
  * <html data-theme="dark"> forces dark (index.html, ThemeProvider). The chart palettes in
  * src/lib/charts.ts mirror the values of these tokens (a test keeps them equal). */
 :root {
   --page: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #f3f4f5;
-  --ink: #15181b;
-  --ink-2: #59616a;
-  /* Same value as ink-2: the system has two text levels; ink-3 survives for dots and icons. */
-  --ink-3: #59616a;
-  --rule: #d8dcdf;
-  --rule-soft: #e7eaec;
-  --rule-strong: #a7afb6;
-  --accent: #2a5ca8;
-  --accent-strong: #1b3f78;
-  --accent-soft: #e8eef7;
+  --side: #fafafb;
+  --raised: #ffffff;
+  --surface: #f2f2f3;
+  --surface-2: #e6e6e9;
+  --ink: #17191c;
+  --ink-2: #5e6167;
+  --ink-3: #5e6167;
+  --rule: #dededf;
+  --rule-soft: #e4e4e6;
+  --rule-strong: #b3b5ba;
+  --accent: #174d80;
+  --accent-strong: #0e3357;
+  --accent-soft: #e9f1fe;
   --on-accent: #ffffff;
-  /* State: a dot or an icon plus a label; the soft tints only back a short status pill. */
   --good: #1f7340;
-  --good-soft: #eaf3ec;
+  --good-soft: #e8f3ea;
   --warning: #7d5200;
   --warning-soft: #f8f0dc;
   --serious: #b8430f;
   --critical: #a8260f;
   --critical-soft: #f9ebe7;
-  /* Curves: validation metric = haematoxylin, validation loss = eosin, training = grey. */
-  --val-loss: #b8326a;
-  --train: #8a929a;
-  /* The image viewer (X-ray, replay) is dark in both themes, like a slide viewer. */
-  --slab: #101214;
-  --slab-ink: #eceef0;
-  --slab-ink-2: #a9b0b7;
-  /* Categorical series, in this fixed order (neighbours stay apart for colour-blind readers:
-   * checked with a validator); the colour follows the entity. */
-  --series-1: #2a5ca8;
+  --val-loss: #8f3d22;
+  --train: #83858b;
+  --slab: #0c0d0e;
+  --slab-ink: #f7f8f8;
+  --slab-ink-2: #9ea2aa;
+  --series-1: #174d80;
   --series-2: #c4481a;
   --series-3: #0e86ad;
   --series-4: #3d8f2f;
   --series-5: #b8326a;
   --series-6: #946400;
+  --metric-bg: #e9f1fe;
+  --metric-ink: #174d80;
+  --metric-ink-2: #476b93;
+  --metric-rule: #d3e0f1;
+  --loss-bg: #fbe1d1;
+  --loss-ink: #5d2a1a;
+  --loss-ink-2: #7d4b39;
+  --loss-rule: #ecccba;
+  --metric-data: #174d80;
+  --loss-data: #5d2a1a;
+  --action: #17191c;
+  --on-action: #ffffff;
+  --card-line: transparent;
+  --r-card: 24px;
+  --r-control: 12px;
+  --r-button: 9999px;
+  --w-medium: 450;
+  --w-strong: 500;
+  --title-face: "Signifier", "Source Serif 4 Variable", "Source Serif 4", Georgia, "Liberation Serif", serif;
+  --w-title: 400;
+  --pop: 0 0 0 1px rgb(0 0 0 / 0.05), 0 4px 24px rgb(0 0 0 / 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --page: #101214;
-    --surface: #101214;
-    --surface-2: #1b1f23;
-    --ink: #eceef0;
-    --ink-2: #a3abb3;
-    --ink-3: #a3abb3;
-    --rule: #2c3237;
-    --rule-soft: #22272b;
-    --rule-strong: #59626a;
-    --accent: #7fb0ea;
-    --accent-strong: #abccf4;
-    --accent-soft: #1a2a3d;
-    --on-accent: #0b1622;
+    --page: #08090a;
+    --side: #08090a;
+    --raised: #34363c;
+    --surface: #0f1011;
+    --surface-2: #1c1d20;
+    --ink: #f7f8f8;
+    --ink-2: #8f949d;
+    --ink-3: #8f949d;
+    --rule: #23252a;
+    --rule-soft: #1c1e22;
+    --rule-strong: #4a4e55;
+    --accent: #9a9cf9;
+    --accent-strong: #c3c4ff;
+    --accent-soft: #1b1c33;
+    --on-accent: #0b0b1c;
     --good: #63bd83;
     --good-soft: #15261b;
     --warning: #dcaa4c;
@@ -70,35 +90,56 @@
     --serious: #ee8757;
     --critical: #f08770;
     --critical-soft: #33191a;
-    --val-loss: #e0609a;
-    --train: #8b949c;
+    --val-loss: #eb6a62;
+    --train: #85888f;
     --slab: #08090a;
-    --slab-ink: #eceef0;
-    --slab-ink-2: #a9b0b7;
-    --series-1: #5b96dc;
+    --slab-ink: #f7f8f8;
+    --slab-ink-2: #9ea2aa;
+    --series-1: #8386f5;
     --series-2: #e0703f;
     --series-3: #2fa3c0;
     --series-4: #5aa33c;
     --series-5: #e0609a;
     --series-6: #b98a2c;
-        color-scheme: dark;
+    --metric-bg: #0f1011;
+    --metric-ink: #f7f8f8;
+    --metric-ink-2: #8f949d;
+    --metric-rule: #23252a;
+    --loss-bg: #0f1011;
+    --loss-ink: #f7f8f8;
+    --loss-ink-2: #8f949d;
+    --loss-rule: #23252a;
+    --metric-data: #9a9cf9;
+    --loss-data: #eb6a62;
+    --action: #e4f222;
+    --on-action: #08090a;
+    --card-line: var(--rule);
+    --r-card: 12px;
+    --r-control: 6px;
+    --r-button: 6px;
+    --w-medium: 510;
+    --w-strong: 590;
+    --pop: 0 0 0 1px #23252a, 0 4px 32px rgb(8 9 10 / 0.6);
+    color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --page: #101214;
-  --surface: #101214;
-  --surface-2: #1b1f23;
-  --ink: #eceef0;
-  --ink-2: #a3abb3;
-  --ink-3: #a3abb3;
-  --rule: #2c3237;
-  --rule-soft: #22272b;
-  --rule-strong: #59626a;
-  --accent: #7fb0ea;
-  --accent-strong: #abccf4;
-  --accent-soft: #1a2a3d;
-  --on-accent: #0b1622;
+  --page: #08090a;
+  --side: #08090a;
+  --raised: #34363c;
+  --surface: #0f1011;
+  --surface-2: #1c1d20;
+  --ink: #f7f8f8;
+  --ink-2: #8f949d;
+  --ink-3: #8f949d;
+  --rule: #23252a;
+  --rule-soft: #1c1e22;
+  --rule-strong: #4a4e55;
+  --accent: #9a9cf9;
+  --accent-strong: #c3c4ff;
+  --accent-soft: #1b1c33;
+  --on-accent: #0b0b1c;
   --good: #63bd83;
   --good-soft: #15261b;
   --warning: #dcaa4c;
@@ -106,22 +147,45 @@
   --serious: #ee8757;
   --critical: #f08770;
   --critical-soft: #33191a;
-  --val-loss: #e0609a;
-  --train: #8b949c;
+  --val-loss: #eb6a62;
+  --train: #85888f;
   --slab: #08090a;
-  --slab-ink: #eceef0;
-  --slab-ink-2: #a9b0b7;
-  --series-1: #5b96dc;
+  --slab-ink: #f7f8f8;
+  --slab-ink-2: #9ea2aa;
+  --series-1: #8386f5;
   --series-2: #e0703f;
   --series-3: #2fa3c0;
   --series-4: #5aa33c;
   --series-5: #e0609a;
   --series-6: #b98a2c;
+  --metric-bg: #0f1011;
+  --metric-ink: #f7f8f8;
+  --metric-ink-2: #8f949d;
+  --metric-rule: #23252a;
+  --loss-bg: #0f1011;
+  --loss-ink: #f7f8f8;
+  --loss-ink-2: #8f949d;
+  --loss-rule: #23252a;
+  --metric-data: #9a9cf9;
+  --loss-data: #eb6a62;
+  --action: #e4f222;
+  --on-action: #08090a;
+  --card-line: var(--rule);
+  --r-card: 12px;
+  --r-control: 6px;
+  --r-button: 6px;
+  --w-medium: 510;
+  --w-strong: 590;
+  --pop: 0 0 0 1px #23252a, 0 4px 32px rgb(8 9 10 / 0.6);
   color-scheme: dark;
 }
 
 @theme inline {
   --color-page: var(--page);
+  --color-side: var(--side);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-raised: var(--raised);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-ink: var(--ink);
@@ -149,30 +213,35 @@
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
 
-  /* Archivo, self-hosted: a lettering grotesque with a width axis (font-stretch), used narrower in
-   * tables and axes (.narrow). Monospace only for commands and code. */
-  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Inter when the machine has it (the trial installs no package); Archivo, self-hosted, if not. */
+  --font-sans: "Inter Variable", Inter, "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Type scale: 12 / 13.5 (dense UI) / 14.5 / 15 / 18 / 22. */
+  /* Type scale: 12 / 13 (dense UI) / 14 / 18 / 26, and 32 for the figure of a card. */
   --text-xs: 12px;
   --text-xs--line-height: 16px;
-  --text-ui: 13.5px;
-  --text-ui--line-height: 20px;
-  --text-sm: 14.5px;
-  --text-sm--line-height: 22px;
-  --text-base: 15px;
-  --text-base--line-height: 23px;
+  --text-ui: 13px;
+  --text-ui--line-height: 19px;
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 14px;
+  --text-base--line-height: 21px;
   --text-xl: 18px;
   --text-xl--line-height: 25px;
-  --text-2xl: 22px;
-  --text-2xl--line-height: 29px;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 36px;
 
-  /* Shape: square corners, barely eased. Nothing floats, so nothing casts a shadow. */
-  --radius-surface: 3px;
-  --radius-slab: 3px;
-  --radius-image: 2px;
-  --radius-control: 3px;
+  /* Shape: the larger the thing, the rounder; buttons and tabs are pills. */
+  --radius-surface: var(--r-card);
+  --radius-slab: var(--r-card);
+  --radius-image: 12px;
+  --radius-control: var(--r-control);
+  --radius-button: var(--r-button);
+  --font-weight-medium: var(--w-medium);
+  --font-weight-semibold: var(--w-strong);
+  --shadow-pop: var(--pop);
 }
 
 html {
@@ -203,6 +272,12 @@ html {
     --filter-bar-h: var(--filter-bar-h-measured, 0px);
   }
 }
+/* The pages are on a side bar: nothing of theirs is on top. */
+@media (min-width: 64rem) {
+  :root {
+    --nav-h: 0px;
+  }
+}
 /* A box with its own horizontal scroll is what its sticky content sticks to, not the page: the
  * offset of the bars would push a table head down over its first rows. It is also the containing
  * block of its absolute content: a screen-reader label (sr-only) in a wide table head would
@@ -220,15 +295,28 @@ body {
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 23px;
-  font-variant-numeric: tabular-nums;
-  word-spacing: 0.06em; /* Archivo sets a narrow space */
+  font-size: 14px;
+  line-height: 21px;
+  letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
 }
 
 /* In the base layer, so the colour utilities on a link (text-ink...) still win. */
 @layer base {
+  /* What opens in place has one sign everywhere, the dotted underline of the titles; no triangles. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline dotted 1px var(--rule-strong);
+    text-underline-offset: 4px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover,
+  details[open] > summary {
+    text-decoration-color: currentColor;
+  }
   a {
     color: var(--accent);
     text-decoration: none;
@@ -239,9 +327,10 @@ body {
   }
 }
 
+/* Only where figures line up: in Inter they also widen the hyphen ("ViT-Ti"). */
+table,
 .tnum {
   font-variant-numeric: tabular-nums;
-  word-spacing: 0.06em; /* Archivo sets a narrow space */
 }
 /* The narrow width of Archivo, for labels of tables, axes and dense figures. */
 .narrow {
@@ -274,6 +363,41 @@ body {
   }
 }
 
+/* With a finger the browser itself stops at the cover, what the app does and the list (useStops.ts). */
+@media (hover: none) {
+  html[data-stops]:not([data-travelling]) {
+    scroll-snap-type: y mandatory;
+  }
+  html[data-stops] :is(#cover, #what, #list) {
+    scroll-snap-align: start;
+  }
+}
+
+/* The way down from the cover: a line to the edge of the screen, with a stroke that runs along it. */
+.cover-line {
+  position: relative;
+  width: 1px;
+  height: clamp(20px, 5vh, 48px);
+  overflow: hidden;
+  background: var(--rule-strong);
+}
+.cover-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform: translateY(-100%);
+}
+.cover-line[data-moving="true"]::after {
+  animation: cover-down 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+@keyframes cover-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes palette-fade {
   from {
     opacity: 0;
@@ -287,7 +411,152 @@ body {
   }
 }
 
+@layer components {
+  .page-w {
+    width: 100%;
+    max-width: 94rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+  @media (min-width: 48rem) {
+    .page-w {
+      padding-inline: 1.5rem;
+    }
+  }
+  /* Titles: the serif of Steep in light, the sans of Linear in dark. */
+  .display {
+    font-family: var(--title-face);
+    font-weight: var(--w-title);
+    letter-spacing: -0.016em;
+  }
+  /* A tinted card: every token inside is a step of its hue, so its text, rules and data match. */
+  .tint-metric {
+    --surface: var(--metric-bg);
+    --surface-2: var(--metric-rule);
+    --ink: var(--metric-ink);
+    --ink-2: var(--metric-ink-2);
+    --rule: var(--metric-rule);
+    --rule-soft: var(--metric-rule);
+    --accent: var(--metric-data);
+    color: var(--ink);
+  }
+  .tint-loss {
+    --surface: var(--loss-bg);
+    --surface-2: var(--loss-rule);
+    --ink: var(--loss-ink);
+    --ink-2: var(--loss-ink-2);
+    --rule: var(--loss-rule);
+    --rule-soft: var(--loss-rule);
+    --accent: var(--loss-data);
+    color: var(--ink);
+  }
+  .panel,
+  .plate {
+    border: 1px solid var(--card-line);
+    border-radius: var(--radius-surface);
+    background: var(--surface);
+  }
+  .plate {
+    padding: 12px 16px;
+  }
+  /* A frame inside a frame says nothing: only the outer one is drawn. */
+  .panel :is(.panel, .plate),
+  .plate :is(.panel, .plate) {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .panel .plate,
+  .plate .plate {
+    padding: 0;
+  }
+}
+
 code,
 pre {
   font-family: var(--font-mono);
+}
+
+/* The 3D view (components/inside/Net3D): controls on the dark slab read the dark tokens in both
+ * themes, and the labels are HTML placed over the canvas by lib/net3d/stage.ts. */
+.on-slab {
+  --page: #0b0e12;
+  --raised: #2b2c2f;
+  --surface: #0b0e12;
+  --surface-2: #1b2027;
+  --ink: #eceef0;
+  --ink-2: #a9b0b7;
+  --ink-3: #a9b0b7;
+  --rule: #2a313a;
+  --rule-soft: #1f252c;
+  --rule-strong: #59626a;
+  --accent: #7fb0ea;
+  --accent-strong: #abccf4;
+  --accent-soft: #1a2a3d;
+  --on-accent: #0b1622;
+  --action: #eceef0;
+  --on-action: #0b0e12;
+  color: var(--ink);
+  color-scheme: dark;
+}
+.net3d-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #a9b0b7;
+  will-change: transform;
+}
+.net3d-class {
+  max-width: 158px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #eceef0;
+}
+.net3d-slab {
+  max-width: 92px;
+  white-space: normal;
+  text-align: center;
+  color: #eceef0;
+}
+.net3d-slab small {
+  display: block;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #a9b0b7;
+}
+.net3d-tight small {
+  display: none;
+}
+.net3d-piece {
+  width: max-content;
+  max-width: 104px;
+  white-space: normal;
+  color: #eceef0;
+  text-align: center;
+}
+.net3d-piece small {
+  display: block;
+  font-size: 11px;
+  color: #a9b0b7;
+}
+.net3d-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #eceef0;
+}
+.net3d-num {
+  font-variant-numeric: tabular-nums;
+}
+.net3d-num.net3d-here {
+  font-weight: 700;
+  color: #fff;
+}
+/* With little room, every other block, the open one and the most likely class keep their text. */
+.net3d-even.net3d-tight:not(.net3d-here),
+.net3d-class.net3d-tight:not(.net3d-best) {
+  opacity: 0 !important;
 }

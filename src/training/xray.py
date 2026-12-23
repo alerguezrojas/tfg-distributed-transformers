@@ -34,7 +34,7 @@ from src.training.architecture_monitor import (
     _CONTAINERS, _family, _first_tensor, _is_vit_attention, describe,
 )
 from src.training.events import TrainingListener
-from src.training.monitor import core_classifier
+from src.training.monitor import core_classifier, whole_batch
 
 _STEP_SAMPLES = 2     # images of the captured step the statistics are taken on
 _TINY = 1e-12
@@ -141,7 +141,7 @@ def rollout_step(prev: torch.Tensor | None, probs: torch.Tensor) -> torch.Tensor
         a = probs.float().mean(dim=0)
         a = a + torch.eye(a.shape[0], device=a.device, dtype=a.dtype)
         a = a / a.sum(dim=-1, keepdim=True)
-        return a if prev is None else a @ prev
+        return a if prev is None else a @ prev.to(a.device)     # blocks may be on two GPUs
 
 
 def rollout_row(rollout: torch.Tensor, n_prefix: int, has_cls: bool) -> torch.Tensor:
@@ -255,23 +255,23 @@ class _SampleCapture:
         out = {"positions": np.asarray(positions, dtype=np.int64),
                "blocks": np.array([n for n, _ in self.blocks], dtype=str),
                "grid": np.array(grid, dtype=np.int64),
-               "token_norm": _f16(torch.stack([to_grid(m, grid) for m in self.norm], dim=1)),
-               "token_change": _f16(torch.stack([to_grid(m, grid) for m in self.change], dim=1))}
+               "token_norm": _f16(torch.stack([to_grid(m, grid).cpu() for m in self.norm], dim=1)),
+               "token_change": _f16(torch.stack([to_grid(m, grid).cpu() for m in self.change], dim=1))}
         if self.with_attn:
             out.update(self._attention_arrays(grid))
         return out
 
     def _attention_arrays(self, grid) -> dict:
-        out = {"attn_cls": _f16(torch.stack(self.cls, dim=1)),
+        out = {"attn_cls": _f16(torch.stack([c.cpu() for c in self.cls], dim=1)),
                "attn_query": np.array("cls" if self.has_cls else "mean"),
-               "attn_prefix": _f16(torch.stack(self.prefix, dim=1)),
+               "attn_prefix": _f16(torch.stack([p.cpu() for p in self.prefix], dim=1)),
                "rollout": _f16(torch.stack([
                    rollout_row(r, self.n_prefix, self.has_cls)[self.n_prefix:].reshape(*grid)
                    for r in self.roll])),
                "query_index": self.qidx.numpy().astype(np.int64),
                "heads": np.array(next(iter(self.heads)), dtype=np.int64)}
         if int(self.cfg["attention_rows"]) > 0:
-            out["attn_rows"] = _f16(torch.stack(self.rows, dim=1))
+            out["attn_rows"] = _f16(torch.stack([r.cpu() for r in self.rows], dim=1))
         return out
 
 
@@ -287,7 +287,8 @@ def capture_sample(model: nn.Module, core: nn.Module, images: torch.Tensor,
     capture = _SampleCapture(core, blocks, int(images.shape[0]), cfg)
     handles = capture.register()
     try:
-        with torch.no_grad(), (autocast() if autocast is not None else contextlib.nullcontext()):
+        with whole_batch(model), torch.no_grad(), \
+                (autocast() if autocast is not None else contextlib.nullcontext()):
             model(images)
     finally:
         for h in handles:
@@ -519,8 +520,10 @@ class StepXRay(TrainingListener):
         x = _first_tensor(args)
         self._bstart[i] = self._clock.mark(self._device(args))
         if x is not None and x.requires_grad:
+            dev = x.device            # not ``x`` itself: a hook of ``x`` that holds ``x`` is a cycle
+                                      # through autograd's C++ side and never freed (222 MB per epoch)
             def grad_in(_g):
-                self._bbwd.setdefault(i, [None, None])[1] = self._clock.mark(x.device)
+                self._bbwd.setdefault(i, [None, None])[1] = self._clock.mark(dev)
             x.register_hook(self._guarded(grad_in))
 
     def _block_post(self, i, output):

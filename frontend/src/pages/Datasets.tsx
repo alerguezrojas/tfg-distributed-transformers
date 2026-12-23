@@ -1,80 +1,123 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Page } from "../components/Layout";
+import { Picture } from "../components/dataset/Picture";
+import { ExploreDatasets } from "../components/explore/ExploreDatasets";
+import { CatalogTabs, useCatalogView } from "../components/explore/CatalogTabs";
+import { CardGrid } from "../components/explore/parts";
 import { Notice } from "../components/inside/common";
-import { PageTitle, Panel, StatePill } from "../components/ui/primitives";
+import { Input, PageHead } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { api, type DatasetRow } from "../lib/api";
-import { classCount, datasetHref, sizeLine, taskKey } from "../lib/datasets";
+import { classCount, datasetHref, exampleUrl, sizeLine, taskKey } from "../lib/datasets";
 import { datasetName, modelName } from "../lib/names";
+import { matches } from "../lib/search";
 import { fmtMetric } from "../lib/utils";
 
-/** The index: one panel per dataset the registry knows, with or without runs or data here. */
+/** Datasets: a card per dataset of the project, with or without runs, or what there is to try. */
 export function DatasetsPage() {
   const t = useT();
-  const q = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
+  const { explore, text, set } = useCatalogView();
   return (
-    <Page className="flex flex-col gap-8">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("ds.index.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">{t("ds.index.lead")}</p>
-      </header>
-      {q.isPending && <p className="text-ink-2">{t("ds.index.loading")}</p>}
-      {q.error && <Notice>{t("ds.index.loadError", { message: q.error.message })}</Notice>}
-      {q.data && (
-        <ul aria-label={t("ds.index.list")} className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-2">
-          {q.data.map((d) => (
-            <li key={d.name}>
-              <Card row={d} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <Page className="flex flex-col gap-5">
+      <PageHead title={t("ds.index.title")} help={t(explore ? "ex.ds.lead" : "ds.index.lead")} tabs={<CatalogTabs explore={explore} set={set} />}>
+        <Input
+          type="search"
+          aria-label={t("ds.index.search")}
+          placeholder={t("ds.index.search")}
+          value={text}
+          onChange={(e) => set("q", e.target.value)}
+          className="w-full sm:w-80"
+        />
+      </PageHead>
+      {explore ? <ExploreDatasets text={text} /> : <ProjectDatasets text={text} />}
     </Page>
   );
 }
 
-function Card({ row }: { row: DatasetRow }) {
+function ProjectDatasets({ text }: { text: string }) {
   const t = useT();
-  const sizes = sizeLine(row.sizes);
-  return (
-    <Panel className="flex h-full flex-col gap-4 p-5 sm:p-6">
-      <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]" title={row.name}>
-          <Link to={datasetHref(row.name)} className="text-ink hover:underline">
-            {datasetName(row.name)}
-          </Link>
-        </h2>
-        <p className="m-0 text-ui text-ink-2">{row.headline}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <StatePill tone="neutral">{t(taskKey(row.task, row.ordinal))}</StatePill>
-        {row.external && <StatePill tone="info">{t("ds.external")}</StatePill>}
-        <StatePill tone={row.present ? "ok" : "warn"}>{row.present ? t("ds.here") : t("ds.notHere")}</StatePill>
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-ui">
-        <Line>{classCount(row.n_classes)}</Line>
-        <Line>{sizes || t("ds.card.noSizes")}</Line>
-        <Line>{t("ds.card.metric", { metric: row.metric_name })}</Line>
-      </ul>
-      <div className="mt-auto flex flex-col gap-0.5 border-t border-rule-soft pt-3 text-ui">
-        {row.best ? (
-          <>
-            <p className="tnum m-0 font-medium">{t("ds.card.best", { value: fmtMetric(row.best.best_val), metric: row.best.metric_name })}</p>
-            <p className="m-0 text-ink-2">
-              <Link to={`/runs/${row.best.run_id}`} title={row.best.model || row.best.title}>
-                {t("ds.card.bestOf", { model: row.best.model ? modelName(row.best.model) : t("names.unknownModel"), n: row.best.n_runs })}
-              </Link>
-            </p>
-          </>
-        ) : (
-          <p className="m-0 text-ink-2">{row.n_runs > 0 ? t("ds.card.runs", { n: row.n_runs }) : t("ds.card.noRuns")}</p>
-        )}
-      </div>
-    </Panel>
+  const q = useQuery({ queryKey: ["datasets"], queryFn: api.datasets });
+  if (q.isPending) return <p className="text-ink-2">{t("ds.index.loading")}</p>;
+  if (q.error) return <Notice>{t("ds.index.loadError", { message: q.error.message })}</Notice>;
+  // What can be downloaded and nobody has used yet lives in Explore.
+  const own = q.data.filter((d) => !d.downloadable || d.present || d.n_runs > 0);
+  const shown = own.filter((d) => matches(text, [d.name, datasetName(d.name), d.headline, t(taskKey(d.task, d.ordinal)), d.metric_name]));
+  return shown.length === 0 ? (
+    <p className="m-0 text-ink-2">{t("ds.index.noMatch", { text })}</p>
+  ) : (
+    <CardGrid label={t("ds.index.list")}>
+      {shown.map((d) => (
+        <li key={d.name} className="flex">
+          <DatasetCard row={d} />
+        </li>
+      ))}
+    </CardGrid>
   );
 }
 
-function Line({ children }: { children: React.ReactNode }) {
-  return <li className="text-ink-2">{children}</li>;
+function DatasetCard({ row }: { row: DatasetRow }) {
+  const t = useT();
+  return (
+    <article className="panel relative flex min-w-0 flex-1 flex-col overflow-hidden hover:bg-surface-2">
+      <Pictures row={row} />
+      <div className="flex flex-1 flex-col gap-3 p-5">
+        <div>
+          <h2 className="display m-0 text-[1.3125rem] leading-7" title={row.name}>
+            {/* The link covers the card; the link to the best run stays above it. */}
+            <Link to={datasetHref(row.name)} className="text-ink after:absolute after:inset-0 hover:text-ink hover:no-underline">
+              {datasetName(row.name)}
+            </Link>
+          </h2>
+          <p className="m-0 mt-1 text-ui text-ink-2">{row.headline}</p>
+        </div>
+        <div className="mt-auto border-t border-rule pt-3 text-ui">
+          <p className="m-0">
+            {t(taskKey(row.task, row.ordinal))}
+            {row.task !== "binary" && `, ${classCount(row.n_classes)}`}
+          </p>
+          <p className="m-0 text-ink-2">{sizeLine(row.sizes) || t("ds.card.noSizes")}</p>
+          {row.external && <p className="m-0 text-ink-2">{t("ds.external")}</p>}
+        </div>
+        <div className="border-t border-rule pt-3 text-ui">
+          {row.best ? (
+            <>
+              <p className="tnum m-0 font-medium">{t("ds.card.best", { value: fmtMetric(row.best.best_val), metric: row.best.metric_name })}</p>
+              <p className="m-0">
+                <Link to={`/runs/${row.best.run_id}`} title={row.best.model || row.best.title} className="relative">
+                  {t("ds.card.bestOf", { model: row.best.model ? modelName(row.best.model) : t("names.unknownModel"), n: row.best.n_runs })}
+                </Link>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="m-0 text-ink-2">{row.n_runs > 0 ? t("ds.card.runs", { n: row.n_runs }) : t("ds.card.noRuns")}</p>
+              <p className="m-0 text-ink-2">{t("ds.card.metric", { metric: row.metric_name })}</p>
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const PICTURES = 4;
+
+/** Real examples of its first classes; without the data here (or its pictures), it says so. */
+function Pictures({ row }: { row: DatasetRow }) {
+  const t = useT();
+  const [failed, setFailed] = useState<number[]>([]);
+  const n = Math.min(PICTURES, row.task === "binary" ? 2 : row.n_classes);
+  const left = Array.from({ length: n }, (_, k) => k).filter((k) => !failed.includes(k));
+  if (!row.present || left.length === 0) {
+    return <p className="m-0 flex h-32 items-end bg-surface-2 px-5 pb-3 text-ui text-ink-2">{t(row.present ? "ds.card.noPictures" : "ds.notHere")}</p>;
+  }
+  return (
+    <div aria-hidden className="flex h-32 gap-px bg-surface-2">
+      {left.map((k) => (
+        <Picture key={k} src={exampleUrl(row.name, k)} onError={() => setFailed((f) => [...f, k])} />
+      ))}
+    </div>
+  );
 }

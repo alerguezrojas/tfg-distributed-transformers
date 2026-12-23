@@ -1,5 +1,6 @@
 """LayerHooksDecorator — captures Linear layer activations via forward hooks."""
 
+import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
@@ -51,6 +52,8 @@ class LayerHooksDecorator(TrainerDecorator):
         # Returns a closure so each hook captures its own `name` by value,
         # not the loop variable (which would be the same for all hooks otherwise)
         def hook(_m, _i, output):
+            if not torch.is_grad_enabled():      # a monitor's observation forward, not a step
+                return
             self._activations[name] = output.detach().abs().mean().item()
         return hook
 

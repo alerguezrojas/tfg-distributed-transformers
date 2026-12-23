@@ -364,7 +364,10 @@ def test_every_route_that_is_not_a_get_goes_through_the_guard(env):
         else:
             reads += 1
     assert reads > 20                                  # the walk really reaches the other routers
-    assert sorted(seen) == ["/api/jobs/{job_id}/stop", "/api/launch", "/api/launch/check"]
+    assert sorted(seen) == ["/api/benchmarks", "/api/benchmarks/{job_id}/stop", "/api/downloads", "/api/downloads/{job_id}/stop", "/api/jobs/{job_id}/stop", "/api/launch",
+                            "/api/launch/check", "/api/queue",
+                            "/api/queue/pause", "/api/queue/resume", "/api/queue/{entry_id}",
+                            "/api/queue/{entry_id}/move"]
 
 
 # ── Write token (cookie) ──────────────────────────────────────────────────────────────────

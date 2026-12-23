@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -392,11 +393,13 @@ def train(
     dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
     detach: bool = typer.Option(False, "--detach", help="Run in the background as a job "
                                 "(see `paravit jobs`); it survives closing the terminal."),
+    queue: bool = typer.Option(False, "--queue", help="Add it to the queue instead of launching: "
+                               "a worker starts it when no job is running (see `paravit jobs queue`)."),
     gpus: Optional[str] = typer.Option(None, "--gpus", help="Comma-separated GPU indices (nvidia-smi order) "
                                        "to use: sets CUDA_VISIBLE_DEVICES and CUDA_DEVICE_ORDER."),
 ) -> None:
     """Launch a training run with the chosen distribution strategy."""
-    if detach:
+    if detach or queue:
         _detach_train(locals())
         return
     try:
@@ -433,11 +436,13 @@ _NOT_DETACHABLE = {"data_root": None, "resume": None, "launcher": "local", "nnod
 
 def _detach_train(opts: Mapping) -> None:
     """``train --detach``: validate, start the job in its own session and say how to follow it."""
-    from src.jobs import runner
+    from src.jobs import job_queue, runner
     from src.jobs.spec import JobSpec
+    if opts["queue"] and opts["detach"]:
+        raise typer.BadParameter("--queue and --detach are alternatives: the queue detaches each job")
     used = [k for k, default in _NOT_DETACHABLE.items() if opts[k] != default]
     if used:
-        raise typer.BadParameter("--detach does not support --" + ", --".join(
+        raise typer.BadParameter(f"{'--queue' if opts['queue'] else '--detach'} does not support --" + ", --".join(
             k.replace("_", "-") for k in used))
     gpu_ids = _parse_gpus(opts["gpus"])
     strat = get_strategy(opts["strategy"]) if opts["strategy"] in available_strategies() else None
@@ -458,8 +463,11 @@ def _detach_train(opts: Mapping) -> None:
             console.print(Panel(pretty, title="command", border_style="cyan", expand=False))
             console.print("[yellow]--dry-run: not executed.[/]")
             return
+        if opts["queue"]:
+            _enqueue(spec, job_queue)
+            return
         record = runner.launch(spec)
-    except ValueError as err:
+    except (ValueError, job_queue.QueueUnavailable) as err:
         raise typer.BadParameter(str(err)) from None
     console.print(f"[green]Job {record.id} started[/] (pid {record.pid}).")
     console.print(f"  follow it:  paravit jobs log {record.id} --tail 50\n"
@@ -467,7 +475,19 @@ def _detach_train(opts: Mapping) -> None:
                   f"  stop it:    paravit jobs stop {record.id}")
 
 
-jobs_app = typer.Typer(no_args_is_help=True, help="Trainings launched with `train --detach`.")
+def _enqueue(spec, job_queue) -> None:
+    """``train --queue``: add the spec to the queue and make sure a worker is running it."""
+    entry = job_queue.enqueue(spec, source="cli")
+    started = job_queue.ensure_worker()
+    place = len(job_queue.pending())
+    console.print(f"[green]Queued {entry['id']}[/] (position {place}).")
+    console.print("  worker started." if started else "  "
+                  + ("the queue is paused: `paravit jobs queue --resume`."
+                     if job_queue.is_paused() else "a worker is already running."))
+    console.print("  see the queue:  paravit jobs queue")
+
+
+jobs_app = typer.Typer(no_args_is_help=True, help="Trainings launched with `train --detach` or `--queue`.")
 app.add_typer(jobs_app, name="jobs")
 
 
@@ -490,6 +510,44 @@ def jobs_list() -> None:
                       ",".join(map(str, job["gpus"])) or "all", spec.get("strategy", ""),
                       spec.get("model") or "(config)")
     console.print(table)
+
+
+@jobs_app.command("queue")
+def jobs_queue(remove: Optional[str] = typer.Option(None, "--remove", help="Remove a pending entry by id."),
+               pause: bool = typer.Option(False, "--pause", help="Stop launching entries (the running job is not touched)."),
+               resume: bool = typer.Option(False, "--resume", help="Resume the queue and start its worker.")) -> None:
+    """List the queue (pending entries, worker state, latest launched), or edit it."""
+    from datetime import datetime
+    from src.jobs import job_queue
+    if sum(bool(x) for x in (remove, pause, resume)) > 1:
+        raise typer.BadParameter("use only one of --remove, --pause, --resume")
+    try:
+        if remove:
+            if not job_queue.remove(remove):
+                console.print(f"[red]No pending entry {remove}.[/]")
+                raise typer.Exit(1)
+            console.print(f"Removed {remove}.")
+        elif pause:
+            job_queue.pause()
+            console.print("Queue paused: nothing new is launched until `paravit jobs queue --resume`.")
+        elif resume:
+            job_queue.resume()
+            started = job_queue.ensure_worker() if job_queue.pending() else False
+            console.print("Queue resumed" + (", worker started." if started else "."))
+    except job_queue.QueueUnavailable as err:
+        raise typer.BadParameter(str(err)) from None
+    waiting, done = job_queue.pending(), job_queue.history()
+    console.print(f"worker: [bold]{job_queue.worker_state()}[/]  pending: {len(waiting)}")
+    if waiting:
+        table = Table(show_header=True, header_style="bold")
+        for col in ("#", "id", "queued", "strategy", "model", "user"):
+            table.add_column(col)
+        for i, e in enumerate(waiting, 1):
+            table.add_row(str(i), e["id"], datetime.fromtimestamp(e["queued"]).strftime("%d/%m %H:%M:%S"),
+                          e["spec"].get("strategy", ""), e["spec"].get("model") or "(config)", e.get("user", ""))
+        console.print(table)
+    for e in done:
+        console.print(f"  {e['id']}  {e.get('state')}  " + (f"job {e['job_id']}" if e.get("job_id") else e.get("reason") or ""))
 
 
 @jobs_app.command("status")
@@ -551,7 +609,7 @@ def predict(
     dataset: str = typer.Option("subset", help="Dataset size: full (237,871) | subset (5,000)."),
     dataset_size: Optional[int] = typer.Option(None, help="Custom train-image count (overrides --dataset)."),
     epochs: int = typer.Option(15, help="Number of epochs."),
-    disk: str = typer.Option("ssd", help="ssd | nvme | hdd | nfs."),
+    disk: str = typer.Option("ssd", help="ssd | nvme | hdd | nfs | ram (dataset held in memory: no disk floor)."),
     in_chans: int = typer.Option(3, help="Input channels (≠3 profiles the model instead of using its table entry)."),
     num_classes: int = typer.Option(19, help="Output classes (negligible effect on cost; head only)."),
     img_size: int = typer.Option(224, help="Input resolution (≠224 profiles the model instead of using its table entry)."),
@@ -577,8 +635,7 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     from src.performance_model import (
         predict as _predict, predict_quality, gpu_spec,
         estimate_rio, SYNC_FORMULA, NOT_MODELLED,
-        BYTES_PER_PARAM_GRAD_OPT, ADAM_STATE_BYTES_PER_PARAM, CUDA_OVERHEAD_GB, eval_power_fraction,
-        saved_bytes_factor, uses_saved_memory_model)
+        CUDA_OVERHEAD_GB, eval_power_fraction, vram_terms)
     nfs = disk == "nfs"
     try:
         strat = get_strategy(strategy).name
@@ -636,32 +693,25 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
     # ── VRAM: the memory formula with the values plugged in ──────────────────────
     if ms and gs:
         amp = precision in ("amp", "bf16")
-        wo = BYTES_PER_PARAM_GRAD_OPT * ms.params_m * 1e6 / 1e9 + (2 * ms.params_m * 1e6 / 1e9 if amp else 0)
-        zero_saved = (1 - 1 / p.optimizer_shards) * ADAM_STATE_BYTES_PER_PARAM * ms.params_m * 1e6 / 1e9
-        wo -= zero_saved
-        saved = uses_saved_memory_model(ms)
-        if saved:
-            k = saved_bytes_factor(ms, precision)
-            act = k * ms.saved_gb_per_img * p.batch_per_gpu
-        else:
-            act = ms.act_gb_per_img * p.batch_per_gpu * (0.6 if amp else 1.0)
+        vt = vram_terms(ms, p.batch_per_gpu, precision, p.optimizer_shards)
         mt = Table(title="VRAM / GPU = weights+grad+optimizer + activations + overhead",
                    border_style="cyan")
         mt.add_column("Term", style="bold"); mt.add_column("Value", justify="right")
         mt.add_column("Formula", style="dim")
-        mt.add_row("Weights+grad+Adam", f"{wo:.2f} GB",
-                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if amp else "")
+        mt.add_row("Weights+grad+Adam", f"{vt.weights_opt_gb:.2f} GB",
+                   f"16 B × {ms.params_m:.0f}M" + (" + fp16 copy" if vt.fp16_copy else "")
                    + (f" − (1 − 1/{p.optimizer_shards}) × 8 B × {ms.params_m:.0f}M (ZeRO-1)"
                       if p.optimizer_shards > 1 else ""))
-        if saved:
-            mt.add_row("Activations", f"{act:.2f} GB",
-                       f"{p.batch_per_gpu} × {k:.2f} × {ms.saved_gb_per_img:.3f} GB/img (saved bytes)")
-            mt.add_row("CUDA overhead", "—", "none: fitted on the allocator peak")
-        else:
-            mt.add_row("Activations", f"{act:.2f} GB",
+        if vt.source == "rule":
+            mt.add_row("Activations", f"{vt.act_gb:.2f} GB",
                        f"{p.batch_per_gpu} × {ms.act_gb_per_img:.3f} GB/img" + (" × 0.6" if amp else "")
                        + ("" if ms.calibrated else " (estimated by rule)"))
             mt.add_row("CUDA overhead", f"{CUDA_OVERHEAD_GB:.2f} GB", "context + cudnn")
+        else:
+            label = "saved bytes under autocast" if vt.source == "autocast" else "saved bytes"
+            mt.add_row("Activations", f"{vt.act_gb:.2f} GB",
+                       f"{p.batch_per_gpu} × {vt.k:.2f} × {vt.saved_gb:.3f} GB/img ({label})")
+            mt.add_row("CUDA overhead", "—", "none: fitted on the allocator peak")
         mt.add_row("Total", f"{p.vram_per_gpu_gb:.1f} GB",
                    f"vs {gs.vram_gb:.0f} GB → {'fits' if p.fits_in_memory else 'OOM'} · "
                    f"max batch {p.recommended_batch}")
@@ -730,8 +780,10 @@ def _show_prediction(model: str, gpu: str, strategy: str, n_gpus: int, batch: in
         rio = estimate_rio(disk, nfs)
         console.print(
             f"[dim]Assumptions: r_c ≈ {p.train_ips_per_gpu:.0f} img/s/GPU at {precision} "
-            f"({_throughput_source(p.throughput_model, gs, precision)}) · r_io ≈ {rio:.0f} img/s "
-            f"({disk}{'+NFS' if nfs else ''}) · {ms.params_m:.0f}M params. "
+            f"({_throughput_source(p.throughput_model, gs, precision)}) · "
+            + ("dataset in memory, no disk floor" if math.isinf(rio)
+               else f"r_io ≈ {rio:.0f} img/s ({disk}{'+NFS' if nfs else ''})")
+            + f" · {ms.params_m:.0f}M params. "
             f"Calibrate with a measured throughput in the Benchmark CLI.[/]")
     if p.calibrated:
         console.print("[green]Calibrated with a measured throughput.[/]")
@@ -962,6 +1014,61 @@ def dashboard(
     Compare · Estimate/Benchmark · Dataset). Plan a config without running with `paravit estimate`."""
     cmd = [sys.executable, "-m", "streamlit", "run", "src/web/app.py", "--server.port", str(port)]
     _run(cmd, dry_run)
+
+
+@app.command()
+def download(
+    kind: str = typer.Argument(..., help="model | dataset"),
+    name: str = typer.Argument(..., help="timm network with its weights tag, or a MedMNIST dataset (medmnist_blood)."),
+) -> None:
+    """Download the weights of a timm network or a MedMNIST dataset: the same check of space and
+    checksum as the Explore pages of the web."""
+    from src.explore import fetch
+
+    if kind not in fetch.KINDS:
+        console.print(f"[red]Unknown kind: {kind} (use {' or '.join(fetch.KINDS)}).[/red]")
+        raise typer.Exit(2)
+    raise typer.Exit(fetch.main([kind, name]))
+
+
+@app.command()
+def sync(
+    machine: Optional[str] = typer.Option(None, "--machine", help="Profile of the remote cluster "
+                                          "(its `remote:` section lists the log folders), e.g. verode."),
+    host: Optional[str] = typer.Option(None, "--host", help="user@host or an ~/.ssh/config alias "
+                                       "(else $PARAVIT_SYNC_HOST). Never stored in the repo."),
+    ssh_option: Optional[List[str]] = typer.Option(None, "--ssh-option", help="Extra ssh option, e.g. "
+                                                   "'-o ControlPath=~/.ssh/cm-verode' (repeatable; "
+                                                   "else $PARAVIT_SYNC_SSH_OPTS)."),
+    since_hours: float = typer.Option(24.0, "--since-hours", help="Only files modified in the last N hours."),
+    every: Optional[float] = typer.Option(None, "--every", help="Repeat every S seconds (Ctrl+C stops)."),
+) -> None:
+    """Copy the logs of a remote cluster into logs/<env>/ so the web shows its runs live.
+    Reuses an SSH connection you opened (BatchMode: never asks a password, never opens one)."""
+    from src.jobs import runner
+    from src.machine import load_profile
+    from src.remote import sync as rs
+
+    name = machine or os.environ.get("PARAVIT_MACHINE")
+    if not name:
+        console.print("[red]Missing --machine (the profile of the remote cluster, e.g. verode).[/red]")
+        raise typer.Exit(2)
+    profile = load_profile(name)
+    try:
+        config = rs.remote_config(profile.remote)
+        opts = rs.resolve_options(host, ssh_option, since_hours)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2)
+    if every is not None and every <= 0:
+        console.print("[red]--every must be greater than 0.[/red]")
+        raise typer.Exit(2)
+    env = profile.env or profile.name
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", env):
+        console.print(f"[red]Invalid env in the profile: {env!r}[/red]")
+        raise typer.Exit(2)
+    console.print(f"Syncing {profile.name} -> logs/{env}/ (state: {runner.JOBS_DIR / 'remote' / (profile.name + '.json')})")
+    raise typer.Exit(rs.run_sync(profile.name, env, config, opts, every=every, echo=console.print))
 
 
 @app.command()

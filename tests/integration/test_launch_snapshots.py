@@ -199,3 +199,66 @@ def test_fsdp_rejects_monitor_before_building_anything(tmp_path, monkeypatch, to
     assert exc.value.code == 2
     assert "--monitor no está disponible en la estrategia 'fsdp'" in capsys.readouterr().err
     assert not (tmp_path / "logs").exists()
+
+
+def _run_events(tmp_path: Path) -> list[dict]:
+    import json
+    path = sorted((tmp_path / "logs").rglob("events_*.jsonl"))[-1]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+@pytest.mark.parametrize("strategy", ["single", "ddp"])
+def test_ema_and_budget_from_the_config(tmp_path, monkeypatch, toy_dataset, rank0_env, strategy):
+    """``training.ema_decay`` + ``max_hours`` from the launcher: the run ends after its first epoch
+    with everything written, and ``--resume`` goes on with both sets of weights."""
+    monkeypatch.chdir(tmp_path)
+    extra = {"distributed": {"backend": "gloo"}} if strategy == "ddp" else {}
+    cfg = _write_config(tmp_path, **extra)
+    _run_main(strategy, ["--config", str(cfg), "--epochs", "3", "--layers", "confusion",
+                         "--set", "training.ema_decay=0.9", "--set", "training.max_hours=0.000001"])
+    assert _config_line(tmp_path).endswith(" | ema=0.9 | max_h=1e-06")
+    events = _run_events(tmp_path)
+    assert [e["reason"] for e in events if e["type"] == "early_stop"] == ["time_budget"]
+    end = events[-1]
+    assert (end["type"], end["status"], end["epochs_run"]) == ("run_end", "early_stopped", 1)
+    last = next((tmp_path / "ckpt").rglob("last.pt"))
+    saved = torch.load(last, weights_only=True)
+    assert saved["ema_updates"] == 3 and saved["epoch"] == 1        # 24 images in batches of 8
+    _run_main(strategy, ["--config", str(cfg), "--epochs", "2", "--resume", str(last),
+                         "--set", "training.ema_decay=0.9"])
+    newest = max((tmp_path / "ckpt").rglob("last.pt"), key=lambda p: p.stat().st_mtime)
+    assert newest != last or torch.load(newest, weights_only=True)["epoch"] == 2
+    assert torch.load(newest, weights_only=True)["ema_updates"] == 6
+
+
+def test_ema_rejects_the_deep_batch_table(tmp_path, monkeypatch, toy_dataset):
+    monkeypatch.chdir(tmp_path)
+    cfg = _write_config(tmp_path)
+    with pytest.raises(ValueError, match="ema_decay"):
+        _run_main("single", ["--config", str(cfg), "--inspect", "batch-table",
+                             "--set", "training.ema_decay=0.9"])
+
+
+def test_energy_budget_needs_a_gpu(tmp_path, monkeypatch, toy_dataset):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    cfg = _write_config(tmp_path)
+    with pytest.raises(ValueError, match="needs a GPU"):
+        _run_main("single", ["--config", str(cfg), "--set", "training.max_energy_wh=5"])
+
+
+@pytest.mark.parametrize("strategy,args,extra", [
+    ("model_parallel", ["--devices", "cpu,cpu", "--split-block", "1"], {}),
+    ("pipeline", ["--devices", "cpu,cpu", "--split-block", "1"], {}),
+    ("heterogeneous", [], {"distributed": {"backend": "gloo", "ranks": [
+        {"device": "cpu", "batch_size": 8, "compute_weight": 1}]}})])
+def test_ema_in_the_other_strategies(tmp_path, monkeypatch, toy_dataset, rank0_env, strategy, args,
+                                     extra):
+    monkeypatch.chdir(tmp_path)
+    cfg = _write_config(tmp_path, **extra)
+    _run_main(strategy, ["--config", str(cfg), *args, "--set", "training.ema_decay=0.9"])
+    saved = torch.load(next((tmp_path / "ckpt").rglob("last.pt")), weights_only=True)
+    average, trained = saved["model_state_dict"], saved["train_model_state_dict"]
+    assert saved["ema_updates"] == 3 and average.keys() == trained.keys()
+    assert not any(k.startswith(("module.", "base.")) for k in average)
+    assert any(not torch.equal(average[k], trained[k]) for k in average)

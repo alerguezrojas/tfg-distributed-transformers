@@ -4,7 +4,16 @@ import type { LayerHeatmap, MetricSeries, RunDetail } from "./api";
 import { blockName } from "./blocks";
 import { fmtInt } from "./format";
 
-export const SANS = '"Archivo Variable", ui-sans-serif, system-ui, sans-serif';
+export const SANS = '"Inter Variable", Inter, "Archivo Variable", ui-sans-serif, system-ui, sans-serif';
+
+export type TintName = "metric" | "loss";
+export interface Tint {
+  bg: string;
+  ink: string;
+  ink2: string;
+  rule: string;
+  data: string;
+}
 
 /** Colours of the charts. Canvas cannot read CSS variables, so they repeat the tokens of
  * src/index.css (charts.test.ts checks that they stay equal). */
@@ -23,6 +32,8 @@ export interface ChartTheme {
   train: string;
   /** Categorical series, in the fixed order of the system: validation, test, then the rest. */
   series: string[];
+  /** The tinted cards: ground, text and data, second text, and lines. */
+  tints: Record<TintName, Tint>;
   /** Sequential single-hue ramp, low to high (in dark the light end is "more"). */
   heat: string[];
   /** Diverging blue (lower) to orange (higher) around a neutral grey. */
@@ -30,41 +41,55 @@ export interface ChartTheme {
 }
 
 export const LIGHT: ChartTheme = {
-  ink: "#15181b",
-  ink2: "#59616a",
-  ink3: "#59616a",
-  rule: "#d8dcdf",
-  ruleSoft: "#e7eaec",
-  ruleStrong: "#a7afb6",
-  surface: "#ffffff",
-  surface2: "#f3f4f5",
-  accent: "#2a5ca8",
-  valLoss: "#b8326a",
-  train: "#8a929a",
-  series: ["#2a5ca8", "#c4481a", "#0e86ad", "#3d8f2f", "#b8326a", "#946400"],
-  heat: ["#eef2f7", "#d0ddec", "#a6bfdf", "#739aca", "#4577b4", "#2a5ca8", "#173763"],
-  diverging: ["#173763", "#2a5ca8", "#a6bfdf", "#eceeef", "#efbc9d", "#cc6330", "#86310b"],
+  ink: "#17191c",
+  ink2: "#5e6167",
+  ink3: "#5e6167",
+  rule: "#dededf",
+  ruleSoft: "#e4e4e6",
+  ruleStrong: "#b3b5ba",
+  surface: "#f2f2f3",
+  surface2: "#e6e6e9",
+  accent: "#174d80",
+  valLoss: "#8f3d22",
+  train: "#83858b",
+  series: ["#174d80", "#c4481a", "#0e86ad", "#3d8f2f", "#b8326a", "#946400"],
+  tints: {
+    metric: { bg: "#e9f1fe", ink: "#174d80", ink2: "#476b93", rule: "#d3e0f1", data: "#174d80" },
+    loss: { bg: "#fbe1d1", ink: "#5d2a1a", ink2: "#7d4b39", rule: "#ecccba", data: "#5d2a1a" },
+  },
+  heat: ["#e9eef6", "#cbdaec", "#9fbbdb", "#6b94c0", "#3d6fa3", "#174d80", "#0b2c4d"],
+  diverging: ["#0b2c4d", "#174d80", "#9fbbdb", "#ebebed", "#efbc9d", "#cc6330", "#86310b"],
 };
 
 export const DARK: ChartTheme = {
-  ink: "#eceef0",
-  ink2: "#a3abb3",
-  ink3: "#a3abb3",
-  rule: "#2c3237",
-  ruleSoft: "#22272b",
-  ruleStrong: "#59626a",
-  surface: "#101214",
-  surface2: "#1b1f23",
-  accent: "#7fb0ea",
-  valLoss: "#e0609a",
-  train: "#8b949c",
-  series: ["#5b96dc", "#e0703f", "#2fa3c0", "#5aa33c", "#e0609a", "#b98a2c"],
-  heat: ["#1a232d", "#213a56", "#2a5488", "#3f78bb", "#6da1de", "#a7c9f0", "#e6f0fb"],
-  diverging: ["#a7c9f0", "#3f78bb", "#213a56", "#2a2f33", "#63321c", "#cc6330", "#f2b391"],
+  ink: "#f7f8f8",
+  ink2: "#8f949d",
+  ink3: "#8f949d",
+  rule: "#23252a",
+  ruleSoft: "#1c1e22",
+  ruleStrong: "#4a4e55",
+  surface: "#0f1011",
+  surface2: "#1c1d20",
+  accent: "#9a9cf9",
+  valLoss: "#eb6a62",
+  train: "#85888f",
+  series: ["#8386f5", "#e0703f", "#2fa3c0", "#5aa33c", "#e0609a", "#b98a2c"],
+  tints: {
+    metric: { bg: "#0f1011", ink: "#f7f8f8", ink2: "#8f949d", rule: "#23252a", data: "#9a9cf9" },
+    loss: { bg: "#0f1011", ink: "#f7f8f8", ink2: "#8f949d", rule: "#23252a", data: "#eb6a62" },
+  },
+  heat: ["#1b1d26", "#262d4b", "#37447a", "#5468b4", "#7f97ee", "#b0c0fa", "#e8edff"],
+  diverging: ["#b0c0fa", "#5468b4", "#262d4b", "#292a2d", "#63321c", "#cc6330", "#f2b391"],
 };
 
 export function themeFor(dark: boolean): ChartTheme {
   return dark ? DARK : LIGHT;
+}
+
+/** The theme of a chart drawn on a tinted card: every colour is a step of the card's hue. */
+export function tintTheme(t: ChartTheme, name: TintName): ChartTheme {
+  const { bg, ink, ink2, rule, data } = t.tints[name];
+  return { ...t, ink, ink2, ink3: ink2, rule, ruleSoft: rule, ruleStrong: ink2, surface: bg, surface2: rule, accent: data, valLoss: data, train: ink2 };
 }
 
 /** Colour at ``frac`` (0-1) of a ramp, interpolated between its stops. */
@@ -81,15 +106,15 @@ export function rampAt(colors: string[], frac: number): string {
 
 // -- Pieces shared by every chart -------------------------------------------------------------
 
-/** Tooltip: surface background, ink border. */
+/** Tooltip: surface background, thin border. */
 export function tooltipStyle(t: ChartTheme) {
   return {
     backgroundColor: t.surface,
-    borderColor: t.ink,
+    borderColor: t.rule,
     borderWidth: 1,
-    padding: [6, 9],
+    padding: [8, 12],
     textStyle: { color: t.ink, fontFamily: SANS, fontSize: 12 },
-    extraCssText: "box-shadow:none;border-radius:2px;",
+    extraCssText: "box-shadow:0 4px 16px rgba(0,0,0,.12);border-radius:8px;",
   };
 }
 
@@ -128,6 +153,21 @@ export function legendStyle(t: ChartTheme) {
     icon: "rect",
     textStyle: { color: t.ink2, fontFamily: SANS, fontSize: 12 },
   };
+}
+
+/** Rows the legend takes in a chart half a page wide: the names decide it, not how many there are. */
+export function legendRows(names: string[], width = 440): number {
+  let rows = 1;
+  let x = 0;
+  for (const n of names) {
+    const w = 18 + 5 + 6.6 * n.length;
+    if (x > 0 && x + w > width) {
+      rows += 1;
+      x = 0;
+    }
+    x += w + 16;
+  }
+  return rows;
 }
 
 // -- Heatmaps ----------------------------------------------------------------------------------
@@ -514,8 +554,8 @@ export function lineOption(epochs: number[], lines: Line[], t: ChartTheme, marks
   return {
     animation: false,
     textStyle: { fontFamily: SANS, color: t.ink2 },
-    // The legend wraps to a new row every three names: leave room for each row.
-    grid: { left: 52, right: 24, top: lines.length > 1 ? 40 + 24 * Math.floor((lines.length - 1) / 3) : 28, bottom: 40 },
+    // Room for each row of the legend and, under it, for the name of the axis.
+    grid: { left: 52, right: 24, top: lines.length > 1 ? 20 + 20 * legendRows(lines.map((l) => l.name)) + (yName ? 18 : 0) : 28, bottom: 40 },
     legend: lines.length > 1 ? { ...legendStyle(t), itemWidth: 18, itemHeight: 3 } : { show: false },
     tooltip: {
       ...tooltipStyle(t),

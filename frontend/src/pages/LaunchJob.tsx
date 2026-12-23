@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Notice } from "../components/inside/common";
-import { CommandBox, JobStatus, RunLink, startedText } from "../components/launch/common";
+import { CommandBox, JobStatus, RelaunchLink, RunLink, startedText } from "../components/launch/common";
 import { Button, PageTitle, Panel } from "../components/ui/primitives";
 import { useT } from "../i18n";
 import { ApiError, api } from "../lib/api";
@@ -37,7 +37,7 @@ export function LaunchJobPage() {
   const missing = job.error instanceof ApiError && job.error.status === 404;
 
   return (
-    <Page className="flex flex-col gap-8">
+    <Page className="flex flex-col gap-4">
       <nav aria-label={t("launch.breadcrumb")}>
         <Link to="/launch" className="text-ui">
           {t("launch.back")}
@@ -58,8 +58,9 @@ export function LaunchJobPage() {
                 {j.exit_code != null && j.status === "failed" ? `, ${t("launch.job.exit", { code: j.exit_code })}` : ""}
               </span>
             </div>
-            <p className="m-0 text-base">
+            <p className="m-0 flex flex-wrap items-center gap-x-5 gap-y-2 text-base">
               <RunLink job={j} />
+              <RelaunchLink kind="job" id={j.id} />
             </p>
           </header>
 
@@ -91,12 +92,12 @@ export function LaunchJobPage() {
           )}
 
           <section className="flex max-w-3xl flex-col gap-3">
-            <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]">{t("launch.command")}</h2>
+            <h2 className="m-0 text-base font-semibold">{t("launch.command")}</h2>
             <CommandBox text={j.command_text} />
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="m-0 text-xl font-semibold tracking-[-0.005em]">{t("launch.job.output")}</h2>
+            <h2 className="m-0 text-base font-semibold">{t("launch.job.output")}</h2>
             {j.tail_truncated && <p className="m-0 text-xs text-ink-2">{t("launch.job.truncated")}</p>}
             <pre
               tabIndex={0}

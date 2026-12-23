@@ -1,4 +1,3 @@
-import { Info } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
@@ -10,7 +9,7 @@ import { useTheme } from "../../lib/theme";
 import { ChartCard } from "../ChartCard";
 import { KpiStrip, type Kpi } from "../overview/KpiStrip";
 import { Block } from "../predictor/common";
-import { Panel, Segmented, StatePill, type Tone } from "../ui/primitives";
+import { Segmented, StateText, type Tone } from "../ui/primitives";
 
 const TAG_TONE: Record<string, Tone> = { metadata: "ok", run: "info", reference: "warn", none: "neutral" };
 
@@ -28,11 +27,10 @@ export function Distribution({ view, split, onSplit }: { view: DatasetView; spli
 
   return (
     <Block id="distribution" title={t("ds.dist.title")} note={t("ds.dist.lead")}>
-      <Panel className="flex flex-col gap-2 p-5 sm:px-6" role="note" aria-label={t("ds.dist.sourceTitle")}>
+      <div className="flex flex-col gap-1" role="note" aria-label={t("ds.dist.sourceTitle")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Info aria-hidden size={18} strokeWidth={1.6} className="shrink-0 text-ink-2" />
-          <h3 className="m-0 text-base font-semibold">{t("ds.dist.sourceTitle")}</h3>
-          <StatePill tone={TAG_TONE[d.source] ?? "neutral"}>{t(`ds.dist.tag.${d.source}` as "ds.dist.tag.none")}</StatePill>
+          <h3 className="m-0 text-ui font-semibold">{t("ds.dist.sourceTitle")}</h3>
+          <StateText tone={TAG_TONE[d.source] ?? "neutral"}>{t(`ds.dist.tag.${d.source}` as "ds.dist.tag.none")}</StateText>
           {d.run_id && (
             <Link to={`/runs/${encodeURIComponent(d.run_id)}`} className="text-ui">
               {t("ds.dist.openRun")}
@@ -40,7 +38,7 @@ export function Distribution({ view, split, onSplit }: { view: DatasetView; spli
           )}
         </div>
         <p className="m-0 max-w-3xl text-ui text-ink-2">{d.source_text}</p>
-      </Panel>
+      </div>
 
       {s && option && table ? (
         <div className="flex flex-col gap-4">

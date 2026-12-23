@@ -60,6 +60,7 @@ def validate_config(cfg: dict, model_parallel: bool = False, strategy: str | Non
     _check_training(cfg["training"], spec, errors, model_parallel)
     _check_distributed(cfg.get("distributed", {}), errors, strategy)
     _check_fsdp(cfg.get("fsdp"), errors, strategy)
+    _check_ema_and_budget(cfg["training"], errors, strategy)
     _check_monitor(cfg.get("monitor") or {}, errors)
     _check_checkpoint(cfg.get("checkpoint") or {}, errors)
 
@@ -349,6 +350,31 @@ def _check_fsdp(section, errors: list, strategy: str | None) -> None:
         errors.append(f"the fsdp section only applies to the 'fsdp' strategy, not to '{strategy}'")
 
 
+def _check_ema_and_budget(train: dict, errors: list, strategy: str | None) -> None:
+    """``ema_decay`` (EMADecorator) and ``max_hours`` / ``max_energy_wh`` (BudgetDecorator);
+    ``null`` leaves each one off."""
+    def number(key: str) -> float | None:
+        v = train.get(key)
+        if v is None:
+            return None
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            errors.append(f"training.{key} must be a number or null, got {v!r}")
+            return None
+        return float(v)
+
+    decay = number("ema_decay")
+    if decay is not None and not 0.0 < decay < 1.0:
+        errors.append(f"training.ema_decay must be between 0 and 1 (both excluded; typical: "
+                      f"0.999), got {train['ema_decay']!r}")
+    if decay is not None and strategy == "fsdp":
+        errors.append("training.ema_decay is not supported with the 'fsdp' strategy (its weights "
+                      "are sharded across the GPUs); use 'single' or 'ddp'")
+    for key in ("max_hours", "max_energy_wh"):
+        limit = number(key)
+        if limit is not None and limit <= 0:
+            errors.append(f"training.{key} must be positive or null, got {train[key]!r}")
+
+
 def _check_ddp_options(dist: dict, errors: list, strategy: str | None) -> None:
     """``distributed.zero_optimizer`` / ``comm_hook`` / ``powersgd_*``: values, and only ``ddp``."""
     zero = dist.get("zero_optimizer", False)
@@ -389,6 +415,8 @@ _XRAY_KEYS: dict[str, tuple[type, float | None]] = {
     "enabled": (bool, None), "step": (bool, None), "samples": (int, 1),
     "attention_rows": (int, 0), "queries": (int, 1), "key_grid": (int, 1),
     "step_batch": (int, 1), "histogram_bins": (int, 2),
+    "flow": (bool, None), "flow_every": (int, 1), "flow_max": (int, 8), "flow_share": (float, 0),
+    "tensors": (bool, None), "tensors_max_mb": (float, 0), "weights_max_params": (int, 0),
 }
 
 

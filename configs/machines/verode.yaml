@@ -8,3 +8,8 @@ data_roots:
   panda: ~/datasets/panda   # mosaicos copiados del PC (26/11/2026)
   medmnist: ~/datasets/medmnist   # dermamnist.npz copiado del PC (18/12/2026)
 checkpoint_dir: checkpoints/verode
+# Lo que `paravit sync --machine verode` trae a logs/verode/ (docs/web_v2.md): solo rutas del
+# clúster relativas al home remoto; el usuario y el host no van aquí (--host o PARAVIT_SYNC_HOST).
+remote:
+  logs_dirs: ["~/paravit-bloques/logs/verode"]
+  queue_cmd: "export PATH=/opt/soft/slurm/20.11.04/bin:$PATH; squeue -u $USER -h -o '%i|%j|%T|%M|%N|%R'"

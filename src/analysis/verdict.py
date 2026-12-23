@@ -94,6 +94,7 @@ class RunSnapshot:
     last_event_time: datetime | float | None = None        # datetime or epoch seconds
     started_at: datetime | float | None = None
     early_stopped: bool = False
+    budget_stop: bool = False                              # stopped early by its time/energy budget
     test_metric: float | None = None
     total_time_s: float | None = None                      # ``run_end``; else the sum of epoch times
     grad_clip: float | None = None                         # training.grad_clip: spikes are clipped
@@ -510,8 +511,10 @@ def _finished(snap: RunSnapshot, name: str, problems: tuple[str, ...],
     text = tr("Finished in {t}", "Terminado en {t}", t=_minutes(total)) if total \
         else tr("Finished", "Terminado")
     if stopped_early(snap):
-        text += tr(" (early stopped at epoch {n})", " (parada temprana en la época {n})",
-                   n=snap.epochs[-1].epoch)
+        n = snap.epochs[-1].epoch
+        text += (tr(" (stopped by its budget at epoch {n})",
+                    " (parado por su presupuesto en la época {n})", n=n) if snap.budget_stop
+                 else tr(" (early stopped at epoch {n})", " (parada temprana en la época {n})", n=n))
     text += "."
     if best:
         text += tr(" Best {vn} {v:.3f} at epoch {e}", " Mejor {vn} {v:.3f} en la época {e}",

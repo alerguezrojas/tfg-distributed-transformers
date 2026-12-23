@@ -43,6 +43,7 @@ class Trainer(BaseTrainer):
         batch_prec   — macro precision of this batch
         data_time_s  — DataLoader wait before this batch (s)
         step_time_s  — rest of the step: transfer, forward, backward, optimizer (s)
+        prep/fwd/bwd/opt/other_time_s — split of step_time_s (see StepTimer; only in this loop)
         samples_per_s — samples of this batch / (data_time_s + step_time_s)
 
     BatchMonitorDecorator uses this mechanism instead of duplicating train_epoch.
@@ -167,7 +168,7 @@ class Trainer(BaseTrainer):
         all_labels: list[torch.Tensor] = []
         start = time.time()
         n_batches = len(loader)
-        timer = StepTimer(self.peak_devices())
+        timer = StepTimer(self.peak_devices(), phases=bool(self._batch_hooks))
         timer.start()
 
         for batch_idx, (images, labels) in enumerate(loader, 1):
@@ -189,15 +190,20 @@ class Trainer(BaseTrainer):
             group_size, closes_group = self._accum_group(batch_idx, n_batches)
             if (batch_idx - 1) % self.grad_accum_steps == 0:
                 self.optimizer.zero_grad()
+            timer.mark("prep")
             with self._no_sync_unless(closes_group):
                 with self._autocast():
                     logits = self.model(train_images)
                     loss = self.criterion(logits, train_labels)
+                timer.mark("fwd")
                 # La pérdida del micro-lote se divide entre el tamaño del grupo: el gradiente
                 # acumulado es la media del lote efectivo.
                 self.last_backward_scaled = self._scaler.is_enabled()
                 self._scaler.scale(loss / group_size if group_size > 1 else loss).backward()
+            timer.mark("bwd")
             pre_clip = self._optimizer_step() if closes_group else None
+            if closes_group:
+                timer.mark("opt")
 
             total_loss += loss.item()
             with torch.no_grad():
@@ -349,7 +355,9 @@ class Trainer(BaseTrainer):
         """
         ckpt = torch.load(resolve_checkpoint(path, prefer="last"),
                           map_location=self._checkpoint_map_location(), weights_only=True)
-        self._load_model_state(strip_wrapper_prefix(ckpt["model_state_dict"]))
+        # last.pt of a run with EMA: `model_state_dict` is the average, training goes on from these
+        weights = ckpt.get("train_model_state_dict", ckpt["model_state_dict"])
+        self._load_model_state(strip_wrapper_prefix(weights))
         self._load_optimizer_state(ckpt["optimizer_state_dict"])
         if "scheduler_state_dict" in ckpt and self.scheduler is not None:
             self.scheduler.load_state_dict(ckpt["scheduler_state_dict"])

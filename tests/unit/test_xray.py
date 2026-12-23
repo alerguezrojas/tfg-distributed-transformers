@@ -506,3 +506,17 @@ def test_step_file_stores_the_cost_of_the_statistics(tmp_path):
     assert f["overhead_ms"] < f["step_ms"]
     # leaves outside the blocks (embedding, head) also count: more than the blocks' share
     assert f["overhead_ms"] > (f["fwd_ms"][f["block"] >= 0]).sum() * 0.0
+
+
+def test_the_step_xray_does_not_keep_the_inputs_of_the_blocks_alive(tmp_path):
+    """A tensor hook that closes over its own tensor is a cycle Python cannot free: every inspected
+    epoch lost the input of every block (222 MB per epoch in a ViT-Ti with batch 128)."""
+    import gc
+
+    def big():
+        gc.collect()
+        return sum(1 for o in gc.get_objects() if type(o) is torch.Tensor and o.shape == (4, 5, 192))
+    before = big()
+    for k in range(3):
+        _step(_vit(), tmp_path / str(k))
+    assert big() == before

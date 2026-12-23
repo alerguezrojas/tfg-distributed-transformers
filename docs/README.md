@@ -26,6 +26,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Modelo de rendimiento](performance_model.md) | Fórmulas del predictor, calibración, validación y límites |
 | [Inspección](inspeccion.md) | Qué se puede capturar de un entrenamiento y en qué formato |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |
+| [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |
 | [Idiomas de la web](web_idiomas.md) | Glosario y reglas de traducción |
@@ -51,7 +52,7 @@ fecha y no se actualizan con el código.
 | Predicción del rendimiento y entrenamiento distribuido | [Estado del arte](research/estado_del_arte_prediccion.md), [estrategias distribuidas](research/estrategias_distribuidas.md), [entrenamiento elástico](research/entrenamiento_elastico.md), [modelos elásticos](research/modelos_elasticos.md) |
 | Patología digital y modelos base | [PANDA](research/panda.md), [soluciones de PANDA y otros datasets](research/panda_soluciones_y_datasets.md), [medición clínica](research/medicion_clinica_prostata.md), [JEPA y modelos base](research/jepa_y_modelos_base.md) |
 | Observar e interpretar un entrenamiento | [Observabilidad](research/observabilidad_entrenamiento.md), [inventario de herramientas](research/inventario_herramientas_observabilidad.md), [herramientas comparables](research/herramientas_comparables.md), [tvis y Deepkit](research/comparativa_tvis_deepkit.md), [visualización de modelos](research/visualizacion_modelo.md) |
-| Interfaz web | [Pila de frontend](research/frontend_stack.md), [referencias de diseño](research/frontend_referencias.md) |
+| Interfaz web | [Pila de frontend](research/frontend_stack.md), [referencias de diseño](research/frontend_referencias.md), [base de datos y alojamiento](research/web_datos_y_despliegue.md) |
 | Proceso de desarrollo | [Auditoría de arquitectura y usabilidad](research/auditoria_arquitectura_usabilidad.md), [revisión de extensiones de terceros](research/skills_terceros.md) |
 
 ## Proyecto

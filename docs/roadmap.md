@@ -6,12 +6,66 @@
 
 ## Estado actual
 
-> Actualizado el 19/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 23/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
-**Para retomar (19/12/2026), en este orden:**
+**Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
+artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
+que sirvan a la herramienta.
 
-1. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
+**Dónde estamos:** publicada la **1.16.0** (23/12/2026), con todo el trabajo de la web en `main`. No
+queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
+cambió el código).
+
+**Para retomar (23/12/2026), en este orden:**
+
+0. **La web: aspecto nuevo, hecho** ([`web_v2.md`](web_v2.md), 5b a 5d). El autor eligió las referencias
+   (Steep en claro, Linear en oscuro) y ha ido aprobando por partes: portada con las imágenes en órbita,
+   avance de pantalla en pantalla, lista de runs con tarjetas y curvas; el mismo estilo está ya en
+   *Comparar* y *En curso*. También explorar y descargar, benchmarks desde *Lanzar*, cada run frente a
+   su predicción y su benchmark, y la red en 3D como figura de la arquitectura
+   ([`diseno_red3d.md`](diseno_red3d.md)).
+   **Siguiente:** (a) el **índice en SQLite** para que la web arranque al momento, evaluado y medido
+   ([`research/web_datos_y_despliegue.md`](research/web_datos_y_despliegue.md)); (b) notas y etiquetas en
+   los runs, con las diferencias de configuración; (c) recomendador de configuración con el predictor.
+   **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
+   *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
+   títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
+   dos cosas; preguntar al tutor por un servidor de la Universidad).
+   **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
+   `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
+   Actualizar en cuanto salga.
+1. **Consola en tiempo real en la web v2: en curso** (a petición del autor, 19/12). **Primer PR
+   hecho:** flujo SSE de solo lectura `/api/runs/{id}/stream` (eventos y log por posición en el
+   fichero, reanudable con `Last-Event-ID`) y pestaña *Console* con progreso, ETA, mejor valor,
+   línea de tiempo filtrable y log en directo ([`web_v2.md`](web_v2.md), "Flujo en directo").
+   **Segundo PR hecho (20/12):** gráficas por batch en directo (pérdida, LR, img/s, paso y espera
+   de datos), panel de GPU con su historia y predicho frente a medido (`/api/runs/{id}/estimate`:
+   tiempo por época, img/s por GPU y pico de memoria). **Hallazgo:** el predictor no sabe si el
+   dataset está en memoria y aplica el límite de disco (130 img/s en SSD) a MedMNIST: en DermaMNIST
+   acierta img/s (−3 %) y memoria (−2 %) pero el tiempo por época sale +365 %. **Arreglado
+   (20/12):** la ficha del dataset dice si se carga en memoria (`DatasetCard.in_memory`) y el
+   predictor quita entonces el suelo de disco; en los 82 runs de MedMNIST el error mediano del
+   tiempo por época baja de 366 % a 18,5 % (§2, "Dataset en memoria"). **Hecha (20/12):** página
+   *Active* / *En curso* (`GET /api/live`) con todo lo que se está ejecutando, los trabajos sin run
+   y lo terminado en las últimas 12 h, contador en la cabecera y avisos del navegador (fin, fallo,
+   silencio, alerta crítica) desde cualquier página abierta ([`web_v2.md`](web_v2.md), "Lo que
+   está en curso"). **Hechos (20/12, a petición del autor):** desglose del paso en directo
+   (preparación, *forward*, *backward*, optimizador y otros en cada evento `batch` y en la consola,
+   PR #442), `paravit sync` para seguir desde la web los runs de VERODE (PR #443) y cola de
+   trabajos con "relanzar con cambios" (PR #444); los tres comprobados en la 3060 Ti y la web real.
+   **Probado `paravit sync` contra VERODE** (21/12, solo lectura, con la VPN activa): 122 ficheros en
+   1,1 s, nada versionado cambia y la segunda pasada no copia nada; la cola salió vacía, como
+   `squeue`. **Siguiente:** verlo con un trabajo de Slurm en marcha (cola con filas y run en directo),
+   mostrar la cola en *Active* y, de la lista de ideas del 20/12, notas y etiquetas
+   en los runs con diff de configuración y el recomendador de configuración con el predictor.
+   **Hecho (21/12, a petición del autor):** decoradores nuevos: media móvil de los pesos
+   (`training.ema_decay`), presupuesto de tiempo o energía (`training.max_hours`,
+   `training.max_energy_wh`) y `@retry` ([guía](guia_de_uso.md#media-de-pesos-y-presupuesto)).
+   **Medido en la 3060 Ti** (ViT-Ti, DermaMNIST, 5 épocas, 3 semillas, `ema_decay: 0.99`): el
+   entrenamiento es idéntico, no se nota en el tiempo por época y suma 22 MB, pero **no mejora**:
+   mejor AUC −0,0007, −0,0008 y +0,0004. **Falta** probarla en runs largos con sobreajuste.
+2. **Coste por imagen en el predictor: un indicio** (19/12, §8, "Tiempo por clase de
    operación"). Medido en la GPU, casi todas las clases de operación rinden parecido respecto a su
    *roofline* en todas las redes, y lo que cambia es la mezcla: un FLOP de convolución cuesta unas
    dos veces uno de GEMM. La forma congelada (*roofline* de cuatro grupos de clases + `k·K/B`) baja
@@ -20,17 +74,26 @@
    `a·F + b·A + k·K/B` (11,9 %). **Siguiente:** más arquitecturas de validación (siete dan
    intervalos muy anchos), rasgos sin GPU (*roofline* por clase y kernels) y validación contra el
    benchmark que calibra `THROUGHPUT_FITS`, con puntos de control en la misma sesión.
-2. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
+3. **Primer entrenamiento conjunto real de MatViT: hecho** (19/12, §10 "Con datos" y
    [estudio](research/modelos_elasticos.md#resultado-del-experimento-mínimo-19122026)). Tres
    semillas en la 3060 Ti y la V100 en PathMNIST. La época conjunta se predice a menos del 1 % desde
    las redes independientes medidas; desde cero, a −6 y +5 %, porque el predictor exagera lo que
-   cuesta ensanchar el FFN; en memoria se queda un 10 % corto (18-19 % en el ancho más estrecho). Un entrenamiento da los cuatro anchos por la cuarta parte del coste de
-   entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
+   cuesta ensanchar el FFN. La memoria, que se quedaba un 10 % corta (18-19 % en el ancho más
+   estrecho), sale ahora entre −2 y −5 % (punto 4). Un entrenamiento da los cuatro anchos por la cuarta parte
+   del coste de entrenar los cuatro, con la misma calidad salvo dff/8 (−1,7 a −2,0 puntos de accuracy).
    **Siguiente, si se sigue esta línea:** la T4 (sin medir), más pasos o la regla *sandwich* para
    el ancho pequeño, y un dataset menos fácil que PathMNIST.
-3. **Pendiente del autor:** si el hallazgo de HistoEncoder por hospital merece un apartado en el
-   artículo. A petición del autor: explicación de cada página de la web para el tutor.
-4. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
+4. **Memoria en AMP con los bytes guardados bajo autocast: hecho** (19/12, PR #437, §3.1 "Bajo autocast").
+   `K = 0,52` era la misma fracción de los bytes fp32 para todas las redes; contándolos bajo el
+   autocast de CPU, con la política fp32 de CUDA emulada, sale una sola `K = 1,02` para todas las
+   familias, Swin incluida. Calibración: 3,7 → 1,2 % de error medio (máximo 10,0 → 5,0 %). Fuera de
+   muestra en una GPU (47 configuraciones): 12,1 → 3,7 %, casi siempre corto y más en redes pequeñas
+   (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
+   Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
+   pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
+5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
+   HistoEncoder por hospital se decide cuando se retome el artículo.
+6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía, importar runs
    desde Dataset, Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
 **Estado de VERODE (19/12, tarde):** sin trabajos en cola; los del 18 y el 19/12 terminaron y sus
@@ -54,7 +117,8 @@ logs originales de HistoEncoder sin versionar y no se le hace checkout encima. D
   del hospital, no de que Karolinska tenga más grados bajos. **Pendiente del autor:** si merece un
   apartado en el artículo (transferencia desigual de un modelo de base entre centros).
 - **Predictor con XCiT** (fuera de muestra), medido con la GPU libre: 28 % optimista en velocidad,
-  igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8).
+  igual que con Swin-T, y 10 % corto en memoria ([`performance_model.md`](performance_model.md) §8;
+  un 5,0 % desde el 19/12, con los bytes guardados bajo autocast).
 - **Calibración de la V100 ampliada** (18/12): 19 puntos a 224 y 384 px que faltaban. El ajuste
   anterior los predijo con un 16,5 % de error, casi siempre pesimista; recalibrado, igual con los
   entrenamientos reales (13 %). ViT-B a 224 px sigue un 25 % pesimista.
@@ -92,6 +156,10 @@ logs originales de HistoEncoder sin versionar y no se le hace checkout encima. D
 - **README y documentación pública** al día: README, `CONTRIBUTING.md`, `CITATION.cff`, índice por
   lectores y guías de entrada (PR #411).
 
+**Publicado en la 1.16.0 (23/12/2026):** consola en directo, *En curso* con avisos, `paravit sync`, cola de
+trabajos, decoradores EMA, presupuesto y reintentos, red en 3D, aspecto nuevo de la web con portada,
+explorar y descargar, benchmarks desde la web, y memoria en AMP con los bytes bajo autocast.
+
 **Publicado en la 1.15.0 (19/12/2026):** la validación del coste fijo por kernel en dos GPU (no se
 adopta), los puntos de control por sesión, el tiempo por clase de operación y el primer
 entrenamiento conjunto real de MatViT.
@@ -109,6 +177,9 @@ documentación pública. Los experimentos de arriba siguen en marcha y no forman
 
 **Publicado en la 1.11.0 (14/12/2026).** Informe para la reunión con el tutor del 15/12 en la
 carpeta de reuniones del autor (fuera del repo).
+
+**Informe para la reunión con el tutor del 22/12/2026** en la misma carpeta: HistoEncoder, MatViT,
+predictor y herramienta, con las decisiones pendientes.
 
 
 - **Web v2, navegación cómoda** (PR #396). A petición del autor ("que la

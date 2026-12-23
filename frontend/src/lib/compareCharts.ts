@@ -10,11 +10,11 @@ import type { TableData } from "../components/ValueTable";
  * (`ChartTheme.series`); the rest keep 3:1 against the surface (charts.test.ts checks it). Two
  * runs never rely on colour alone: the legend names them and the tooltip lists every value. */
 export const COMPARE_LIGHT = [
-  "#2a5ca8", "#c4481a", "#0e86ad", "#3d8f2f", "#b8326a", "#946400",
+  "#174d80", "#c4481a", "#0e86ad", "#3d8f2f", "#b8326a", "#946400",
   "#5a6670", "#7a4a2a", "#0b6b57", "#8c2f2f", "#6a7d12", "#7c5295",
 ];
 export const COMPARE_DARK = [
-  "#5b96dc", "#e0703f", "#2fa3c0", "#5aa33c", "#e0609a", "#b98a2c",
+  "#8386f5", "#e0703f", "#2fa3c0", "#5aa33c", "#e0609a", "#b98a2c",
   "#a3abb3", "#c99b7a", "#4fb59c", "#e08a8a", "#b4c257", "#b795d1",
 ];
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import contextlib
 import re
+import warnings
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -187,12 +188,16 @@ def resolve_model_spec(name: str, in_chans: int = 3, num_classes: int = 19,
                              img_size=img_size)
     except (ValueError, ImportError):
         return None
+    saved = saved_amp = None
     try:        # feature of the three-term throughput model; optional (falls back to MFU)
         saved = round(_saved_gb_at(_base_name(name), in_chans, num_classes, img_size), 4)
+        # activation term of the AMP memory estimate; optional (falls back to K_SAVED_AMP)
+        saved_amp = round(_saved_gb_at(_base_name(name), in_chans, num_classes, img_size, amp=True), 4)
     except (ValueError, ImportError):
-        saved = None
+        pass
     return spec_from_profile(prof.name, round(prof.params_m, 2), round(prof.gflops_fwd, 3),
-                             convolutional=prof.convolutional, saved_gb_per_img=saved)
+                             convolutional=prof.convolutional, saved_gb_per_img=saved,
+                             saved_amp_gb_per_img=saved_amp)
 
 
 # Above this resolution the saved activations are measured at it and scaled by the pixel
@@ -203,12 +208,13 @@ def resolve_model_spec(name: str, in_chans: int = 3, num_classes: int = 19,
 SAVED_MEASURE_MAX_PX: int = 512
 
 
-def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int) -> float:
+def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int,
+                 amp: bool = False) -> float:
     """``saved_activation_gb`` at ``img_size``, measured at ``SAVED_MEASURE_MAX_PX`` and scaled
     by the pixel ratio when the requested size is larger."""
     if img_size <= SAVED_MEASURE_MAX_PX:
-        return saved_activation_gb(name, in_chans, num_classes, img_size)
-    base = saved_activation_gb(name, in_chans, num_classes, SAVED_MEASURE_MAX_PX)
+        return saved_activation_gb(name, in_chans, num_classes, img_size, amp)
+    base = saved_activation_gb(name, in_chans, num_classes, SAVED_MEASURE_MAX_PX, amp)
     return base * (img_size / SAVED_MEASURE_MAX_PX) ** 2
 
 
@@ -225,10 +231,134 @@ def _saved_gb_at(name: str, in_chans: int, num_classes: int, img_size: int) -> f
 # See docs/performance_model.md, "Arquitecturas distintas de ViT".
 
 
-def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
+class NoFlashAttention(ValueError):
+    """The autocast count needs the flash attention kernel (see :func:`_count_saved_bytes`)."""
+
+
+# CUDA autocast's fp32 policies for the ops whose CPU autocast does nothing (torch 2.15:
+# AT_FORALL_FP32 and AT_FORALL_FP32_SET_OPT_DTYPE of ATen/autocast_mode.h, keeping the ops that have
+# a kernel on AutocastCUDA and fall through on AutocastCPU). Under CPU autocast a LayerNorm fed bf16
+# would save its bf16 input, while on the GPU it saves an fp32 copy (Swin and ConvNeXt, whose norms
+# take the output of a linear or a convolution: +12 % and +9 % of saved bytes). Left out on purpose:
+# norm.Scalar/norm.ScalarOpt_dim (torch.norm and Tensor.norm go to linalg_vector_norm) and the ops
+# that already have an AutocastCPU kernel (prod, cdist, the losses). The lists follow torch 2.15; an
+# op missing in another version is skipped (warning), not fatal.
+# FP32: the half-precision inputs are cast to fp32 (the op saves the fp32 copy).
+_CUDA_FP32_OPS: tuple[str, ...] = (
+    "acos", "asin", "cosh", "erfinv", "exp", "expm1", "log", "log10", "log2", "log1p", "reciprocal",
+    "rsqrt", "sinh", "tan", "pow.Tensor_Scalar", "pow.Tensor_Tensor", "pow.Scalar", "softplus",
+    "layer_norm", "native_layer_norm", "rms_norm", "group_norm", "frobenius_norm.dim",
+    "nuclear_norm", "nuclear_norm.dim", "cosine_similarity", "dist", "pdist", "renorm", "logsumexp",
+    "upsample_nearest1d", "_upsample_nearest_exact1d", "upsample_nearest2d",
+    "_upsample_nearest_exact2d", "upsample_nearest3d", "_upsample_nearest_exact3d",
+    "upsample_linear1d", "upsample_bilinear2d", "_upsample_bilinear2d_aa", "upsample_trilinear3d",
+    "upsample_bicubic2d", "_upsample_bicubic2d_aa",
+)
+# FP32_SET_OPT_DTYPE: with a half-precision input and no dtype given, the op runs with dtype=fp32 and
+# the input is not copied (a norm saves its input in 2 B and its result in 4 B).
+_CUDA_FP32_DTYPE_OPS: tuple[str, ...] = (
+    "softmax.int", "log_softmax.int", "cumprod", "cumsum", "linalg_vector_norm", "linalg_matrix_norm",
+    "linalg_matrix_norm.str_ord", "sum", "sum.dim_IntList",
+)
+
+
+@contextlib.contextmanager
+def _cuda_fp32_policy():
+    """CUDA autocast's fp32 policies as AutocastCPU kernels, registered only inside the block. They
+    act at the dispatcher, like CUDA's, so they reach the ops a composite function calls inside
+    (the norm of ``F.normalize`` in XCiT and SwinV2)."""
     import torch
 
-    # Parameters are excluded: they are read once per BATCH, not once per image.
+    low = (torch.bfloat16, torch.float16)
+    no_autocast = torch._C.DispatchKeySet(torch._C.DispatchKey.AutocastCPU)
+
+    def is_low(a) -> bool:
+        return isinstance(a, torch.Tensor) and a.dtype in low
+
+    def up(a):
+        if is_low(a):
+            return a.float()
+        if isinstance(a, (list, tuple)):
+            return type(a)(up(b) for b in a)
+        return a
+
+    def overload(name: str):
+        base, _, over = name.partition(".")
+        return getattr(getattr(torch.ops.aten, base), over or "default")
+
+    def fp32_kernel(op):
+        def kernel(*args, **kwargs):
+            with torch._C._ExcludeDispatchKeyGuard(no_autocast):
+                return op(*(up(a) for a in args), **{k: up(v) for k, v in kwargs.items()})
+        return kernel
+
+    def dtype_kernel(op):
+        names = [a.name for a in op._schema.arguments]
+        at = names.index("dtype")
+
+        def kernel(*args, **kwargs):
+            given = len(args) > at and args[at] is not None or kwargs.get("dtype") is not None
+            if not given and any(is_low(a) for a in args):
+                kwargs = {**kwargs, "dtype": torch.float32}
+            with torch._C._ExcludeDispatchKeyGuard(no_autocast):
+                return op(*args, **kwargs)
+        return kernel
+
+    with torch.library._scoped_library("aten", "IMPL") as lib:
+        for names, make in ((_CUDA_FP32_OPS, fp32_kernel), (_CUDA_FP32_DTYPE_OPS, dtype_kernel)):
+            for name in names:
+                try:
+                    op = overload(name)
+                except AttributeError:
+                    warnings.warn(f"aten.{name} does not exist in this torch: its CUDA fp32 policy "
+                                  "is not emulated", stacklevel=2)
+                    continue
+                lib.impl(name, make(op), "AutocastCPU")
+        yield
+
+
+def _param_cast_tracker(params: set[int]):
+    """Dispatch mode that records the storages of the low-precision copies autocast makes of the
+    parameters (``aten._to_copy`` of a parameter). Those copies are made once per BATCH, like the
+    parameters themselves, so the per-image count leaves them out. Each copy is kept alive until
+    the count ends: one that autocast does not cache (a frozen parameter, an explicit ``.to()``)
+    would be freed and its address reused by an activation, which would then be left out."""
+    import torch
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class _CastTracker(TorchDispatchMode):
+        def __init__(self):
+            super().__init__()
+            self.casts: set[int] = set()
+            self.alive: list = []
+
+        def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+            out = func(*args, **(kwargs or {}))
+            if (func.overloadpacket is torch.ops.aten._to_copy and isinstance(args[0], torch.Tensor)
+                    and args[0].untyped_storage().data_ptr() in params):
+                self.casts.add(out.untyped_storage().data_ptr())
+                self.alive.append(out)
+            return out
+
+        def clear(self) -> None:
+            self.casts.clear()
+            self.alive.clear()
+
+    return _CastTracker()
+
+
+def _count_saved_bytes(model, in_chans: int, img_size: int, amp: bool = False) -> int:
+    """Bytes autograd saves for the backward of one image (see :func:`saved_activation_gb`).
+
+    ``amp``: under CPU autocast in bf16 (2 B, like fp16: both gave identical counts on the
+    calibration models) with CUDA's fp32 policy emulated (``_cuda_fp32_policy``), without the
+    half-precision copies of the parameters. It raises :class:`NoFlashAttention` when the model
+    runs only without the flash kernel: the default CPU kernel keeps the N×N attention matrix,
+    which the GPU's masked kernel does not (maxvit would come out 44 % high)."""
+    import torch
+
+    # Parameters are excluded: they are read once per BATCH, not once per image. Under ``amp``
+    # so are their half-precision copies (``_param_cast_tracker``).
     params = {p.untyped_storage().data_ptr() for p in model.parameters()}
     seen: set[tuple[int, int]] = set()
     # The saved tensors stay alive here until the forward ends (so no address is reused and
@@ -237,12 +367,14 @@ def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
     # every model profiled leaked all its activations (~0.5-1 GB each at 512 px).
     keep: list = []
     total = 0
+    tracker = _param_cast_tracker(params) if amp else None
 
     def pack(t):
         nonlocal total
         storage = t.untyped_storage()
         key = (storage.data_ptr(), storage.nbytes())
-        if key not in seen and key[0] not in params:   # views of one tensor: stored once
+        excluded = key[0] in params or (tracker is not None and key[0] in tracker.casts)
+        if key not in seen and not excluded:   # views of one tensor: stored once
             seen.add(key)
             total += storage.nbytes()
         keep.append(t)
@@ -252,39 +384,66 @@ def _count_saved_bytes(model, in_chans: int, img_size: int) -> int:
 
     from torch.nn.attention import SDPBackend, sdpa_kernel
 
-    x = torch.zeros(1, in_chans, img_size, img_size)
-    try:
-        with sdpa_kernel(SDPBackend.FLASH_ATTENTION), \
-                torch.autograd.graph.saved_tensors_hooks(pack, unpack):
-            model(x).sum()
-    except RuntimeError:            # e.g. an attention mask the flash kernel rejects
+    def forward(flash: bool) -> None:
+        with contextlib.ExitStack() as stack:
+            if amp:
+                stack.enter_context(torch.autocast("cpu", dtype=torch.bfloat16))
+                stack.enter_context(tracker)
+                stack.enter_context(_cuda_fp32_policy())
+            if flash:
+                stack.enter_context(sdpa_kernel(SDPBackend.FLASH_ATTENTION))
+            stack.enter_context(torch.autograd.graph.saved_tensors_hooks(pack, unpack))
+            model(x).float().sum()
+
+    def reset() -> None:
+        nonlocal total
         seen.clear()
         keep.clear()
+        if tracker is not None:
+            tracker.clear()
         total = 0
-        with torch.autograd.graph.saved_tensors_hooks(pack, unpack):
-            model(x).sum()
+
+    x = torch.zeros(1, in_chans, img_size, img_size)
+    try:
+        forward(flash=True)
+    except RuntimeError as exc:     # e.g. a learned attention bias, which flash cannot differentiate
+        reset()
+        forward(flash=False)        # another error (a wrong input size) propagates as it is
+        if amp:
+            raise NoFlashAttention("the autocast count needs the flash attention kernel") from exc
     keep.clear()
+    if tracker is not None:
+        tracker.clear()
     return total
 
 
 @lru_cache(maxsize=64)
 def saved_activation_gb(name: str, in_chans: int = 3, num_classes: int = 1000,
-                        img_size: int = 224) -> float:
+                        img_size: int = 224, amp: bool = False) -> float:
     """GB that autograd saves for the backward pass of ONE ``img_size``² image (fp32).
 
     Everything the graph keeps per image (activations, attention maps, masks), without the
     parameters it saves by reference (those are read once per batch, not per image).
+    ``amp=True`` counts them under CPU autocast (bf16), without the half-precision copies of
+    the parameters: what each operation really keeps in 2 B and what stays in 4 B (LayerNorm,
+    softmax, with CUDA's fp32 policy emulated), the activation term of the AMP memory estimate
+    (docs/performance_model.md §3.1). It raises :class:`NoFlashAttention` (a ``ValueError``) when
+    the attention cannot run through the flash kernel.
     Raises ``ValueError`` if timm does not know the model or it cannot run on CPU."""
     if not _is_known(name):
         raise ValueError(f"unknown timm model or registered backbone: {name}")
     model = _build(name, "cpu", in_chans, num_classes, None).train()
     try:
-        return _count_saved_bytes(model, in_chans, img_size) / 1e9
+        return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
+    except NoFlashAttention:
+        raise                       # rebuilding the model would not change the kernel
     except (AssertionError, RuntimeError, ValueError) as first:
         # Fixed-resolution models (ViT/Swin at 224) reject other sizes: rebuild them.
         try:
             model = _build(name, "cpu", in_chans, num_classes, img_size).train()
-            return _count_saved_bytes(model, in_chans, img_size) / 1e9
+            return _count_saved_bytes(model, in_chans, img_size, amp) / 1e9
+        except NoFlashAttention:
+            raise
         except Exception as exc:  # timm raises TypeError for models without img_size
             raise ValueError(f"could not measure {name} at {img_size} px: {first} | {exc}") from exc
 

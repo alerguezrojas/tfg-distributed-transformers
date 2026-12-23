@@ -60,6 +60,26 @@ así que el config de evaluación debe ser el del entrenamiento.
 pérdida nunca alcanza; sin eso DDP falla en la primera iteración por parámetros sin gradiente.
 No hace falta `find_unused_parameters`.
 
+## Explorar y descargar redes de timm
+
+En la web, *Modelos* tiene la pestaña *Explorar*: estantes de redes que ningún run ha entrenado
+todavía, un mapa de acierto en ImageNet frente a tamaño y un buscador en todo el catálogo. Desde una
+tarjeta se descargan los pesos o se abre *Lanzar* con esa red.
+
+```bash
+uv run paravit.py download model <nombre_timm.con_su_etiqueta>   # p. ej. vit_base_patch16_224.augreg2_in21k_ft_in1k
+```
+
+- **Catálogo:** `src/explore/timm_catalog.json`, que prepara `scripts/build_explore_catalog.py` a
+  partir de timm y de Hugging Face. Solo se descarga lo que está en él.
+- **Recomendaciones:** reglas fijas (`src/explore/catalog.py`) sobre redes con licencia declarada y
+  marcadas como comprobadas: se construyeron y procesaron una imagen de 224 px. Comprobada no
+  significa entrenada ni validada en sus datos.
+- **Descarga:** va a la caché de Hugging Face, comprueba antes el espacio libre y después el SHA-256.
+- **Tamaño de entrada:** si la red solo admite un tamaño distinto de 224 px, *Lanzar* añade
+  `model.img_size`.
+- **Licencia:** cada red tiene la suya; algunas no permiten uso comercial.
+
 ## HistoEncoder (patología de próstata)
 
 Modelo de base de Pohjonen et al., *HistoEncoder: A digital pathology foundation model for

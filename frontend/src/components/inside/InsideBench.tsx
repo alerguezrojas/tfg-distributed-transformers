@@ -12,7 +12,7 @@ import {
 import { useLiveMs } from "../../lib/live";
 import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
-import { LevelList, Plate, Select } from "../ui/primitives";
+import { NoteList, Plate, Select } from "../ui/primitives";
 import { Slider } from "./common";
 import { NetworkFigure } from "./NetworkFigure";
 
@@ -57,8 +57,8 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
   const stages = stagesOf(arch.data?.table ?? [], arch.data?.has_spec ?? false);
   const epoch = epochs[e] ?? 0;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+    <div className="flex flex-col gap-4">
+      <div className="plate flex flex-wrap items-end gap-x-8 gap-y-3">
         <label className="flex flex-col gap-1 text-ui">
           <span className="text-ink-2">{t("inside.statistic")}</span>
           <Select value={s.key} onChange={(ev) => set({ metric: ev.target.value })} className="min-w-60">
@@ -73,8 +73,8 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
           <Slider label={t("chart.epoch")} max={epochs.length - 1} value={e} text={(i) => String(epochs[i] ?? "")} onCommit={(i) => set({ epoch: epochs[i] ?? 0 })} />
         </div>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
-        <div>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <div className="plate">
           <NetworkFigure
             stages={stages}
             blockNames={s.names}
@@ -85,7 +85,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
           />
           <p className="m-0 mt-3 text-xs leading-5 text-ink-2">{t("bench.sparkNote")}</p>
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <BlockCard runId={runId} all={all} block={b} e={e} />
           <Plate className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -100,7 +100,7 @@ function Bench({ runId, study, bestEpoch }: { runId: string; study: LayerStudy; 
               (() => {
                 const list = epochAlertList(alerts.data.alerts, epoch);
                 return list.length ? (
-                  <LevelList
+                  <NoteList
                     items={list.map(({ row, count }) => ({
                       level: row.level === "critical" ? ("error" as const) : ("warn" as const),
                       text: namedBlocks(count > 1 ? t("bench.alertTimes", { msg: row.message, n: count }) : row.message),
@@ -141,7 +141,7 @@ function BlockCard({ runId, all, block, e }: { runId: string; all: BlockSeries[]
   return (
     <Plate className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("tour.block", { n: blockNumber(block) })}</h3>
+        <h3 className="m-0 text-base font-semibold">{t("tour.block", { n: blockNumber(block) })}</h3>
         <code className="text-ui text-ink-2">{name}</code>
         <span className="text-ui text-ink-2">{t("bench.atEpoch", { e: epoch })}</span>
       </div>

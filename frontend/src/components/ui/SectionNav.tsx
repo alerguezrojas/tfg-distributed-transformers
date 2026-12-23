@@ -2,6 +2,7 @@
 // with the section being read highlighted. For pages of more than two or three screens; every
 // link is a real ``#anchor`` (it can be shared). docs/web_v2.md, "Navegación".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useT } from "../../i18n";
 import { activeSection } from "../../lib/scroll";
@@ -40,18 +41,35 @@ function usePresent(ids: string[]): string[] {
   return present;
 }
 
+const WIDE = "(min-width: 80rem)";
+
+/** The end of the run bar (pages/Run.tsx) when the screen has room for the links there. */
+function useBarEnd(): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const query = typeof matchMedia === "function" ? matchMedia(WIDE) : null;
+    if (!query) return;
+    const read = () => setSlot(query.matches ? document.getElementById("run-bar-end") : null);
+    read();
+    query.addEventListener?.("change", read);
+    return () => query.removeEventListener?.("change", read);
+  }, []);
+  return slot;
+}
+
 export function SectionNav({ items }: { items: SectionItem[] }) {
   const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const here = useRef<HTMLElement | null>(null);
+  const slot = useBarEnd();
   const measure = useStickyHeight<HTMLElement>("section-bar-h");
   const bar = useCallback(
     (el: HTMLElement | null) => {
       here.current = el;
-      measure(el);
+      measure(slot ? null : el); // in the run bar it takes no height of its own
     },
-    [measure],
+    [measure, slot],
   );
   const present = usePresent(items.map((i) => i.id));
   const shown = items.filter((i) => present.includes(i.id));
@@ -96,13 +114,13 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
     // "back" for pages, not for sections.
     void navigate({ pathname: location.pathname, search: location.search, hash: `#${id}` }, { replace: true });
   };
-  return (
+  const nav = (
     <nav
       ref={bar}
       aria-label={t("secnav.label")}
-      className="z-20 border-b border-rule bg-surface sm:sticky sm:top-[var(--bars-h)]"
+      className={slot ? undefined : "z-20 border-b border-rule bg-page sm:sticky sm:top-[var(--bars-h)]"}
     >
-      <ul className="mx-auto m-0 flex max-w-[1320px] list-none gap-5 overflow-x-auto px-4 py-0 md:gap-6 md:px-6">
+      <ul className={cn("m-0 flex list-none gap-4 overflow-x-auto p-0", !slot && "page-w")}>
         {shown.map((s, i) => (
           <li key={s.id} className="shrink-0">
             <a
@@ -110,8 +128,8 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
               onClick={(e) => go(e, s.id)}
               aria-current={i === active ? "location" : undefined}
               className={cn(
-                "flex min-h-10 items-center border-b-2 text-ui whitespace-nowrap",
-                i === active ? "border-ink font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink",
+                "flex items-center text-xs whitespace-nowrap hover:no-underline", slot ? "min-h-7" : "min-h-9",
+                i === active ? "font-medium text-ink" : "text-ink-2 hover:text-ink",
               )}
             >
               {s.label}
@@ -121,4 +139,5 @@ export function SectionNav({ items }: { items: SectionItem[] }) {
       </ul>
     </nav>
   );
+  return slot ? createPortal(nav, slot) : nav;
 }

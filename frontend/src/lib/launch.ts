@@ -137,3 +137,103 @@ export function jobInterval(status: string | undefined, startedS: number | undef
   if (status === "unknown" && startedS != null && nowMs / 1000 - startedS < 90) return 3000;
   return false;
 }
+
+// ── Relaunch with changes ────────────────────────────────────────────────────────────────
+
+export interface From {
+  kind: "run" | "job";
+  id: string;
+}
+
+/** ``?from=run:<id>`` or ``?from=job:<id>`` of the Launch page; ``null`` for anything else. */
+export function parseFrom(value: string | null): From | null {
+  const m = /^(run|job):(.+)$/.exec(value ?? "");
+  return m ? { kind: m[1] as From["kind"], id: m[2]! } : null;
+}
+
+/** What Explore asks Launch to start with. */
+export interface Start {
+  config: string | null;
+  model: string | null;
+  /** The network was prepared for another image size: build it for the one of the config. */
+  resize: boolean;
+}
+
+/** ``?config=``, ``?model=`` and ``?resize=1``; ``null`` without any of the first two. */
+export function parseStart(search: URLSearchParams): Start | null {
+  const [config, model] = [search.get("config"), search.get("model")];
+  return config || model ? { config, model, resize: search.get("resize") === "1" } : null;
+}
+
+/** A fresh form on that config or network; a config this machine does not offer is left out. */
+export function startForm(options: LaunchOptions, start: Start | null): FormState {
+  const form = initialForm(options);
+  if (!start) return form;
+  const known = options.configs.some((c) => c.path === start.config);
+  const on = known ? withConfig(form, options, start.config!) : form;
+  if (!start.model) return on;
+  const side = configOf(options, on.config).img_size ?? 224;
+  return { ...on, model: start.model, overrides: start.resize ? { ...on.overrides, "model.img_size": String(side) } : on.overrides };
+}
+
+/** The link that opens Launch with the form filled from a run or a job. */
+export const relaunchPath = (kind: From["kind"], id: string) => `/launch?from=${kind}:${encodeURIComponent(id)}`;
+
+const textOf = (v: number | null | undefined) => (v == null ? "" : String(v));
+
+/** The form of an earlier run or job, on top of the form a fresh page would start with: what the
+ * server could not rebuild (a config that is gone, a strategy this version lacks) keeps the default. */
+export function applyPrefill(options: LaunchOptions, f: LaunchForm): FormState {
+  let s = initialForm(options);
+  if (options.configs.some((c) => c.path === f.config)) s = withConfig(s, options, f.config);
+  if (options.strategies.some((x) => x.name === f.strategy)) s = withStrategy(s, options, f.strategy);
+  const log = f.logging ?? { preset: "basic" };
+  return {
+    ...s,
+    model: f.model ?? s.model,
+    epochs: f.epochs != null ? textOf(f.epochs) : s.epochs,
+    seed: f.seed != null ? textOf(f.seed) : s.seed,
+    batch: f.batch_size != null ? textOf(f.batch_size) : s.batch,
+    precision: f.precision ?? s.precision,
+    micro: f.micro_batches != null ? textOf(f.micro_batches) : s.micro,
+    gpus: f.gpus && f.gpus.length > 0 ? f.gpus : s.gpus,
+    overrides: { ...f.overrides },
+    preset: log.preset ?? "basic",
+    custom: log.preset === "custom" ? { monitor: log.monitor ?? false, trace: log.trace ?? "simple", layers: log.layers ?? [], fn: log.fn ?? [], inspect: log.inspect ?? [] } : s.custom,
+  };
+}
+
+export type DiffKey = "config" | "model" | "epochs" | "seed" | "strategy" | "gpus" | "batch" | "precision" | "micro" | "preset" | "custom" | "overrides";
+
+export interface Changed {
+  key: DiffKey;
+  from: string;
+  to: string;
+}
+
+const customText = (c: CustomLogging) => [`trace ${c.trace}`, c.monitor ? "monitor" : "", ...c.layers, ...c.fn, ...c.inspect].filter(Boolean).join(" ");
+const overridesText = (o: Record<string, string>) =>
+  Object.entries(o)
+    .filter(([, v]) => v.trim() !== "")
+    .map(([k, v]) => `${k}=${v.trim()}`)
+    .sort()
+    .join(", ");
+
+/** What the person changed since the form was filled from the original, field by field. */
+export function diffForm(base: FormState, now: FormState): Changed[] {
+  const rows: [DiffKey, string, string][] = [
+    ["config", base.config, now.config],
+    ["strategy", base.strategy, now.strategy],
+    ["model", base.model.trim(), now.model.trim()],
+    ["epochs", base.epochs.trim(), now.epochs.trim()],
+    ["seed", base.seed.trim(), now.seed.trim()],
+    ["batch", base.batch.trim(), now.batch.trim()],
+    ["precision", base.precision, now.precision],
+    ["micro", base.micro.trim(), now.micro.trim()],
+    ["gpus", base.gpus.join(", "), now.gpus.join(", ")],
+    ["preset", base.preset, now.preset],
+    ["custom", base.preset === "custom" ? customText(base.custom) : "", now.preset === "custom" ? customText(now.custom) : ""],
+    ["overrides", overridesText(base.overrides), overridesText(now.overrides)],
+  ];
+  return rows.filter(([key, a, b]) => a !== b && !(key === "custom" && (base.preset !== "custom" || now.preset !== "custom"))).map(([key, from, to]) => ({ key, from: from || "-", to: to || "-" }));
+}

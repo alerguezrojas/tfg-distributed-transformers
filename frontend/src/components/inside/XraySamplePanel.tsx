@@ -157,10 +157,10 @@ export function XraySamplePanel({
   const [, headsHi] = scaleEnds(headsMax);
 
   return (
-    <section aria-labelledby="xray-sample" className="flex flex-col gap-5">
-      <div className="max-w-2xl">
-        <h2 id="xray-sample" className="m-0 text-xl font-semibold tracking-[-0.01em]">{t("xray.sample.title")}</h2>
-        <p className="m-0 mt-2 text-base text-ink-2">{t("xray.sample.lead")}</p>
+    <section aria-labelledby="xray-sample" className="plate flex flex-col gap-4">
+      <div>
+        <h2 id="xray-sample" className="m-0 text-base font-semibold">{t("xray.sample.title")}</h2>
+        <p className="m-0 text-ui text-ink-2">{t("xray.sample.lead")}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">

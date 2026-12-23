@@ -116,9 +116,9 @@ describe("Inside the model: tour", () => {
   it("goes to the workbench from the last step and keeps it in the URL", async () => {
     mockApi(ROUTES);
     renderAt(`/runs/${ID}/inside`);
-    await userEvent.click(await screen.findByRole("button", { name: "Open the workbench" }));
-    expect(await screen.findByRole("heading", { name: "Every view of the study" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Workbench" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await screen.findByRole("button", { name: "Open the layers" }));
+    expect(await screen.findByRole("tab", { name: "Blocks", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Layers" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -155,7 +155,7 @@ describe("Inside the model: workbench", () => {
     mockApi(ROUTES);
     renderAt(`/runs/${ID}/inside?tab=llrd`);
     expect(await screen.findByText(/Step size follows 80% of the LLRD schedule/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Workbench" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Layers" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -339,7 +339,7 @@ describe("Inside the model: X-ray", () => {
   it("folds the modules by block, opens a block and the card of a module", async () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray`);
-    const group = (await screen.findAllByRole("button", { expanded: false })).find((b) => b.textContent?.startsWith("Block 1"))!;
+    const group = await screen.findByRole("button", { expanded: false, name: /^Block 1/ });
     expect(screen.queryByRole("button", { name: /attn\.qkv Linear/ })).not.toBeInTheDocument();
     await userEvent.click(group);
     expect(group).toHaveAttribute("aria-expanded", "true");
@@ -527,7 +527,7 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray&epoch=1&block=1&head=2&layer=attn`);
     await screen.findByRole("heading", { name: "One image, block by block" });
-    await userEvent.click(screen.getByRole("button", { name: "Workbench" }));
+    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
     expect(await screen.findByRole("heading", { name: "Block 1" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Alerts of epoch 1" })).toBeInTheDocument();
   });
@@ -542,7 +542,7 @@ describe("Inside the model: X-ray", () => {
     mockApi(XRAY);
     renderAt(`/runs/${ID}/inside?mode=xray&block=2&head=2&layer=attn`);
     await screen.findByRole("heading", { name: "One image, block by block" });
-    await userEvent.click(screen.getByRole("button", { name: "Workbench" }));
-    expect(await screen.findByRole("heading", { name: "Every view of the study" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
+    expect(await screen.findByRole("tab", { name: "Blocks", selected: true })).toBeInTheDocument();
   });
 });

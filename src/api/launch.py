@@ -34,8 +34,8 @@ _ATTACH_WINDOW_S = 600           # look for the run of a finished job only this 
 _SIZES_TTL_S = 300
 _PRESETS = ("basic", "full")
 _SEED_MAX = RANGES["seed"]
-# Checks that only warn: the launch is possible, but the person should know (they confirm it).
-_WARN_ONLY = {"gpus free"}
+_WARN_ONLY = preflight.WARN_ONLY
+QUEUE_IGNORED = {"no-clash-with-other-jobs"}       # id of the check "no clash with other jobs"
 
 _SIZES: dict[str, tuple[float, lf.DatasetSize | None]] = {}
 
@@ -127,6 +127,9 @@ class Assessment:
     problems: list[str]
     checks: list[ls.CheckItem]
     gpus: list[hardware.GpuInfo]
+    # Memory in use on the chosen GPUs that no running job of ours explains (another user, a
+    # foreground training): the only busy GPU the queue warns about.
+    foreign_busy: bool = True
 
     @property
     def errors(self) -> list[ls.CheckItem]:
@@ -135,6 +138,16 @@ class Assessment:
     @property
     def warnings(self) -> list[ls.CheckItem]:
         return [c for c in self.checks if c.level == "warn"]
+
+    # The queue launches when the GPUs are free, so a job running on them now is no obstacle.
+    @property
+    def queue_errors(self) -> list[ls.CheckItem]:
+        return [c for c in self.errors if c.id not in QUEUE_IGNORED]
+
+    @property
+    def queue_warnings(self) -> list[ls.CheckItem]:
+        return [c for c in self.warnings
+                if c.id not in QUEUE_IGNORED and (c.id != "gpus-free" or self.foreign_busy)]
 
 
 def _logging_of(form: ls.LaunchForm) -> lf.Logging:
@@ -222,6 +235,15 @@ def _check_item(c: preflight.Check) -> ls.CheckItem:
     return ls.CheckItem(id=c.name.replace(" ", "-"), level=level, label=label, detail=detail)
 
 
+def _foreign_busy(spec: JobSpec, gpus: list[hardware.GpuInfo], jobs_dir: Path) -> bool:
+    """Is a chosen GPU taken by something other than a running job of ParaViT?"""
+    taken = {g.index for g in gpus if g.index in spec.gpus and preflight.is_taken(g)}
+    if not taken:
+        return False
+    ours = {i for j in preflight.occupying(jobs_dir) for i in j["gpus"]}
+    return bool(taken - ours)
+
+
 def assess(form: ls.LaunchForm, jobs_dir: Path, gpus: list[hardware.GpuInfo] | None = None) -> Assessment:
     """Read a form the way the server will launch it: every rule is applied here, so the
     launch never trusts an earlier check."""
@@ -246,7 +268,8 @@ def assess(form: ls.LaunchForm, jobs_dir: Path, gpus: list[hardware.GpuInfo] | N
     if not problems:
         checks += [_check_item(c) for c in preflight.preflight(spec, gpus, jobs_dir)
                    if c.name != "spec"]
-    return Assessment(form, config, values, spec, logging, problems, checks, gpus)
+    return Assessment(form, config, values, spec, logging, problems, checks, gpus,
+                      _foreign_busy(spec, gpus, jobs_dir))
 
 
 # ── Measured cost of recording ──────────────────────────────────────────────────────────────
@@ -386,7 +409,7 @@ def estimate(a: Assessment, predictor: Predictor) -> ls.EstimateView:
         num_classes=classes, img_size=lf.image_size(cfg, a.values.overrides), model_name=model,
         epochs=form.epochs or cfg.epochs, batch_size=form.batch_size or cfg.batch_size,
         free_gb=free_gb, resolve=lambda *args: _resolve(predictor, *args),
-        zero_optimizer=cfg.zero_optimizer)
+        zero_optimizer=cfg.zero_optimizer, dataset=cfg.dataset)
     if est.skipped:
         return _skipped(_skip_text(est.skipped))
     from src.i18n import cat

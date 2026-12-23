@@ -4,10 +4,10 @@ import { useT } from "../../i18n";
 import { cn } from "../../lib/utils";
 import { Input, Section, TD, TH } from "../ui/primitives";
 
-/** A part of a view: the page section, with its title in the margin. */
-export function Block({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
+/** A part of a view: a panel of the page. */
+export function Block({ id, title, note, first, children }: { id?: string; title: string; note?: ReactNode; /** Right under the tabs: no rule above it. */ first?: boolean; children: ReactNode }) {
   return (
-    <Section id={id} title={title} description={note}>
+    <Section id={id} title={title} description={note} className={first ? "mt-0 border-t-0 pt-0" : undefined}>
       {children}
     </Section>
   );
@@ -25,17 +25,17 @@ export function FormulaTable({ title, note, rows }: { title: string; note?: Reac
           <caption className="sr-only">{title}</caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH, "pl-6")}>{t("pred.f.term")}</th>
+              <th scope="col" className={cn(TH, "pl-0")}>{t("pred.f.term")}</th>
               <th scope="col" className={cn(TH, "text-right")}>{t("pred.f.value")}</th>
-              <th scope="col" className={cn(TH, "pr-6")}>{t("pred.f.formula")}</th>
+              <th scope="col" className={cn(TH, "pr-0")}>{t("pred.f.formula")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={r.term} className="group hover:bg-surface-2">
-                <th scope="row" className={cn(TD, "pl-6 text-left font-normal whitespace-nowrap", i === last && "font-semibold")}>{r.term}</th>
+                <th scope="row" className={cn(TD, "pl-0 text-left font-normal whitespace-nowrap", i === last && "font-semibold")}>{r.term}</th>
                 <td className={cn(TD, "text-right whitespace-nowrap tabular-nums", i === last && "font-semibold")}>{r.value}</td>
-                <td className={cn(TD, "pr-6 text-ink-2")}>{r.formula.replaceAll(" · ", " x ")}</td>
+                <td className={cn(TD, "pr-0 text-ink-2")}>{r.formula.replaceAll(" · ", " x ")}</td>
               </tr>
             ))}
           </tbody>

@@ -88,6 +88,41 @@ def test_runs_table_row(client):
     assert row["epochs_done"] == 3 and row["verdict"]
     assert row["note_level"] in ("", "serious", "info") and bool(row["note"]) == bool(row["note_level"])
     assert row["started_at"] == "2026-12-01T10:00:00"
+    assert len(row["curve"]) == 3 and max(row["curve"]) == pytest.approx(row["best_val"])
+
+
+def test_a_run_in_progress_keeps_one_state_not_one_per_write(client):
+    store = client.app.state.store
+    run = store.get(STAMP)
+    first = store.state(run)
+    assert store.state(run) is first
+    with open(run.events_path, "a", encoding="utf-8") as f:
+        f.write("\n")
+    assert store.state(run) is not first
+    assert [k for k in store._states if k == str(run.events_path)] == [str(run.events_path)] and len(store._states) == 1
+
+
+def test_warm_reads_every_run_once_in_each_language(client, monkeypatch):
+    from src.api import service
+
+    store = client.app.state.store
+    store.warm().join(timeout=30)
+    seen = []
+    monkeypatch.setattr(service, "summarize", lambda *a, **k: seen.append(a))
+    monkeypatch.setattr(service, "fold_events", lambda *a, **k: seen.append(a))
+    for lang in ("en", "es"):
+        assert client.get("/api/runs", headers={"X-Paravit-Lang": lang}).json()[0]["id"] == STAMP
+    assert seen == []
+
+
+def test_thin_curve_keeps_the_ends_and_the_best():
+    from src.api.service import thin_curve
+
+    values = [i / 1000 for i in range(200)]
+    values[101] = 0.95
+    thin = thin_curve(values)
+    assert len(thin) <= 41 and thin[0] == 0.0 and thin[-1] == 0.199 and 0.95 in thin
+    assert thin_curve([0.5, float("nan"), 0.6]) == [0.5, 0.6] and thin_curve([]) == []
 
 
 def test_run_detail_has_curves_and_settings(client):
@@ -331,6 +366,29 @@ def test_serves_the_built_frontend_as_spa(tmp_path):
     assert c.get("/assets/a.js").text == "1"
     assert c.get("/api/nope").status_code == 404                  # not the SPA
     assert c.get("/api/runs").json()[0]["id"] == STAMP
+
+
+def test_built_files_are_kept_by_the_browser_and_the_page_is_not(tmp_path):
+    # Vite names them after their content; index.html, which names them, is asked for every time.
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    (dist / "assets" / "a.js").write_text("1", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=dist), base_url="http://127.0.0.1")
+    assert "immutable" in c.get("/assets/a.js").headers["cache-control"]
+    assert c.get("/").headers["cache-control"] == "no-cache"
+    assert c.get("/runs").headers["cache-control"] == "no-cache"
+    gone = c.get("/assets/old.js")                  # falls back to the page: it must not be kept as the file
+    assert "app" in gone.text and gone.headers["cache-control"] == "no-cache"
+
+
+def test_long_answers_travel_compressed_but_not_the_live_stream(client):
+    spec = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+    assert spec.headers["content-encoding"] == "gzip" and spec.json()["paths"]
+    assert "content-encoding" not in client.get("/openapi.json", headers={"Accept-Encoding": "identity"}).headers
+    with client.stream("GET", f"/api/runs/{STAMP}/stream", headers={"Accept-Encoding": "gzip"}) as live:
+        assert live.headers["content-type"].startswith("text/event-stream")
+        assert "content-encoding" not in live.headers
 
 
 def test_api_does_not_load_torch():

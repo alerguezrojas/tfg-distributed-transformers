@@ -114,8 +114,10 @@ formulario ya relleno).
   grupo y, si no responde, SIGKILL.
 - CLI: `paravit jobs list | status <id> | stop <id>` y `paravit train … --detach` (lanza con la
   misma biblioteca y vuelve).
-- Sin cola en la primera versión: si las GPU están ocupadas, no se lanza. Una cola (directorio
-  `jobs/queue/` y un proceso que lanza cuando hay GPU libres) se puede añadir después.
+- Sin cola en la primera versión: si las GPU están ocupadas, no se lanza. La cola llegó después
+  (`jobs/queue/` y un trabajador que lanza cuando no hay ningún job en marcha; `train --queue`,
+  `paravit jobs queue` y la sección «Queue» de Launch; diseño en [`web_v2.md`](web_v2.md)), igual
+  que «relanzar con cambios» desde un run o un job.
 - Clúster y Kaggle: la web muestra el comando `srun`/`sbatch` y sigue los logs sincronizados; no
   lanza fuera de la máquina en la que corre.
 

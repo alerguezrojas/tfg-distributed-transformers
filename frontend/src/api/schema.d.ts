@@ -4,6 +4,47 @@
  */
 
 export interface paths {
+    "/api/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Benchmarks launched from the web
+         * @description Newest first. The reports they write are in ``/predictor/benchmarks``.
+         */
+        get: operations["list_benchmarks_api_benchmarks_get"];
+        put?: never;
+        /**
+         * Measure this machine
+         * @description Starts it as a detached process, only when nothing else is running: it measures the GPU.
+         */
+        post: operations["start_benchmark_api_benchmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/benchmarks/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a benchmark */
+        post: operations["stop_benchmark_api_benchmarks__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compare": {
         parameters: {
             query?: never;
@@ -103,6 +144,100 @@ export interface paths {
          *     the dataset is on this machine.
          */
         get: operations["get_example_image_api_datasets__name__classes__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a network or a dataset
+         * @description Starts it as a detached process. Only names of the catalogue; it checks the free space first.
+         */
+        post: operations["start_download_api_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/downloads/{job_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a download */
+        post: operations["stop_download_api_downloads__job_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datasets worth a try
+         * @description MedMNIST datasets the project can read and does not have yet, grouped by what they are good for.
+         */
+        get: operations["explore_datasets_api_explore_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Networks worth a try
+         * @description Shelves of timm networks that no run has trained yet, each with the figures that put it there.
+         */
+        get: operations["explore_models_api_explore_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/models/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search all of timm */
+        get: operations["search_models_api_explore_models_search_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -227,6 +362,48 @@ export interface paths {
          *     them), GPUs from nvidia-smi, frequent models, logging presets and limits.
          */
         get: operations["get_options_api_launch_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/launch/prefill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The form of an earlier run or job
+         * @description Rebuilds the Launch form to run something again with changes. Nothing is launched. Exactly
+         *     one of ``run`` or ``job``. ``notes`` lists what the form could not carry over.
+         */
+        get: operations["get_prefill_api_launch_prefill_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is running now
+         * @description Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,
+         *     for the page Active (polled; see ``src/api/live_board.py``).
+         */
+        get: operations["live_api_live_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -406,6 +583,107 @@ export interface paths {
         get: operations["get_scaling_api_predictor_scaling_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The queue of trainings
+         * @description Pending entries in launch order, the worker's state (running, paused or stopped) and the
+         *     last ten entries already taken, each with its job or the reason it was not launched.
+         */
+        get: operations["get_queue_api_queue_get"];
+        put?: never;
+        /**
+         * Add a training to the queue
+         * @description Validates the form like ``/launch`` (a job running on the same GPUs is no obstacle: that is
+         *     what the queue is for), stores the entry and starts the worker if none is alive. Warnings need
+         *     ``confirm_warnings``. The same ``idempotency_key`` returns the first entry and adds nothing.
+         */
+        post: operations["add_api_queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause the queue
+         * @description Nothing new is launched; the job that runs is not touched.
+         */
+        post: operations["pause_api_queue_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume the queue */
+        post: operations["resume_api_queue_resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a pending entry */
+        delete: operations["remove_api_queue__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{entry_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a pending entry
+         * @description One place ``up`` (earlier) or ``down``; 409 if it is already at that end.
+         */
+        post: operations["move_api_queue__entry_id__move_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -593,6 +871,27 @@ export interface paths {
          *     map of ``epoch`` (default: the best one) on it.
          */
         get: operations["get_case_image_api_runs__run_id__cases__k__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A run against its prediction and a benchmark of the same setup
+         * @description Epoch time, speed, memory and energy: predicted, by a benchmark of the same network, GPU,
+         *     image size, batch and precision (if there is one) and as the run measured them.
+         */
+        get: operations["get_run_check_api_runs__run_id__check_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -871,6 +1170,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The predictor's answer for a run's own setup (live console)
+         * @description Epoch time, images per second, peak memory and energy the predictor gives for the run's
+         *     recorded setup, without its measurements. Read-only; it may profile the model the first time.
+         */
+        get: operations["get_run_estimate_api_runs__run_id__estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The network in motion: what was recorded
+         * @description Sizes of the network, followed images, and every snapshot of the training with the answer the
+         *     network gave. Without recording: 200 with ``available: false`` and the reason.
+         */
+        get: operations["get_flow_api_runs__run_id__flow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attention and neurons of one image at one step
+         * @description Attention of the class token per head and the activation of every MLP neuron (404 if that
+         *     step or image was not recorded).
+         */
+        get: operations["get_flow_frame_api_runs__run_id__flow_frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow/neuron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One neuron through the training
+         * @description Activation of one MLP neuron for one image at every recorded step.
+         */
+        get: operations["get_flow_neuron_api_runs__run_id__flow_neuron_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/flow/tensors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every matrix of one block
+         * @description All the matrices the first image goes through in ``block`` and the weights that produce them
+         *     (only at ``tensor_steps``).
+         */
+        get: operations["get_flow_tensors_api_runs__run_id__flow_tensors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/histograms": {
         parameters: {
             query?: never;
@@ -984,6 +1387,29 @@ export interface paths {
          *     predicted class of each monitored sample epoch by epoch and the training time so far.
          */
         get: operations["get_replay_api_runs__run_id__replay_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live stream of events and log (SSE)
+         * @description What the run writes to its events and its log, as it writes it (``src/api/live_stream.py``).
+         *     It resumes at ``Last-Event-ID`` (sent by the browser when it reconnects) or ``?cursor=``; without
+         *     either, it starts with the whole events file and the tail of the log. It ends when the run does
+         *     (a run without ``run_end``: with the state the Run page gives it).
+         */
+        get: operations["get_stream_api_runs__run_id__stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1285,6 +1711,57 @@ export interface components {
             /** Model */
             model: string;
         };
+        /** BenchmarkJob */
+        BenchmarkJob: {
+            /**
+             * Batch
+             * @description Batch size being measured.
+             */
+            batch?: number | null;
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /** Command */
+            command: string;
+            /** Config */
+            config: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Gpu */
+            gpu: number;
+            /** Id */
+            id: string;
+            /**
+             * Model
+             * @description Empty: the config's.
+             */
+            model: string;
+            /** Precision */
+            precision: string;
+            /**
+             * Report
+             * @description Id of the report it wrote.
+             */
+            report?: string | null;
+            /** Started */
+            started: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "finished" | "failed" | "unknown";
+            /**
+             * Step
+             * @description Measurements started, of ``steps``; 0 while it loads the model.
+             */
+            step: number;
+            /** Steps */
+            steps: number;
+            /** Stopped */
+            stopped: boolean;
+        };
         /** BenchmarkPrecision */
         BenchmarkPrecision: {
             /** Fp32 Img S */
@@ -1295,6 +1772,51 @@ export interface components {
             tc_img_s: number;
             /** Tc Precision */
             tc_precision: string;
+        };
+        /** BenchmarkRequest */
+        BenchmarkRequest: {
+            /** Batch Sizes */
+            batch_sizes: number[];
+            /**
+             * Compare Precision
+             * @description Also fp32 against the best Tensor-core precision.
+             * @default false
+             */
+            compare_precision: boolean;
+            /**
+             * Config
+             * @description Config whose dataset and options are measured.
+             */
+            config: string;
+            /**
+             * Gpu
+             * @default 0
+             */
+            gpu: number;
+            /**
+             * Model
+             * @description None: the config's.
+             */
+            model?: string | null;
+            /**
+             * Overrides
+             * @description Options of a run that change its speed: input size, gradient checkpointing and accumulation.
+             */
+            overrides?: {
+                [key: string]: string;
+            };
+            /**
+             * Precision
+             * @default fp32
+             * @enum {string}
+             */
+            precision: "fp32" | "tf32" | "amp" | "bf16";
+            /**
+             * Tracing
+             * @description Also with trace simple, to see what recording costs.
+             * @default false
+             */
+            tracing: boolean;
         };
         /** BenchmarkRow */
         BenchmarkRow: {
@@ -1313,6 +1835,8 @@ export interface components {
             /** Trace */
             trace: string;
         };
+        /** BenchmarkStop */
+        BenchmarkStop: Record<string, never>;
         /** BenchmarkView */
         BenchmarkView: {
             /** Best Img S */
@@ -1681,6 +2205,12 @@ export interface components {
         CheckResponse: {
             /** Can Launch */
             can_launch: boolean;
+            /**
+             * Can Queue
+             * @description Like can_launch, but a job running on the same GPUs does not block it.
+             * @default false
+             */
+            can_queue: boolean;
             /** Checks */
             checks: components["schemas"]["CheckItem"][];
             /** Command */
@@ -1698,6 +2228,11 @@ export interface components {
             overhead?: components["schemas"]["OverheadView"] | null;
             /** Problems */
             problems: string[];
+            /**
+             * Queue Needs Confirmation
+             * @default false
+             */
+            queue_needs_confirmation: boolean;
         };
         /** ClassCounts */
         ClassCounts: {
@@ -2530,6 +3065,11 @@ export interface components {
         DatasetRow: {
             best?: components["schemas"]["DatasetBest"] | null;
             /**
+             * Downloadable
+             * @description Explore can download it.
+             */
+            downloadable: boolean;
+            /**
              * External
              * @description Validation only: models are tested on it, not trained.
              */
@@ -2640,6 +3180,17 @@ export interface components {
              */
             primary: boolean;
         };
+        /** DatasetShelf */
+        DatasetShelf: {
+            /** Datasets */
+            datasets: components["schemas"]["ExploreDataset"][];
+            /** Key */
+            key: string;
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
+        };
         /** DatasetSizes */
         DatasetSizes: {
             /** Test */
@@ -2701,6 +3252,52 @@ export interface components {
              */
             scope: "model" | "family" | "other";
         };
+        /** DownloadRequest */
+        DownloadRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "model" | "dataset";
+            /** Name */
+            name: string;
+        };
+        /**
+         * DownloadState
+         * @description Where a download stands.
+         */
+        DownloadState: {
+            /**
+             * Done
+             * @description Bytes received.
+             * @default 0
+             */
+            done: number;
+            /**
+             * Error
+             * @description Why it failed.
+             * @default
+             */
+            error: string;
+            /**
+             * Job Id
+             * @description The download running or failed.
+             */
+            job_id?: string | null;
+            /**
+             * State
+             * @description here: on this machine; absent: it can be downloaded; running: on its way; failed: the last try did not end well.
+             * @enum {string}
+             */
+            state: "here" | "absent" | "running" | "failed";
+            /**
+             * Total
+             * @description Bytes of the whole file.
+             */
+            total: number;
+        };
+        /** DownloadStop */
+        DownloadStop: Record<string, never>;
         /** DynamicsSample */
         DynamicsSample: {
             /**
@@ -3107,6 +3704,133 @@ export interface components {
                 [key: string]: (number | null)[];
             };
         };
+        /** ExploreDataset */
+        ExploreDataset: {
+            /**
+             * Config
+             * @description Config that trains on it.
+             */
+            config: string;
+            download: components["schemas"]["DownloadState"];
+            /** Headline */
+            headline: string;
+            /** License */
+            license: string;
+            /** N Classes */
+            n_classes: number;
+            /** N Images */
+            n_images: number;
+            /** Name */
+            name: string;
+            /** Ordinal */
+            ordinal: boolean;
+            /**
+             * Pictures
+             * @description Example pictures in /explore/<name>_<k>.png.
+             */
+            pictures: number;
+            /**
+             * Reason
+             * @description What makes it worth a try.
+             */
+            reason: string;
+            /** Source */
+            source: string;
+            /** Task */
+            task: string;
+            /** Url */
+            url: string;
+        };
+        /** ExploreDatasets */
+        ExploreDatasets: {
+            /**
+             * Folder
+             * @description This machine's profile has a folder for them.
+             */
+            folder: boolean;
+            /** Shelves */
+            shelves: components["schemas"]["DatasetShelf"][];
+        };
+        /**
+         * ExploreModel
+         * @description A network of timm the project can train.
+         */
+        ExploreModel: {
+            /**
+             * Checked
+             * @description Built with the project's classifier and tried with a 224 px image.
+             */
+            checked: boolean;
+            /**
+             * Created
+             * @description Date its weights were published (ISO).
+             */
+            created: string;
+            download: components["schemas"]["DownloadState"];
+            /** Family */
+            family: string;
+            /** Family Label */
+            family_label: string;
+            /**
+             * Idea
+             * @description What sets its family apart, in the language of the request ('' if not described).
+             */
+            idea: string;
+            /**
+             * Img Size
+             * @description Side (px) of the images it was prepared for.
+             */
+            img_size: number;
+            /** License */
+            license: string;
+            /**
+             * Name
+             * @description `model.name` for a config, weights tag included.
+             */
+            name: string;
+            /** Non Commercial */
+            non_commercial: boolean;
+            /** Params M */
+            params_m: number;
+            /**
+             * Reason
+             * @description What its figures do not say (how it learnt); '' when there is nothing to add.
+             */
+            reason: string;
+            /**
+             * Resize To
+             * @description `model.img_size` to train it on 224 px images, when it needs it.
+             */
+            resize_to: number | null;
+            /**
+             * Top1
+             * @description ImageNet-1k accuracy (%) published by timm.
+             */
+            top1: number | null;
+            /** Top1 Px */
+            top1_px: number | null;
+            /** Url */
+            url: string;
+        };
+        /** ExploreModels */
+        ExploreModels: {
+            /**
+             * Built
+             * @description Date of the catalogue.
+             */
+            built: string;
+            /**
+             * Points
+             * @description Every checked network with an accuracy at 224 to 256 px.
+             */
+            points: components["schemas"]["ModelPointXY"][];
+            /** @description The ViT-B/16 the project trains most. */
+            reference: components["schemas"]["ModelPointXY"];
+            /** Shelves */
+            shelves: components["schemas"]["ModelShelf"][];
+            /** Total */
+            total: number;
+        };
         /** Finding */
         Finding: {
             /**
@@ -3137,6 +3861,188 @@ export interface components {
             to_right: number;
             /** To Wrong */
             to_wrong: number;
+        };
+        /**
+         * FlowArray
+         * @description An array as it was stored: little-endian floats in base64, C order.
+         */
+        FlowArray: {
+            /** Data */
+            data: string;
+            /**
+             * Dtype
+             * @description float16 | float32.
+             * @enum {string}
+             */
+            dtype: "f2" | "f4";
+            /** Shape */
+            shape: number[];
+        };
+        /**
+         * FlowFrame
+         * @description One sample at one step.
+         */
+        FlowFrame: {
+            /** @description `[block][head][token]`: where the class token looks. */
+            attn: components["schemas"]["FlowArray"];
+            /** Sample */
+            sample: number;
+            /** Step */
+            step: number;
+            /** @description `[block][neuron]`: activation at the class token. */
+            units: components["schemas"]["FlowArray"];
+            /** @description `[block][neuron]`: size of what the neuron adds to the token per unit of activation. */
+            write: components["schemas"]["FlowArray"];
+        };
+        /**
+         * FlowIndex
+         * @description What was recorded of the network in motion (docs/diseno_red3d.md).
+         */
+        FlowIndex: {
+            /**
+             * Attn Scale
+             * @description Per block, the value drawn at full brightness (99.7th percentile over the whole run).
+             * @default []
+             */
+            attn_scale: number[];
+            /** Available */
+            available: boolean;
+            /**
+             * Classes
+             * @default []
+             */
+            classes: string[];
+            /**
+             * Contrib Scale
+             * @description Same for |activation| x write.
+             * @default []
+             */
+            contrib_scale: number[];
+            /** Model */
+            model?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Samples
+             * @default []
+             */
+            samples: components["schemas"]["XraySampleInfo"][];
+            shape?: components["schemas"]["FlowShape"] | null;
+            /**
+             * Snapshots
+             * @default []
+             */
+            snapshots: components["schemas"]["FlowSnapshot"][];
+            /** Task */
+            task?: string | null;
+            /**
+             * Tensor Steps
+             * @description Steps with every matrix of the first sample.
+             * @default []
+             */
+            tensor_steps: number[];
+            /**
+             * Units Scale
+             * @default []
+             */
+            units_scale: number[];
+        };
+        /**
+         * FlowNeuron
+         * @description One neuron through the training, for one image.
+         */
+        FlowNeuron: {
+            /** Block */
+            block: number;
+            /** Neuron */
+            neuron: number;
+            /** Sample */
+            sample: number;
+            /** Steps */
+            steps: number[];
+            /**
+             * Values
+             * @description Its activation at each step.
+             */
+            values: (number | null)[];
+        };
+        /**
+         * FlowShape
+         * @description Sizes of the network, as the capture found them.
+         */
+        FlowShape: {
+            /** Blocks */
+            blocks: number;
+            /**
+             * Dim
+             * @description Numbers per token.
+             */
+            dim: number;
+            /**
+             * Grid
+             * @description (h, w) of the patches.
+             */
+            grid: number[];
+            /** Has Cls */
+            has_cls: boolean;
+            /** Heads */
+            heads: number;
+            /**
+             * N Prefix
+             * @description Tokens before the patches (class token, registers).
+             */
+            n_prefix: number;
+            /** Params */
+            params: number;
+            /**
+             * Units
+             * @description Neurons in the MLP of each block.
+             */
+            units: number;
+        };
+        /** FlowSnapshot */
+        FlowSnapshot: {
+            /**
+             * Batch
+             * @description Batch of the epoch; 0 before the training.
+             */
+            batch: number;
+            /** Epoch */
+            epoch: number;
+            /**
+             * Probs
+             * @description `[sample][class]`: the answer at that step.
+             */
+            probs: (number | null)[][];
+            /**
+             * Step
+             * @description Training batches done when it was taken (0: before training). With gradient accumulation the weights change every few of them.
+             */
+            step: number;
+        };
+        /**
+         * FlowTensors
+         * @description Every matrix of the first sample inside one block, and the block's weights if stored.
+         */
+        FlowTensors: {
+            /**
+             * Arrays
+             * @description x, ln1, q, k, v, attn, attn_out, mid, ln2, hidden, mlp_out, out and, if stored, w_qkv, w_proj, w_fc1, w_fc2.
+             */
+            arrays: {
+                [key: string]: components["schemas"]["FlowArray"];
+            };
+            /** Block */
+            block: number;
+            /** Epoch */
+            epoch: number;
+            /** Step */
+            step: number;
         };
         /** FormulaRow */
         FormulaRow: {
@@ -3529,6 +4435,78 @@ export interface components {
             run_id: string;
         };
         /**
+         * LiveAlert
+         * @description The latest health alert of a run (event `alert`, docs/eventos.md).
+         */
+        LiveAlert: {
+            /** Code */
+            code: string;
+            /** Epoch */
+            epoch?: number | null;
+            /**
+             * Level
+             * @description warning | critical
+             */
+            level: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * LiveBoard
+         * @description Everything running on this machine's logs now, for the page Active (polled).
+         */
+        LiveBoard: {
+            /**
+             * Active
+             * @description Runs `running` or `stalled` whose latest event is less than a day old, newest first.
+             */
+            active: components["schemas"]["LiveRun"][];
+            /**
+             * Ended
+             * @description Runs that ended (`run_end`) in the last hours, newest first.
+             */
+            ended: components["schemas"]["LiveRun"][];
+            /**
+             * Jobs
+             * @description Web jobs with no run yet: still starting, or ended recently without producing one (they failed before training).
+             */
+            jobs: components["schemas"]["JobRow"][];
+            /**
+             * Now
+             * @description Server time (Unix), to measure ages against.
+             */
+            now: number;
+            /**
+             * Recent Hours
+             * @description How far back `ended` and `jobs` look.
+             */
+            recent_hours: number;
+            /**
+             * Remotes
+             * @description Remote clusters synced into `logs/` (`paravit sync`); empty when none was ever configured.
+             * @default []
+             */
+            remotes: components["schemas"]["RemoteSync"][];
+        };
+        /**
+         * LiveGpu
+         * @description One GPU in the latest `system` event of a run.
+         */
+        LiveGpu: {
+            /** Mem Total Mb */
+            mem_total_mb?: number | null;
+            /** Mem Used Mb */
+            mem_used_mb?: number | null;
+            /** Name */
+            name: string;
+            /** Power W */
+            power_w?: number | null;
+            /** Temp C */
+            temp_c?: number | null;
+            /** Util Pct */
+            util_pct?: number | null;
+        };
+        /**
          * LiveProgress
          * @description Where a run that is still training is (only for state `running`).
          */
@@ -3550,6 +4528,73 @@ export interface components {
             epochs?: number | null;
             /** N Batches */
             n_batches?: number | null;
+        };
+        /**
+         * LiveRun
+         * @description A run that is training, went silent or ended a short while ago.
+         */
+        LiveRun: {
+            /** Best Epoch */
+            best_epoch?: number | null;
+            /**
+             * Criticals
+             * @description Health alerts of level critical so far.
+             * @default 0
+             */
+            criticals: number;
+            /**
+             * Ended At
+             * @description Unix time of `run_end`, once it ended.
+             */
+            ended_at?: number | null;
+            /**
+             * Eta
+             * @description Expected end, ISO 8601 (local time), while running.
+             */
+            eta?: string | null;
+            /**
+             * Gpus
+             * @description Latest `system` sample (inspection on).
+             * @default []
+             */
+            gpus: components["schemas"]["LiveGpu"][];
+            /**
+             * Gpus At
+             * @description Unix time of that sample.
+             */
+            gpus_at?: number | null;
+            /**
+             * Job Id
+             * @description The web job that launched it, if any.
+             */
+            job_id?: string | null;
+            last_alert?: components["schemas"]["LiveAlert"] | null;
+            /** @description Latest alert of level critical. */
+            last_critical?: components["schemas"]["LiveAlert"] | null;
+            /**
+             * Last Event At
+             * @description Unix time of its latest event (or of its latest write when it has no events).
+             */
+            last_event_at?: number | null;
+            /** @description Only while it is `running`. */
+            progress?: components["schemas"]["LiveProgress"] | null;
+            run: components["schemas"]["RunRow"];
+            /**
+             * Samples Per S
+             * @description Training images per second of one process: latest batch event, else the latest epoch.
+             */
+            samples_per_s?: number | null;
+            /**
+             * Started At
+             * @description Unix time of `run_start`.
+             */
+            started_at?: number | null;
+            /**
+             * Warnings
+             * @description Health alerts of level warning so far.
+             * @default 0
+             */
+            warnings: number;
         };
         /**
          * LlrdStudy
@@ -3769,6 +4814,18 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * ModelPointXY
+         * @description A network on the map of accuracy against size.
+         */
+        ModelPointXY: {
+            /** Name */
+            name: string;
+            /** Params M */
+            params_m: number;
+            /** Top1 */
+            top1: number;
+        };
         /** ModelResult */
         ModelResult: {
             /** Best Val */
@@ -3863,6 +4920,24 @@ export interface components {
              */
             year: number;
         };
+        /** ModelSearch */
+        ModelSearch: {
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Total */
+            total: number;
+        };
+        /** ModelShelf */
+        ModelShelf: {
+            /** Key */
+            key: string;
+            /** Models */
+            models: components["schemas"]["ExploreModel"][];
+            /** Note */
+            note: string;
+            /** Title */
+            title: string;
+        };
         /**
          * ModelSpeed
          * @description A measured training speed (one GPU, AMP, clean steps).
@@ -3921,6 +4996,8 @@ export interface components {
              * @description Batch of the predicted costs.
              */
             batch: number;
+            /** @description Sizes of its blocks, for the 3D figure; null if they are not timm's standard ViT block. */
+            block?: components["schemas"]["FlowShape"] | null;
             /** Costs */
             costs: components["schemas"]["ModelGpuCost"][];
             /** Doc Url */
@@ -4052,6 +5129,14 @@ export interface components {
              */
             scope: "model" | "family" | "other";
         };
+        /** MoveRequest */
+        MoveRequest: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+        };
         /** OperatingResult */
         OperatingResult: {
             /** Auc */
@@ -4175,13 +5260,23 @@ export interface components {
          * @description Per-batch events (``--layers batch-monitor``), thinned to `max_points` at most.
          */
         PaceBatches: {
+            /** Bwd Time S */
+            bwd_time_s: (number | null)[];
             /** Data Time S */
             data_time_s: (number | null)[];
+            /** Fwd Time S */
+            fwd_time_s: (number | null)[];
             /**
              * N Events
              * @description Batch events kept by the server (the most recent ones).
              */
             n_events: number;
+            /** Opt Time S */
+            opt_time_s: (number | null)[];
+            /** Other Time S */
+            other_time_s: (number | null)[];
+            /** Prep Time S */
+            prep_time_s: (number | null)[];
             /**
              * Progress
              * @description Fractional epoch: (epoch - 1) + batch / n_batches.
@@ -4595,6 +5690,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * PrefillResult
+         * @description The form of an earlier run or job, rebuilt; ``notes`` says what could not be carried over.
+         */
+        PrefillResult: {
+            form: components["schemas"]["LaunchForm"];
+            /** Notes */
+            notes: string[];
+            source: components["schemas"]["PrefillSource"];
+        };
+        /** PrefillSource */
+        PrefillSource: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "run" | "job";
+            /** Label */
+            label: string;
+        };
         /** QualityPoint */
         QualityPoint: {
             /** Epoch */
@@ -4639,6 +5756,105 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** QueueAdded */
+        QueueAdded: {
+            /** Already Queued */
+            already_queued: boolean;
+            item: components["schemas"]["QueueItem"];
+            queue: components["schemas"]["QueueView"];
+            /** Worker Started */
+            worker_started: boolean;
+        };
+        /**
+         * QueueDone
+         * @description An entry the worker already took: its job, or why it was not launched.
+         */
+        QueueDone: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Finished */
+            finished: number | null;
+            /** Id */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Model */
+            model: string | null;
+            /** Queued */
+            queued: number;
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "launching" | "launched" | "discarded" | "interrupted";
+            /** Strategy */
+            strategy: string;
+        };
+        /**
+         * QueueItem
+         * @description A pending entry: ``position`` counts from 1 (the next to launch).
+         */
+        QueueItem: {
+            /** Command Short */
+            command_short: string;
+            /** Config */
+            config: string;
+            /** Gpus */
+            gpus: number[];
+            /** Id */
+            id: string;
+            /** Model */
+            model: string | null;
+            /** Position */
+            position: number;
+            /** Queued */
+            queued: number;
+            /** Strategy */
+            strategy: string;
+            /** User */
+            user: string;
+        };
+        /**
+         * QueueJob
+         * @description One line of a remote cluster's queue (Slurm `squeue`).
+         */
+        QueueJob: {
+            /**
+             * Elapsed
+             * @description Time used, as the scheduler prints it (0:12:03).
+             */
+            elapsed: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @description Slurm state: PENDING, RUNNING, COMPLETING...
+             */
+            state: string;
+            /**
+             * Where
+             * @description Node while running, reason while pending.
+             */
+            where: string;
+        };
+        /** QueueView */
+        QueueView: {
+            /** Done */
+            done: components["schemas"]["QueueDone"][];
+            /** Pending */
+            pending: components["schemas"]["QueueItem"][];
+            /**
+             * Worker
+             * @enum {string}
+             */
+            worker: "running" | "paused" | "stopped";
+        };
         /** Reading */
         Reading: {
             /** Code */
@@ -4652,6 +5868,69 @@ export interface components {
             message: string;
             /** Value */
             value?: number | null;
+        };
+        /**
+         * RemoteSync
+         * @description A remote cluster whose logs `paravit sync` copies here (read from `jobs/remote/<name>.json`).
+         */
+        RemoteSync: {
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Clock Offset S
+             * @description Remote clock minus this one (s); applied to the age of the events of its runs.
+             */
+            clock_offset_s?: number | null;
+            /**
+             * Env
+             * @description Folder of `logs/` its runs land in; the `env` of those runs.
+             */
+            env: string;
+            /**
+             * Error
+             * @description Short reason of the failure (no host or user).
+             */
+            error?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /**
+             * Files Copied
+             * @default 0
+             */
+            files_copied: number;
+            /**
+             * Last Ok
+             * @description Unix time of the latest good sync.
+             */
+            last_ok?: number | null;
+            /**
+             * Last Try
+             * @description Unix time of the latest attempt.
+             */
+            last_try?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Ok
+             * @description The latest attempt worked.
+             */
+            ok: boolean;
+            /**
+             * Queue
+             * @description Null: not configured or unreadable.
+             */
+            queue?: components["schemas"]["QueueJob"][] | null;
+            /** Queue At */
+            queue_at?: number | null;
+            /**
+             * Runs
+             * @description Run ids touched by the latest sync.
+             * @default []
+             */
+            runs: string[];
         };
         /**
          * ReplaySamples
@@ -4747,6 +6026,104 @@ export interface components {
              */
             summary: string[];
         };
+        /**
+         * RunCheckRow
+         * @description One quantity: what was predicted, what a benchmark says and what the run measured.
+         */
+        RunCheckRow: {
+            /** Benchmark */
+            benchmark?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Key
+             * @description epoch | train | eval (s) | img_s (one process) | vram (GB per GPU) | energy (Wh per epoch) | f1 (BigEarthNet only)
+             */
+            key: string;
+            /** Measured */
+            measured: number;
+            /** Predicted */
+            predicted?: number | null;
+            /**
+             * Predicted Error Pct
+             * @description (predicted - measured) / measured.
+             */
+            predicted_error_pct?: number | null;
+        };
+        /**
+         * RunCheckView
+         * @description A run against its prediction and a benchmark of the same setup.
+         */
+        RunCheckView: {
+            /**
+             * Available
+             * @description False when there is nothing to compare; ``reason`` says why.
+             */
+            available: boolean;
+            /** Benchmark Id */
+            benchmark_id?: string | null;
+            /**
+             * Benchmark Notes
+             * @default []
+             */
+            benchmark_notes: string[];
+            /**
+             * Can Measure
+             * @description Whether a benchmark of this setup could be compared (one GPU or DDP).
+             * @default false
+             */
+            can_measure: boolean;
+            /**
+             * Gpu
+             * @description GPU a benchmark has to run on to be comparable.
+             */
+            gpu?: string | null;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             * @default
+             */
+            kind: string;
+            /**
+             * No Benchmark
+             * @description Why no benchmark report can be compared.
+             * @default
+             */
+            no_benchmark: string;
+            /**
+             * No Prediction
+             * @description Why there is no prediction.
+             * @default
+             */
+            no_prediction: string;
+            /**
+             * Prediction Notes
+             * @default []
+             */
+            prediction_notes: string[];
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["RunCheckRow"][];
+            /**
+             * Run Notes
+             * @description What the run measured and cannot be compared.
+             * @default []
+             */
+            run_notes: string[];
+            /**
+             * Setup
+             * @description The setup both were asked about, in one line.
+             * @default
+             */
+            setup: string;
+        };
         /** RunDetail */
         RunDetail: {
             /** Command */
@@ -4774,6 +6151,12 @@ export interface components {
              * @description GPUs the run really used (world size, `single` = 1...); null when its logs do not say. Compare with `devices` to tell visible from used.
              */
             gpus_used?: number | null;
+            /**
+             * Has Flow
+             * @description The run recorded the network in motion (see /flow).
+             * @default false
+             */
+            has_flow: boolean;
             /**
              * Has Layers
              * @description The run has layer or activation events (see /layers).
@@ -4824,6 +6207,80 @@ export interface components {
             metrics: components["schemas"]["LayerHeatmap"][];
             /** Run Id */
             run_id: string;
+        };
+        /**
+         * RunLiveEstimate
+         * @description What the predictor says for a run's own setup, without its measurements: the live console
+         *     sets it next to what the run measures while it trains.
+         */
+        RunLiveEstimate: {
+            /** Available */
+            available: boolean;
+            /** Batch Per Gpu */
+            batch_per_gpu?: number | null;
+            /**
+             * Bottleneck
+             * @description What sets the predicted epoch time: compute | io | sync.
+             * @default
+             */
+            bottleneck: string;
+            /**
+             * Compute Samples Per S
+             * @description One GPU's compute capacity with the whole model (r_c at the precision), without sync or bubble.
+             */
+            compute_samples_per_s?: number | null;
+            /** Energy Epoch Wh */
+            energy_epoch_wh?: number | null;
+            /**
+             * Epoch S
+             * @description Training and validation of one epoch, seconds.
+             */
+            epoch_s?: number | null;
+            /** Eval Epoch S */
+            eval_epoch_s?: number | null;
+            /** Gpu */
+            gpu?: string | null;
+            /** Img Size */
+            img_size?: number | null;
+            /**
+             * Kind
+             * @description calibration (in-sample) | validation (out-of-sample)
+             * @default
+             */
+            kind: string;
+            /** N Gpus */
+            n_gpus?: number | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Precision */
+            precision?: string | null;
+            /**
+             * Reason
+             * @description Why there is no estimate (what the run did not record).
+             * @default
+             */
+            reason: string;
+            /**
+             * Throughput
+             * @description Where the predicted throughput comes from, in words.
+             * @default
+             */
+            throughput: string;
+            /** Train Epoch S */
+            train_epoch_s?: number | null;
+            /**
+             * Train Samples Per S
+             * @description Training images per second of one process with the disk out of the way (its share of the epoch over compute + sync, bubble and transfers included): what `epoch_end.train.samples_per_s` measures on rank 0. Per GPU in data parallel; the one process of a split model.
+             */
+            train_samples_per_s?: number | null;
+            /**
+             * Vram Gb
+             * @description Peak memory per GPU in decimal GB, as `torch.cuda.max_memory_allocated` (compare with `epoch_end.train.gpu_peak_alloc_mb`, MiB).
+             */
+            vram_gb?: number | null;
         };
         /**
          * RunLog
@@ -4890,6 +6347,13 @@ export interface components {
         RunPredictionRow: {
             /** Batch Per Gpu */
             batch_per_gpu?: number | null;
+            /** Benchmark Error Pct */
+            benchmark_error_pct?: number | null;
+            /**
+             * Benchmark S
+             * @description The same epoch by a benchmark of the same network, GPU, image size, batch and precision (null without one).
+             */
+            benchmark_s?: number | null;
             /** Error Pct */
             error_pct?: number | null;
             /** Gpu */
@@ -4948,6 +6412,11 @@ export interface components {
         RunRow: {
             /** Best Val */
             best_val?: number | null;
+            /**
+             * Curve
+             * @description Validation value of ``metric_name`` after each epoch, to draw how the run learned; a long run is thinned to a few dozen points, always with its best and its last.
+             */
+            curve?: number[];
             /** Dataset */
             dataset: string;
             /** Duration S */
@@ -5960,6 +7429,95 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_benchmarks_api_benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"][];
+                };
+            };
+        };
+    };
+    start_benchmark_api_benchmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_benchmark_api_benchmarks__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_compare_api_compare_get: {
         parameters: {
             query: {
@@ -6094,6 +7652,148 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_download_api_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_download_api_downloads__job_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job id (20260101_120000_ab12). */
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadStop"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_datasets_api_explore_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreDatasets"];
+                };
+            };
+        };
+    };
+    explore_models_api_explore_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreModels"];
+                };
+            };
+        };
+    };
+    search_models_api_explore_models_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSearch"];
                 };
             };
             /** @description Validation Error */
@@ -6279,6 +7979,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchOptions"];
+                };
+            };
+        };
+    };
+    get_prefill_api_launch_prefill_get: {
+        parameters: {
+            query?: {
+                /** @description Run id. */
+                run?: string | null;
+                /** @description Job id. */
+                job?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrefillResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_api_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBoard"];
                 };
             };
         };
@@ -6565,6 +8319,193 @@ export interface operations {
             };
         };
     };
+    get_queue_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+        };
+    };
+    add_api_queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueAdded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_api_queue_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_queue_resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_queue__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queue entry id (8 hex digits). */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_queue__entry_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Queue entry id (8 hex digits). */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_runs_get: {
         parameters: {
             query?: never;
@@ -6825,6 +8766,37 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_check_api_runs__run_id__check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCheckView"];
                 };
             };
             /** @description Validation Error */
@@ -7320,6 +9292,173 @@ export interface operations {
             };
         };
     };
+    get_run_estimate_api_runs__run_id__estimate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunLiveEstimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_api_runs__run_id__flow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowIndex"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_frame_api_runs__run_id__flow_frame_get: {
+        parameters: {
+            query: {
+                step: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowFrame"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_neuron_api_runs__run_id__flow_neuron_get: {
+        parameters: {
+            query: {
+                block: number;
+                neuron: number;
+                sample?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowNeuron"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow_tensors_api_runs__run_id__flow_tensors_get: {
+        parameters: {
+            query: {
+                step: number;
+                block: number;
+                /** @description Only `x` and `out`: the tokens that come in and go out. */
+                tokens?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowTensors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_histograms_api_runs__run_id__histograms_get: {
         parameters: {
             query?: {
@@ -7498,6 +9637,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stream_api_runs__run_id__stream_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+            };
+            header?: {
+                "last-event-id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events: update, end */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

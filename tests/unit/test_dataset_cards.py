@@ -33,13 +33,13 @@ def test_providers_of_the_card_are_the_ones_of_the_reader():
     assert not CARDS["sicapv2"].providers
 
 
-def test_medmnist_binary_positive_is_label_0_and_flags_match_the_subsets():
+def test_medmnist_cards_match_the_subsets():
     from src.data import medmnist
     for name, subset in medmnist.SUBSETS.items():
         assert local.medmnist_flag(name) == subset.flag
         if subset.task == "binary":
-            assert subset.positive_label == 0      # dataset_local counts label 0 as the positive class
-            assert CARDS[name].negative_class == subset.labels[1]
+            assert CARDS[name].positive_label == subset.positive_label      # dataset_local counts by it
+            assert CARDS[name].negative_class == subset.labels[1 - subset.positive_label]
 
 
 def test_reference_sizes_are_those_the_split_constants_say():
@@ -98,3 +98,11 @@ def test_only_a_bare_file_name_is_ever_joined_to_a_mosaic_folder(tmp_path):
     folder.mkdir()
     assert local._mosaic(folder, "../../etc/passwd") == folder / "passwd.jpg"
     assert local._mosaic(folder, "abc") == folder / "abc.jpg"
+
+
+def test_only_the_datasets_loaded_whole_into_memory_say_so():
+    """MedMNIST reads its .npz into arrays (``MedMNISTDataset``); the rest read a file per image,
+    so the predictor keeps their disk floor."""
+    from src.data.cards import CARDS
+    from src.data.medmnist import SUBSETS
+    assert {n for n, c in CARDS.items() if c.in_memory} == set(SUBSETS)

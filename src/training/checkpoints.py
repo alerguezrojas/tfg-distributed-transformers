@@ -12,6 +12,8 @@ from pathlib import Path
 
 import torch
 
+from src.training.fn_decorators import retry
+
 KEEP_MODES = ("best_last", "all")
 DEFAULT_KEEP = "best_last"
 BEST_NAME = "best.pt"
@@ -19,12 +21,25 @@ LAST_NAME = "last.pt"
 _EPOCH_GLOB = "checkpoint_epoch_*.pt"
 
 
+def _save(state: dict, path: Path) -> None:
+    """``torch.save`` cuyo fallo de escritura es siempre un ``OSError``: el escritor de PyTorch
+    lanza un ``RuntimeError`` («inline_container.cc») cuando el disco no admite más datos."""
+    try:
+        torch.save(state, path)
+    except RuntimeError as exc:
+        if "inline_container" in str(exc):
+            raise OSError(f"no se pudo escribir {path.name}: {exc}") from exc
+        raise
+
+
+@retry(OSError)
 def atomic_save(state: dict, path: Path) -> None:
-    """``torch.save`` a un temporal y ``os.replace``: un disco lleno o un corte no dejan
-    un fichero a medias en ``path`` (el anterior sigue intacto)."""
+    """Escribe en un temporal y ``os.replace``: un disco lleno o un corte no dejan un fichero
+    a medias en ``path`` (el anterior sigue intacto). Un fallo pasajero (disco compartido por
+    red) se reintenta: perder ``best.pt`` aborta el entrenamiento."""
     tmp = path.with_name(path.name + ".tmp")
     try:
-        torch.save(state, tmp)
+        _save(state, tmp)
         os.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)

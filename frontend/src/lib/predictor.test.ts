@@ -5,7 +5,6 @@ import {
   applyDataset,
   chosenView,
   defaultOn,
-  errorSummary,
   fmtError,
   fmtSpan,
   fmtWh,
@@ -24,13 +23,13 @@ describe("the state in the URL", () => {
   it("reads the parameters, the view and the benchmark, and ignores what is not a number", () => {
     const u = parsePredictor(new URLSearchParams("model=resnet50&n_gpus=4&batch=abc&rc=26.5&val=2.5&view=runs&bench=benchmark_1&on=Tesla%20T4"));
     expect(u.params).toEqual({ model: "resnet50", n_gpus: 4, rc: 26.5 });
-    expect([u.view, u.bench, u.on]).toEqual(["runs", "benchmark_1", "Tesla T4"]);
+    expect([u.view, u.bench, u.on]).toEqual(["accuracy", "benchmark_1", "Tesla T4"]);
   });
 
-  it("falls back to Formulas for a view that does not exist", () => {
-    expect(chosenView("nope")).toBe("formulas");
-    expect(chosenView(null)).toBe("formulas");
-    expect(chosenView("scaling")).toBe("scaling");
+  it("falls back to the estimate, and opens the old links where their part is now", () => {
+    expect(["nope", null, "toString", "formulas", "scaling"].map(chosenView)).toEqual(Array(5).fill("estimate"));
+    expect(["accuracy", "quality", "runs"].map(chosenView)).toEqual(Array(3).fill("accuracy"));
+    expect(chosenView("benchmark")).toBe("benchmark");
   });
 
   it("fills what the address leaves out with the defaults of the API", () => {
@@ -43,16 +42,16 @@ describe("the state in the URL", () => {
   });
 
   it("writes every parameter so a copied link answers the same question, and round-trips", () => {
-    const search = predictorSearch({ ...DEFAULTS, val: 1593, rc: 26 }, { view: "scaling" });
+    const search = predictorSearch({ ...DEFAULTS, val: 1593, rc: 26 }, { view: "accuracy" });
     const back = parsePredictor(new URLSearchParams(search));
     expect(resolveParams(back.params, DEFAULTS)).toEqual({ ...DEFAULTS, val: 1593, rc: 26 });
-    expect(back.view).toBe("scaling");
+    expect(back.view).toBe("accuracy");
     expect(search).not.toContain("rc=null");
   });
 
   it("keeps the other parameters of the address and drops the empty ones", () => {
     const prev = new URLSearchParams("theme=dark&val=5&view=runs");
-    const search = predictorSearch(DEFAULTS, { view: "formulas", bench: null }, prev);
+    const search = predictorSearch(DEFAULTS, { view: "estimate", bench: null }, prev);
     expect(search).toContain("theme=dark");
     expect(search).not.toContain("val=");
     expect(search).not.toContain("view=");
@@ -139,15 +138,6 @@ describe("the real runs with this configuration", () => {
 
 describe("the error of the runs", () => {
   const rs = [prediction("1", { error_pct: 10 }), prediction("2", { error_pct: -30 }), prediction("3", { error_pct: 50 }), prediction("4", { error_pct: null, predicted_s: null }), prediction("5", { gpu: "Tesla V100", error_pct: 5 })];
-
-  it("takes the median of the absolute errors, the share within 20 % and the bias", () => {
-    const s = errorSummary(rs.filter((r) => r.gpu === "Tesla T4"))!;
-    expect(s.n).toBe(3);
-    expect(s.median).toBe(30);
-    expect(s.within).toBeCloseTo(1 / 3);
-    expect(s.bias).toBeCloseTo(10);
-    expect(errorSummary([])).toBeNull();
-  });
 
   it("starts on the form's GPU when some run measured on it, on all of them if not", () => {
     expect(defaultOn(rs, "Tesla T4")).toBe("Tesla T4");

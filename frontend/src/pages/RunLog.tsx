@@ -1,29 +1,40 @@
 import { useOutletContext } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
+import { Timeline } from "../components/console/Timeline";
 import { LogView } from "../components/log/LogView";
 import { SettingsTable } from "../components/log/SettingsTable";
 import { PageTitle, Section } from "../components/ui/primitives";
 import type { RunDetail } from "../lib/api";
+import { useRunStream } from "../lib/consoleStream";
 
-/** "Log": every setting and the command of the run, and the training log itself. */
+/** "Log": every setting and the command of the run, what happened epoch by epoch and the training
+ * log itself. */
 export function RunLog() {
   const detail = useOutletContext<RunDetail>();
   const t = useT();
   return (
-    <Page className="flex flex-col gap-8 md:gap-10">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("logpage.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">
-          {t("logpage.lead")}
-        </p>
-      </header>
-      <Section title={t("logpage.settings")} description={t("logpage.settingsDesc")}>
+    <Page className="flex flex-col gap-4">
+      <PageTitle className="sr-only">{t("logpage.title")}</PageTitle>
+      <Section className="mt-0 border-t-0 pt-0" title={t("logpage.settings")} description={t("logpage.settingsDesc")}>
         <SettingsTable detail={detail} />
       </Section>
+      <RunTimeline key={detail.run.id} runId={detail.run.id} />
       <Section title={t("logpage.log")} description={t("logpage.logDesc")}>
         <LogView runId={detail.run.id} />
       </Section>
     </Page>
+  );
+}
+
+/** The events of the run in order; an old run without them has only its log. */
+function RunTimeline({ runId }: { runId: string }) {
+  const t = useT();
+  const { state } = useRunStream(runId);
+  if (state.timeline.length === 0) return null;
+  return (
+    <Section title={t("console.timeline")} description={t("console.timelineDesc")}>
+      <Timeline state={state} />
+    </Section>
   );
 }

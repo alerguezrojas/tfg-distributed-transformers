@@ -4,6 +4,185 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-23
+
+La web cambia de aspecto, gana portada y permite explorar, descargar, medir y comprobar sin salir de
+ella; se añaden la consola en directo, la red en 3D, la cola de trabajos y tres decoradores.
+
+### Cambiado
+
+- **Web v2, sistema visual nuevo** ([`docs/web_v2.md`](docs/web_v2.md), "Sistema visual"), elegido por el
+  autor: claro al estilo de Steep y oscuro al de Linear, con la misma estructura. Sin iconos ni puntos
+  de estado, contenido centrado a un mismo ancho, ayuda que se abre desde el título y botones de al menos
+  24 px. Las páginas, pestañas y apartados se conservan, sin los que se repetían.
+- **Comparar** elige el dataset con tarjetas y enseña cada run elegido con su curva, en el color que tiene
+  en las gráficas. **En curso** enseña cada entrenamiento con su foto, su curva y su cifra, y los trabajos
+  por lo que entrenan en lugar de por su identificador.
+- Los submodelos de MatViT dicen su ancho ("MatViT-S/16 FFN 25 %"); antes salían todos con el mismo nombre.
+- **Respuestas comprimidas** y ficheros de la aplicación guardados por el navegador: la lista de runs
+  pasa de 173 a 24 kB.
+
+### Corregido
+
+- **La web gastaba cada vez más memoria con un entrenamiento en marcha**: guardaba una copia de los eventos
+  por cada escritura del run (unos 27 MB cada una en un run largo). Ahora guarda una por run.
+- La tabla de runs se salía de la pantalla entre 1280 y 1430 px de ancho.
+- **Curvas de un run**: una métrica que el run no midió (el QWK sin clases ordenadas) salía en la
+  leyenda y en la tabla sin ningún valor; ya no aparece.
+- La leyenda de ROC, PR y de la pérdida en la consola ya no pisa el nombre del eje.
+
+### Añadido
+
+- **Explorar y descargar** ([`docs/web_v2.md`](docs/web_v2.md), 5d): en *Dataset* y *Modelos*,
+  recomendaciones de redes de timm y datasets de MedMNIST aún sin probar, con el motivo de cada una,
+  buscador y descarga desde la web o con `paravit download`.
+- **Cada run frente a su predicción y a un benchmark** de la misma configuración, en la página del run.
+- **Evaluación de una base de datos y del alojamiento de la web**
+  ([`docs/research/web_datos_y_despliegue.md`](docs/research/web_datos_y_despliegue.md)): se recomienda
+  un índice en SQLite sobre los logs y, para enseñarla, una copia de solo lectura.
+- **Portada de la web** ([`docs/web_v2.md`](docs/web_v2.md), 5c): el nombre en grande con imágenes de los
+  datasets girando a su alrededor en 3D, qué hace la herramienta y, debajo, la lista de runs.
+- **Lista de runs con más vida**: los datasets en tarjetas con foto, su mejor resultado y la historia de
+  sus runs, que además filtran la lista; la validación de cada run dibujada en su fila; y los runs
+  agrupados por días. La primera carga ya no espera a leer todos los registros.
+- **Lanzar un benchmark desde *Lanzar***, en su propia pestaña (antes, dentro de *Predictor*, donde
+  quedan los informes). El formulario se ve también en modo solo lectura.
+- **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en
+  *Dentro del modelo*: la figura de la arquitectura, de la imagen a la respuesta y con un bloque abierto,
+  rellena con lo que la red calculó para una imagen. Un recorrido de nueve pasos explica cada pieza y da
+  lo que se midió en ella; se ve cambiar durante el entrenamiento, se puede seguir una neurona y ver de
+  cada bloque todas sus matrices a escala, con el valor de cada cuadro y la cuenta de la que sale. Todos
+  los valores son los guardados por el run. La ficha de los ViT del catálogo enseña el mismo bloque sin
+  valores. Usa three.js (MIT), que solo se descarga al abrirla.
+- **Captura de la red en movimiento** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md)), base de la
+  vista en 3D de la web. Con `--xray`, un ViT guarda cada pocos batches qué hace una imagen dentro de
+  él: a dónde mira el token de clase con cada cabeza, la activación de todas las neuronas y la
+  respuesta; y, antes de entrenar y en la última época, todas las matrices de una imagen bloque a
+  bloque. Rutas `/api/runs/{id}/flow`, `/flow/frame`, `/flow/neuron` y `/flow/tensors`. No cambia el
+  entrenamiento (AUC de validación idéntico con y sin ella) y cuesta un 1,7 % de la época en ViT-Ti y
+  un 1,4 % en ViT-B en la 3060 Ti, con tope configurable (`monitor.xray.flow_share`).
+- **Tres decoradores nuevos** ([`docs/arquitectura.md`](docs/arquitectura.md),
+  [`docs/guia_de_uso.md`](docs/guia_de_uso.md), "Media de pesos y presupuesto"), apagados por
+  defecto. `EMADecorator` (`training.ema_decay`): valida y guarda la media móvil de los pesos sin
+  cambiar el entrenamiento, con `--resume` exacto; en `single`, `ddp` (también con ZeRO-1),
+  `heterogeneous`, `model_parallel` y `pipeline`. `BudgetDecorator` (`training.max_hours`,
+  `training.max_energy_wh`): termina el run entre épocas antes de pasar de un tiempo o una energía
+  (sesiones de Kaggle, `--time` de Slurm), con el motivo en el log, en el evento `early_stop`
+  (`reason`) y en la consola de la web. `@retry`: reintenta fallos pasajeros de red o de disco
+  compartido; lo usan la escritura de checkpoints y la descarga de MedMNIST. Las tres claves de
+  config están en las opciones avanzadas de Launch.
+- **Desglose del paso de entrenamiento en directo** ([`docs/eventos.md`](docs/eventos.md),
+  "Desglose del paso"; [`docs/web_v2.md`](docs/web_v2.md)). Cada evento `batch` lleva cinco claves
+  más que suman `step_time_s`: preparación (copia a la GPU, mixup), *forward*, *backward* (en DDP,
+  con la sincronización de gradientes que no se solapa), optimizador y otros. En CUDA se miden con
+  eventos de la GPU sin sincronizar; solo con hooks de batch (monitor de batches o `--monitor`), y
+  no con varias GPU en un proceso. La consola en directo lo muestra en el panel "En qué se va el
+  paso": reparto mediano y área apilada por batch. Comprobado en la 3060 Ti (ViT-S, DermaMNIST,
+  AMP): forward 61 ms, backward 148 ms, optimizador 7 ms y preparación 7 ms de 224 ms; el coste de
+  medir no se nota (224,0 frente a 223,7 ms por paso). Los números del test *golden* no cambian.
+- **`paravit sync`: seguir desde la web los runs de un clúster** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`cluster/README.md`](cluster/README.md)). Trae por `ssh` + `rsync` solo los logs recientes del
+  remoto (sección `remote:` del perfil de máquina, `configs/machines/verode.yaml`), reutilizando la
+  conexión SSH que abre el autor: nunca pide ni guarda contraseñas, nunca borra (`--update`,
+  `--no-links`, sin `--delete`) y el usuario y el host van por la línea de comandos o el entorno,
+  no en el repo. Escribe un estado en `jobs/remote/<perfil>.json` (última sincronización, errores,
+  desfase de reloj y cola de Slurm) que la página *Active* muestra en "Clústeres remotos"; los runs
+  remotos aparecen en directo con la hora corregida por el desfase. Probado con un `rsync` real y
+  un `ssh` simulado y, el 21/12, contra VERODE (solo lectura): 122 ficheros de las últimas 72 h en
+  1,1 s, sin cambios en lo versionado, y la segunda pasada no copia nada. Queda verlo con un trabajo
+  en marcha: el clúster estaba vacío.
+- **Cola de trabajos y "relanzar con cambios"** ([`docs/web_v2.md`](docs/web_v2.md),
+  [`docs/guia_de_uso.md`](docs/guia_de_uso.md)). En Launch, "Añadir a la cola" (y
+  `paravit train --queue`, `paravit jobs queue`): un trabajador aparte (instancia única con
+  `flock`) lanza las entradas de una en una cuando no hay ningún trabajo en marcha ni la GPU está
+  ocupada, revalida cada entrada antes de lanzarla y nunca lanza dos veces la misma; se puede
+  pausar, reordenar y quitar. "Relanzar con cambios", en un run o un trabajo, abre el formulario
+  relleno desde su `job.json` o su manifiesto (`GET /api/launch/prefill`), dice lo que no se pudo
+  trasladar y marca lo que se cambia. Probado en la web real: tres entrenamientos encolados
+  lanzados en orden sin solaparse y el trabajador cerrado al vaciarse la cola.
+- **Página *Active* (*En curso*) en la web v2, con avisos del navegador**
+  ([`docs/web_v2.md`](docs/web_v2.md), "Lo que está en curso"). Una vista de todo lo que se está
+  ejecutando: cada run con su barra (por batches si hay monitor de batch), tiempo transcurrido, fin
+  previsto, mejor valor, img/s, último evento, alertas y la última muestra de cada GPU; los trabajos
+  de la web que aún no tienen run y los runs que terminaron en las últimas 12 h. Ruta
+  `GET /api/live`, que descarta por fecha los runs viejos antes de leerlos y solo cuenta como
+  entrenando un run con eventos recientes (una copia de logs con fechas nuevas no pasa por viva). Con los avisos
+  activados, el navegador avisa cuando un run termina, falla, se queda en silencio o lanza una
+  alerta crítica, y cuando un trabajo falla antes de entrenar, desde cualquier página de la web
+  abierta. La cabecera cuenta los runs que entrenan. Comprobado con un entrenamiento real (ViT-S,
+  DermaMNIST): cifras contrastadas con los eventos y aviso de fin recibido.
+
+### Cambiado
+
+- **El predictor ya no pone suelo de disco a un dataset cargado en memoria**
+  ([`docs/performance_model.md`](docs/performance_model.md), §2 "Dataset en memoria"). La ficha del
+  dataset dice si se carga entero en memoria (`DatasetCard.in_memory`, MedMNIST); entonces la
+  estimación de cada run usa el disco `ram` (`DISK_RIO["ram"] = inf`) y la época es cómputo más
+  sincronización. Antes, MedMNIST recibía el suelo de SSD de BigEarthNet (130 img/s) y casi todos
+  sus runs salían limitados por el disco. Validación fuera de muestra con los 82 runs de MedMNIST
+  de `logs/` (3060 Ti, V100 y T4): error mediano del tiempo por época 366 % → 18,5 % (V100 8,5 %,
+  3060 Ti 19 %, corto en redes pequeñas); los 148 runs de otros datasets no cambian. El disco `ram`
+  aparece también en el formulario del predictor (rellenado desde el run), en `paravit estimate
+  --disk ram` y en el menú.
+
+- **Memoria en AMP con los bytes guardados bajo autocast** (`src/performance_model.py`,
+  `src/model_profile.py`, [`docs/performance_model.md`](docs/performance_model.md) §3.1, «Bajo
+  autocast»). `saved_activation_gb(..., amp=True)` cuenta lo que autograd guarda con la pasada
+  hacia delante dentro del autocast de CPU, con la política fp32 de CUDA emulada (LayerNorm,
+  softmax y demás pasan a fp32, como en la GPU) y sin las copias en 2 B de los pesos;
+  `ModelSpec.saved_amp_gb_per_img` lo lleva al predictor: en AMP el pico es
+  `16·P + 1,02 · saved_amp · lote`, con una sola `K` para todas las familias (antes, fp32 × 0,52 y
+  × 0,64 para Swin). Calibración (109 puntos): error medio 3,7 → 1,2 %, máximo 10,0 → 5,0 %. Fuera de
+  muestra en una GPU (47 configuraciones, `docs/research/datos/memoria_autocast_validacion.csv`):
+  12,1 → 3,7 % (entrenamientos reales de MatViT, ViT-S y XCiT: 13,6 → 3,2 %), casi siempre corto y
+  más en las redes pequeñas (ViT-Ti de −2,5 a −11,8 %). Con DDP en 2 × T4 empeora (5,7 → 7,3 %, corto con
+  las dos fórmulas). Si la atención no puede ir por el *kernel* flash en CPU (maxvit), la medida se
+  rechaza y sigue la fórmula anterior. `vram_terms` da el desglose que usan la CLI y la web (que
+  ahora descuenta también ZeRO-1); `sheets.json` lleva `saved_amp_gb` para la página Modelos y la
+  caché de perfiles de la web v2 pasa a la versión 3. Estudio en `scripts/memory_autocast_study.py`.
+
+### Añadido
+
+- **Consola en directo de un run en la web v2** (pestaña *Console*, `/runs/:id/console`;
+  [`docs/web_v2.md`](docs/web_v2.md), "Flujo en directo"). Nueva ruta de solo lectura
+  `GET /api/runs/{id}/stream` (Server-Sent Events, `src/api/live_stream.py`): sigue por posición
+  en bytes el fichero de eventos y el log del run y envía cada segundo lo añadido, sin repetir ni
+  perder nada al reconectar (`Last-Event-ID`), y cierra cuando el run termina o deja de escribir.
+  La página muestra la época y el batch en curso, el tiempo transcurrido y el restante, el mejor
+  valor de la métrica de selección, barras de progreso y la GPU; una línea de tiempo filtrable
+  (épocas con su métrica, alertas, registros de inspección, parada y final) y el log a medida que
+  se escribe, con pausa y filtro de anomalías. Probada con dos entrenamientos reales en la 3060 Ti
+  (cifras contrastadas con el fichero de eventos).
+- **Gráficas en directo, GPU y predicho frente a medido en la consola** (secciones *Training
+  signals*, *GPUs* y *Predicted and measured*). Con el monitor de batches, la pérdida del batch y
+  la media de la época, el learning rate, las muestras por segundo y el tiempo del paso frente a la
+  espera del DataLoader se dibujan según llegan (sin él, la pérdida por época); la historia de uso,
+  memoria, potencia y temperatura de cada GPU, con las mismas gráficas, tablas y CSV que la pestaña
+  Training. Cada serie se limita a 3000 puntos sin perder el principio del run. Nueva ruta de solo
+  lectura `GET /api/runs/{id}/estimate` (`RunLiveEstimate`): lo que dice el predictor para la
+  configuración registrada del run, también mientras entrena. La consola lo pone junto a lo medido
+  con las reglas de la comparación con runs reales: tiempo por época, imágenes por segundo por
+  proceso (cómputo más sincronización y burbuja del predictor, sin el límite de disco) y pico de
+  memoria (`max_memory_allocated`), con avisos cuando el predictor toma la época como limitada por
+  el disco, cuando el run guarda inspección, con varias GPU o con el modelo repartido. Probado con un
+  entrenamiento real de ViT-S en DermaMNIST en la 3060 Ti: imágenes por segundo −3,1 %, memoria
+  −1,9 %; el tiempo por época sale +365 % porque el predictor aplica el límite de disco a un dataset
+  que está en memoria (pendiente, ver el roadmap).
+
+### Corregido
+
+- **La radiografía del paso perdía memoria de la GPU** (`src/training/xray.py`): cada época
+  inspeccionada dejaba retenida la entrada de todos los bloques (222 MB por época en ViT-Ti con lote
+  128), por un ciclo entre un tensor y su propio *hook* que Python no puede liberar. Un run largo con
+  `--xray` podía acabar sin memoria. Además, la muestra de la radiografía funciona ahora con los
+  bloques repartidos entre GPU (`model_parallel`, `pipeline`).
+- **La cola de trabajos esperaba para siempre en un PC con pantalla**: daba por ocupada una GPU con
+  500 MB en uso y el escritorio ya gasta más (645 MB en la 3060 Ti). Sin procesos de cómputo, el
+  límite sube a 2000 MB; la página Launch y las comprobaciones previas usan la misma regla.
+- **Un disco lleno al escribir `last.pt` abortaba el entrenamiento** en vez de avisar y seguir: el
+  escritor de PyTorch lanza un `RuntimeError` y el bucle esperaba un `OSError`. `atomic_save` lo
+  convierte (y reintenta dos veces antes de rendirse).
+
 ## [1.15.0] - 2026-12-19
 
 Validación del coste fijo por kernel en dos GPU (no se adopta), puntos de control por sesión, el
@@ -1795,7 +1974,8 @@ Versión entregada como Trabajo de Fin de Grado (ULL, julio de 2026). Entre otra
 El detalle completo está en [`docs/historial_tfg.md`](docs/historial_tfg.md) y los resultados
 en [`docs/resultados_tfg.md`](docs/resultados_tfg.md).
 
-[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/alerguezrojas/tfg-distributed-transformers/compare/v1.12.0...v1.13.0

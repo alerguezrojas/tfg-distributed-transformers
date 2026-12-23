@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useOutletContext, useSearchParams } from "react-router-dom";
+import { LivePrediction, LiveSignals } from "../components/console/LiveCharts";
 import { Page } from "../components/Layout";
 import { useT } from "../i18n";
 import { queryStatus, Notice } from "../components/inside/common";
@@ -7,8 +8,9 @@ import { CurvesView } from "../components/training/CurvesView";
 import { PaceView } from "../components/training/PaceView";
 import { ReplayView } from "../components/training/ReplayView";
 import { SystemView } from "../components/training/SystemView";
-import { PageTitle, Segmented } from "../components/ui/primitives";
+import { PageHead, Section, Segmented } from "../components/ui/primitives";
 import { api, type RunDetail, type TrainingView } from "../lib/api";
+import { useRunStream } from "../lib/consoleStream";
 import { useLiveMs } from "../lib/live";
 import { VIEW_LABELS, availability, chosenView, needsOf, orderedViews, type ViewKey } from "../lib/training";
 
@@ -21,14 +23,15 @@ export function RunTraining() {
   const live = useLiveMs(id);
   const q = useQuery({ queryKey: ["training", id], queryFn: () => api.training(id), refetchInterval: live });
   return (
-    <Page className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1.5">
-        <PageTitle>{t("training.title")}</PageTitle>
-        <p className="m-0 max-w-2xl text-base text-ink-2">
-          {t("training.lead")}
-        </p>
-      </header>
-      {queryStatus(q, t("training.data")) ?? (q.data && <TrainingViews detail={detail} training={q.data} />)}
+    <Page className="flex flex-col gap-4">
+      {q.data ? (
+        <TrainingViews detail={detail} training={q.data} />
+      ) : (
+        <>
+          <PageHead title={t("training.title")} help={t("training.lead")} />
+          {queryStatus(q, t("training.data"))}
+        </>
+      )}
     </Page>
   );
 }
@@ -51,24 +54,55 @@ function TrainingViews({ detail, training }: { detail: RunDetail; training: Trai
     );
 
   return (
-    <div className="flex flex-col gap-6">
-      <Segmented
-        label={t("training.view")}
-        options={order.map((v) => ({ value: v, label: t(VIEW_LABELS[v]), muted: !avail[v] }))}
-        value={view}
-        onChange={choose}
-        className="self-start"
+    <>
+      <PageHead
+        title={t("training.title")}
+        help={t("training.lead")}
+        tabs={
+          <Segmented
+            label={t("training.view")}
+            options={order.map((v) => ({ value: v, label: t(VIEW_LABELS[v]), muted: !avail[v] }))}
+            value={view}
+            onChange={choose}
+            look="tabs"
+          />
+        }
       />
       {avail[view] ? (
         <>
           {view === "curves" && <CurvesView detail={detail} curves={training.curves} />}
           {view === "replay" && <ReplayView detail={detail} />}
-          {view === "pace" && <PaceView pace={training.pace} />}
+          {view === "pace" && (
+            <>
+              <PaceView pace={training.pace} />
+              <FromEvents key={detail.run.id} runId={detail.run.id} />
+            </>
+          )}
           {view === "system" && <SystemView system={training.system} />}
         </>
       ) : (
         <Notice>{needsOf(training, view)}</Notice>
       )}
-    </div>
+    </>
+  );
+}
+
+/** From the events of the run: each batch and what the predictor said against what it took. */
+function FromEvents({ runId }: { runId: string }) {
+  const t = useT();
+  const { state } = useRunStream(runId);
+  // Without the events of the run there is nothing measured to compare with.
+  if (state.header == null && state.timeline.length === 0) return null;
+  return (
+    <>
+      {state.batches.points.length > 0 && (
+        <Section title={t("pace.batches")} description={t("pace.batchesDesc")}>
+          <LiveSignals state={state} rest />
+        </Section>
+      )}
+      <Section title={t("console.prediction")} description={t("console.predictionDesc")}>
+        <LivePrediction runId={runId} state={state} />
+      </Section>
+    </>
   );
 }

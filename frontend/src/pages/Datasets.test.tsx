@@ -66,7 +66,18 @@ afterEach(() => {
 });
 
 describe("Datasets index", () => {
-  it("has a panel per dataset, also the ones with no runs or not on this machine", async () => {
+  it("finds a dataset by its name or its description, and keeps the search in the address", async () => {
+    mockApi(API);
+    renderAt("/datasets");
+    const list = await screen.findByRole("list", { name: "Datasets" });
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search the datasets" }), "panda");
+    expect(within(list).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["PANDA"]);
+    expect(screen.getByTestId("where")).toHaveTextContent("/datasets?q=panda");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search the datasets" }), "zz");
+    expect(screen.getByText('No dataset matches "pandazz".')).toBeInTheDocument();
+  });
+
+  it("has a line per dataset, also the ones with no runs or not on this machine", async () => {
     mockApi(API);
     renderAt("/datasets");
     const list = await screen.findByRole("list", { name: "Datasets" });
@@ -74,11 +85,9 @@ describe("Datasets index", () => {
     expect(cards.map((c) => c.querySelector("h2")?.textContent)).toEqual(["BigEarthNet", "ChestMNIST", "PANDA", "SICAPv2"]);
     const panda = cards[2]!;
     expect(within(panda).getByText("10,616 prostate biopsies graded in 6 ISUP grades")).toBeInTheDocument();
-    expect(within(panda).getByText("6 classes")).toBeInTheDocument();
     expect(within(panda).getByText("7,433 training, 1,593 validation, 1,590 test")).toBeInTheDocument();
-    expect(within(panda).getByText("Judged by QWK")).toBeInTheDocument();
-    expect(within(panda).getByText("Multiclass, ordered classes")).toBeInTheDocument();
-    expect(within(panda).getByText("On this machine")).toBeInTheDocument();
+    expect(within(panda).getByText("Multiclass, ordered classes, 6 classes")).toBeInTheDocument();
+    expect(within(panda).queryByText("Not on this machine")).toBeNull();
     expect(within(panda).getByText("Best: 0.862 QWK")).toBeInTheDocument();
     expect(within(panda).getByRole("link", { name: "ViT-B/16, best of 111 runs" })).toHaveAttribute("href", "/runs/29112026_164316");
     expect(within(panda).getByRole("link", { name: "PANDA" })).toHaveAttribute("href", "/datasets/panda");
@@ -117,7 +126,7 @@ describe("Datasets index", () => {
     renderAt("/datasets");
     expect((await screen.findAllByText("Aún sin runs")).length).toBeGreaterThan(0);
     expect(screen.getByText("No está en esta máquina")).toBeInTheDocument();
-    expect(screen.getAllByText("Multiclase, clases ordenadas").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Multiclase, clases ordenadas/).length).toBeGreaterThan(0);
   });
 });
 
@@ -146,7 +155,7 @@ describe("Dataset page", () => {
     expect(within(kpi).getByText("2.4x")).toBeInTheDocument();
     expect(within(kpi).getByText("Karolinska 3,821, Radboud 3,612")).toBeInTheDocument();
     // the values behind the chart are a click away, as on every chart
-    expect(screen.getAllByText("Show the values as a table").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Show as a table").length).toBeGreaterThan(0);
   });
 
   it("changes the split and keeps it in the address", async () => {

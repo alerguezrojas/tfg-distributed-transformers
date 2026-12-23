@@ -147,6 +147,17 @@ describe("Compare page", () => {
     expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=");
   });
 
+  it("changes the dataset with its card, which says how many runs it has", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/compare?runs=r1%2Cr2%2Cr3": compareView(), "/api/compare/speedup?runs=r1%2Cr2%2Cr3": speedupView() });
+    renderAt("/compare?runs=r1,r2,r3");
+    const cards = await screen.findByRole("list", { name: "Dataset" });
+    expect(within(cards).getByRole("button", { name: /^PANDA\s*3 runs$/ })).toHaveAttribute("aria-pressed", "true");
+    const other = within(cards).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!;
+    await userEvent.click(other);
+    expect(screen.getByTestId("where").textContent).not.toContain("dataset=panda");
+    expect(other).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("drops runs of another dataset from the URL", async () => {
     mockApi({ "/api/runs": ROWS, "/api/compare?runs=r1%2Cr3": compareView(), "/api/compare/speedup?runs=r1%2Cr3": speedupView() });
     renderAt("/compare?runs=r1,m1,r3");
@@ -219,11 +230,11 @@ describe("Runs page selection", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Compare" })).toBeInTheDocument();
   });
 
-  it("has Compare in the top bar", async () => {
+  it("has Compare in the side bar", async () => {
     mockApi({ "/api/runs": ROWS });
     renderAt("/runs");
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Compare" })).toHaveAttribute("href", "/compare");
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([expect.stringMatching(/^ParaViT-Lab/), "Runs", "Compare", "Launch", "Predictor", "Dataset", "Models", "Classic dashboard (opens in a new tab)"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Runs", "Active", "Compare", "Launch", "Predictor", "Dataset", "Models"]);
   });
 });

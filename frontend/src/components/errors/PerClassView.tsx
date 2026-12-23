@@ -9,7 +9,7 @@ import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { ChartCard } from "../ChartCard";
 import { HowToRead } from "../inside/common";
-import { Segmented } from "../ui/primitives";
+import { Section, Segmented } from "../ui/primitives";
 import { ClassChips, DataSwitch, Result, ScopeNote, ThresholdSlider, useErrorQuery } from "./common";
 import { useErrors } from "./context";
 import { TableDetails } from "./TableDetails";
@@ -28,8 +28,8 @@ export function PerClassView() {
   const sc = { ...scope, data };
   const q = useErrorQuery(["per-class", sc.source, sc.epoch, data, sc.threshold ?? null], () => errorsApi.perClass(id, sc));
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <DataSwitch value={data} />
         {ov.task !== "multiclass" && q.data?.threshold != null && <ThresholdSlider value={q.data.threshold} />}
       </div>
@@ -73,11 +73,7 @@ function Body({ r }: { r: PerClassResult }) {
         {fromCsv ? r.origin_note : t("err.pc.scores", { note: r.note, where })}
         {!fromCsv && r.threshold_note && r.threshold != null ? ` ${r.threshold_note}` : ""}
       </ScopeNote>
-      <div className="overflow-x-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-3">
-          <h3 className="m-0 text-base font-semibold">{t("err.pc.title")}</h3>
-          <Segmented label={t("err.pc.order")} options={sorts} value={sort} onChange={setSort} />
-        </div>
+      <Section title={t("err.pc.title")} actions={<Segmented label={t("err.pc.order")} options={sorts} value={sort} onChange={setSort} />} flush>
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-ui">
             <caption className="sr-only">{t("err.pc.caption")}</caption>
@@ -93,7 +89,7 @@ function Body({ r }: { r: PerClassResult }) {
             <tbody>
               {rows.map((c) => (
                 <tr key={c.name} className="hover:bg-surface-2">
-                  <th scope="row" className="h-9 border-b border-rule-soft px-3 text-left font-normal [overflow-wrap:anywhere]">
+                  <th scope="row" className="h-9 border-b border-rule-soft pr-3 pl-4 text-left font-normal [overflow-wrap:anywhere]">
                     {c.name}
                   </th>
                   <td className="h-9 border-b border-rule-soft px-3 text-right tabular-nums">{fmtCount(c.support)}</td>
@@ -111,7 +107,7 @@ function Body({ r }: { r: PerClassResult }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </Section>
       <HowToRead>
         {t("err.pc.how")}
         {fromCsv ? "" : ` ${t("err.pc.howSupport")}`}

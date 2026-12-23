@@ -3,15 +3,14 @@ import type { ClassReport, RunDetail } from "./api";
 import { fmtDelta, fmtPercent, fmtPoints, kpiBand } from "./overview";
 import { runDetail } from "../test/fixtures";
 import {
-  cellTitle,
   errorSpread,
   fmtRecall,
   lowestRecall,
   nearbySentence,
   recallSentence,
   rowLabel,
-  rowShare,
   shadePercent,
+  topMistake,
 } from "./classes";
 
 const report = (over: Partial<ClassReport> = {}): ClassReport => ({
@@ -174,14 +173,16 @@ describe("class text", () => {
 
 describe("matrix cells", () => {
   it("shades by the share of the row, saturating at 90%", () => {
-    expect(rowShare([8, 2], 8)).toBeCloseTo(0.8);
-    expect(rowShare([0, 0], 0)).toBe(0);
     expect(shadePercent(0)).toBe(0);
     expect(shadePercent(0.9)).toBe(85);
     expect(shadePercent(1)).toBe(85);
   });
-  it("words the tooltip and the row label", () => {
-    expect(cellTitle(["a", "b"], 0, 1, 1, 8)).toBe("Label a, predicted b: 1 of 8 (12.5%)");
+  it("finds the most common mistake of a class, the first one on a tie", () => {
+    expect(topMistake([1, 6, 3, 0], 1)).toEqual({ to: 2, n: 3, errors: 4 });
+    expect(topMistake([2, 8, 2], 1)).toEqual({ to: 0, n: 2, errors: 4 });
+    expect(topMistake([0, 9], 1)).toBeNull();
+  });
+  it("words the row label", () => {
     expect(rowLabel(["ISUP 0"], 0)).toBe("ISUP 0");
     expect(rowLabel(["basal cell carcinoma", "x"], 0)).toBe("0. basal cell carcinoma");
   });

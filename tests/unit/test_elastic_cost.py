@@ -352,7 +352,9 @@ class TestCostStudy:
         from dataclasses import replace
         p = study.Predictor("NVIDIA GeForce RTX 3060 Ti", "small", 32, "amp", 7, 224)
         full, narrow = p.specs[1.0], p.specs[0.125]
-        expected = estimate_vram_gb(replace(full, saved_gb_per_img=narrow.saved_gb_per_img), 32, "amp")
+        assert narrow.saved_amp_gb_per_img is not None       # AMP uses the autocast count
+        expected = estimate_vram_gb(replace(full, saved_gb_per_img=narrow.saved_gb_per_img,
+                                            saved_amp_gb_per_img=narrow.saved_amp_gb_per_img), 32, "amp")
         assert p.vram(0.125, elastic=True) == pytest.approx(expected)
         assert p.vram(0.125) < p.vram(0.125, elastic=True) < p.vram(1.0)   # no el del completo entero
         assert p.vram(1.0, elastic=True) == pytest.approx(p.vram(1.0))

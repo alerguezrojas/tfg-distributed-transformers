@@ -260,3 +260,10 @@ def memory_log_fields(train_cfg: dict) -> str:
     if train_cfg.get("grad_checkpointing"):
         out += " | ckpt=true"
     return out
+
+
+def ema_budget_log_fields(train_cfg: dict) -> str:
+    """`` | ema=d | max_h=… | max_wh=…``, also only for the options that are on."""
+    return "".join(f" | {name}={train_cfg[key]:g}" for key, name in (
+        ("ema_decay", "ema"), ("max_hours", "max_h"), ("max_energy_wh", "max_wh"))
+        if train_cfg.get(key) is not None)

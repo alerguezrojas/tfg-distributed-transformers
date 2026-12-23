@@ -21,13 +21,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.api.profiles import ProfileStore
-from src.performance_model import gpu_spec
+from src.performance_model import expected_best_f1, gpu_spec
 from src.run_manifest import read_config_line, read_manifest
 from src.i18n import get_lang, use_lang
 from src.web.benchmark_parser import parse_benchmark_csv
-from src.web.run_estimate import estimate_run, inputs_from_run
+from src.web.run_estimate import RunEstimate, RunEstimateInputs, estimate_run, inputs_from_run
 from src.web.run_prediction import (
-    benchmark_gpu, is_linear_probe, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
+    PRIOR_DATASET, is_linear_probe, machine_gpu, real_energy_per_epoch, run_batch, run_sizes, select_benchmark,
+)
+from src.web.run_check import (
+    architecture,
+    CheckRow, Measured, check_rows, counts_every_gpu, error_pct, match_benchmark, run_measures,
 )
 from src.web.run_registry import RunInfo, discover_benchmark_csvs
 
@@ -59,6 +63,20 @@ class RunPrediction:
     throughput: str                  # where the predicted throughput comes from, in words
     skipped: str = ""                # why there is no estimate ("" when there is)
     notes: tuple[str, ...] = field(default_factory=tuple)
+    benchmark_s: float | None = None          # the same epoch by a benchmark of the same setup
+    benchmark_error_pct: float | None = None
+
+
+@dataclass(frozen=True)
+class RunCheck:
+    """One run against its prediction and a benchmark of the same setup, quantity by quantity."""
+    inputs: RunEstimateInputs
+    estimate: RunEstimate
+    benchmark: Measured | None
+    no_benchmark: str                # why there is none ("" when there is)
+    rows: list[CheckRow]
+    kind: str
+    partial_energy: bool = False     # the run measured the energy of one of its GPUs
 
 
 def kind_of(strategy: str, precision: str, model: str, gpu: str | None) -> str:
@@ -111,40 +129,88 @@ class RunEngine:
                     meta, table = parse_benchmark_csv(p)
                 except (OSError, ValueError):
                     continue
+                meta["report_id"], meta["version"] = p.stem, (str(p), _version(p))
                 parsed.append((p.parent.parent.name, meta.get("model_name", "?"), meta, table))
             self._benchmarks = (key, parsed)
         return self._benchmarks[1]
 
     def _pending(self, lang: str) -> list[RunInfo]:
-        runs = self._store.runs()
+        runs, key = self._store.runs(), self._keys()
         with self._lock:
             return [r for r in runs
-                    if self._done.get((lang, r.run_id), (None,))[0] != self._key(r)]
+                    if self._done.get((lang, r.run_id), (None,))[0] != key(r)]
 
-    @staticmethod
-    def _key(run: RunInfo) -> tuple:
-        return _version(run.log_path), _version(run.epoch_csv_path) if run.epoch_csv_path else (0, 0)
+    def _keys(self) -> Callable[[RunInfo], tuple]:
+        """The version of what a run's prediction reads: its log, its epoch table and the benchmark
+        reports of its network (a new report changes what the run is compared with)."""
+        of_network: dict[str, tuple] = {}
+        for _env, model, meta, _table in self._benchmark_reports():
+            of_network[architecture(model)] = (*of_network.get(architecture(model), ()), meta["version"])
+
+        def key(run: RunInfo) -> tuple:
+            return (_version(run.log_path), _version(run.epoch_csv_path) if run.epoch_csv_path else (0, 0),
+                    of_network.get(architecture(run.model), ()))
+        return key
 
     # ── one run ─────────────────────────────────────────────────────────────────
 
-    def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
-        """The prediction of ``run`` (None for a linear probe)."""
+    def _inputs(self, run: RunInfo, reports: Sequence) -> RunEstimateInputs | None:
+        """What the predictor needs about ``run``, as it recorded it (None for a linear probe)."""
         config = read_config_line(run.log_path)
         if is_linear_probe(config):
             return None
         meta, _table = select_benchmark(reports, run.env, run.model, run_batch(config))
-        inputs = inputs_from_run(
+        return inputs_from_run(
             model=run.model, dataset=run.dataset, mode=run.mode,
             precision=run.precision or "fp32", manifest=read_manifest(run.manifest_path),
             config_line=config, fallback_sizes=run_sizes(config, meta),
-            fallback_gpu=benchmark_gpu(meta),
+            fallback_gpu=machine_gpu(reports, run.env, run.model),
             dataset_info=lambda name: self._profiles.dataset(name) or None)
+
+    def _estimate(self, inputs: RunEstimateInputs, times: Sequence) -> RunEstimate:
+        return estimate_run(inputs, times, resolve=lambda n, c, k, s: self._profiles.model(n, c, k, s))
+
+    def live_estimate(self, run: RunInfo) -> tuple[RunEstimateInputs, RunEstimate] | None:
+        """The predictor's answer for ``run`` without its measurements, for a run that may still
+        be training (the live console compares it with what arrives). None for a linear probe."""
+        inputs = self._inputs(run, self._benchmark_reports())
+        return None if inputs is None else (inputs, self._estimate(inputs, []))
+
+    def check(self, run: RunInfo) -> RunCheck | None:
+        """``run`` against the predictor and against a benchmark of the same setup (None for a
+        linear probe, which neither of them models)."""
+        reports = self._benchmark_reports()
+        inputs = self._inputs(run, reports)
+        if inputs is None:
+            return None
+        frame = self._store.frame(run)
+        state = self._store.state(run)
+        estimate = self._estimate(inputs, [])
+        benchmark, why = match_benchmark(reports, inputs)
+        whole = counts_every_gpu(run.run_id, inputs.n_gpus)
+        measured = run_measures(frame, state.epoch_ends if state is not None else [],
+                                real_energy_per_epoch(frame) if whole else None)
+        prior = (expected_best_f1(run.model, inputs.n_train)[0]
+                 if inputs.dataset == PRIOR_DATASET and inputs.n_train else None)
+        known = gpu_spec(inputs.gpu) if inputs.gpu else None
+        return RunCheck(inputs=inputs, estimate=estimate, benchmark=benchmark, no_benchmark=why,
+                        rows=check_rows(estimate, benchmark, measured, prior),
+                        kind=kind_of(inputs.strategy, inputs.precision, run.model,
+                                     known.name if known else inputs.gpu),
+                        partial_energy=not whole and real_energy_per_epoch(frame) is not None)
+
+    def predict_run(self, run: RunInfo, reports: Sequence) -> RunPrediction | None:
+        """The prediction of ``run`` (None for a linear probe)."""
+        inputs = self._inputs(run, reports)
+        if inputs is None:
+            return None
         frame = self._store.frame(run)
         times = frame["epoch_time"].tolist() if "epoch_time" in frame.columns else []
-        estimate = estimate_run(
-            inputs, times, resolve=lambda n, c, k, s: self._profiles.model(n, c, k, s))
+        estimate = self._estimate(inputs, times)
         known = gpu_spec(inputs.gpu) if inputs.gpu else None
         gpu = known.name if known else inputs.gpu
+        benchmark, _why = match_benchmark(reports, inputs)
+        benchmark_s = benchmark.epoch_s if benchmark else None
         return RunPrediction(
             run_id=run.run_id, gpu=gpu, gpu_known=known is not None, n_gpus=inputs.n_gpus,
             batch_per_gpu=inputs.batch_per_gpu, img_size=inputs.img_size, n_train=inputs.n_train,
@@ -153,7 +219,8 @@ class RunEngine:
             measured_wh=real_energy_per_epoch(frame),
             kind=kind_of(inputs.strategy, inputs.precision, run.model, gpu),
             throughput=self._describe(estimate.throughput_model) if estimate.predicted_s else "",
-            skipped=estimate.skipped, notes=tuple(estimate.notes))
+            skipped=estimate.skipped, notes=tuple(estimate.notes), benchmark_s=benchmark_s,
+            benchmark_error_pct=error_pct(benchmark_s, estimate.measured_s))
 
     # ── the pass over the logs ──────────────────────────────────────────────────
 
@@ -161,10 +228,10 @@ class RunEngine:
         """Predict every run that is new or changed (newest first), with the texts in ``lang``
         (default: the request's). Blocking: tests call it directly, the page lets a thread do it."""
         lang = lang or get_lang()
-        reports = self._benchmark_reports()
+        reports, key_of = self._benchmark_reports(), self._keys()
         with use_lang(lang):
             for run in sorted(self._pending(lang), key=lambda r: r.sort_key, reverse=True):
-                key = self._key(run)
+                key = key_of(run)
                 try:
                     record = self.predict_run(run, reports)
                 except Exception:      # a log that cannot be read must not stop the others
