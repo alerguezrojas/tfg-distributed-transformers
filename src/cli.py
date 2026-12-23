@@ -1222,6 +1222,8 @@ def import_cmd(
 ) -> None:
     """Bring into logs/ the runs trained on another machine, each to its folder. It never overwrites a
     file: what is already there stays."""
+    from rich.markup import escape
+
     from src.log_storage import human
     from src.run_import import BadArchive, import_runs
 
@@ -1229,15 +1231,18 @@ def import_cmd(
         r = import_runs(origin, logs)
     except BadArchive as exc:
         raise typer.BadParameter(f"{origin}: {exc}") from None
+    except OSError as exc:
+        console.print(f"[red]Error:[/] {escape(str(exc))}. What was copied stays; run it again to finish.", soft_wrap=True)
+        raise typer.Exit(1) from None
     console.print(f"{len(r.runs)} new runs, {r.benchmarks} benchmark reports: {r.files} files ({human(r.bytes)})")
     for path in r.runs:
-        console.print(f"  {path}", soft_wrap=True)
+        console.print(f"  {escape(path)}", soft_wrap=True)
     if r.repeated:
         console.print(f"{r.repeated} files were already here ({r.runs_present} runs)")
     for title, paths in (("another file has this name, left as it was", r.different),
                          ("the archive does not say which run folder it goes to", r.unplaced)):
         for path in paths:
-            console.print(f"[yellow]not copied:[/] {path} ({title})", soft_wrap=True)
+            console.print(f"[yellow]not copied:[/] {escape(path)} ({title})", soft_wrap=True)
 
 
 @app.command()

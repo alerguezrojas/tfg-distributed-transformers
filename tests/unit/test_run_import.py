@@ -68,8 +68,9 @@ def test_nothing_is_overwritten(tmp_path):
     log.parent.mkdir(parents=True)
     log.write_bytes(b"mine")
     report = import_runs(_zip(_under("logs/kaggle/ddp/vit/")), tmp_path)
-    assert log.read_bytes() == b"mine"
-    assert report.different == [f"kaggle/ddp/vit/train_{STAMP}.log"]
+    # Nor is the rest of that run brought: it would mix the data of two.
+    assert _tree(tmp_path) == {f"kaggle/ddp/vit/train_{STAMP}.log": b"mine"}
+    assert sorted(report.different) == sorted(_under("kaggle/ddp/vit/"))
     assert report.runs == [] and report.runs_present == 1
 
 
@@ -86,8 +87,59 @@ def test_events_that_are_here_compressed_are_not_brought_again(tmp_path):
     folder = tmp_path / "kaggle/ddp/vit"
     folder.mkdir(parents=True)
     (folder / f"events_{STAMP}.jsonl.gz").write_bytes(gzip.compress(RUN[f"events_{STAMP}.jsonl"]))
-    import_runs(_zip(_under("logs/kaggle/ddp/vit/")), tmp_path)
+    report = import_runs(_zip(_under("logs/kaggle/ddp/vit/")), tmp_path)
     assert not (folder / f"events_{STAMP}.jsonl").exists()
+    assert (report.repeated, report.different) == (1, [])
+
+
+def test_events_that_are_here_only_in_part_are_named_and_not_called_repeated(tmp_path):
+    folder = tmp_path / "kaggle/ddp/vit"
+    folder.mkdir(parents=True)
+    (folder / f"events_{STAMP}.jsonl").write_bytes(b"{")
+    name = f"events_{STAMP}.jsonl.gz"
+    report = import_runs(_zip({f"logs/kaggle/ddp/vit/{name}": gzip.compress(b'{"v":1}\n')}), tmp_path)
+    assert (report.repeated, report.different) == (0, [f"kaggle/ddp/vit/{name}"])
+
+
+def test_without_the_environment_the_dataset_is_not_taken_for_one(tmp_path):
+    import_runs(_zip(_under("panda/ddp/vit/")), tmp_path)
+    assert _tree(tmp_path) == _under("imported/panda/ddp/vit/")
+
+
+def test_a_folder_above_called_like_a_mode_says_nothing(tmp_path):
+    there = tmp_path / "single" / "out" / "kaggle" / "panda" / "ddp" / "vit"
+    there.mkdir(parents=True)
+    (there / f"train_{STAMP}.log").write_bytes(b"log")
+    for given in (tmp_path / "single", there.parents[3], there.parents[2]):
+        shutil.rmtree(tmp_path / "logs", ignore_errors=True)
+        import_runs(given, tmp_path / "logs")
+        assert list(_tree(tmp_path / "logs")) == [f"kaggle/panda/ddp/vit/train_{STAMP}.log"]
+
+
+def test_a_run_that_is_here_in_another_folder_does_not_come_in_twice(tmp_path):
+    here = tmp_path / "kaggle/panda/ddp/vit"
+    here.mkdir(parents=True)
+    (here / f"train_{STAMP}.log").write_bytes(b"log")
+    files = {**RUN, f"run_{STAMP}.json": json.dumps({"mode": "ddp", "model": "vit", "dataset": "panda"}).encode()}
+    report = import_runs(_zip(files), tmp_path)
+    assert (report.runs, report.runs_present) == ([], 1)
+    assert set(_tree(tmp_path)) == set(_under("kaggle/panda/ddp/vit/"))      # and what it lacked goes there
+
+
+@pytest.mark.parametrize("how", ["damaged", "encrypted", "unknown version"])
+def test_a_manifest_that_cannot_be_read_is_an_error_too(tmp_path, how):
+    name = f"run_{STAMP}.json"
+    data = bytearray(_zip({name: b'{"mode": "ddp"}'}).getvalue())
+    central = data.index(b"PK\x01\x02")
+    if how == "damaged":
+        data[data.index(b'"mode"')] ^= 0xFF
+    elif how == "encrypted":
+        data[6] |= 1
+        data[central + 8] |= 1
+    else:
+        data[central + 6] = 99
+    with pytest.raises(BadArchive):
+        import_runs(io.BytesIO(bytes(data)), tmp_path)
 
 
 def test_the_dates_are_kept_so_an_old_run_does_not_look_alive(tmp_path):
@@ -99,7 +151,7 @@ def test_the_dates_are_kept_so_an_old_run_does_not_look_alive(tmp_path):
 @pytest.mark.parametrize("name", [
     f"logs/../../fuera/ddp/vit/train_{STAMP}.log", f"/logs/../x/ddp/vit/train_{STAMP}.log",
     f"logs/.git/ddp/train_{STAMP}.log", "logs/kaggle/ddp/vit/run.sh", "logs/kaggle/ddp/vit/run_notes.json",
-    f"logs/kaggle/ddp/vit/inspect_{STAMP}/x.html", "logs/run_notes.json", f"logs/train_{STAMP}.log",
+    f"logs/kaggle/ddp/vit/inspect_{STAMP}/x.html", "logs/run_notes.json", f"logs/run_notes.json/ddp/vit/train_{STAMP}.log", f"logs/train_{STAMP}.log",
 ])
 def test_what_is_not_a_run_or_points_elsewhere_stays_out(tmp_path, name):
     logs = tmp_path / "a" / "logs"
@@ -111,7 +163,8 @@ def test_a_link_inside_logs_that_leads_out_is_not_followed(tmp_path):
     out, logs = tmp_path / "out", tmp_path / "logs"
     out.mkdir(), logs.mkdir()
     (logs / "kaggle").symlink_to(out)
-    import_runs(_zip(_under("logs/kaggle/ddp/vit/")), logs)
+    with pytest.raises(BadArchive, match="link"):           # said, not passed over
+        import_runs(_zip(_under("logs/kaggle/ddp/vit/")), logs)
     assert _tree(out) == {}
 
 
