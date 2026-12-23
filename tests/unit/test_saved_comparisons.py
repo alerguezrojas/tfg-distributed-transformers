@@ -39,7 +39,10 @@ def test_what_is_not_a_selection_of_compare_is_refused(search):
 
 def test_names():
     assert clean_name("  las   de\n PANDA ") == "las de PANDA"
-    for name in ("", "  ", "x" * (MAX_NAME + 1)):
+    assert clean_name("a\x00b\x07\x9f") == "ab"
+    family = "\U0001F468\u200d\U0001F469\u200d\U0001F467"
+    assert clean_name(family) == family                 # its joiners are format characters
+    for name in ("", "  ", "x" * (MAX_NAME + 1), "\x00\x1b", "\u200b\u200d\u2060", "\ufeff \u00a0", "\u0301"):
         with pytest.raises(ValueError):
             clean_name(name)
 
@@ -129,7 +132,10 @@ def test_create_list_rename_and_delete(tmp_path):
     url = f"/api/comparisons/{one['id']}"
     assert client.post(url, json={"name": "otra", "seen": "una"}, headers=HEADERS).json()["name"] == "otra"
     assert client.post(url, json={"name": "x", "seen": "una"}, headers=HEADERS).status_code == 412
-    left = client.delete(url, headers={**HEADERS, "Content-Type": "application/json"})
+    stale = client.delete(url, params={"seen": "una"}, headers={**HEADERS, "Content-Type": "application/json"})
+    assert stale.status_code == 412
+    assert len(client.get("/api/comparisons").json()["items"]) == 2
+    left = client.delete(url, params={"seen": "otra"}, headers={**HEADERS, "Content-Type": "application/json"})
     assert [c["name"] for c in left.json()["items"]] == ["dos"]
     assert client.delete(url, headers={**HEADERS, "Content-Type": "application/json"}).status_code == 404
 

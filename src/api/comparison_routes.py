@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 
 from src.api.launch_routes import write_guard
@@ -76,8 +76,8 @@ def _writing() -> Iterator[None]:
                                                        "Comparación guardada no encontrada")) from err
     except ComparisonChanged as err:
         raise HTTPException(status_code=412, detail=tr(
-            "The name was changed somewhere else in the meantime, so it was not saved.",
-            "El nombre se cambió en otro sitio mientras tanto, así que no se ha guardado.")) from err
+            "The name was changed somewhere else in the meantime, so nothing was changed.",
+            "El nombre se cambió en otro sitio mientras tanto, así que no se ha cambiado nada.")) from err
     except TooManyComparisons as err:
         raise HTTPException(status_code=422, detail=tr(
             "There are already {n} saved comparisons: delete one first.",
@@ -118,8 +118,11 @@ def rename_comparison(body: ComparisonRename, comparison_id: str = _ID,
 
 @router.delete("/comparisons/{comparison_id}", response_model=SavedComparisons, summary="Delete a saved comparison",
                dependencies=_GUARD)
-def delete_comparison(comparison_id: str = _ID, saved: ComparisonsFile = Depends(_file)) -> SavedComparisons:
+def delete_comparison(comparison_id: str = _ID,
+                      seen: str | None = Query(None, description="The name that was on screen: if it is no longer "
+                                                                 "that one, nothing is deleted (412)."),
+                      saved: ComparisonsFile = Depends(_file)) -> SavedComparisons:
     """Answers with the ones that are left."""
     with _writing():
-        saved.remove(comparison_id)
+        saved.remove(comparison_id, seen)
     return list_comparisons(saved)

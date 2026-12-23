@@ -37,13 +37,24 @@ import { datasetName } from "../lib/names";
 import { useT } from "../i18n";
 import { useTheme } from "../lib/theme";
 
+/** The id a run asked for has today. A run gets ``-<tag>`` after its timestamp when a copy of it shows
+ * up, and loses it when the copy goes: without the exact id, the only run of that timestamp. */
+function currentId(byId: Map<string, RunRow>, id: string): string | undefined {
+  if (byId.has(id)) return id;
+  const stamp = (x: string) => x.split("-")[0];
+  const same = [...byId.keys()].filter((other) => stamp(other) === stamp(id));
+  return same.length === 1 ? same[0] : undefined;
+}
+
 /** What the URL means once checked against the runs that exist: the dataset, and only runs of it. */
 export function effectiveState(state: CompareState, rows: RunRow[]): CompareState {
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const first = (state.runs ?? []).map((id) => byId.get(id)).find(Boolean);
+  const now = (id: string | null) => (id === null ? null : (currentId(byId, id) ?? id));
+  const asked = state.runs === null ? null : [...new Set(state.runs.map((id) => currentId(byId, id) ?? id))];
+  const first = (asked ?? []).map((id) => byId.get(id)).find(Boolean);
   const dataset = rows.some((r) => r.dataset === state.dataset) ? state.dataset : (first?.dataset ?? defaultDataset(rows));
-  const runs = state.runs === null ? defaultRuns(rows, dataset) : state.runs.filter((id) => byId.get(id)?.dataset === dataset);
-  return { ...state, dataset, runs };
+  const runs = asked === null ? defaultRuns(rows, dataset) : asked.filter((id) => byId.get(id)?.dataset === dataset);
+  return { ...state, dataset, runs, ref: now(state.ref), baseline: now(state.baseline) };
 }
 
 export function ComparePage() {
@@ -63,12 +74,17 @@ export function ComparePage() {
     if (state && stale) navigate({ search: compareSearch(state, search) }, { replace: true });
   }, [state, stale, search, navigate]);
 
-  // Runs the address asked for that are not there: the rewrite above drops them, so they are kept to be
-  // told, for as long as what is left of the selection stays.
+  // Runs the address asked for that are not found: the rewrite above drops them, so they are kept to be
+  // told, until the selection is another one.
   const [missing, setMissing] = useState({ selection: "", ids: "" });
   const selection = (state?.runs ?? []).join();
-  const gone = rows && state ? (raw.runs ?? []).filter((id) => !rows.some((r) => r.id === id)).join(", ") : "";
-  if (gone && (missing.selection !== selection || missing.ids !== gone)) setMissing({ selection, ids: gone });
+  const byId = new Map((rows ?? []).map((r) => [r.id, r]));
+  const gone = rows ? (raw.runs ?? []).filter((id) => currentId(byId, id) === undefined).join(", ") : "";
+  if (gone) {
+    if (missing.selection !== selection || missing.ids !== gone) setMissing({ selection, ids: gone });
+  } else if (state && missing.ids && missing.selection !== selection) {
+    setMissing({ selection: "", ids: "" });
+  }
 
   if (rowsQ.isPending) {
     return (
@@ -109,7 +125,7 @@ function Comparison({
   rows: RunRow[];
   update: (patch: Partial<CompareState>) => void;
   dark: boolean;
-  /** Ids the address asked for that no run has. */
+  /** Ids the address asked for that no run is found with. */
   missing: string;
 }) {
   const t = useT();

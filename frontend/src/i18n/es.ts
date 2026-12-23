@@ -953,7 +953,7 @@ export const es: Record<MessageKey, string> = {
   "err.sg.ece": "ECE",
 
   // Compare page
-  "cmp.missingRuns": "Runs de este enlace que ya no existen: {ids}. La comparación los deja fuera.",
+  "cmp.missingRuns": "Runs de este enlace que no se encuentran con ese identificador: {ids}. La comparación los deja fuera.",
   "cmp.saved.title": "Comparaciones guardadas",
   "cmp.saved.list": "Comparaciones guardadas ({n})",
   "cmp.saved.save": "Guardar comparación",

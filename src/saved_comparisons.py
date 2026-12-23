@@ -7,6 +7,7 @@ que no se pueden recalcular y se tratan como las notas (:mod:`src.user_file`).
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -44,9 +45,12 @@ class SavedComparison:
 
 
 def clean_name(name: str) -> str:
-    """On one line and without repeated spaces. Raises ``ValueError``."""
+    """On one line, without control characters or repeated spaces, and with something to see (letters,
+    numbers, punctuation or symbols). Format characters stay: composed emoji need them. Raises
+    ``ValueError``."""
     name = " ".join(name.split())
-    if not 0 < len(name) <= MAX_NAME:
+    name = " ".join("".join(c for c in name if unicodedata.category(c) != "Cc").split())
+    if len(name) > MAX_NAME or not any(unicodedata.category(c)[0] in "LNPS" for c in name):
         raise ValueError(f"a name of 1 to {MAX_NAME} characters")
     return name
 
@@ -109,11 +113,14 @@ class ComparisonsFile(UserFile):
             self._save(items)
         return SavedComparison(comparison_id, name, items[at]["search"], items[at]["created"])
 
-    def remove(self, comparison_id: str) -> None:
-        """Raises ``KeyError``, :class:`ComparisonsUnreadable` and ``OSError``."""
+    def remove(self, comparison_id: str, seen: str | None = None) -> None:
+        """``seen`` is the name of the one that was asked to be deleted. Raises ``KeyError``,
+        :class:`ComparisonChanged`, :class:`ComparisonsUnreadable` and ``OSError``."""
         self._require_folder(comparison_id)
         with self._exclusive():
             items, at = self._find(comparison_id)
+            if seen is not None and items[at]["name"] != seen:
+                raise ComparisonChanged(comparison_id)
             del items[at]
             self._save(items)
 

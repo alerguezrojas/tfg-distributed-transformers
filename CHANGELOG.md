@@ -8,7 +8,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 - **Comparaciones guardadas**: en *Comparar* se puede guardar la selección con un nombre, y abrirla,
   renombrarla o borrarla después. Se guardan en `logs/comparisons.json`, con la misma protección que las
-  notas. Un enlace con runs que ya no existen dice cuáles faltan
+  notas. Un enlace con runs que no se encuentran dice cuáles son
   ([`docs/web_v2.md`](docs/web_v2.md), "Comparaciones guardadas").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en

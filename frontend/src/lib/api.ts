@@ -221,7 +221,8 @@ export const api = {
   comparisons: () => getJson<SavedComparisonList>("/api/comparisons"),
   saveComparison: (body: ComparisonBody) => postJson<SavedComparison>("/api/comparisons", "comparison", body),
   renameComparison: (id: string, body: ComparisonRename) => postJson<SavedComparison>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", body),
-  deleteComparison: (id: string) => postJson<SavedComparisonList>(`/api/comparisons/${encodeURIComponent(id)}`, "comparison", null, "DELETE"),
+  deleteComparison: (id: string, seen: string) =>
+    postJson<SavedComparisonList>(`/api/comparisons/${encodeURIComponent(id)}` + query({ seen }), "comparison", null, "DELETE"),
   predictorOptions: () => getJson<PredictorOptions>("/api/predictor/options"),
   estimate: (p: PredictorParams) => getJson<PredictionView>("/api/predictor/estimate" + query({ ...p })),
   predictorQuality: (p: PredictorParams) => getJson<QualityView>("/api/predictor/quality" + query({ ...p })),

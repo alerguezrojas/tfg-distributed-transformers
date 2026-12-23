@@ -71,10 +71,18 @@ function Saved({ item, current, blocked, onRemoved }: {
   const client = useQueryClient();
   const [search] = useSearchParams();
   const [mode, setMode] = useState<"show" | "rename" | "delete">("show");
+  // The name that was on screen when the deletion was asked for: if another tab changed it, the server
+  // says so, and confirming again deletes the one now shown.
+  const [seen, setSeen] = useState(item.name);
   const remove = useMutation({
-    mutationFn: () => api.deleteComparison(item.id),
+    mutationFn: () => api.deleteComparison(item.id, seen),
     onSuccess: onRemoved,
-    onError: () => client.invalidateQueries({ queryKey: KEY }),
+    onError: async (error) => {
+      await client.invalidateQueries({ queryKey: KEY });
+      if (!(error instanceof ApiError) || error.status !== 412) return;
+      const now = client.getQueryData<Awaited<ReturnType<typeof api.comparisons>>>(KEY)?.items.find((c) => c.id === item.id);
+      if (now) setSeen(now.name);
+    },
   });
   const state = parseCompare(new URLSearchParams(item.search));
   const open = current !== null && compareSearch(state) === current;
@@ -103,7 +111,11 @@ function Saved({ item, current, blocked, onRemoved }: {
             <Button type="button" disabled={blocked} aria-label={t("cmp.saved.renameOf", { name: item.name })} onClick={() => setMode("rename")}>
               {t("cmp.saved.rename")}
             </Button>
-            <Button type="button" disabled={blocked} aria-label={t("cmp.saved.deleteOf", { name: item.name })} onClick={() => setMode("delete")}>
+            <Button type="button" disabled={blocked} aria-label={t("cmp.saved.deleteOf", { name: item.name })} onClick={() => {
+              setSeen(item.name);
+              remove.reset();
+              setMode("delete");
+            }}>
               {t("cmp.saved.delete")}
             </Button>
           </span>

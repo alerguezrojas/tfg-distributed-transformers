@@ -952,7 +952,7 @@ export const en = {
   "err.sg.ece": "ECE",
 
   // Compare page
-  "cmp.missingRuns": "Runs of this link that no longer exist: {ids}. The comparison leaves them out.",
+  "cmp.missingRuns": "Runs of this link that are not found with that identifier: {ids}. The comparison leaves them out.",
   "cmp.saved.title": "Saved comparisons",
   "cmp.saved.list": "Saved comparisons ({n})",
   "cmp.saved.save": "Save comparison",
