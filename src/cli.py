@@ -1216,6 +1216,26 @@ def health(
 
 
 @app.command()
+def compact(
+    logs: Path = typer.Option(ROOT / "logs", "--logs", help="Folder of the runs."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Only say how much space it would free."),
+) -> None:
+    """Store finished runs in less space without losing a byte: their events compressed
+    (events_*.jsonl.gz) and the inspection files repeated from run to run kept once on disk. It
+    leaves alone whatever was written in the last 24 hours. Every training does it when it ends."""
+    from src import log_storage as ls
+
+    before = ls.disk_usage(logs)
+    report = ls.compact(logs, dry_run=dry_run)
+    verb = "Would free" if dry_run else "Freed"
+    console.print(f"{verb} {ls.human(report.freed)} of {ls.human(before)}")
+    console.print(f"  events compressed: {report.packed} ({ls.human(report.packed_bytes)})")
+    console.print(f"  repeated files stored once: {report.linked} ({ls.human(report.linked_bytes)})")
+    for note in report.skipped:
+        console.print(f"[yellow]left as it was:[/] {note}", soft_wrap=True)
+
+
+@app.command()
 def menu() -> None:
     """Interactive guided menu — pick an action and fill in the parameters.
 

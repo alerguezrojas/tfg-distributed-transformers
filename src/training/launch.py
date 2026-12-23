@@ -15,6 +15,7 @@ import argparse
 import logging
 from datetime import datetime
 
+from src.log_storage import compact_quietly
 from src.training.config_overrides import add_common_overrides, prepare_config
 from src.training.strategies import LaunchContext, StrategySpec, get_strategy
 
@@ -221,3 +222,7 @@ def main(strategy_name: str, argv: list[str] | None = None) -> None:
         # exception", seen in the CI).
         dist.barrier()
         dist.destroy_process_group()
+
+    if ctx.is_main:                 # the space of the runs that ended before this one
+        if (line := compact_quietly()):
+            print(line)

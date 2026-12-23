@@ -33,6 +33,7 @@ from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
+from src.log_storage import content_size, open_events, stored
 from src.web.events_reader import DEFAULT_STALLED_AFTER_S, FINAL_STATES, parse_event
 from src.web.log_anomalies import is_anomaly
 
@@ -86,12 +87,12 @@ def read_lines(path: Path | None, offset: int,
     limit = limit or CHUNK_BYTES
     restarted = False
     try:
-        size = path.stat().st_size
+        size = content_size(path)
         if size < offset:
             offset, restarted = 0, True
         if size == offset:
             return [], offset, restarted
-        with path.open("rb") as f:
+        with open_events(path) as f:
             f.seek(offset)
             chunk = f.read(limit)
     except OSError:
@@ -148,7 +149,7 @@ def sent_run_end(path: Path | None, offset: int, window: int = 64 << 10) -> dict
     if path is None or offset <= 0:
         return None
     try:
-        with path.open("rb") as f:
+        with open_events(path) as f:
             start = max(0, offset - window)
             f.seek(start)
             chunk = f.read(offset - start)
@@ -183,14 +184,14 @@ def _final_status(events_path: Path | None, log_path: Path | None, run_end: dict
     for path in (events_path, log_path):
         try:
             if path is not None:
-                mtimes.append(path.stat().st_mtime)
+                mtimes.append(stored(path).stat().st_mtime)
         except OSError:
             pass
     if mtimes and now - max(mtimes) <= stalled_after_s:
         return None
     if known_status in FINAL_STATES:
         return known_status
-    has_events = events_path is not None and events_path.is_file()
+    has_events = events_path is not None and stored(events_path).is_file()
     return "stalled" if has_events else "unknown"
 
 
@@ -280,8 +281,8 @@ def _more_waiting(events_path: Path | None, ev_offset: int, log_path: Path | Non
     """Whether a file still holds a complete line past its offset (a backlog bigger than one read)."""
     for path, offset in ((events_path, ev_offset), (log_path, log_offset)):
         try:
-            if path is not None and path.stat().st_size - offset > 0:
-                with path.open("rb") as f:
+            if path is not None and content_size(path) - offset > 0:
+                with open_events(path) as f:
                     f.seek(offset)
                     if b"\n" in f.read(CHUNK_BYTES):
                         return True

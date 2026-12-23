@@ -14,6 +14,9 @@ análisis por muestra y las medidas del predictor. Motivación y alternativas en
   que se pueda leer mientras el run sigue en marcha.
 - Quien lo lea debe descartar una **última línea incompleta** (puede estar a medio escribir) y
   volver a leerla en la siguiente pasada.
+- Un día después de terminar el run se guarda comprimido, `events_<sello>.jsonl.gz`, con el mismo
+  contenido (`paravit compact`, [`src/log_storage.py`](../src/log_storage.py)). Un lector nuevo busca los
+  ficheros con `event_files` y los abre con `open_events`, que aceptan las dos formas.
 - Se escribe siempre que `--trace` no sea `off`, igual que `epoch_metrics_*.csv`.
 
 ## Campos comunes

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.analysis import layer_study as ls  # noqa: E402
+from src.log_storage import open_events  # noqa: E402
 
 #: The eight PANDA runs with the monitor: same recipe (15 epochs, lr 1e-4, LLRD 0.75, AMP,
 #: 512 px, 16 tiles, seed 42) on the V100 of VERODE, 29-30/11/2026.
@@ -51,7 +52,7 @@ GRAD_DROP_DEX = 0.3
 
 
 def load(path: Path) -> list[dict]:
-    with path.open(encoding="utf-8") as f:
+    with open_events(path) as f:
         return [json.loads(line) for line in f if line.strip()]
 
 

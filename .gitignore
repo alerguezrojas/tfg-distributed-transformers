@@ -75,6 +75,8 @@ logs/**/inspect_*/
 # Event streams and saved test predictions: bulky and regenerable, not versioned
 # (the run manifest run_<ts>.json, a few KB, is)
 logs/**/events_*.jsonl
+logs/**/events_*.jsonl.gz
+logs/**/.*.tmp
 logs/**/test_preds_*.npz
 
 # Training logs at any depth under logs/ are always committed

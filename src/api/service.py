@@ -28,6 +28,7 @@ from src.api.index_store import (
     IndexStore, dump_measure, dump_summary, load_measure, load_summary,
 )
 from src.data.cards import card_of
+from src.log_storage import stored
 from src.run_manifest import read_manifest
 from src.web.architecture_view import as_layer_events, drawable_nodes, short
 from src.web.compare_tables import METRIC_LABELS
@@ -163,7 +164,7 @@ def valid_run_id(run_id: str) -> bool:
 def _version(path: Path | None) -> tuple[float, int]:
     """(mtime, size) of a file, to tell whether it changed since a result was cached."""
     try:
-        st = path.stat() if path is not None else None
+        st = stored(path).stat() if path is not None else None
     except OSError:
         st = None
     return (st.st_mtime, st.st_size) if st is not None else (0.0, 0)
@@ -337,9 +338,9 @@ class RunStore:
 
     def state(self, run: RunInfo) -> RunState | None:
         """The run's events folded into a state (cached per file version)."""
-        path = run.events_path
-        if path is None:
+        if run.events_path is None:
             return None
+        path = stored(run.events_path)          # packed since the runs were listed
         try:
             st = path.stat()
         except OSError:
@@ -426,6 +427,7 @@ class RunStore:
         paths = [run.log_path, run.events_path, run.epoch_csv_path, run.manifest_path, *run.test_csv_paths]
         out: list[Any] = [max_bytes()]
         for path in paths:
+            path = stored(path) if path is not None else None
             try:
                 st = path.stat() if path is not None else None
             except OSError:

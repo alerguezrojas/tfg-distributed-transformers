@@ -26,7 +26,9 @@ cambió el código).
    su predicción y su benchmark, y la red en 3D como figura de la arquitectura
    ([`diseno_red3d.md`](diseno_red3d.md)).
    **Hecho después de la 1.16.1 (en `develop`):** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
-   runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12.
+   runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12. También **los logs ocupan menos**
+   (`paravit compact`, "Espacio en disco"): eventos comprimidos y ficheros repetidos guardados una vez, sin
+   perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB.
    **Siguiente:** (a) notas y etiquetas en los runs, con las diferencias de configuración (van en otro
    fichero, con copia de seguridad: son datos propios, no una copia); (b) recomendador de configuración con
    el predictor.

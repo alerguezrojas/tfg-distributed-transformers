@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | dashboard | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | compact | dashboard | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run streamlit run src/web/app.py      # panel web (solo lectura de logs/)
@@ -49,6 +49,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/analysis/` | Análisis puro (NumPy) de los datos de inspección: curvas, calibración, umbrales, confusión, dinámica, proyección, `compare.py`/`ensemble.py` (comparar y elegir conjuntos de runs), `throughput_model.py`, `block_time.py` (modelo de tres términos bloque a bloque contra la radiografía), `inspection_cost.py` (coste medido del monitor y del modo deep que muestra Launch); lo usa la web |
 | `src/benchmark/` | Benchmark empírico en la máquina real (Facade `BenchmarkChecker`) |
 | `src/jobs/` | Lanzar entrenamientos como procesos aparte (sin Streamlit ni torch): `JobSpec` (validación por lista blanca), `runner` (`launch`/`status`/`stop`, carpeta `jobs/<id>/`), `hardware` (GPU por `nvidia-smi`), `preflight`, `job_queue` + `queue_worker` (cola: un trabajador de instancia única lanza de uno en uno); `paravit train --detach`/`--queue` y `paravit jobs`; `downloads.py` y `benchmarks.py` lanzan igual las descargas y los benchmarks de la web |
+| `src/log_storage.py` | Cómo se guardan los ficheros grandes de un run: `compact` (eventos a `.jsonl.gz` y repetidos con enlaces duros, sin pérdida; `paravit compact` y al terminar cada entrenamiento) y su lectura; los eventos se buscan con `event_files` y se abren con `open_events`, nunca con `open` |
 | `src/cli.py`, `src/cli_menu.py`, `src/config_io.py` | CLI Typer, menú interactivo y carga de YAML; lanzadores `paravit.py` / `tfg.py` (alias) |
 | `src/remote/` | `paravit sync`: copia por rsync/ssh (reutiliza una conexión maestra, `BatchMode`, sin contraseñas ni host en el repo) los logs de un clúster a `logs/<env>/`; estado en `jobs/remote/<perfil>.json` que lee `GET /api/live` ([guía](docs/web_v2.md)) |
 | `src/web/` | Dashboard Streamlit: `app.py` orquesta con `st.navigation` (páginas Runs, Run, Launch, Compare, Predictor, Dataset), `tabs/*` con `render(ctx)` (`tabs/run_view/`: resumen y pestañas de la página Run), parsers de logs/CSV; lógica pura de filtros y enlaces en `run_select.py`, veredicto y resumen de cada run en `run_summary.py`/`runs_table.py` (sobre `analysis/verdict.py`), rutas de datos desde los perfiles en `data_paths.py`, lógica de la página Launch en `launch_form.py`, cada run frente a su predicción y su benchmark en `run_check.py` |

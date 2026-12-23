@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.log_storage import event_files, open_events, plain_name, stored
 from src.web.events_reader import parse_event
 from src.web.inspector_data import resolve_inspect_dir
 
@@ -33,10 +34,10 @@ def _newest(paths: list[Path]) -> Path:
 
 
 def _resolve_file(path: Path) -> Path:
-    if path.name.startswith("events_") and path.suffix == ".jsonl":
+    if path.name.startswith("events_") and plain_name(path).suffix == ".jsonl":
         return path
     m = _STAMP_IN.search(path.name)
-    sibling = path.parent / f"events_{m.group(1)}.jsonl" if m else None
+    sibling = stored(path.parent / f"events_{m.group(1)}.jsonl") if m else None
     if sibling is not None and sibling.is_file():
         return sibling
     raise RunNotFound(f"{path} is not an events file and has no events_<stamp>.jsonl next to it")
@@ -44,9 +45,10 @@ def _resolve_file(path: Path) -> Path:
 
 def _resolve_dir(path: Path) -> Path:
     m = _STAMP_IN.search(path.name) if path.name.startswith("inspect_") else None
-    if m and (path.parent / f"events_{m.group(1)}.jsonl").is_file():
-        return path.parent / f"events_{m.group(1)}.jsonl"
-    found = list(path.glob("events_*.jsonl")) or list(path.rglob("events_*.jsonl"))
+    own = stored(path.parent / f"events_{m.group(1)}.jsonl") if m else None
+    if own is not None and own.is_file():
+        return own
+    found = event_files(path, recursive=False) or event_files(path)
     if not found:
         raise RunNotFound(f"no events_*.jsonl in {path} (was the run trained with --trace "
                           "other than off?)")
@@ -54,7 +56,7 @@ def _resolve_dir(path: Path) -> Path:
 
 
 def _resolve_stamp(stamp: str, root: Path) -> Path:
-    found = sorted((root / "logs").rglob(f"events_{stamp}.jsonl"))
+    found = event_files(root / "logs", stamp)
     if not found:
         raise RunNotFound(f"no events_{stamp}.jsonl under {root / 'logs'}")
     if len(found) > 1:
@@ -120,7 +122,7 @@ def load_run(events_path: Path | str) -> RunData:
     incomplete line is dropped, as every reader of the stream must do)."""
     path = Path(events_path)
     run = RunData(events_path=path, stamp=stamp_of(path))
-    with path.open("rb") as f:
+    with open_events(path) as f:
         lines = f.read().split(b"\n")
     for raw in lines:
         if not raw.strip():

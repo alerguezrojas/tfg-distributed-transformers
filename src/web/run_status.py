@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 
+from src.log_storage import read_tail, stored
 from src.web.events_reader import (
     COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FINAL_STATES, INTERRUPTED, RUNNING,
     STALLED, _TAIL_BYTES, parse_event,
@@ -18,10 +19,7 @@ from src.web.events_reader import (
 def _run_end_status(path) -> str | None:
     """Status of the ``run_end`` event at the end of an events file, None if there is none."""
     try:
-        size = path.stat().st_size
-        with path.open("rb") as f:
-            f.seek(max(size - _TAIL_BYTES, 0))
-            tail = f.read()
+        tail = read_tail(path, _TAIL_BYTES)
     except OSError:
         return None
     for line in reversed(tail.splitlines()):
@@ -45,7 +43,7 @@ def run_state(run, now: float | None = None,
         if ended:
             return ended
     try:
-        age = now - path.stat().st_mtime
+        age = now - stored(path).stat().st_mtime
     except OSError:
         return "unknown"
     if age <= stalled_after_s:

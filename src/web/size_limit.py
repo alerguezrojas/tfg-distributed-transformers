@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from src.i18n import tr
+from src.log_storage import content_size
 
 DEFAULT_MAX_BYTES = 1 << 30         # 1 GiB
 ENV_VAR = "PARAVIT_WEB_MAX_BYTES"
@@ -34,7 +35,7 @@ def too_large_note(path: Path | str, limit: int | None = None) -> str | None:
     (or does not exist)."""
     limit = max_bytes() if limit is None else limit
     try:
-        size = Path(path).stat().st_size
+        size = content_size(path)
     except OSError:
         return None
     if size <= limit:

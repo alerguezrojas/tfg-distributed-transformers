@@ -39,6 +39,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from src.log_storage import event_files, open_events, plain_name  # noqa: E402
 from src.models.elastic import (DEFAULT_SEED, FFN_TAGS, FFN_WIDTHS,  # noqa: E402
                                 width_at)
 
@@ -98,7 +99,7 @@ class Run:
 # ── Reading the runs ──────────────────────────────────────────────────────────
 
 def read_events(path: Path) -> list[dict]:
-    with open(path, encoding="utf-8") as f:
+    with open_events(path) as f:
         return [json.loads(line) for line in f if line.strip()]
 
 
@@ -106,7 +107,7 @@ def latest_events(model_dir: Path, seed: int = DEFAULT_RUN_SEED) -> Path | None:
     """The ``events_*.jsonl`` of the latest completed AMP run with ``seed`` in ``model_dir`` (by
     start time)."""
     best, best_t = None, -math.inf
-    for path in model_dir.glob("events_*.jsonl"):
+    for path in event_files(model_dir, recursive=False):
         events = read_events(path)
         start = next((e for e in events if e.get("type") == "run_start"), None)
         done = any(e.get("type") == "run_end" and e.get("status") == "completed" for e in events)
@@ -162,7 +163,7 @@ def load_run(model_dir: Path, seed: int = DEFAULT_RUN_SEED) -> Run | None:
         return None
     events = read_events(events_path)
     start = next(e for e in events if e["type"] == "run_start")
-    log = events_path.with_name(events_path.name.replace("events_", "train_")
+    log = events_path.with_name(plain_name(events_path).name.replace("events_", "train_")
                                 .replace(".jsonl", ".log"))
     batch = start["config"]["training"]["batch_size"]
     run = parse_run(model_dir.name, events, steps_per_epoch(log, batch))

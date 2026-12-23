@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src import performance_model as pm  # noqa: E402
+from src.log_storage import event_files, plain_name, read_event_text  # noqa: E402
 
 DATA = ROOT / "docs" / "research" / "datos"
 CALIBRATION = DATA / "memoria_bytes_guardados.csv"
@@ -240,7 +241,7 @@ def measure_calibration(path: Path = CALIBRATION) -> None:
 def run_peak(events: Path) -> tuple[dict, float] | None:
     """(run_start event, peak training memory in GB) of a finished AMP run, None otherwise."""
     start, peaks = None, []
-    for line in events.read_text(encoding="utf-8").splitlines():
+    for line in read_event_text(events).splitlines():
         e = json.loads(line)
         if e.get("type") == "run_start":
             start = e
@@ -282,7 +283,7 @@ def _params_m(arch: str, ncls: int, img: int) -> float:
 def _run_rows(root: Path) -> list[dict]:
     rows = []
     for pattern, arch in VALIDATION_RUNS.items():
-        for events in sorted(root.glob(f"{pattern}/events_*.jsonl")):
+        for events in (e for d in sorted(root.glob(pattern)) for e in event_files(d, recursive=False)):
             got = run_peak(events)
             if got is None:
                 continue
@@ -292,7 +293,7 @@ def _run_rows(root: Path) -> list[dict]:
             ncls = len(start["classes"])
             rows.append(_row(_gpu(start["env"]["devices"][0]), start["model"], arch, img,
                              cfg["training"]["batch_size"], round(peak, 3), _params_m(arch, ncls, img),
-                             None, ncls, events.relative_to(root).as_posix()))
+                             None, ncls, plain_name(events).relative_to(root).as_posix()))
     return rows
 
 
