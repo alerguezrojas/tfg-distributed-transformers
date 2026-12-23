@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 import subprocess
 import sys
 from pathlib import Path
@@ -475,6 +478,25 @@ def test_the_profile_cache_survives_a_new_process(tmp_path):
     assert second.model("vit_small_patch16_224", 3, 6, 512) is not None
     assert second.dataset("panda") == (3, 6) and second.dataset("panda") == (3, 6)
     assert [c[0] for c in seen] == ["model", "dataset"]
+
+
+def test_requests_at_the_same_time_profile_a_model_only_once(tmp_path):
+    seen, together = [], threading.Barrier(4)
+    profile = _fake_profiler(seen)
+
+    def slow(args):
+        time.sleep(0.2)                     # the others are waiting by now
+        return profile(args)
+
+    store = ProfileStore(tmp_path / "p.json", slow)
+
+    def ask(_):
+        together.wait(timeout=10)
+        return store.model("vit_small_patch16_224", 3, 6, 512)
+
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(ask, range(4)))
+    assert len(seen) == 1 and answers[0] is not None and all(a == answers[0] for a in answers)
 
 
 def test_a_lookup_without_computing_reports_pending(tmp_path):

@@ -6,6 +6,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- La web medía dos veces el mismo modelo si dos páginas lo pedían a la vez (unos 9 s cada una, en fila): la
+  segunda aprovecha ahora la medida de la primera.
 - `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a
   como las enseña cualquier visor. El entrenamiento no cambia.
 
