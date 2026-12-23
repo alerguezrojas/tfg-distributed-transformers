@@ -102,7 +102,8 @@ function Saved({ item, current, blocked, onRemoved }: {
           <Link
             to={{ search: compareSearch(state, search) }}
             aria-current={open ? "page" : undefined}
-            className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", open && "font-medium")}
+            // On a narrow screen the name keeps a readable width and the rest goes under it.
+            className={cn("min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere]", open && "font-medium")}
           >
             {item.name}
           </Link>
