@@ -210,7 +210,7 @@ export const en = {
   "classes.toMatrix": "Whole confusion matrix",
   "camev.open": "Where it looked at each epoch",
   "pace.batches": "Batch by batch",
-  "pace.batchesDesc": "Loss, learning rate and where each step went, from the events of the run.",
+  "pace.batchesDesc": "Loss, learning rate and where each step went, as the run recorded them.",
   "classes.colRecall": "Recall",
   "classes.recall": "Recall {value}",
   "classes.nearby": "{pct}% of the mistakes are one grade off.",

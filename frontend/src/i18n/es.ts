@@ -211,7 +211,7 @@ export const es: Record<MessageKey, string> = {
   "classes.toMatrix": "Matriz de confusión completa",
   "camev.open": "Dónde miró en cada época",
   "pace.batches": "Batch a batch",
-  "pace.batchesDesc": "Pérdida, learning rate y en qué se fue cada paso, según los eventos del run.",
+  "pace.batchesDesc": "Pérdida, learning rate y en qué se fue cada paso, tal como los guardó el run.",
   "classes.colRecall": "Recall",
   "classes.recall": "Recall {value}",
   "classes.nearby": "El {pct} % de los errores está a un grado de diferencia.",

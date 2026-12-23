@@ -33,8 +33,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - *Predictor → Benchmark* enseña el **entrenamiento corto de prueba** de los informes hechos con
   `--convergence-study`: la loss al subir el *learning rate* y la loss por paso.
 - El resumen de un run dice **en qué puesto queda** entre los de su dataset.
-- La consola de un run anterior al flujo de eventos dibuja la loss y el *learning rate* por batch desde su
-  `batch_metrics_*.csv` (48 runs en `logs/`).
+- *Entrenamiento → Ritmo* dibuja la loss y el *learning rate* por batch también en los runs anteriores al
+  flujo de eventos, desde su `batch_metrics_*.csv` (48 runs en `logs/`).
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y

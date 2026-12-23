@@ -5,13 +5,14 @@ import json
 import os
 import time
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from src.api.app import ROOT, create_app  # noqa: E402
-from src.api.training import MAX_POINTS, NEEDS_PACE, NEEDS_SYSTEM, _thin  # noqa: E402
+from src.api.training import MAX_POINTS, NEEDS_PACE, NEEDS_SYSTEM, _pace, _thin  # noqa: E402
 
 STAMP = "02122026_090000"
 FOLDER = ("logs", "local", "medmnist_breast", "single", "vit_tiny_patch16_224")
@@ -291,3 +292,9 @@ def test_real_run_with_system_samples():
     assert d["system"]["gpus"][0]["name"] == "Tesla V100-PCIE-32GB"
     assert d["pace"]["epochs"]["time_s"][:2] == pytest.approx([211.43534183502197, 193.28], abs=0.01)
     assert d["pace"]["epochs"]["samples_per_s"][0] == pytest.approx(38.09246363677783)
+
+
+def test_an_older_run_with_its_batch_table_is_not_asked_for_the_batch_monitor():
+    frame = pd.DataFrame({"epoch": [1], "epoch_time": [10.0]})
+    assert "batch-monitor" in _pace(None, frame).batch_hint
+    assert _pace(None, frame, batch_table=True).batch_hint == ""

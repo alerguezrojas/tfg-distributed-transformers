@@ -100,7 +100,7 @@ def _epoch_times(state: RunState | None, frame: pd.DataFrame) -> dict[int, float
     return out
 
 
-def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
+def _pace(state: RunState | None, frame: pd.DataFrame, batch_table: bool = False) -> schemas.TrainingPace:
     times = _epoch_times(state, frame)
     perf = epoch_performance(state.epoch_ends) if state is not None else pd.DataFrame()
     batches = batch_performance(state.batch_rows()) if state is not None else pd.DataFrame()
@@ -146,7 +146,7 @@ def _pace(state: RunState | None, frame: pd.DataFrame) -> schemas.TrainingPace:
     return schemas.TrainingPace(
         available=True, needs=_needs(NEEDS_PACE), epochs=pace_epochs, batches=pace_batches, kpis=kpis,
         diagnosis=schemas.PaceDiagnosis(level=level, text=text),
-        batch_hint="" if pace_batches else _needs(NEEDS_BATCH))
+        batch_hint="" if pace_batches or batch_table else _needs(NEEDS_BATCH))
 
 
 # ── System ─────────────────────────────────────────────────────────────────────────────────
@@ -193,7 +193,7 @@ def _system(state: RunState | None) -> schemas.TrainingSystem:
 def training_view(run: RunInfo, state: RunState | None, frame: pd.DataFrame,
                   epochs: list[int], live: bool) -> schemas.TrainingView:
     return schemas.TrainingView(
-        run_id=run.run_id, live=live, curves=_curves(frame, epochs), pace=_pace(state, frame),
+        run_id=run.run_id, live=live, curves=_curves(frame, epochs), pace=_pace(state, frame, run.batch_csv_path is not None),
         system=_system(state))
 
 
