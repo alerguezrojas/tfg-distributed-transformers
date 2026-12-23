@@ -10,6 +10,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   renombrarla o borrarla después. Se guardan en `logs/comparisons.json`, con la misma protección que las
   notas. Un enlace con runs que no se encuentran dice cuáles son
   ([`docs/web_v2.md`](docs/web_v2.md), "Comparaciones guardadas").
+- **Informe de un run desde la web**: la pestaña *Log* genera el informe HTML de `paravit report` en un
+  proceso aparte y deja abrirlo (aislado, sin acceso a la API) o descargarlo
+  ([`docs/web_v2.md`](docs/web_v2.md), "Informe de un run").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run

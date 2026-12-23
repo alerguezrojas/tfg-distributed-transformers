@@ -29,7 +29,7 @@ from src.api import (benchmark_routes, cases, compare, comparison_routes, datase
                      launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views, note_routes,
-                     predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
+                     predictor, predictor_routes, queue_routes, replay, report_routes, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api.index_store import IndexStore
 from src.api import write_security
@@ -475,7 +475,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
         for name, value in self._headers.items():
-            response.headers[name] = value
+            # A route that serves a page of its own says which policy it needs (the run report).
+            if name != "Content-Security-Policy" or name.lower() not in response.headers:
+                response.headers[name] = value
         # A run in progress changes under the page: never let a browser or proxy keep an answer
         # (a route whose answer changes rarely, like the example pictures of a dataset, says so itself).
         if request.url.path.startswith("/api/") and "cache-control" not in response.headers:
@@ -547,7 +549,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "note, comparison, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
+                              "note, comparison, download, benchmark and report routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -579,6 +581,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)
     app.include_router(benchmark_routes.router)
+    app.include_router(report_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")
