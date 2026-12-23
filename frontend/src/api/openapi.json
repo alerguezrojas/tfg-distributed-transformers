@@ -13235,6 +13235,347 @@
         "title": "Sweep",
         "type": "object"
       },
+      "SweepAdded": {
+        "properties": {
+          "already_queued": {
+            "title": "Already Queued",
+            "type": "boolean"
+          },
+          "first_position": {
+            "description": "Place in the queue of its first training; 0 if it already left.",
+            "title": "First Position",
+            "type": "integer"
+          },
+          "sweep_id": {
+            "title": "Sweep Id",
+            "type": "string"
+          },
+          "worker_started": {
+            "title": "Worker Started",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sweep_id",
+          "already_queued",
+          "worker_started",
+          "first_position"
+        ],
+        "title": "SweepAdded",
+        "type": "object"
+      },
+      "SweepCheck": {
+        "properties": {
+          "can_queue": {
+            "title": "Can Queue",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SweepValueCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "problem": {
+            "description": "What is wrong with the setting or its values; empty if nothing is.",
+            "title": "Problem",
+            "type": "string"
+          },
+          "total_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Estimated time of all of them, one after another; none if any has no estimate.",
+            "title": "Total S"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problem",
+          "items",
+          "warnings",
+          "total_s",
+          "can_queue"
+        ],
+        "title": "SweepCheck",
+        "type": "object"
+      },
+      "SweepForm": {
+        "additionalProperties": false,
+        "description": "A form and the setting that changes from one training to the next.",
+        "properties": {
+          "form": {
+            "$ref": "#/components/schemas/LaunchForm"
+          },
+          "key": {
+            "maxLength": 48,
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "form",
+          "key",
+          "values"
+        ],
+        "title": "SweepForm",
+        "type": "object"
+      },
+      "SweepItem": {
+        "properties": {
+          "best_val": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Best validation value of the metric of its run.",
+            "title": "Best Val"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "epochs_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epochs Done"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "metric_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was not launched.",
+            "title": "Reason"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "description": "waiting | launching | removed | discarded | interrupted, or the state of its job: running | finished | failed | unknown.",
+            "title": "State",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "entry_id",
+          "state",
+          "job_id",
+          "run_id",
+          "reason",
+          "metric_name",
+          "best_val",
+          "epochs_done",
+          "duration_s"
+        ],
+        "title": "SweepItem",
+        "type": "object"
+      },
+      "SweepRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm_warnings": {
+            "default": false,
+            "title": "Confirm Warnings",
+            "type": "boolean"
+          },
+          "form": {
+            "$ref": "#/components/schemas/LaunchForm"
+          },
+          "idempotency_key": {
+            "description": "Generated by the client, once per sweep.",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 48,
+            "title": "Key",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "maxLength": 120,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "form",
+          "key",
+          "values",
+          "idempotency_key"
+        ],
+        "title": "SweepRequest",
+        "type": "object"
+      },
+      "SweepValueCheck": {
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/EstimateView"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "problems",
+          "estimate"
+        ],
+        "title": "SweepValueCheck",
+        "type": "object"
+      },
+      "SweepView": {
+        "properties": {
+          "config": {
+            "title": "Config",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SweepItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "created",
+          "user",
+          "strategy",
+          "config",
+          "model",
+          "items"
+        ],
+        "title": "SweepView",
+        "type": "object"
+      },
       "SystemGpu": {
         "description": "Samples of one GPU. Lists are parallel to `t_s` (seconds since the first sample).",
         "properties": {
@@ -20007,6 +20348,164 @@
         "summary": "Modules and times of one training step",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/sweeps": {
+      "get": {
+        "description": "Newest first, each value with its place (waiting, running, finished...) and the best validation\nvalue of its run.",
+        "operationId": "list_sweeps_api_sweeps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SweepView"
+                  },
+                  "title": "Response List Sweeps Api Sweeps Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The latest sweeps",
+        "tags": [
+          "sweeps"
+        ]
+      },
+      "post": {
+        "description": "All its trainings, together at the end of the queue, or none. The same ``idempotency_key``\nreturns the first sweep and adds nothing.",
+        "operationId": "add_api_sweeps_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SweepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepAdded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a sweep",
+        "tags": [
+          "sweeps"
+        ]
+      }
+    },
+    "/api/sweeps/check": {
+      "post": {
+        "description": "What each value has wrong and what the predictor says of it, and the time of all of them.",
+        "operationId": "check_api_sweeps_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SweepForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check a sweep without queueing it",
+        "tags": [
+          "sweeps"
+        ]
+      }
+    },
+    "/api/sweeps/{sweep_id}": {
+      "delete": {
+        "description": "Only what has not started: the one that trains and the finished ones stay.",
+        "operationId": "cancel_api_sweeps__sweep_id__delete",
+        "parameters": [
+          {
+            "description": "Sweep id (20260101_120000_ab12).",
+            "in": "path",
+            "name": "sweep_id",
+            "required": true,
+            "schema": {
+              "description": "Sweep id (20260101_120000_ab12).",
+              "pattern": "^[0-9]{8}_[0-9]{6}_[0-9a-f]{4}$",
+              "title": "Sweep Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SweepView"
+                  },
+                  "title": "Response Cancel Api Sweeps  Sweep Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take the rest of a sweep out of the queue",
+        "tags": [
+          "sweeps"
         ]
       }
     }

@@ -49,6 +49,7 @@ from src.api import (
     replay,
     report_routes,
     schemas,
+    sweep_routes,
     training,
     xray,
 )
@@ -608,6 +609,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)
+    app.include_router(sweep_routes.router)
     app.include_router(dataset_routes.router)
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)

@@ -10,6 +10,7 @@ from torch.nn.parallel import DistributedDataParallel as DDP
 
 from src.models.elastic import width_at
 from src.models.vit import TimmClassifier
+from src.training.process_group import close_process_group
 
 STEPS = 6
 
@@ -18,23 +19,20 @@ def _worker(rank, port, tmp):
     os.environ["MASTER_ADDR"] = "127.0.0.1"
     os.environ["MASTER_PORT"] = str(port)
     dist.init_process_group("gloo", rank=rank, world_size=2)
-    try:
-        torch.manual_seed(100 + rank)          # el entrenamiento siembra seed + rank
-        model = TimmClassifier("matvit_tiny_patch16_224", num_classes=3, pretrained=False,
-                               img_size=32)
-        ddp = DDP(model)                       # difunde los pesos del rank 0
-        opt = torch.optim.SGD(ddp.parameters(), lr=0.05)
-        widths = []
-        for _ in range(STEPS):
-            opt.zero_grad()
-            ddp(torch.randn(2, 3, 32, 32)).sum().backward()   # lotes distintos por rank
-            opt.step()
-            widths.append(model.backbone.last_width)
-        flat = torch.cat([p.detach().flatten() for p in model.parameters()])
-        torch.save({"widths": widths, "w": flat}, f"{tmp}/r{rank}.pt")
-        dist.barrier()
-    finally:
-        dist.destroy_process_group()
+    torch.manual_seed(100 + rank)          # el entrenamiento siembra seed + rank
+    model = TimmClassifier("matvit_tiny_patch16_224", num_classes=3, pretrained=False,
+                           img_size=32)
+    ddp = DDP(model)                       # difunde los pesos del rank 0
+    opt = torch.optim.SGD(ddp.parameters(), lr=0.05)
+    widths = []
+    for _ in range(STEPS):
+        opt.zero_grad()
+        ddp(torch.randn(2, 3, 32, 32)).sum().backward()   # lotes distintos por rank
+        opt.step()
+        widths.append(model.backbone.last_width)
+    flat = torch.cat([p.detach().flatten() for p in model.parameters()])
+    torch.save({"widths": widths, "w": flat}, f"{tmp}/r{rank}.pt")
+    close_process_group()
 
 
 def test_both_ranks_draw_the_same_width_every_step(tmp_path):
