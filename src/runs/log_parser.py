@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.web.size_limit import too_large_note
+from src.runs.size_limit import too_large_note
 
 # ── Simple-trace patterns ────────────────────────────────────────────────────
 _SIMPLE_EPOCH = re.compile(r"── Epoch (\d+)/(\d+)")
@@ -68,7 +68,7 @@ _COLS = [
 def parse_log(log_path: Path, max_bytes: int | None = None) -> pd.DataFrame:
     """Return one-row-per-epoch DataFrame from a training log file.
 
-    A log over the size limit (src/web/size_limit.py) is not read: the frame is empty and its
+    A log over the size limit (src/runs/size_limit.py) is not read: the frame is empty and its
     ``attrs["too_large"]`` says why."""
     note = too_large_note(log_path, max_bytes)
     if note:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.web.perclass_parser import parse_perclass_csv
+from src.runs.perclass_parser import parse_perclass_csv
 
 #: A class this low in every run was never detected.
 NEVER_DETECTED = 0.01

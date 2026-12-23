@@ -17,7 +17,7 @@ quiere una interfaz que se vea y se sienta como un producto.
 
 ## 2. Qué se reutiliza
 
-Casi nada se escribe de nuevo. Los módulos de `src/web/*.py` son la lógica de la web: `run_registry` (descubrir runs), `run_summary` y
+Casi nada se escribe de nuevo. Los módulos de `src/runs/` y `src/views/` (hasta el 23/12/2026, `src/web/`) son la lógica de la web: `run_registry` (descubrir runs), `run_summary` y
 `analysis/verdict.py` (estado y veredicto), `run_meta`, `run_details`, `events_reader`,
 `inspector_data` (`layer_matrix`), `architecture_view`, `arch_figure`, `launch_form`… La API los
 llama y da forma JSON a lo que devuelven; no hay lógica duplicada. Dos retoques mínimos para poder
@@ -43,7 +43,7 @@ quejara, basta fijar TypeScript 5.9.
 ## 4. Arquitectura
 
 ```
-logs/  --lee-->  src/web/*.py (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
+logs/  --lee-->  src/runs/, src/views/ (lógica pura)  -->  src/api/  (FastAPI, solo lectura)
                                                     |-- /api/*          JSON tipado (esquema OpenAPI en /openapi.json)
                                                     '-- /               frontend/dist (SPA)
 ```
@@ -95,7 +95,7 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `/openapi.json` se mantiene (`pnpm gen:api` lo lee).
 - **Un spec de arquitectura mal formado no da 500**: `architecture_view` degrada a `svg=null` con
   una nota y la tabla genérica de módulos.
-- **Tope de tamaño** (`src/web/size_limit.py`): un `events_*.jsonl` (sin
+- **Tope de tamaño** (`src/runs/size_limit.py`): un `events_*.jsonl` (sin
   comprimir) o un `train_*.log` por encima de 1 GB (`PARAVIT_WEB_MAX_BYTES` lo cambia, en bytes) no se lee entero:
   el run se muestra como *Too large for the web*, con el motivo.
 
@@ -279,7 +279,7 @@ false` y una razón. Sin `epoch`, la época es la mejor del veredicto si tiene d
 una época sin `.npz` da 400 (`k` fuera de rango, 404; `layer` no válido, 400). Los `.npz` respetan el
 tope de `size_limit` y las imágenes se cachean (LRU de 64).
 
-**Imágenes originales (PANDA).** `src/web/case_images.py` (puro, sin torch) reconstruye la partición
+**Imágenes originales (PANDA).** `src/explore/case_images.py` (puro, sin torch) reconstruye la partición
 de validación como `PandaDataset`: `train.csv` unido a `splits.csv` por `image_id`, solo `split ==
 "val"`, los centros de `data.providers.val` si los hay y **ordenado por `image_id`** (no por el
 orden de `train.csv`). La posición `indices[panel[k]]` da la biopsia; el mosaico está en
@@ -585,7 +585,7 @@ proceso hijo (`python -m src.api.profile_worker`, uno a la vez, con tiempo lími
 guarda en memoria y en `~/.cache/paravit/web_profiles.json`. Los errores de los 186 runs se calculan
 en un hilo de fondo (`RunEngine`, unos 2 min en frío) y las respuestas llevan `done`/`total`/`running`
 para que la página los muestre mientras avanzan. Las tablas de fórmulas salen de
-`src/web/predictor_tables.py`.
+`src/views/predictor_tables.py`.
 
 ## 5. Desarrollar y construir
 
@@ -846,7 +846,7 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
   buscador. `GET /api/explore/models`, `/explore/models/search` y `/explore/datasets`.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
-- **Comprobar un run** (`src/web/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
+- **Comprobar un run** (`src/runs/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el
   entrenamiento frente a su predicción y a un benchmark de la misma configuración.
 
 **Lanzar un benchmark** (`src/jobs/benchmarks.py`, `POST /api/benchmarks`) está en *Lanzar*, pestaña *Benchmark* (`/launch?view=benchmark`; con

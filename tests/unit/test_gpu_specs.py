@@ -85,7 +85,7 @@ def test_detect_all_runs_without_crashing():
 
 def test_benchmark_parser_reads_gpu_block(tmp_path):
     """The benchmark parser must round-trip the #gpu block into meta['gpu']."""
-    from src.web.benchmark_parser import parse_benchmark_csv
+    from src.runs.benchmark_parser import parse_benchmark_csv
 
     csv = tmp_path / "benchmark_test.csv"
     csv.write_text(

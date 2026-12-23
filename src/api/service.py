@@ -1,4 +1,4 @@
-"""Datos de la API: reutiliza la lógica de ``src/web`` y la deja en el formato
+"""Datos de la API: reutiliza la lógica de ``src/runs`` y ``src/views`` y la deja en el formato
 de ``schemas.py``. Solo lee ``logs/``.
 
 Un run se identifica por su sello de tiempo (``DDMMYYYY_HHMMSS``): es la clave con la que
@@ -31,20 +31,20 @@ from src.data.cards import card_of
 from src.log_storage import stored
 from src.run_manifest import read_manifest
 from src.run_notes import NotesFile
-from src.web.architecture_view import as_layer_events, drawable_nodes, short
-from src.web.compare_tables import METRIC_LABELS
-from src.web.eval_parser import parse_eval_csv
-from src.web.events_reader import FINAL_STATES, RunState
-from src.web.inspector_data import layer_matrix
-from src.web.log_parser import load_epoch_frame
-from src.web.run_details import command_of, run_settings
-from src.web.run_meta import (
+from src.views.architecture_view import as_layer_events, drawable_nodes, short
+from src.views.compare_tables import METRIC_LABELS
+from src.runs.eval_parser import parse_eval_csv
+from src.runs.events_reader import FINAL_STATES, RunState
+from src.runs.inspector_data import layer_matrix
+from src.runs.log_parser import load_epoch_frame
+from src.runs.run_details import command_of, run_settings
+from src.runs.run_meta import (
     F1, MetricInfo, has_values, load_run_meta, long_name_text, metric_info, resolve_metric,
 )
-from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
-from src.web.run_select import gpu_count
-from src.web.size_limit import max_bytes
-from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
+from src.runs.run_registry import RunInfo, discover_runs, timestamp_sort_key
+from src.runs.run_select import gpu_count
+from src.runs.size_limit import max_bytes
+from src.runs.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
 from src.i18n import LANGS, get_lang, tr, use_lang
 
 _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")

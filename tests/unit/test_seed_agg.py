@@ -6,11 +6,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.web.run_meta import QWK, RunMeta
-from src.web.run_registry import RunInfo
-from src.web.seed_agg import (
+from src.runs.run_meta import QWK, RunMeta
+from src.runs.run_registry import RunInfo
+from src.runs.seed_agg import (
     build_series, curve_band, fmt_mean_std, group_runs, mean_std, run_numbers)
-from src.web.compare_summary import summary_frame
+from src.views.compare_summary import summary_frame
 
 
 def _df(qwk, epoch_time=10.0):

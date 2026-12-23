@@ -7,7 +7,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.web.confusion_matrix_parser import (
+from src.runs.confusion_matrix_parser import (
     top_confusions, top_confusions_by_lift,
 )
 

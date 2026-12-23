@@ -987,7 +987,7 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los
-        runs que solo difieren en la semilla (`src/web/seed_agg.py`).
+        runs que solo difieren en la semilla (`src/runs/seed_agg.py`).
   - [ ] Métricas por *rank* en DDP (rezagados; cómputo frente a comunicación).
   - [ ] Duplicados y fuga entre particiones (hash/embeddings; por paciente).
   - [ ] Perfil puntual con `torch.profiler` (traza Perfetto) y exportador opcional a TensorBoard.

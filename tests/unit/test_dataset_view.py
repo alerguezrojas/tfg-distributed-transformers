@@ -3,8 +3,8 @@ files hold (class mix of the validation set, thumbnails of the fixed panel)."""
 
 import numpy as np
 
-from src.web.dataset_view import inspect_dir_of, val_class_counts
-from src.web.run_registry import RunInfo
+from src.explore.dataset_view import inspect_dir_of, val_class_counts
+from src.runs.run_registry import RunInfo
 
 
 def _inspect(tmp_path, with_thumbs=True, with_val_targets=True):

@@ -16,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-from src.web.data_paths import dataset_root
+from src.explore.data_paths import dataset_root
 
 DATASET = "panda"
 DEFAULT_MOSAIC_DIR = "mosaics_l1_16x256"      # DEFAULT_MOSAIC_DIR of src/data/panda.py

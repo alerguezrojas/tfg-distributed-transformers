@@ -5,7 +5,7 @@ heads, channels per stage, kernels, expansion ratios… are read from the module
 that was built (nothing is typed in per model), and the output shape of every stage is
 measured (a CPU forward pass with hooks, or the shapes the architecture monitor already took
 from the training batch). The result is a JSON-serialisable dict that the figure
-(``src/web/arch_figure.py``), the web table and the ``paravit arch`` command draw.
+(``src/views/arch_figure.py``), the web table and the ``paravit arch`` command draw.
 
 Families with a formal description in the literature: ViT/DeiT/BEiT (Dosovitskiy et al.
 2021), Swin and Swin V2 (Liu et al. 2021, 2022), ConvNeXt (Liu et al. 2022), ResNet (He et al.

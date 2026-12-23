@@ -10,8 +10,8 @@ from collections.abc import Sequence
 
 import pandas as pd
 
-from src.web.run_meta import MetricInfo
-from src.web.seed_agg import Series, mean_std
+from src.runs.run_meta import MetricInfo
+from src.runs.seed_agg import Series, mean_std
 
 # Validation metrics offered in the matrix, with the name shown to the user.
 METRIC_LABELS = {"val_f1": "F1", "val_auc": "AUC", "val_qwk": "QWK", "val_acc": "Accuracy",

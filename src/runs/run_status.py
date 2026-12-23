@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 from src.log_storage import read_tail, stored
-from src.web.events_reader import (
+from src.runs.events_reader import (
     COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FINAL_STATES, INTERRUPTED, RUNNING,
     STALLED, _TAIL_BYTES, parse_event,
 )

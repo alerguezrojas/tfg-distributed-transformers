@@ -1,10 +1,10 @@
-"""Pure helpers of the Inspector's Architecture view (src/web/architecture_view.py)."""
+"""Pure helpers of the Inspector's Architecture view (src/views/architecture_view.py)."""
 import math
 
 import numpy as np
 import pytest
 
-from src.web.architecture_view import (
+from src.views.architecture_view import (
     as_layer_events, color_range, diagnose, drawable_nodes, entropy_matrix, fmt_params,
     generic_rows, block_count, nearest_layers, samples, scaled, short, spec_of, stage_rows, values,
 )

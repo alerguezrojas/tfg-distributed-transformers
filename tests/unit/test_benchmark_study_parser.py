@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 
-from src.web.benchmark_parser import parse_benchmark_csv
+from src.runs.benchmark_parser import parse_benchmark_csv
 
 
 def _write_csv_with_study(tmp: Path) -> Path:

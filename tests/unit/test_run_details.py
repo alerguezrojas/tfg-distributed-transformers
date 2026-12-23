@@ -1,12 +1,12 @@
-"""Settings of a run for the Details tab (src/web/run_details.py)."""
+"""Settings of a run for the Details tab (src/runs/run_details.py)."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from src.run_manifest import build_manifest, write_manifest
-from src.web.run_details import command_of, flatten_config, run_settings
-from src.web.run_meta import RunMeta
-from src.web.run_registry import RunInfo
+from src.runs.run_details import command_of, flatten_config, run_settings
+from src.runs.run_meta import RunMeta
+from src.runs.run_registry import RunInfo
 
 
 def _run(tmp_path: Path, **kw) -> RunInfo:

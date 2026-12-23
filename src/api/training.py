@@ -1,6 +1,6 @@
 """Pestañas *Training* y *Log* de la página Run: ritmo, sistema y registro de un run.
 
-Reutiliza la lógica pura de ``src/web`` (``inspector_data``: ``system_frames``, ``energy_wh``,
+Reutiliza la lógica pura de ``src/runs`` (``inspector_data``: ``system_frames``, ``energy_wh``,
 ``batch_performance``, ``diagnose_data_wait``; ``log_anomalies``) y solo lee ficheros ya
 descubiertos en el ``RunInfo``: el id de la URL nunca forma parte de una ruta. Sin torch.
 Las curvas por época (pérdidas, métricas de validación, test) salen de ``RunDetail``;
@@ -16,15 +16,15 @@ import pandas as pd
 
 from src.api import schemas
 from src.api.service import _num
-from src.web.events_reader import RunState
+from src.runs.events_reader import RunState
 from src.i18n import cat, tr
-from src.web.inspector_data import (
+from src.runs.inspector_data import (
     batch_performance, diagnose_data_wait, energy_wh, epoch_performance, system_frames, unsampled_s,
 )
-from src.web.log_anomalies import is_anomaly
-from src.web.run_meta import has_values
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.runs.log_anomalies import is_anomaly
+from src.runs.run_meta import has_values
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 MAX_POINTS = 600            # samples per series of the System charts (longer ones are thinned)
 MAX_BATCH_POINTS = 1500     # points of the per-batch chart

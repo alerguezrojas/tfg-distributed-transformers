@@ -1,6 +1,6 @@
 """Datos de "Inside the model" (fase 2 de la web v2): estudio por capas, figura de la arquitectura,
 atención, histogramas y alertas. Solo da forma JSON a lo que ya calculan ``src/analysis/layer_study``
-y ``src/web`` (``architecture_view``, ``arch_figure``, ``inspector_data``); no calcula nada nuevo.
+y de ``src/views`` y ``src/runs`` (``architecture_view``, ``arch_figure``, ``inspector_data``); no calcula nada nuevo.
 Cada función recibe el estado plegado de los eventos del run (``None`` si no los tiene) y degrada
 con una razón legible cuando falta lo que necesita.
 """
@@ -16,14 +16,14 @@ import numpy as np
 from src.analysis import layer_study as ls
 from src.api import schemas
 from src.api.service import LAYER_METRICS, LayerMetric, _num
-from src.web.arch_figure import FAMILY_LABEL, caption, render_svg
-from src.web.architecture_view import (
+from src.views.arch_figure import FAMILY_LABEL, caption, render_svg
+from src.views.architecture_view import (
     NODE_METRICS, UNIT_METRICS, block_count, diagnose, entropy_matrix, generic_rows,
     nearest_layers, node_label, samples, short, spec_of, stage_rows, values,
 )
-from src.web.events_reader import MAX_ALERTS, RunState
+from src.runs.events_reader import MAX_ALERTS, RunState
 from src.i18n import pct as pct_text, tr
-from src.web.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
+from src.runs.inspector_data import alert_frame, histograms_for_epoch, thin_epochs
 
 _RIDGE_EPOCHS = 14
 

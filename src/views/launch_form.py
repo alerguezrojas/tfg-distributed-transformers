@@ -1,6 +1,6 @@
 """Logic of the Launch page: form options, the ``JobSpec`` and the estimate.
 
-The page (``src/web/tabs/launch.py``) only draws widgets. What each strategy needs from the GPUs,
+The page (``frontend/src/pages/Launch.tsx``) only draws the form. What each strategy needs from the GPUs,
 how the form values become a ``JobSpec`` and what the analytic predictor says about it lives
 here, so it can be tested without a browser. Nothing in this module imports torch: the model
 profile (needed only for models outside the curated table) is imported where it is used.
@@ -22,7 +22,7 @@ from src.performance_model import (
     ModelSpec, estimate_vram_gb, gpu_spec, predict,
 )
 from src.training.strategies import available_strategies, get_strategy
-from src.web import run_estimate
+from src.runs import run_estimate
 
 #: Words that mark a config as not meant to be launched from the form.
 _EXCLUDED_WORDS = ("demo", "test")

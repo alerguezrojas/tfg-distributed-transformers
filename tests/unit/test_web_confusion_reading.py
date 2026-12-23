@@ -1,8 +1,8 @@
-"""Reading of the confusion matrix of a single-label run (src/web/confusion_reading.py)."""
+"""Reading of the confusion matrix of a single-label run (src/views/confusion_reading.py)."""
 import numpy as np
 import pandas as pd
 
-from src.web.confusion_reading import (cell_counts, is_single_label, matrix_in_order,
+from src.views.confusion_reading import (cell_counts, is_single_label, matrix_in_order,
                                        read_matrix, top_mistake, within_one_grade)
 
 GRADES = ["ISUP 0", "ISUP 1", "ISUP 2", "ISUP 3"]

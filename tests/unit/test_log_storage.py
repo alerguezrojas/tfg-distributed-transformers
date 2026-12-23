@@ -17,10 +17,10 @@ from src.api.service import RunStore
 from src.remote import sync
 from src.reporting.data import load_run, resolve_run
 from src.run_manifest import read_run_start
-from src.web.events_reader import EventsFollower
-from src.web.run_registry import discover_runs
-from src.web.run_status import run_state
-from src.web.size_limit import too_large_note
+from src.runs.events_reader import EventsFollower
+from src.runs.run_registry import discover_runs
+from src.runs.run_status import run_state
+from src.runs.size_limit import too_large_note
 
 STAMP = "01122026_100000"
 OLD = time.time() - 3 * ls.MIN_AGE_S

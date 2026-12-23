@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from src.web import compare_tables as ct
-from src.web.run_meta import F1
-from src.web.run_status import run_state
-from src.web.seed_agg import Series
+from src.views import compare_tables as ct
+from src.runs.run_meta import F1
+from src.runs.run_status import run_state
+from src.runs.seed_agg import Series
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -16,7 +16,7 @@ from typing import NamedTuple
 
 from src.api import schemas
 from src.data.cards import card_of
-from src.web.run_meta import metric_info
+from src.runs.run_meta import metric_info
 
 # Un run en marcha aún no tiene una cifra final con la que competir.
 _NOT_FINAL = {"running", "waiting"}

@@ -2,7 +2,7 @@
 
 The web opens each page with a conclusion instead of charts. The caller normalises whatever
 it has (the events stream, an ``epoch_metrics_*.csv``) into a :class:`RunSnapshot`
-(``src/web/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
+(``src/runs/verdict_adapters.py`` does it for the web) and :func:`verdict` returns a
 :class:`Verdict`. The text is English unless the request asks for Spanish (``src/i18n.py``: the API sets the
 language). Contract: ``docs/inspeccion.md``.
 

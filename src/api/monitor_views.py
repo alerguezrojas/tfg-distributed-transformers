@@ -1,7 +1,7 @@
 """Embeddings, dinámica de los datos y evolución del Grad-CAM de "Inside the model".
 
 Da forma JSON a lo que ya calculan ``src/analysis/projection.py``, ``src/analysis/dynamics.py`` y
-``src/web/inspector_data.py``; aquí solo se cargan los
+``src/runs/inspector_data.py``; aquí solo se cargan los
 ``epoch_NNN.npz`` del monitor, se elige la época y se escribe la razón cuando falta algo. Los
 ficheros se localizan con los ayudantes de ``cases`` (el id del run, la época y ``k`` nunca forman
 parte de una ruta). Sin torch.
@@ -18,10 +18,10 @@ from src.analysis.projection import project_2d
 from src.api import cases, schemas
 from src.api.service import _num
 from src.i18n import get_lang, tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.inspector_data import predicted_label, prediction_table, primary_label, thin_epochs
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.inspector_data import predicted_label, prediction_table, primary_label, thin_epochs
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 REGIONS = ("easy", "ambiguous", "hard")      # the order of the counts and the legend
 DEFAULT_STRIP = 8                            # epochs of the Grad-CAM evolution strip

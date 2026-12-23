@@ -1,9 +1,9 @@
-"""``RunInfo``: what a run is called and what its log says (src/web/run_registry.py)."""
+"""``RunInfo``: what a run is called and what its log says (src/runs/run_registry.py)."""
 
 
 def test_run_info_csv_attributes_present():
     """RunInfo must have the expected CSV attributes."""
-    from src.web.run_registry import RunInfo
+    from src.runs.run_registry import RunInfo
     import dataclasses
     fields = {f.name for f in dataclasses.fields(RunInfo)}
     assert "epoch_csv_path" in fields
@@ -16,7 +16,7 @@ def test_run_info_label_format():
     """RunInfo.label: compact — date+time, env, short model; the defaults
     (simple trace, fp32, single mode) are implicit; deep/mode/precision are
     tagged so e.g. the Kaggle AMP runs are distinguishable in the selector."""
-    from src.web.run_registry import RunInfo
+    from src.runs.run_registry import RunInfo
     from pathlib import Path
     import tempfile
 
@@ -54,7 +54,7 @@ def test_run_info_label_format():
 
 def test_read_precision_from_log(tmp_path):
     """discover_runs must read precision= from the log's config header line."""
-    from src.web.run_registry import _read_precision
+    from src.runs.run_registry import _read_precision
 
     log = tmp_path / "train_10062026_203609.log"
     log.write_text(

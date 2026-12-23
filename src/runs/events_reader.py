@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from src.log_storage import content_size, open_events, stored
-from src.web.size_limit import too_large_note
+from src.runs.size_limit import too_large_note
 
 SUPPORTED_VERSION = 1
 MAX_BATCHES = 2000                  # per-batch events kept in memory (most recent)
@@ -83,7 +83,7 @@ class RunState:
     mtime: float | None = None              # file mtime, set by the follower
     n_events: int = 0
     n_ignored: int = 0                      # unparseable lines + unknown types/versions
-    too_large: str = ""                     # why the file was not read (src/web/size_limit.py)
+    too_large: str = ""                     # why the file was not read (src/runs/size_limit.py)
 
     # ── folding ────────────────────────────────────────────────────────────────
 
@@ -265,7 +265,7 @@ class EventsFollower:
 
     def __init__(self, path: Path | str, max_bytes: int | None = None):
         self.path = Path(path)
-        self.max_bytes = max_bytes          # None: the limit of src/web/size_limit.py
+        self.max_bytes = max_bytes          # None: the limit of src/runs/size_limit.py
         self.offset = 0
         self.state = RunState()
 

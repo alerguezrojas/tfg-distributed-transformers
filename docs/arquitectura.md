@@ -313,10 +313,10 @@ Los tests usan un generador de directorios sintéticos
 (`tests/fixtures/make_inspect_fixture.py`) que cumple exactamente el contrato.
 
 La API de la web (`src/api/errors.py`, `monitor_views.py`, `training.py`) lo consume:
-`src/web/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
+`src/runs/inspector_data.py` reúne los helpers puros (tablas de muestras, matrices de capas,
 superposición de Grad-CAM) y `EventsFollower` guarda, acotados, los
 eventos `system`, `layers`, `histograms` (pesos y gradientes), `monitor_start`, `inspection` y `alert`.
-`src/web/inspector_stats.py` reúne los helpers puros de las vistas clínicas (IC, punto de operación,
+`src/views/inspector_stats.py` reúne los helpers puros de las vistas clínicas (IC, punto de operación,
 subgrupos, interpretación de la calibración). `tests/fixtures/make_inspector_run.py` genera un run completo
 (eventos + `inspect_<ts>/`) para los tests.
 
@@ -330,7 +330,7 @@ carpeta o sello; leer los eventos), `evaluation.py` (estadística con `src/analy
 elegida), `figures.py` (plotly), `tripod.py` (lista TRIPOD+AI y su estado por ítem), `render.py`
 (HTML, tablas y estilo, sin plantillas ni recursos externos) y `report.py` (secciones y
 `build_report`/`write_report`). Reutiliza `parse_event`, `system_frames`, `energy_wh` y los
-helpers de imagen de `src/web/`. Tests: `tests/unit/test_reporting.py`.
+helpers de imagen de `src/runs/`. Tests: `tests/unit/test_reporting.py`.
 
 ---
 
@@ -669,7 +669,8 @@ La interfaz principal (`uv run paravit.py web`). Diseño, rutas y reglas en [web
 |---|---|---|
 | Frontend | `frontend/` (React, TypeScript, Vite) | Páginas y gráficas. Los tipos salen del esquema de la API (`pnpm gen:api`) |
 | API | `src/api/` (FastAPI) | Sirve los runs como JSON y el frontend construido. `RunStore` (`service.py`) guarda lo leído por versión de fichero: en memoria y, los runs terminados, en un índice SQLite desechable (`index_store.py`) |
-| Lectura | `src/web/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis |
+| Lectura | `src/runs/`, `src/analysis/` | Parsers de `logs/`, veredictos y análisis |
+| Vistas | `src/views/` | Figuras, tablas y formularios de las páginas, sin interfaz |
 | Procesos | `src/jobs/` | Entrenamientos, cola, benchmarks y descargas, siempre como procesos aparte |
 | Catálogos | `src/explore/`, `src/models/cards.py`, `src/data/cards.py` | Redes y datasets, los usados y los que se pueden descargar |
 
@@ -679,21 +680,29 @@ con token y se apagan con `--read-only`. La fuente son siempre los
 ficheros de `logs/`; el índice solo evita releerlos en cada arranque
 ([evaluación](research/web_datos_y_despliegue.md)).
 
-### Lectura de `logs/` (`src/web/`)
+### Lectura de `logs/` y vistas (`src/runs/`, `src/views/`)
 
 Módulos **puros** (sin torch y sin la API) que convierten los ficheros de un run en datos. Los usan la
-API, el informe (`src/reporting/`) y la CLI. No hay interfaz en esta carpeta.
+API, el informe (`src/reporting/`) y la CLI. `src/views/` usa `src/runs/`, nunca al revés, y ninguna de
+las dos importa `src.api`; `tests/unit/test_layers.py` lo comprueba.
 
 | Módulos | Qué hacen |
 |---|---|
+| **`src/runs/`** | |
 | `run_registry`, `run_meta`, `run_select`, `run_status` | Descubrir los runs de `logs/` (`RunInfo`), su configuración, su métrica principal y su estado |
 | `events_reader` | Lector incremental de `events_*.jsonl` (`EventsFollower`, `RunState`) |
 | `log_parser`, `perclass_parser`, `confusion_matrix_parser`, `eval_parser`, `benchmark_parser` | Un lector por tipo de fichero |
-| `run_summary`, `verdict_adapters`, `run_details`, `log_anomalies` | Resumen, veredicto, ajustes y avisos de un run |
-| `compare_*`, `seed_agg` | Comparar runs: tabla, frase, por clase, speedup y agregación por semilla |
-| `inspector_data`, `inspector_stats`, `confusion_reading`, `case_images` | Errores, capas y sistema de un run inspeccionado |
-| `predictor_*`, `run_prediction`, `run_estimate`, `run_check` | El predictor frente a lo medido |
-| `launch_form`, `data_paths`, `dataset_*`, `size_limit` | Formulario de Lanzar, rutas y datos de los datasets, tope de tamaño |
+| `run_summary`, `verdict_adapters`, `run_details`, `log_anomalies`, `seed_agg` | Resumen, veredicto, ajustes, avisos y agregación por semilla |
+| `inspector_data` | Capas, muestras y sistema de un run inspeccionado |
+| `run_prediction`, `run_estimate`, `run_check` | El predictor frente a lo medido |
+| `size_limit` | Tope de tamaño de lo que se lee entero |
+| **`src/views/`** | |
+| `compare_*` | Comparar runs: tabla, frase, por clase y speedup |
+| `arch_figure`, `architecture_view` | La figura formal de la red |
+| `inspector_stats`, `confusion_reading` | Errores de un run: lectura clínica y matriz de confusión |
+| `predictor_*`, `launch_form` | Páginas Predictor y Lanzar |
+| **`src/explore/`** | |
+| `data_paths`, `dataset_*`, `case_images` | Rutas y datos de los datasets de esta máquina |
 
 **Runs en marcha.** `EventsFollower` guarda el desplazamiento en bytes y solo lee lo añadido a
 `events_*.jsonl` (esquema en [eventos.md](eventos.md)); descarta la última línea si no parsea y la
@@ -710,6 +719,6 @@ El panel de Streamlit que hubo hasta diciembre de 2026 se retiró al alcanzar la
 
 **Predicción de calidad honesta (`predict_quality`, 18/06/26):** la F1 esperada ya **no** es una tabla histórica plana que ignoraba el tamaño del dataset (devolvía 0.68 para vit_base aunque fuera el subset de 5000, real ≈ 0.55). Ahora usa la ley de escalado por datos `F1_inf(N) = F1_full − k·log10(N_full/N)`, calibrada con dos puntos reales (vit_base full=0.68 / subset-5000=0.55 → k≈0.078; vit_tiny subset-5000 → 0.27, también medido). Curva de aprendizaje saturante estándar, banda de incertidumbre por confianza, etiquetada honestamente como **empirical prior** (no medición — el estudio de convergencia sigue siendo la vía medida). `PerformancePredictor (src/benchmark/predictor.py)` delega en este motor y le pasa el tamaño real del split. Rama: `feature/unified-prediction-engine`.
 
-**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y la página del run enseña su resultado en test (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/web/eval_parser.py`.
+**`scripts/eval.py` — evaluación en TEST (arreglado 18/06/26):** estaba **roto** (llamaba a `build_model(dropout=…)`, kwarg inexistente → reventaba; por eso nunca generó un `test_*.csv`). Corregido + endurecido (guard de split vacío, `--metadata`, `--max-batches`). Verificado end-to-end. Su salida (`test_*.csv`: per-clase + fila `# aggregate`) ya **se muestra en la web**: `run_registry` empareja cada `test_<sello>.csv` con el run de ese sello (los que no tienen sello de ningún run quedan sin asignar) y la página del run enseña su resultado en test (F1 macro @0.5 y @umbral óptimo, accuracy, clases con F1=0) — el número honesto final, separado de la validación. Parser: `src/runs/eval_parser.py`.
 
 **Specs de GPU** (`src/gpu_specs.py`): deriva núcleos CUDA y Tensor de cada GPU a partir de su compute capability (→ arquitectura → cores/SM) × nº de SMs (V100 5120/640, T4 2560/320, RTX 3060 Ti 4864/152). El `benchmark.py` los registra (bloque CSV `#gpu`) y acepta `--device INDEX`; el predictor analítico los usa para estimar `r_c`.

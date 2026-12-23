@@ -22,9 +22,9 @@ from src.analysis._common import predict
 from src.api import cases, schemas
 from src.api.service import _num
 from src.i18n import tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 SIG_MAPS = 3            # significant digits of the map values (a float16 has about three)
 SIG_STATS = 4           # ... of the statistics and times of the step

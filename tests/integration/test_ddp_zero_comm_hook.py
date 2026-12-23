@@ -306,7 +306,7 @@ def test_ddp_variant_is_read_from_the_config_line():
 
 
 def test_the_estimate_does_not_predict_zero_or_compressed_ddp_runs():
-    from src.web.run_estimate import estimate_run, inputs_from_run
+    from src.runs.run_estimate import estimate_run, inputs_from_run
     base = dict(model="vit_tiny_patch16_224", dataset="x", mode="ddp", precision="amp",
                 manifest=None, fallback_sizes=(1000, 300), fallback_gpu=("Tesla T4", "test"),
                 dataset_info=lambda _n: (3, 5))

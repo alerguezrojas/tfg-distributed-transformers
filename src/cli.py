@@ -1005,7 +1005,7 @@ def arch(
     forward pass of a zero image) and, with --out, the figure of the paper of its family (ViT,
     Swin, ConvNeXt, ResNet, EfficientNet). Weights are not loaded; no GPU."""
     from src.models.arch_spec import spec_for_model
-    from src.web.arch_figure import render_svg
+    from src.views.arch_figure import render_svg
 
     spec = spec_for_model(model, img_size, num_classes)
     table = Table(title=f"{spec['model']} - {spec['family']}, input {spec['img_size']} px, "
@@ -1154,7 +1154,7 @@ def _run_row(r) -> dict:
     """Summarise a RunInfo for the `runs` table: the best validation value of the run's main
     metric (QWK for PANDA, AUC for MedMNIST, F1 otherwise; from the epoch CSV) and the
     held-out test value of that metric (from the run's own test_<ts>.csv, if present)."""
-    from src.web.run_meta import resolve_metric
+    from src.runs.run_meta import resolve_metric
     metric = r.main_metric
     best_val = None
     epochs = None
@@ -1171,7 +1171,7 @@ def _run_row(r) -> dict:
     test_val = None
     if getattr(r, "test_csv_paths", None):
         try:
-            from src.web.eval_parser import parse_eval_csv
+            from src.runs.eval_parser import parse_eval_csv
             _, agg = parse_eval_csv(r.test_csv_paths[0])
             # the eval CSV carries f1_* for every dataset, auc always, qwk for ordinal ones
             keys = {"qwk": ("qwk",), "auc": ("auc",)}.get(metric.key, ("f1_opt", "f1_t05"))
@@ -1190,7 +1190,7 @@ def runs(
 ) -> None:
     """List the training runs in logs/ (best validation and held-out test value of each run's
     main metric: QWK for PANDA, AUC for MedMNIST, F1 otherwise)."""
-    from src.web.run_registry import discover_runs
+    from src.runs.run_registry import discover_runs
     found = discover_runs(ROOT)
     if env:
         found = [r for r in found if r.env == env]

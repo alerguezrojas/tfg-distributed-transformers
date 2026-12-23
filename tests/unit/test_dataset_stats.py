@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.web.dataset_stats import (
+from src.explore.dataset_stats import (
     class_distribution_approximate,
     load_rgb_image,
 )

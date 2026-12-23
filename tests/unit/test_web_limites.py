@@ -6,11 +6,11 @@ import os
 
 import pandas as pd
 
-from src.web import size_limit
-from src.web.events_reader import EventsFollower
-from src.web.log_parser import load_epoch_frame, parse_log
-from src.web.run_registry import RunInfo, discover_runs
-from src.web.run_summary import fold_events, summarize
+from src.runs import size_limit
+from src.runs.events_reader import EventsFollower
+from src.runs.log_parser import load_epoch_frame, parse_log
+from src.runs.run_registry import RunInfo, discover_runs
+from src.runs.run_summary import fold_events, summarize
 
 STAMP = "01122026_100000"
 
@@ -175,7 +175,7 @@ def test_duplicated_runs_of_the_same_model_in_two_envs_have_distinct_labels(tmp_
 
 
 def test_a_tag_collision_lengthens_the_tag(tmp_path, monkeypatch):
-    import src.web.run_registry as reg
+    import src.runs.run_registry as reg
     monkeypatch.setattr(reg, "_ID_TAG_LEN", 0)          # every 0-digit tag collides
     _dup_in_envs(tmp_path)
     runs = reg.discover_runs(tmp_path)

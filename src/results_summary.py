@@ -16,7 +16,7 @@ import statistics
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.web.eval_parser import parse_eval_csv
+from src.runs.eval_parser import parse_eval_csv
 
 METRICS = ("auc", "accuracy", "f1_t05", "f1_opt", "qwk")   # qwk: ordinal datasets (PANDA)
 _TS = re.compile(r"train_(\d{8}_\d{6})\.log$")

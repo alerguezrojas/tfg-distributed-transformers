@@ -3,7 +3,7 @@ ejemplos y los mejores runs de cada dataset registrado.
 
 Solo lectura y sin torch. Qué es cada dataset sale de tres sitios: el registro (clases, tarea,
 canales; lo lee ``profiles.ProfileStore.catalog`` en un proceso aparte), ``src/data/cards.py``
-(tamaños de referencia, licencia, fuente) y los ficheros de esta máquina (``src/web/dataset_local``),
+(tamaños de referencia, licencia, fuente) y los ficheros de esta máquina (``src/explore/dataset_local``),
 que mandan cuando están. Los runs salen de las mismas filas que la tabla de Runs. El nombre del
 dataset solo se busca en el registro y el índice de clase solo se compara con su número de
 clases: nada del cliente forma parte de una ruta.
@@ -26,12 +26,12 @@ from src.api.service import RunStore, state_label
 from src.data.cards import DatasetCard, card_of
 from src.explore.local import DATASET_BYTES
 from src.i18n import fmt_int, tr
-from src.web import dataset_local as local
-from src.web.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
-from src.web.dataset_stats import class_distribution_approximate
-from src.web.dataset_view import inspect_dir_of, val_class_counts
-from src.web.run_meta import RunMeta, long_name_text, metric_info
-from src.web.run_registry import RunInfo
+from src.explore import dataset_local as local
+from src.explore.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
+from src.explore.dataset_stats import class_distribution_approximate
+from src.explore.dataset_view import inspect_dir_of, val_class_counts
+from src.runs.run_meta import RunMeta, long_name_text, metric_info
+from src.runs.run_registry import RunInfo
 
 MAX_BEST = 8
 _IMAGE_CACHE = 64

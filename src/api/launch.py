@@ -1,6 +1,6 @@
 """Lógica de la página Launch sin HTTP: opciones, comprobación, estimación y vistas de jobs.
 
-Reutiliza ``src/web/launch_form.py`` (lógica pura) y ``src/jobs/``; aquí
+Reutiliza ``src/views/launch_form.py`` (lógica pura) y ``src/jobs/``; aquí
 solo se traducen sus resultados a los esquemas de la API y a las frases en inglés/español de
 ``tr()``. Nada de esto importa torch: los perfiles de modelo y de dataset los da el
 ``ProfileStore`` en un proceso hijo. Las rutas y su seguridad están en ``launch_routes.py``.
@@ -23,7 +23,7 @@ from src.jobs import hardware, preflight, runner
 from src.jobs.spec import CONFIGS_DIR, OVERRIDE_KEYS, RANGES, JobSpec, gpu_env
 from src.performance_model import GPU_TABLE, MODEL_TABLE
 from src.training.strategies import available_strategies, get_strategy
-from src.web import launch_form as lf
+from src.views import launch_form as lf
 
 DEFAULT_ESTIMATE_GPU = "Tesla T4"
 TAIL_LINES = 200

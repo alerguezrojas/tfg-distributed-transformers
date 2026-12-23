@@ -8,9 +8,9 @@ import pytest
 
 from src.data.cards import CARDS, card_of
 from src.data.registry import available_datasets, get_dataset_spec
-from src.web import dataset_local as local
-from src.web.data_paths import dataset_location, dataset_root, root_key
-from src.web.dataset_stats import class_gallery_index
+from src.explore import dataset_local as local
+from src.explore.data_paths import dataset_location, dataset_root, root_key
+from src.explore.dataset_stats import class_gallery_index
 
 
 def test_every_registered_dataset_has_a_card_and_the_reverse():
@@ -43,7 +43,7 @@ def test_medmnist_cards_match_the_subsets():
 
 
 def test_reference_sizes_are_those_the_split_constants_say():
-    from src.web.dataset_stats import SPLIT_SIZES
+    from src.explore.dataset_stats import SPLIT_SIZES
     assert dict(CARDS["bigearthnet"].sizes) == {"train": SPLIT_SIZES["train"], "val": SPLIT_SIZES["val"],
                                                 "test": SPLIT_SIZES["test"]}
 

@@ -1,9 +1,9 @@
-"""Helpers puros de la página Inspector (src/web/inspector_data.py) y tipos nuevos del lector."""
+"""Helpers puros de la página Inspector (src/runs/inspector_data.py) y tipos nuevos del lector."""
 import numpy as np
 import pytest
 
-from src.web import inspector_data as d
-from src.web.events_reader import EventsFollower, RunState
+from src.runs import inspector_data as d
+from src.runs.events_reader import EventsFollower, RunState
 from tests.fixtures.make_inspector_run import make_inspector_run
 
 

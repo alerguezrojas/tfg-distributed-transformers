@@ -119,7 +119,7 @@ def test_convergence_study_works_with_auxiliary_heads():
 
 
 def test_the_report_keeps_the_input_and_the_memory_options_it_was_measured_with(tmp_path, monkeypatch):
-    from src.web.benchmark_parser import parse_benchmark_csv
+    from src.runs.benchmark_parser import parse_benchmark_csv
     monkeypatch.chdir(tmp_path)
     report, _ = _run({"model": {"img_size": 32}, "training": {"grad_checkpointing": True, "grad_accum_steps": 2}})
     ReportFormatter().write_csv(report)

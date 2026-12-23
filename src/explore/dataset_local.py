@@ -23,7 +23,7 @@ import pandas as pd
 from PIL import Image
 
 from src.data.cards import card_of
-from src.web.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image
+from src.explore.dataset_stats import CLASS_NAMES, _canon_label, class_gallery_index, load_rgb_image
 
 SPLIT_ORDER = ("train", "val", "test")
 _PARQUET_SPLITS = {"train": "train", "validation": "val", "test": "test"}

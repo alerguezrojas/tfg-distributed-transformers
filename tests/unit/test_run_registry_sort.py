@@ -7,7 +7,7 @@ normaliza a YYYYMMDD_HHMMSS para un orden correcto.
 from pathlib import Path
 
 
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 
 def _run(ts: str) -> RunInfo:

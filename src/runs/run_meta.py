@@ -275,7 +275,7 @@ def _merge_log(meta: RunMeta, log_path: Path | None) -> RunMeta:
 
 
 def load_run_meta(run) -> RunMeta:
-    """Metadata of a :class:`~src.web.run_registry.RunInfo` (see the module docstring)."""
+    """Metadata of a :class:`~src.runs.run_registry.RunInfo` (see the module docstring)."""
     return resolve_meta(
         manifest=read_manifest(getattr(run, "manifest_path", None)),
         run_start=read_run_start(getattr(run, "events_path", None)),

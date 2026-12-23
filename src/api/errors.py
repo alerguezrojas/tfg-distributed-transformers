@@ -1,6 +1,6 @@
 """Pestaña Errors de la página Run (``/api/runs/{id}/errors...``): dónde y cómo se equivoca un run.
 
-Todo sale de las funciones puras de ``src/analysis`` y ``src/web/inspector_*``; aquí solo se cargan los datos, se eligen las muestras y se da forma JSON. Las dos
+Todo sale de las funciones puras de ``src/analysis`` y los módulos ``inspector_*``; aquí solo se cargan los datos, se eligen las muestras y se da forma JSON. Las dos
 fuentes son la validación (``inspect_<sello>/``, una época cada vez) y la evaluación de test
 (``test_preds_<sello>.npz``, de ``eval --save-predictions``).
 
@@ -38,20 +38,20 @@ from src.analysis.thresholds import threshold_sweep
 from src.analysis._common import check_pair, predict
 from src.api import cases, error_schemas as S
 from src.api.service import RunStore, _num, _version
-from src.web.compare_headline import test_preds_path
-from src.web.confusion_matrix_parser import parse_confusion_matrix_csv, top_confusions_by_lift
-from src.web.confusion_reading import is_single_label, matrix_in_order, read_matrix
-from src.web.dataset_view import inspect_dir_of
+from src.views.compare_headline import test_preds_path
+from src.runs.confusion_matrix_parser import parse_confusion_matrix_csv, top_confusions_by_lift
+from src.views.confusion_reading import is_single_label, matrix_in_order, read_matrix
+from src.explore.dataset_view import inspect_dir_of
 from src.i18n import fmt_int, get_lang, tr
-from src.web.inspector_data import prediction_table, resolve_inspect_dir
-from src.web.inspector_stats import (
+from src.runs.inspector_data import prediction_table, resolve_inspect_dir
+from src.views.inspector_stats import (
     DEFAULT_SEED, bin_groups, ci_note, class_ci, clinical_report, interpret_citl,
     interpret_slope, macro_ci, subgroup_label,
 )
-from src.web.perclass_parser import parse_perclass_csv
-from src.web.run_registry import RunInfo
-from src.web.run_select import order_classes
-from src.web.size_limit import too_large_note
+from src.runs.perclass_parser import parse_perclass_csv
+from src.runs.run_registry import RunInfo
+from src.runs.run_select import order_classes
+from src.runs.size_limit import too_large_note
 
 router = APIRouter(prefix="/api", tags=["errors"])
 

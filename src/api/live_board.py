@@ -30,10 +30,10 @@ from src.api.service import RunStore, _count, _num, live_progress, state_label
 from src.jobs import runner
 from src.log_storage import stored
 from src.remote import state as remote_state
-from src.web.events_reader import (COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FAILED,
+from src.runs.events_reader import (COMPLETED, DEFAULT_STALLED_AFTER_S, EARLY_STOPPED, FAILED,
                                    INTERRUPTED, RUNNING, STALLED, WAITING, RunState)
-from src.web.run_registry import RunInfo
-from src.web.run_status import run_state
+from src.runs.run_registry import RunInfo
+from src.runs.run_status import run_state
 
 RECENT_HOURS = 12.0          # how far back "ended" and the failed jobs look
 ACTIVE_HOURS = 24.0          # a silent run (stalled) is listed while its latest event is this recent

@@ -28,14 +28,14 @@ from src.performance_model import (
 )
 from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
-from src.web import predictor_tables as tables
-from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
-from src.web.predictor_summary import Plan, benchmark_line, prediction_line, validation_sentence
-from src.web.run_estimate import (
+from src.views import predictor_tables as tables
+from src.runs.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
+from src.views.predictor_summary import Plan, benchmark_line, prediction_line, validation_sentence
+from src.runs.run_estimate import (
     DEFAULT_IMG_SIZE, describe_throughput, inputs_from_run,
 )
-from src.web.run_prediction import PRIOR_DATASET, benchmark_gpu, run_sizes
-from src.web.run_registry import RunInfo, discover_benchmark_csvs
+from src.runs.run_prediction import PRIOR_DATASET, benchmark_gpu, run_sizes
+from src.runs.run_registry import RunInfo, discover_benchmark_csvs
 
 PRECISIONS = ("fp32", "amp", "tf32", "bf16")
 DISKS = tuple(d for d in DISK_RIO if d != "unknown")

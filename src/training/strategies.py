@@ -348,7 +348,7 @@ def _build_pipeline(ctx: LaunchContext):
             .with_output_mode("pipeline"))
 
 
-# ── `Configuración:` line (contract with src/web and src/run_manifest.py) ─────
+# ── `Configuración:` line (contract with src/runs and src/run_manifest.py) ─────
 
 def _config_tail(ctx: LaunchContext, *, precision: bool = True, loss: str | None = None,
                  ousm: bool = True) -> str:

@@ -661,9 +661,9 @@ package "src.benchmark" #FDFEFE {
 }
 
 ' ════════════════════════════════════════════════════════════════
-' PACKAGE: src.web
+' PACKAGE: src.runs
 ' ════════════════════════════════════════════════════════════════
-package "src.web" #FDFEFE {
+package "src.runs" #FDFEFE {
 
   class RunInfo <<dataclass>> {
     + timestamp: str

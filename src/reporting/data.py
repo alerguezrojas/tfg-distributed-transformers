@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from src.log_storage import event_files, open_events, plain_name, stored
-from src.web.events_reader import parse_event
-from src.web.inspector_data import resolve_inspect_dir
+from src.runs.events_reader import parse_event
+from src.runs.inspector_data import resolve_inspect_dir
 
 _STAMP = re.compile(r"^\d{8}_\d{6}$")
 _STAMP_IN = re.compile(r"(\d{8}_\d{6})")

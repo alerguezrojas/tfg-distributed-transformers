@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from src.cli import (build_train_cmd, build_benchmark_cmd, build_eval_cmd, STRATEGIES,
                      _run_row, resolve_dataset_n)
 from src.performance_model import N_FULL_TRAIN, N_SUBSET_TRAIN
-from src.web.run_registry import discover_runs
+from src.runs.run_registry import discover_runs
 
 
 def _join(cmd):

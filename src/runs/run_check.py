@@ -20,7 +20,7 @@ from typing import Any
 
 from src.i18n import tr
 from src.performance_model import eval_power_fraction_for, gpu_spec
-from src.web.run_estimate import RunEstimate, RunEstimateInputs
+from src.runs.run_estimate import RunEstimate, RunEstimateInputs
 
 #: Input size of the reports written before they recorded it, by model and MFLOPs per image: the
 #: size whose operation count is the recorded one (``ModelAnalyzer`` at 224, 256, 384, 448 and 512

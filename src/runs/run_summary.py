@@ -4,7 +4,7 @@ Joins what the web knows about a run (the events stream when there is one, else 
 from the CSV or the log, plus the held-out test CSVs) into a :class:`RunSummary`: state, verdict
 (``src/analysis/verdict.py``), best validation metric, test metric, duration and energy. The
 caller supplies the loaded pieces, so this module has no cache of its own; the web caches the
-result per (file, mtime) in ``src/web/ui/run_data.py``.
+result by file version in ``src/api/service.py``.
 """
 from __future__ import annotations
 
@@ -16,12 +16,12 @@ from pathlib import Path
 import pandas as pd
 
 from src.analysis.verdict import RunSnapshot, State, Verdict, verdict
-from src.web.events_reader import RUNNING, EventsFollower, RunState
+from src.runs.events_reader import RUNNING, EventsFollower, RunState
 from src.i18n import tr
-from src.web.eval_parser import parse_eval_csv
-from src.web.run_select import metric_from_aggregate
-from src.web.run_status import finished_log_state, run_state, settle_state
-from src.web.verdict_adapters import snapshot_from_frame, snapshot_from_state
+from src.runs.eval_parser import parse_eval_csv
+from src.runs.run_select import metric_from_aggregate
+from src.runs.run_status import finished_log_state, run_state, settle_state
+from src.runs.verdict_adapters import snapshot_from_frame, snapshot_from_state
 
 _TRAIN_ENERGY_J, _EVAL_ENERGY_WH = "energy_train_j", "energy_eval_wh"
 

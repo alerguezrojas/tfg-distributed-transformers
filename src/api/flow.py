@@ -18,9 +18,9 @@ import numpy as np
 from src.api import cases, schemas
 from src.api.xray import _files, _open, _png, _version
 from src.i18n import tr
-from src.web.dataset_view import inspect_dir_of
-from src.web.run_registry import RunInfo
-from src.web.size_limit import too_large_note
+from src.explore.dataset_view import inspect_dir_of
+from src.runs.run_registry import RunInfo
+from src.runs.size_limit import too_large_note
 
 #: Percentile that is drawn at full brightness (the few values over it saturate).
 TOP_PERCENTILE = 99.7

@@ -8,12 +8,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from src.web.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
-from src.web.compare_summary import precision_of
+from src.runs.benchmark_parser import parse_benchmark_csv, parse_ddp_scenarios
+from src.views.compare_summary import precision_of
 from src.i18n import cat, tr
 from src.run_manifest import read_config_line
 from src.training.ddp_options import config_line_variant
-from src.web.run_registry import RunInfo
+from src.runs.run_registry import RunInfo
 
 #: Strategies that run on several workers (the ones drawn against the perfect-scaling line).
 DISTRIBUTED_MODES = ("ddp", "fsdp", "ddp_hetero", "model_parallel", "pipeline")

@@ -19,7 +19,7 @@ def _model(name: str, in_chans: int, num_classes: int, img_size: int):
 
 
 def _dataset(name: str):
-    from src.web.run_estimate import dataset_input
+    from src.runs.run_estimate import dataset_input
     found = dataset_input(name)
     return None if found is None else list(found)
 

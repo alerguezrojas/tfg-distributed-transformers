@@ -1,10 +1,10 @@
-"""Estimate of a run's epoch time from its manifest (src/web/run_estimate.py)."""
+"""Estimate of a run's epoch time from its manifest (src/runs/run_estimate.py)."""
 from __future__ import annotations
 
 import pytest
 
 from src.performance_model import MODEL_TABLE
-from src.web.run_estimate import (
+from src.runs.run_estimate import (
     estimate_run, inputs_from_run, measured_epoch_time_s, describe_throughput,
 )
 
