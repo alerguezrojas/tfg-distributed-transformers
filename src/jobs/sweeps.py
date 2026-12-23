@@ -181,14 +181,18 @@ def _read(path: Path) -> dict | None:
     return data if ok else None
 
 
-def recent(jobs_dir: Path | None = None, limit: int = SHOWN) -> list[Sweep]:
-    """The latest sweeps, newest first. Only reads."""
-    folder = job_queue.sweeps_dir(jobs_dir)
+def _files(jobs_dir: Path | None) -> list[Path]:
+    """The files of the sweeps, newest first."""
     try:
-        paths = sorted((p for p in folder.iterdir() if p.suffix == ".json" and SWEEP_ID_RE.fullmatch(p.stem)),
-                       reverse=True)[:limit]
+        return sorted((p for p in job_queue.sweeps_dir(jobs_dir).iterdir()
+                       if p.suffix == ".json" and SWEEP_ID_RE.fullmatch(p.stem)), reverse=True)
     except OSError:
         return []
+
+
+def recent(jobs_dir: Path | None = None, limit: int = SHOWN) -> list[Sweep]:
+    """The latest sweeps, newest first. Only reads."""
+    paths = _files(jobs_dir)[:limit]
     if not paths:
         return []
     # The queue first: an entry that leaves it meanwhile is found in the history or in the file.
@@ -205,9 +209,8 @@ def recent(jobs_dir: Path | None = None, limit: int = SHOWN) -> list[Sweep]:
 
 def cancel(sweep_id: str, jobs_dir: Path | None = None) -> int | None:
     """Take out of the queue the values that have not started; how many (``None``: no such sweep)."""
-    if not SWEEP_ID_RE.fullmatch(sweep_id):
-        return None
-    data = _read(job_queue.sweeps_dir(jobs_dir) / f"{sweep_id}.json")
+    # Looked for among the files there are: no path is made from what was asked.
+    data = next((_read(p) for p in _files(jobs_dir) if p.stem == sweep_id), None)
     if data is None:
         return None
     return sum(job_queue.remove(i["entry_id"], jobs_dir) for i in data["items"])
