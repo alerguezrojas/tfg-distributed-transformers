@@ -25,7 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+from src.api import (benchmark_routes, cases, classify, classify_routes, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
                      launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views, note_routes,
@@ -450,7 +450,7 @@ def content_security_policy(script_hashes: list[str]) -> str:
         "default-src 'self'",
         " ".join(["script-src 'self'", *script_hashes]),
         "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data:",
+        "img-src 'self' data: blob:",
         "font-src 'self'",
         "object-src 'none'",
         "base-uri 'none'",
@@ -546,14 +546,15 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
+                              "note, download, benchmark and classify routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
         read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
     # Innermost first: the body limit and the token cookie sit inside the host check and headers.
-    app.add_middleware(write_security.BodyLimitMiddleware)
+    app.add_middleware(write_security.BodyLimitMiddleware,
+                       larger={classify_routes.UPLOAD_PATH: classify.MAX_IMAGE_BYTES})
     app.add_middleware(write_security.TokenCookieMiddleware, token=token)
     app.add_middleware(SecurityHeadersMiddleware,
                        csp=content_security_policy(inline_script_hashes(dist)))
@@ -576,6 +577,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(model_routes.router)
     app.include_router(explore_routes.router)
     app.include_router(benchmark_routes.router)
+    app.include_router(classify_routes.router)
 
     if (dist / "index.html").is_file():
         app.mount("/", SPAStaticFiles(directory=dist, html=True), name="frontend")

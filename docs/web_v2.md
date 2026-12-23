@@ -85,7 +85,7 @@ encontró bloqueantes; estos son los refuerzos aplicados:
   `X-Frame-Options: DENY`. La CSP es la red de seguridad del único `dangerouslySetInnerHTML` (la
   figura de arquitectura):
   `default-src 'self'; script-src 'self' 'sha256-<script de tema>'; style-src 'self'
-  'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'none';
+  'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none';
   frame-ancestors 'none'; connect-src 'self'`. El hash del script inline de tema se calcula al
   arrancar a partir de `frontend/dist/index.html`, así que no se rompe si el script cambia.
   `style-src 'unsafe-inline'` hace falta por los estilos que escriben React y ECharts. Se comprobó
@@ -461,6 +461,34 @@ El umbral es común a las vistas (`?thr=`), por omisión el grabado redondeado a
 acotado a 0,05-0,95; multiclase no tiene umbral (argmax). Cada respuesta dice la época, la fuente y
 los datos (`data`) con que se calculó. Ojo: *Per class* de Streamlit lee el CSV `perclass_metrics`,
 escrito con umbral 0,5; aquí se usa el grabado, y con `thr=0.50` coincide con el CSV.
+
+### Probar una imagen
+
+La página *Errors* del run acaba en el apartado *Try an image*: se sube una imagen y el checkpoint del run
+la clasifica. Va en *Errors* y no en *Inside the model* porque mira la respuesta del modelo sobre una
+imagen concreta, como la vista de muestras, mientras que *Inside* enseña lo que la red hace por dentro
+con lo grabado durante el entrenamiento. No depende de los datos de validación: basta el checkpoint.
+
+| Ruta | Qué hace |
+|---|---|
+| `GET /api/runs/{run_id}/classify` | `ClassifyInfo`: `reason` (vacío si se puede), `weights` (`best.pt`; `last.pt` si no hay otro), `medical` y `max_bytes` |
+| `POST /api/runs/{run_id}/classify` | El cuerpo es la imagen (`Content-Type: image/png`, `image/jpeg`, `image/tiff` o `image/bmp`). Devuelve `Classification`: clase o clases predichas, probabilidad de cada una, grado esperado y umbral si proceden |
+
+- La web no importa torch: `src/api/classify.py` lanza `scripts/predict.py` como proceso aparte (argv, sin
+  shell), siempre con `--device cpu` y sin GPU visible, de uno en uno (409) y con un máximo de 180 s (504).
+- La config es la que guardó el manifiesto del run y el checkpoint, la carpeta que le corresponde
+  (`<checkpoint.dir>/<dataset>/<modo>/<modelo>/<sello>/`). Ninguna ruta llega del cliente. El apartado sale
+  desactivado, con el motivo, si no hay manifiesto, si el dataset no admite imágenes sueltas (BigEarthNet),
+  si el checkpoint no está en esta máquina o en solo lectura. Los `checkpoint_epoch_*.pt` sueltos de los
+  runs antiguos, sin carpeta propia, no se usan: no se sabe de qué run son.
+- La subida pasa por la misma guardia que el resto de rutas que escriben (cabecera
+  `X-Paravit-Action: classify`, origen, token y solo lectura), cambiando solo el tipo de contenido. El tope de
+  20 MB es de esta ruta; las demás siguen en 64 KB. Se comprueba con PIL que es un formato admitido y que no
+  pasa de 50 millones de píxeles antes de decodificarla. La imagen y la config van a una carpeta temporal
+  0700 que se borra siempre.
+- La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
+  las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y
+  en los datasets médicos, que no sirve para diagnosticar.
 
 ### Endpoints de la fase 2 (*Inside the model*)
 

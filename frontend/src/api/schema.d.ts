@@ -955,6 +955,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether images can be classified with a run */
+        get: operations["get_classify_api_runs__run_id__classify_get"];
+        put?: never;
+        /**
+         * Classify one image
+         * @description The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
+         */
+        post: operations["classify_image_api_runs__run_id__classify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/dynamics": {
         parameters: {
             query?: never;
@@ -2341,6 +2362,13 @@ export interface components {
             /** Prob */
             prob: number;
         };
+        /** ClassProbability */
+        ClassProbability: {
+            /** Name */
+            name: string;
+            /** Probability */
+            probability: number;
+        };
         /**
          * ClassReport
          * @description Confusion matrix and per-class recall of the full validation set at one epoch.
@@ -2429,6 +2457,57 @@ export interface components {
             precision: (number | null)[];
             /** Recall */
             recall: (number | null)[];
+        };
+        /** Classification */
+        Classification: {
+            /**
+             * Classes
+             * @description Every class, in the order of the dataset.
+             */
+            classes: components["schemas"]["ClassProbability"][];
+            /**
+             * Expected Grade
+             * @description Ordinal datasets: sum of k times p_k.
+             */
+            expected_grade?: number | null;
+            /**
+             * Predicted
+             * @description One class; for multi-label datasets, those over the threshold.
+             */
+            predicted: string[];
+            /**
+             * Threshold
+             * @description Decision threshold of multi-label and binary tasks.
+             */
+            threshold?: number | null;
+            /**
+             * Threshold Stored
+             * @description False: the checkpoint kept none and 0.5 was used.
+             * @default true
+             */
+            threshold_stored: boolean;
+        };
+        /** ClassifyInfo */
+        ClassifyInfo: {
+            /** Max Bytes */
+            max_bytes: number;
+            /**
+             * Medical
+             * @description Medical images: the answer is not a diagnosis.
+             * @default false
+             */
+            medical: boolean;
+            /**
+             * Reason
+             * @description Why images cannot be classified with this run; empty if they can.
+             */
+            reason: string;
+            /**
+             * Weights
+             * @description Checkpoint file that will be read (best.pt or last.pt).
+             * @default
+             */
+            weights: string;
         };
         /** CompareColumn */
         CompareColumn: {
@@ -9013,6 +9092,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_classify_api_runs__run_id__classify_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifyInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    classify_image_api_runs__run_id__classify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/bmp": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/tiff": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Classification"];
                 };
             };
             /** @description Validation Error */

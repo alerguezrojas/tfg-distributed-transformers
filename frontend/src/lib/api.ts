@@ -107,6 +107,8 @@ export type XrayStep = components["schemas"]["XrayStep"];
 export type XrayModule = components["schemas"]["XrayModule"];
 export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
+export type ClassifyInfo = components["schemas"]["ClassifyInfo"];
+export type Classification = components["schemas"]["Classification"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
 export type BenchmarkRequest = components["schemas"]["BenchmarkRequest"];
@@ -156,13 +158,24 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "classify";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
     body: method === "DELETE" ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+/** A write whose body is a file: the image itself, with its type, behind the same guard. */
+export async function postFile<T>(path: string, action: WriteAction, file: Blob, type: string): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": type, "X-Paravit-Action": action, "X-Paravit-Lang": getLang() },
+    body: file,
   });
   if (!res.ok) throw await failure(res);
   return (await res.json()) as T;
@@ -184,6 +197,8 @@ export const api = {
   training: (id: string) => getJson<TrainingView>(runPath(id, "training")),
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
+  classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
+  classify: (id: string, file: Blob, type: string) => postFile<Classification>(runPath(id, "classify"), "classify", file, type),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
   layerStudy: (id: string) => getJson<LayerStudy>(runPath(id, "layer-study")),
   architecture: (id: string, p: ArchitectureParams) =>

@@ -1880,6 +1880,24 @@
         "title": "ClassProb",
         "type": "object"
       },
+      "ClassProbability": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "probability"
+        ],
+        "title": "ClassProbability",
+        "type": "object"
+      },
       "ClassReport": {
         "description": "Confusion matrix and per-class recall of the full validation set at one epoch.",
         "properties": {
@@ -2130,6 +2148,93 @@
           "f1"
         ],
         "title": "ClassTrend",
+        "type": "object"
+      },
+      "Classification": {
+        "properties": {
+          "classes": {
+            "description": "Every class, in the order of the dataset.",
+            "items": {
+              "$ref": "#/components/schemas/ClassProbability"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "expected_grade": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ordinal datasets: sum of k times p_k.",
+            "title": "Expected Grade"
+          },
+          "predicted": {
+            "description": "One class; for multi-label datasets, those over the threshold.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Predicted",
+            "type": "array"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Decision threshold of multi-label and binary tasks.",
+            "title": "Threshold"
+          },
+          "threshold_stored": {
+            "default": true,
+            "description": "False: the checkpoint kept none and 0.5 was used.",
+            "title": "Threshold Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "predicted",
+          "classes"
+        ],
+        "title": "Classification",
+        "type": "object"
+      },
+      "ClassifyInfo": {
+        "properties": {
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "medical": {
+            "default": false,
+            "description": "Medical images: the answer is not a diagnosis.",
+            "title": "Medical",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why images cannot be classified with this run; empty if they can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "weights": {
+            "default": "",
+            "description": "Checkpoint file that will be read (best.pt or last.pt).",
+            "title": "Weights",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "max_bytes"
+        ],
+        "title": "ClassifyInfo",
         "type": "object"
       },
       "CompareColumn": {
@@ -14478,7 +14583,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download, benchmark and classify routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -17160,6 +17265,118 @@
         "summary": "Confusion matrix and per-class recall",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/classify": {
+      "get": {
+        "operationId": "get_classify_api_runs__run_id__classify_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassifyInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Whether images can be classified with a run",
+        "tags": [
+          "classify"
+        ]
+      },
+      "post": {
+        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.",
+        "operationId": "classify_image_api_runs__run_id__classify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/bmp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/tiff": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Classification"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Classify one image",
+        "tags": [
+          "classify"
         ]
       }
     },

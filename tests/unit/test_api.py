@@ -501,7 +501,7 @@ def test_security_headers_with_the_hash_of_the_inline_script(tmp_path):
         csp = h["content-security-policy"]
         assert f"script-src 'self' 'sha256-{digest}'" in csp
         for part in ("default-src 'self'", "style-src 'self' 'unsafe-inline'",
-                     "img-src 'self' data:", "font-src 'self'", "object-src 'none'",
+                     "img-src 'self' data: blob:", "font-src 'self'", "object-src 'none'",
                      "base-uri 'none'", "frame-ancestors 'none'", "connect-src 'self'"):
             assert part in csp
         assert "unsafe-eval" not in csp and "script-src 'self' 'unsafe-inline'" not in csp

@@ -139,10 +139,10 @@ class ProfileStore:
 
     def catalog(self) -> dict[str, dict] | None:
         """What the registry says of every dataset (``classes``, ``task``, ``in_channels``,
-        ``ordinal``), or None if it cannot be read. It is kept in the cache file under the date of
+        ``ordinal``, ``loose_images``), or None if it cannot be read. It is kept in the cache file under the date of
         the dataset modules, so a new or edited dataset is read again."""
         newest = max((f.stat().st_mtime_ns for f in (ROOT / "src" / "data").glob("*.py")), default=0)
-        key = f"catalog|{newest}"
+        key = f"catalog|v2|{newest}"                  # v2: with loose_images
         cached = self._get(key)
         if cached is _MISSING:
             with self._one_at_a_time:
