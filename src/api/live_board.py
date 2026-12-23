@@ -142,7 +142,7 @@ def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
     if written_at is not None:
         written_at -= shift
     s = store.summary(run)
-    state = store.state(run)
+    state = store.latest(run)
     row = store.row(run, s)
     key = _state_now(s.state, run, state, now_there, remote)
     if key != row.state:

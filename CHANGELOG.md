@@ -4,6 +4,19 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
+  terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
+  lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y
+  se rehace solo si cambian los ficheros de un run o el código que lo calcula
+  ([`docs/web_v2.md`](docs/web_v2.md), "Índice de runs").
+
+### Cambiado
+
+- La web guarda en memoria los eventos de los 16 últimos runs abiertos y no los de todos: recién
+  arrancada ocupa unos 150 MB, y unos 420 MB la primera vez, cuando tiene que leerlo todo.
+
 ## [1.16.1] - 2026-12-23
 
 Solo documentación.

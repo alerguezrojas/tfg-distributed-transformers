@@ -4,6 +4,10 @@
 > web vaya más rápida y cómo se podría alojar en el futuro. Medidas en el PC del autor con los logs
 > locales (277 runs); los precios y límites externos son de la fecha y hay que volver a mirarlos.
 
+> **Hecho el 23/12/2026:** el índice en SQLite ([`web_v2.md`](../web_v2.md), "Índice de runs"). Con los 277
+> runs, el servidor tarda 1,3 s en tener la lista (antes 12) y los datos son idénticos a los de los logs. En
+> lugar de un número de versión del cálculo se guarda una huella del código. Lo de abajo es la evaluación previa.
+
 ## Resumen
 
 1. **La web ya es rápida una vez cargada.** Lo lento es la primera lectura: 7 s para leer los registros

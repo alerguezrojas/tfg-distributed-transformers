@@ -25,9 +25,11 @@ cambió el código).
    *Comparar* y *En curso*. También explorar y descargar, benchmarks desde *Lanzar*, cada run frente a
    su predicción y su benchmark, y la red en 3D como figura de la arquitectura
    ([`diseno_red3d.md`](diseno_red3d.md)).
-   **Siguiente:** (a) el **índice en SQLite** para que la web arranque al momento, evaluado y medido
-   ([`research/web_datos_y_despliegue.md`](research/web_datos_y_despliegue.md)); (b) notas y etiquetas en
-   los runs, con las diferencias de configuración; (c) recomendador de configuración con el predictor.
+   **Hecho después de la 1.16.1 (en `develop`):** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
+   runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12.
+   **Siguiente:** (a) notas y etiquetas en los runs, con las diferencias de configuración (van en otro
+   fichero, con copia de seguridad: son datos propios, no una copia); (b) recomendador de configuración con
+   el predictor.
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
