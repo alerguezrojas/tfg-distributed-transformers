@@ -54,7 +54,9 @@ function NoteForm({ run, onDone }: { run: RunRow; onDone: () => void }) {
     },
     onError: async (error) => {
       if (!(error instanceof ApiError) || error.status !== 412) return;
-      const now = noteOf((await api.run(run.id)).run);
+      // Into the cache too, so that cancelling shows the note there is and not the old one.
+      const now = noteOf((await client.fetchQuery({ queryKey: ["run", run.id], queryFn: () => api.run(run.id), staleTime: 0 })).run);
+      void client.invalidateQueries({ queryKey: ["runs"] });
       setSeen(now);
       setOther(now);
     },
