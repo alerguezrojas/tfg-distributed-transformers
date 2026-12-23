@@ -14,8 +14,10 @@ import { useStoredFlag } from "../lib/storedFlag";
 import { fmtInt } from "../lib/format";
 import { fmtDate, fmtDuration, fmtMetric, NO_VALUE } from "../lib/utils";
 import { Page } from "../components/Layout";
+import { DatasetPicture } from "../components/dataset/DatasetPicture";
 import { JobsList } from "../components/launch/JobsList";
 import { QueueSection } from "../components/launch/QueueSection";
+import { Curve } from "../components/runs/Curve";
 import { EmptyState, Level, PageHead, Section, StateText, TD, TH, Toggle } from "../components/ui/primitives";
 
 /** What this machine is doing: the runs training or gone silent, the queue, the jobs launched from
@@ -37,7 +39,7 @@ export function LivePage() {
           <Section title={t("live.training")} description={t("live.trainingLead")}>
             <Measuring />
             {data.active.length ? (
-              <ul className="m-0 flex list-none flex-col p-0">
+              <ul className="m-0 flex list-none flex-col gap-4 p-0">
                 {data.active.map((item) => (
                   <ActiveRun key={item.run.id} item={item} now={data.now} />
                 ))}
@@ -147,70 +149,81 @@ function ActiveRun({ item, now }: { item: LiveRun; now: number }) {
   const quiet = secondsSince(item.last_event_at, now);
   const where = liveText(item.progress) || (run.planned_epochs ? t("runs.live.epochs", { done: run.epochs_done, total: run.planned_epochs }) : "");
   return (
-    <li className="flex flex-col gap-3 border-b border-rule py-4 first:pt-0 last:border-b-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <Link to={`/runs/${run.id}/console`} className="font-semibold text-ink [overflow-wrap:anywhere] hover:underline" title={run.model || undefined}>
-            {name}
-          </Link>
-          {details && <span className="text-ui text-ink-2">{details}</span>}
-          <span className="text-ui text-ink-2">{run.env}</span>
-          {item.job_id && (
-            <Link to={`/launch/jobs/${item.job_id}`} className="text-ui">
-              {t("live.job")}
-            </Link>
-          )}
-        </div>
-        <StateText tone={training ? "ok" : "warn"}>{run.state_label}</StateText>
+    <li className="panel flex min-w-0 overflow-hidden max-md:flex-col">
+      <div aria-hidden className="flex shrink-0 bg-surface-2 max-md:h-24 md:w-44">
+        <DatasetPicture dataset={run.dataset} />
       </div>
-      {frac != null && (
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between gap-4 text-xs text-ink-2">
-            <span>{where}</span>
-            <span className="tabular-nums">{pct == null ? NO_VALUE : `${fmtInt(pct, 1)} %`}</span>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <div className="min-w-0">
+            <h3 className="m-0 text-lg leading-7 font-medium [overflow-wrap:anywhere]">
+              <Link to={`/runs/${run.id}/console`} className="text-ink hover:text-ink hover:underline" title={run.model || undefined}>
+                {name}
+              </Link>
+            </h3>
+            <p className="m-0 flex flex-wrap gap-x-3 text-ui text-ink-2">
+              {details && <span>{details}</span>}
+              <span>{run.env}</span>
+              {item.job_id && <Link to={`/launch/jobs/${item.job_id}`}>{t("live.job")}</Link>}
+            </p>
           </div>
-          <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full bg-rule">
-            <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct ?? 0}%` }} />
-          </div>
+          {/* Training is what this section is about: only another state is said. */}
+          {!training && <StateText tone="warn">{run.state_label}</StateText>}
         </div>
-      )}
-      <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Fact label={t("live.elapsed")} value={fmtDuration(elapsed)} />
-        <Fact label={t("live.eta")} value={item.eta ? fmtDate(item.eta) : NO_VALUE} />
-        <Fact
-          label={t("live.best", { metric: run.metric_name })}
-          value={fmtMetric(run.best_val)}
-          sub={item.best_epoch != null ? t("console.atEpoch", { n: item.best_epoch }) : undefined}
-        />
-        <Fact
-          label={t("live.rate")}
-          value={item.samples_per_s != null ? fmtInt(item.samples_per_s) : NO_VALUE}
-          sub={PER_PROCESS.has(run.mode) ? t("live.perProcess") : undefined}
-        />
-        <Fact label={t("live.lastEvent")} value={quiet == null ? NO_VALUE : t("live.ago", { time: fmtDuration(quiet) })} />
-        <Fact
-          label={t("live.alerts")}
-          value={item.criticals || item.warnings ? t("live.alertCount", { c: item.criticals, w: item.warnings }) : t("live.noAlerts")}
-        />
-      </dl>
-      {item.gpus.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-ui">
-          {item.gpus.map((g, i) => (
-            <li key={i} className="tabular-nums">
-              <span className="text-ink-2">{t("live.gpu", { i, name: g.name })}</span> <span>{gpuText(g)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {item.last_alert && (
-        <p className="m-0 text-ui">
-          <Level level={item.last_alert.level === "critical" ? "error" : "warn"} />
-          <span>
-            {item.last_alert.message}
-            {item.last_alert.epoch != null && <span className="text-ink-2"> {t("live.inEpoch", { n: item.last_alert.epoch })}</span>}
-          </span>
-        </p>
-      )}
+        <div className="grid items-end gap-x-8 gap-y-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div>
+            <p className="m-0 flex items-baseline gap-1.5">
+              <span className="tnum text-[2rem] leading-10 font-medium tracking-tight">{fmtMetric(run.best_val)}</span>
+              <span className="text-ui text-ink-2">{run.metric_name}</span>
+            </p>
+            <p className="m-0 text-xs text-ink-2">{item.best_epoch != null ? t("live.bestAt", { n: item.best_epoch }) : t("live.noBest")}</p>
+          </div>
+          <Curve values={run.curve ?? []} fill h={64} />
+        </div>
+        {frac != null && (
+          <div className="flex flex-col gap-1.5">
+            <div role="progressbar" aria-label={t("runs.live.progress", { name })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} className="h-1.5 w-full overflow-hidden rounded-full bg-rule">
+              <div className="h-full bg-ink transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct ?? 0}%` }} />
+            </div>
+            <div className="flex justify-between gap-4 text-ui text-ink-2">
+              <span>{where}</span>
+              <span className="tabular-nums">{pct == null ? NO_VALUE : `${fmtInt(pct, 1)} %`}</span>
+            </div>
+          </div>
+        )}
+        <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-5">
+          <Fact label={t("live.elapsed")} value={fmtDuration(elapsed)} />
+          <Fact label={t("live.eta")} value={item.eta ? fmtDate(item.eta) : NO_VALUE} />
+          <Fact
+            label={t("live.rate")}
+            value={item.samples_per_s != null ? fmtInt(item.samples_per_s) : NO_VALUE}
+            sub={PER_PROCESS.has(run.mode) ? t("live.perProcess") : undefined}
+          />
+          <Fact label={t("live.lastEvent")} value={quiet == null ? NO_VALUE : t("live.ago", { time: fmtDuration(quiet) })} />
+          <Fact
+            label={t("live.alerts")}
+            value={item.criticals || item.warnings ? t("live.alertCount", { c: item.criticals, w: item.warnings }) : t("live.noAlerts")}
+          />
+        </dl>
+        {item.gpus.length > 0 && (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-ui">
+            {item.gpus.map((g, i) => (
+              <li key={i} className="tabular-nums">
+                <span className="text-ink-2">{t("live.gpu", { i, name: g.name })}</span> <span>{gpuText(g)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {item.last_alert && (
+          <p className="m-0 text-ui">
+            <Level level={item.last_alert.level === "critical" ? "error" : "warn"} />
+            <span>
+              {item.last_alert.message}
+              {item.last_alert.epoch != null && <span className="text-ink-2"> {t("live.inEpoch", { n: item.last_alert.epoch })}</span>}
+            </span>
+          </p>
+        )}
+      </div>
     </li>
   );
 }

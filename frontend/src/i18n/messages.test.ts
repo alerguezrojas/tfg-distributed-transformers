@@ -93,6 +93,8 @@ export const SAME_IN_SPANISH = new Set<string>([
   "err.point.npv",
   "err.sg.ece",
   "cmp.dataset",
+  "cmp.dataset.one",
+  "cmp.dataset.many",
   "cmp.legend",
   "cmp.picker.runs",
   "cmp.chart.totalWh",

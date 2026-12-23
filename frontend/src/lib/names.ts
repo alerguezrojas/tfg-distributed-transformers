@@ -94,7 +94,11 @@ export function modelName(id: string): string {
   m = /^xcit_(tiny|small|medium|large)_(\d+)_p(\d+)_/.exec(base);
   if (m) return `XCiT-${{ tiny: "T", small: "S", medium: "M", large: "L" }[m[1] ?? ""] ?? ""}${m[2]}/${m[3]}`;
   m = /^matvit_(tiny|small|base)_patch(\d+)_/.exec(base);
-  if (m) return `MatViT-${SIZES[m[1] ?? ""]}/${m[2]}`;
+  if (m) {
+    // The tag of an elastic network is its FFN width: another network, not other weights.
+    const width = /\.ffn(\d+)$/.exec(id)?.[1];
+    return `MatViT-${SIZES[m[1] ?? ""]}/${m[2]}${width ? ` FFN ${width === "12" ? "12.5" : width} %` : ""}`;
+  }
   m = /^ijepa_vit([a-z])(\d+)_(\w+)$/.exec(base);
   if (m) return `I-JEPA ViT-${(m[1] ?? "").toUpperCase()}/${m[2]}`;
   m = /^histoencoder_prostate_([sm])$/.exec(base);

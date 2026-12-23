@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type BestRun, type RunRow } from "../../lib/api";
-import { exampleUrl } from "../../lib/datasets";
 import { LIVE_MS } from "../../lib/live";
 import { datasetName, modelName } from "../../lib/names";
 import { linePoints, scoresOf, splitTitle, type Score } from "../../lib/runs";
 import { cn, fmtDate, fmtMetric } from "../../lib/utils";
-import { Picture } from "../dataset/Picture";
+import { DatasetPicture } from "../dataset/DatasetPicture";
 
 /** The datasets of the runs, each with its best result and how it got there; pressing one leaves only
  * its runs in the list, and pressing it again brings all back. */
@@ -16,7 +15,6 @@ export function DatasetCards({ runs, live, chosen, onChoose }: { runs: RunRow[];
   const t = useT();
   // A run that finishes while this page is open can become the best: ask again at the pace of the runs.
   const { data } = useQuery({ queryKey: ["runs-best"], queryFn: api.bestRuns, refetchInterval: live ? LIVE_MS : false, retry: false });
-  const { data: datasets } = useQuery({ queryKey: ["datasets"], queryFn: api.datasets, staleTime: 300_000, retry: false });
   if (!data?.length) return null;
   return (
     <section aria-labelledby="runs-best-title">
@@ -24,28 +22,24 @@ export function DatasetCards({ runs, live, chosen, onChoose }: { runs: RunRow[];
         {t("runs.best.title")}
       </h2>
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-3 p-0 max-xl:grid-cols-3 max-sm:grid-cols-2">
-        {data.map((b) => {
-          const card = datasets?.find((d) => d.name === b.dataset);
-          return (
-            <li key={b.dataset} className="flex min-w-0">
-              <DatasetCard best={b} runs={runs} picture={card?.present ? exampleUrl(b.dataset, Math.floor(card.n_classes / 2)) : null} on={chosen === b.dataset} onChoose={() => onChoose(chosen === b.dataset ? "" : b.dataset)} />
-            </li>
-          );
-        })}
+        {data.map((b) => (
+          <li key={b.dataset} className="flex min-w-0">
+            <DatasetCard best={b} runs={runs} on={chosen === b.dataset} onChoose={() => onChoose(chosen === b.dataset ? "" : b.dataset)} />
+          </li>
+        ))}
       </ul>
     </section>
   );
 }
 
-function DatasetCard({ best: b, runs, picture, on, onChoose }: { best: BestRun; runs: RunRow[]; picture: string | null; on: boolean; onChoose: () => void }) {
+function DatasetCard({ best: b, runs, on, onChoose }: { best: BestRun; runs: RunRow[]; on: boolean; onChoose: () => void }) {
   const t = useT();
-  const [failed, setFailed] = useState(false);
   const scores = useMemo(() => scoresOf(runs, b.dataset, b.metric_name), [runs, b.dataset, b.metric_name]);
   const count = b.n_without_metric ? t("runs.best.ofSkipped", { n: b.n_runs, k: b.n_without_metric, metric: b.metric_name }) : b.n_runs === 1 ? t("runs.best.one") : t("runs.best.of", { n: b.n_runs });
   return (
     <article className={cn("panel relative flex min-w-0 flex-1 flex-col overflow-hidden outline-offset-[-2px] hover:bg-surface-2", on && "outline-2 outline-ink")}>
       <div aria-hidden className="flex h-20 bg-surface-2">
-        {picture && !failed && <Picture src={picture} onError={() => setFailed(true)} />}
+        <DatasetPicture dataset={b.dataset} />
       </div>
       <div className="flex flex-1 flex-col px-3.5 pt-3 pb-3">
         <h3 className="m-0 text-ui font-medium" title={b.dataset}>

@@ -357,6 +357,28 @@ def test_serves_the_built_frontend_as_spa(tmp_path):
     assert c.get("/api/runs").json()[0]["id"] == STAMP
 
 
+def test_built_files_are_kept_by_the_browser_and_the_page_is_not(tmp_path):
+    # Vite names them after their content; index.html, which names them, is asked for every time.
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    (dist / "assets" / "a.js").write_text("1", encoding="utf-8")
+    c = TestClient(create_app(tmp_path, dist=dist), base_url="http://127.0.0.1")
+    assert "immutable" in c.get("/assets/a.js").headers["cache-control"]
+    assert "cache-control" not in c.get("/").headers
+    gone = c.get("/assets/old.js")                  # falls back to the page: it must not be kept as the file
+    assert "app" in gone.text and "cache-control" not in gone.headers
+
+
+def test_long_answers_travel_compressed_but_not_the_live_stream(client):
+    spec = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+    assert spec.headers["content-encoding"] == "gzip" and spec.json()["paths"]
+    assert "content-encoding" not in client.get("/openapi.json", headers={"Accept-Encoding": "identity"}).headers
+    with client.stream("GET", f"/api/runs/{STAMP}/stream", headers={"Accept-Encoding": "gzip"}) as live:
+        assert live.headers["content-type"].startswith("text/event-stream")
+        assert "content-encoding" not in live.headers
+
+
 def test_api_does_not_load_torch():
     code = ("import sys, pkgutil, importlib, src.api\n"
             "for m in pkgutil.walk_packages(src.api.__path__, 'src.api.'):\n"

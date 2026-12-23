@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, Providers, createQueryClient } from "../App";
 import { setCurrentLang } from "../i18n";
 import { ThemeProvider } from "../lib/theme";
+import { runRow } from "../test/fixtures";
 import { checkResponse, estimateView, jobDetail, jobRow, launchOptions, overheadView, prefillResult, queueItem, queueView } from "../test/launchFixtures";
 
 interface Call {
@@ -286,13 +287,15 @@ describe("Launch page", () => {
   });
 
   it("lists the recent jobs with their state and the link to the run", async () => {
-    mockApi({ ...BASE, "/api/jobs": [jobRow({ run_id: "06122026_100500" }), jobRow({ id: "05122026_090000_cd34", status: "failed", exit_code: 1 })] });
+    const run = runRow({ id: "06122026_100500", model: "vit_small_patch16_224", dataset: "medmnist_derma", metric_name: "AUC", best_val: 0.931 });
+    mockApi({ ...BASE, "/api/runs": [run], "/api/jobs": [jobRow({ run_id: "06122026_100500" }), jobRow({ id: "05122026_090000_cd34", status: "failed", exit_code: 1 })] });
     renderAt("/live");
-    const first = await screen.findByRole("link", { name: JOB });
+    const first = await screen.findByRole("link", { name: "ViT-S/16 on DermaMNIST" });
     expect(first).toHaveAttribute("href", `/launch/jobs/${JOB}`);
     expect(screen.getByRole("link", { name: "Open the run live" })).toHaveAttribute("href", "/runs/06122026_100500");
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("No run recorded")).toBeInTheDocument();
+    expect(screen.getByText("0.931")).toBeInTheDocument();
   });
 
   it("speaks Spanish with the selector", async () => {

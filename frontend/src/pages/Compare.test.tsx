@@ -147,6 +147,17 @@ describe("Compare page", () => {
     expect(screen.getByTestId("where").textContent).toBe("/compare?dataset=panda&runs=");
   });
 
+  it("changes the dataset with its card, which says how many runs it has", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/compare?runs=r1%2Cr2%2Cr3": compareView(), "/api/compare/speedup?runs=r1%2Cr2%2Cr3": speedupView() });
+    renderAt("/compare?runs=r1,r2,r3");
+    const cards = await screen.findByRole("list", { name: "Dataset" });
+    expect(within(cards).getByRole("button", { name: /^PANDA\s*3 runs$/ })).toHaveAttribute("aria-pressed", "true");
+    const other = within(cards).getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!;
+    await userEvent.click(other);
+    expect(screen.getByTestId("where").textContent).not.toContain("dataset=panda");
+    expect(other).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("drops runs of another dataset from the URL", async () => {
     mockApi({ "/api/runs": ROWS, "/api/compare?runs=r1%2Cr3": compareView(), "/api/compare/speedup?runs=r1%2Cr3": speedupView() });
     renderAt("/compare?runs=r1,m1,r3");

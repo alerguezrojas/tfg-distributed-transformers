@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, R
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response, StreamingResponse
@@ -498,6 +499,10 @@ class LanguageMiddleware:
             i18n.reset_lang(token)
 
 
+#: Vite names each built file after its content: a new build has other names, so they never go stale.
+ASSET_CACHE = "public, max-age=31536000, immutable"
+
+
 class SPAStaticFiles(StaticFiles):
     """Static files with the single-page-app fallback: an unknown path serves ``index.html``
     (the React router resolves it). The API keeps its own 404s."""
@@ -506,7 +511,10 @@ class SPAStaticFiles(StaticFiles):
         if path == "api" or path.startswith("api/"):
             raise StarletteHTTPException(status_code=404)
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            if path.startswith("assets/") and response.status_code in (200, 304):
+                response.headers["Cache-Control"] = ASSET_CACHE
+            return response
         except StarletteHTTPException as exc:
             if exc.status_code != 404:
                 raise
@@ -535,6 +543,8 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
                        csp=content_security_policy(inline_script_hashes(dist)))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=_ALLOWED_HOSTS)
     app.add_middleware(LanguageMiddleware)
+    # Text only: it leaves out the pictures and the live stream (text/event-stream) by itself.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.state.predictor = predictor.Predictor.for_store(app.state.store)
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
