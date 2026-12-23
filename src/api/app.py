@@ -14,13 +14,15 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import Response, StreamingResponse
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
 from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
@@ -525,6 +527,15 @@ class SPAStaticFiles(StaticFiles):
             return response
 
 
+async def _invalid_request(request: Request, exc: RequestValidationError) -> Response:
+    """FastAPI's 422, which repeats what was sent: half a surrogate pair cannot be written back."""
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except UnicodeEncodeError:
+        return JSONResponse(status_code=422, content={"detail": tr(
+            "The text has a character that is not valid.", "El texto tiene un carácter que no es válido.")})
+
+
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,
                token: str | None = None, index: IndexStore | None = None) -> FastAPI:
     """The app for the logs of ``root`` (default: this repository) and the frontend ``dist``.
@@ -554,6 +565,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.state.datasets = datasets.DatasetCatalog(app.state.store, app.state.predictor.profiles)
     app.state.models = model_catalog.ModelCatalog(app.state.store)
     app.state.explore = explore.Explorer(app.state.store, app.state.datasets, base / "jobs")
+    app.add_exception_handler(RequestValidationError, _invalid_request)  # type: ignore[arg-type]
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(note_routes.router)

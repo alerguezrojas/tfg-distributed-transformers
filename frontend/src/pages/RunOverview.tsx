@@ -100,7 +100,7 @@ export function RunOverview() {
               </div>
             ))}
           </dl>
-          <RunNote run={run} />
+          <RunNote key={run.id} run={run} />
         </header>
 
         <LearningCards detail={detail} kpis={runKpis(detail, report.data)} />

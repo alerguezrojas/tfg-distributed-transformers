@@ -8685,6 +8685,17 @@
       },
       "NoteBody": {
         "properties": {
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunNoteView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note the change was made on: if it is no longer that one (another tab), nothing is written (412)."
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -8701,6 +8712,36 @@
           }
         },
         "title": "NoteBody",
+        "type": "object"
+      },
+      "NotesStatus": {
+        "description": "Whether the notes can be read; if not, no run shows its own.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "damaged",
+                  "missing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "problem",
+          "detail"
+        ],
+        "title": "NotesStatus",
         "type": "object"
       },
       "OperatingResult": {
@@ -10942,6 +10983,12 @@
             "title": "Base Title",
             "type": "string"
           },
+          "compared": {
+            "default": 0,
+            "description": "Configuration settings that could be compared; 0 is not \"nothing changed\" but \"nothing recorded\".",
+            "title": "Compared",
+            "type": "integer"
+          },
           "environment": {
             "description": "The same of the machine and its libraries (without the commit).",
             "items": {
@@ -10951,10 +10998,16 @@
             "type": "array"
           },
           "same_model": {
-            "default": false,
-            "description": "``base_id`` trained the same model.",
-            "title": "Same Model",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``base_id`` trained the same model; null if one of the two did not record which.",
+            "title": "Same Model"
           },
           "settings": {
             "description": "Settings that differ; ``values`` is [base run, this run].",
@@ -15397,6 +15450,27 @@
         "summary": "One network",
         "tags": [
           "models"
+        ]
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "operationId": "notes_status_api_notes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether the notes can be read",
+        "tags": [
+          "runs"
         ]
       }
     },

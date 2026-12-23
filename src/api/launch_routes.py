@@ -1,4 +1,4 @@
-"""Rutas de la página Launch: las únicas de la API que escriben (docs/web_v2.md, "Rutas que escriben").
+"""Rutas de la página Launch y la guardia de todas las que escriben (docs/web_v2.md, "Rutas que escriben").
 
 Todo lo que no es un GET pasa por ``write_guard``, la dependencia común de seguridad: modo solo
 lectura, token (cookie), cabecera propia, ``Content-Type: application/json``, ``Origin`` y ``Sec-Fetch-Site``.

@@ -916,10 +916,17 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
   `user_note` y `tags` (`note` es el aviso de la propia web).
   - **Dónde:** un solo fichero, `logs/run_notes.json`, con la ruta del log como clave. Es el único dato de la
     web que no se puede recalcular: escritura atómica, versión anterior en `run_notes.json.bak`, y un
-    fichero dañado o de otro formato no se pisa (409). No está en `.gitignore`: subirlo es decisión del autor.
+    fichero dañado o de otro formato no se pisa (409). Tampoco si falta y queda la copia. Mientras no se puede
+    leer, la lista y el run lo dicen (`GET /api/notes`) en vez de parecer que no hay notas. Un candado sobre
+    la carpeta evita que dos procesos se pisen. No está en `.gitignore`: subirlo es decisión del autor.
+  - **Dos pestañas:** cada cambio lleva la nota sobre la que se hizo (`seen`); si ya no es esa, 412 y se
+    enseña la que hay antes de sustituirla. Si el log se mueve de carpeta, la nota lo sigue por su nombre.
+  - **Filtros:** los de la lista son los de la dirección (`?q=&dataset=&state=&tag=`), sin copia aparte.
   - **Qué cambió:** `GET /api/runs/{id}/changes` compara la configuración con el último run anterior del
     mismo dataset y modelo (si no hay, del mismo dataset), con el mismo cálculo que *Comparar*. Deja fuera
-    las rutas y el commit.
+    las rutas y el commit. Incluye lo elegido en la línea de comandos que no está en la configuración:
+    traza, `micro_batches` y `split_block`. Si un run no registró su modelo o sus ajustes, lo dice en
+    lugar de darlos por iguales.
 - **Espacio en disco** (`src/log_storage.py`, `paravit compact`): lo que ocupa `logs/` son los datos de
   inspección, no los resultados. Al terminar cada entrenamiento se compactan los runs que llevan un día
   quietos, sin perder un byte. En el PC del autor, con 277 runs, de 1,76 a 1,07 GB.
