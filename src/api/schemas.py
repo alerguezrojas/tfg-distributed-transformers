@@ -973,6 +973,39 @@ class PredictorScalingView(BaseModel):
     cost: list[CostRow]
 
 
+class RecommendedBatch(BaseModel):
+    batch_per_gpu: int
+    batch: int = Field(description="Global batch: the one per GPU by the GPUs that share the data.")
+    epoch_s: float
+    vram_gb: float
+    energy_epoch_wh: float
+    epochs_fit: int | None = Field(None, description="Whole epochs that fit in the hours asked for.")
+    chosen: bool
+
+
+class RecommendView(BaseModel):
+    params: PredictorParams | None = Field(description="The recommended configuration, ready for the "
+                                           "other endpoints; null when the network fits in no way.")
+    n_gpus_available: int
+    batch_per_gpu: int | None = None
+    epoch_s: float | None = None
+    vram_gb: float | None = None
+    gpu_vram_gb: float
+    bottleneck: str | None = None
+    reason: str | None = Field(None, description="Why this batch: 'saturated' (a larger one is at most 5 % "
+                               "faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does "
+                               "not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by "
+                               "batch for this GPU: the largest compared) or 'given' (the measured speed that was given is "
+                               "the same for every batch: the smallest from 16 up).")
+    hours: float | None = None
+    epochs_fit: int | None = Field(None, description="Whole epochs in the hours asked for.")
+    epochs_safe: int | None = Field(None, description="The same if the prediction fell short by "
+                                    "the predictor's median error on this GPU.")
+    options: list[RecommendedBatch] = Field(default_factory=list, description="Every batch that fits, up to the largest one measured.")
+    notes: list[str] = Field(default_factory=list)
+    trust: PredictorTrust
+
+
 class BenchmarkItem(BaseModel):
     id: str
     label: str

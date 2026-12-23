@@ -18,6 +18,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run
   ([`docs/web_v2.md`](docs/web_v2.md), "Notas"). Al salir de la página con una nota sin guardar, la web
   pregunta antes de perderla.
+- **Predictor > Elegir ajustes** (`src/recommend.py`): a partir de la red, las GPU, el dataset y las horas
+  disponibles, la web propone cuántas GPU, batch, estrategia y precisión, con las épocas que caben y la
+  comparación de batches (hasta 64 por GPU). Solo compara velocidad y memoria, no calidad.
 - **Qué cambió respecto al run anterior**: el resumen de un run enseña los ajustes que difieren del último
   run anterior del mismo modelo y dataset.
 - **Comparar** y "qué cambió" incluyen la traza y, en los runs repartidos entre GPU, `micro_batches` y

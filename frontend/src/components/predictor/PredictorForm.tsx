@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { t as tr, useT } from "../../i18n";
 import type { PredictorOptions, PredictorParams } from "../../lib/api";
 import { modelName } from "../../lib/names";
@@ -8,9 +8,19 @@ import { Field, NumberField } from "./common";
 
 const OTHER = "__other__";
 
+interface Props {
+  options: PredictorOptions;
+  params: PredictorParams;
+  onChange: (p: PredictorParams) => void;
+  /** Without the settings that the recommendation answers: only the network, the GPUs and the data. */
+  open?: boolean;
+  /** More fields, at the end. */
+  children?: ReactNode;
+}
+
 /** The configuration the predictor answers for. Every change goes to the address, so the page
  * answers at once and the link reproduces it. */
-export function PredictorForm({ options, params, onChange }: { options: PredictorOptions; params: PredictorParams; onChange: (p: PredictorParams) => void }) {
+export function PredictorForm({ options, params, onChange, open, children }: Props) {
   const t = useT();
   const set = <K extends keyof PredictorParams>(key: K, value: PredictorParams[K]) => onChange({ ...params, [key]: value });
   const known = options.models.some((m) => m.name === params.model) || options.seen_models.includes(params.model);
@@ -79,7 +89,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
           ))}
         </Select>
       </Field>
-      <Field label={t("pred.form.strategy")}>
+      {!open && <Field label={t("pred.form.strategy")}>
         <Select
           aria-label={t("pred.form.strategy")}
           value={params.strategy}
@@ -91,12 +101,20 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
             </option>
           ))}
         </Select>
-      </Field>
-      <NumberField label={t("pred.form.gpus")} value={params.n_gpus} min={l.n_gpus[0]} max={l.n_gpus[1]} disabled={single} onCommit={(v) => v != null && set("n_gpus", v)} />
-      {params.strategy === "pipeline" && (
+      </Field>}
+      <NumberField
+        label={t("pred.form.gpus")}
+        value={params.n_gpus}
+        min={l.n_gpus[0]}
+        max={l.n_gpus[1]}
+        disabled={single && !open}
+        // One GPU and "single" are the same thing in the address.
+        onCommit={(v) => v != null && onChange({ ...params, n_gpus: v, strategy: !open ? params.strategy : v === 1 ? "single" : single ? "ddp" : params.strategy })}
+      />
+      {!open && params.strategy === "pipeline" && (
         <NumberField label={t("pred.form.micro")} value={params.micro_batches} min={l.micro_batches[0]} max={l.micro_batches[1]} onCommit={(v) => v != null && set("micro_batches", v)} />
       )}
-      <Field label={t("pred.form.precision")}>
+      {!open && <Field label={t("pred.form.precision")}>
         <Select aria-label={t("pred.form.precision")} value={params.precision} onChange={(e) => set("precision", e.target.value)}>
           {options.precisions.map((p) => (
             <option key={p} value={p}>
@@ -104,8 +122,8 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
             </option>
           ))}
         </Select>
-      </Field>
-      <NumberField label={t("pred.form.batch")} value={params.batch} min={l.batch[0]} max={l.batch[1]} onCommit={(v) => v != null && set("batch", v)} hint={params.strategy === "ddp" || params.strategy === "heterogeneous" ? t("pred.form.batchHint") : undefined} />
+      </Field>}
+      {!open && <NumberField label={t("pred.form.batch")} value={params.batch} min={l.batch[0]} max={l.batch[1]} onCommit={(v) => v != null && set("batch", v)} hint={params.strategy === "ddp" || params.strategy === "heterogeneous" ? t("pred.form.batchHint") : undefined} />}
       <Field label={t("pred.form.imgSize")}>
         <Select aria-label={t("pred.form.imgSize")} value={params.img_size} onChange={(e) => set("img_size", Number(e.target.value))}>
           {options.img_sizes.map((s) => (
@@ -127,7 +145,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
       </Field>
       <NumberField label={t("pred.form.train")} value={params.train} min={l.train[0]} max={l.train[1]} onCommit={(v) => v != null && set("train", v)} />
       <NumberField label={t("pred.form.val")} value={params.val ?? null} min={l.train[0]} max={l.train[1]} optional hint={t("pred.form.valHint")} onCommit={(v) => set("val", v)} />
-      <NumberField label={t("pred.form.epochs")} value={params.epochs} min={l.epochs[0]} max={l.epochs[1]} onCommit={(v) => v != null && set("epochs", v)} />
+      {!open && <NumberField label={t("pred.form.epochs")} value={params.epochs} min={l.epochs[0]} max={l.epochs[1]} onCommit={(v) => v != null && set("epochs", v)} />}
       <Field label={t("pred.form.disk")}>
         <Select aria-label={t("pred.form.disk")} value={params.disk} onChange={(e) => set("disk", e.target.value)}>
           {options.disks.map((d) => (
@@ -138,6 +156,7 @@ export function PredictorForm({ options, params, onChange }: { options: Predicto
         </Select>
       </Field>
       <NumberField label={t("pred.form.rc")} value={params.rc ?? null} min={l.rc[0]} max={l.rc[1]} step={5} optional hint={t("pred.form.rcHint")} onCommit={(v) => set("rc", v)} />
+      {children}
     </Panel>
   );
 }
