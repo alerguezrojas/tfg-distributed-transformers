@@ -188,15 +188,19 @@ describe("Disk page", () => {
   });
 
   it("cannot be left while it deletes, and does not measure the compaction again", async () => {
-    let finish = (_: Response) => {};
+    let finish: (r: Response) => void = () => {};
     mockApi({ answer: () => new Promise<Response>((done) => (finish = done)) });
     open();
     const button = await screen.findByRole("button", { name: "Delete the checkpoints of ViT a" });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     const dialog = screen.getByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Delete for good" }));
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    // Escape in the same instant as the click, before anything is drawn again.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete for good" }));
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(false);
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled());
     expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(false);       // prevented
     fireEvent(dialog, new Event("cancel", { cancelable: true }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();

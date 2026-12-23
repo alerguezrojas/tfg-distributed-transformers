@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCanWrite } from "../components/explore/DownloadAction";
 import { Page } from "../components/Layout";
@@ -33,26 +33,36 @@ export function DiskPage() {
   const write = useCanWrite();
   // The run as it was when the dialog opened: what is sent is what the user saw.
   const [asked, setAsked] = useState<DiskRun | null>(null);
+  // Set by the click itself: ``isPending`` takes a render to say it, and an Escape in between would
+  // close the dialog with the deletion under way.
+  const deleting = useRef(false);
   const remove = useMutation({
     mutationFn: (run: DiskRun) => api.deleteCheckpoints(run.id, run.files),
     onSuccess: () => setAsked(null),
     // Also after a refusal: the list shown may be old.
-    onSettled: () => client.invalidateQueries({ queryKey: ["disk"] }),
+    onSettled: () => {
+      deleting.current = false;
+      return client.invalidateQueries({ queryKey: ["disk"] });
+    },
   });
   // While it deletes, nothing closes the dialog. Escape is stopped at the key: a browser closes a
   // dialog on a second Escape even if the first ``cancel`` was prevented.
-  const busy = remove.isPending;
   useEffect(() => {
-    if (!busy) return;
-    const hold = (e: KeyboardEvent) => e.key === "Escape" && e.preventDefault();
+    const hold = (e: KeyboardEvent) => e.key === "Escape" && deleting.current && e.preventDefault();
     window.addEventListener("keydown", hold, true);
     return () => window.removeEventListener("keydown", hold, true);
-  }, [busy]);
+  }, []);
   const ask = (run: DiskRun | null) => {
-    if (busy) return;
+    if (deleting.current) return;
     remove.reset();
     setAsked(run);
   };
+  const confirm = (run: DiskRun) => {
+    if (deleting.current) return;
+    deleting.current = true;
+    remove.mutate(run);
+  };
+  const busy = remove.isPending;
 
   return (
     <Page className="flex flex-col gap-4">
@@ -85,7 +95,7 @@ export function DiskPage() {
               <Button type="button" autoFocus disabled={busy} onClick={() => ask(null)}>
                 {t("disk.confirm.cancel")}
               </Button>
-              <Button type="button" disabled={remove.isPending || remove.isError} onClick={() => remove.mutate(asked)} className="text-critical">
+              <Button type="button" disabled={busy || remove.isError} onClick={() => confirm(asked)} className="text-critical">
                 {t("disk.confirm.delete")}
               </Button>
             </>

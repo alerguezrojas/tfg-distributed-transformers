@@ -7,7 +7,7 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 ### Añadido
 
 - **Espacio en disco en la web** (página *Espacio*, `/disk`): qué ocupa cada run en logs y checkpoints,
-  cuánto es de ningún run y cuánto queda libre. Desde ella se borran los checkpoints de un run terminado,
+  cuánto no tiene run identificado y cuánto queda libre. Desde ella se borran los checkpoints de un run terminado,
   con confirmación: ya no se podrá reanudar, evaluar ni predecir con él, y no hay papelera
   ([`docs/web_v2.md`](docs/web_v2.md), "Página Espacio").
 - **Informe de un run desde la web**: la pestaña *Log* genera el informe HTML de `paravit report` en un
