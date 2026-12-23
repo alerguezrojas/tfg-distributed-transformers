@@ -10,9 +10,10 @@ from __future__ import annotations
 import math
 import re
 import statistics
+import threading
 import time
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,7 @@ from src.web.run_meta import F1, MetricInfo, has_values, long_name_text, metric_
 from src.web.run_registry import RunInfo, discover_runs, timestamp_sort_key
 from src.web.run_select import gpu_count
 from src.web.run_summary import RunSummary, fold_events, held_out_metric, snapshot, summarize
-from src.i18n import get_lang, tr
+from src.i18n import LANGS, get_lang, tr, use_lang
 
 _RUN_ID = re.compile(r"\d{8}_\d{6}(?:-[0-9a-f]{4})?")
 _RECENT_S = 24 * 3600        # a run written to in the last day can still change state
@@ -262,12 +263,30 @@ def _num(value: Any) -> float | None:
 
 
 class _Lru(OrderedDict):
+    most = _MAX_CACHED
+
     def put(self, key, value):
         self[key] = value
         self.move_to_end(key)
-        while len(self) > _MAX_CACHED:
+        while len(self) > self.most:
             self.popitem(last=False)
         return value
+
+
+CURVE_POINTS = 40
+
+
+def thin_curve(values: Sequence[float], most: int = CURVE_POINTS) -> list[float]:
+    """``values`` with at most ``most`` points evenly taken, plus the best one: the first, the last
+    and the best are always there, so that the drawing does not hide what the table says."""
+    values = [v for v in values if math.isfinite(v)]
+    n = len(values)
+    if n <= most:
+        keep = range(n)
+    else:
+        best = max(range(n), key=values.__getitem__)
+        keep = sorted({round(i * (n - 1) / (most - 1)) for i in range(most)} | {best})
+    return [round(values[i], 4) for i in keep]
 
 
 class RunStore:
@@ -279,6 +298,8 @@ class RunStore:
         self._runs: dict[str, RunInfo] = {}
         self._loaded_at = -math.inf
         self._summaries = _Lru()
+        self._summaries.most = 4096         # small, and the list needs all of them, in each language
+        self._reading = threading.RLock()   # one reader per run: the warm-up and the page do not repeat it
         self._states = _Lru()
         self._measures = _Lru()
 
@@ -309,10 +330,15 @@ class RunStore:
             st = path.stat()
         except OSError:
             return None
-        key = (str(path), st.st_mtime_ns, st.st_size, get_lang())   # the too-large note has text
-        if key not in self._states:
-            self._states.put(key, fold_events(path))
-        return self._states[key]
+        key = (str(path), st.st_mtime_ns, st.st_size)
+        with self._reading:
+            state = self._states.get(key)
+            if state is None:
+                state = fold_events(path)
+                if state.too_large:          # its note is a sentence, in the language of the request
+                    return state
+                self._states.put(key, state)
+        return state
 
     def frame(self, run: RunInfo):
         """The run's epoch table (the CSV, else the parsed log), read again on every call."""
@@ -326,10 +352,28 @@ class RunStore:
         versions = tuple(_version(p) for p in paths)
         recent = now - max(v[0] for v in versions) < _RECENT_S
         key = (run.run_id, get_lang(), *versions, int(now // _BUCKET_S) if recent else 0)
-        if key not in self._summaries:
-            test = held_out_metric(run, parse_eval_csv)
-            self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
-        return self._summaries[key]
+        with self._reading:
+            found = self._summaries.get(key)
+            if found is None:
+                test = held_out_metric(run, parse_eval_csv)
+                found = self._summaries.put(key, summarize(run, self.frame(run), self.state(run), test, now))
+        return found
+
+    def warm(self) -> threading.Thread:
+        """Read every run in the background, in each language: the first visit to the list then finds
+        it done (hundreds of runs take several seconds). A run that cannot be read is left for the
+        request that asks for it, which reports the error."""
+        def read() -> None:
+            for lang in reversed(LANGS):
+                with use_lang(lang):
+                    for run in self.runs():
+                        try:
+                            self.summary(run)
+                        except Exception:  # noqa: BLE001 - see the docstring
+                            continue
+        thread = threading.Thread(target=read, name="paravit-warm", daemon=True)
+        thread.start()
+        return thread
 
     # ── responses ──────────────────────────────────────────────────────────────
 
@@ -350,7 +394,7 @@ class RunStore:
             metric_name=s.metric_name,
             best_val=_num(s.best), test=_num(s.test), duration_s=_num(s.duration_s),
             energy_kwh=_num(s.energy_kwh), epochs_done=s.epochs_done,
-            planned_epochs=s.planned_epochs)
+            planned_epochs=s.planned_epochs, curve=thin_curve(s.curve))
 
     def rows(self) -> list[schemas.RunRow]:
         return [self.row(r) for r in self.runs()]

@@ -6412,6 +6412,11 @@ export interface components {
         RunRow: {
             /** Best Val */
             best_val?: number | null;
+            /**
+             * Curve
+             * @description Validation value of ``metric_name`` after each epoch, to draw how the run learned; a long run is thinned to a few dozen points, always with its best and its last.
+             */
+            curve?: number[];
             /** Dataset */
             dataset: string;
             /** Duration S */

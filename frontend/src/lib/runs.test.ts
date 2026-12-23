@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runRow } from "../test/fixtures";
-import { distinct, filterRuns, mixedMetrics, NO_FILTER, runProgress, runningRuns, sortRuns, splitTitle } from "./runs";
+import { byDay, distinct, linePoints, scoresOf, filterRuns, mixedMetrics, NO_FILTER, runProgress, runningRuns, sortRuns, splitTitle } from "./runs";
 
 const a = runRow({ id: "a", model: "resnet50", dataset: "panda", best_val: 0.8, started_at: "2026-11-01T10:00:00" });
 const b = runRow({ id: "b", model: "vit_tiny", dataset: "medmnist_breast", best_val: 0.9, started_at: "2026-11-02T10:00:00" });
@@ -79,5 +79,24 @@ describe("runningRuns and runProgress", () => {
     const p = runProgress({ ...live, planned_epochs: null, epochs_done: 0, duration_s: null });
     expect(p).toEqual({ done: 0, total: null, fraction: null, elapsed: null, estimate: null });
     expect(runProgress({ ...live, epochs_done: 12 }).estimate).toBeNull();
+  });
+});
+
+describe("what the Runs page draws", () => {
+  const at = (id: string, day: string, best_val: number | null, metric_name = "QWK") => runRow({ id, dataset: "panda", metric_name, best_val, started_at: `2026-11-${day}T10:00:00` });
+
+  it("puts the scores of a dataset in the order they were made, in one metric, and marks the records", () => {
+    const runs = [at("d", "04", 0.7), at("c", "03", 0.9), at("b", "02", 0.6), at("a", "01", 0.8), at("x", "05", 0.99, "F1"), at("y", "06", null)];
+    expect(scoresOf(runs, "panda", "QWK").map((s) => [s.id, s.record])).toEqual([["a", true], ["b", false], ["c", true], ["d", false]]);
+  });
+
+  it("draws the lowest at the foot and the highest at the top, and a flat line in the middle", () => {
+    expect(linePoints([1, 3, 2], 100, 20, 2)).toEqual([[2, 18], [50, 2], [98, 10]]);
+    expect(linePoints([5, 5], 100, 20, 2).map((p) => p[1])).toEqual([10, 10]);
+  });
+
+  it("splits the list where the day changes", () => {
+    const list = [at("a", "02", 1), at("b", "02", 1), at("c", "01", 1)];
+    expect(byDay(list).map((g) => [g.day, g.runs.length])).toEqual([["2026-11-02", 2], ["2026-11-01", 1]]);
   });
 });

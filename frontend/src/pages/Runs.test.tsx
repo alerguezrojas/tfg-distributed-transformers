@@ -63,66 +63,64 @@ describe("Runs: running now", () => {
   it("is not drawn when nothing is running", async () => {
     mockApi({ "/api/runs": ROWS.slice(1), "/api/runs/best": BEST });
     renderRuns();
-    await screen.findByRole("heading", { name: "Best by dataset" });
+    await screen.findByRole("button", { name: "PANDA" });
     expect(screen.queryByRole("region", { name: "Running now" })).not.toBeInTheDocument();
   });
 });
 
-describe("Runs: best by dataset", () => {
-  it("shows the value of the API for each dataset, with the model, the date and the links", async () => {
-    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+describe("Runs: a card per dataset", () => {
+  const cardOf = async (name: string) => (await screen.findByRole("button", { name })).closest("article")!;
+
+  it("shows the best value of the API with its model and test, and how it was reached", async () => {
+    const older = runRow({ id: "r0", dataset: "panda", metric_name: "QWK", best_val: 0.7, started_at: "2026-11-01T10:00:00" });
+    mockApi({ "/api/runs": [...ROWS, older], "/api/runs/best": BEST });
     renderRuns();
-    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    const cards = within(section).getAllByRole("row").slice(1);
-    expect(cards).toHaveLength(2);
-    const panda = cards[1]!;
-    expect(within(panda).getByText("PANDA")).toBeInTheDocument();
+    const panda = await cardOf("PANDA");
     expect(within(panda).getByText("0.826")).toBeInTheDocument();
-    expect(within(panda).getByText("0.800")).toBeInTheDocument();
     expect(within(panda).getByText("QWK")).toBeInTheDocument();
+    expect(within(panda).getByText(", test 0.800")).toBeInTheDocument();
     expect(within(panda).getByRole("link", { name: "ViT-B/16" })).toHaveAttribute("href", "/runs/r1");
-    expect(within(panda).getByRole("link", { name: "Compare PANDA" })).toHaveAttribute("href", "/compare?dataset=panda");
-    expect(within(cards[0]!).getByText("0.915")).toBeInTheDocument();
+    expect(within(panda).getByRole("img", { name: /The 3 runs of the dataset/ })).toBeInTheDocument();
+    expect(within(await cardOf("BreastMNIST")).getByText("0.915")).toBeInTheDocument();
   });
 
-  it("names the main metric and says how many runs were left out for not recording it", async () => {
+  it("says how many runs were left out for not recording the main metric, or that none did", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": [BEST[0]!, { ...BEST[1]!, metric_name: "F1", primary: false, missing_metric: "QWK" }] });
+    renderRuns();
+    expect(within(await cardOf("BreastMNIST")).getByText("1 runs, 2 without AUC")).toBeInTheDocument();
+    expect(within(await cardOf("PANDA")).getByText(/No run records QWK; compared by F1/)).toBeInTheDocument();
+  });
+
+  it("leaves only the runs of the dataset when pressed, and all of them when pressed again", async () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
     renderRuns();
-    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    const [breast, panda] = within(section).getAllByRole("row").slice(1);
-    expect(within(breast!).getByText("1 runs, 2 without AUC")).toBeInTheDocument();
-    expect(within(breast!).getByText("AUC")).toBeInTheDocument();
-    expect(within(panda!).getByText("1 run")).toBeInTheDocument();
-  });
-
-  it("says when no run records the main metric and the dataset is compared by another one", async () => {
-    const fallback: BestRun[] = [{ ...BEST[0]!, metric_name: "F1", primary: false, missing_metric: "AUC", n_without_metric: 0 }];
-    mockApi({ "/api/runs": ROWS, "/api/runs/best": fallback });
-    renderRuns();
-    const section = (await screen.findByRole("heading", { name: "Best by dataset" })).closest("section")!;
-    expect(within(section).getByText(/No run records AUC; compared by F1/)).toBeInTheDocument();
-  });
-
-  it("folds, and remembers it for the next visit", async () => {
-    localStorage.clear();
-    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
-    const first = renderRuns();
-    const toggle = await screen.findByRole("button", { name: "Best by dataset" });
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(document.getElementById("runs-best-list")).not.toBeVisible();
-    first.unmount();
-    renderRuns();
-    expect(await screen.findByRole("button", { name: "Best by dataset" })).toHaveAttribute("aria-expanded", "false");
-    localStorage.clear();
+    const button = await screen.findByRole("button", { name: "BreastMNIST" });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Dataset")).toHaveValue("medmnist_breast");
+    expect(screen.getByText("1 of 3 runs")).toBeInTheDocument();
+    await userEvent.click(button);
+    expect(screen.getByText("3 runs")).toBeInTheDocument();
   });
 
   it("leaves the page working when the endpoint fails", async () => {
     mockApi({ "/api/runs": ROWS });
     renderRuns();
     await screen.findByRole("link", { name: "ViT-Ti/16" });
-    expect(screen.queryByRole("heading", { name: "Best by dataset" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "BreastMNIST" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Runs: day by day", () => {
+  it("heads the runs of each day by date, and says the whole date when sorted by something else", async () => {
+    mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
+    renderRuns();
+    expect(await screen.findByRole("rowheader", { name: /29 November/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("rowheader")).toHaveLength(3);
+    expect(screen.getAllByText("10:00")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Best val" }));
+    expect(screen.queryAllByRole("rowheader")).toHaveLength(0);
+    expect(screen.getByText(/29 Nov.*10:00/)).toBeInTheDocument();
   });
 });
 
@@ -140,9 +138,9 @@ describe("Runs: readable names in the table", () => {
   it("keeps the filters working by id and by name, and the dataset selector by id", async () => {
     mockApi({ "/api/runs": ROWS, "/api/runs/best": BEST });
     renderRuns();
-    await screen.findByRole("heading", { name: "Best by dataset" });
+    await screen.findByRole("button", { name: "PANDA" });
     const table = screen.getByLabelText("Filter runs").closest("main")!.querySelector("main > div:last-child table")!;
-    const rowsOf = () => within(table as HTMLElement).getAllByRole("row").slice(1).length;
+    const rowsOf = () => within(table as HTMLElement).getAllByRole("checkbox").length;
     expect(rowsOf()).toBe(3);
     await userEvent.type(screen.getByLabelText("Filter runs"), "vit_tiny_patch16");
     expect(rowsOf()).toBe(1);

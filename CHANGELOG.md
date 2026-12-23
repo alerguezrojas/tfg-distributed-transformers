@@ -21,6 +21,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 - **Portada de la web** ([`docs/web_v2.md`](docs/web_v2.md), 5c): el nombre en grande con imágenes de los
   datasets girando a su alrededor en 3D, qué hace la herramienta y, debajo, la lista de runs.
+- **Lista de runs con más vida**: los datasets en tarjetas con foto, su mejor resultado y la historia de
+  sus runs, que además filtran la lista; la validación de cada run dibujada en su fila; y los runs
+  agrupados por días. La primera carga ya no espera a leer todos los registros.
 - **Lanzar un benchmark desde *Lanzar***, en su propia pestaña (antes, dentro de *Predictor*, donde
   quedan los informes). El formulario se ve también en modo solo lectura.
 - **La red en 3D en la web** ([`docs/diseno_red3d.md`](docs/diseno_red3d.md), §6). Modo nuevo en

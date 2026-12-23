@@ -898,6 +898,15 @@ Hechas: 1 (Runs + Run + Layers) y 2 (*Inside the model*), y el diseño H con el 
 - **En curso:** los runs con estado `running` de `/api/runs` (época hecha de las planificadas,
   `duration_s` como tiempo transcurrido y, tras la primera época, estimación lineal del total).
   La consulta de Runs se repite cada 5 s mientras haya alguno; sin ninguno no se dibuja el bloque.
+- **Tarjetas de dataset** (`components/runs/DatasetCards.tsx`): foto real, mejor resultado y un gráfico
+  con cada run como un punto, por orden de fecha, y la línea del mejor hasta entonces. Al pulsar una se
+  filtra la lista. La foto sale de `/api/datasets/{name}/classes/{k}/image` y falta si los datos no
+  están en la máquina.
+- **Lista por días:** ordenada por fecha, los runs van bajo el día en que empezaron. Cada fila dibuja su
+  validación por época (`RunRow.curve`, en su propia escala; un punto si solo hubo una época). Un run
+  largo se reduce a unas 40 épocas, siempre con la primera, la última y la mejor.
+- **Primera carga:** al arrancar, `RunStore.warm()` lee todos los runs en segundo plano en los dos
+  idiomas (unos segundos con 277 runs), para que la lista salga al momento.
 - **Mejor por dataset:** `GET /api/runs/best` (`src/api/best.py`) toma las filas de la tabla, así que la
   cifra es la de la columna "Best val" cuando el run eligió su mejor época con la métrica principal.
   Cada dataset tiene una **métrica principal fija** en su ficha (`DatasetCard.primary_metric`, sin

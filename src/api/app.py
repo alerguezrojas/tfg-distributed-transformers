@@ -559,8 +559,9 @@ def serve(port: int = DEFAULT_PORT, root: Path | None = None, read_only: bool = 
     """Run the app with uvicorn on 127.0.0.1 (the host is not configurable)."""
     import uvicorn
 
-    uvicorn.run(create_app(root, read_only=read_only, token=token), host=HOST, port=port,
-                log_level="info")
+    app = create_app(root, read_only=read_only, token=token)
+    app.state.store.warm()
+    uvicorn.run(app, host=HOST, port=port, log_level="info")
 
 
 def dist_ready(dist: Path | None = None) -> bool:

@@ -88,6 +88,30 @@ def test_runs_table_row(client):
     assert row["epochs_done"] == 3 and row["verdict"]
     assert row["note_level"] in ("", "serious", "info") and bool(row["note"]) == bool(row["note_level"])
     assert row["started_at"] == "2026-12-01T10:00:00"
+    assert len(row["curve"]) == 3 and max(row["curve"]) == pytest.approx(row["best_val"])
+
+
+def test_warm_reads_every_run_once_in_each_language(client, monkeypatch):
+    from src.api import service
+
+    store = client.app.state.store
+    store.warm().join(timeout=30)
+    seen = []
+    monkeypatch.setattr(service, "summarize", lambda *a, **k: seen.append(a))
+    monkeypatch.setattr(service, "fold_events", lambda *a, **k: seen.append(a))
+    for lang in ("en", "es"):
+        assert client.get("/api/runs", headers={"X-Paravit-Lang": lang}).json()[0]["id"] == STAMP
+    assert seen == []
+
+
+def test_thin_curve_keeps_the_ends_and_the_best():
+    from src.api.service import thin_curve
+
+    values = [i / 1000 for i in range(200)]
+    values[101] = 0.95
+    thin = thin_curve(values)
+    assert len(thin) <= 41 and thin[0] == 0.0 and thin[-1] == 0.199 and 0.95 in thin
+    assert thin_curve([0.5, float("nan"), 0.6]) == [0.5, 0.6] and thin_curve([]) == []
 
 
 def test_run_detail_has_curves_and_settings(client):

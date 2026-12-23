@@ -3,15 +3,19 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
-import { RunsHighlights } from "../components/RunsHighlights";
+import { Curve } from "../components/runs/Curve";
+import { DatasetCards } from "../components/runs/DatasetCards";
+import { RunningNow } from "../components/runs/RunningNow";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Button, CheckBox, Input, PageHead, Select, StateText, toneOf } from "../components/ui/primitives";
 import { api, type RunRow } from "../lib/api";
 import { compareHref, MAX_RUNS } from "../lib/compare";
 import { LIVE_MS } from "../lib/live";
+import { fmtLongDay, fmtTime } from "../lib/format";
 import { datasetName, modelName } from "../lib/names";
 import {
+  byDay,
   distinct,
   filterRuns,
   NO_FILTER,
@@ -42,6 +46,7 @@ const COLUMNS: Column[] = [
   { key: "dataset", id: "dataset", label: "runs.col.dataset", hide: "max-lg:hidden" },
   { key: "env", id: "env", label: "runs.col.env", hide: "max-xl:hidden" },
   { key: "started_at", id: "started", label: "runs.col.started", align: "right", hide: "max-md:hidden" },
+  { key: null, id: "curve", label: "runs.col.curve", hide: "max-md:hidden" },
   { key: "best_val", id: "best", label: "runs.col.best", align: "right" },
   { key: "test", id: "test", label: "runs.col.test", align: "right", hide: "max-sm:hidden" },
   { key: "duration_s", id: "duration", label: "runs.col.duration", align: "right", hide: "max-xl:hidden" },
@@ -69,6 +74,9 @@ export function RunsPage() {
     [data, filter, sort],
   );
 
+  // By date the list is told day by day, and each row only says the hour.
+  const daily = sort.key === "started_at";
+  const groups = useMemo(() => (daily ? byDay(rows) : [{ day: "", runs: rows }]), [rows, daily]);
   const mixed = useMemo(() => mixedMetrics(rows, sort.key), [rows, sort.key]);
 
   if (isPending) {
@@ -86,6 +94,7 @@ export function RunsPage() {
     );
   }
 
+  const running = runningRuns(data);
   // Runs are compared within one dataset (each has its own main metric): the first tick fixes it.
   const pickedDataset = data.find((r) => r.id === picked[0])?.dataset ?? null;
   const toggleRun = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -94,13 +103,14 @@ export function RunsPage() {
     setSort((s) => ({ key, dir: s.key === key && s.dir === "desc" ? "asc" : "desc" }));
 
   return (
-    <Page className="flex flex-col gap-3">
+    <Page className="flex flex-col gap-4">
       <PageHead
         title={t("runs.title")}
         note={rows.length === data.length ? t("runs.count", { n: data.length }) : t("runs.countOf", { n: rows.length, total: data.length })}
       />
 
-      <RunsHighlights runs={data} />
+      {running.length > 0 && <RunningNow runs={running} />}
+      <DatasetCards runs={data} live={running.length > 0} chosen={filter.dataset} onChoose={(dataset) => setFilter({ ...filter, dataset })} />
 
       {/* Sticky under the bars, with the head of the table under it (--filter-bar-h in index.css). */}
       <div
@@ -206,25 +216,38 @@ export function RunsPage() {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((r) => (
-              <RunTableRow
-                key={r.id}
-                run={r}
-                picked={picked.includes(r.id)}
-                // At most MAX_RUNS, of one dataset
-                disabled={!picked.includes(r.id) && (picked.length >= MAX_RUNS || (pickedDataset !== null && r.dataset !== pickedDataset))}
-                onPick={() => toggleRun(r.id)}
-              />
-            ))}
-            {!rows.length && (
+          {groups.map((g) => (
+            <tbody key={g.day}>
+              {daily && (
+                <tr>
+                  <th scope="rowgroup" colSpan={COLUMNS.length + 1} className="border-b border-rule pt-7 pb-2 text-left font-normal in-[tbody:first-of-type]:pt-5">
+                    <span className="display text-lg">{fmtLongDay(g.day)}</span>
+                    <span className="tnum ml-3 text-ui text-ink-2">{g.runs.length === 1 ? t("runs.best.one") : t("runs.count", { n: g.runs.length })}</span>
+                  </th>
+                </tr>
+              )}
+              {g.runs.map((r) => (
+                <RunTableRow
+                  key={r.id}
+                  run={r}
+                  daily={daily}
+                  picked={picked.includes(r.id)}
+                  // At most MAX_RUNS, of one dataset
+                  disabled={!picked.includes(r.id) && (picked.length >= MAX_RUNS || (pickedDataset !== null && r.dataset !== pickedDataset))}
+                  onPick={() => toggleRun(r.id)}
+                />
+              ))}
+            </tbody>
+          ))}
+          {!rows.length && (
+            <tbody>
               <tr>
                 <td colSpan={COLUMNS.length + 1} className="px-3 py-6 text-center text-ink-2">
                   {t("runs.noMatch")}
                 </td>
               </tr>
-            )}
-          </tbody>
+            </tbody>
+          )}
         </table>
       </div>
     </Page>
@@ -232,9 +255,9 @@ export function RunsPage() {
 }
 
 const HIDE = Object.fromEntries(COLUMNS.map((c) => [c.id, c.hide]));
-const CELL = "h-[38px] border-b border-rule-soft px-2 last:pr-4 sm:px-3 whitespace-nowrap";
+const CELL = "h-11 border-b border-rule-soft px-2 last:pr-4 sm:px-3 whitespace-nowrap";
 
-function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: boolean; disabled: boolean; onPick: () => void }) {
+function RunTableRow({ run, daily, picked, disabled, onPick }: { run: RunRow; daily: boolean; picked: boolean; disabled: boolean; onPick: () => void }) {
   const t = useT();
   const { name: shortName, details } = splitTitle(run.title);
   // The readable model ('ViT-B/16'); the raw id stays in the tooltip. A run without a recorded model keeps its title.
@@ -250,7 +273,7 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
           title={disabled ? t("runs.pickLimit", { n: MAX_RUNS }) : undefined}
         />
       </td>
-      <td className={cn(CELL, "max-w-80 max-sm:whitespace-normal sm:min-w-40 sm:truncate")}>
+      <td className={cn(CELL, "max-w-80 max-sm:whitespace-normal sm:min-w-40 sm:truncate lg:max-xl:max-w-52")}>
         <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || undefined}>
           {name}
         </Link>
@@ -266,10 +289,13 @@ function RunTableRow({ run, picked, disabled, onPick }: { run: RunRow; picked: b
         {datasetName(run.dataset)}
       </td>
       <td className={cn(CELL, HIDE["env"], "text-ink-2")}>{run.env}</td>
-      <td className={cn(CELL, HIDE["started"], "text-right")}>{fmtDate(run.started_at)}</td>
+      <td className={cn(CELL, HIDE["started"], "text-right text-ink-2")}>{daily ? fmtTime(run.started_at) : fmtDate(run.started_at)}</td>
+      <td className={cn(CELL, HIDE["curve"], "w-px")}>
+        <Curve values={run.curve ?? []} />
+      </td>
       <td className={cn(CELL, HIDE["best"], "text-right")}>
         <span className="mr-1.5 text-ink-2">{run.metric_name}</span>
-        {fmtMetric(run.best_val)}
+        <span className="font-medium">{fmtMetric(run.best_val)}</span>
       </td>
       <td className={cn(CELL, HIDE["test"], "text-right")}>{fmtMetric(run.test)}</td>
       <td className={cn(CELL, HIDE["duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>

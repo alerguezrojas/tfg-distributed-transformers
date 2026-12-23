@@ -11734,6 +11734,14 @@
             ],
             "title": "Best Val"
           },
+          "curve": {
+            "description": "Validation value of ``metric_name`` after each epoch, to draw how the run learned; a long run is thinned to a few dozen points, always with its best and its last.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Curve",
+            "type": "array"
+          },
           "dataset": {
             "title": "Dataset",
             "type": "string"

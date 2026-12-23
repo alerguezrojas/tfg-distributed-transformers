@@ -28,3 +28,19 @@ export function fmtDateTime(d: Date): string {
     minute: "2-digit",
   });
 }
+
+const locale = () => (getLang() === "es" ? "es-ES" : "en-GB");
+
+/** "Tuesday 22 December", with the year when it is not this one. */
+export function fmtLongDay(iso: string, now = new Date()): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const text = d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }) });
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "19:52". */
+export function fmtTime(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}

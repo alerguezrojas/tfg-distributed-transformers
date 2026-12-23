@@ -91,6 +91,49 @@ export function runProgress(run: RunRow): {
   return { done, total, fraction, elapsed, estimate };
 }
 
+export interface Score {
+  id: string;
+  value: number;
+  /** The best of the dataset when it finished: the steps by which the record went up. */
+  record: boolean;
+}
+
+/** Every score of a dataset in the metric it is ranked by, in the order the runs were made. */
+export function scoresOf(runs: RunRow[], dataset: string, metric: string): Score[] {
+  let top = -Infinity;
+  return runs
+    .filter((r) => r.dataset === dataset && r.metric_name === metric && r.best_val != null)
+    .sort((a, b) => (a.started_at < b.started_at ? -1 : 1))
+    .map((r) => {
+      const record = r.best_val! > top;
+      if (record) top = r.best_val!;
+      return { id: r.id, value: r.best_val!, record };
+    });
+}
+
+/** Points of a small line drawing, in a box of ``w`` x ``h`` with ``pad`` around, from its own
+ * lowest value to its highest; a flat line goes through the middle. */
+export function linePoints(values: number[], w: number, h: number, pad = 3): [number, number][] {
+  const lo = Math.min(...values);
+  const range = Math.max(...values) - lo;
+  const step = values.length > 1 ? (w - 2 * pad) / (values.length - 1) : 0;
+  return values.map((v, i) => [
+    values.length > 1 ? pad + i * step : w / 2,
+    range > 0 ? h - pad - ((v - lo) / range) * (h - 2 * pad) : h / 2,
+  ]);
+}
+
+/** Rows in their order, split wherever the day they started changes. */
+export function byDay(runs: RunRow[]): { day: string; runs: RunRow[] }[] {
+  const days: { day: string; runs: RunRow[] }[] = [];
+  for (const r of runs) {
+    const day = r.started_at.slice(0, 10);
+    if (days.at(-1)?.day !== day) days.push({ day, runs: [] });
+    days.at(-1)!.runs.push(r);
+  }
+  return days;
+}
+
 /** What a note says, without its explanation ("Overfitting since epoch 12"): the table has one
  * line per run, and the whole sentence is on the page of the run. */
 export function noteHead(note: string): string {

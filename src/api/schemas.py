@@ -35,6 +35,9 @@ class RunRow(BaseModel):
     energy_kwh: float | None = None
     epochs_done: int = 0
     planned_epochs: int | None = None
+    curve: list[float] = Field(default_factory=list, description="Validation value of ``metric_name`` "
+                               "after each epoch, to draw how the run learned; a long run is thinned "
+                               "to a few dozen points, always with its best and its last.")
 
 
 class BestRun(BaseModel):
