@@ -91,6 +91,19 @@ def get_scaling(params: schemas.PredictorParams = Depends(params_of),
         raise _unprocessable(exc) from exc
 
 
+@router.get("/predictor/recommend", response_model=schemas.RecommendView,
+            summary="Batch, strategy and precision for a network, some GPUs and a time")
+def get_recommendation(params: schemas.PredictorParams = Depends(params_of),
+                       hours: float | None = Query(None, ge=0.1, le=1000),
+                       pred: predictor.Predictor = Depends(get_predictor)) -> schemas.RecommendView:
+    """``strategy``, ``precision``, ``batch`` and ``epochs`` are what it answers, so the ones sent are
+    ignored; ``n_gpus`` is how many GPUs there are."""
+    try:
+        return predictor.recommend_settings(pred, params, hours)
+    except (predictor.BadParams, predictor.CannotProfile) as exc:
+        raise _unprocessable(exc) from exc
+
+
 @router.get("/predictor/benchmarks", response_model=list[schemas.BenchmarkItem],
             summary="Reports of `paravit benchmark`")
 def get_benchmarks(store: RunStore = Depends(get_store)) -> list[schemas.BenchmarkItem]:

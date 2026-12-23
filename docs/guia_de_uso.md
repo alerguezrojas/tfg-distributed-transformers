@@ -763,7 +763,7 @@ que hace la aplicación y, debajo, la lista de runs.
 | **En curso** | Entrenamientos y benchmark en marcha, cola, trabajos lanzados desde la web, clústeres remotos y avisos del navegador |
 | **Comparar** | Hasta 12 runs de un mismo dataset, elegidos en tarjetas: si la diferencia es significativa, qué ajustes cambian y cuánto cuesta cada uno |
 | **Lanzar** | Pestaña de entrenamiento (formulario, estimación y comprobaciones) y pestaña de benchmark de esta máquina |
-| **Predictor** | Tiempo, memoria y energía de una configuración, su error frente a runs reales y los informes de benchmark |
+| **Predictor** | Tiempo, memoria y energía de una configuración, los ajustes recomendados para una red, unas GPU y unas horas (*Elegir ajustes*), su error frente a runs reales y los informes de benchmark |
 | **Dataset** | Clases, particiones y resultados de cada dataset; en *Explorar*, los de MedMNIST que se pueden descargar |
 | **Modelos** | Catálogo de redes a la misma escala y ficha de cada una; en *Explorar*, redes de timm para probar |
 
