@@ -3,6 +3,7 @@ Grad-CAM, and — most important — that monitoring never changes the training.
 import json
 import random
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -14,7 +15,7 @@ from src.data.registry import register_dataset
 from src.data.spec import DatasetSpec
 from src.training.builder import TrainingSessionBuilder
 from src.training.monitor import (
-    grad_cam, layer_group, panel_positions, select_indices, thumbnails,
+    PredictionMonitor, SpacedEpochs, drop_array, grad_cam, layer_group, panel_positions, select_indices, thumbnails,
 )
 
 
@@ -91,7 +92,17 @@ def _events(log_dir):
 
 # ── The invariant ─────────────────────────────────────────────────────────────
 
-def test_monitoring_does_not_change_the_training(tmp_path, monkeypatch, toy):
+@pytest.fixture
+def one_thread():
+    """With several CPU threads two equal trainings can differ in the last digits (3 of 15 without any
+    monitor, about 1e-6): the comparison below is exact, so it needs one."""
+    before = torch.get_num_threads()
+    torch.set_num_threads(1)
+    yield
+    torch.set_num_threads(before)
+
+
+def test_monitoring_does_not_change_the_training(tmp_path, monkeypatch, toy, one_thread):
     spec = toy("toy_inv", ("a", "b", "c"), "multiclass")
     plain, _ = _train(tmp_path / "plain", monkeypatch, spec)
     rng_after_plain = torch.get_rng_state()
@@ -245,6 +256,106 @@ def test_monitor_every_n_epochs_keeps_the_last(tmp_path, monkeypatch, toy):
                                  "layers": False})
     files = sorted(p.name for p in (log_dir / "inspect_t").glob("epoch_*.npz"))
     assert files == ["epoch_002.npz", "epoch_003.npz"]
+
+
+def _kept(epochs, best, spacing=5):
+    """Epochs that end up with embeddings, inspecting ``epochs`` with new bests at ``best``."""
+    spaced, have = SpacedEpochs(spacing), set()
+    for e in epochs:
+        have.add(e)
+        have -= set(spaced.add(e, e in best))
+    return sorted(have)
+
+
+@pytest.mark.parametrize("epochs, best, spacing, kept", [
+    (range(1, 13), {1, 2, 4}, 5, [1, 4, 6, 11, 12]),       # first, spaced, best and last
+    (range(1, 9), {1, 2, 3, 8}, 5, [1, 6, 8]),             # an old best is let go
+    (range(1, 4), {1}, 1, [1, 2, 3]),                      # 1 = every epoch
+    (range(2, 21, 2), {2, 4}, 5, [2, 4, 8, 14, 20]),       # with monitor.every: 2
+    ([1], {1}, 5, [1]),
+    (range(1, 5), set(), 5, [1, 4]),                       # the metric never improves
+])
+def test_which_epochs_keep_their_embeddings(epochs, best, spacing, kept):
+    assert _kept(epochs, best, spacing) == kept
+
+
+def test_embeddings_are_spaced_and_nothing_else_is_lost(tmp_path, monkeypatch, toy):
+    spec = toy("toy_spaced", ("a", "b", "c"), "multiclass")
+    base = {"enabled": True, "samples": 6, "gradcam": 2}
+    _, every = _train(tmp_path / "every", monkeypatch, spec, epochs=5,
+                      monitor={**base, "embeddings_every": 1})
+    _, spaced = _train(tmp_path / "spaced", monkeypatch, spec, epochs=5, monitor=base)
+    best = {e["epoch"] for e in _events(spaced) if e["type"] == "epoch_end" and e["is_best"]}
+    have = []
+    for e in range(1, 6):
+        name = f"inspect_t/epoch_{e:03d}.npz"
+        with np.load(every / name) as a, np.load(spaced / name) as b:
+            assert "embeddings" in a.files
+            assert set(a.files) - set(b.files) <= {"embeddings"}
+            for k in b.files:
+                assert a[k].dtype == b[k].dtype
+                np.testing.assert_array_equal(a[k], b[k])
+            if "embeddings" in b.files:
+                have.append(e)
+    assert have == sorted({1, max(best), 5})
+    assert not list((spaced / "inspect_t").glob(".*"))      # no temporaries left
+
+
+def _monitor(tmp_path, selection=None):
+    sink = SimpleNamespace(emit=lambda *_a, **_k: None)
+    monitor = PredictionMonitor(None, None, None, ("a",), sink, tmp_path, "t", {}, selection=selection)
+    monitor.dir.mkdir()
+    monitor._indices = np.arange(2)
+
+    def capture(epoch, _val_m):
+        np.savez_compressed(monitor._epoch_path(epoch), probs=np.ones(2), embeddings=np.ones((2, 3)))
+        return monitor._epoch_path(epoch)
+    monitor._capture = capture
+    return monitor
+
+
+def _has_embeddings(monitor):
+    found = []
+    for path in sorted(monitor.dir.glob("epoch_*.npz")):
+        with np.load(path) as z:
+            assert "probs" in z.files
+            if "embeddings" in z.files:
+                found.append(int(path.stem[6:]))
+    return found
+
+
+def test_a_resumed_run_keeps_its_own_best_epoch(tmp_path):
+    """With ``--resume`` no epoch may beat the inherited best; the web still opens the run's own."""
+    monitor = _monitor(tmp_path, selection=lambda m: m["f1"])
+    for epoch, f1 in enumerate([float("nan"), 0.5, 0.8, 0.7, 0.65], start=1):
+        monitor.on_epoch_end(epoch, 9, {}, {"f1": f1}, 0.9, False, 1.0)
+    assert _has_embeddings(monitor) == [1, 3, 5]
+
+
+def test_a_failed_thinning_does_not_hide_a_failed_capture(tmp_path, monkeypatch):
+    monitor = _monitor(tmp_path)
+    monkeypatch.setattr("src.training.monitor.drop_array", lambda *_a: (_ for _ in ()).throw(OSError("busy")))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for epoch in (1, 2, 3, 4):
+            monitor.on_epoch_end(epoch, 9, {}, {}, 0.0, False, 1.0)
+        monitor._capture = lambda *_a: (_ for _ in ()).throw(OSError("disk full"))
+        monitor.on_epoch_end(5, 9, {}, {}, 0.0, False, 1.0)
+    said = [str(w.message) for w in caught]
+    assert len(said) == 2 and "busy" in said[0] and "disk full" in said[1]
+
+
+def test_a_failed_rewrite_keeps_the_file(tmp_path, monkeypatch):
+    path = tmp_path / "epoch_001.npz"
+    np.savez_compressed(path, probs=np.ones(3), embeddings=np.ones((3, 2)))
+    before = path.read_bytes()
+
+    def full(*_a, **_k):
+        raise OSError("No space left on device")
+    monkeypatch.setattr("src.training.monitor.np.savez_compressed", full)
+    with pytest.raises(OSError):
+        drop_array(path, "embeddings")
+    assert path.read_bytes() == before and list(tmp_path.iterdir()) == [path]
 
 
 def test_a_broken_dataset_only_warns(tmp_path, monkeypatch, toy):

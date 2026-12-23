@@ -86,7 +86,7 @@ class EpochController(TrainerDecorator):
         """Name of the selection metric in log messages (F1 keeps the old wording)."""
         return {"auc": "AUC", "qwk": "QWK"}.get(self._select_metric, "F1")
 
-    def _selection_value(self, val_m: dict) -> float:
+    def selection_value(self, val_m: dict) -> float:
         """Value used to decide 'is this the best epoch so far?'."""
         if self._select_metric == "f1_optimal":
             return val_m.get("_f1_at_optimal_threshold", val_m["f1"])
@@ -161,7 +161,7 @@ class EpochController(TrainerDecorator):
             val_m = self.eval_epoch(val_loader)
             epoch_times.append(time.time() - t0)
 
-            value = self._selection_value(val_m)
+            value = self.selection_value(val_m)
             # An undefined metric (NaN: e.g. QWK/AUC on a one-class split) never beats
             # the best, but the first epoch is still saved so there is a checkpoint.
             is_best = value > best_f1 or (epoch == 1 and math.isnan(value))

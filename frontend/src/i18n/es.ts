@@ -535,7 +535,7 @@ export const es: Record<MessageKey, string> = {
   "emb.title": "{method} de los embeddings, época {epoch}",
   "emb.label": "Dispersión de la proyección {method} de los embeddings en la época {epoch}",
   "emb.samples": "{n} muestras del monitor",
-  "emb.how": "Cada punto es una muestra del monitor, colocada según su vector de la penúltima capa. Cada época se proyecta sobre sus propios ejes: conviene comparar lo bien que se separan los grupos, no dónde quedan. El deslizador de época permite seguir el entrenamiento.",
+  "emb.how": "Cada punto es una muestra del monitor, colocada según su vector de la penúltima capa. Cada época se proyecta sobre sus propios ejes: conviene comparar lo bien que se separan los grupos, no dónde quedan. El deslizador de época permite seguir el entrenamiento; solo tiene las épocas que guardaron sus embeddings.",
   "emb.tipTrue": "real: {name}",
   "emb.tipPred": "predicha: {name}",
   "emb.col.sample": "Muestra",

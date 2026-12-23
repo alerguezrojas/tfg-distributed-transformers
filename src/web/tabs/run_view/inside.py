@@ -46,7 +46,7 @@ VIEWS = [
     View("Grad-CAM", _on_ic(explain.render), _has_gradcam,
          "Needs --monitor with monitor.gradcam: 16.", per_epoch=True),
     View("Embeddings", _on_ic(embeddings.render), lambda rc: _epoch_has(rc, "embeddings"),
-         "Needs --monitor with monitor.embeddings: true.", per_epoch=True),
+         "Needs --monitor with monitor.embeddings: true; not every epoch keeps them.", per_epoch=True),
     View("Dynamics", _on_ic(dynamics.render), _has_dynamics,
          "Needs --monitor and at least two inspected epochs.", per_epoch=True),
 ]

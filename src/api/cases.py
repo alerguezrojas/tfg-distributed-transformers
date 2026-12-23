@@ -136,15 +136,26 @@ def _no_inspection() -> str:
               "desactivado o sus ficheros no están aquí).")
 
 
+def _ranges(epochs: list[int]) -> str:
+    """``1-3, 6, 11-12``: not every epoch keeps everything (``monitor.embeddings_every``)."""
+    out: list[list[int]] = []
+    for e in sorted(epochs):
+        if out and e == out[-1][1] + 1:
+            out[-1][1] = e
+        else:
+            out.append([e, e])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out)
+
+
 def _choose(epochs: list[int], epoch: int | None, best: int | None) -> int:
     """``epoch`` if given (it must be in ``epochs``), else the best epoch if it has data, else the
     last. The result is an element of ``epochs``, not the value that came in."""
     if epoch is not None:
         found = [e for e in epochs if e == epoch]
         if not found:
-            raise BadEpoch(tr("Epoch {e} has no stored data (epochs with data: {a}-{b})",
-                              "La época {e} no tiene datos guardados (épocas con datos: {a}-{b})",
-                              e=epoch, a=epochs[0], b=epochs[-1]) if epochs else _no_data(epoch))
+            raise BadEpoch(tr("Epoch {e} has no stored data (epochs with data: {a})",
+                              "La época {e} no tiene datos guardados (épocas con datos: {a})",
+                              e=epoch, a=_ranges(epochs)) if epochs else _no_data(epoch))
         return found[0]
     return best if best in epochs else epochs[-1]
 

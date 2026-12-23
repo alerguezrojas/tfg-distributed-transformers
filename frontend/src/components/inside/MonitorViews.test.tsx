@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers, createQueryClient } from "../../App";
@@ -79,6 +79,26 @@ describe("Embeddings", () => {
     await userEvent.click(screen.getByRole("button", { name: "UMAP" }));
     expect(await screen.findByText(/UMAP is not installed/)).toBeInTheDocument();
     expect(urls.some((u) => u.includes("method=umap"))).toBe(true);
+  });
+
+  it("goes back to the default epoch when the chosen one no longer has embeddings", async () => {
+    urls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        urls.push(input);
+        const asked = new URL(input, "http://localhost").searchParams.get("epoch");
+        return asked === "2"
+          ? new Response(JSON.stringify({ detail: "Epoch 2 has no stored data" }), { status: 400 })
+          : new Response(JSON.stringify(embeddings({ epochs: [1, 2, 3] })), { status: 200 });
+      }),
+    );
+    show(<EmbeddingsView runId={ID} />);
+    await screen.findByText("PCA of the embeddings, epoch 3");
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+    await waitFor(() => expect(urls.some((u) => u.includes("epoch=2"))).toBe(true));
+    await waitFor(() => expect(screen.queryByText(/no stored data/)).toBeNull());
+    expect(await screen.findByText("PCA of the embeddings, epoch 3")).toBeInTheDocument();
   });
 
   it("gives the reason when the run has no embeddings", async () => {

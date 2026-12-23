@@ -87,6 +87,25 @@ def embedding_view(run: RunInfo, best_epoch: int | None, epoch: int | None,
                       "Este run no guardó embeddings. Se activan con `monitor.embeddings: true` "
                       "(el valor por omisión) junto con `--monitor`."))
     chosen = cases._choose(epochs, epoch, best_epoch)
+    try:
+        return _embedding_view(directory, monitor, files, epochs, chosen, method)
+    except _Thinned:
+        # The training took them out between the listing and the reading: choose again, once.
+        epochs = [e for e in cases._epochs_with(files, "embeddings") if e != chosen]
+        if not epochs:
+            raise cases.BadEpoch(cases._no_data(chosen)) from None
+        chosen = cases._choose(epochs, epoch, best_epoch)
+        try:
+            return _embedding_view(directory, monitor, files, epochs, chosen, method)
+        except _Thinned:
+            raise cases.BadEpoch(cases._no_data(chosen)) from None
+
+
+class _Thinned(Exception):
+    """The epoch no longer has its embeddings (``monitor.embeddings_every``)."""
+
+
+def _embedding_view(directory, monitor, files, epochs: list[int], chosen: int, method: str) -> schemas.EmbeddingView:
     umap_ok = has_umap()
     used = method if umap_ok else "pca"
     key = ("emb", str(directory), chosen, used, _version(files[chosen], directory / "monitor_set.npz"))
@@ -94,6 +113,8 @@ def embedding_view(run: RunInfo, best_epoch: int | None, epoch: int | None,
     def make() -> list[tuple]:
         # Only the expensive part is cached (language- and request-neutral); the rest is built below.
         data = cases._epoch(directory, files, chosen)
+        if data.embeddings is None:
+            raise _Thinned
         xy = project_2d(data.embeddings, used)
         thr = data.threshold if data.threshold is not None else 0.5
         table = prediction_table(data.probs, monitor.targets, data.loss, monitor.task,
