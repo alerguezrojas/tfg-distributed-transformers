@@ -993,13 +993,14 @@ class RecommendView(BaseModel):
     gpu_vram_gb: float
     bottleneck: str | None = None
     reason: str | None = Field(None, description="Why this batch: 'saturated' (a larger one is at most 5 % "
-                               "faster), 'fastest' (the largest one compared), 'blind' (no throughput by batch for this GPU: the largest that fits) "
-                               "or 'only_small' (nothing from 16 up fits).")
-    single_as_fast: bool = Field(False, description="Several GPUs available and one is as fast.")
+                               "faster), 'fastest' (the largest one compared; the others are slower), 'largest' (a larger one does "
+                               "not fit), 'few_steps' (a larger one leaves under 20 steps per epoch), 'blind' (no throughput by "
+                               "batch for this GPU: the largest compared) or 'given' (the measured speed that was given is "
+                               "the same for every batch: the smallest from 16 up).")
     hours: float | None = None
     epochs_fit: int | None = Field(None, description="Whole epochs in the hours asked for.")
-    epochs_safe: int | None = Field(None, description="The same if every epoch took longer by the "
-                                    "predictor's median error on this GPU.")
+    epochs_safe: int | None = Field(None, description="The same if the prediction fell short by "
+                                    "the predictor's median error on this GPU.")
     options: list[RecommendedBatch] = Field(default_factory=list, description="Every batch that fits, up to the largest one measured.")
     notes: list[str] = Field(default_factory=list)
     trust: PredictorTrust

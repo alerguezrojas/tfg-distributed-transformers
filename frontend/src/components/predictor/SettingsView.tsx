@@ -12,7 +12,7 @@ import { Block, NumberField } from "./common";
 import { PredictorForm } from "./PredictorForm";
 
 const DEFAULT_HOURS = 8;
-const WHY: Record<string, MessageKey> = { saturated: "pred.set.saturated", fastest: "pred.set.fastest", blind: "pred.set.blind", only_small: "pred.set.onlySmall" };
+const WHY: Record<string, MessageKey> = { saturated: "pred.set.saturated", fastest: "pred.set.fastest", largest: "pred.set.largest", few_steps: "pred.set.fewSteps", blind: "pred.set.blind", given: "pred.set.given" };
 
 interface Props {
   options: PredictorOptions;
@@ -53,7 +53,7 @@ function Settings({ r, model, onUse }: { r: RecommendView; model: string; onUse:
   const where = p.n_gpus > 1 ? `${p.n_gpus} x ${p.gpu}` : p.gpu;
   const why = [
     WHY[r.reason ?? ""] ? t(WHY[r.reason ?? ""]!) : null,
-    r.single_as_fast ? t("pred.set.single", { n: r.n_gpus_available }) : null,
+    p.strategy !== "pipeline" && p.n_gpus < r.n_gpus_available ? t("pred.set.fewer", { n: r.n_gpus_available, used: p.n_gpus }) : null,
     p.strategy === "pipeline" ? t("pred.set.pipeline") : null,
   ].filter(Boolean);
   return (
@@ -78,6 +78,7 @@ function Settings({ r, model, onUse }: { r: RecommendView; model: string; onUse:
         <Button type="button" className="self-start" onClick={() => onUse(p)}>
           {t("pred.set.use")}
         </Button>
+        {r.epochs_fit != null && r.epochs_fit !== p.epochs && <p className="m-0 text-xs text-ink-2">{t("pred.set.clipped", { n: p.epochs })}</p>}
         {!!r.notes?.length && <NoteList items={r.notes.map((text) => ({ level: "info" as const, text }))} />}
       </div>
       <Batches r={r} shared={p.strategy === "ddp"} />
@@ -87,7 +88,7 @@ function Settings({ r, model, onUse }: { r: RecommendView; model: string; onUse:
 
 function kpis(r: RecommendView, t: ReturnType<typeof useT>): Kpi[] {
   return [
-    { label: t("pred.set.batch"), value: String(r.batch_per_gpu), note: r.params!.precision },
+    { label: t(r.params!.strategy === "ddp" ? "pred.set.batch" : "pred.set.batchOne"), value: String(r.batch_per_gpu), note: r.params!.precision },
     { label: t("pred.kpi.epoch"), value: fmtSpan(r.epoch_s!), note: boundText(r.bottleneck!) },
     {
       label: t("pred.set.epochsIn", { hours: r.hours }),
@@ -101,7 +102,7 @@ function kpis(r: RecommendView, t: ReturnType<typeof useT>): Kpi[] {
 /** Every batch that fits: what the choice was made from. */
 function Batches({ r, shared }: { r: RecommendView; shared: boolean }) {
   const t = useT();
-  const heads = [t("pred.set.batch"), ...(shared ? [t("pred.set.batchAll")] : []), t("pred.kpi.epoch"), t("pred.set.epochsIn", { hours: r.hours }), t("pred.kpi.memory"), t("pred.set.energy")];
+  const heads = [t(shared ? "pred.set.batch" : "pred.set.batchOne"), ...(shared ? [t("pred.set.batchAll")] : []), t("pred.kpi.epoch"), t("pred.set.epochsIn", { hours: r.hours }), t("pred.kpi.memory"), t("pred.set.energy")];
   return (
     <Block title={t("pred.set.table")} note={t("pred.set.tableNote")}>
       <div className="overflow-x-auto">

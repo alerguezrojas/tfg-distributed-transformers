@@ -339,7 +339,7 @@ def recommend_settings(predictor: Predictor, params: schemas.PredictorParams,
         return schemas.RecommendView(params=None, **base)
     split = rec.n_gpus if rec.strategy == "ddp" else 1
 
-    def fit(epoch_s: float, error_pct: float | None = None) -> int | None:
+    def fit(epoch_s: float, error_pct: float = 0.0) -> int | None:
         return None if hours is None else epochs_in(hours, epoch_s, error_pct)
 
     best = rec.chosen.prediction
@@ -352,8 +352,9 @@ def recommend_settings(predictor: Predictor, params: schemas.PredictorParams,
     return schemas.RecommendView(
         params=chosen, batch_per_gpu=rec.chosen.batch_per_gpu, epoch_s=epoch_s,
         vram_gb=best.vram_per_gpu_gb, bottleneck=best.bottleneck, reason=rec.reason,
-        single_as_fast=rec.single_as_fast, epochs_fit=epochs_fit,
-        epochs_safe=fit(epoch_s, record.median_abs_pct) if record.median_abs_pct is not None else None,
+        epochs_fit=epochs_fit,
+        epochs_safe=(fit(epoch_s, record.median_abs_pct)
+                     if record.median_abs_pct is not None and record.median_abs_pct < 100 else None),
         options=[schemas.RecommendedBatch(
             batch_per_gpu=o.batch_per_gpu, batch=o.batch_per_gpu * split,
             epoch_s=o.prediction.time_per_epoch_total_s, vram_gb=o.prediction.vram_per_gpu_gb,

@@ -102,7 +102,6 @@ export function recommendation(over: Partial<RecommendView> = {}): RecommendView
     gpu_vram_gb: 16,
     bottleneck: "compute",
     reason: "saturated",
-    single_as_fast: false,
     hours: 4,
     epochs_fit: 240,
     epochs_safe: 207,

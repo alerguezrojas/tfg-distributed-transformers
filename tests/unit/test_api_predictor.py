@@ -544,7 +544,7 @@ def test_the_safe_epochs_use_the_error_measured_on_that_gpu(client):
     r = client.get(f"{_ASK}&n_gpus=1&hours=4").json()
     error = r["trust"]["median_abs_pct"]
     assert error > 0
-    assert r["epochs_safe"] == int(4 * 3600 // (r["epoch_s"] * (1 + error / 100))) < r["epochs_fit"]
+    assert r["epochs_safe"] == int(4 * 3600 * (1 - error / 100) // r["epoch_s"]) < r["epochs_fit"]
 
 
 def test_without_a_time_the_epochs_of_the_form_stay(client):
