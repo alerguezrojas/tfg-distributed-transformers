@@ -1513,6 +1513,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report of a run
+         * @description Whether one can be written and how the last one asked from the web went.
+         */
+        get: operations["get_report_api_runs__run_id__report_get"];
+        put?: never;
+        /**
+         * Write the report of a run
+         * @description Starts ``paravit report`` as a detached process; one at a time.
+         */
+        post: operations["write_report_api_runs__run_id__report_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/report/html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report file
+         * @description The last report written for the run, to open (sandboxed) or, with ``download``, to save.
+         */
+        get: operations["get_report_html_api_runs__run_id__report_html_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/stream": {
         parameters: {
             query?: never;
@@ -3415,13 +3459,15 @@ export interface components {
              * Blocked
              * @description Why its checkpoints cannot be deleted now.
              */
-            blocked: ("running" | "recent" | "shared") | null;
+            blocked: ("running" | "recent" | "shared" | "job_unknown") | null;
             /** Checkpoints Bytes */
             checkpoints_bytes: number;
             /** Dataset */
             dataset: string;
             /** Env */
             env: string;
+            /** Epochs Done */
+            epochs_done: number;
             /**
              * Files
              * @description The ``.pt`` of the run's checkpoint folder.
@@ -3434,13 +3480,22 @@ export interface components {
             freeable_bytes: number;
             /** Id */
             id: string;
+            /**
+             * Leftovers
+             * @description ``.pt.tmp`` of a write cut halfway; never deleted here.
+             */
+            leftovers: components["schemas"]["DiskFile"][];
             /** Logs Bytes */
             logs_bytes: number;
+            /** Planned Epochs */
+            planned_epochs: number | null;
             /**
              * Shared Bytes
              * @description Part of the total that another run also holds (hard links).
              */
             shared_bytes: number;
+            /** State */
+            state: string;
             /** State Label */
             state_label: string;
             /** Title */
@@ -3470,7 +3525,7 @@ export interface components {
             logs_bytes: number;
             /**
              * Other Logs Bytes
-             * @description Of ``logs_bytes``, what belongs to no run.
+             * @description Of ``logs_bytes``, what is attributed to no run.
              */
             other_logs_bytes: number;
             /** Runs */
@@ -3479,7 +3534,7 @@ export interface components {
             total_bytes: number;
             /**
              * Unassigned
-             * @description Under ``checkpoints/`` and of no known run.
+             * @description Under ``checkpoints/`` and attributed to no run.
              */
             unassigned: components["schemas"]["DiskUnassigned"][];
         };
@@ -6258,6 +6313,23 @@ export interface components {
             epochs: number[];
             samples: components["schemas"]["ReplaySamples"];
         };
+        /** ReportFile */
+        ReportFile: {
+            /** Finished */
+            finished: number;
+            /**
+             * Outdated
+             * @description The run has written more events since.
+             */
+            outdated: boolean;
+            /**
+             * Size
+             * @description Bytes of the file.
+             */
+            size: number;
+        };
+        /** ReportRequest */
+        ReportRequest: Record<string, never>;
         /** RunAlerts */
         RunAlerts: {
             /** Alerts */
@@ -6701,6 +6773,33 @@ export interface components {
             running: boolean;
             /** Total */
             total: number;
+        };
+        /** RunReport */
+        RunReport: {
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** @description The report that can be opened: the last one that went well, even if a later attempt did not. */
+            file?: components["schemas"]["ReportFile"] | null;
+            /**
+             * Inspected
+             * @description Whether there is --monitor data (without it the report has no evaluation nor dynamics sections); 'pending' if the run is still in its first epoch.
+             * @enum {string}
+             */
+            inspected: "yes" | "pending" | "no";
+            /**
+             * Reason
+             * @description Why no report can be written; empty if one can.
+             */
+            reason: string;
+            /**
+             * State
+             * @description Of the last attempt.
+             * @enum {string}
+             */
+            state: "none" | "running" | "ready" | "failed";
         };
         /**
          * RunRow
@@ -10104,6 +10203,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReplayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_runs__run_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_report_api_runs__run_id__report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_html_api_runs__run_id__report_html_get: {
+        parameters: {
+            query?: {
+                download?: boolean;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
                 };
             };
             /** @description Validation Error */

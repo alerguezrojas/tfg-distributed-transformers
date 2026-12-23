@@ -4337,7 +4337,8 @@
                 "enum": [
                   "running",
                   "recent",
-                  "shared"
+                  "shared",
+                  "job_unknown"
                 ],
                 "type": "string"
               },
@@ -4360,6 +4361,10 @@
             "title": "Env",
             "type": "string"
           },
+          "epochs_done": {
+            "title": "Epochs Done",
+            "type": "integer"
+          },
           "files": {
             "description": "The ``.pt`` of the run's checkpoint folder.",
             "items": {
@@ -4377,14 +4382,37 @@
             "title": "Id",
             "type": "string"
           },
+          "leftovers": {
+            "description": "``.pt.tmp`` of a write cut halfway; never deleted here.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "title": "Leftovers",
+            "type": "array"
+          },
           "logs_bytes": {
             "title": "Logs Bytes",
             "type": "integer"
+          },
+          "planned_epochs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Epochs"
           },
           "shared_bytes": {
             "description": "Part of the total that another run also holds (hard links).",
             "title": "Shared Bytes",
             "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
           },
           "state_label": {
             "title": "State Label",
@@ -4404,13 +4432,17 @@
           "title",
           "dataset",
           "env",
+          "state",
           "state_label",
+          "epochs_done",
+          "planned_epochs",
           "logs_bytes",
           "checkpoints_bytes",
           "total_bytes",
           "shared_bytes",
           "freeable_bytes",
           "files",
+          "leftovers",
           "blocked"
         ],
         "title": "DiskRun",
@@ -4458,7 +4490,7 @@
             "type": "integer"
           },
           "other_logs_bytes": {
-            "description": "Of ``logs_bytes``, what belongs to no run.",
+            "description": "Of ``logs_bytes``, what is attributed to no run.",
             "title": "Other Logs Bytes",
             "type": "integer"
           },
@@ -4474,7 +4506,7 @@
             "type": "integer"
           },
           "unassigned": {
-            "description": "Under ``checkpoints/`` and of no known run.",
+            "description": "Under ``checkpoints/`` and attributed to no run.",
             "items": {
               "$ref": "#/components/schemas/DiskUnassigned"
             },
@@ -11180,6 +11212,37 @@
         "title": "ReplayView",
         "type": "object"
       },
+      "ReportFile": {
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "number"
+          },
+          "outdated": {
+            "description": "The run has written more events since.",
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "size": {
+            "description": "Bytes of the file.",
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finished",
+          "size",
+          "outdated"
+        ],
+        "title": "ReportFile",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "ReportRequest",
+        "type": "object"
+      },
       "RunAlerts": {
         "properties": {
           "alerts": {
@@ -12126,6 +12189,59 @@
           "running"
         ],
         "title": "RunPredictions",
+        "type": "object"
+      },
+      "RunReport": {
+        "properties": {
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportFile"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The report that can be opened: the last one that went well, even if a later attempt did not."
+          },
+          "inspected": {
+            "description": "Whether there is --monitor data (without it the report has no evaluation nor dynamics sections); 'pending' if the run is still in its first epoch.",
+            "enum": [
+              "yes",
+              "pending",
+              "no"
+            ],
+            "title": "Inspected",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why no report can be written; empty if one can.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "description": "Of the last attempt.",
+            "enum": [
+              "none",
+              "running",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "inspected"
+        ],
+        "title": "RunReport",
         "type": "object"
       },
       "RunRow": {
@@ -14741,7 +14857,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, checkpoint deletion, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, checkpoint deletion, download, benchmark and report routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -19558,6 +19674,149 @@
         "summary": "Replay: every monitored sample's prediction at every epoch",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/report": {
+      "get": {
+        "description": "Whether one can be written and how the last one asked from the web went.",
+        "operationId": "get_report_api_runs__run_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The report of a run",
+        "tags": [
+          "reports"
+        ]
+      },
+      "post": {
+        "description": "Starts ``paravit report`` as a detached process; one at a time.",
+        "operationId": "write_report_api_runs__run_id__report_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write the report of a run",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/report/html": {
+      "get": {
+        "description": "The last report written for the run, to open (sandboxed) or, with ``download``, to save.",
+        "operationId": "get_report_html_api_runs__run_id__report_html_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Download",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The report file",
+        "tags": [
+          "reports"
         ]
       }
     },
