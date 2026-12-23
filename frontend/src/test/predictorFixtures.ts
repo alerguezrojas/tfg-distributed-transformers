@@ -1,4 +1,4 @@
-// Toy answers of the Predictor API, with the shape of schemas.py (the numbers are made up).
+// Toy answers of the Predictor API, with the shape of predictor_schemas.py (the numbers are made up).
 import type { BenchmarkView, PredictionView, PredictorOptions, PredictorParams, PredictorScalingView, QualityView, RecommendView, RunPredictionRow, RunPredictions } from "../lib/api";
 
 export const DEFAULTS: PredictorParams = {

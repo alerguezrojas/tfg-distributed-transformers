@@ -17,7 +17,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Request
 
-from src.api import launch, launch_schemas as ls, live_board, prefill, schemas, write_security
+from src.api import launch, launch_schemas as ls, live_board, live_schemas, prefill, write_security
 from src.api.predictor import Predictor
 from src.api.service import RunStore
 from src.i18n import tr
@@ -156,9 +156,9 @@ def list_jobs(state: LaunchState = Depends(get_state),
             for j in runner.list_jobs(state.jobs_dir)[:launch.JOBS_SHOWN]]
 
 
-@router.get("/live", response_model=schemas.LiveBoard, summary="What is running now")
+@router.get("/live", response_model=live_schemas.LiveBoard, summary="What is running now")
 def live(state: LaunchState = Depends(get_state),
-         store: RunStore = Depends(get_store)) -> schemas.LiveBoard:
+         store: RunStore = Depends(get_store)) -> live_schemas.LiveBoard:
     """Runs training or gone silent, runs ended in the last hours and web jobs with no run yet,
     for the page Active (polled; see ``src/api/live_board.py``)."""
     return live_board.board(store, state.jobs_dir, state.logs_dir)

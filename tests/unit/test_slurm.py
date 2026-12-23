@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from src.cli import build_train_cmd
+from src.commands import build_train_cmd
 from src.slurm import expand_nodelist, first_node, in_slurm_job, slurm_torchrun
 
 ENV = {"SLURM_JOB_ID": "777", "SLURM_JOB_NODELIST": "verode[16,21]", "SLURM_NNODES": "2"}

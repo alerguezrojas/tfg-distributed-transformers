@@ -39,7 +39,8 @@ cambió el código).
    Streamlit retirado (#472, su código queda en la etiqueta `v1.16.1`), fallos intermitentes de las pruebas
    de FSDP (#464 y #473, cierran #457) y `src/web` repartido en `src/runs`, `src/views` y `src/explore`.
    También las pruebas en un navegador real (`frontend/e2e/`, trabajo `browser` de la CI).
-   **Queda de esas doce:** dividir los ficheros más grandes (`schemas.py`, `errors.py`, `cli.py`).
+   Y los ficheros más grandes divididos: `schemas.py` en `*_schemas.py`, `errors.py` en `error_*.py` y `cli.py`
+   en `cli_*.py` y `commands.py`. Con eso están las doce; **siguiente:** publicarlas como versión (1.17.0).
    **Defecto conocido:** el batch que sugiere `--convergence-study` sale siempre 8, porque
    `gradient_noise_scale` (`src/training/convergence_study.py`) usa la variación de la norma y no la del
    gradiente. La web no lo enseña. **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta

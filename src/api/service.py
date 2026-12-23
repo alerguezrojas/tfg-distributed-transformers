@@ -1,5 +1,5 @@
 """Datos de la API: reutiliza la lógica de ``src/runs`` y ``src/views`` y la deja en el formato
-de ``schemas.py``. Solo lee ``logs/``.
+de ``*_schemas.py``. Solo lee ``logs/``.
 
 Un run se identifica por su sello de tiempo (``DDMMYYYY_HHMMSS``): es la clave con la que
 ``discover_runs`` ya los indexa y es seguro en una URL. El id nunca se usa para construir rutas:
@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from src.analysis.inspection_cost import RunMeasure
-from src.api import schemas
+from src.api import run_schemas
 from src.api.index_store import (
     IndexStore, dump_measure, dump_summary, load_measure, load_summary,
 )
@@ -175,13 +175,13 @@ def _count(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
-def live_progress(state: RunState | None, running: bool) -> schemas.LiveProgress | None:
+def live_progress(state: RunState | None, running: bool) -> run_schemas.LiveProgress | None:
     """Epoch and batch in progress, for a run that is still training."""
     if not running or state is None:
         return None
     last: dict[str, Any] = state.batches[-1] if state.batches else {}
     same_epoch = last.get("epoch") == state.current_epoch
-    return schemas.LiveProgress(
+    return run_schemas.LiveProgress(
         epoch=state.current_epoch, epochs=state.planned_epochs,
         batch=_count(last.get("batch")) if same_epoch else None,
         n_batches=_count(last.get("n_batches")) if same_epoch else None)
@@ -226,7 +226,7 @@ _EVENT_ALIAS = {"accuracy": "acc", "precision": "prec", "recall": "rec"}
 _EVENT_SKIP = {"loss", "optimal_threshold", "f1_at_optimal_threshold"}
 
 
-def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[schemas.MetricSeries]:
+def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> list[run_schemas.MetricSeries]:
     """``val_metrics`` of a run that only has events: same keys (``val_<name>``), labels and order
     (the main metric first, as :func:`resolve_metric` would pick it) as the CSV version."""
     if state is None:
@@ -246,7 +246,7 @@ def _event_metrics(run: RunInfo, epochs: list[int], state: RunState | None) -> l
     main = run.main_metric.column if run.main_metric.column in keys else F1.column
     keys.sort(key=lambda k: k != main)
     raw = {"val_" + _EVENT_ALIAS.get(n, n): n for val in by_epoch.values() for n in val}
-    return [schemas.MetricSeries(
+    return [run_schemas.MetricSeries(
         key=k, label=METRIC_LABELS.get(k, k[4:].replace("_", " ").capitalize()),
         higher_is_better=True,
         values=[_num(by_epoch[e].get(raw[k])) if e in by_epoch else None for e in epochs])
@@ -484,7 +484,7 @@ class RunStore:
 
     # ── responses ──────────────────────────────────────────────────────────────
 
-    def row(self, run: RunInfo, s: RunSummary | None = None) -> schemas.RunRow:
+    def row(self, run: RunInfo, s: RunSummary | None = None) -> run_schemas.RunRow:
         s = s or self.summary(run)
         v = s.verdict
         note, level = (v.problems[0], v.levels[0] if v.levels else "info") if v.problems else ("", "")
@@ -493,7 +493,7 @@ class RunStore:
         if run.dup_tag and not note:
             note, level = duplicate_note(), "info"
         own = self.notes.get(self.run_key(run))
-        return schemas.RunRow(
+        return run_schemas.RunRow(
             id=run.run_id, title=f"{run.short_name()} ({run.started})",
             started_at=_started_at(run), dataset=run.dataset, env=run.env, mode=run.mode,
             model=run.model, precision=run.precision, state=s.state,
@@ -505,10 +505,10 @@ class RunStore:
             planned_epochs=s.planned_epochs, curve=thin_curve(s.curve),
             tags=list(own.tags), user_note=own.text)
 
-    def rows(self) -> list[schemas.RunRow]:
+    def rows(self) -> list[run_schemas.RunRow]:
         return [self.row(r) for r in self.runs()]
 
-    def ranking_rows(self) -> list[schemas.RunRow]:
+    def ranking_rows(self) -> list[run_schemas.RunRow]:
         """The rows to rank runs by (``best.py``): those of a dataset whose card fixes a main metric
         carry that metric in ``metric_name``, ``best_val`` and ``test`` instead of the one the run
         selected its best epoch with. A run that did not record it keeps its own figures: ``best.py``
@@ -613,24 +613,24 @@ class RunStore:
         snap = snapshot(run, self.frame(run), self.state(run), s.state, time.time())
         return [e.epoch for e in snap.epochs]
 
-    def detail(self, run: RunInfo) -> schemas.RunDetail:
+    def detail(self, run: RunInfo) -> run_schemas.RunDetail:
         s = self.summary(run)
         state = self.state(run)
         snap = snapshot(run, self.frame(run), state, s.state, time.time())
         v = s.verdict
         commit, dirty = _code_version(run, state.run_start if state else None)
-        return schemas.RunDetail(
+        return run_schemas.RunDetail(
             run=self.row(run, s),
-            verdict=schemas.VerdictOut(
+            verdict=run_schemas.VerdictOut(
                 headline=v.headline, tone=v.tone, problems=list(v.problems),
                 problem_levels=list(v.levels),
                 best_epoch=v.best_epoch, best_metric=_num(v.best_metric),
                 loss_rise_from=v.loss_rise_from),
             metric_name=s.metric_name, metric_long_name=_long_name(s.metric_name, run),
             command=command_of(run),
-            settings=[schemas.Setting(name=n, value=val)
+            settings=[run_schemas.Setting(name=n, value=val)
                       for n, val in run_settings(run, state.run_start if state else None)],
-            curves=[schemas.EpochCurvePoint(
+            curves=[run_schemas.EpochCurvePoint(
                 epoch=e.epoch, train_loss=_num(e.train_loss), val_loss=_num(e.val_loss),
                 val_metric=_num(e.metric), epoch_time_s=_num(e.epoch_time_s))
                 for e in snap.epochs],
@@ -643,7 +643,7 @@ class RunStore:
             live=live_progress(state, s.state == "running"))
 
     def _val_metrics(self, run: RunInfo, epochs: list[int],
-                     state: RunState | None = None) -> list[schemas.MetricSeries]:
+                     state: RunState | None = None) -> list[run_schemas.MetricSeries]:
         """Every ``val_*`` column of the epoch CSV but ``val_loss``, the main metric first, with
         one value per epoch of ``curves`` (looked up by epoch number). Without a CSV (runs traced
         with ``--trace deep``) the same series come from the ``epoch_end`` events."""
@@ -659,19 +659,19 @@ class RunStore:
         out = []
         for key in keys:
             by_epoch = {int(e): _num(v) for e, v in rows[key].items() if _num(e) is not None}
-            out.append(schemas.MetricSeries(
+            out.append(run_schemas.MetricSeries(
                 key=key, label=METRIC_LABELS.get(key, key[4:].replace("_", " ").capitalize()),
                 higher_is_better=True, values=[by_epoch.get(e) for e in epochs]))
         return out
 
-    def layers(self, run: RunInfo) -> schemas.RunLayers:
+    def layers(self, run: RunInfo) -> run_schemas.RunLayers:
         state = self.state(run)
         metrics = [] if state is None else [
             hm for m in LAYER_METRICS if (hm := _heatmap(m, state)) is not None]
-        return schemas.RunLayers(run_id=run.run_id, metrics=metrics)
+        return run_schemas.RunLayers(run_id=run.run_id, metrics=metrics)
 
 
-def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:
+def _heatmap(m: LayerMetric, state: RunState) -> run_schemas.LayerHeatmap | None:
     """``m`` as a layer x time matrix, or None when the run has no values for it."""
     if m.source == "layers":
         events: list[dict] = list(state.layers)
@@ -683,7 +683,7 @@ def _heatmap(m: LayerMetric, state: RunState) -> schemas.LayerHeatmap | None:
     x, groups, z = layer_matrix(events, m.key, _batches_per_epoch(state), _MAX_COLUMNS)
     if not groups or not np.isfinite(z).any():
         return None
-    return schemas.LayerHeatmap(
+    return run_schemas.LayerHeatmap(
         key=m.key, label=m.label, source=m.source, log=m.log, unit_range=m.unit_range,
         how_to_read=m.how_to_read, x=[_num(v) or 0.0 for v in x], y=[short(g) for g in groups],
         z=[[_num(v) for v in row] for row in z])

@@ -718,9 +718,9 @@ package "src.cli" #FDFEFE {
     (benchmark real) · eval (test) · runs · web ·
     menu (interactivo)
 
-    Builders puros (testeados):
+    Builders puros (src/commands.py, testeados):
     build_train_cmd / build_benchmark_cmd /
-    build_eval_cmd / resolve_dataset_n
+    build_eval_cmd
   end note
 }
 

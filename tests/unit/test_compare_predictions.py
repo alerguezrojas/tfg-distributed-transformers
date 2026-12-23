@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from src.analysis.compare import (check_aligned, compare_groups, mean_std,  # noqa: E402
                                   paired_bootstrap, rank_auc, run_metrics)
 from src.analysis.io import save_predictions  # noqa: E402
-from src.cli import build_compare_cmd  # noqa: E402
+from src.commands import build_compare_cmd  # noqa: E402
 import compare_predictions as script  # noqa: E402
 
 

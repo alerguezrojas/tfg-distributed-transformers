@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from src.api import launch, launch_schemas as ls, schemas
+from src.api import launch, launch_schemas as ls, live_schemas
 from src.api.service import RunStore, _count, _num, live_progress, state_label
 from src.jobs import runner
 from src.log_storage import stored
@@ -69,7 +69,7 @@ def _samples_per_s(state: RunState) -> float | None:
     return None
 
 
-def _gpus(state: RunState) -> tuple[list[schemas.LiveGpu], float | None]:
+def _gpus(state: RunState) -> tuple[list[live_schemas.LiveGpu], float | None]:
     if not state.systems:
         return [], None
     sample = state.systems[-1]
@@ -77,15 +77,15 @@ def _gpus(state: RunState) -> tuple[list[schemas.LiveGpu], float | None]:
     out = []
     for g in gpus if isinstance(gpus, list) else ():
         if isinstance(g, Mapping):
-            out.append(schemas.LiveGpu(
+            out.append(live_schemas.LiveGpu(
                 name=str(g.get("name") or "GPU"), util_pct=_num(g.get("util_pct")),
                 mem_used_mb=_num(g.get("mem_used_mb")), mem_total_mb=_num(g.get("mem_total_mb")),
                 power_w=_num(g.get("power_w")), temp_c=_num(g.get("temp_c"))))
     return out, _time_of(sample)
 
 
-def _alert(event: Mapping[str, Any] | None) -> schemas.LiveAlert | None:
-    return None if event is None else schemas.LiveAlert(
+def _alert(event: Mapping[str, Any] | None) -> live_schemas.LiveAlert | None:
+    return None if event is None else live_schemas.LiveAlert(
         level=str(event.get("level") or "warning"), code=str(event.get("code") or ""),
         message=str(event.get("message") or ""), epoch=_count(event.get("epoch")))
 
@@ -119,12 +119,12 @@ def _state_now(summary_state: str, run: RunInfo, state: RunState | None, now: fl
     return summary_state
 
 
-def _remotes(jobs_dir: Path) -> list[schemas.RemoteSync]:
+def _remotes(jobs_dir: Path) -> list[live_schemas.RemoteSync]:
     """The remote clusters' state files (``paravit sync``); never touches the network."""
     out = []
     for raw in remote_state.read_states(jobs_dir):
         try:
-            out.append(schemas.RemoteSync.model_validate(raw))
+            out.append(live_schemas.RemoteSync.model_validate(raw))
         except ValueError:
             continue
     return out
@@ -132,7 +132,7 @@ def _remotes(jobs_dir: Path) -> list[schemas.RemoteSync]:
 
 def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
              written_at: float | None = None, now: float | None = None,
-             clock_offset: float | None = None) -> schemas.LiveRun:
+             clock_offset: float | None = None) -> live_schemas.LiveRun:
     """One run as the page Active shows it. ``clock_offset``: the clock of the cluster that wrote it
     minus this one (None: a local run). A synced run stamps its events and files with the cluster's
     clock: its state is judged on that clock and its times are shown on this machine's."""
@@ -149,7 +149,7 @@ def live_run(store: RunStore, run: RunInfo, job_id: str | None = None,
     if key != row.state:
         row = row.model_copy(update={"state": key, "state_label": state_label(key)})
     training = key in (RUNNING, WAITING)
-    out = schemas.LiveRun(run=row, best_epoch=s.best_epoch,
+    out = live_schemas.LiveRun(run=row, best_epoch=s.best_epoch,
                           eta=s.eta.isoformat(timespec="seconds") if s.eta and training else None,
                           last_event_at=written_at, job_id=job_id)
     if state is None or state.too_large:
@@ -177,19 +177,19 @@ def _jobs(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float) -> list[l
             if j["status"] == runner.RUNNING or j["started"] >= recent]
 
 
-def _is_active(item: schemas.LiveRun, now: float) -> bool:
+def _is_active(item: live_schemas.LiveRun, now: float) -> bool:
     if item.run.state in (RUNNING, WAITING):
         return True
     seen = item.last_event_at
     return item.run.state == STALLED and seen is not None and now - seen < ACTIVE_HOURS * 3600
 
 
-def _ended_recently(item: schemas.LiveRun, now: float) -> bool:
+def _ended_recently(item: live_schemas.LiveRun, now: float) -> bool:
     return (item.run.state in _ENDED_STATES and item.ended_at is not None
             and now - item.ended_at < RECENT_HOURS * 3600)
 
 
-def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = None) -> schemas.LiveBoard:
+def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = None) -> live_schemas.LiveBoard:
     """What is running now, what went silent, what ended in the last hours and the jobs with no run."""
     now = time.time() if now is None else now
     remotes = _remotes(jobs_dir)
@@ -211,6 +211,6 @@ def board(store: RunStore, jobs_dir: Path, logs_dir: Path, now: float | None = N
     active.sort(key=lambda i: i.started_at or 0.0, reverse=True)
     ended.sort(key=lambda i: i.ended_at or 0.0, reverse=True)
     waiting = [j for j in jobs if j.run_id is None]
-    return schemas.LiveBoard(now=now, active=active, ended=ended[:MAX_ENDED], jobs=waiting,
+    return live_schemas.LiveBoard(now=now, active=active, ended=ended[:MAX_ENDED], jobs=waiting,
                              recent_hours=RECENT_HOURS, remotes=remotes)
 

@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from src.api import schemas
+from src.api import run_schemas
 from src.data.cards import card_of
 from src.runs.run_meta import metric_info
 
@@ -30,13 +30,13 @@ def primary_name(dataset: str) -> str | None:
 
 class _Pool(NamedTuple):
     metric: str
-    runs: list[schemas.RunRow]      # the ones that compete
+    runs: list[run_schemas.RunRow]      # the ones that compete
     primary: bool                   # the metric comes from the card (else the most used one)
     n_without_metric: int           # finished runs of the dataset that did not record it
     missing: str | None = None      # the card's metric when no run recorded it (the most used one is used)
 
 
-def _pool(rows: Sequence[schemas.RunRow], dataset: str) -> _Pool | None:
+def _pool(rows: Sequence[run_schemas.RunRow], dataset: str) -> _Pool | None:
     """Métrica de ``dataset`` y los runs que compiten con ella (``None`` si no hay ninguno)."""
     done = [r for r in rows if r.dataset == dataset and r.state not in _NOT_FINAL]
     mine = [r for r in done if r.best_val is not None]
@@ -54,26 +54,26 @@ def _pool(rows: Sequence[schemas.RunRow], dataset: str) -> _Pool | None:
     return _Pool(metric, pool, False, len(done) - len(pool), fixed)
 
 
-def best_by_dataset(rows: Sequence[schemas.RunRow]) -> list[schemas.BestRun]:
+def best_by_dataset(rows: Sequence[run_schemas.RunRow]) -> list[run_schemas.BestRun]:
     """Una entrada por dataset: el run de mayor ``best_val`` de su métrica principal.
 
     Entre dos empates gana el más reciente. Los datasets sin ningún run puntuado no aparecen;
     salen ordenados por nombre."""
-    out: list[schemas.BestRun] = []
+    out: list[run_schemas.BestRun] = []
     for dataset in sorted({r.dataset for r in rows}):
         found = _pool(rows, dataset)
         if found is None:
             continue
         metric, pool = found.metric, found.runs
         top = max(pool, key=lambda r: (r.best_val, r.started_at))
-        out.append(schemas.BestRun(
+        out.append(run_schemas.BestRun(
             dataset=dataset, metric_name=metric, run_id=top.id, title=top.title, model=top.model,
             started_at=top.started_at, best_val=top.best_val, test=top.test, n_runs=len(pool),
             primary=found.primary, n_without_metric=found.n_without_metric, missing_metric=found.missing))
     return out
 
 
-def standing(rows: Sequence[schemas.RunRow], run_id: str) -> schemas.RunStanding | None:
+def standing(rows: Sequence[run_schemas.RunRow], run_id: str) -> run_schemas.RunStanding | None:
     """Puesto de un run entre los de su dataset, con la misma regla y las mismas cifras que
     ``best_by_dataset`` (``None`` si no compite o no hay otro). Los empatados comparten puesto."""
     mine = next((r for r in rows if r.id == run_id), None)
@@ -83,14 +83,14 @@ def standing(rows: Sequence[schemas.RunRow], run_id: str) -> schemas.RunStanding
     mine = next(r for r in found.runs if r.id == run_id)         # con la métrica con la que se compite
     others = [r for r in found.runs if r.id != run_id]
     top = max(others, key=lambda r: (r.best_val, r.started_at))
-    return schemas.RunStanding(
+    return run_schemas.RunStanding(
         dataset=mine.dataset, metric_name=found.metric, value=mine.best_val,
         place=1 + sum(r.best_val > mine.best_val for r in others), n_runs=len(found.runs),
         rival_id=top.id, rival_model=top.model, rival_started_at=top.started_at, rival_value=top.best_val)
 
 
-def top_runs(rows: Sequence[schemas.RunRow], dataset: str,
-             limit: int) -> tuple[_Pool, list[schemas.RunRow]] | None:
+def top_runs(rows: Sequence[run_schemas.RunRow], dataset: str,
+             limit: int) -> tuple[_Pool, list[run_schemas.RunRow]] | None:
     """Los ``limit`` mejores runs de ``dataset`` por ``best_val`` de su métrica principal (la misma
     regla que ``best_by_dataset``, así que el primero es el de ``/api/runs/best``): el grupo que
     compite (métrica, runs, si es la de la ficha y cuántos quedaron fuera) y los runs, de mejor a

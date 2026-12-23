@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 
 from src.analysis._common import predict
-from src.api import cases, schemas
+from src.api import cases, xray_schemas
 from src.api.service import _num
 from src.i18n import tr
 from src.explore.dataset_view import inspect_dir_of
@@ -145,11 +145,11 @@ def _pick(files: dict[int, Path], epoch: int, what: str) -> Path:
 
 # ── Index ──────────────────────────────────────────────────────────────────────────────────
 
-def index(run: RunInfo) -> schemas.XrayIndex:
+def index(run: RunInfo) -> xray_schemas.XrayIndex:
     directory, monitor, xs, ss, reason = _open(run)
     if reason or monitor is None or directory is None:
-        return schemas.XrayIndex(available=False, reason=reason)
-    out = schemas.XrayIndex(available=True, classes=list(monitor.classes), task=monitor.task,
+        return xray_schemas.XrayIndex(available=False, reason=reason)
+    out = xray_schemas.XrayIndex(available=True, classes=list(monitor.classes), task=monitor.task,
                             sample_epochs=sorted(xs), step_epochs=sorted(ss))
     # A half-written or oversized file must not take the index down: that epoch is left out, with a note.
     for e in sorted(xs, reverse=True):
@@ -198,7 +198,7 @@ def _sample_header(z: dict[str, np.ndarray], monitor) -> dict:
         if not 0 <= pos < len(monitor.targets):
             continue
         thumb = None if monitor.thumbs is None else _png(monitor.thumbs[pos])
-        samples.append(schemas.XraySampleInfo(
+        samples.append(xray_schemas.XraySampleInfo(
             index=s, pos=pos, label=[int(c) for c in np.flatnonzero(monitor.targets[pos])],
             thumbnail=thumb))
     attn = "attn_cls" in z and "attn_rows" in z
@@ -234,7 +234,7 @@ def _predictions(directory: Path, monitor, epoch: int, pos: int) -> tuple[list[i
     return [int(c) for c in np.flatnonzero(hard)], _sig(probs, SIG_MAPS)
 
 
-def sample(run: RunInfo, epoch: int, s: int) -> schemas.XraySample:
+def sample(run: RunInfo, epoch: int, s: int) -> xray_schemas.XraySample:
     directory, monitor, xs, _, reason = _open(run)
     if reason or monitor is None or directory is None:
         raise cases.NotFound(reason or "")
@@ -249,7 +249,7 @@ def sample(run: RunInfo, epoch: int, s: int) -> schemas.XraySample:
     body = _MEMO.get(key, lambda: _sample_body(z, s))
     pred, probs = _predictions(directory, monitor, epoch, pos)
     label = [int(c) for c in np.flatnonzero(monitor.targets[pos])] if 0 <= pos < len(monitor.targets) else []
-    return schemas.XraySample(epoch=epoch, sample=s, pos=pos, classes=list(monitor.classes),
+    return xray_schemas.XraySample(epoch=epoch, sample=s, pos=pos, classes=list(monitor.classes),
                               label=label, pred=pred, probs=probs, **body)
 
 
@@ -269,7 +269,7 @@ def _sample_body(z: dict[str, np.ndarray], s: int) -> dict:
 
 # ── Where one query looks ──────────────────────────────────────────────────────────────────
 
-def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> schemas.XrayAttention:
+def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> xray_schemas.XrayAttention:
     directory, _, xs, _, reason = _open(run)
     if reason or directory is None:
         raise cases.NotFound(reason or "")
@@ -289,7 +289,7 @@ def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> schema
                                     "El valor {v} de {w} está fuera de rango (0-{n})",
                                     w=name, v=value, n=size - 1))
     maps = _sig(rows[s, block, head], SIG_MAPS)
-    return schemas.XrayAttention(
+    return xray_schemas.XrayAttention(
         epoch=epoch, sample=s, block=block, head=head, grid=[int(v) for v in z["grid"]],
         keys=[int(rows.shape[-2]), int(rows.shape[-1])],
         query_index=[int(v) for v in z["query_index"]], maps=maps)
@@ -297,7 +297,7 @@ def attention(run: RunInfo, epoch: int, s: int, block: int, head: int) -> schema
 
 # ── One step ───────────────────────────────────────────────────────────────────────────────
 
-def step(run: RunInfo, epoch: int) -> schemas.XrayStep:
+def step(run: RunInfo, epoch: int) -> xray_schemas.XrayStep:
     directory, _, xs, ss, reason = _open(run)
     if reason or directory is None:
         raise cases.NotFound(reason or "")
@@ -312,7 +312,7 @@ def step(run: RunInfo, epoch: int) -> schemas.XrayStep:
     return _MEMO.get(key, lambda: _step_body(z, epoch, names))
 
 
-def _step_body(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schemas.XrayStep:
+def _step_body(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> xray_schemas.XrayStep:
     try:
         return _step_checked(z, epoch, names)
     except (ValueError, TypeError, IndexError, KeyError) as exc:
@@ -320,7 +320,7 @@ def _step_body(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schema
                                 "La radiografía del paso no cumple el contrato")) from exc
 
 
-def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> schemas.XrayStep:
+def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> xray_schemas.XrayStep:
     n = len(z["modules"])
     nb = len(z["block_fwd_ms"])
     per_module = ("kinds", "block", "act", "act_hist", "units_off", "grad_rms", "w_rms", "wgrad_rms", "fwd_ms")
@@ -332,14 +332,14 @@ def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> sch
     modules = []
     for i in range(n):
         a = z["act"][i]
-        modules.append(schemas.XrayModule(
+        modules.append(xray_schemas.XrayModule(
             name=str(z["modules"][i]), kind=str(z["kinds"][i]), block=int(z["block"][i]),
-            act=schemas.XrayStat(mean=_stat(a[0]), std=_stat(a[1]), rms=_stat(a[2]), min=_stat(a[3]),
+            act=xray_schemas.XrayStat(mean=_stat(a[0]), std=_stat(a[1]), rms=_stat(a[2]), min=_stat(a[3]),
                                  max=_stat(a[4]), zero_frac=_stat(a[5])),
             hist=[int(v) for v in z["act_hist"][i]], units_off=_stat(z["units_off"][i]),
             grad_rms=_stat(z["grad_rms"][i]), w_rms=_stat(z["w_rms"][i]),
             wgrad_rms=_stat(z["wgrad_rms"][i]), fwd_ms=_stat(z["fwd_ms"][i])))
-    blocks = [schemas.XrayBlockTime(
+    blocks = [xray_schemas.XrayBlockTime(
         name=names[i] if i < len(names) else f"{i + 1}",
         fwd_ms=_stat(z["block_fwd_ms"][i]), bwd_ms=_stat(z["block_bwd_ms"][i]),
         leaf_fwd_ms=_stat(np.nansum(z["fwd_ms"][z["block"] == i])))
@@ -351,7 +351,7 @@ def _step_checked(z: dict[str, np.ndarray], epoch: int, names: list[str]) -> sch
     measured = float(np.nansum(z["block_fwd_ms"]) + np.nansum(z["fwd_ms"][z["block"] < 0])
                      + np.nansum(z["block_bwd_ms"]))
     overhead = float(z["overhead_ms"]) if "overhead_ms" in z and z["overhead_ms"].shape == () else None
-    return schemas.XrayStep(
+    return xray_schemas.XrayStep(
         epoch=epoch, batch=int(z["batch"]), timer=str(z["timer"]), step_ms=_stat(step_ms),
         measured_ms=_stat(measured), overhead_ms=_stat(overhead),
         outside_ms=_stat(step_ms - measured - (overhead or 0.0)),

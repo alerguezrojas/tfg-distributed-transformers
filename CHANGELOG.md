@@ -64,6 +64,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
+- Los tres ficheros más grandes del código, divididos sin cambiar lo que hacen (el esquema de la API y la ayuda
+  de la CLI son idénticos): `src/api/schemas.py` en un `*_schemas.py` por página, `src/api/errors.py` en
+  `error_*.py` y `src/cli.py` en `cli_*.py` y `src/commands.py`.
 - **Pruebas en un navegador real** (`frontend/e2e/`, `pnpm test:e2e`, trabajo `browser` de la CI): cada página
   en Chrome, en escritorio y móvil, sin errores ni desplazamiento lateral, y los recorridos que escriben
   (notas, comparaciones, borrar checkpoints) sobre una copia temporal de `logs/`. Dependencia nueva, solo de

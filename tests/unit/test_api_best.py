@@ -6,14 +6,14 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.api import schemas  # noqa: E402
+from src.api import run_schemas  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 from src.api.best import best_by_dataset, standing  # noqa: E402
 from tests.unit.test_api import STAMP, _make_run  # noqa: E402
 
 
 def _row(id_, dataset, best, *, metric="QWK", state="completed", started="2026-11-29T10:00:00", test=None):
-    return schemas.RunRow(
+    return run_schemas.RunRow(
         id=id_, title=f"vit ({id_})", started_at=started, dataset=dataset, env="local", mode="single",
         model="vit_tiny_patch16_224", precision="amp", state=state, state_label=state, tone="ok",
         verdict="", metric_name=metric, best_val=best, test=test)

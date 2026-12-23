@@ -79,7 +79,7 @@ def test_replay_elapsed_stops_at_an_epoch_without_time(monkeypatch):
     from src.api import replay
 
     state = SimpleNamespace(epoch_ends=[{"epoch": 1, "epoch_time_s": 3.0}, {"epoch": 3, "epoch_time_s": 2.0}])
-    monkeypatch.setattr(replay, "_samples", lambda _: replay.schemas.ReplaySamples(available=False))
+    monkeypatch.setattr(replay, "_samples", lambda _: replay.case_schemas.ReplaySamples(available=False))
     view = replay.replay_view(SimpleNamespace(), state, pd.DataFrame(), [1, 2, 3])
     assert view.elapsed_s == [3.0, None, None]
 

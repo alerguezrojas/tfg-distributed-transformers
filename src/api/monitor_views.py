@@ -15,7 +15,7 @@ import numpy as np
 from src.analysis._common import predict
 from src.analysis.dynamics import cartography, flips, prob_of_true, sample_correct
 from src.analysis.projection import project_2d
-from src.api import cases, schemas
+from src.api import case_schemas, cases
 from src.api.service import _num
 from src.i18n import get_lang, tr
 from src.explore.dataset_view import inspect_dir_of
@@ -74,13 +74,13 @@ def _groups(probs, targets, task: str, classes: list[str], thr: float):
 
 
 def embedding_view(run: RunInfo, best_epoch: int | None, epoch: int | None,
-                   method: str) -> schemas.EmbeddingView:
+                   method: str) -> case_schemas.EmbeddingView:
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None:
-        return schemas.EmbeddingView(available=False, reason=reason)
+        return case_schemas.EmbeddingView(available=False, reason=reason)
     epochs = cases._epochs_with(files, "embeddings")
     if not epochs:
-        return schemas.EmbeddingView(
+        return case_schemas.EmbeddingView(
             available=False, classes=list(monitor.classes),
             reason=tr("This run did not save embeddings. Enable them with `monitor.embeddings: "
                       "true` (the default) together with `--monitor`.",
@@ -105,7 +105,7 @@ class _Thinned(Exception):
     """The epoch no longer has its embeddings (``monitor.embeddings_every``)."""
 
 
-def _embedding_view(directory, monitor, files, epochs: list[int], chosen: int, method: str) -> schemas.EmbeddingView:
+def _embedding_view(directory, monitor, files, epochs: list[int], chosen: int, method: str) -> case_schemas.EmbeddingView:
     umap_ok = has_umap()
     used = method if umap_ok else "pca"
     key = ("emb", str(directory), chosen, used, _version(files[chosen], directory / "monitor_set.npz"))
@@ -124,10 +124,10 @@ def _embedding_view(directory, monitor, files, epochs: list[int], chosen: int, m
                  str(true_g[i]), str(pred_g[i]), bool(r.correct))
                 for i, r in enumerate(table.itertuples())]
 
-    points = [schemas.EmbeddingPoint(pos=p, x=x, y=y, true=_words(t), pred=_words(q),
+    points = [case_schemas.EmbeddingPoint(pos=p, x=x, y=y, true=_words(t), pred=_words(q),
                                      true_group=tg, pred_group=pg, correct=ok)
               for p, x, y, t, q, tg, pg, ok in _MEMO.get(key, make)]
-    return schemas.EmbeddingView(
+    return case_schemas.EmbeddingView(
         available=True, epoch=chosen, epochs=epochs, classes=list(monitor.classes), task=monitor.task,
         method=used, umap_available=umap_ok, points=points,
         note=None if used == method else tr(
@@ -137,13 +137,13 @@ def _embedding_view(directory, monitor, files, epochs: list[int], chosen: int, m
 
 # ── Data cartography ───────────────────────────────────────────────────────────────────────
 
-def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
+def dynamics_view(run: RunInfo) -> case_schemas.DynamicsView:
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None:
-        return schemas.DynamicsView(available=False, reason=reason)
+        return case_schemas.DynamicsView(available=False, reason=reason)
     epochs = cases._epochs_with(files, "probs")
     if len(epochs) < 2:
-        return schemas.DynamicsView(
+        return case_schemas.DynamicsView(
             available=False, classes=list(monitor.classes), epochs=epochs,
             reason=tr("Cartography needs at least two inspected epochs. Keep `monitor.every` low "
                       "and train a few epochs.",
@@ -152,7 +152,7 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
     key = ("dyn", get_lang(), str(directory), tuple(epochs),
            _version(*(files[e] for e in epochs), directory / "monitor_set.npz"))
 
-    def make() -> schemas.DynamicsView:
+    def make() -> case_schemas.DynamicsView:
         probs, last = [], None
         for e in epochs:
             last = cases._epoch(directory, files, e)
@@ -163,7 +163,7 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
         ok = np.stack([sample_correct(p, targets, task, thr) for p in probs])
         carto = cartography(pt, ok)
         table = prediction_table(last.probs, targets, last.loss, task, classes, thr)
-        samples = [schemas.DynamicsSample(
+        samples = [case_schemas.DynamicsSample(
             pos=int(r.pos), true=_words(r.true), pred=_words(r.pred), correct=bool(r.correct),
             confidence=_num(carto["confidence"][i]) or 0.0,
             variability=_num(carto["variability"][i]) or 0.0,
@@ -173,9 +173,9 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
         changes = []
         for b, pa, pb in zip(epochs[1:], probs[:-1], probs[1:]):
             f = flips(pa, pb, targets, task, thr)
-            changes.append(schemas.FlipCount(epoch=b, to_wrong=len(f["to_wrong"]),
+            changes.append(case_schemas.FlipCount(epoch=b, to_wrong=len(f["to_wrong"]),
                                              to_right=len(f["to_right"])))
-        return schemas.DynamicsView(
+        return case_schemas.DynamicsView(
             available=True, epochs=epochs, classes=classes, task=task, threshold=float(thr),
             variability_cut=_num(carto["thresholds"]["variability"]),
             confidence_cut=float(carto["thresholds"]["confidence"]), counts=counts,
@@ -186,7 +186,7 @@ def dynamics_view(run: RunInfo) -> schemas.DynamicsView:
 
 # ── Grad-CAM evolution of one panel case ───────────────────────────────────────────────────
 
-def cam_evolution(run: RunInfo, k: int, max_epochs: int) -> schemas.CamEvolution:
+def cam_evolution(run: RunInfo, k: int, max_epochs: int) -> case_schemas.CamEvolution:
     directory, monitor, files, reason = _open(run)
     if reason or monitor is None:
         raise cases.NotFound(reason or "")
@@ -211,8 +211,8 @@ def cam_evolution(run: RunInfo, k: int, max_epochs: int) -> schemas.CamEvolution
                 ci = int(z["cam_class"][k]) if "cam_class" in z.files else None
         except (*cases.NPZ_ERRORS, KeyError):
             continue
-        rows.append(schemas.CamEpoch(
+        rows.append(case_schemas.CamEpoch(
             epoch=e, cam_class=ci if ci is not None and 0 <= ci < len(classes) else None))
-    return schemas.CamEvolution(
+    return case_schemas.CamEvolution(
         index=k, pos=pos, label=int(monitor.targets[pos].argmax()), classes=classes,
         total=len(with_cam), epochs=rows)

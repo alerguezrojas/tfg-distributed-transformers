@@ -71,7 +71,7 @@ logs/  --lee-->  src/runs/, src/views/ (lógica pura)  -->  src/api/  (FastAPI, 
   el navegador ni un proxy congelen un run en curso. Un test (`test_a_growing_run_is_never_served_frozen`)
   hace crecer los eventos y el log entre dos llamadas, con el mismo mtime, y comprueba que cada
   endpoint ve lo nuevo.
-- **Tipos**: `src/api/schemas.py` define las respuestas; `frontend/src/api/openapi.json` y
+- **Tipos**: `src/api/*_schemas.py` definen las respuestas; `frontend/src/api/openapi.json` y
   `schema.d.ts` se generan y se commitean (el CI del frontend no necesita Python) y un test falla si
   el OpenAPI del backend se desincroniza.
 
@@ -488,7 +488,8 @@ locales no cambian.
 
 ### Endpoints de la pestaña Errors
 
-Módulos `src/api/errors.py` y `src/api/error_schemas.py` (router propio; reutilizan `src/analysis/`
+Módulos `src/api/error_*.py` y `errors.py`: rutas (`error_routes`), carga (`error_data`), vistas (`errors`,
+`error_scores`, `error_samples`, `error_csv`) y respuestas (`error_schemas`). Sin cuentas propias (reutilizan `src/analysis/`
 e `inspector_*`, sin torch). Todas las rutas cuelgan de `/api/runs/{run_id}/errors` y
 aceptan `source=val|test` y `epoch` (solo para `val`; el id nunca construye rutas: la época se busca
 entre los ficheros existentes y el fichero de test sale del registro, dentro de `logs/`). Una vista sin
@@ -602,7 +603,7 @@ pnpm test                                    # Vitest
 pnpm build && pnpm test:e2e                  # en Chrome, sobre una copia temporal de logs/
 pnpm typecheck && pnpm lint
 pnpm build                                   # frontend/dist, lo que sirve `paravit web`
-pnpm gen:api                                 # tras tocar schemas.py o las rutas
+pnpm gen:api                                 # tras tocar los esquemas o las rutas
 ```
 
 El CI (`.github/workflows/ci.yml`, job `frontend`) ejecuta instalación congelada, typecheck, lint,
