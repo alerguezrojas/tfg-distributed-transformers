@@ -152,6 +152,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each run takes on disk
+         * @description Logs and checkpoints of every run, the totals and the free space. The files are measured on
+         *     every call (0.35 s with 277 runs and 72 GB, so nothing is cached).
+         */
+        get: operations["disk_view_api_disk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/disk/checkpoints/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete the checkpoints of a run
+         * @description Deletes, one by one and for good, the ``.pt`` of one run's checkpoint folder, if the run is
+         *     over and the files are still those listed (else 409). Nothing under ``logs/`` is touched.
+         */
+        post: operations["delete_checkpoints_api_disk_checkpoints_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/disk/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What compacting logs/ would free
+         * @description A dry run of ``paravit compact``: nothing is written. Apart from ``/disk`` because it
+         *     reads the files, which takes long while there is much to compact.
+         */
+        get: operations["disk_compact_api_disk_compact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/downloads": {
         parameters: {
             query?: never;
@@ -3306,6 +3369,119 @@ export interface components {
              * @enum {string}
              */
             scope: "model" | "family" | "other";
+        };
+        /** DeleteBody */
+        DeleteBody: {
+            /**
+             * Files
+             * @description The files the user saw.
+             */
+            files: components["schemas"]["DiskFile"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** Deleted */
+        Deleted: {
+            /** Freed Bytes */
+            freed_bytes: number;
+        };
+        /** DiskCompact */
+        DiskCompact: {
+            /**
+             * Freed Bytes
+             * @description What ``paravit compact`` would give back now.
+             */
+            freed_bytes: number;
+        };
+        /** DiskFile */
+        DiskFile: {
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+        };
+        /** DiskFilesystem */
+        DiskFilesystem: {
+            /** Free Bytes */
+            free_bytes: number;
+            /** Paths */
+            paths: string[];
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** DiskRun */
+        DiskRun: {
+            /**
+             * Blocked
+             * @description Why its checkpoints cannot be deleted now.
+             */
+            blocked: ("running" | "recent" | "shared") | null;
+            /** Checkpoints Bytes */
+            checkpoints_bytes: number;
+            /** Dataset */
+            dataset: string;
+            /** Env */
+            env: string;
+            /**
+             * Files
+             * @description The ``.pt`` of the run's checkpoint folder.
+             */
+            files: components["schemas"]["DiskFile"][];
+            /**
+             * Freeable Bytes
+             * @description What deleting ``files`` would give back.
+             */
+            freeable_bytes: number;
+            /** Id */
+            id: string;
+            /** Logs Bytes */
+            logs_bytes: number;
+            /**
+             * Shared Bytes
+             * @description Part of the total that another run also holds (hard links).
+             */
+            shared_bytes: number;
+            /** State Label */
+            state_label: string;
+            /** Title */
+            title: string;
+            /** Total Bytes */
+            total_bytes: number;
+        };
+        /** DiskUnassigned */
+        DiskUnassigned: {
+            /** Bytes */
+            bytes: number;
+            /** Files */
+            files: number;
+            /** Folder */
+            folder: string;
+        };
+        /**
+         * DiskView
+         * @description Sizes are the blocks the files take on disk (not their length); each file counts once.
+         */
+        DiskView: {
+            /** Checkpoints Bytes */
+            checkpoints_bytes: number;
+            /** Filesystems */
+            filesystems: components["schemas"]["DiskFilesystem"][];
+            /** Logs Bytes */
+            logs_bytes: number;
+            /**
+             * Other Logs Bytes
+             * @description Of ``logs_bytes``, what belongs to no run.
+             */
+            other_logs_bytes: number;
+            /** Runs */
+            runs: components["schemas"]["DiskRun"][];
+            /** Total Bytes */
+            total_bytes: number;
+            /**
+             * Unassigned
+             * @description Under ``checkpoints/`` and of no known run.
+             */
+            unassigned: components["schemas"]["DiskUnassigned"][];
         };
         /** DownloadRequest */
         DownloadRequest: {
@@ -7793,6 +7969,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disk_view_api_disk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskView"];
+                };
+            };
+        };
+    };
+    delete_checkpoints_api_disk_checkpoints_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disk_compact_api_disk_compact_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskCompact"];
                 };
             };
         };

@@ -4231,6 +4231,269 @@
         "title": "DeepCostView",
         "type": "object"
       },
+      "DeleteBody": {
+        "properties": {
+          "files": {
+            "description": "The files the user saw.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Files",
+            "type": "array"
+          },
+          "run_id": {
+            "maxLength": 64,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "files"
+        ],
+        "title": "DeleteBody",
+        "type": "object"
+      },
+      "Deleted": {
+        "properties": {
+          "freed_bytes": {
+            "title": "Freed Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "freed_bytes"
+        ],
+        "title": "Deleted",
+        "type": "object"
+      },
+      "DiskCompact": {
+        "properties": {
+          "freed_bytes": {
+            "description": "What ``paravit compact`` would give back now.",
+            "title": "Freed Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "freed_bytes"
+        ],
+        "title": "DiskCompact",
+        "type": "object"
+      },
+      "DiskFile": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "DiskFile",
+        "type": "object"
+      },
+      "DiskFilesystem": {
+        "properties": {
+          "free_bytes": {
+            "title": "Free Bytes",
+            "type": "integer"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paths",
+          "free_bytes",
+          "total_bytes"
+        ],
+        "title": "DiskFilesystem",
+        "type": "object"
+      },
+      "DiskRun": {
+        "properties": {
+          "blocked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "running",
+                  "recent",
+                  "shared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why its checkpoints cannot be deleted now.",
+            "title": "Blocked"
+          },
+          "checkpoints_bytes": {
+            "title": "Checkpoints Bytes",
+            "type": "integer"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "files": {
+            "description": "The ``.pt`` of the run's checkpoint folder.",
+            "items": {
+              "$ref": "#/components/schemas/DiskFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "freeable_bytes": {
+            "description": "What deleting ``files`` would give back.",
+            "title": "Freeable Bytes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "logs_bytes": {
+            "title": "Logs Bytes",
+            "type": "integer"
+          },
+          "shared_bytes": {
+            "description": "Part of the total that another run also holds (hard links).",
+            "title": "Shared Bytes",
+            "type": "integer"
+          },
+          "state_label": {
+            "title": "State Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "dataset",
+          "env",
+          "state_label",
+          "logs_bytes",
+          "checkpoints_bytes",
+          "total_bytes",
+          "shared_bytes",
+          "freeable_bytes",
+          "files",
+          "blocked"
+        ],
+        "title": "DiskRun",
+        "type": "object"
+      },
+      "DiskUnassigned": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "files",
+          "bytes"
+        ],
+        "title": "DiskUnassigned",
+        "type": "object"
+      },
+      "DiskView": {
+        "description": "Sizes are the blocks the files take on disk (not their length); each file counts once.",
+        "properties": {
+          "checkpoints_bytes": {
+            "title": "Checkpoints Bytes",
+            "type": "integer"
+          },
+          "filesystems": {
+            "items": {
+              "$ref": "#/components/schemas/DiskFilesystem"
+            },
+            "title": "Filesystems",
+            "type": "array"
+          },
+          "logs_bytes": {
+            "title": "Logs Bytes",
+            "type": "integer"
+          },
+          "other_logs_bytes": {
+            "description": "Of ``logs_bytes``, what belongs to no run.",
+            "title": "Other Logs Bytes",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/DiskRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          },
+          "unassigned": {
+            "description": "Under ``checkpoints/`` and of no known run.",
+            "items": {
+              "$ref": "#/components/schemas/DiskUnassigned"
+            },
+            "title": "Unassigned",
+            "type": "array"
+          }
+        },
+        "required": [
+          "logs_bytes",
+          "checkpoints_bytes",
+          "total_bytes",
+          "other_logs_bytes",
+          "runs",
+          "unassigned",
+          "filesystems"
+        ],
+        "title": "DiskView",
+        "type": "object"
+      },
       "DownloadRequest": {
         "additionalProperties": false,
         "properties": {
@@ -14478,7 +14741,7 @@
     }
   },
   "info": {
-    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
+    "description": "API over the logs/ of a ParaViT-Lab project. Only the Launch, note, checkpoint deletion, download and benchmark routes write (docs/web_v2.md); the rest is read-only.",
     "title": "ParaViT-Lab API",
     "version": "0.1.0"
   },
@@ -14837,6 +15100,92 @@
         "summary": "Example picture of one class",
         "tags": [
           "datasets"
+        ]
+      }
+    },
+    "/api/disk": {
+      "get": {
+        "description": "Logs and checkpoints of every run, the totals and the free space. The files are measured on\nevery call (0.35 s with 277 runs and 72 GB, so nothing is cached).",
+        "operationId": "disk_view_api_disk_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What each run takes on disk",
+        "tags": [
+          "disk"
+        ]
+      }
+    },
+    "/api/disk/checkpoints/delete": {
+      "post": {
+        "description": "Deletes, one by one and for good, the ``.pt`` of one run's checkpoint folder, if the run is\nover and the files are still those listed (else 409). Nothing under ``logs/`` is touched.",
+        "operationId": "delete_checkpoints_api_disk_checkpoints_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete the checkpoints of a run",
+        "tags": [
+          "disk"
+        ]
+      }
+    },
+    "/api/disk/compact": {
+      "get": {
+        "description": "A dry run of ``paravit compact``: nothing is written. Apart from ``/disk`` because it\nreads the files, which takes long while there is much to compact.",
+        "operationId": "disk_compact_api_disk_compact_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiskCompact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "What compacting logs/ would free",
+        "tags": [
+          "disk"
         ]
       }
     },

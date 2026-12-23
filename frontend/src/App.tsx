@@ -15,6 +15,7 @@ const DatasetsPage = lazy(() => import("./pages/Datasets").then((m) => ({ defaul
 const DatasetPage = lazy(() => import("./pages/Dataset").then((m) => ({ default: m.DatasetPage })));
 const ModelsPage = lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage })));
 const ModelPage = lazy(() => import("./pages/Model").then((m) => ({ default: m.ModelPage })));
+const DiskPage = lazy(() => import("./pages/Disk").then((m) => ({ default: m.DiskPage })));
 const LaunchPage = lazy(() => import("./pages/Launch").then((m) => ({ default: m.LaunchPage })));
 const LaunchJobPage = lazy(() => import("./pages/LaunchJob").then((m) => ({ default: m.LaunchJobPage })));
 const RunTraining = lazy(() => import("./pages/RunTraining").then((m) => ({ default: m.RunTraining })));
@@ -160,6 +161,14 @@ export function AppRoutes() {
           element={
             <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
               <ModelPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="disk"
+          element={
+            <Suspense fallback={<p className="px-6 py-8 text-ink-2">{t("common.loading")}</p>}>
+              <DiskPage />
             </Suspense>
           }
         />

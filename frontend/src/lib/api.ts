@@ -2,6 +2,9 @@ import { getLang } from "../i18n";
 import type { components } from "../api/schema";
 
 export type RunRow = components["schemas"]["RunRow"];
+export type DiskView = components["schemas"]["DiskView"];
+export type DiskRun = components["schemas"]["DiskRun"];
+export type DiskFile = components["schemas"]["DiskFile"];
 export type BestRun = components["schemas"]["BestRun"];
 export type RunDetail = components["schemas"]["RunDetail"];
 export type LiveProgress = components["schemas"]["LiveProgress"];
@@ -156,7 +159,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note" | "disk-delete";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -228,6 +231,10 @@ export const api = {
   writeNote: (id: string, note: NoteBody) => postJson<RunNoteView>(runPath(id, "note"), "note", note),
   runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
   runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
+  disk: () => getJson<DiskView>("/api/disk"),
+  diskCompact: () => getJson<components["schemas"]["DiskCompact"]>("/api/disk/compact"),
+  deleteCheckpoints: (run_id: string, files: DiskFile[]) =>
+    postJson<components["schemas"]["Deleted"]>("/api/disk/checkpoints/delete", "disk-delete", { run_id, files }),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),
   launchCheck: (form: LaunchForm) => postJson<CheckResponse>("/api/launch/check", "check", form),
   launch: (req: LaunchRequest) => postJson<LaunchResult>("/api/launch", "launch", req),

@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Espacio en disco en la web** (página *Espacio*, `/disk`): qué ocupa cada run en logs y checkpoints,
+  cuánto es de ningún run y cuánto queda libre. Desde ella se borran los checkpoints de un run terminado,
+  con confirmación: ya no se podrá reanudar, evaluar ni predecir con él, y no hay papelera
+  ([`docs/web_v2.md`](docs/web_v2.md), "Página Espacio").
 - **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
   etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en
   `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run

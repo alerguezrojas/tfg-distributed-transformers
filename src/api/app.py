@@ -1,7 +1,7 @@
 """Aplicación FastAPI de la web v2 (docs/web_v2.md).
 
 Solo lectura de ``logs/`` salvo las rutas de Launch (``launch_routes.py``, con su guardia de
-seguridad y el modo ``--read-only``). Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
+seguridad y el modo ``--read-only``; la misma guardia tiene el borrado de checkpoints de ``disk.py``). Nunca importa torch ni timm. Escucha solo en 127.0.0.1 y rechaza
 cualquier otro ``Host`` (también frente a DNS rebinding). Sirve la API en ``/api`` y, si existe,
 el frontend construido (``frontend/dist``) como SPA en ``/``.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import threading
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Literal
@@ -25,7 +26,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
-from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
+from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, disk, errors, explore, explore_routes, flow, inside,
                      launch_routes, live_stream, model_catalog,
                      model_routes,
                      monitor_views, note_routes,
@@ -546,9 +547,10 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
+                              "note, checkpoint deletion, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
+    app.state.disk_lock = threading.Lock()
     app.state.launch = launch_routes.LaunchState(
         read_only=read_only, token=token, jobs_dir=base / "jobs", logs_dir=base / "logs")
     dist = DIST if dist is None else dist
@@ -569,6 +571,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.include_router(router)
     app.include_router(errors.router)
     app.include_router(note_routes.router)
+    app.include_router(disk.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)

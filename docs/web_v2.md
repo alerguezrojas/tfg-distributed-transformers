@@ -211,7 +211,7 @@ Amenazas y defensas (cada una con su test en `tests/unit/test_api_launch.py`):
 
 | Amenaza | Defensa |
 |---|---|
-| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop` o `queue`, según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
+| CSRF desde otra web (un formulario o `fetch` a 127.0.0.1) | Solo `Content-Type: application/json`, cabecera propia obligatoria `X-Paravit-Action` (`check`, `launch`, `stop`, `queue`, `note`, `disk-delete`... según la ruta) y la API no habilita CORS: el navegador exige un preflight que nadie contesta, así que otra web no puede enviarla. Además `Origin`, si viene, debe ser exactamente `http://` + la cabecera `Host` de la petición (así valen un túnel SSH con otro puerto local o el proxy de `pnpm dev`), y `Sec-Fetch-Site`, si viene, `same-origin` |
 | DNS rebinding | `TrustedHostMiddleware` (el nombre del `Host` solo puede ser `127.0.0.1` o `localhost`) y el chequeo de `Origin`; el servidor escucha solo en 127.0.0.1 |
 | Otro usuario de la misma máquina (puede llegar a 127.0.0.1) | Token de escritura al estilo Jupyter: `paravit web` genera `secrets.token_urlsafe(32)` al arrancar, lo guarda en `~/.cache/paravit/web_token` (0600, el fichero se recrea sin seguir enlaces) e imprime `http://127.0.0.1:<puerto>/?token=...`. Pedir cualquier página con el token correcto (comparación en tiempo constante) pone la cookie `paravit_token` (`HttpOnly`, `SameSite=Strict`, `Path=/`) y redirige a la URL sin el token. `write_guard` exige la cookie en las rutas que escriben (403 con la instrucción si falta); las lecturas siguen abiertas y `check` no la exige. `paravit web --no-token` lo desactiva: entonces cualquier usuario local que alcance el puerto puede lanzar y parar jobs; úsese solo en una máquina de un solo usuario. El token llega ya generado a `create_app(token=...)`: no se lee el fichero en cada petición. Con `--read-only` no hay token (nada escribe) |
 | Doble clic o reintento | Clave de idempotencia generada por el cliente (16 a 64 caracteres), guardada con la huella del formulario: la misma clave devuelve el mismo job y no lanza otro; con otro formulario, 409. Un cerrojo cubre validar y lanzar, así que dos peticiones no pasan a la vez el preflight; el botón se desactiva y se ignora el segundo clic |
@@ -1042,6 +1042,27 @@ MFU = 0,17). Solo esos runs se marcan "calibration (in-sample)"; todos los demá
 (out-of-sample)" y los errores de ambos grupos no se mezclan. El tiempo de época que se predice y se
 compara incluye la validación; el medido es la mediana de las épocas sin la primera. Los runs de
 máquinas distintas no se promedian: el error se lee por GPU, y "All GPUs, mixed" lo dice.
+
+### Página Espacio
+
+`/disk` responde a qué ocupa cada run y qué se puede liberar (`src/disk_usage.py`, sin torch ni web;
+`src/api/disk.py`).
+
+- **Qué cuenta:** los bloques reales (`st_blocks * 512`) de los ficheros de `logs/` y `checkpoints/`, sin las
+  carpetas. Cada inodo cuenta una vez en los totales; en un run, lo que otro también tiene (enlaces duros de
+  `paravit compact`) se dice aparte. De `checkpoints/` solo se siguen los enlaces simbólicos del primer nivel
+  (`local` y `runs` apuntan a otro disco) y se da el espacio libre de cada sistema de ficheros.
+- **Carpeta de checkpoints de un run:** `<checkpoint.dir>/[<dataset>/]<modo>/<modelo>/<sello>/`, con el
+  `checkpoint.dir` del manifiesto solo si es relativo y está en `checkpoints/`, y si no `checkpoints/<env>`.
+  Lo que no es de ningún run conocido sale aparte, por carpetas, y no se borra desde aquí.
+- **API:** `GET /api/disk` (se mide en cada petición: 0.35 s con 277 runs y 72 GB) y `GET /api/disk/compact`
+  (`paravit compact` en seco, sin escribir).
+- **Borrar** (`POST /api/disk/checkpoints/delete`, guardia común con `X-Paravit-Action: disk-delete`): solo los
+  `.pt` regulares de la carpeta de un run, uno a uno, sin papelera. El cuerpo lleva el id del run y la lista de
+  ficheros y tamaños que se vio; la ruta sale del run, nunca del cliente, y si la lista ya no coincide
+  responde 409. También 409 si el run está en marcha (o su proceso sigue vivo), si él o sus checkpoints se
+  escribieron hace menos de una hora, o si otro run reclama la misma carpeta. Nunca se toca `logs/`, ni los
+  enlaces, ni otros ficheros, ni se borran carpetas.
 
 ## Datos mostrados: reglas que conviene recordar
 

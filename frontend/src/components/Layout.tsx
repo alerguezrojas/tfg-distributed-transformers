@@ -29,6 +29,7 @@ const NAV = [
     { to: "/predictor", label: "nav.predictor" },
     { to: "/datasets", label: "nav.dataset" },
     { to: "/models", label: "nav.models" },
+    { to: "/disk", label: "nav.disk" },
   ],
 ] as const;
 
