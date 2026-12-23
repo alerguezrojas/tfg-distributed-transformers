@@ -310,7 +310,7 @@ def _settings(rows) -> list[schemas.CompareSetting]:
     return [_setting(r) for r in rows]
 
 
-def _diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
+def settings_diff(runs: Sequence[RunInfo]) -> schemas.CompareDiff:
     """What differs between the runs' configuration and environment (manifest, else the log line
     for the configuration; the environment only exists in the manifest). Only a manifest written
     by the run (``training`` or ``events``) has its whole configuration: a key it lacks was left at
@@ -389,7 +389,7 @@ def _build_view(store: RunStore, runs: Sequence[RunInfo], aggregate: bool | None
         table=_table(series, entries, metric, test_metric),
         metrics=_metrics(series, metric), curve_sets=_curve_sets(series, metric),
         energy=_energy(runs, frames), perclass=_perclass(runs),
-        diff=_diff(runs))
+        diff=settings_diff(runs))
 
 
 def speedup_view(store: RunStore, runs: Sequence[RunInfo], baseline: str | None

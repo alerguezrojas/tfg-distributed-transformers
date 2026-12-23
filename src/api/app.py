@@ -26,7 +26,7 @@ from starlette.types import Scope
 from src.api import (benchmark_routes, cases, compare, dataset_routes, datasets, errors, explore, explore_routes, flow, inside,
                      launch_routes, live_stream, model_catalog,
                      model_routes,
-                     monitor_views,
+                     monitor_views, note_routes,
                      predictor, predictor_routes, queue_routes, replay, schemas, training, xray)
 from src.api.best import best_by_dataset
 from src.api.index_store import IndexStore
@@ -535,7 +535,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     # /openapi.json stays (``pnpm gen:api`` reads it).
     app = FastAPI(title="ParaViT-Lab API", version="0.1.0", docs_url=None, redoc_url=None,
                   description="API over the logs/ of a ParaViT-Lab project. Only the Launch, "
-                              "download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
+                              "note, download and benchmark routes write (docs/web_v2.md); the rest is read-only.")
     app.state.store = RunStore(root or ROOT, index=index)
     base = Path(root) if root else ROOT
     app.state.launch = launch_routes.LaunchState(
@@ -556,6 +556,7 @@ def create_app(root: Path | None = None, dist: Path | None = None, *, read_only:
     app.state.explore = explore.Explorer(app.state.store, app.state.datasets, base / "jobs")
     app.include_router(router)
     app.include_router(errors.router)
+    app.include_router(note_routes.router)
     app.include_router(predictor_routes.router)
     app.include_router(launch_routes.router)
     app.include_router(queue_routes.router)

@@ -66,6 +66,8 @@ export function runRow(over: Partial<RunRow> = {}): RunRow {
     epochs_done: 3,
     planned_epochs: 3,
     curve: [0.8, 0.915, 0.9],
+    tags: [],
+    user_note: "",
     ...over,
   };
 }

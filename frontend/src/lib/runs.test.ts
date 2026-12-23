@@ -1,10 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { runRow } from "../test/fixtures";
-import { byDay, distinct, linePoints, scoresOf, filterRuns, mixedMetrics, NO_FILTER, runProgress, runningRuns, sortRuns, splitTitle } from "./runs";
+import { byDay, distinct, linePoints, scoresOf, filterFrom, filterParams, filterRuns, mixedMetrics, NO_FILTER, parseTags, runProgress, runningRuns, sortRuns, splitTitle } from "./runs";
 
 const a = runRow({ id: "a", model: "resnet50", dataset: "panda", best_val: 0.8, started_at: "2026-11-01T10:00:00" });
 const b = runRow({ id: "b", model: "vit_tiny", dataset: "medmnist_breast", best_val: 0.9, started_at: "2026-11-02T10:00:00" });
 const c = runRow({ id: "c", model: "vit_small", dataset: "panda", best_val: null, state: "failed", started_at: "2026-11-03T10:00:00" });
+
+describe("the filter in the address", () => {
+  it("goes there and back, with only what is set", () => {
+    const f = { ...NO_FILTER, text: "vit b", tag: "para el tutor" };
+    expect(filterParams(f)).toEqual({ q: "vit b", tag: "para el tutor" });
+    expect(filterFrom(new URLSearchParams(filterParams(f)))).toEqual(f);
+    expect(filterFrom(new URLSearchParams())).toEqual(NO_FILTER);
+  });
+});
+
+describe("the user's tags", () => {
+  it("are read from one line", () => expect(parseTags(" bueno, #para el tutor ,, #")).toEqual(["bueno", "para el tutor"]));
+  it("and the note filter the runs", () => {
+    const own = runRow({ id: "own", tags: ["bueno"], user_note: "Otro LR" });
+    expect(filterRuns([a, own], { ...NO_FILTER, tag: "bueno" })).toEqual([own]);
+    expect(filterRuns([a, own], { ...NO_FILTER, text: "otro lr" })).toEqual([own]);
+  });
+});
 
 describe("filterRuns", () => {
   it("matches every word of the text", () => {

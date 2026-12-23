@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Page } from "../components/Layout";
 import { Curve } from "../components/runs/Curve";
 import { DatasetCards } from "../components/runs/DatasetCards";
 import { RunningNow } from "../components/runs/RunningNow";
+import { TagList } from "../components/runs/TagList";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n/en";
 import { Button, CheckBox, Input, PageHead, Select, StateText, toneOf } from "../components/ui/primitives";
@@ -18,7 +19,8 @@ import {
   byDay,
   distinct,
   filterRuns,
-  NO_FILTER,
+  filterFrom,
+  filterParams,
   mixedMetrics,
   noteHead,
   runningRuns,
@@ -61,9 +63,13 @@ export function RunsPage() {
     // Ask again every few seconds while some run trains (the "Running now" block and the table follow it).
     refetchInterval: (q) => (q.state.data && runningRuns(q.state.data).length ? LIVE_MS : false),
   });
-  // ``?dataset=`` opens the table already filtered (the Dataset page links here).
-  const [search] = useSearchParams();
-  const [filter, setFilter] = useState<RunFilter>({ ...NO_FILTER, dataset: search.get("dataset") ?? "", text: search.get("q") ?? "" });
+  // The filter is in the address: other pages link to it, and it is still there on the way back from a run.
+  const [search, setSearch] = useSearchParams();
+  const [filter, setFilter] = useState<RunFilter>(() => filterFrom(search));
+  useEffect(() => {
+    const next = new URLSearchParams(filterParams(filter));
+    if (next.toString() !== new URLSearchParams(filterParams(filterFrom(search))).toString()) setSearch(next, { replace: true });
+  }, [filter, search, setSearch]);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "started_at", dir: "desc" });
   const [picked, setPicked] = useState<string[]>([]);
   const navigate = useNavigate();
@@ -95,6 +101,8 @@ export function RunsPage() {
   }
 
   const running = runningRuns(data);
+  // The chosen one stays in the list even if no run has it any more, so that it can be undone.
+  const tags = [...new Set([...data.flatMap((r) => r.tags ?? []), ...(filter.tag ? [filter.tag] : [])])].sort();
   // Runs are compared within one dataset (each has its own main metric): the first tick fixes it.
   const pickedDataset = data.find((r) => r.id === picked[0])?.dataset ?? null;
   const toggleRun = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -151,6 +159,16 @@ export function RunsPage() {
             </option>
           ))}
         </Select>
+        {tags.length > 0 && (
+          <Select aria-label={t("runs.tag")} value={filter.tag} onChange={(e) => setFilter({ ...filter, tag: e.target.value })}>
+            <option value="">{t("runs.allTags")}</option>
+            {tags.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </Select>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <p className="m-0 text-ui text-ink-2" aria-live="polite">
             {picked.length ? t("runs.selected", { n: picked.length }) : t("runs.tick")}
@@ -299,8 +317,14 @@ function RunTableRow({ run, daily, picked, disabled, onPick }: { run: RunRow; da
       </td>
       <td className={cn(CELL, HIDE["test"], "text-right")}>{fmtMetric(run.test)}</td>
       <td className={cn(CELL, HIDE["duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
-      <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-36 text-ink-2 min-[1440px]:min-w-44")} title={run.note || undefined}>
-        {run.note && (
+      <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-36 text-ink-2 min-[1440px]:min-w-44")} title={[run.user_note, run.note].filter(Boolean).join("\n") || undefined}>
+        {/* What the user wrote goes first: the web's own note is on the page of the run. */}
+        {run.user_note || run.tags?.length ? (
+          <span className="block truncate text-ink">
+            <TagList tags={run.tags ?? []} className="mr-2 flex-nowrap" />
+            {run.user_note}
+          </span>
+        ) : run.note && (
           <span className={cn("block truncate", run.note_level === "serious" && "text-ink")}>
             <span className="sr-only">{t(run.note_level === "serious" ? "level.warning" : "level.note")}: </span>
             {noteHead(run.note)}

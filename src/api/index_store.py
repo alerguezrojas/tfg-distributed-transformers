@@ -29,7 +29,7 @@ _BUSY_S = 2.0
 
 #: The code an entry depends on. ``test_index_store.py`` checks that nothing imported is missing.
 CODE = ("src/web/*.py", "src/analysis/*.py", "src/data/cards.py", "src/data/bigearthnet_classes.py",
-        "src/i18n.py", "src/run_manifest.py", "src/log_storage.py", "src/api/service.py", "src/api/index_store.py")
+        "src/i18n.py", "src/run_manifest.py", "src/log_storage.py", "src/run_notes.py", "src/api/service.py", "src/api/index_store.py")
 
 
 def default_index_path() -> Path:

@@ -38,6 +38,8 @@ class RunRow(BaseModel):
     curve: list[float] = Field(default_factory=list, description="Validation value of ``metric_name`` "
                                "after each epoch, to draw how the run learned; a long run is thinned "
                                "to a few dozen points, always with its best and its last.")
+    tags: list[str] = Field(default_factory=list, description="The user's tags.")
+    user_note: str = Field(default="", description="What the user wrote about the run (``note`` is the web's own).")
 
 
 class BestRun(BaseModel):

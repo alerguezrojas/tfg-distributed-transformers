@@ -52,6 +52,8 @@ export type BenchmarkView = components["schemas"]["BenchmarkView"];
 export type RunPredictions = components["schemas"]["RunPredictions"];
 export type RunPredictionRow = components["schemas"]["RunPredictionRow"];
 export type PredictionSetup = components["schemas"]["PredictionSetup"];
+export type RunChanges = components["schemas"]["RunChanges"];
+export type RunNoteView = components["schemas"]["RunNoteView"];
 export type RunCheckView = components["schemas"]["RunCheckView"];
 export type RunCheckRow = components["schemas"]["RunCheckRow"];
 export type RunLiveEstimate = components["schemas"]["RunLiveEstimate"];
@@ -152,7 +154,7 @@ export async function getJson<T>(path: string): Promise<T> {
 
 /** The writes of the Launch page and of the Explore views. ``action`` is the value of the header the server requires
  * (``X-Paravit-Action``): a custom header forces a CORS preflight that no other site can pass. */
-export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark";
+export type WriteAction = "check" | "launch" | "stop" | "queue" | "download" | "benchmark" | "note";
 
 export async function postJson<T>(path: string, action: WriteAction, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
   const res = await fetch(path, {
@@ -219,6 +221,8 @@ export const api = {
     getJson<BenchmarkView>(`/api/predictor/benchmarks/${encodeURIComponent(id)}` + query({ epochs })),
   runPredictions: () => getJson<RunPredictions>("/api/predictor/runs"),
   predictionSetup: (id: string) => getJson<PredictionSetup>(runPath(id, "prediction")),
+  changes: (id: string) => getJson<RunChanges>(runPath(id, "changes")),
+  writeNote: (id: string, note: RunNoteView) => postJson<RunNoteView>(runPath(id, "note"), "note", note),
   runCheck: (id: string) => getJson<RunCheckView>(runPath(id, "check")),
   runEstimate: (id: string) => getJson<RunLiveEstimate>(runPath(id, "estimate")),
   launchOptions: () => getJson<LaunchOptions>("/api/launch/options"),

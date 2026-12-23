@@ -6,6 +6,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Notas y etiquetas en los runs**: en el resumen de cada run se puede escribir una nota y ponerle
+  etiquetas; salen en la lista de runs, que se filtra y se busca por ellas. Se guardan en
+  `logs/run_notes.json`, con copia de la versión anterior y sin tocar los ficheros del run
+  ([`docs/web_v2.md`](docs/web_v2.md), "Notas").
+- **Qué cambió respecto al run anterior**: el resumen de un run enseña los ajustes que difieren del último
+  run anterior del mismo modelo y dataset.
+- La lista de runs guarda sus filtros en la dirección de la página: siguen al volver de un run y se pueden
+  guardar en favoritos.
 - **Índice de runs en SQLite** (`src/api/index_store.py`): la web guarda lo ya calculado de cada run
   terminado y arranca con la lista hecha. En el PC del autor, con 277 runs, de 12 a 1,3 s hasta tener la
   lista. Los logs siguen siendo la única fuente: el índice está en `~/.cache/paravit/`, se puede borrar y

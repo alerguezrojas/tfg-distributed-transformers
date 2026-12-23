@@ -28,10 +28,11 @@ cambió el código).
    **Hecho después de la 1.16.1 (en `develop`):** el **índice en SQLite** ([`web_v2.md`](web_v2.md), "Índice de
    runs"): con 277 runs, la web tiene la lista en 1,3 s en vez de 12. También **los logs ocupan menos**
    (`paravit compact`, "Espacio en disco"): eventos comprimidos y ficheros repetidos guardados una vez, sin
-   perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB.
-   **Siguiente:** (a) notas y etiquetas en los runs, con las diferencias de configuración (van en otro
-   fichero, con copia de seguridad: son datos propios, no una copia); (b) recomendador de configuración con
-   el predictor.
+   perder datos y de forma automática al terminar cada entrenamiento; de 1,76 a 1,07 GB. Y **notas y
+   etiquetas** en los runs, con lo que cambió respecto al anterior y los filtros de la lista en la dirección.
+   **Siguiente:** (a) guardar menos *embeddings*, lo que más ocupa ya en `logs/`; (b) recomendador de
+   configuración con el predictor. **Propuesto al autor:** lanzar barridos (varios runs cambiando un ajuste),
+   comparaciones guardadas, probar una imagen desde la web y retirar Streamlit.
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
