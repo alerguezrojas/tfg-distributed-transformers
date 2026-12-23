@@ -91,6 +91,17 @@ def test_runs_table_row(client):
     assert len(row["curve"]) == 3 and max(row["curve"]) == pytest.approx(row["best_val"])
 
 
+def test_a_run_in_progress_keeps_one_state_not_one_per_write(client):
+    store = client.app.state.store
+    run = store.get(STAMP)
+    first = store.state(run)
+    assert store.state(run) is first
+    with open(run.events_path, "a", encoding="utf-8") as f:
+        f.write("\n")
+    assert store.state(run) is not first
+    assert [k for k in store._states if k == str(run.events_path)] == [str(run.events_path)] and len(store._states) == 1
+
+
 def test_warm_reads_every_run_once_in_each_language(client, monkeypatch):
     from src.api import service
 
@@ -365,9 +376,10 @@ def test_built_files_are_kept_by_the_browser_and_the_page_is_not(tmp_path):
     (dist / "assets" / "a.js").write_text("1", encoding="utf-8")
     c = TestClient(create_app(tmp_path, dist=dist), base_url="http://127.0.0.1")
     assert "immutable" in c.get("/assets/a.js").headers["cache-control"]
-    assert "cache-control" not in c.get("/").headers
+    assert c.get("/").headers["cache-control"] == "no-cache"
+    assert c.get("/runs").headers["cache-control"] == "no-cache"
     gone = c.get("/assets/old.js")                  # falls back to the page: it must not be kept as the file
-    assert "app" in gone.text and "cache-control" not in gone.headers
+    assert "app" in gone.text and gone.headers["cache-control"] == "no-cache"
 
 
 def test_long_answers_travel_compressed_but_not_the_live_stream(client):

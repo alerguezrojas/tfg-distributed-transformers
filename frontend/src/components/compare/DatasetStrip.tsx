@@ -15,7 +15,7 @@ export function DatasetStrip({ rows, chosen, onChoose }: { rows: RunRow[]; chose
   }, [rows]);
   if (counts.length < 2) return null;
   return (
-    <ul aria-label={t("cmp.dataset")} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 p-0 max-sm:grid-cols-2">
+    <ul aria-label={t("cmp.dataset")} className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3 p-0 max-sm:grid-cols-2">
       {counts.map(([name, n]) => (
         <li key={name} className="flex min-w-0">
           <button
@@ -24,10 +24,10 @@ export function DatasetStrip({ rows, chosen, onChoose }: { rows: RunRow[]; chose
             onClick={() => name !== chosen && onChoose(name)}
             className={cn("panel flex min-w-0 flex-1 cursor-pointer items-stretch overflow-hidden text-left outline-offset-[-2px] hover:bg-surface-2", name === chosen && "outline-2 outline-ink")}
           >
-            <span aria-hidden className="flex w-14 shrink-0 bg-surface-2">
+            <span aria-hidden className="flex w-10 shrink-0 bg-surface-2">
               <DatasetPicture dataset={name} />
             </span>
-            <span className="min-w-0 px-3 py-2">
+            <span className="min-w-0 px-2.5 py-2">
               <span className="block truncate text-ui font-medium" title={name}>
                 {datasetName(name)}
               </span>

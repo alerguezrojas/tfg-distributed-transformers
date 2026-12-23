@@ -30,14 +30,16 @@ export function moveFrom(stops: Stop[], y: number, view: number, delta: number):
 }
 
 /** Where to rest when the page was left between two stops (the scroll bar, a jump of the focus), or
- * null where it is fine. */
-export function restAt(stops: Stop[], y: number, view: number): number | null {
+ * null where it is fine. ``focus`` is what has the focus, if it is on screen: it stays on it (coming
+ * back with Shift+Tab, the browser may scroll only a little). */
+export function restAt(stops: Stop[], y: number, view: number, focus: Stop | null = null): number | null {
   const last = stops.at(-1);
   if (!last || y >= last.top - 1) return null;
   const fits = stops.some((s) => y >= s.top - 1 && y <= Math.max(s.top, s.top + s.height - view) + 1);
   if (fits) return null;
   const places = stops.flatMap((s, i) => (i === stops.length - 1 ? [s.top] : [s.top, Math.max(s.top, s.top + s.height - view)]));
-  return places.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+  const kept = focus ? places.filter((p) => focus.top >= p && focus.top + focus.height <= p + view) : [];
+  return (kept.length ? kept : places).reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
 }
 
 /** Slow at both ends. */

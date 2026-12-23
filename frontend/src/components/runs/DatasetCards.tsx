@@ -21,7 +21,7 @@ export function DatasetCards({ runs, live, chosen, onChoose }: { runs: RunRow[];
       <h2 id="runs-best-title" className="sr-only">
         {t("runs.best.title")}
       </h2>
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-3 p-0 max-xl:grid-cols-3 max-sm:grid-cols-2">
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 p-0 max-xl:grid-cols-3 max-sm:grid-cols-2">
         {data.map((b) => (
           <li key={b.dataset} className="flex min-w-0">
             <DatasetCard best={b} runs={runs} on={chosen === b.dataset} onChoose={() => onChoose(chosen === b.dataset ? "" : b.dataset)} />

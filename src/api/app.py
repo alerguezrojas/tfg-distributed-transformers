@@ -512,13 +512,16 @@ class SPAStaticFiles(StaticFiles):
             raise StarletteHTTPException(status_code=404)
         try:
             response = await super().get_response(path, scope)
-            if path.startswith("assets/") and response.status_code in (200, 304):
-                response.headers["Cache-Control"] = ASSET_CACHE
+            # The page names the files of its build: it is asked for every time (a 304 if it is the same).
+            known = path.startswith("assets/")
+            response.headers["Cache-Control"] = ASSET_CACHE if known else "no-cache"
             return response
         except StarletteHTTPException as exc:
             if exc.status_code != 404:
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
 
 
 def create_app(root: Path | None = None, dist: Path | None = None, *, read_only: bool = False,

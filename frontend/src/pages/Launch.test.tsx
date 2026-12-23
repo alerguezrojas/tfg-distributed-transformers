@@ -45,7 +45,7 @@ function Where() {
 function renderAt(path: string) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false, staleTime: 0, refetchOnWindowFocus: false } });
-  return render(
+  const view = render(
     <ThemeProvider>
       <Providers client={client}>
         <MemoryRouter initialEntries={[path]}>
@@ -55,6 +55,7 @@ function renderAt(path: string) {
       </Providers>
     </ThemeProvider>,
   );
+  return { client, ...view };
 }
 
 const BASE = {
@@ -296,6 +297,17 @@ describe("Launch page", () => {
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("No run recorded")).toBeInTheDocument();
     expect(screen.getByText("0.931")).toBeInTheDocument();
+  });
+
+  it("asks for the runs again when a job ends, so that its row has the final figures", async () => {
+    const run = runRow({ id: "06122026_100500", model: "vit_small_patch16_224", dataset: "medmnist_derma", metric_name: "AUC", best_val: 0.7 });
+    const routes: Record<string, Handler> = { ...BASE, "/api/runs": [run], "/api/jobs": [jobRow({ run_id: run.id, status: "running", exit_code: null })] };
+    mockApi(routes);
+    const { client } = renderAt("/live");
+    expect(await screen.findByText("0.700")).toBeInTheDocument();
+    mockApi({ ...routes, "/api/runs": [{ ...run, best_val: 0.9 }], "/api/jobs": [jobRow({ run_id: run.id, status: "finished", exit_code: 0 })] });
+    await client.invalidateQueries({ queryKey: ["jobs"] });
+    expect(await screen.findByText("0.900")).toBeInTheDocument();
   });
 
   it("speaks Spanish with the selector", async () => {

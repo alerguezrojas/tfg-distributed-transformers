@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api, type JobRow, type RunRow } from "../../lib/api";
+import { LIVE_MS } from "../../lib/live";
 import { modelName, runHeading } from "../../lib/names";
 import { fmtMetric } from "../../lib/utils";
 import { Curve } from "../runs/Curve";
@@ -24,7 +25,16 @@ export function JobsList() {
     refetchInterval: (q) => (q.state.data?.some((j) => j.status === "running") ? 4000 : false),
   });
   // What each job trained and how it went: from its run, once it has one.
-  const rows = useQuery({ queryKey: ["runs"], queryFn: api.runs, retry: false });
+  const training = jobs.data?.some((j) => j.status === "running");
+  const rows = useQuery({ queryKey: ["runs"], queryFn: api.runs, retry: false, refetchInterval: training ? LIVE_MS : false });
+  // A job that starts its run or ends changes what its row says: ask for the runs once more.
+  const client = useQueryClient();
+  const known = jobs.data?.map((j) => `${j.id} ${j.status} ${j.run_id ?? ""}`).join();
+  const before = useRef(known);
+  useEffect(() => {
+    if (before.current !== undefined && before.current !== known) void client.invalidateQueries({ queryKey: ["runs"] });
+    before.current = known;
+  }, [client, known]);
   return (
     <Section title={t("launch.jobs.title")} description={t("launch.jobs.lead")}>
       {jobs.isPending && <p className="text-ink-2">{t("launch.jobs.loading")}</p>}

@@ -273,7 +273,7 @@ function RunTableRow({ run, daily, picked, disabled, onPick }: { run: RunRow; da
           title={disabled ? t("runs.pickLimit", { n: MAX_RUNS }) : undefined}
         />
       </td>
-      <td className={cn(CELL, "max-w-80 max-sm:whitespace-normal sm:min-w-40 sm:truncate lg:max-xl:max-w-52")}>
+      <td className={cn(CELL, "max-w-80 max-sm:whitespace-normal sm:min-w-40 sm:truncate lg:max-[1439px]:max-w-52")}>
         <Link to={`/runs/${run.id}`} className="font-medium text-ink hover:text-ink hover:underline" title={run.model || undefined}>
           {name}
         </Link>
@@ -299,7 +299,7 @@ function RunTableRow({ run, daily, picked, disabled, onPick }: { run: RunRow; da
       </td>
       <td className={cn(CELL, HIDE["test"], "text-right")}>{fmtMetric(run.test)}</td>
       <td className={cn(CELL, HIDE["duration"], "text-right")}>{fmtDuration(run.duration_s)}</td>
-      <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-44 text-ink-2")} title={run.note || undefined}>
+      <td className={cn(CELL, HIDE["notes"], "w-full max-w-0 min-w-36 text-ink-2 min-[1440px]:min-w-44")} title={run.note || undefined}>
         {run.note && (
           <span className={cn("block truncate", run.note_level === "serious" && "text-ink")}>
             <span className="sr-only">{t(run.note_level === "serious" ? "level.warning" : "level.note")}: </span>

@@ -299,7 +299,7 @@ class RunStore:
         self._loaded_at = -math.inf
         self._summaries = _Lru()
         self._summaries.most = 4096         # small, and the list needs all of them, in each language
-        self._reading = threading.RLock()   # one reader per run: the warm-up and the page do not repeat it
+        self._reading = threading.RLock()   # one reader at a time: the warm-up and the page do not repeat a run
         self._states = _Lru()
         self._measures = _Lru()
 
@@ -330,14 +330,18 @@ class RunStore:
             st = path.stat()
         except OSError:
             return None
-        key = (str(path), st.st_mtime_ns, st.st_size)
+        # One state per file: a run in progress writes every few seconds, and each version is large.
+        key, version = str(path), (st.st_mtime_ns, st.st_size)
+        found = self._states.get(key)
+        if found and found[0] == version:
+            return found[1]
         with self._reading:
-            state = self._states.get(key)
-            if state is None:
-                state = fold_events(path)
-                if state.too_large:          # its note is a sentence, in the language of the request
-                    return state
-                self._states.put(key, state)
+            found = self._states.get(key)
+            if found and found[0] == version:
+                return found[1]
+            state = fold_events(path)
+            if not state.too_large:          # its note is a sentence, in the language of the request
+                self._states.put(key, (version, state))
         return state
 
     def frame(self, run: RunInfo):
@@ -352,6 +356,9 @@ class RunStore:
         versions = tuple(_version(p) for p in paths)
         recent = now - max(v[0] for v in versions) < _RECENT_S
         key = (run.run_id, get_lang(), *versions, int(now // _BUCKET_S) if recent else 0)
+        found = self._summaries.get(key)
+        if found is not None:                # it does not wait for the run that is being read
+            return found
         with self._reading:
             found = self._summaries.get(key)
             if found is None:

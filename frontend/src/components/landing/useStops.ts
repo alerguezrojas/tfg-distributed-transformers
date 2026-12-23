@@ -104,10 +104,15 @@ export function useStops(still: () => boolean): (id: string) => void {
       e.preventDefault();
       go(to);
     };
+    const focused = (): Stop | null => {
+      const el = document.activeElement;
+      const box = el && el !== document.body ? el.getBoundingClientRect() : null;
+      return box && box.height > 0 && box.top >= 0 && box.bottom <= window.innerHeight ? { top: box.top + window.scrollY, height: box.height } : null;
+    };
     // Left halfway by other means (the scroll bar, the focus): it settles on the nearest.
     const onEnd = () => {
       if (moving) return;
-      const to = restAt(stops(), window.scrollY, window.innerHeight);
+      const to = restAt(stops(), window.scrollY, window.innerHeight, focused());
       if (to !== null) go(to);
     };
     window.addEventListener("wheel", onWheel, { passive: false });

@@ -37,6 +37,12 @@ describe("the stops of the root page", () => {
     expect(moveFrom(TALL, 650, 600, -100)).toBe(600);
   });
 
+  it("rests where what has the focus is still seen", () => {
+    expect(restAt(STOPS, 864, 900)).toBe(900);
+    expect(restAt(STOPS, 864, 900, { top: 866, height: 24 })).toBe(0);
+    expect(restAt(STOPS, 864, 900, { top: 1200, height: 24 })).toBe(900);
+  });
+
   it("does not rest halfway", () => {
     expect(restAt(STOPS, 300, 900)).toBe(0);
     expect(restAt(STOPS, 1500, 900)).toBe(1800);
