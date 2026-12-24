@@ -2194,7 +2194,7 @@ export interface components {
         /**
          * BenchmarkStudy
          * @description The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
-         *     has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).
+         *     has a final F1 worked out from these few steps; it is not given (docs/web_v2.md).
          */
         BenchmarkStudy: {
             /** Diverged Lr */
@@ -2203,8 +2203,18 @@ export interface components {
             lr_curve: components["schemas"]["StudyPoint"][];
             /** Min Loss Lr */
             min_loss_lr: number | null;
+            /**
+             * Noise Images
+             * @description Images it was measured with. Null in the reports before 24/12/2026, whose batch was wrong and is not given.
+             */
+            noise_images: number | null;
             /** Steps */
             steps: components["schemas"]["StudyPoint"][];
+            /**
+             * Suggested Batch
+             * @description Batch past which a larger one saves few steps, right after the short training; null if it was not worked out.
+             */
+            suggested_batch: number | null;
             /**
              * Suggested Lr
              * @description Where the loss fell fastest; null if that was the start of the sweep, which only says that it did not fall.

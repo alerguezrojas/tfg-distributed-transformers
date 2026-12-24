@@ -495,8 +495,14 @@ def _study(meta: Mapping) -> predictor_schemas.BenchmarkStudy | None:
     suggested = _float(lr.get("suggested_lr"))
     if suggested and curve and suggested <= curve[0].x * 1.01:
         suggested = None
-    return predictor_schemas.BenchmarkStudy(suggested_lr=suggested or None, min_loss_lr=_float(lr.get("min_loss_lr")) or None,
-                                  diverged_lr=_float(lr.get("diverged_lr")) or None, lr_curve=curve, steps=steps)
+    # The reports without ``n_images`` always said 8 (docs/web_v2.md): their batch is left out.
+    grad = study.get("grad") or {}
+    images = _float(grad.get("n_images"))
+    batch = _float(grad.get("suggested_batch_size")) if images else None
+    return predictor_schemas.BenchmarkStudy(
+        suggested_lr=suggested or None, min_loss_lr=_float(lr.get("min_loss_lr")) or None,
+        diverged_lr=_float(lr.get("diverged_lr")) or None, suggested_batch=int(batch) if batch else None,
+        noise_images=int(images) if images else None, lr_curve=curve, steps=steps)
 
 
 def _details(meta: Mapping) -> list[str]:

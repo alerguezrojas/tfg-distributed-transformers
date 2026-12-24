@@ -42,7 +42,7 @@ cambió el código).
    Y los ficheros más grandes divididos: `schemas.py` en `*_schemas.py`, `errors.py` en `error_*.py` y `cli.py`
    en `cli_*.py` y `commands.py`. Con eso están las doce; **siguiente:** publicarlas como versión (1.17.0).
    **Corregido (24/12):** el batch que sugiere `--convergence-study`, que salía siempre 8; ahora usa la fórmula
-   del artículo tras el mini-entrenamiento. La web sigue sin enseñarlo.
+   del artículo tras el mini-entrenamiento. *Predictor > Benchmark* lo enseña en los informes nuevos.
    **Copias entre particiones (24/12):** 89 de las 1590 biopsias de test de PANDA tienen un corte casi igual en
    train; los modelos las aciertan más, pero el QWK solo baja 0,002 de media al quitarlas
    ([`copias.md`](datasets/copias.md)). **Decisión del autor:** si las próximas particiones deben agruparlas.

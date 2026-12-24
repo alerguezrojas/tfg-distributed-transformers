@@ -174,12 +174,14 @@ describe("Predictor page", () => {
   });
 
   it("shows the short training of a report, and says when the loss never fell", async () => {
-    const study = { suggested_lr: null, min_loss_lr: 0.0026, diverged_lr: 0.18, lr_curve: [{ x: 1e-7, loss: 0.7 }, { x: 0.0026, loss: 0.3 }], steps: [{ x: 1, loss: 0.72 }] };
+    const study = { suggested_lr: null, min_loss_lr: 0.0026, diverged_lr: 0.18, suggested_batch: 128, noise_images: 1024, lr_curve: [{ x: 1e-7, loss: 0.7 }, { x: 0.0026, loss: 0.3 }], steps: [{ x: 1, loss: 0.72 }] };
     mockApi({ ...API, "/api/predictor/benchmarks/benchmark_04062026_173251": { ...benchmark(), study } });
     renderAt("/predictor?view=benchmark");
     expect(await screen.findByText("Short test training")).toBeInTheDocument();
     expect(screen.getByText("The loss did not clearly fall")).toBeInTheDocument();
     expect(screen.getAllByText("2.6e-3")[0]).toBeInTheDocument();
+    expect(screen.getByText("Suggested batch")).toBeInTheDocument();
+    expect(screen.getByText("128")).toBeInTheDocument();
   });
 
   it("lists the benchmark reports, or says how to make one", async () => {

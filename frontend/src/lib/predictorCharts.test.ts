@@ -85,7 +85,7 @@ describe("predicted against measured", () => {
 });
 
 it("marks the suggested learning rate on the sweep, and nothing when there is none", () => {
-  const s = { suggested_lr: 1e-3, min_loss_lr: 1e-2, diverged_lr: null, lr_curve: [{ x: 1e-7, loss: 0.7 }, { x: 1e-3, loss: 0.5 }], steps: [] };
+  const s = { suggested_lr: 1e-3, min_loss_lr: 1e-2, diverged_lr: null, suggested_batch: null, noise_images: null, lr_curve: [{ x: 1e-7, loss: 0.7 }, { x: 1e-3, loss: 0.5 }], steps: [] };
   const marked = (x: typeof s | (Omit<typeof s, "suggested_lr"> & { suggested_lr: null })) =>
     (lrSweepOption(x, LIGHT).series as { data: unknown[] }[])[0]!.data.filter((d) => !Array.isArray(d));
   expect(marked(s)).toEqual([expect.objectContaining({ value: [1e-3, 0.5] })]);

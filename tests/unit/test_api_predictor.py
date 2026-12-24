@@ -261,8 +261,14 @@ def test_the_short_training_of_a_report_gives_what_it_measured(client):
     path.write_text(STUDY.format(suggested="1.000e-05") + BENCH, encoding="utf-8")
     assert client.get(url).json()["study"] == {
         "suggested_lr": 1e-5, "min_loss_lr": 2.637e-3, "diverged_lr": None,
+        "suggested_batch": None, "noise_images": None,      # an old report: its 8 was wrong
         "lr_curve": [{"x": 1e-7, "loss": 0.7}, {"x": 1e-5, "loss": 0.5}, {"x": 2.637e-3, "loss": 0.3}],
         "steps": [{"x": 1.0, "loss": 0.72}, {"x": 2.0, "loss": 0.52}]}
+    for batch, given in (("32", 32), ("", None)):       # empty: above the images measured
+        new = STUDY.format(suggested="1.000e-05").replace("suggested_batch_size\n", "suggested_batch_size,n_images\n")
+        path.write_text(new.replace("0.01,8\n", f"30.8,{batch},1024\n") + BENCH, encoding="utf-8")
+        study = client.get(url).json()["study"]
+        assert (study["suggested_batch"], study["noise_images"]) == (given, 1024)
     # The start of the sweep is not a suggestion: the loss never fell.
     path.write_text(STUDY.format(suggested="1.000e-07") + BENCH, encoding="utf-8")
     assert client.get(url).json()["study"]["suggested_lr"] is None
