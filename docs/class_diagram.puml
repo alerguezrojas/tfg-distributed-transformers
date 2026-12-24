@@ -195,8 +195,9 @@ package "src.training.convergence_study" #FDFEFE {
     + grad_norm_mean: float
     + grad_norm_std: float
     + noise_scale: float
-    + suggested_batch_size: int
+    + suggested_batch_size: int | None
     + cv: float
+    + n_images: int
   }
 
   class StudyReport <<dataclass>> {

@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.training.convergence_study import (
     ConvergenceStudy,
     LRRangeResult, ConvergenceResult, GradientNoiseResult, StudyReport,
-    fit_power_law, extrapolate_power_law, loss_to_f1_estimate,
+    critical_batch, fit_power_law, extrapolate_power_law, loss_to_f1_estimate, practical_batch,
 )
 
 
@@ -132,13 +132,54 @@ def test_convergence_extrapolates_below_initial():
 
 def test_gradient_noise_scale_runs():
     study = ConvergenceStudy(torch.device("cpu"), "vit_tiny")
-    result = study.gradient_noise_scale(_tiny_model(), _tiny_loader(),
-                                        n_batches=6, batch_size=8)
+    result = study.gradient_noise_scale(_tiny_model(), _tiny_loader(), n_images=48)
     assert isinstance(result, GradientNoiseResult)
     assert result.grad_norm_mean > 0
     assert result.grad_norm_std >= 0
-    assert result.suggested_batch_size >= 8
+    assert result.suggested_batch_size is None or result.suggested_batch_size >= 8
     assert result.cv >= 0
+
+
+def _known_noise(true_scale: float, batch_size: int, n: int = 4096, dim: int = 200):
+    """Modelo cuyo gradiente por imagen es la propia imagen: ``tr(Σ) = dim`` y ``|G|² = dim / true_scale``."""
+    x = torch.randn(n, dim, generator=torch.Generator().manual_seed(0)) + true_scale ** -0.5
+    study = ConvergenceStudy(torch.device("cpu"), "vit_tiny")
+    study._criterion = lambda out, _labels: out.mean()
+    loader = DataLoader(TensorDataset(x, torch.zeros(n)), batch_size=batch_size)
+    return study, nn.Linear(dim, 1, bias=False), loader
+
+
+@pytest.mark.parametrize("true_scale", [16.0, 64.0, 256.0])
+@pytest.mark.parametrize("batch_size", [8, 32])
+def test_the_noise_scale_is_the_true_one_whatever_the_batch(true_scale, batch_size):
+    study, model, loader = _known_noise(true_scale, batch_size)
+    result = study.gradient_noise_scale(model, loader, n_images=2048)
+    assert result.noise_scale == pytest.approx(true_scale, rel=0.25)
+    assert result.suggested_batch_size == true_scale
+    assert result.n_images == 2048
+
+
+def test_a_noise_above_the_images_measured_is_not_a_suggestion():
+    study, model, loader = _known_noise(5000.0, 8)
+    result = study.gradient_noise_scale(model, loader, n_images=64)
+    assert result.suggested_batch_size is None
+    assert result.noise_scale == result.n_images == 64
+
+
+def test_an_incomplete_batch_does_not_count_and_batches_are_not_repeated():
+    study, model, loader = _known_noise(16.0, 32, n=100)
+    assert study.gradient_noise_scale(model, loader).n_images == 96
+
+
+def test_critical_batch_needs_two_batches_and_a_signal():
+    assert critical_batch([1.0], 1.0, 8) is None
+    assert critical_batch([1.0, 1.0], 0.0, 8) is None       # gradientes opuestos: solo ruido
+    assert critical_batch([4.0, 4.0], 4.0, 8) == pytest.approx(0.0)    # idénticos: sin ruido
+
+
+@pytest.mark.parametrize(("scale", "batch"), [(0.0, 8), (20.0, 16), (24.0, 32), (300.0, 256), (9000.0, 512)])
+def test_the_suggested_batch_is_a_practical_power_of_two(scale, batch):
+    assert practical_batch(scale) == batch
 
 
 def test_run_full_study():
@@ -152,6 +193,17 @@ def test_run_full_study():
     assert report.convergence is not None
     assert report.gradient_noise is not None
     assert "empírico" in report.notes.lower()
+
+
+def test_the_noise_is_measured_after_the_short_training_and_the_model_is_left_alone(monkeypatch):
+    study, model = ConvergenceStudy(torch.device("cpu"), "vit_tiny"), _tiny_model()
+    before = {k: v.clone() for k, v in model.state_dict().items()}
+    seen = {}
+    monkeypatch.setattr(study, "gradient_noise_scale", lambda net, _loader: seen.update(net.state_dict()))
+    study.run_full_study(model, _tiny_loader(), lr=1e-2, batch_size=8, n_train_images=1000,
+                         n_epochs_target=5, n_steps=5, do_lr_range=False)
+    assert all(torch.equal(v, before[k]) for k, v in model.state_dict().items())
+    assert any(not torch.equal(v, before[k]) for k, v in seen.items())
 
 
 def test_run_full_study_can_skip_optional():

@@ -964,7 +964,7 @@ Estado: hecho, pendiente o nuevo (no existía en Streamlit).
 | Predictor: Quality | Error del predictor frente a medidas | Predictor | hecho (fase 6a) |
 | Predictor: Scaling and cost | Escalado con GPUs y coste | Predictor | hecho (fase 6a) |
 | Predictor: Benchmark | Informes de `paravit benchmark` | Predictor | hecho (fase 6a) |
-| Predictor: estudio de convergencia | Barrido de *learning rate* y entrenamiento corto de `--convergence-study` | Predictor, *Benchmark* | hecho: las dos curvas medidas. No se enseñan el F1 final (extrapolado de unas decenas de pasos) ni el batch sugerido (en los seis informes sale 8, el mínimo que admite la fórmula: usa la variación de la norma del gradiente y no la del gradiente) |
+| Predictor: estudio de convergencia | Barrido de *learning rate* y entrenamiento corto de `--convergence-study` | Predictor, *Benchmark* | hecho: las dos curvas medidas. No se enseñan el F1 final (extrapolado de unas decenas de pasos) ni el batch sugerido (en los seis informes guardados sale 8 por un fallo de cálculo corregido el 24/12/2026; los nuevos llevan la columna `n_images`) |
 | Predictor: Against real runs | Predicción frente a runs reales | Predictor | hecho (fase 6a) |
 | Dataset | Historia del dataset, distribución de clases, ejemplos | Dataset | hecho (fase 6b) |
 | Modelos | No existe en Streamlit: catálogo de redes y ficha de cada una | Modelos | hecho (15/12/2026) |
