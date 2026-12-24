@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-24
+
 ### Añadido
 
 - **En qué se apoya una respuesta** (`paravit explain`, y un botón en *Probar una imagen*): tapa la imagen por
