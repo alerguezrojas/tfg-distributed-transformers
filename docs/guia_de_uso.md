@@ -131,7 +131,10 @@ uv run paravit.py benchmark --model resnet50 --batch-sizes 32,64
 Usa datos sintéticos (no necesita el dataset para medir) y genera un informe de texto y un CSV en
 `logs/<entorno>/benchmark/`, que la web muestra en *Predictor → Benchmarks* (también se puede
 lanzar desde la web, en *Lanzar*). Con
-`--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset).
+`--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset). El batch que
+sugiere (*gradient noise scale*, McCandlish et al. 2018) es el tamaño a partir del cual un batch mayor ahorra
+cada vez menos pasos, medido tras el mini-entrenamiento. Es orientativo y tiende a quedarse corto, porque crece
+al entrenar: en DermaMNIST con ViT-Ti, unos 3 al empezar y unos 230 tras una época.
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
 tiempos por época usan el tamaño de sus splits, leído de la partición del dataset; si no está en

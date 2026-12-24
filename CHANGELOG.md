@@ -6,6 +6,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Corregido
 
+- El batch que sugiere `paravit benchmark --convergence-study` salía siempre 8: usaba cuánto varía la norma
+  del gradiente, no el gradiente, y lo medía con la red sin entrenar. Ahora aplica la fórmula de McCandlish et
+  al. (2018) tras el mini-entrenamiento, con unas 1024 imágenes, y si no bastan dice que no se puede estimar.
+  Los informes anteriores conservan el valor antiguo (su CSV no tiene la columna `n_images`).
 - La web medía dos veces el mismo modelo si dos páginas lo pedían a la vez (unos 9 s cada una, en fila): la
   segunda aprovecha ahora la medida de la primera.
 - `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a

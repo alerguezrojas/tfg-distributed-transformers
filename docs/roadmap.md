@@ -6,7 +6,7 @@
 
 ## Estado actual
 
-> Actualizado el 23/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
+> Actualizado el 24/12/2026. Se reescribe al cerrar cada bloque de trabajo (ver
 > `CLAUDE.md`, "Continuidad entre sesiones"); el hook de inicio de sesión de Claude Code lo muestra.
 
 **Prioridad (20/12/2026, decisión del autor):** evolucionar y mejorar la herramienta; el
@@ -41,10 +41,9 @@ cambió el código).
    También las pruebas en un navegador real (`frontend/e2e/`, trabajo `browser` de la CI).
    Y los ficheros más grandes divididos: `schemas.py` en `*_schemas.py`, `errors.py` en `error_*.py` y `cli.py`
    en `cli_*.py` y `commands.py`. Con eso están las doce; **siguiente:** publicarlas como versión (1.17.0).
-   **Defecto conocido:** el batch que sugiere `--convergence-study` sale siempre 8, porque
-   `gradient_noise_scale` (`src/training/convergence_study.py`) usa la variación de la norma y no la del
-   gradiente. La web no lo enseña. **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta
-   PlantUML).
+   **Corregido (24/12):** el batch que sugiere `--convergence-study`, que salía siempre 8; ahora usa la fórmula
+   del artículo tras el mini-entrenamiento. La web sigue sin enseñarlo.
+   **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las

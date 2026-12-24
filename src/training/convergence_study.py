@@ -8,8 +8,8 @@ máquina mediante un mini-entrenamiento corto:
    la loss en cada uno → recomienda el LR óptimo.
 2. Convergence study: mini-training de N steps con datos reales, ajusta una
    curva de convergencia (power law) y extrapola loss/F1 a N epochs.
-3. Gradient noise scale (McCandlish 2018): mide la varianza del gradiente
-   entre batches → estima el batch size crítico.
+3. Gradient noise scale (McCandlish 2018): mide cuánto cambia el gradiente
+   de un batch a otro → estima el batch size crítico.
 
 La parte de ajuste de curvas (fit_power_law, fit_saturation,
 extrapolate_*) es pura y testeable sin GPU. La parte de medición requiere
@@ -66,9 +66,10 @@ class ConvergenceResult:
 class GradientNoiseResult:
     grad_norm_mean: float
     grad_norm_std: float
-    noise_scale: float          # B_simple (batch crítico estimado)
-    suggested_batch_size: int
-    cv: float                   # coeficiente de variación (std/mean)
+    noise_scale: float          # B_simple (batch crítico); sin resolver, la cota inferior n_images
+    suggested_batch_size: int | None  # None: con tan pocas imágenes no se puede estimar
+    cv: float                   # coeficiente de variación de la norma (std/mean)
+    n_images: int = 0           # imágenes con las que se ha medido
 
 
 @dataclass
@@ -78,6 +79,38 @@ class StudyReport:
     gradient_noise: GradientNoiseResult | None = None
     n_train_images: int = 237871
     notes: str = ""
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Batch crítico (puro, testeable sin GPU)
+# ═════════════════════════════════════════════════════════════════════════════
+
+MIN_SUGGESTED_BATCH, MAX_SUGGESTED_BATCH = 8, 512
+
+
+def critical_batch(sq_norms: list[float], mean_sq_norm: float, batch_size: int) -> float | None:
+    """``B_simple = tr(Σ)/|G|²`` (McCandlish et al. 2018, apéndice A.1) desde los gradientes de n batches.
+
+    ``sq_norms`` son los ``|g_i|²`` y ``mean_sq_norm`` es ``|media de los g_i|²``. La varianza entre
+    batches, sumada sobre los parámetros, estima ``tr(Σ)/B``; a ``|media|²`` se le resta lo que ese mismo
+    ruido le suma (``tr(Σ)/(n·B)``) para no inflar ``|G|²``. Por encima de las imágenes usadas (``n·B``) la
+    media todavía es sobre todo ruido y el cociente no significa nada: devuelve None.
+    """
+    n = len(sq_norms)
+    if n < 2:
+        return None
+    variance = max(0.0, (sum(sq_norms) - n * mean_sq_norm) / (n - 1))
+    signal = mean_sq_norm - variance / n
+    if signal <= 0:
+        return None
+    scale = batch_size * variance / signal
+    return scale if scale <= n * batch_size else None
+
+
+def practical_batch(noise_scale: float) -> int:
+    """La potencia de dos más cercana (en escala logarítmica), entre 8 y 512."""
+    bounded = min(MAX_SUGGESTED_BATCH, max(MIN_SUGGESTED_BATCH, noise_scale))
+    return 2 ** round(math.log2(bounded))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -248,10 +281,10 @@ class ConvergenceStudy:
     def convergence_test(
         self, model: nn.Module, loader: DataLoader,
         lr: float, n_steps: int = 60, batch_size: int = 32,
-        n_train_images: int = 237871, n_epochs_target: int = 17,
+        n_train_images: int = 237871, n_epochs_target: int = 17, in_place: bool = False,
     ) -> ConvergenceResult:
-        """Mini-training real de n_steps; ajusta curva y extrapola."""
-        net = copy.deepcopy(model).to(self._device)
+        """Mini-training real de n_steps; ajusta curva y extrapola. Entrena una copia, o ``model`` si ``in_place``."""
+        net = (model if in_place else copy.deepcopy(model)).to(self._device)
         net.train()
         opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=0.05)
 
@@ -324,58 +357,48 @@ class ConvergenceStudy:
     # ── Gradient noise scale ──────────────────────────────────────────────────
 
     def gradient_noise_scale(
-        self, model: nn.Module, loader: DataLoader,
-        n_batches: int = 12, batch_size: int = 32,
+        self, model: nn.Module, loader: DataLoader, n_images: int = 1024,
     ) -> GradientNoiseResult:
-        """Mide la variabilidad del gradiente entre batches (McCandlish 2018).
+        """Batch crítico (:func:`critical_batch`) desde los gradientes de unas ``n_images`` imágenes.
 
-        Estima el batch size crítico B_simple = tr(Σ)/|G|² de forma
-        simplificada con la varianza de la norma del gradiente entre batches.
+        Mide el modelo tal como llega, y el valor crece mucho al entrenar (ViT-Ti en DermaMNIST: 3 con la
+        cabeza nueva, unos 230 tras una época). Solo cuentan los batches completos, y no se repiten.
         """
         net = copy.deepcopy(model).to(self._device)
         net.train()
+        params = [p for p in net.parameters() if p.requires_grad]
+        totals = [torch.zeros_like(p) for p in params]
+        sq_norms: list[float] = []
+        batch_size = 0
 
-        grad_norms = []
-        grad_vectors = []
-        data_iter = iter(loader)
-        for _ in range(n_batches):
-            try:
-                images, labels = next(data_iter)
-            except StopIteration:
-                data_iter = iter(loader)
-                images, labels = next(data_iter)
-            images = images.to(self._device)
-            labels = labels.to(self._device)
-
+        for images, labels in loader:
+            if batch_size and len(images) != batch_size:
+                break       # el último, incompleto
+            batch_size = len(images)
             net.zero_grad()
-            loss = self._criterion(net(images), labels)
-            loss.backward()
+            self._criterion(net(images.to(self._device)), labels.to(self._device)).backward()
+            sq_norm = torch.zeros((), dtype=torch.float64, device=self._device)
+            for p, total in zip(params, totals):
+                if p.grad is not None:
+                    total += p.grad
+                    sq_norm += p.grad.norm().double() ** 2
+            sq_norms.append(sq_norm.item())
+            if len(sq_norms) >= max(8, math.ceil(n_images / batch_size)):
+                break
 
-            # Norma del gradiente (solo la cabeza para ser barato y representativo)
-            g = torch.cat([
-                p.grad.detach().flatten()
-                for p in net.parameters()
-                if p.grad is not None
-            ])
-            grad_norms.append(g.norm().item())
-            # Guardar una submuestra del vector para estimar la covarianza
-            grad_vectors.append(g[::max(1, g.numel() // 2000)].cpu())
+        n = len(sq_norms)
+        if n == 0:
+            raise ValueError("el loader no da ningún batch")
+        mean_sq_norm = sum(t.norm().double().item() ** 2 for t in totals) / n ** 2
+        noise_scale = critical_batch(sq_norms, mean_sq_norm, batch_size)
 
-        gn = np.asarray(grad_norms)
-        gn_mean = float(gn.mean())
-        gn_std = float(gn.std())
-        cv = gn_std / gn_mean if gn_mean > 0 else 0.0
-
-        # Estimación simplificada del noise scale:
-        # B_simple ≈ batch_size · (varianza entre batches) / (norma media)²
-        # Aproximación práctica con el CV²
-        noise_scale = batch_size * (cv ** 2) if cv > 0 else float(batch_size)
-        # Batch sugerido: del orden del noise scale, acotado a potencias prácticas
-        suggested = int(min(512, max(8, round(noise_scale))))
-
+        norms = np.sqrt(sq_norms)
+        mean, std = float(norms.mean()), float(norms.std())
         return GradientNoiseResult(
-            grad_norm_mean=gn_mean, grad_norm_std=gn_std,
-            noise_scale=noise_scale, suggested_batch_size=suggested, cv=cv,
+            grad_norm_mean=mean, grad_norm_std=std,
+            noise_scale=float(n * batch_size) if noise_scale is None else noise_scale,
+            suggested_batch_size=None if noise_scale is None else practical_batch(noise_scale),
+            cv=std / mean if mean > 0 else 0.0, n_images=n * batch_size,
         )
 
     # ── Orquestación ──────────────────────────────────────────────────────────
@@ -392,15 +415,15 @@ class ConvergenceStudy:
         if do_lr_range:
             report.lr_range = self.lr_range_test(model, loader)
 
+        trained = copy.deepcopy(model)
         report.convergence = self.convergence_test(
-            model, loader, lr=lr, n_steps=n_steps, batch_size=batch_size,
-            n_train_images=n_train_images, n_epochs_target=n_epochs_target,
+            trained, loader, lr=lr, n_steps=n_steps, batch_size=batch_size,
+            n_train_images=n_train_images, n_epochs_target=n_epochs_target, in_place=True,
         )
 
         if do_gradient_noise:
-            report.gradient_noise = self.gradient_noise_scale(
-                model, loader, batch_size=batch_size,
-            )
+            # Tras el mini-training: con la cabeza sin entrenar el batch crítico sale siempre mínimo.
+            report.gradient_noise = self.gradient_noise_scale(trained, loader)
 
         report.notes = (
             "Estudio empírico real medido en esta máquina: "

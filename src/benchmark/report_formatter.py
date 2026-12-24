@@ -235,7 +235,11 @@ class ReportFormatter:
             gn = study.gradient_noise
             self._emit("  Gradient noise scale:")
             self._emit(f"    Norma gradiente: {gn.grad_norm_mean:.3f} ± {gn.grad_norm_std:.3f}  (CV={gn.cv:.3f})")
-            self._emit(f"    Batch size sugerido: {gn.suggested_batch_size}  (noise scale ≈ {gn.noise_scale:.1f})")
+            if gn.suggested_batch_size is None:
+                self._emit(f"    Batch size sugerido: sin estimar (noise scale > {gn.n_images}, las imágenes medidas)")
+            else:
+                self._emit(f"    Batch size sugerido: {gn.suggested_batch_size}  (noise scale ≈ "
+                           f"{gn.noise_scale:.1f} con {gn.n_images} imágenes, tras el mini-training; crece al entrenar)")
 
     def _recommendations_section(self, report: BenchmarkReport):
         self._emit(f"\n{'─'*self.W}  RECOMENDACIONES")
@@ -405,10 +409,10 @@ class ReportFormatter:
                     writer.writerow(["#study_conv_f1s"] + [round(x, 5) for x in cv.f1s])
                 if gn is not None:
                     writer.writerow(["#study_grad", "grad_norm_mean", "grad_norm_std",
-                                      "noise_scale", "suggested_batch_size", "cv"])
+                                      "noise_scale", "suggested_batch_size", "cv", "n_images"])
                     writer.writerow(["#study_grad", round(gn.grad_norm_mean, 5),
                                       round(gn.grad_norm_std, 5), round(gn.noise_scale, 2),
-                                      gn.suggested_batch_size, round(gn.cv, 4)])
+                                      gn.suggested_batch_size, round(gn.cv, 4), gn.n_images])
 
             # Benchmarks (filas principales)
             writer.writerow([
