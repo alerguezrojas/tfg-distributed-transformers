@@ -301,8 +301,8 @@ def form_problems(values: FormValues, spec: JobSpec) -> list[str]:
 #: section 8 and "Validación con entrenamientos reales"). Time per epoch of real trainings, mean
 #: absolute error over the different setups (``scripts/prediction_range_study.py report``, 24/12/2026).
 #: The V100 has no such training in fp32: its figure is the one of its benchmarks, each network left out.
-_ERR_THREE_TERM = {"amp": {"RTX 3060 Ti": 11, "Tesla T4": 17, "Tesla V100": 15},
-                   "fp32": {"RTX 3060 Ti": 11, "Tesla T4": 11, "Tesla V100": 14}}
+_ERR_THREE_TERM = {"amp": {"RTX 3060 Ti": 11, "Tesla T4": 17, "Tesla V100": 15, "V100-PCIE": 15},
+                   "fp32": {"RTX 3060 Ti": 11, "Tesla T4": 11, "Tesla V100": 14, "V100-PCIE": 14}}
 _ERR_SLOW_FP32 = "up to 3 times slower"       # ConvNeXt, performance_model.slow_in_fp32
 _ERR_TRANSFERRED = "20 to 45 %"      # datasheet transfer to a GPU without its own fit (19 % at
                                      # 512 px on the 3060 Ti, x1.46 on the T4 at 224 px)
@@ -330,10 +330,6 @@ class Estimate:
     calibrated: bool = False              # the GPU has its own throughput fit
     basis: str = ""                       # how the throughput is obtained
     notes: tuple[str, ...] = ()
-
-
-for _errors in _ERR_THREE_TERM.values():
-    _errors["V100-PCIE"] = _errors["Tesla V100"]         # the same card, by its other table name
 
 
 def time_error_text(gpu: str, precision: str, throughput_model: str, model: str = "") -> tuple[str, bool]:

@@ -84,12 +84,12 @@ def measure(out: Path) -> None:
                                  f"{flops:.3f}", f"{saved:.4f}"))
                     print(*rows[-1], flush=True)
             del model
-    with out.open("w", newline="", encoding="utf-8") as f:  # NOSONAR: the file its user names, on their machine
+    with out.open("w", newline="", encoding="utf-8") as f:
         csv.writer(f, lineterminator="\n").writerows([FIELDS, *rows])
 
 
 def _rows(file: Path) -> list[dict]:
-    with file.open(encoding="utf-8") as f:  # NOSONAR: the file its user names, on their machine
+    with file.open(encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -147,12 +147,11 @@ def report(rows: list[dict]) -> None:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=("measure", "report"))
-    ap.add_argument("--data", type=Path, default=DATA)
     args = ap.parse_args(argv)
     if args.what == "measure":
-        measure(args.data)
+        measure(DATA)
     else:
-        report(_rows(args.data))
+        report(_rows(DATA))
 
 
 if __name__ == "__main__":
