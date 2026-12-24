@@ -830,6 +830,10 @@ guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo le
 (runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
 
+**Saber qué fue mal.** *Dentro del modelo* → *Diagnóstico* contesta en frases cortas si al run le faltó entrenar, si
+memoriza, qué clase falla o si la GPU espera por los datos, con lo que conviene hacer y un enlace a la gráfica que lo
+enseña ([de dónde salen los límites](diagnostico.md)). *Capa a capa* tiene todas las medidas.
+
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`
 para las predicciones, Grad-CAM y estadísticas por capa, y `--xray` para la radiografía y la red en
 3D ([inspección](inspeccion.md)). La red en 3D dibuja la arquitectura del run y recorre cada pieza con

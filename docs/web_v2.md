@@ -684,9 +684,13 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   `cam` solo si `has_cam`); con `image_source: "thumbnail"` avisa de que son miniaturas. **Class by
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
-- **Inside, recorrido y banco de trabajo** (`pages/RunInside.tsx`, `components/inside/InsideTour`,
-  `InsideBench`, `NetworkFigure`; lógica en `lib/insideTour.ts`): `/runs/:id/inside` abre el
-  recorrido y `?mode=bench` (o un `?tab=` antiguo) el banco. La figura sale de
+- **Inside, tres secciones** (`pages/RunInside.tsx`, `SECTIONS`): *Cómo aprende* (`cloud`), *Cómo funciona* (`net`, `tour`,
+  `xray`) y *Diagnóstico* (`answers`, `bench`). `?mode=` guarda la vista; se entra por la nube si la hay y, si no, por las
+  respuestas. Un `?tab=` antiguo abre `bench`. *Diagnóstico* (`components/inside/DiagnosisView`,
+  `GET /runs/{id}/diagnosis` en `src/api/diagnosis.py`) está en [diagnostico.md](diagnostico.md).
+- **Inside, recorrido y banco de trabajo** (`components/inside/InsideTour`,
+  `InsideBench`, `NetworkFigure`; lógica en `lib/insideTour.ts`): `?mode=tour` abre el
+  recorrido y `?mode=bench` el banco. La figura sale de
   `/architecture` (`table` con `has_spec`, leída por posición de columna porque el servidor traduce
   los nombres) y de los mapas de `/layer-study` con una fila por bloque (`blocks.N`, Swin
   `layers.N.blocks.M`, ResNet `layerN.M`); el color usa el rango de todo el run para que signifique
@@ -700,10 +704,10 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
 - **Inside: Cómo aprende** (`components/inside/Cloud3D`; `lib/cloud3d/`; `GET /runs/{id}/cloud` en
   `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md).
 - **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
-  `src/api/flow.py`): `?mode=net`, si `RunDetail.has_flow`; la entrada de Inside si no hay nube. Todo en
+  `src/api/flow.py`): `?mode=net`, si `RunDetail.has_flow`. Todo en
   [diseno_red3d.md](diseno_red3d.md), §4 y §6.
 - **Inside: X-ray** (`components/inside/XrayView`, `XraySamplePanel`, `XrayStepPanel`, `XrayParts`;
-  lógica en `lib/xray.ts`; API en `src/api/xray.py`): tercer modo de `RunInside` (`?mode=xray`), solo
+  lógica en `lib/xray.ts`; API en `src/api/xray.py`): en *Cómo funciona* (`?mode=xray`), solo
   si `RunDetail.has_xray`. Rutas: `GET /runs/{id}/xray` (índice: épocas con muestra y con paso,
   muestras con miniatura PNG en data URI y clase real, bloques, rejilla, cabezas, filas de atención,
   reloj), `/xray/sample?epoch=&sample=` (mapas `[bloque][fila][col]`, clase predicha y probabilidades

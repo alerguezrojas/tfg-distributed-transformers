@@ -43,6 +43,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | `src/training/events.py` | Observadores del bucle (`TrainingListener`) y flujo de eventos `events_*.jsonl` ([esquema](docs/eventos.md)) |
 | `src/training/monitor.py`, `xray.py` | Monitores de inspección (`--monitor`: predicciones, capas, arquitectura) y radiografía (`--xray`: una muestra bloque a bloque y un paso módulo a módulo con eventos CUDA; [contrato](docs/diseno_radiografia.md)) |
 | `src/training/flow.py`, `src/api/flow.py` | La red en 3D (con `--xray`): fotos de una imagen dentro de la ViT durante el entrenamiento (atención y todas las neuronas) y sus matrices completas ([contrato](docs/diseno_red3d.md)) |
+| `src/analysis/diagnosis.py`, `src/api/diagnosis.py` | *Diagnóstico* (Dentro del modelo): siete preguntas sobre un run con su respuesta y qué hacer ([límites](docs/diagnostico.md)) |
 | `src/analysis/cloud.py`, `src/api/cloud.py` | *Cómo aprende* (con `--monitor`): las imágenes de validación como nube en 3D, época a época, y cuántos vecinos son de su clase ([diseño](docs/diseno_nube.md)) |
 | `src/training/checkpoints.py` | Política de checkpoints: carpeta por run, `best.pt`/`last.pt` (`checkpoint.keep`), escritura atómica y `resolve_checkpoint` |
 | `src/training/fn_decorators.py` | Decoradores `@` de Python: `timed`, `measure_energy`, `retry_on_cuda_oom`, `retry` (fallos pasajeros de red o disco) |

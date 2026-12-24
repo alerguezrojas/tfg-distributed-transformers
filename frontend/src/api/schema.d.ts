@@ -1242,6 +1242,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/diagnosis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What went well and wrong, question by question
+         * @description Did it need more training, does it learn by heart, was it stable, which class fails... with what to do.
+         */
+        get: operations["get_diagnosis_api_runs__run_id__diagnosis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/dynamics": {
         parameters: {
             query?: never;
@@ -4032,6 +4052,43 @@ export interface components {
         Deleted: {
             /** Freed Bytes */
             freed_bytes: number;
+        };
+        /** Diagnosis */
+        Diagnosis: {
+            /**
+             * Answers
+             * @description What to look at first goes first.
+             */
+            answers: components["schemas"]["DiagnosisAnswer"][];
+            /** Run Id */
+            run_id: string;
+        };
+        /** DiagnosisAnswer */
+        DiagnosisAnswer: {
+            /**
+             * Advice
+             * @description What to do about it; empty if nothing.
+             * @default
+             */
+            advice: string;
+            /**
+             * Level
+             * @description bad: it spoilt the run; warn: worth a look; ok: nothing to do; unknown: the run did not save what it takes.
+             * @enum {string}
+             */
+            level: "bad" | "warn" | "ok" | "unknown";
+            /** Question */
+            question: string;
+            /**
+             * Text
+             * @description The answer, with the figures of this run.
+             */
+            text: string;
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "epochs" | "memory" | "stable" | "classes" | "network" | "speed" | "test";
         };
         /** DiskCompact */
         DiskCompact: {
@@ -11096,6 +11153,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CloudView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_diagnosis_api_runs__run_id__diagnosis_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnosis"];
                 };
             };
             /** @description Validation Error */

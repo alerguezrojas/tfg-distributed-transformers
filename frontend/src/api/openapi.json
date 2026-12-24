@@ -4818,6 +4818,79 @@
         "title": "Deleted",
         "type": "object"
       },
+      "Diagnosis": {
+        "properties": {
+          "answers": {
+            "description": "What to look at first goes first.",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "answers"
+        ],
+        "title": "Diagnosis",
+        "type": "object"
+      },
+      "DiagnosisAnswer": {
+        "properties": {
+          "advice": {
+            "default": "",
+            "description": "What to do about it; empty if nothing.",
+            "title": "Advice",
+            "type": "string"
+          },
+          "level": {
+            "description": "bad: it spoilt the run; warn: worth a look; ok: nothing to do; unknown: the run did not save what it takes.",
+            "enum": [
+              "bad",
+              "warn",
+              "ok",
+              "unknown"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "text": {
+            "description": "The answer, with the figures of this run.",
+            "title": "Text",
+            "type": "string"
+          },
+          "topic": {
+            "enum": [
+              "epochs",
+              "memory",
+              "stable",
+              "classes",
+              "network",
+              "speed",
+              "test"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "level",
+          "question",
+          "text"
+        ],
+        "title": "DiagnosisAnswer",
+        "type": "object"
+      },
       "DiskCompact": {
         "properties": {
           "freed_bytes": {
@@ -20444,6 +20517,49 @@
           }
         },
         "summary": "The monitored images as a cloud that moves during training",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/{run_id}/diagnosis": {
+      "get": {
+        "description": "Did it need more training, does it learn by heart, was it stable, which class fails... with what to do.",
+        "operationId": "get_diagnosis_api_runs__run_id__diagnosis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diagnosis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What went well and wrong, question by question",
         "tags": [
           "runs"
         ]

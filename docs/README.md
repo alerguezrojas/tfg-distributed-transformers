@@ -24,6 +24,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Arquitectura](arquitectura.md) | Modelo, bucle de entrenamiento, decoradores, estrategias, benchmark y artefactos |
 | [Diagrama de clases](class_diagram.svg) | Vista general del sistema (fuente: [`class_diagram.puml`](class_diagram.puml)) |
 | [Modelo de rendimiento](performance_model.md) | Fórmulas del predictor, calibración, validación y límites |
+| [Diagnóstico](diagnostico.md) | Las preguntas que la web contesta de cada run, y de dónde salen sus límites |
 | [Inspección](inspeccion.md) | Qué se puede capturar de un entrenamiento y en qué formato |
 | [Explicar una respuesta](explicar.md) | Qué partes de una imagen sostienen la respuesta, cómo se comprueba y por qué no se usa Grad-CAM |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |

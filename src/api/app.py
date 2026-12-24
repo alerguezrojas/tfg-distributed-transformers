@@ -27,7 +27,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
 from src.api import (
-    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes,
+    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, diagnosis, diagnosis_schemas,
     dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
     predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
@@ -310,6 +310,12 @@ def get_embeddings(run_id: str, epoch: int | None = Query(default=None, ge=0),
         return monitor_views.embedding_view(run, store.summary(run).verdict.best_epoch, epoch, method)
     except cases.BadEpoch as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/runs/{run_id}/diagnosis", summary="What went well and wrong, question by question")
+def get_diagnosis(run_id: str, store: RunStore = Depends(get_store)) -> diagnosis_schemas.Diagnosis:
+    """Did it need more training, does it learn by heart, was it stable, which class fails... with what to do."""
+    return diagnosis.view(store, _run_or_404(store, run_id))
 
 
 @router.get("/runs/{run_id}/cloud", response_model=cloud_schemas.CloudView,

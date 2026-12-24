@@ -149,7 +149,7 @@ ficheros que existan) y `seconds` (lo que tardó, para el coste de la inspecció
 
 ## 5. La web
 
-Tercer modo de **Dentro del modelo**, junto a *Recorrido* y *Banco de trabajo*: **Radiografía**
+En **Dentro del modelo** → *Cómo funciona*, junto a *En 3D* y *Paso a paso*: **Radiografía**
 (*X-ray*). Solo aparece si el run tiene ficheros `xray_*` o `step_*`. La API (sin torch, lee los
 `.npz` con NumPy) expone:
 
