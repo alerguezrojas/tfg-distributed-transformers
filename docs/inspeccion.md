@@ -384,7 +384,7 @@ Esos runs de prueba no se guardan en el repositorio; se repiten en menos de un m
   con al menos 64 vectores: las de *squeeze-excite* (EfficientNet) y la atención de clase de XCiT dan uno por
   imagen y salen casi todas apagadas en redes sanas. El rango, igual: solo con 16 tokens y canales o más.
 - **Límites:** en Swin `attention_uniform` no sirve: en el run estropeado la atención dejó de depender de la
-  imagen, pero el sesgo de posición y la máscara de las ventanas la dejaron fija entre 0,57 y 0,96, sin
+  imagen, pero el sesgo de posición y la máscara de las ventanas la dejaron fija entre 0,55 y 0,96, sin
   llegar a ser uniforme. Los colapsos son todos de DermaMNIST y por *learning rate* alto; `rank_collapse`
   se apoya en un solo caso y `units_off` en dos de cinco. En XCiT e HistoEncoder no se mide la entropía, así que
   la regla de la atención no actúa. Al reanudar (`--resume`) se empieza de nuevo: un bloque que ya estaba
