@@ -1415,6 +1415,7 @@ export const en = {
   "pred.bm.study.min": "LR of the lowest loss",
   "pred.bm.study.diverged": "LR where it diverges",
   "pred.bm.study.stable": "It did not diverge",
+  "pred.bm.study.random": "Measured on a network with random weights: they do not hold for a pretrained one.",
   "pred.bm.study.batch": "Suggested batch",
   "pred.bm.study.batchNote": "At the start of training a larger one saves few steps; later it grows",
   "pred.bm.study.batchNone": "Above the {n} images measured",

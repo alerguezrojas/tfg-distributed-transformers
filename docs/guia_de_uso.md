@@ -134,7 +134,8 @@ lanzar desde la web, en *Lanzar*). Con
 `--convergence-study` añade un estudio de convergencia con datos reales (requiere el dataset). El batch que
 sugiere (*gradient noise scale*, McCandlish et al. 2018) es el tamaño a partir del cual un batch mayor ahorra
 cada vez menos pasos, medido tras el mini-entrenamiento. Es orientativo y tiende a quedarse corto, porque crece
-al entrenar: en DermaMNIST con ViT-Ti, unos 3 al empezar y unos 230 tras una época.
+al entrenar: en DermaMNIST con ViT-Ti preentrenada, unos 3 al empezar y unos 230 tras una época. El estudio
+empieza con los pesos de la configuración (`model.pretrained`); hasta el 24/12/2026 eran siempre aleatorios.
 
 Con `--config` usa el dataset (`data.name`) y la resolución (`model.img_size`) de esa config. Los
 tiempos por época usan el tamaño de sus splits, leído de la partición del dataset; si no está en

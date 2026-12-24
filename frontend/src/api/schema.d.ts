@@ -2205,14 +2205,19 @@ export interface components {
             min_loss_lr: number | null;
             /**
              * Noise Images
-             * @description Images it was measured with. Null in the reports before 24/12/2026, whose batch was wrong and is not given.
+             * @description Images it was measured with. Null when it was not measured and in the reports before 24/12/2026, whose batch was wrong.
              */
             noise_images: number | null;
+            /**
+             * Pretrained
+             * @description Weights the network started from. Always random before 24/12/2026.
+             */
+            pretrained: boolean;
             /** Steps */
             steps: components["schemas"]["StudyPoint"][];
             /**
              * Suggested Batch
-             * @description Batch past which a larger one saves few steps, right after the short training; null if it was not worked out.
+             * @description Batch past which a larger one saves few steps, right after the short training; null if above ``noise_images``.
              */
             suggested_batch: number | null;
             /**

@@ -163,7 +163,7 @@ def test_a_noise_above_the_images_measured_is_not_a_suggestion():
     study, model, loader = _known_noise(5000.0, 8)
     result = study.gradient_noise_scale(model, loader, n_images=64)
     assert result.suggested_batch_size is None
-    assert result.noise_scale == result.n_images == 64
+    assert (result.noise_scale, result.n_images) == (float("inf"), 64)
 
 
 def test_an_incomplete_batch_does_not_count_and_batches_are_not_repeated():
@@ -173,7 +173,8 @@ def test_an_incomplete_batch_does_not_count_and_batches_are_not_repeated():
 
 def test_critical_batch_needs_two_batches_and_a_signal():
     assert critical_batch([1.0], 1.0, 8) is None
-    assert critical_batch([1.0, 1.0], 0.0, 8) is None       # gradientes opuestos: solo ruido
+    assert critical_batch([float("nan"), 1.0], 1.0, 8) is None
+    assert critical_batch([1.0, 1.0], 0.0, 8) == float("inf")       # gradientes opuestos: solo ruido
     assert critical_batch([4.0, 4.0], 4.0, 8) == pytest.approx(0.0)    # idénticos: sin ruido
 
 
@@ -199,11 +200,23 @@ def test_the_noise_is_measured_after_the_short_training_and_the_model_is_left_al
     study, model = ConvergenceStudy(torch.device("cpu"), "vit_tiny"), _tiny_model()
     before = {k: v.clone() for k, v in model.state_dict().items()}
     seen = {}
-    monkeypatch.setattr(study, "gradient_noise_scale", lambda net, _loader: seen.update(net.state_dict()))
+    monkeypatch.setattr(study, "gradient_noise_scale", lambda net, _loader, in_place: seen.update(net.state_dict()))
     study.run_full_study(model, _tiny_loader(), lr=1e-2, batch_size=8, n_train_images=1000,
                          n_epochs_target=5, n_steps=5, do_lr_range=False)
     assert all(torch.equal(v, before[k]) for k, v in model.state_dict().items())
     assert any(not torch.equal(v, before[k]) for k, v in seen.items())
+
+
+def test_running_out_of_memory_in_the_noise_keeps_the_rest(monkeypatch):
+    study = ConvergenceStudy(torch.device("cpu"), "vit_tiny")
+
+    def fail(*_args, **_kw):
+        raise torch.cuda.OutOfMemoryError("out of memory")
+
+    monkeypatch.setattr(study, "gradient_noise_scale", fail)
+    report = study.run_full_study(_tiny_model(), _tiny_loader(), lr=1e-3, batch_size=8, n_train_images=1000,
+                                  n_epochs_target=5, n_steps=5)
+    assert report.gradient_noise is None and report.convergence is not None and report.lr_range is not None
 
 
 def test_run_full_study_can_skip_optional():

@@ -786,8 +786,13 @@
                 "type": "null"
               }
             ],
-            "description": "Images it was measured with. Null in the reports before 24/12/2026, whose batch was wrong and is not given.",
+            "description": "Images it was measured with. Null when it was not measured and in the reports before 24/12/2026, whose batch was wrong.",
             "title": "Noise Images"
+          },
+          "pretrained": {
+            "description": "Weights the network started from. Always random before 24/12/2026.",
+            "title": "Pretrained",
+            "type": "boolean"
           },
           "steps": {
             "items": {
@@ -805,7 +810,7 @@
                 "type": "null"
               }
             ],
-            "description": "Batch past which a larger one saves few steps, right after the short training; null if it was not worked out.",
+            "description": "Batch past which a larger one saves few steps, right after the short training; null if above ``noise_images``.",
             "title": "Suggested Batch"
           },
           "suggested_lr": {
@@ -822,6 +827,7 @@
           }
         },
         "required": [
+          "pretrained",
           "suggested_lr",
           "min_loss_lr",
           "diverged_lr",

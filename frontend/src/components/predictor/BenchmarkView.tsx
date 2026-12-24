@@ -219,6 +219,7 @@ function Study({ s }: { s: NonNullable<Report["study"]> }) {
   const lr = (v: number | null) => (v ? fmtLr(v) : "-");
   return (
     <Block title={t("pred.bm.study")} note={t("pred.bm.study.note")}>
+      {!s.pretrained && <p className="m-0 mb-3 max-w-3xl text-ui text-ink-2">{t("pred.bm.study.random")}</p>}
       {s.lr_curve.length > 0 && (
         <KpiStrip
           label={t("pred.bm.study")}

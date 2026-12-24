@@ -66,8 +66,8 @@ class ConvergenceResult:
 class GradientNoiseResult:
     grad_norm_mean: float
     grad_norm_std: float
-    noise_scale: float          # B_simple (batch crítico); sin resolver, la cota inferior n_images
-    suggested_batch_size: int | None  # None: con tan pocas imágenes no se puede estimar
+    noise_scale: float | None   # B_simple (batch crítico); inf: mayor que n_images; None: no se pudo medir
+    suggested_batch_size: int | None  # None: noise_scale es inf o None
     cv: float                   # coeficiente de variación de la norma (std/mean)
     n_images: int = 0           # imágenes con las que se ha medido
 
@@ -79,6 +79,7 @@ class StudyReport:
     gradient_noise: GradientNoiseResult | None = None
     n_train_images: int = 237871
     notes: str = ""
+    pretrained: bool = False    # pesos con los que empieza la red medida
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -94,17 +95,18 @@ def critical_batch(sq_norms: list[float], mean_sq_norm: float, batch_size: int) 
     ``sq_norms`` son los ``|g_i|²`` y ``mean_sq_norm`` es ``|media de los g_i|²``. La varianza entre
     batches, sumada sobre los parámetros, estima ``tr(Σ)/B``; a ``|media|²`` se le resta lo que ese mismo
     ruido le suma (``tr(Σ)/(n·B)``) para no inflar ``|G|²``. Por encima de las imágenes usadas (``n·B``) la
-    media todavía es sobre todo ruido y el cociente no significa nada: devuelve None.
+    media todavía es sobre todo ruido y el cociente no significa nada: devuelve infinito. None si no hay con
+    qué medir (un solo batch, o gradientes que no son finitos).
     """
     n = len(sq_norms)
-    if n < 2:
+    if n < 2 or not math.isfinite(sum(sq_norms) + mean_sq_norm):
         return None
     variance = max(0.0, (sum(sq_norms) - n * mean_sq_norm) / (n - 1))
     signal = mean_sq_norm - variance / n
     if signal <= 0:
-        return None
+        return math.inf
     scale = batch_size * variance / signal
-    return scale if scale <= n * batch_size else None
+    return scale if scale <= n * batch_size else math.inf
 
 
 def practical_batch(noise_scale: float) -> int:
@@ -357,14 +359,16 @@ class ConvergenceStudy:
     # ── Gradient noise scale ──────────────────────────────────────────────────
 
     def gradient_noise_scale(
-        self, model: nn.Module, loader: DataLoader, n_images: int = 1024,
+        self, model: nn.Module, loader: DataLoader, n_images: int = 1024, in_place: bool = False,
     ) -> GradientNoiseResult:
         """Batch crítico (:func:`critical_batch`) desde los gradientes de unas ``n_images`` imágenes.
 
-        Mide el modelo tal como llega, y el valor crece mucho al entrenar (ViT-Ti en DermaMNIST: 3 con la
-        cabeza nueva, unos 230 tras una época). Solo cuentan los batches completos, y no se repiten.
+        Mide el modelo tal como llega, y el valor crece mucho al entrenar (ViT-Ti preentrenada en DermaMNIST: 3
+        con la cabeza nueva, unos 230 tras una época). Solo cuentan los batches completos, y no se repiten.
+        ``in_place`` no hace copia de ``model`` (le cambia los gradientes, no los pesos).
         """
-        net = copy.deepcopy(model).to(self._device)
+        net = (model if in_place else copy.deepcopy(model)).to(self._device)
+        net.zero_grad()
         net.train()
         params = [p for p in net.parameters() if p.requires_grad]
         totals = [torch.zeros_like(p) for p in params]
@@ -396,8 +400,9 @@ class ConvergenceStudy:
         mean, std = float(norms.mean()), float(norms.std())
         return GradientNoiseResult(
             grad_norm_mean=mean, grad_norm_std=std,
-            noise_scale=float(n * batch_size) if noise_scale is None else noise_scale,
-            suggested_batch_size=None if noise_scale is None else practical_batch(noise_scale),
+            noise_scale=noise_scale,
+            suggested_batch_size=practical_batch(noise_scale)
+            if noise_scale is not None and math.isfinite(noise_scale) else None,
             cv=std / mean if mean > 0 else 0.0, n_images=n * batch_size,
         )
 
@@ -423,7 +428,10 @@ class ConvergenceStudy:
 
         if do_gradient_noise:
             # Tras el mini-training: con la cabeza sin entrenar el batch crítico sale siempre mínimo.
-            report.gradient_noise = self.gradient_noise_scale(trained, loader)
+            try:
+                report.gradient_noise = self.gradient_noise_scale(trained, loader, in_place=True)
+            except RuntimeError as exc:         # sin memoria: lo ya medido se conserva
+                print(f"  [aviso] no se pudo medir el ruido del gradiente: {exc}")
 
         report.notes = (
             "Estudio empírico real medido en esta máquina: "

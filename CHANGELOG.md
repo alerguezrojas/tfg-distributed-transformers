@@ -11,6 +11,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   al. (2018) tras el mini-entrenamiento, con unas 1024 imágenes, y si no bastan dice que no se puede estimar.
   Los informes anteriores conservan el valor antiguo (su CSV no tiene la columna `n_images`), y la web solo
   enseña el de los nuevos (*Predictor*, pestaña *Benchmark*).
+- `--convergence-study` medía una red con pesos aleatorios aunque la configuración pidiera preentrenados, y por
+  tanto el *learning rate* que sugería era para otra red. Ahora usa los de la configuración, y el informe y la
+  web dicen cuáles.
 - La web medía dos veces el mismo modelo si dos páginas lo pedían a la vez (unos 9 s cada una, en fila): la
   segunda aprovecha ahora la medida de la primera.
 - `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a

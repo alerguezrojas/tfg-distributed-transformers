@@ -1416,6 +1416,7 @@ export const es: Record<MessageKey, string> = {
   "pred.bm.study.min": "LR de la loss mínima",
   "pred.bm.study.diverged": "LR en el que diverge",
   "pred.bm.study.stable": "No llegó a divergir",
+  "pred.bm.study.random": "Medido en una red con pesos aleatorios: no vale para una preentrenada.",
   "pred.bm.study.batch": "Batch sugerido",
   "pred.bm.study.batchNote": "Al empezar a entrenar, uno mayor ahorra pocos pasos; después crece",
   "pred.bm.study.batchNone": "Mayor que las {n} imágenes medidas",
