@@ -23,6 +23,11 @@ def test_the_marked_parts_are_the_strongest_and_are_covered_with_the_mean():
     assert torch.equal(out[0, :, 27, 27], images[0, :, 27, 27])
 
 
+def test_the_centre_is_the_same_disc_for_any_image():
+    cells = study.marked(study.centre(torch.rand(2, 3, 28, 28)))
+    assert torch.equal(cells[0], cells[1]) and cells[0, 6, 6] and not cells[0, 0].any()
+
+
 def test_rank_correlation():
     a = torch.arange(9.0).view(1, 3, 3)
     assert study.rank_correlation(a, a ** 3).item() == pytest.approx(1.0)

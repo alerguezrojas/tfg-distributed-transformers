@@ -7,7 +7,7 @@ sweep serves every class, and the number can be read as it is.
 
 Why not Grad-CAM, which the monitor stores: measured on ten trained models (``docs/explicar.md``),
 covering what Grad-CAM marks hurt more than covering the same shape elsewhere in 54-96 % of the
-images, and in the ViTs of DermaMNIST and PathMNIST little more often than by chance.
+images, and in ViT-Ti and ViT-S on DermaMNIST no more than a disc in the centre of the image.
 
 A map always has a hottest cell, even when the network looks at nothing in particular, so every
 map comes with a check: covering its hottest cells together against covering the same shape moved
@@ -90,10 +90,13 @@ def hottest(drops: torch.Tensor) -> torch.Tensor:
 
 
 def moved(mask: torch.Tensor) -> torch.Tensor:
-    """The same shape in four other places (wrapping round the edges)."""
-    half = mask.shape[-1] // 2
+    """The same shape in four other places (wrapping round the edges; three in a 2 x 2 grid)."""
+    g = mask.shape[-1]
+    half = g // 2
+    # With an even side, moving by -half is moving by half: the fourth place needs another shift.
+    last = (-half, half) if g % 2 else (half, g // 4)
     return torch.stack([mask.roll(shift, (0, 1)) for shift in
-                        ((half, 0), (0, half), (half, half), (-half, half))])
+                        dict.fromkeys(((half, 0), (0, half), (half, half), last))])
 
 
 @torch.inference_mode()
@@ -114,7 +117,7 @@ def occlusion(probabilities: Probabilities, image: torch.Tensor, target: int, *,
 
 
 def passes(grid: int) -> int:
-    """Images the network sees for one map."""
+    """Images the network sees for one map, at most."""
     return grid * grid + 6
 
 

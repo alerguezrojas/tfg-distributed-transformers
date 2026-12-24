@@ -58,8 +58,8 @@ async def classify_image(run_id: str, request: Request, explain: bool = False,
         raise HTTPException(status_code=422, detail=str(err)) from err
     except classify.Busy as err:
         raise HTTPException(status_code=409, detail=tr(
-            "Another image is being classified: wait for it to end.",
-            "Se está clasificando otra imagen: esperar a que termine.")) from err
+            "Another image is being classified or explained: wait for it to end (three minutes at most).",
+            "Se está clasificando o explicando otra imagen: esperar a que termine (tres minutos como mucho).")) from err
     except classify.TimedOut as err:
         raise HTTPException(status_code=504, detail=tr(
             "The classification took over {s} s and was stopped.",

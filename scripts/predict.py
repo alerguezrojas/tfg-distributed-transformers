@@ -48,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from src.training.config_overrides import add_machine_options, prepare_config  # noqa: E402
 from src.data.cards import card_of  # noqa: E402
+from src.data.image_io import convert_8bit  # noqa: E402
 from src.data.registry import dataset_spec_from_config  # noqa: E402
 from src.explain import full_colour, grid_that_fits, grids_for, occlusion  # noqa: E402
 from src.training.checkpoints import resolve_checkpoint  # noqa: E402
@@ -229,7 +230,7 @@ def picture(path: Path, drops: np.ndarray, clear: bool) -> Image.Image:
     """The image with each part tinted by what covering it did to the class: orange if the class
     fell, blue if it rose; the strongest part has the most colour."""
     with Image.open(path) as im:
-        im = ImageOps.exif_transpose(im).convert("RGB")
+        im = convert_8bit(ImageOps.exif_transpose(im), "RGB")
         im.thumbnail((MAP_SIDE, MAP_SIDE))
         base = np.asarray(im, dtype=np.float32)
     h, w = base.shape[:2]
@@ -250,7 +251,8 @@ def mosaic_tiles(spec, data_cfg: dict) -> int | None:
 def explain_files(files, dataset, model, device, task, classes, threshold: float, folder: Path,
                   grids: tuple[int, ...], seconds: float | None, batch: int) -> list[dict]:
     """One map per image for its most probable class (in binary tasks, for its absence if it is
-    under the threshold), written to ``folder`` and told on the screen."""
+    under the threshold), written to ``folder`` and told on the screen. In multi-label tasks
+    ``under`` says that not even that class passes the threshold: the answer is none."""
     model.eval()
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -268,11 +270,13 @@ def explain_files(files, dataset, model, device, task, classes, threshold: float
         with torch.inference_mode():
             first = probabilities(image[None])[0]
         target = int(first.argmax())
-        negative = len(classes) == 1 and float(first[0]) < threshold
+        none = task.searches_threshold and float(first[target]) <= threshold
+        negative = none and len(classes) == 1
         e = occlusion(probabilities, image, target, negative=negative, grid=side, batch=batch)
         name = f"no {classes[target]}" if negative else classes[target]
         c = e.check
         found.append({"file": str(path), "grid": side, "target": classes[target], "negative": negative,
+                      "under": none and not negative,
                       "drops": {k: np.round(d.numpy(), 6).tolist() for k, d in zip(classes, e.drops)},
                       "check": {"covered": round(c.covered, 3), "before": round(c.before, 4),
                                 "hot": round(c.hot, 4), "moved": round(c.moved, 4), "clear": c.clear}})
@@ -280,7 +284,8 @@ def explain_files(files, dataset, model, device, task, classes, threshold: float
         picture(path, drops.numpy(), c.clear).save(folder / f"{i:03d}_{path.stem}.png")
         print(f"{path}: sin el {c.covered:.0%} que más influye, {name} pasa de {c.before:.2f} a "
               f"{c.hot:.2f}; tapando lo mismo en otro sitio, {c.moved:.2f}."
-              + ("" if c.clear else " Ninguna zona destaca."))
+              + ("" if c.clear else " Ninguna zona destaca.")
+              + (f" Ninguna clase supera el umbral; {name} es la más probable." if none and not negative else ""))
     (folder / "explain.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8")
     return found
 

@@ -4392,6 +4392,12 @@ export interface components {
              * @default
              */
             target: string;
+            /**
+             * Under
+             * @description Multi-label: no class passes the threshold; the target is the most probable one.
+             * @default false
+             */
+            under: boolean;
         };
         /** ExploreDataset */
         ExploreDataset: {

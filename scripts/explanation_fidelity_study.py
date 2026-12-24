@@ -4,8 +4,9 @@ For each trained checkpoint and ``--samples`` validation images it makes the thr
 predicted class and measures two things:
 
 * Fidelity: what the probability falls when the 20 % of the image that the map marks is covered
-  with its mean colour, against covering the same shape moved elsewhere (four places). A map that
-  points at nothing in particular gives the same fall in both.
+  with its mean colour, against covering the same shape moved elsewhere (four places). The level
+  to beat is ``centre``, a disc in the middle that looks at neither the image nor the network:
+  where the subject is always centred (DermaMNIST) it wins well over half of the times.
 * Sanity (Adebayo et al., 2018): rank correlation between the map and the one of the same network
   with the values of every weight shuffled. A map that hardly changes does not depend on what the
   network learnt.
@@ -44,7 +45,7 @@ from src.training.monitor import cam_target, grad_cam  # noqa: E402
 
 FINE = 14                       # parts per side of the shapes that are covered
 SWEEP = 7                       # parts per side of the occlusion sweep
-METHODS = ("gradcam", "hirescam", "occlusion")
+METHODS = ("gradcam", "hirescam", "occlusion", "centre")
 FIELDS = ["dataset", "model", "run", "method", "samples", "fall", "fall_moved", "wins", "sanity"]
 _DATA_ROOT = re.compile(r"^<data_root:([^>]+)>")
 OUT = ROOT / "docs/research/datos/fidelidad_mapas.csv"
@@ -62,6 +63,12 @@ def marked(maps: torch.Tensor) -> torch.Tensor:
     order = fine.flatten(1).argsort(dim=1, descending=True)[:, :round(HOT_SHARE * FINE * FINE)]
     flat = torch.zeros(len(maps), FINE * FINE, dtype=torch.bool, device=maps.device)
     return flat.scatter(1, order, True).view(-1, FINE, FINE)
+
+
+def centre(like: torch.Tensor) -> torch.Tensor:
+    """A map per row of ``like`` that is just the closeness to the middle."""
+    at = torch.arange(FINE, device=like.device) - (FINE - 1) / 2
+    return -(at[:, None] ** 2 + at[None] ** 2).expand(len(like), -1, -1)
 
 
 def rank_correlation(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
@@ -150,7 +157,7 @@ def study(checkpoint: Path, args) -> list[dict]:
 
         def maps(net, images=images, classes=classes, sweep=sweep):
             cam = torch.as_tensor(grad_cam(net, net, images, classes.cpu()).astype("float32")).cuda()
-            return cam, hirescam(net, images, classes), sweep(net)
+            return cam, hirescam(net, images, classes), sweep(net), centre(images)
 
         for method, found, other in zip(METHODS, maps(model), maps(random)):
             cells = marked(found)

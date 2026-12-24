@@ -62,32 +62,41 @@ describe("try an image", () => {
   it("covers the image part by part when asked and says whether the map points at something", async () => {
     const zeros = [[0, 0], [0, 0]];
     const explanation = {
-      reason: "", grid: 2, target: "class 2", covered: 0.25, before: 0.5, hot: 0.1, moved: 0.48, clear: true,
+      reason: "", grid: 2, target: "class 2", under: false, covered: 0.25, before: 0.5, hot: 0.1, moved: 0.48, clear: true,
       maps: [{ name: "class 0", drops: zeros }, { name: "class 1", drops: zeros }, { name: "class 2", drops: [[0.4, 0], [-0.1, 0]] }],
     };
     const api = mockApi(INFO, { ...answer(3), explanation });
     show();
     await upload();
     await userEvent.click(await screen.findByRole("button", { name: "See what the answer rests on" }));
-    expect(await screen.findByText("The answer rests on the orange parts.")).toBeInTheDocument();
+    expect(await screen.findByText("The probability of class 2 rests on the orange parts.")).toBeInTheDocument();
     expect(api.mock.calls.some(([url]) => url === "/api/runs/r1/classify?explain=true")).toBe(true);
     expect(screen.getByText(/class 2 goes from 50\.0 % to 10\.0 %/)).toBeInTheDocument();
-    const layer = screen.getByRole("img", { name: "Parts of the image that hold up class 2" });
+    const layer = screen.getByRole("img", { name: /^Parts of the image that hold up class 2\. The one that changes most: row 1, column 1, / });
     expect([...layer.children].map((c) => c.getAttribute("title"))).toEqual([
       "Covering this part: -40.0 points", "Covering this part: 0 points", "Covering this part: +10.0 points", "Covering this part: 0 points",
     ]);
     await userEvent.selectOptions(screen.getByLabelText("Class"), "class 0");
-    expect(screen.queryByText("The answer rests on the orange parts.")).not.toBeInTheDocument();
-    expect(screen.getByText(/The check is only made for class 2/)).toBeInTheDocument();
+    expect(screen.getByText(/The check was only made for class 2/)).toBeInTheDocument();
+  });
+
+  it("says when no class passes the threshold, and tells the outcome to a screen reader", async () => {
+    const maps = [{ name: "class 0", drops: [[0.1, 0], [0, 0]] }];
+    mockApi(INFO, { ...answer(3), predicted: [], explanation: { reason: "", grid: 2, target: "class 0", under: true, covered: 0.25, before: 0.27, hot: 0.1, moved: 0.26, clear: true, maps } });
+    show();
+    await upload();
+    await userEvent.click(await screen.findByRole("button", { name: "See what the answer rests on" }));
+    const outcome = await screen.findByText(/No class passes the threshold\. What is explained is the most probable one, class 0\./);
+    expect(outcome.closest('[role="status"]')).toHaveFocus();
   });
 
   it.each([[true, "65%"], [false, "3%"]])("a map that points at something (%s) uses all the colour even if each part moves little", async (clear, strongest) => {
     const maps = [0, 1, 2].map((k) => ({ name: `class ${k}`, drops: [[0.004, 0], [0, 0]] }));
-    mockApi(INFO, { ...answer(3), explanation: { reason: "", grid: 2, target: "class 2", covered: 0.25, before: 1, hot: 0.6, moved: 1, clear, maps } });
+    mockApi(INFO, { ...answer(3), explanation: { reason: "", grid: 2, target: "class 2", under: false, covered: 0.25, before: 1, hot: 0.6, moved: 1, clear, maps } });
     show();
     await upload();
     await userEvent.click(await screen.findByRole("button", { name: "See what the answer rests on" }));
-    const layer = await screen.findByRole("img", { name: "Parts of the image that hold up class 2" });
+    const layer = await screen.findByRole("img", { name: /^Parts of the image that hold up class 2\. The one that changes most: row 1, column 1, / });
     expect(layer.children[0]!.getAttribute("style")).toContain(strongest);
     expect(screen.getByText(/more than 0\.40 points/)).toBeInTheDocument();
   });

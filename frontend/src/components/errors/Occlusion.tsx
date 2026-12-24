@@ -18,9 +18,11 @@ export function OcclusionLayer({ explanation, map }: { explanation: Explanation;
   const t = useT();
   const full = pointsAt(explanation, map) && peak(map) > 0 ? peak(map) : Math.max(FULL_COLOUR, peak(map));
   const n = map.drops.length;
+  const flat = map.drops.flat();
+  const top = flat.reduce((best, v, i) => (Math.abs(v) > Math.abs(flat[best]!) ? i : best), 0);
   return (
-    <div role="img" aria-label={t("occ.alt", { name: map.name })} className="absolute inset-0 grid" style={{ gridTemplate: `repeat(${n}, 1fr) / repeat(${n}, 1fr)` }}>
-      {map.drops.flat().map((v, i) => (
+    <div role="img" aria-label={t("occ.alt", { name: map.name, row: Math.floor(top / n) + 1, col: (top % n) + 1, v: points(flat[top]!) })} className="absolute inset-0 grid" style={{ gridTemplate: `repeat(${n}, 1fr) / repeat(${n}, 1fr)` }}>
+      {flat.map((v, i) => (
         <span
           key={i}
           title={t("occ.part", { v: points(v) })}
@@ -31,13 +33,23 @@ export function OcclusionLayer({ explanation, map }: { explanation: Explanation;
   );
 }
 
-/** What the map says: how to read it and, for the predicted class, whether it points at something. */
+/** Whether the map of the explained class points at something, in a sentence. */
+export function OcclusionVerdict({ explanation: e }: { explanation: Explanation }) {
+  const t = useT();
+  return (
+    <>
+      {e.under && <p className="m-0 max-w-[70ch]">{t("occ.under", { name: e.target })}</p>}
+      <strong className="block max-w-[70ch] font-medium">{t(e.clear ? "occ.clear" : "occ.unclear", { name: e.target })}</strong>
+    </>
+  );
+}
+
+/** How to read the map and, for the explained class, the numbers of its check. */
 export function OcclusionText({ explanation: e, map }: { explanation: Explanation; map: ClassMap }) {
   const t = useT();
   const target = map.name === e.target;
   return (
     <div className="flex max-w-[70ch] flex-col gap-1.5">
-      {target && <strong className="font-medium">{t(e.clear ? "occ.clear" : "occ.unclear")}</strong>}
       {target && (
         <p className="tnum m-0">
           {t("occ.check", { share: Math.round(e.covered * 100), name: e.target, before: pct(e.before), hot: pct(e.hot), moved: pct(e.moved) })}

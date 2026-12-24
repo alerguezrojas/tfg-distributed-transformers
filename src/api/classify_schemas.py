@@ -28,6 +28,8 @@ class Explanation(BaseModel):
     reason: str = Field(description="Why there is no map; empty if there is.")
     grid: int = Field(default=0, description="Parts per side.")
     target: str = Field(default="", description="The class that the check is about.")
+    under: bool = Field(default=False, description="Multi-label: no class passes the threshold; the target is the "
+                                                   "most probable one.")
     maps: list[ClassMap] = Field(default=[], description="One per class, in the order of `classes`.")
     covered: float = Field(default=0, description="Share of the image the check covers.")
     before: float = Field(default=0, description="Probability of the target with the whole image.")

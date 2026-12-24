@@ -190,6 +190,26 @@ def test_explain_writes_a_map_per_image_and_the_check(setup, tmp_path, capsys):
         _run(cfg_path, [ck1, ck2], images, "--explain", out)    # not an ensemble
 
 
+@pytest.mark.parametrize(("threshold", "under"), [(0.5, True), (0.27, True), (0.2, False)])
+def test_explain_tells_when_no_class_of_a_multilabel_task_passes(tmp_path, capsys, threshold, under):
+    class Net(torch.nn.Module):
+        def forward(self, x):
+            return torch.logit(torch.tensor([[0.27, 0.1]], dtype=torch.float64)).expand(len(x), -1)
+
+    image, = _images(tmp_path / "one", n=1)
+    found, = predict.explain_files([image], [torch.rand(3, 32, 32)], Net(), torch.device("cpu"), MultiLabelTask(),
+                                   ["a", "b"], threshold, tmp_path / "out", (4,), None, 8)
+    assert (found["target"], found["under"], found["negative"]) == ("a", under, False)
+    assert ("Ninguna clase supera el umbral" in capsys.readouterr().out) is under
+
+
+def test_the_picture_of_a_sixteen_bit_image_is_not_white(tmp_path):
+    ramp = np.linspace(0, 40000, 64 * 64).reshape(64, 64).astype(np.uint16)
+    Image.fromarray(ramp).save(tmp_path / "x.png")
+    seen = np.asarray(predict.picture(tmp_path / "x.png", np.zeros((4, 4)), False))
+    assert seen.min() == 0 and seen.max() == 255 and 100 < seen.mean() < 155
+
+
 def test_unreadable_image_fails_clearly(setup, tmp_path):
     _, cfg_path, ck1, _, _ = setup
     fake = tmp_path / "fake.png"

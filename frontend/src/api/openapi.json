@@ -5962,6 +5962,12 @@
             "description": "The class that the check is about.",
             "title": "Target",
             "type": "string"
+          },
+          "under": {
+            "default": false,
+            "description": "Multi-label: no class passes the threshold; the target is the most probable one.",
+            "title": "Under",
+            "type": "boolean"
           }
         },
         "required": [

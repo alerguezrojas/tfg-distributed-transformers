@@ -6,7 +6,7 @@ import { fmtBytes } from "../../lib/explore";
 import { useCanWrite } from "../explore/DownloadAction";
 import { queryStatus } from "../inside/common";
 import { Button, Section, Select } from "../ui/primitives";
-import { OcclusionLayer, OcclusionText } from "./Occlusion";
+import { OcclusionLayer, OcclusionText, OcclusionVerdict } from "./Occlusion";
 
 /** By extension: a browser may give no type to a TIFF. */
 const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", tif: "image/tiff", tiff: "image/tiff", bmp: "image/bmp" };
@@ -23,6 +23,7 @@ export function TryImage({ runId }: { runId: string }) {
   const run = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type) });
   const explain = useMutation({ mutationFn: (f: { file: File; type: string }) => api.classify(runId, f.file, f.type, true) });
   const [shown, setShown] = useState("");
+  const outcome = useRef<HTMLDivElement>(null);
   const explanation = explain.data?.explanation;
   const map = explanation?.maps.find((m) => m.name === (shown || explanation.target));
   const data = info.data;
@@ -85,16 +86,22 @@ export function TryImage({ runId }: { runId: string }) {
                 {run.data && <Answer answer={run.data} />}
                 {run.data && !explain.data && (
                   <div className="flex flex-col items-start gap-1.5">
-                    <Button disabled={explain.isPending} onClick={() => explain.mutate(run.variables!)}>
+                    {/* The button goes away with the answer: the focus moves to it. */}
+                    <Button disabled={explain.isPending} onClick={() => explain.mutate(run.variables!, { onSuccess: () => outcome.current?.focus() })}>
                       {t("occ.button")}
                     </Button>
-                    <p role={explain.isPending ? "status" : undefined} className="m-0 max-w-[70ch] text-ink-2">
-                      {t(explain.isPending ? "occ.running" : "occ.what")}
-                    </p>
+                    {!explain.isPending && <p className="m-0 max-w-[70ch] text-ink-2">{t("occ.what")}</p>}
                     {explain.error && <p role="alert" className="m-0 text-critical [overflow-wrap:anywhere]">{explain.error.message}</p>}
                   </div>
                 )}
-                {explanation?.reason && <p className="m-0 text-ink-2">{explanation.reason}</p>}
+                {/* Always there, so that a screen reader tells what appears in it. */}
+                {run.data && (
+                  <div ref={outcome} role="status" tabIndex={-1} className="flex flex-col gap-1.5 outline-none">
+                    {explain.isPending && <p className="m-0 max-w-[70ch] text-ink-2">{t("occ.running")}</p>}
+                    {explanation?.reason && <p className="m-0 max-w-[70ch] text-ink-2">{explanation.reason}</p>}
+                    {explanation && !explanation.reason && <OcclusionVerdict explanation={explanation} />}
+                  </div>
+                )}
                 {explanation && map && (
                   <div className="flex flex-col items-start gap-2">
                     <label className="flex flex-wrap items-center gap-2">
@@ -121,6 +128,7 @@ function Preview({ file, children }: { file: File; children?: ReactNode }) {
   const t = useT();
   const image = useRef<HTMLImageElement>(null);
   const [broken, setBroken] = useState(false);
+  const [ratio, setRatio] = useState(1);
   // A local object URL (the CSP allows blob: for this), released with the file.
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -130,11 +138,21 @@ function Preview({ file, children }: { file: File; children?: ReactNode }) {
   return (
     <figure className="m-0 flex w-80 max-w-full flex-col gap-1.5">
       {broken && <p className="m-0 text-ink-2">{t("try.noPreview")}</p>}
-      {/* The box takes the size of the image, so that a layer over it falls on the same parts. */}
-      <div className="relative w-fit max-w-full self-center">
-        <img ref={image} alt={t("try.alt")} hidden={broken} onError={() => setBroken(true)} className="block max-h-80 min-h-40 max-w-full [image-rendering:pixelated]" />
-        {!broken && children}
-      </div>
+      {/* The box has the shape of the image, so that a layer over it falls on the same parts. A format
+          that the browser does not show (TIFF) leaves the layer over an empty box. */}
+      {(!broken || children) && (
+        <div className="relative max-w-full self-center bg-surface-2" style={{ aspectRatio: ratio, width: `${20 * Math.min(1, ratio)}rem` }}>
+          <img
+            ref={image}
+            alt={t("try.alt")}
+            hidden={broken}
+            onError={() => setBroken(true)}
+            onLoad={(e) => e.currentTarget.naturalHeight && setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
+            className="block size-full [image-rendering:pixelated]"
+          />
+          {children}
+        </div>
+      )}
       <figcaption className="text-xs text-ink-2 [overflow-wrap:anywhere]">{file.name}</figcaption>
     </figure>
   );

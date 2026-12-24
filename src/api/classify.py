@@ -232,7 +232,8 @@ def read_explanation(file: Path) -> dict:
         negative = tr("not {c}", "no {c}", c=target)
         maps.append({"name": negative, "drops": [[-v for v in row] for row in maps[0]["drops"]]})
         target = negative if found["negative"] else target
-    return {"reason": "", "grid": found["grid"], "target": target, "maps": maps, **found["check"]}
+    return {"reason": "", "grid": found["grid"], "target": target, "under": found["under"], "maps": maps,
+            **found["check"]}
 
 
 def classify(setup: Setup, data: bytes, explain: bool = False) -> dict:

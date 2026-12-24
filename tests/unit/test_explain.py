@@ -34,6 +34,15 @@ def test_a_network_that_looks_nowhere_has_no_clear_map():
     assert not spread.check.clear
 
 
+@pytest.mark.parametrize("grid", range(3, 9))
+def test_the_check_covers_four_different_places(grid):
+    mask = torch.zeros(grid, grid, dtype=torch.bool)
+    mask[0, 0] = True
+    places = X.moved(mask)
+    assert len({tuple(p.flatten().tolist()) for p in (mask, *places)}) == (5 if grid > 3 else len(places) + 1)
+    assert (places.flatten(1).sum(1) == 1).all()
+
+
 def test_a_clear_map_uses_all_the_colour_even_if_each_part_moves_little():
     """In a saturated answer a part alone moves tenths of a point."""
     assert X.full_colour(0.004, clear=True) == pytest.approx(0.004)

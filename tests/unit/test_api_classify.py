@@ -329,7 +329,7 @@ def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypat
 
 
 def test_a_binary_answer_has_the_map_of_its_negative(tmp_path):
-    found = {"file": "x", "grid": 2, "target": "malignant", "negative": True,
+    found = {"file": "x", "grid": 2, "target": "malignant", "negative": True, "under": False,
              "drops": {"malignant": [[-0.3, 0.0], [0.1, 0.0]]},
              "check": {"covered": 0.25, "before": 0.8, "hot": 0.5, "moved": 0.8, "clear": True}}
     file = tmp_path / "explain.json"
