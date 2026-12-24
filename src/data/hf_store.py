@@ -113,7 +113,8 @@ def card(name: str) -> DatasetCard | None:
     if meta is None:
         return None
     return DatasetCard(name, "image", tuple((s, meta.splits[s]) for s in SPLITS if meta.splits.get(s)),
-                       license=meta.license or None, source=f"Hugging Face, {meta.id}", url=meta.url, primary_metric="f1")
+                       license=meta.license or None, source=f"Hugging Face, {meta.id}", url=meta.url, primary_metric="f1",
+                       in_memory=True)            # one packed file of small images: 1300 to 1900 img/s with 4 workers (16 cores, 24/12/2026)
 
 
 @dataclass(frozen=True)

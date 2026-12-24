@@ -1910,7 +1910,7 @@ export const es: Record<MessageKey, string> = {
   "ex.view": "Qué se enseña",
   "ex.view.project": "En el proyecto",
   "ex.view.explore": "Explorar",
-  "ex.ds.lead": "Los de Hugging Face se buscan y se miran por dentro sin descargarlos. Más abajo, los que el proyecto ya sabe leer: se descargan y se entrena con ellos.",
+  "ex.ds.lead": "Los de Hugging Face se buscan, se miran por dentro y se descargan para entrenar con ellos. Más abajo, los de MedMNIST.",
   "ex.md.lead": "Todas las redes de timm por familias, cada una con su dibujo, y una selección para probar con el motivo de cada una.",
   "ex.md.search": "Buscar en todo timm",
   "ex.loading": "Cargando qué se puede probar...",

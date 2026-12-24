@@ -571,18 +571,21 @@ def _hub_notes(meta: hf_store.Meta) -> list[str]:
         shares = tr(" and ", " y ").join(tr("{n} of the {t} images of {s}", "{n} de las {t} imágenes de {s}", n=fmt_int(n), t=fmt_int(t), s=names[s])
                                          for s, (n, t) in sorted(meta.remade.items(), reverse=True))
         out.append(tr("The splits of its author could not measure anything: {x} were also in train, the very same file. "
-                      "Repeated images were left out ({r}) and the splits made again.",
+                      "Repeated images were left out ({r}) and the splits made again, a tenth for each of the two.",
                       "Las particiones de su autor no servían para medir: {x} estaban también en train, el mismo fichero. "
-                      "Se han quitado las repetidas ({r}) y se han rehecho las particiones.", x=shares, r=fmt_int(meta.skipped.get("repeated", 0))))
+                      "Se han quitado las repetidas ({r}) y se han rehecho las particiones, con una décima parte para cada una de las dos.", x=shares, r=fmt_int(meta.skipped.get("repeated", 0))))
     if meta.made:
-        which = tr(" and ", " y ").join(names[s] for s in meta.made)
+        which = (tr(" or ", " ni ") if len(meta.made) > 1 else "").join(names[s] for s in meta.made)
         if not meta.remade:
-            out.append(tr("Its author does not publish {w} that can be used: taken from train, a tenth of it each, always the same images.",
-                          "Su autor no publica {w} que se pueda usar: salen de train, una décima parte cada una, siempre las mismas imágenes.", w=which))
+            out.append(tr("Its author does not publish {w}: a tenth of train is set aside, always the same images.",
+                          "Su autor no publica {w}: se aparta una décima parte de train, siempre las mismas imágenes.", w=which)
+                       if len(meta.made) == 1 else
+                       tr("Its author does not publish {w}: a tenth of train is set aside for each, always the same images.",
+                          "Su autor no publica {w}: se aparta de train una décima parte para cada una, siempre las mismas imágenes.", w=which))
         out.append(tr("Images with the same “{c}” are together in one split.", "Las imágenes con el mismo «{c}» van juntas en una partición.",
                       c=meta.grouped_by) if meta.grouped_by else
-                   tr("It does not say which images are of the same subject: if there are several, they may be in train and in {w}.",
-                      "No dice qué imágenes son del mismo sujeto: si hay varias, pueden estar en train y en {w}.", w=which))
+                   tr("It does not say which images are of the same subject: if there are several, they may be split between train and the rest.",
+                      "No dice qué imágenes son del mismo sujeto: si hay varias, pueden estar repartidas entre train y las demás."))
     for found, one in ((meta.copies, tr("Images of {s} that are also in train, the very same file: {n} of {t}. Getting them right is partly memory.",
                                         "Imágenes de {s} que están también en train, el mismo fichero: {n} de {t}. Acertarlas es en parte memoria.")),
                        (meta.shared, tr("Images of {s} whose “{c}” is also in train: {n} of {t}. The metrics may be better than they should.",

@@ -69,7 +69,7 @@ function Body({ view, split, onSplit }: { view: DatasetView; split: string | nul
   return (
     <>
       <header id="summary" className="flex flex-col gap-1.5">
-        <PageTitle>{datasetName(view.name)}</PageTitle>
+        <PageTitle>{view.origin?.id ?? datasetName(view.name)}</PageTitle>
         <p className="m-0 max-w-3xl text-base text-ink-2">{view.headline}</p>
         {view.external && <p className="m-0 text-ui text-ink-2">{t("ds.external")}</p>}
         {!view.data.present && <StateText tone="warn">{t("ds.notHere")}</StateText>}

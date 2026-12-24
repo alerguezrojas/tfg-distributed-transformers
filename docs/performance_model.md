@@ -158,7 +158,8 @@ de SSD y daba la época por limitada por el disco. La ficha del dataset
 (`DatasetCard.in_memory`, `src/data/cards.py`) dice ahora si se carga en memoria; entonces
 `run_estimate` pasa `disk_type="ram"`, que en `DISK_RIO` es `inf`: sin suelo de disco, la época es
 cómputo más sincronización. En el formulario del predictor y en la CLI es el disco `ram`
-("dataset en memoria").
+("dataset en memoria"). Los datasets traídos de Hugging Face van en un solo fichero de imágenes pequeñas y tampoco lo
+tienen ([comprobación](datasets/huggingface.md#cuánto-tarda)).
 
 **Validación (fuera de muestra: no se ajusta nada).** Los 82 runs de MedMNIST de `logs/` con todo
 lo que el predictor necesita (DermaMNIST 38, PathMNIST 34, ChestMNIST 5 y BreastMNIST 5; 3060 Ti, V100 y T4; ViT, DeiT,

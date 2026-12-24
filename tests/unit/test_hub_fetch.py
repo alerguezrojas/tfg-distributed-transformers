@@ -419,7 +419,7 @@ def test_its_page_says_what_to_know_of_it(client, serve):
     assert page["data"]["present"] and page["distribution"]["source"] == "metadata" and page["classes"] == ["melanoma", "nevus"]
     assert page["origin"]["id"] == "ana/skin" and page["origin"]["revision"] == REVISION
     notes = " ".join(page["origin"]["notes"])
-    assert "does not publish validation that can be used" in notes and "same “lesion_id”" in notes
+    assert "does not publish validation: a tenth" in notes and "same “lesion_id”" in notes
     assert "the very same file: 1 of 11" in notes and "“lesion_id” is also in train: 2 of 11" in notes
     assert client.get("/api/datasets/hf_ana_skin/classes/0/image").status_code == 200
     spanish = client.get("/api/datasets/hf_ana_skin", headers={"X-Paravit-Lang": "es"}).json()

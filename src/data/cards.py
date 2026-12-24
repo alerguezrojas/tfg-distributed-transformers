@@ -10,8 +10,8 @@ reales: ``metadata.parquet`` (BigEarthNet), ``splits.csv`` (PANDA y los externos
 MedMNIST. Cuando el dataset está en la máquina la web cuenta de nuevo sobre los ficheros y estas
 cifras solo son la referencia.
 
-``in_memory`` dice si el dataset se carga entero en memoria (los ``.npz`` de MedMNIST): entonces
-no se lee un fichero por imagen y el predictor no le pone el suelo de disco (``DISK_RIO["ram"]``).
+``in_memory`` dice si el dataset se carga entero en memoria (los ``.npz`` de MedMNIST) o se lee de un solo
+fichero de imágenes pequeñas, que el sistema acaba teniendo en memoria (los ``hf_*``): entonces no se lee un fichero por imagen y el predictor no le pone el suelo de disco (``DISK_RIO["ram"]``).
 
 ``primary_metric`` es la métrica con la que la web compara los runs de un dataset (bloque "Mejor por
 dataset" y página Dataset): una fija por dataset, distinta de la ``select_by`` con la que cada run

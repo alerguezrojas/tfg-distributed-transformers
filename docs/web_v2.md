@@ -866,7 +866,7 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
   está en `src/explore/families.py` y su dibujo, en `timm_shapes.json`
   ([cómo se lee](modelos/README.md#explorar-y-descargar-redes-de-timm)).
 - **Datasets de Hugging Face** (`src/explore/hub.py`, `src/api/explore_hub.py`):
-  `GET /api/explore/hub/{search,dataset,samples,picture}`. Usa el buscador y el visor públicos, sin cuenta.
+  `GET /api/explore/hub/{search,dataset,samples,picture,training}`. Usa el buscador y el visor públicos, sin cuenta.
   - Privacidad: solo sale de la máquina el texto buscado, al pulsar *Buscar* o un tema, y el nombre de los
     datasets que se enseñan (tarjetas y el que se abre). Ni token ni cabeceras propias.
   - Las fotos las pide la API y las sirve reducidas y vueltas a codificar; solo sigue enlaces de Hugging Face. El
@@ -874,6 +874,8 @@ entra directamente con ese enlace y desde el menú. La marca del menú vuelve a 
   - Las respuestas se guardan 15 minutos en memoria: la API del buscador admite 500 peticiones cada 5 minutos.
   - `fit` dice si sirve para clasificar: tiene clases, hay que elegir la columna, no se reconocen, no hay imágenes o vienen varias por fila, pide
     cuenta o el visor no lo tiene preparado. Los marcados como no aptos para todos los públicos no se enseñan.
+- **Entrenar con uno de Hugging Face** (`src/explore/hub_fetch.py`, [formato y particiones](datasets/huggingface.md)):
+  `training` dice si se puede traer, por qué no y cómo va la descarga (`kind: hub`). Su página enseña `origin`.
 - **Descargar** (`src/jobs/downloads.py`): `POST /api/downloads` y `/downloads/{id}/stop`, como proceso
   aparte y con la misma protección que Lanzar. En la terminal, `paravit download`.
 - **Comprobar un run** (`src/runs/run_check.py`, `GET /api/runs/{id}/check`): lo medido en el

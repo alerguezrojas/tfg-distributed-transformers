@@ -1909,7 +1909,7 @@ export const en = {
   "ex.view": "What to show",
   "ex.view.project": "In the project",
   "ex.view.explore": "Explore",
-  "ex.ds.lead": "Those of Hugging Face can be searched and looked into without downloading them. Below, the ones the project already reads: download one and train with it.",
+  "ex.ds.lead": "Those of Hugging Face can be searched, looked into and downloaded to train with them. Below, the ones of MedMNIST.",
   "ex.md.lead": "All the networks of timm by family, each with its drawing, and a selection to try with the reason for each.",
   "ex.md.search": "Search all of timm",
   "ex.loading": "Loading what there is to try...",
