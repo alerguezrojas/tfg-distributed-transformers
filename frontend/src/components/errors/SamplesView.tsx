@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { MessageKey } from "../../i18n/en";
 import { api, type Classification } from "../../lib/api";
@@ -108,23 +108,29 @@ export function SamplesView() {
 function Detail({ pos }: { pos: number }) {
   const { id, scope } = useErrors();
   const t = useT();
+  const [layer, setLayer] = useState<Layer>("tissue"); // the same one from sample to sample
   const q = useErrorQuery(["sample", pos, scope.epoch, scope.threshold ?? null], () => errorsApi.sample(id, pos, scope.epoch, scope.threshold));
   return (
     <Result q={q} what={t("err.what.sample")}>
-      {(d) => <DetailBody d={d} pos={pos} />}
+      {(d) => <DetailBody key={`${id}-${pos}`} d={d} pos={pos} layer={layer} setLayer={setLayer} />}
     </Result>
   );
 }
 
-function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
-  const { id, scope } = useErrors();
+function DetailBody({ d, pos, layer, setLayer }: { d: SampleDetail; pos: number; layer: Layer; setLayer: (l: Layer) => void }) {
+  const { id, ov, scope, live } = useErrors();
   const t = useT();
   const { dark } = useTheme();
   const theme = themeFor(dark);
-  const [layer, setLayer] = useState<Layer>("tissue");
   const [mapClass, setMapClass] = useState("");
-  // Asked for with a button; its answer stays while the page is open, sample by sample.
-  const explain = useQuery({ queryKey: ["explain-sample", id, pos], queryFn: () => errorsApi.explainSample(id, pos), enabled: false, retry: false, staleTime: Infinity, gcTime: Infinity });
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+  // Asked for with a button; its answer stays while the page is open, sample by sample. In a run that
+  // trains the weights change, so it only lasts until the next inspected epoch.
+  const explain = useQuery({ queryKey: ["explain-sample", id, pos, live ? ov.epochs.length : null], queryFn: () => errorsApi.explainSample(id, pos), enabled: false, retry: false, staleTime: Infinity, gcTime: Infinity });
   const explanation = explain.data?.explanation;
   const map = mapOf(explanation, mapClass) ?? mapOf(explanation, "");
   const row = d.row;
@@ -169,7 +175,10 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
           onAsk={async () => {
             setMapClass("");
             const done = await explain.refetch();
-            if (done.data?.explanation?.maps.length) setLayer("occlusion");
+            // Another sample may be on the page by now: its layer and the focus stay as they are.
+            const here = open.current && done.isSuccess;
+            if (here && done.data.explanation?.maps.length) setLayer("occlusion");
+            return here;
           }}
         />
         {showing === "occlusion" && explanation && map && (
@@ -196,7 +205,7 @@ function DetailBody({ d, pos }: { d: SampleDetail; pos: number }) {
 
 /** The button that covers the image part by part, and what the saved weights answered. They may be of
  * another epoch than the one on the page, so their answer is told too. */
-function Explain({ answer, error, busy, onAsk }: { answer?: Classification; error: Error | null; busy: boolean; onAsk: () => Promise<void> }) {
+function Explain({ answer, error, busy, onAsk }: { answer?: Classification; error: Error | null; busy: boolean; onAsk: () => Promise<boolean> }) {
   const { id, scope } = useErrors();
   const t = useT();
   const write = useCanWrite();
@@ -209,10 +218,11 @@ function Explain({ answer, error, busy, onAsk }: { answer?: Classification; erro
   const said = answer?.predicted.map((name) => `${name} (${((answer.classes.find((c) => c.name === name)?.probability ?? 0) * 100).toFixed(1)} %)`).join(", ");
   return (
     <div className="flex flex-col items-start gap-1.5 text-ui">
-      {!answer && (
+      {!explanation?.maps?.length && (
         <>
-          {/* The button goes away with the answer: the focus moves to it. */}
-          <Button disabled={busy || !write.can} onClick={() => void onAsk().then(() => outcome.current?.focus())}>
+          {/* The button goes away with the map: the focus moves to the answer. Without one (it did not
+              fit in the time, perhaps with the CPU busy) it can be asked again. */}
+          <Button disabled={busy || !write.can} onClick={() => void onAsk().then((answered) => answered && outcome.current?.focus())}>
             {t("occ.button")}
           </Button>
           {!busy && <p className="m-0 max-w-[70ch] text-ink-2">{t("occ.what")}</p>}

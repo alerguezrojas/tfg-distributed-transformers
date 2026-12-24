@@ -68,7 +68,7 @@ export function TryImage({ runId }: { runId: string }) {
               className="max-w-full file:mr-3 file:h-8 file:cursor-pointer file:rounded-button file:border file:border-rule file:bg-page file:px-3.5 file:text-ui file:text-ink disabled:opacity-50"
             />
           </label>
-          {data.weights && <p className="m-0 text-ink-2">{t("try.weights", { file: data.weights })}</p>}
+          {!data.reason && data.weights && <p className="m-0 text-ink-2">{t("try.weights", { file: data.weights })}</p>}
           {blocked && <p className="m-0 text-ink-2">{blocked}</p>}
           {refused && <p role="alert" className="m-0 text-critical">{refused}</p>}
           {!data.reason && (

@@ -23,7 +23,7 @@ from PIL import Image
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.api import classify, write_security  # noqa: E402
+from src.api import classify, classify_routes, write_security  # noqa: E402
 from src.api.app import create_app  # noqa: E402
 
 HOST = "http://127.0.0.1"
@@ -409,6 +409,22 @@ def test_why_a_monitored_sample_cannot_be_explained(tmp_path, fake):
     assert fake == []
 
 
+def test_a_split_that_is_not_here_is_told_before_asking(tmp_path, fake, monkeypatch):
+    config = {**CONFIG, "data": {"name": "panda", "root": "<data_root:panda>", "splits": "<abs>/splits_fold1.csv"}}
+    make_run(tmp_path, config)
+    add_monitor(tmp_path, config)
+    data = tmp_path / "panda"
+    data.mkdir()
+    monkeypatch.setattr(classify_routes, "dataset_root", lambda name: data)
+    client = _client(tmp_path)
+    run_id = client.get("/api/runs").json()[0]["id"]
+    why = client.get(f"/api/runs/{run_id}/classify").json()["samples"]
+    assert "put splits_fold1.csv in the folder of the dataset" in why
+    assert ask(client, run_id).status_code == 409
+    (data / "splits_fold1.csv").write_text("image_id,split\n")
+    assert client.get(f"/api/runs/{run_id}/classify").json()["samples"] == ""
+
+
 def test_the_hidden_folders_of_the_manifest_are_left_to_the_machine_profile():
     from src.machine import MachineProfile, apply_profile
     from src.run_manifest import for_this_machine
@@ -417,6 +433,7 @@ def test_the_hidden_folders_of_the_manifest_are_left_to_the_machine_profile():
             "metadata": "<data_root:bigearthnet.metadata>/metadata_demo.parquet"}
     cfg = {"data": for_this_machine(data), "output": {"env": "local"}}
     assert cfg["data"] == {"name": "bigearthnet", "size": 28, "splits": "fold1.csv", "metadata": "metadata_demo.parquet"}
+    assert for_this_machine({"root": "<abs>/panda"}) == {}
     apply_profile(cfg, MachineProfile(name="pc", env="local", data_roots={
         "bigearthnet": {"root": "/data/s2", "metadata_dir": "/data"}}))
     assert (cfg["data"]["root"], cfg["data"]["metadata"]) == ("/data/s2", "/data/metadata_demo.parquet")

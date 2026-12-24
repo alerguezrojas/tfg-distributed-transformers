@@ -96,5 +96,28 @@ describe("what the answer to a monitored sample rests on", () => {
     await userEvent.click(await screen.findByRole("button", BUTTON));
     expect(await screen.findByText(/more than 90 s/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "What it rests on" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", BUTTON)).toBeEnabled(); // it can be asked again
+  });
+
+  it("does not move the focus or the layer when the answer comes with another sample open", async () => {
+    let reply = () => {};
+    const api = show();
+    const real = api.getMockImplementation()!;
+    api.mockImplementation((url: string, init?: RequestInit) =>
+      init?.method === "POST" ? new Promise((r) => (reply = () => r(new Response(JSON.stringify(ANSWER))))) : real(url, init),
+    );
+    await open();
+    await userEvent.click(await screen.findByRole("button", BUTTON));
+    await open(1);
+    const other = await screen.findByRole("button", BUTTON);
+    const order = screen.getByLabelText("Order");
+    order.focus();
+    reply();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(order).toHaveFocus();
+    expect(other).toBeEnabled();
+    await open(0);
+    expect(await screen.findByText(/rests on the orange parts/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Image" })).toHaveAttribute("aria-pressed", "true");
   });
 });

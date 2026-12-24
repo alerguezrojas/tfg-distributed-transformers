@@ -555,7 +555,7 @@ con lo grabado durante el entrenamiento. No depende de los datos de validación:
   imagen de la validación y comprueba con la etiqueta y la miniatura de `monitor_set.npz` que es la misma. El manifiesto
   no guarda las carpetas de los datos (`<data_root:panda>`): las pone el perfil de la máquina
   (`for_this_machine`, `src/run_manifest.py`), y una partición propia (`data.splits`) se busca por su nombre en la
-  carpeta del dataset. El mapa va sobre la miniatura, como una capa más junto a Grad-CAM, y la página recuerda el de
+  carpeta del dataset: si no está ahí, el botón no sale y se dice qué fichero hay que poner. El mapa va sobre la miniatura, como una capa más junto a Grad-CAM, y la página recuerda el de
   cada muestra mientras está abierta.
 - La vista previa es una URL de objeto local (`img-src` admite `blob:` por ello). Con muchas clases se ven
   las 10 más probables. La página dice que es una predicción sobre una imagen suelta, no una evaluación, y

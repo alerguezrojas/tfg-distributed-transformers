@@ -202,7 +202,10 @@ class MonitoredSamples(Dataset):
         where = int(self.stored.indices[pos])
         if where >= len(self.val):
             raise ValueError(f"muestra {pos}: {_OTHER_SPLIT}")
-        image, target = self.val[where]
+        try:
+            image, target = self.val[where]
+        except OSError as err:
+            raise ValueError(f"muestra {pos}: no se puede leer ({err})") from err
         label = self.task.hard_targets(target[None].float())[0].numpy()
         thumb = None if self.stored.thumbs is None else self.stored.thumbs[pos]
         if not np.array_equal(label, self.stored.targets[pos]) or (thumb is not None and not same_thumbnail(image, thumb)):
@@ -394,7 +397,9 @@ def main(argv=None):
         files, dataset = open_images(args, cfg, spec, task)
     except FileNotFoundError as err:
         sys.exit(f"ERROR: en esta máquina no está {err.filename or err}, que hace falta para leer las muestras")
-    except (ValueError, OSError, KeyError) as err:
+    except KeyError as err:
+        sys.exit(f"ERROR: falta data.{err.args[0]}: la da un perfil de la máquina (configs/machines/) o --set")
+    except (ValueError, OSError) as err:
         sys.exit(f"ERROR: {err}")
     paths = [resolve_checkpoint(c) for c in args.checkpoint]
     model_name = resolve_model_name(args.model, cfg, paths)

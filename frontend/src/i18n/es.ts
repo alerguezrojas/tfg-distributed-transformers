@@ -394,7 +394,7 @@ export const es: Record<MessageKey, string> = {
   "replay.prev": "Anterior",
   "replay.next": "Siguiente",
   "replay.order": "Al pulsar una marca se sigue esa muestra. Los botones recorren las muestras empezando por la que más cambió de respuesta.",
-  "replay.cams": "Dónde miraba",
+  "replay.cams": "Grad-CAM por época",
   "replay.camsDesc": "Grad-CAM de la respuesta en cada época, para las muestras del panel ({n}) que más cambiaron de respuesta. Las zonas claras subieron su puntuación.",
   "replay.camAlt": "Grad-CAM en la época {epoch} de una muestra de clase {label}",
   "replay.camProb": "{pct}% para su clase",

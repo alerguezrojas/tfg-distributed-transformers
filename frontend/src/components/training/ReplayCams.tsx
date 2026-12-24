@@ -30,7 +30,7 @@ export function ReplayCams({ runId, clock, samples, epochs }: { runId: string; c
   if (shown.length === 0) return null;
   const name = (c: number) => samples.classes[c] ?? String(c);
   return (
-    <Section title={t("replay.cams")} description={t("replay.camsDesc", { n: samples.panel.length })}>
+    <Section title={t("replay.cams")} description={`${t("replay.camsDesc", { n: samples.panel.length })} ${t("cam.caveat")}`}>
       {older !== null && <p className="m-0 text-ui text-ink-2">{t("replay.older", { epoch: older })}</p>}
       <ul className="m-0 grid list-none grid-cols-2 gap-x-4 gap-y-5 p-0 xl:grid-cols-4">
         {shown.map(({ pos, k }) => {

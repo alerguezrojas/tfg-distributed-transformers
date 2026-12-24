@@ -258,6 +258,23 @@ def test_a_sample_of_another_split_is_refused(tmp_path, change):
         predict.MonitoredSamples(folder, [0], val, MultiLabelTask())[0]
 
 
+def test_a_sample_whose_file_is_missing_fails_clearly(tmp_path):
+    class Broken(_Val):
+        def __getitem__(self, i):
+            raise FileNotFoundError(2, "No such file", "patch.tif")
+
+    folder = _monitor(tmp_path / "m", _Val())
+    with pytest.raises(ValueError, match="muestra 1: no se puede leer .*patch.tif"):
+        predict.MonitoredSamples(folder, [1], Broken(), MultiLabelTask())[0]
+
+
+def test_without_a_folder_of_the_data_the_error_names_the_profile(tmp_path):
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(yaml.safe_dump({"data": {"name": "medmnist_derma"}, "model": {"name": "resnet18"}}))
+    with pytest.raises(SystemExit, match="falta data.root.*perfil"):
+        predict.main(["--config", str(cfg), "--checkpoint", "a.pt", "--machine", "none", "--monitor-set", "m", "--sample", "0"])
+
+
 @pytest.mark.parametrize("extra", [["--sample", "0"], ["--monitor-set", "m"], [], ["x.png", "--monitor-set", "m", "--sample", "0"]])
 def test_samples_and_files_do_not_mix(extra, capsys):
     with pytest.raises(SystemExit):

@@ -393,7 +393,7 @@ export const en = {
   "replay.prev": "Previous",
   "replay.next": "Next",
   "replay.order": "Press a mark to follow it. These buttons go through the samples from the one whose answer changed the most.",
-  "replay.cams": "Where it looked",
+  "replay.cams": "Grad-CAM by epoch",
   "replay.camsDesc": "Grad-CAM of the answer at each epoch, for the samples of the panel ({n}) whose answer changed the most. Light areas raised its score.",
   "replay.camAlt": "Grad-CAM at epoch {epoch} of a sample of class {label}",
   "replay.camProb": "{pct}% for its class",

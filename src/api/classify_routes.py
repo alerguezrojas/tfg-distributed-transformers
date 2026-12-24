@@ -14,6 +14,7 @@ from src.api import cases, classify, classify_schemas as cs
 from src.api.error_data import monitor_dir
 from src.api.launch_routes import get_store, write_guard
 from src.api.service import RunStore
+from src.explore.data_paths import dataset_root
 from src.i18n import tr
 from src.runs.run_registry import RunInfo
 
@@ -39,7 +40,14 @@ def _sample_setup(request: Request, run: RunInfo, store: RunStore) -> tuple[clas
     monitor = monitor_dir(run, store.state(run), store.root)
     if monitor is None:
         raise classify.Unavailable(tr("This run has no monitored samples.", "Este run no tiene muestras del monitor."))
-    return _setup(request, run, store, loose=False), monitor
+    setup = _setup(request, run, store, loose=False)
+    splits, root = setup.config["data"].get("splits"), dataset_root(setup.dataset)
+    if splits and root and not (root / splits).is_file():
+        raise classify.Unavailable(tr(
+            "The split this run was trained with is not here: put {f} in the folder of the dataset ({d}).",
+            "La partición con la que se entrenó este run no está aquí: hay que poner {f} en la carpeta del dataset ({d}).",
+            f=FilePath(splits).name, d=root))
+    return setup, monitor
 
 
 @contextmanager
