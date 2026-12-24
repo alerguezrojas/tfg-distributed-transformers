@@ -206,7 +206,7 @@ export class NetworkScene {
     }
     for (const k of ["sum1", "sum2"] as const) this.plus(f.boxes[k]);
     this.outline(f.frame, 0x3b4550, -0.6);
-    this.title = stage.label("", [f.frame.x - f.frame.w / 2, f.frame.y + f.frame.h / 2, 0], { side: "corner", className: "net3d-title" });
+    this.title = stage.label("", [f.frame.x - f.frame.w / 2, f.frame.y + f.frame.h / 2, 0], { side: "corner", className: "net3d-title", room: "stays" });
     this.wires();
 
     // The answer: one bar per class.
@@ -246,7 +246,7 @@ export class NetworkScene {
       const { name, size } = this.o.text.name(k);
       if (!name) continue;
       const sum = k === "sum1" || k === "sum2";
-      const el = this.stage.label(name, [b.x, b.y + (k === "stack" ? -b.h / 2 - 0.8 : sum ? -b.h / 2 - 0.4 : -b.h / 2 - 0.6), 0], { className: "net3d-piece", side: "under", width: Math.max(b.w, 6) });
+      const el = this.stage.label(name, [b.x, b.y + (k === "stack" ? -b.h / 2 - 0.8 : sum ? -b.h / 2 - 0.4 : -b.h / 2 - 0.6), 0], { className: "net3d-piece", side: "under", width: Math.max(b.w, 6), room: "moves" });
       if (!size) continue;
       const small = document.createElement("small");
       small.textContent = size;
@@ -335,7 +335,7 @@ export class NetworkScene {
   setBlock(block: number): void {
     this.block = block;
     const { cards, frame, boxes } = this.figure;
-    this.title.textContent = this.o.text.frame(block);
+    this.stage.rename(this.title, this.o.text.frame(block));
     this.cards.forEach((c, b) => {
       const on = b === block;
       c.edge.material.color.set(on ? 0xffffff : LINE);

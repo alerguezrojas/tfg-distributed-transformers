@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { crowded, stagger, type Tag } from "./layout";
 
 export type Vec3 = [number, number, number];
 export interface View {
@@ -24,8 +25,16 @@ interface Label {
   /** World width of what it names: with little room on the screen only the name stays. */
   width: number;
   shown: () => boolean;
+  /** ``moves``: before touching another it loses its note, goes further down or is not shown.
+   * ``stays``: the others keep away from it. */
+  room?: "moves" | "stays";
+  /** Its size in pixels with the note and without it, once measured. */
+  sizes?: [number, number][];
 }
 
+const TIGHT = "net3d-tight";
+/** Longest label to the right of its point, in pixels; near the edge it is cut with an ellipsis. */
+const RIGHT = 158;
 const FOV = 24;
 export const BACKGROUND = 0x0b0e12;
 
@@ -83,11 +92,12 @@ export class Stage {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.pixels.value = (h * this.renderer.getPixelRatio()) / (2 * Math.tan((FOV * Math.PI) / 360));
+    this.labels.forEach((l) => delete l.sizes);               // the text may have wrapped another way
     this.onResize();
     this.draw();
   }
 
-  label(text: string, at: Vec3, opts: { side?: Side; width?: number; button?: () => void; title?: string; className?: string; shown?: () => boolean } = {}): HTMLElement {
+  label(text: string, at: Vec3, opts: { side?: Side; width?: number; button?: () => void; title?: string; className?: string; shown?: () => boolean; room?: "moves" | "stays" } = {}): HTMLElement {
     const el = document.createElement(opts.button ? "button" : "span");
     el.className = `net3d-label ${opts.className ?? ""}`;
     el.textContent = text;
@@ -98,8 +108,15 @@ export class Stage {
       el.addEventListener("click", opts.button);
     }
     this.host.append(el);
-    this.labels.push({ el, at: new THREE.Vector3(...at), side: opts.side ?? "centre", width: opts.width ?? 0, shown: opts.shown ?? (() => true) });
+    this.labels.push({ el, at: new THREE.Vector3(...at), side: opts.side ?? "centre", width: opts.width ?? 0, shown: opts.shown ?? (() => true), room: opts.room });
     return el;
+  }
+
+  /** Changes the text of a label, whose size has to be measured again. */
+  rename(el: HTMLElement, text: string): void {
+    el.textContent = text;
+    delete this.labels.find((l) => l.el === el)?.sizes;
+    this.draw();
   }
 
   /** Empties the scene (and frees its GPU memory) to build another one. */
@@ -193,14 +210,55 @@ export class Stage {
     if (!this.dirty) return;
     this.dirty = false;
     this.renderer.render(this.scene, this.camera);
+    this.place();
+  };
+
+  private place(): void {
     const { clientWidth: w, clientHeight: h } = this.host;
     const p = new THREE.Vector3();
+    const moving: { l: Label; x: number; y: number; tight: boolean }[] = [];
+    const fixed: Tag[] = [];
     for (const l of this.labels) {
       p.copy(l.at).project(this.camera);
       const on = p.z < 1 && Math.abs(p.x) < 1.02 && p.y > -1.02 && p.y < (l.side === "over" ? 0.92 : 1.02) && l.shown();
       l.el.style.visibility = on ? "visible" : "hidden";
-      if (on && l.width) l.el.classList.toggle("net3d-tight", (l.width * this.pixels.value) / this.renderer.getPixelRatio() / this.camera.position.distanceTo(l.at) < 58);
-      if (on) l.el.style.transform = `translate(${((p.x + 1) * w) / 2}px, ${((1 - p.y) * h) / 2}px) ${SHIFT[l.side]}`;
+      if (!on) continue;
+      const [x, y] = [((p.x + 1) * w) / 2, ((1 - p.y) * h) / 2];
+      const tight = !!l.width && (l.width * this.pixels.value) / this.renderer.getPixelRatio() / this.camera.position.distanceTo(l.at) < 58;
+      if (l.room === "moves") {
+        moving.push({ l, x, y, tight });
+        continue;
+      }
+      this.put(l, x, y, tight);
+      if (l.room === "stays") {
+        const [width, height] = this.sizes(l)[0]!;
+        fixed.push({ x: x + width / 2, y: y - height - 6, w: width, h: height });    // "corner": over the point
+      }
     }
-  };
+    const tag = (q: (typeof moving)[number]): Tag => {
+      const [width, height] = this.sizes(q.l)[q.tight ? 1 : 0]!;
+      return { x: q.x, y: q.y + 4, w: width, h: height };       // "under": 4 px below the point
+    };
+    crowded(moving.map(tag), fixed).forEach((hit, i) => (moving[i]!.tight ||= hit));
+    stagger(moving.map(tag), fixed).forEach((down, i) => {
+      const q = moving[i]!;
+      if (down === null) q.l.el.style.visibility = "hidden";
+      else this.put(q.l, q.x, q.y + down, q.tight);
+    });
+  }
+
+  private put(l: Label, x: number, y: number, tight: boolean): void {
+    if (l.width) l.el.classList.toggle(TIGHT, tight);
+    if (l.side === "right") l.el.style.maxWidth = `min(${RIGHT}px, ${Math.max(0, this.host.clientWidth - x - 20)}px)`;
+    l.el.style.transform = `translate(${x}px, ${y}px) ${SHIFT[l.side]}`;
+  }
+
+  /** Measured once: reading a size on every frame would lay the page out again each time. */
+  private sizes(l: Label): [number, number][] {
+    l.sizes ??= [false, true].map((tight) => {
+      l.el.classList.toggle(TIGHT, tight);
+      return [l.el.offsetWidth, l.el.offsetHeight];
+    });
+    return l.sizes;
+  }
 }
