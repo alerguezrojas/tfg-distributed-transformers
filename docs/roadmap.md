@@ -43,6 +43,9 @@ cambió el código).
    en `cli_*.py` y `commands.py`. Con eso están las doce; **siguiente:** publicarlas como versión (1.17.0).
    **Corregido (24/12):** el batch que sugiere `--convergence-study`, que salía siempre 8; ahora usa la fórmula
    del artículo tras el mini-entrenamiento. La web sigue sin enseñarlo.
+   **Copias entre particiones (24/12):** 89 de las 1590 biopsias de test de PANDA tienen un corte casi igual en
+   train; los modelos las aciertan más, pero el QWK solo baja 0,002 de media al quitarlas
+   ([`copias.md`](datasets/copias.md)). **Decisión del autor:** si las próximas particiones deben agruparlas.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -1000,7 +1003,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los
         runs que solo difieren en la semilla (`src/runs/seed_agg.py`).
   - [ ] Métricas por *rank* en DDP (rezagados; cómputo frente a comunicación).
-  - [ ] Duplicados y fuga entre particiones (hash/embeddings; por paciente).
+  - [x] Duplicados y fuga entre particiones: `paravit copies` y página del dataset (24/12,
+        [copias.md](datasets/copias.md)). Falta BigEarthNet.
   - [ ] Perfil puntual con `torch.profiler` (traza Perfetto) y exportador opcional a TensorBoard.
 - [ ] Esquema estándar de cada medida: huella de hardware y software, configuración, throughput
       estable, pico de VRAM, potencia y **espera del DataLoader** (nuevos eventos del flujo).

@@ -3763,6 +3763,40 @@
         "title": "DatasetBest",
         "type": "object"
       },
+      "DatasetCopies": {
+        "description": "Samples repeated, or nearly, in the dataset (``paravit copies``, docs/datasets/copias.md).",
+        "properties": {
+          "different_label": {
+            "description": "Groups of copies whose samples do not all have the same label.",
+            "title": "Different Label",
+            "type": "integer"
+          },
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "reading": {
+            "description": "What it means for the test metric, in the language of the request.",
+            "title": "Reading",
+            "type": "string"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/SplitCopies"
+            },
+            "title": "Splits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reading",
+          "groups",
+          "different_label",
+          "splits"
+        ],
+        "title": "DatasetCopies",
+        "type": "object"
+      },
       "DatasetData": {
         "description": "Whether the dataset is on this machine, and what to do when it is not.",
         "properties": {
@@ -4332,6 +4366,17 @@
             "title": "Classes",
             "type": "array"
           },
+          "copies": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetCopies"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when they have not been searched in this dataset."
+          },
           "data": {
             "$ref": "#/components/schemas/DatasetData"
           },
@@ -4410,6 +4455,7 @@
           "data",
           "distribution",
           "examples",
+          "copies",
           "runs"
         ],
         "title": "DatasetView",
@@ -13620,6 +13666,43 @@
           "available"
         ],
         "title": "SpeedupView",
+        "type": "object"
+      },
+      "SplitCopies": {
+        "properties": {
+          "copies": {
+            "description": "Samples with a copy anywhere in the dataset.",
+            "title": "Copies",
+            "type": "integer"
+          },
+          "in_train": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Samples with a copy in train (null for train itself).",
+            "title": "In Train"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "split": {
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "split",
+          "n",
+          "copies",
+          "in_train"
+        ],
+        "title": "SplitCopies",
         "type": "object"
       },
       "SplitDistribution": {

@@ -25,7 +25,8 @@ from src.api.profiles import ProfileStore
 from src.api.service import RunStore, state_label
 from src.data.cards import DatasetCard, card_of
 from src.explore.local import DATASET_BYTES
-from src.i18n import fmt_int, tr
+from src.i18n import fmt_int, pct, tr
+from src.explore import copies
 from src.explore import dataset_local as local
 from src.explore.data_paths import FAMILY_KEY, bigearthnet_paths, dataset_location, root_key
 from src.explore.dataset_stats import class_distribution_approximate
@@ -340,7 +341,7 @@ class DatasetCatalog:
             sizes=sizes, size_source=size_source, external=card.external,
             facts=self._facts(info, card, data), links=_links(card), data=data,
             distribution=self._distribution(info, card, found),
-            examples=self._example_list(info, card, found, images),
+            examples=self._example_list(info, card, found, images), copies=_copies(name),
             runs=self._runs(info, rows))
 
     def _facts(self, info: Info, card: DatasetCard, data: ds.DatasetData) -> list[ds.DatasetFact]:
@@ -512,6 +513,31 @@ class DatasetCatalog:
             best=[ds.DatasetRunRow(run_id=r.id, title=r.title, model=r.model, started_at=r.started_at,
                                    best_val=r.best_val, test=r.test, state=r.state, state_label=state_label(r.state))
                   for r in top])
+
+
+def _copies(name: str) -> ds.DatasetCopies | None:
+    found = copies.report(name)
+    if found is None:
+        return None
+    splits = [ds.SplitCopies(split=s, n=c["n"], copies=c["copies"],
+                             in_train=None if s == "train" else len(c["in_train"]))
+              for s, c in found["splits"].items()]
+    test = next((s for s in splits if s.split == "test"), None)
+    if test is None or not test.in_train:
+        reading = tr("No test sample has a copy in train.", "Ninguna muestra de test tiene una copia en train.")
+    elif test.in_train * 100 < test.n:
+        reading = tr("Only {k} of the {n} test samples with a copy in train: too few to change the metric.",
+                     "Solo {k} de las {n} muestras de test con una copia en train: muy pocas para cambiar la métrica.",
+                     k=fmt_int(test.in_train), n=fmt_int(test.n))
+    else:
+        share = 100 * test.in_train / test.n
+        reading = tr("{k} of the {n} test samples ({p}) have a copy in train: getting those right is partly "
+                     "memory, so the test metric may be better than it should.",
+                     "{k} de las {n} muestras de test ({p}) tienen una copia en train: acertarlas es en parte "
+                     "memoria, así que la métrica de test puede salir mejor de lo debido.",
+                     k=fmt_int(test.in_train), n=fmt_int(test.n), p=pct(fmt_int(share, 0 if share >= 10 else 1)))
+    return ds.DatasetCopies(reading=reading, groups=found["groups"], different_label=found["different_label"],
+                            splits=splits)
 
 
 def _links(card: DatasetCard) -> list[ds.DatasetLink]:

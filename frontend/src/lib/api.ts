@@ -105,6 +105,7 @@ export type ModelStage = components["schemas"]["ModelStage"];
 export type ModelView = components["schemas"]["ModelView"];
 export type DatasetRow = components["schemas"]["DatasetRow"];
 export type DatasetView = components["schemas"]["DatasetView"];
+export type DatasetCopies = components["schemas"]["DatasetCopies"];
 export type DatasetSizes = components["schemas"]["DatasetSizes"];
 export type DatasetDistribution = components["schemas"]["DatasetDistribution"];
 export type SplitDistribution = components["schemas"]["SplitDistribution"];

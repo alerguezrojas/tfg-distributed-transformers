@@ -60,6 +60,9 @@ entrenó**. `train.csv` **no trae identificador de paciente**, así que la
 partición es **por biopsia**: si un paciente aportó varias, pueden caer en train y test a la vez
 y el resultado saldría algo inflado. Es una limitación conocida del dataset público.
 
+**Copias (24/12/2026):** 89 de las 1590 biopsias de test tienen en train un corte casi igual, probablemente de la
+misma biopsia. Quitarlas cambia el QWK en 0,002 de media ([`copias.md`](copias.md)).
+
 ## Lector y configuración
 
 `src/data/panda.py` registra `panda`. El Dataset carga el mosaico y lo **reescala a

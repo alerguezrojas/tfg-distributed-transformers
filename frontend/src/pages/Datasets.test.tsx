@@ -158,6 +158,20 @@ describe("Dataset page", () => {
     expect(screen.getAllByText("Show as a table").length).toBeGreaterThan(0);
   });
 
+  it("says how many test samples are also in train, and nothing where it was not searched", async () => {
+    mockApi(API);
+    const { unmount } = renderAt("/datasets/panda");
+    const table = await screen.findByRole("table", { name: "Copies between splits" });
+    expect(within(table).getByRole("row", { name: "Test 1,590 156 87" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: "Training 7,433 650 –" })).toBeInTheDocument();
+    expect(screen.getByText(/87 of the 1,590 test samples/)).toBeInTheDocument();
+    expect(screen.getByText(/Groups of copies with different labels: 3 of 465/)).toBeInTheDocument();
+    unmount();
+    renderAt("/datasets/medmnist_chest");
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Copies between splits")).toBeNull();
+  });
+
   it("changes the split and keeps it in the address", async () => {
     mockApi(API);
     renderAt("/datasets/panda");

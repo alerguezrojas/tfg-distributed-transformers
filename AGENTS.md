@@ -19,7 +19,7 @@ multi-dataset y mejora del predictor analítico con medidas de más máquinas.
 ```bash
 uv sync                                  # entorno (Python 3.12, gestionado con uv)
 uv run pytest -q                         # tests: solo CPU, sin GPU ni dataset (~1,5 min)
-uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | compact | import | web | download | menu
+uv run paravit.py --help                 # CLI: train | estimate | benchmark | eval | predict | compare-preds | select-ensemble | arch | runs | report | health | copies | compact | import | web | download | menu
 uv run paravit.py estimate --model vit_base_patch16_224 --gpu "Tesla T4" --strategy ddp --n-gpus 2
 uv run paravit.py train --strategy single --config configs/train.yaml --dry-run   # ver el comando sin ejecutar
 uv run paravit.py web                    # la web (API + frontend construido), en 127.0.0.1:8600
@@ -33,7 +33,7 @@ basta un modelo pequeño: `--model vit_tiny_patch16_224 --epochs 1`.
 | Ruta | Responsabilidad |
 |---|---|
 | `src/data/` | Fichas de dataset (`DatasetSpec`) y su registro por nombre (`data.name`): BigEarthNet, MedMNIST y PANDA (más SICAPv2 y Arvaniti, solo validación externa); `image_io.py` lee imágenes sueltas (`predict`) |
-| `src/explore/` | Datasets y explorar (sin torch): datos de esta máquina según los perfiles (`data_paths.py`, `dataset_*.py`), catálogo de redes de timm (`timm_catalog.json`, `catalog.py`, `families.py`) y de datasets de MedMNIST, lo ya descargado (`local.py`) y la descarga verificada (`fetch.py`) |
+| `src/explore/` | Datasets y explorar (sin torch): datos de esta máquina según los perfiles (`data_paths.py`, `dataset_*.py`), catálogo de redes de timm (`timm_catalog.json`, `catalog.py`, `families.py`) y de datasets de MedMNIST, lo ya descargado (`local.py`), la descarga verificada (`fetch.py`) y las copias entre particiones (`copies.py` sobre `src/analysis/copies.py`; `paravit copies`, [cómo](docs/datasets/copias.md)) |
 | `src/models/` | `arch_spec.py` (descripción formal de la red leída del modelo, para la figura de `src/views/arch_figure.py`), `TimmClassifier` (backbone + cabeza), registro de backbones no timm (`backbones.py`: `BackboneSpec`, `hf:`; [guía](docs/modelos/README.md)), `cards.py` + `sheets.json` (fichas de la página Modelos; las cifras las mide `scripts/build_model_sheets.py`), `elastic.py` (MatViT: ViT de timm con FFN anidado y sus submodelos; `scripts/elastic_cost_study.py` mide su coste), optimizador LLRD, `ModelParallelViT` |
 | `src/training/` | `Trainer` y subclases por estrategia (DDP, heterogéneo, model-parallel), `TrainingSessionBuilder`, tareas (`tasks.py`), pérdidas, métricas |
 | `src/training/fsdp_trainer.py` | Estrategia `fsdp` (FSDP2): `shard_model` (bloques de `xray.block_modules` + raíz, antes del optimizador), `FSDPTrainer`, checkpoints completos desde el rank 0 |

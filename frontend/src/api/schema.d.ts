@@ -3386,6 +3386,26 @@ export interface components {
             title: string;
         };
         /**
+         * DatasetCopies
+         * @description Samples repeated, or nearly, in the dataset (``paravit copies``, docs/datasets/copias.md).
+         */
+        DatasetCopies: {
+            /**
+             * Different Label
+             * @description Groups of copies whose samples do not all have the same label.
+             */
+            different_label: number;
+            /** Groups */
+            groups: number;
+            /**
+             * Reading
+             * @description What it means for the test metric, in the language of the request.
+             */
+            reading: string;
+            /** Splits */
+            splits: components["schemas"]["SplitCopies"][];
+        };
+        /**
          * DatasetData
          * @description Whether the dataset is on this machine, and what to do when it is not.
          */
@@ -3663,6 +3683,8 @@ export interface components {
         DatasetView: {
             /** Classes */
             classes: string[];
+            /** @description Null when they have not been searched in this dataset. */
+            copies: components["schemas"]["DatasetCopies"] | null;
             data: components["schemas"]["DatasetData"];
             distribution: components["schemas"]["DatasetDistribution"];
             examples: components["schemas"]["DatasetExamples"];
@@ -7614,6 +7636,23 @@ export interface components {
              */
             rows: components["schemas"]["SpeedupRow"][];
             scaling?: components["schemas"]["ScalingView"] | null;
+        };
+        /** SplitCopies */
+        SplitCopies: {
+            /**
+             * Copies
+             * @description Samples with a copy anywhere in the dataset.
+             */
+            copies: number;
+            /**
+             * In Train
+             * @description Samples with a copy in train (null for train itself).
+             */
+            in_train: number | null;
+            /** N */
+            n: number;
+            /** Split */
+            split: string;
         };
         /** SplitDistribution */
         SplitDistribution: {

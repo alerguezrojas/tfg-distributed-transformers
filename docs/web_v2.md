@@ -1109,6 +1109,9 @@ Rutas `/datasets` (índice) y `/datasets/:name`; API en `src/api/datasets.py` (l
   runs (los 8 primeros por la métrica principal del dataset; mismas cifras que `/api/runs/best`, con
   enlaces a Compare y a `/runs?dataset=`) y ficha (tarea, métrica, pérdida, hospitales, entrada,
   licencia, fuente, perfil de máquina y carpeta).
+- **Copias entre particiones:** cuántas muestras de cada partición están repetidas y cuántas tienen una copia en
+  train, leído de `src/explore/copies.json` ([cómo se buscan](datasets/copias.md)). Sin búsqueda hecha, la
+  sección no sale.
 - **De dónde sale cada cifra:** las clases, la tarea y los canales, del registro (un proceso hijo,
   `profile_worker catalog`, con caché en disco ligada a la fecha de `src/data/*.py`: la API sigue sin
   torch); licencia, fuente y tamaños de referencia, de `src/data/cards.py`; los tamaños y las cuentas
