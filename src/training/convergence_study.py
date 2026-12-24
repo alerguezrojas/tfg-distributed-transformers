@@ -82,6 +82,9 @@ class StudyReport:
     pretrained: bool = False    # pesos con los que empieza la red medida
 
 
+PROBE_IMAGES = 64        # imágenes fijas con las que el barrido de LR mide la loss
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 # Batch crítico (puro, testeable sin GPU)
 # ═════════════════════════════════════════════════════════════════════════════
@@ -213,45 +216,55 @@ class ConvergenceStudy:
         self._task = task or MultiLabelTask()
         self._criterion = self._task.build_criterion()
 
+    @staticmethod
+    def _endless(loader: DataLoader):
+        while True:
+            yield from loader
+
+    @torch.no_grad()
+    def _loss_on(self, net: nn.Module, batches: list) -> float:
+        """Loss media por imagen de ``batches``."""
+        total = sum(self._criterion(net(x.to(self._device)), y.to(self._device)).item() * len(y) for x, y in batches)
+        return total / sum(len(y) for _, y in batches)
+
     # ── LR range test ─────────────────────────────────────────────────────────
 
     def lr_range_test(
         self, model: nn.Module, loader: DataLoader,
         lr_min: float = 1e-7, lr_max: float = 1.0, n_steps: int = 20,
     ) -> LRRangeResult:
-        """Barre LR exponencialmente y mide la loss en cada paso (Smith 2017)."""
+        """Barre LR exponencialmente y mide la loss tras cada paso (Smith 2017).
+
+        La loss se mide siempre sobre las mismas imágenes, que no se entrenan: con un batch distinto en cada
+        paso, el ruido entre batches pequeños decidía el LR sugerido.
+        """
         net = copy.deepcopy(model).to(self._device)
         net.train()
         opt = torch.optim.AdamW(net.parameters(), lr=lr_min)
+        batches = self._endless(loader)
+        probe = [next(batches)]
+        while sum(len(labels) for _, labels in probe) < PROBE_IMAGES:
+            probe.append(next(batches))
 
         mult = (lr_max / lr_min) ** (1 / max(1, n_steps - 1))
         lrs, losses = [], []
         lr = lr_min
-        data_iter = iter(loader)
         diverged_lr = None
-        best_loss = float("inf")
+        best_loss = self._loss_on(net, probe)
 
         for _ in range(n_steps):
-            try:
-                images, labels = next(data_iter)
-            except StopIteration:
-                data_iter = iter(loader)
-                images, labels = next(data_iter)
-            images = images.to(self._device)
-            labels = labels.to(self._device)
-
+            images, labels = next(batches)
             for g in opt.param_groups:
                 g["lr"] = lr
             opt.zero_grad()
-            loss = self._criterion(net(images), labels)
-            loss.backward()
+            self._criterion(net(images.to(self._device)), labels.to(self._device)).backward()
             opt.step()
 
-            lv = loss.item()
+            lv = self._loss_on(net, probe)
             lrs.append(lr)
             losses.append(lv)
             best_loss = min(best_loss, lv)
-            if lv > best_loss * 4 and diverged_lr is None and len(losses) > 3:
+            if lv > best_loss * 4 and len(losses) > 3:
                 diverged_lr = lr
                 break
             lr *= mult
