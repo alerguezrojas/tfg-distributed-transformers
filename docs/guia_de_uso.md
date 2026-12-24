@@ -177,7 +177,7 @@ Opciones principales:
 | `--fn` | `timing,energy` | Cronometraje por fase y energía de todas las GPU del run |
 | `--monitor` | | Monitor de predicciones: en cada época guarda qué predice el modelo para un subconjunto fijo de validación (con miniaturas), su pérdida por imagen, mapas Grad-CAM y estadísticas por capa; los *embeddings*, solo en algunas épocas (`monitor.embeddings_every`, [detalle](inspeccion.md)). No cambia el entrenamiento |
 | `--xray` | | Radiografía: en cada época inspeccionada guarda una muestra seguida bloque a bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso de entrenamiento módulo a módulo (estadísticos, gradientes y tiempos medidos). Implica `--monitor`; se ajusta con `monitor.xray` ([detalle](inspeccion.md), [diseño](diseno_radiografia.md)) |
-| (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
+| (config) `monitor.alerts` | | Alertas en el flujo de eventos (NaN, divergencia, sobreajuste, gradientes, atención o tokens colapsados, neuronas apagadas, cuello de I/O, GPU al límite); activas por defecto, `monitor.alerts.enabled: false` las apaga y cada umbral se ajusta ([detalle](inspeccion.md#alertas)) |
 | `--n-gpus`, `--nnodes`, `--node-rank`, `--master-addr`, `--master-port` | | Coordinación multi-GPU y multi-nodo |
 | `--dry-run` | | Imprime el comando final sin ejecutarlo |
 | `--detach`, `--queue`, `--gpus` | | Lanza en segundo plano como un job, o lo pone en la cola (ver abajo) |

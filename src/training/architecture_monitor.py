@@ -530,6 +530,7 @@ class ArchitectureMonitor(TrainingListener):
             if "eff_rank" in vals and vals.get("rank_dim", 0) > 0:
                 rec["eff_rank"] = vals["eff_rank"]
                 rec["eff_rank_frac"] = vals["eff_rank"] / vals["rank_dim"]
+                rec["rank_dim"] = int(vals["rank_dim"])
             modules.append(rec)
         attention = [{"id": key, "entropy": attention_entropy(q, k, s)}
                      for key, (q, k, s) in self._qk.items()]

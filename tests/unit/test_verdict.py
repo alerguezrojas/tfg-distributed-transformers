@@ -428,3 +428,13 @@ def test_repeated_alert_over_several_epochs_says_where_it_starts_and_ends():
     assert out == ["Update/weight ratio out of range from epoch 1 to 6 (5 times)"]
     same = [_alert("update_ratio_out_of_range", 1)] * 2
     assert group_alerts(same) == ["Update/weight ratio out of range at epoch 1 (2 times)"]
+
+
+def test_a_collapsed_attention_is_serious_and_counted_by_blocks():
+    alerts = [_alert("attention_uniform", 1, group=f"blocks.{i}") for i in (9, 10, 11, 11)]
+    snap = _snap([0.6, 0.5], alerts=[*alerts, _alert("units_off", 2, group="blocks.9.mlp.act")])
+    assert verdict(snap, NOW).state is State.RUNNING_PROBLEM
+    assert problem_levels(snap) == ["serious", "info"]
+    assert group_alerts(snap.alerts) == [
+        "The attention became uniform in 3 parts of the network, from epoch 1",
+        "Almost all the neurons are silent in 1 part of the network, from epoch 2"]

@@ -24,6 +24,10 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Añadido
 
+- **Alertas de colapso**: con `--monitor` se avisa cuando la atención de un bloque se vuelve uniforme
+  (`attention_uniform`) o sus tokens quedan casi iguales (`rank_collapse`), y con `--xray` cuando una capa
+  tiene casi todas las neuronas apagadas (`units_off`). Umbrales sacados de runs reales
+  ([`docs/inspeccion.md`](docs/inspeccion.md#de-dónde-salen-los-umbrales-de-colapso-24122026)).
 - **Copias entre particiones** (`paravit copies`, y en la página de cada dataset): cuántas muestras de test
   tienen en train la misma imagen o casi. En PANDA son 89 de 1590 y el QWK apenas cambia al quitarlas; en
   BreastMNIST, 58 de 156 ([`docs/datasets/copias.md`](docs/datasets/copias.md)).

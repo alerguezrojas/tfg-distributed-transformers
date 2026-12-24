@@ -670,7 +670,7 @@ export const en = {
   "alerts.colMessage": "Message",
   "alerts.noMatch": "No alert matches the filter.",
   "alerts.shown": "{n} of {total} shown, oldest first. The most recent {kept} alerts are kept.",
-  "alerts.how": "The trainer raises an alert when a health rule fires: a NaN or diverging loss, overfitting, exploding gradients, an update ratio out of range, a starved data loader or a hot or full GPU. The summary groups repeats into one phrase per kind, as the run's verdict does. Critical alerts are the ones that usually need action.",
+  "alerts.how": "The trainer raises an alert when a health rule fires: a NaN or diverging loss, overfitting, exploding gradients, an update ratio out of range, blocks whose attention becomes uniform or whose tokens become nearly identical, layers with almost all their neurons silent, a starved data loader or a hot or full GPU. The summary groups repeats into one phrase per kind, as the run's verdict does. Critical alerts are the ones that usually need action.",
 
   // Errors page and shared pieces
   "err.title": "Errors",

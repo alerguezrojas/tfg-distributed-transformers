@@ -59,6 +59,10 @@ monitor:
     gpu_mem_pct: 95.0             # memoria de GPU usada (%)
     gpu_temp_c: 85.0              # temperatura de GPU (°C)
     throughput_drop_factor: 0.5   # muestras/s < k × mediana de las épocas anteriores
+    attention_uniform_min: 0.99   # entropía media de un bloque por encima de esto: mira a todo por igual
+    rank_collapse_max: 2.0        # rango efectivo por debajo de esto: tokens casi iguales
+    collapse_patience: 5          # medidas de `activations` seguidas de cualquiera de las dos (y 40 batches)
+    units_off_max: 0.95           # fracción de neuronas apagadas de una activación (con --xray)
   xray:                   # radiografía: una muestra y un paso, capa a capa (todas opcionales)
     enabled: false        # también con --xray
     samples: 4            # imágenes del panel de Grad-CAM que se siguen (las S primeras)
@@ -94,12 +98,12 @@ monitor de predicciones (`monitor.every`). La muestra sale del panel de Grad-CAM
 | `system` | `gpus`: lista de `{index, uuid, name, util_pct, mem_used_mb, mem_total_mb, power_w, temp_c, sm_clock_mhz}`; `cpu_pct` (equipo), `ram_used_pct`, `proc_cpu_pct`, `proc_rss_mb` | Cada `system_interval_s` s desde un hilo aparte (sin NVML: `gpus` vacío) |
 | `monitor_start` | `dir` (relativo al log), `samples`, `panel`, `classes`, `full_val`, `embedding_dim` | Al empezar el run, si el monitor está activo |
 | `inspection` | `epoch`, `file` (relativo al log), `seconds` (lo que tardó la captura) | Tras cada época inspeccionada |
-| `xray` | `epoch`, `files` (relativos al log: `xray_<EEE>.npz` y, si se capturó el paso, `step_<EEE>.npz`), `seconds` (lo que tardó la captura de la muestra más la escritura del paso, para el coste de la inspección) | Tras cada época inspeccionada, si `monitor.xray` ([diseño](diseno_radiografia.md)) |
+| `xray` | `epoch`, `files` (relativos al log: `xray_<EEE>.npz` y, si se capturó el paso, `step_<EEE>.npz`), `seconds` (lo que tardó la captura de la muestra más la escritura del paso, para el coste de la inspección) y, si se capturó el paso, `units` (lista de `{id, units_off, vectors}`: fracción de neuronas apagadas tras cada activación y con cuántos vectores se midió) | Tras cada época inspeccionada, si `monitor.xray` ([diseño](diseno_radiografia.md)) |
 | `flow` | `epoch`, `step`, `snapshots` (fotos tomadas en la época), `files` (las dos últimas), `seconds` (lo que costaron) | Tras cada época con fotos, si `monitor.xray.flow` y la red es una ViT estándar ([diseño](diseno_red3d.md)) |
 | `layers` | `epoch`, `batch`, `groups`: lista de `{name, grad_norm, weight_norm, update_ratio}` | Cada `log_batch_every` batches, si `monitor.layers` |
 | `histograms` | `epoch`, `kind` (`"weights"` o `"gradients"`), `groups`: lista de `{name, edges (33), counts (32)}` | Al final de cada época, si `monitor.layers`: un evento de pesos y otro de gradientes del **último batch** de la época (los grupos sin gradiente o con NaN/inf no aparecen). Los eventos anteriores a `kind` eran de pesos |
 | `architecture` | `family` (`vit`, `swin`, `cnn`, `other`), `model`, `img_size`, `in_chans`, `nodes`: lista de `{id, kind, cls, params, shape, parts, heads}`; `kind` ∈ `token`, `embed`, `block`, `stage`, `norm`, `head`; `parts`: `{id, label, cls, params, shape}`; `spec`: descripción formal de la red (ver `docs/eventos.md`) | Una vez, tras el primer batch capturado, si `monitor.architecture` |
-| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update, eff_rank, eff_rank_frac}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma; `eff_rank` y `eff_rank_frac` solo en bloques y etapas), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
+| `activations` | `epoch`, `batch`, `modules`: lista de `{id, act_rms, grad_rms, rel_update, eff_rank, eff_rank_frac, rank_dim}` (nodos y partes; `rel_update` solo en nodos con entrada y salida de igual forma; `eff_rank` y `eff_rank_frac` solo en bloques y etapas), `attention`: lista de `{id, entropy}` (una entropía normalizada por cabeza) | El primer batch de cada época y el siguiente a cada `layers` (cada `log_batch_every`), si `monitor.architecture` |
 | `alert` | `level` (`"warning"` o `"critical"`), `code`, `message` (inglés), `epoch`, `batch`, `value`, `threshold`, `group` (ver [Alertas](#alertas)) | Cuando una regla salta por primera vez, o de nuevo tras dejar de cumplirse |
 
 **`batch`** añade a `metrics`: `data_time_s` (espera del DataLoader en ese batch), `step_time_s`
@@ -291,7 +295,7 @@ cada hallazgo nuevo. **Contrato del evento** (esquema v1; los campos de abajo si
 | `code` | str | Identificador estable de la regla (tabla siguiente) |
 | `message` | str | Frase en inglés legible, con las cifras |
 | `epoch` | int o null | Época en que se detectó (la del bucle); `null` si no aplica |
-| `batch` | int o null | Batch dentro de la época, si la regla mira batches (`nan_loss` con batch hook, `grad_explosion`, `update_ratio_out_of_range`); `null` si es de época o de sistema |
+| `batch` | int o null | Batch dentro de la época, si la regla mira batches (`nan_loss` con batch hook, `grad_explosion`, `update_ratio_out_of_range`, `attention_uniform`, `rank_collapse`); `null` si es de época o de sistema |
 | `value` | float o null | Valor medido. `null` si no es representable en JSON (NaN/inf) |
 | `threshold` | float o null | Umbral que se ha superado (ya multiplicado por el factor, p. ej. `2 × mejor`) |
 | `group` | str o null | Instancia dentro del código: grupo de capas, `gpu<N>` o `train`/`val`; `null` si es global. Campo aditivo (no estaba en el contrato mínimo): un lector que no lo conozca lo ignora |
@@ -303,6 +307,9 @@ cada hallazgo nuevo. **Contrato del evento** (esquema v1; los campos de abajo si
 | `overfitting` | warning | La de validación sube 3 épocas seguidas mientras la de train baja | `epoch_end` |
 | `grad_explosion` | warning | Norma del gradiente de un grupo (`group` = capa) o del modelo entero (`group` `total`) > 100 × su mediana reciente (mínimo 5 muestras). Un gradiente no finito con pérdida finita es un paso que el `GradScaler` (fp16) salta: se ignora | `layers`; norma total del batch hook |
 | `update_ratio_out_of_range` | warning | Ratio actualización/peso fuera de [1e-7, 1e-1] en 3 muestras seguidas | `layers` |
+| `attention_uniform` | warning | Un bloque que ya distinguía unos tokens de otros (entropía media de sus cabezas < 0,90 en alguna medida) pasa a mirarlos todos por igual: > 0,99 en 5 medidas seguidas y al menos 40 batches (`group` = bloque) | `activations` |
+| `rank_collapse` | warning | Rango efectivo de la salida de un bloque < 2 en 5 medidas seguidas y al menos 40 batches: sus tokens son casi iguales (`group` = bloque) | `activations` |
+| `units_off` | warning | Más del 95 % de las neuronas de una activación no pasan de 0 en ningún token de las 2 imágenes radiografiadas (`group` = módulo) | `xray` (solo con `--xray`) |
 | `dataloader_bound` | warning | `data_wait_frac` de la época > 0,3 | `epoch_end.train` |
 | `gpu_memory_high` | warning | Memoria usada > 95 % del total (`group` `gpu<N>`) | `system` |
 | `gpu_temp_high` | warning | Temperatura > 85 °C (`group` `gpu<N>`) | `system` |
@@ -310,7 +317,8 @@ cada hallazgo nuevo. **Contrato del evento** (esquema v1; los campos de abajo si
 
 Reglas de emisión:
 - Una alerta se emite **una vez por (`code`, `group`)** y se **re-arma** solo cuando la condición
-  deja de cumplirse (una evaluación sin hallazgo para ese par). Mientras persiste no se repite.
+  deja de cumplirse (una evaluación sin hallazgo para ese par). Mientras persiste no se repite, salvo
+  `attention_uniform` y `rank_collapse`: una vez por época mientras duren, para que el veredicto no los olvide.
   Una regla que afecta a muchos grupos (p. ej. ratio de actualización) emite un evento por grupo.
 - `update_ratio_out_of_range` y `grad_explosion` por capa solo se evalúan si hay eventos `layers`
   (`monitor.layers`). `grad_explosion` con `group` `total` usa la norma global del gradiente
@@ -323,7 +331,7 @@ Reglas de emisión:
 - El NaN por batch usa el *batch hook* **solo si el `Trainer` ya tiene alguno** (monitor de
   batches o de capas): no fuerza cálculo por batch. Sin hooks se detecta al final de la época. Un
   run con NaN no se detiene: sigue o termina como lo haría sin alertas.
-- Los eventos `system` y `layers` llegan al `AlertMonitor` porque este se suscribe al sink
+- Los eventos `system`, `layers`, `activations` y `xray` llegan al `AlertMonitor` porque este se suscribe al sink
   (`JsonlEventSink.subscribe`); ni el muestreador ni el monitor de capas saben de alertas. Una
   alerta de GPU sale desde el hilo del muestreador; que no aparezca después de `run_end` depende
   de que el muestreador se pare a tiempo (espera de hasta 5 s en `on_fit_end`).
@@ -335,6 +343,52 @@ Reglas de emisión:
   normalización y los grupos más bajos del ViT bajan de 1e-6 sin que haya ningún problema (visto
   en DermaMNIST, vit_tiny, época 5: `backbone.norm` ≈ 2e-7…2e-6). Por eso el límite inferior por
   defecto es 1e-7; se ajusta con `update_ratio_min`.
+
+### De dónde salen los umbrales de colapso (24/12/2026)
+
+De los eventos de 53 runs guardados (15 469 medidas; ViT, DeiT3, Swin, SwinV2, ConvNeXt,
+ResNet, EfficientNet, XCiT e HistoEncoder, ajuste fino y desde cero) y de entrenamientos cortos de DermaMNIST (2 épocas, batch 32,
+sin *warmup*) con el *learning rate* forzado hasta estropearlos:
+
+| Red, *learning rate* | Mejor AUC | Aviso | Papel |
+|---|---|---|---|
+| 53 runs guardados | normal | ninguno | fijar umbrales |
+| ViT-Ti, 0,0001 y 0,003 | 0,931 y 0,920 | ninguno | fijar umbrales |
+| ViT-Ti, 0,03 | 0,665 | atención en 7 bloques; rango en 1, época 2 | fijar umbrales |
+| ViT-Ti (otra semilla), 0,0003 | 0,945 | ninguno | comprobar |
+| ViT-S, 0,0003 | 0,949 | ninguno | comprobar |
+| ViT-Ti, 0,01 | 0,917 | atención en 4 bloques; neuronas apagadas | comprobar |
+| ViT-Ti (otra semilla), 0,03 | 0,776 | atención en 6 bloques | comprobar |
+| ViT-S, 0,03 | 0,700 | atención en 1 bloque | comprobar |
+| DeiT3-S, 0,03 | 0,638 | atención en 4 bloques; neuronas apagadas | comprobar |
+| Swin-T, 0,03 | 0,522 | **ninguno** | comprobar |
+
+En todos los que avisan, el primer aviso llega en el batch 51 de la primera época: lo antes posible midiendo
+cada 10 batches (la primera medida y cinco seguidas).
+Esos runs de prueba no se guardan en el repositorio; se repiten en menos de un minuto (ViT-Ti, 3060 Ti) con
+`python scripts/train_single_gpu.py --config configs/medmnist_derma_local.yaml --monitor --xray --epochs 2
+--batch-size 32 --set training.warmup_epochs=0 --set training.lr=0.01`.
+
+- **Hay que perder el foco, no carecer de él.** Los ViT, DeiT3 y Swin entrenados desde cero empiezan
+  con atención uniforme y pueden seguir así tres épocas. Por eso solo cuenta un bloque que haya estado por
+  debajo de 0,90. Algunos bajan de ahí mientras aprenden (hasta 0,75) y vuelven a > 0,99 hasta tres medidas
+  seguidas sin que pase nada: de eso protege la paciencia.
+- **La paciencia son 5 medidas y, además, 40 batches.** Midiendo en todos los batches, 5 medidas serían un
+  instante; un ViT-Ti con 0,003 (AUC 0,920) tuvo la atención uniforme durante 20 batches y se recuperó.
+- **No se avisa por cabeza.** Una sola cabeza puede quedarse en 0,003 (mira un único token) en redes sanas
+  (DeiT3); la media del bloque nunca baja de 0,25. Tampoco se avisa de la entropía cercana a cero: en los
+  colapsos provocados aparece suelta, sin durar.
+- **El rango se mira en valor absoluto**, no como fracción: la fracción baja a 0,016 en redes sanas.
+- **Neuronas apagadas:** en redes preentrenadas sanas hay capas con el 83 % (ConvNeXt-T, ViT-B) y el
+  92 % (ConvNeXt-S), así que un límite intuitivo del 50 % avisaría casi siempre. Solo se juzgan activaciones
+  con al menos 64 vectores: las de *squeeze-excite* (EfficientNet) y la atención de clase de XCiT dan uno por
+  imagen y salen casi todas apagadas en redes sanas. El rango, igual: solo con 16 tokens y canales o más.
+- **Límites:** en Swin `attention_uniform` no sirve: en el run estropeado la atención dejó de depender de la
+  imagen, pero el sesgo de posición y la máscara de las ventanas la dejaron fija entre 0,55 y 0,96, sin
+  llegar a ser uniforme. Los colapsos son todos de DermaMNIST y por *learning rate* alto; `rank_collapse`
+  se apoya en un solo caso y `units_off` en dos de cinco. En XCiT e HistoEncoder no se mide la entropía, así que
+  la regla de la atención no actúa. Al reanudar (`--resume`) se empieza de nuevo: un bloque que ya estaba
+  uniforme no se detecta. Que no haya aviso no prueba que la red esté bien.
 
 ## Veredicto de un run
 
@@ -355,10 +409,11 @@ pantalla con una conclusión. Los adaptadores de `src/runs/verdict_adapters.py` 
 | `RUNNING_PLATEAU` | En marcha sin mejora reciente: dice desde qué época |
 | `NO_DATA` | Todavía no hay nada que resumir |
 
-Alertas **graves**: `nan_loss`, `loss_divergence`, `overfitting` y `grad_explosion`. El resto
+Alertas **graves**: `nan_loss`, `loss_divergence`, `overfitting`, `attention_uniform`, `rank_collapse`
+y `grad_explosion`. El resto
 (`update_ratio_out_of_range`, `dataloader_bound`, `gpu_memory_high`, `gpu_temp_high`,
-`throughput_drop`) son informativas: salen en `problems`, pero no cambian el estado. Las alertas
-repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de importancia (`nan_loss`, `overfitting`,
+`throughput_drop`, `units_off`) son informativas: salen en `problems`, pero no cambian el estado. Las alertas
+repetidas del mismo tipo se agrupan en una sola frase. Se cuentan por orden de importancia (`nan_loss`, `attention_uniform`, `rank_collapse`, `overfitting`,
 `loss_divergence`, `grad_explosion`). Si el run recorta el gradiente (`training.grad_clip`), los
 picos de gradiente pasan a informativos ("Gradient spikes ... (clipped to 1, so harmless)"):
 el recorte evita que dañen el entrenamiento.

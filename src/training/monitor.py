@@ -551,7 +551,7 @@ class PredictionMonitor(TrainingListener):
         step = self.xray_step.results.pop(epoch, None) if self.xray_step is not None else None
         if pending is None and step is None:
             return
-        files, seconds = [], 0.0
+        files, seconds, extra = [], 0.0, {}
         try:
             if pending is not None and pending[0] == epoch:
                 path = self.dir / f"xray_{epoch:03d}.npz"
@@ -565,8 +565,9 @@ class PredictionMonitor(TrainingListener):
         if step is not None:
             files.append(self._rel(step[0]))
             seconds += step[1]
+            extra = {"units": step[2]}
         if files:
-            self._sink.emit("xray", epoch=epoch, files=files, seconds=round(seconds, 3))
+            self._sink.emit("xray", epoch=epoch, files=files, seconds=round(seconds, 3), **extra)
 
     def _cams(self, model, core, device, probs: np.ndarray) -> dict:
         images = torch.stack([self._val[int(self._indices[p])][0] for p in self._panel])

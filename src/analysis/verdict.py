@@ -10,13 +10,14 @@ Alert kinds (``src/training/alerts.py``) are split in two:
 
 * **serious** (``SERIOUS_KINDS``): the run is going wrong. ``nan_loss`` (training diverged),
   ``loss_divergence`` (val loss far above its best), ``overfitting`` (val loss rising while
-  train falls) and ``grad_explosion`` (informative with gradient clipping). Overfitting and loss divergence are informative too when the
+  train falls), ``attention_uniform`` and ``rank_collapse`` (blocks that stopped telling tokens
+  apart) and ``grad_explosion`` (informative with gradient clipping). Overfitting and loss divergence are informative too when the
   selection metric reached its best strictly after the rise began (``_harmless``: the kept
   checkpoint is not affected). One in the last two epochs makes a running run
   ``RUNNING_PROBLEM``.
 * **informative** (everything else): ``update_ratio_out_of_range`` (LLRD and LR decay make the
   low groups sit at ~1e-6, and norm layers go out of range routinely), ``dataloader_bound``,
-  ``gpu_memory_high``, ``gpu_temp_high`` and ``throughput_drop``. They are listed in
+  ``gpu_memory_high``, ``gpu_temp_high``, ``throughput_drop`` and ``units_off``. They are listed in
   ``problems`` but never change the state.
 """
 from __future__ import annotations
@@ -28,10 +29,14 @@ from datetime import datetime, timedelta
 
 from src.i18n import tr
 
-SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "grad_explosion"})
+SERIOUS_KINDS = frozenset({"nan_loss", "loss_divergence", "overfitting", "attention_uniform",
+                           "rank_collapse", "grad_explosion"})
 #: Order in which serious problems are told (the first one is the headline of RUNNING_PROBLEM):
 #: overfitting explains a diverging val loss, and gradient spikes are the least telling.
-_PRIORITY = ("nan_loss", "overfitting", "loss_divergence", "grad_explosion")
+_PRIORITY = ("nan_loss", "attention_uniform", "rank_collapse", "overfitting", "loss_divergence",
+             "grad_explosion")
+#: Alerts about parts of the network, one per part: they are counted by parts, not by times.
+_PART_KINDS = ("attention_uniform", "rank_collapse", "units_off")
 _GRAD = "grad_explosion"
 #: Alerts that come from the validation loss rising: harmless when the selection metric still improved.
 _LOSS_KINDS = ("overfitting", "loss_divergence")
@@ -188,6 +193,9 @@ _BASE_TEXT = {
     "loss_divergence": ("Validation loss diverged", "La pérdida de validación divergió"),
     "update_ratio_out_of_range": ("Update/weight ratio out of range",
                                   "Ratio actualización/peso fuera de rango"),
+    "attention_uniform": ("The attention became uniform", "La atención se volvió uniforme"),
+    "rank_collapse": ("The tokens became nearly identical", "Los tokens se volvieron casi iguales"),
+    "units_off": ("Almost all the neurons are silent", "Casi todas las neuronas están apagadas"),
 }
 #: Spanish phrases of the alert codes that have no English entry above (English falls back to the
 #: code itself).
@@ -345,6 +353,11 @@ def _describe(code: str, group: list[dict], grad_clip: float | None = None,
                   "Picos de gradiente{where}{times} (recortados a {clip:g}, sin efecto)",
                   where=where, times=times, clip=grad_clip)
     base = _base_text(code)
+    if code in _PART_KINDS:
+        parts = len({a.get("group") for a in group})
+        where = tr("in 1 part of the network", "en 1 parte de la red") if parts == 1 else \
+            tr("in {n} parts of the network", "en {n} partes de la red", n=parts)
+        return f"{base} {where}" + (f", {_epoch_ref('from', min(epochs))}" if epochs else "")
     n = len(group)
     times = tr("{n} times", "{n} veces", n=n)
     if not epochs:

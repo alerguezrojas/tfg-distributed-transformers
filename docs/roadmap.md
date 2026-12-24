@@ -47,6 +47,9 @@ cambió el código).
    **Copias entre particiones (24/12):** 89 de las 1590 biopsias de test de PANDA tienen un corte casi igual en
    train; los modelos las aciertan más, pero el QWK solo baja 0,002 de media al quitarlas
    ([`copias.md`](datasets/copias.md)). **Decisión del autor:** si las próximas particiones deben agruparlas.
+   **Alertas de colapso (24/12):** un entrenamiento con `--monitor` avisa si la atención o los tokens de un bloque
+   colapsan, y con `--xray` si una capa queda con casi todas las neuronas apagadas. Ningún aviso en los 53 runs
+   guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -1030,11 +1033,13 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
       cuándo, y si el LLRD hace lo que se espera (01/12, [estudio_capas.md](estudio_capas.md): el
       paso sigue al LLRD al 92-96 % en ViT; el ajuste fino cambia poco y sobre todo arriba).
       Falta comparar resoluciones.
-- [ ] Alerta de colapso (rango efectivo bajo o entropía de la atención cerca de cero), con
-      umbrales sacados de runs reales; el cálculo del rango ya está, falta la alerta (ver Fase 4).
+- [x] Alerta de colapso (24/12/2026): atención que se vuelve uniforme y rango efectivo < 2, con
+      umbrales sacados de runs reales ([inspeccion.md](inspeccion.md)). La entropía cercana a cero no
+      sirve de señal: en los colapsos provocados aparece suelta.
 - [ ] Activaciones muertas o saturadas por capa (fracción de valores casi nulos tras GELU/ReLU).
       La medida por neurona ya se captura en la radiografía (`units_off`: unidades que no pasan
-      de 0 en ningún token, tras cada activación); falta la alerta y umbrales con runs reales.
+      de 0 en ningún token, tras cada activación) y avisa por encima del 95 % (`units_off`,
+      24/12/2026). Falta la saturación.
 - [x] **Radiografía de un run** (08/12/2026, PR #380, #384, #385, #387;
       [diseno_radiografia.md](diseno_radiografia.md)): con `--xray`, cuatro imágenes bloque a
       bloque (energía y cambio de cada token, atención por cabeza y *rollout*) y un paso real
