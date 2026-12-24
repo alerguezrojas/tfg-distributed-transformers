@@ -4,6 +4,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-24
+
 ### Añadido
 
 - **Cómo aprende** (*Dentro del modelo*, en los runs con `--monitor`): las imágenes de validación como una nube en 3D

@@ -821,6 +821,10 @@ de imagen, opciones de memoria, lote y precisión. Si falta algo, la página dic
 
 ![Un paso de entrenamiento, módulo a módulo](img/web/radiografia.png)
 
+![Cómo aprende: las imágenes de validación como nube en 3D](img/web/nube.png)
+
+![Dónde se decide la respuesta, bloque a bloque](img/web/bloques.png)
+
 ![Predicción de una configuración, con su rango probable](img/web/predictor.png)
 
 **En qué se apoya una respuesta.** En *Errores* → *Muestras* (runs con `--monitor`) y en *Probar una imagen*,

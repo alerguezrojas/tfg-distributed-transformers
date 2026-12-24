@@ -137,3 +137,16 @@ export function reach(frames: Pick<CloudFrame, "xyz">[]): number {
   far.sort((a, b) => a - b);
   return far[Math.floor(0.995 * (far.length - 1))] || 1;
 }
+
+/** The points of any epoch between two boxes of half sides ``s`` and ``most``: with the corners of the small one, what
+ * a view has to hold. The few beyond ``most`` are left out: one far image would shrink all the others. */
+export function outside(frames: Float32Array[], s: number, most: number): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (const f of frames)
+    for (let i = 0; i < f.length; i += 3) {
+      const p: [number, number, number] = [f[i]!, f[i + 1]!, f[i + 2]!];
+      const far = Math.max(...p.map(Math.abs));
+      if (far > s && far <= most) out.push(p);
+    }
+  return out;
+}

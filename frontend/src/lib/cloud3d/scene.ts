@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Stage, type Vec3 } from "../net3d/stage";
-import { reach } from "./data";
+import { outside, reach } from "./data";
 
 /** Half the side of the box the cloud is scaled to. */
 const HALF = 10;
@@ -156,7 +156,7 @@ export class CloudScene {
     if (!this.points) return;
     const s = HALF * 0.86;
     const corners = [-s, s].flatMap((x) => [-s, s].flatMap((y) => [-s, s].map((z): Vec3 => [x, y, z])));
-    this.stage.go(this.stage.fit(corners, [0.55, 0.32, 1], { top: 0.03, bottom: 0.03, left: 0.02, right: 0.02 }), jump);
+    this.stage.go(this.stage.fit([...corners, ...outside(this.frames, s, HALF)], [0.55, 0.32, 1], { top: 0.03, bottom: 0.03, left: 0.02, right: 0.02 }), jump);
   }
 
   /** The image under the pointer, or the nearest within a few pixels. */

@@ -88,20 +88,30 @@ def _codes(f: Facts, *codes: str) -> list[dict]:
     return [a for a in f.alerts if a.get("code") in codes]
 
 
+def _head_entropy(attention: dict) -> float | None:
+    heads = [h for h in attention.get("entropy") or [] if h is not None and np.isfinite(h)]
+    return float(np.mean(heads)) if heads else None
+
+
+def _rank(module: dict) -> float | None:
+    r = module.get("eff_rank")
+    return float(r) if r is not None and np.isfinite(r) and module.get("rank_dim", 0) >= MIN_RANK_DIM else None
+
+
+def _by_block(pairs: Iterable[tuple[str, float | None]]) -> dict[str, list[float]]:
+    out: dict[str, list[float]] = {}
+    for block, value in pairs:
+        if value is not None:
+            out.setdefault(block, []).append(value)
+    return out
+
+
 def inside(activations: Iterable[dict]) -> tuple[frozenset[str], list[dict]]:
     """What the ``activations`` events measured, and the blocks that ended collapsed, as alerts. The
     training warns by itself, but only since 1.19.0: this says the same of the runs from before."""
-    entropy: dict[str, list[float]] = {}
-    rank: dict[str, list[float]] = {}
-    for ev in activations:
-        for a in ev.get("attention") or []:
-            heads = [h for h in a.get("entropy") or [] if h is not None and np.isfinite(h)]
-            if heads:
-                entropy.setdefault(a.get("id"), []).append(float(np.mean(heads)))
-        for m in ev.get("modules") or []:
-            r = m.get("eff_rank")
-            if r is not None and np.isfinite(r) and m.get("rank_dim", 0) >= MIN_RANK_DIM:
-                rank.setdefault(m.get("id"), []).append(float(r))
+    events = list(activations)
+    entropy = _by_block((a.get("id"), _head_entropy(a)) for ev in events for a in ev.get("attention") or [])
+    rank = _by_block((m.get("id"), _rank(m)) for ev in events for m in ev.get("modules") or [])
     lost = [{"code": "attention_uniform", "group": k} for k, v in entropy.items()
             if len(v) > LASTS and min(v) < FOCUSED and min(v[-LASTS:]) > UNIFORM]
     lost += [{"code": "rank_collapse", "group": k} for k, v in rank.items() if len(v) >= LASTS and max(v[-LASTS:]) < FLAT_RANK]
@@ -129,8 +139,10 @@ def _epochs(f: Facts) -> Answer:
                          e=last, m=f.metric_name, g=_f(gained)),
                       tr("Repeat it with more epochs.", "Repetirlo con más épocas."))
     if best_epoch == last:
-        text = tr("No: its best epoch is the last one, {e}, but the last three only added {g} of {m}.",
-                  "No: su mejor época es la última, la {e}, pero las tres finales solo añadieron {g} de {m}.", e=last, g=_f(max(gained, 0.0)), m=f.metric_name)
+        text = tr("No: its best epoch is the last one, {e}, but the last three added {g} of {m}.",
+                  "No: su mejor época es la última, la {e}, pero las tres finales añadieron {g} de {m}.",
+                  e=last, m=f.metric_name,
+                  g=tr("only {g}", "solo {g}", g=_f(gained)) if gained >= 0.0005 else tr("less than 0.001", "menos de 0.001"))
     else:
         text = tr("No: its best epoch was {b} and the ones after it, up to {e}, did not improve it.",
                   "No: su mejor época fue la {b} y las siguientes, hasta la {e}, no la mejoraron.", b=best_epoch, e=last)
