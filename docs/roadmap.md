@@ -13,11 +13,12 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.19.0** (24/12/2026): explicar las muestras del monitor y predecir bien en fp32.
+**Dónde estamos:** publicada la **1.20.0** (24/12/2026): entender un entrenamiento por dentro (*Cómo aprende*, *Diagnóstico* y *Dónde se
+decide*), datasets de Hugging Face y el catálogo de timm por familias.
 Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
-**En curso (24/12/2026, a petición del autor), en este orden:**
+**Hecho en la 1.20.0 (24/12/2026, a petición del autor):**
 
 - [x] *Dentro del modelo* → *Cómo aprende*: las imágenes como nube en 3D ([`diseno_nube.md`](diseno_nube.md)).
 - [x] Explorar datasets conectado al buscador de Hugging Face: buscar y ver (licencia, tamaño, clases, imágenes).

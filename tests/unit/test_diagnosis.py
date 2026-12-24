@@ -23,7 +23,8 @@ def test_it_asks_for_more_epochs_only_if_it_was_still_rising():
     assert "0.090" in rising.text                    # 0.74 against the 0.65 of three epochs before
     flat = answer("epochs", facts((0.5, 0.6, 0.65, 0.65, 0.65, 0.651)))
     assert flat.level == OK
-    assert "0.001" in flat.text
+    assert "added only 0.001 of" in flat.text
+    assert "added less than 0.001 of" in answer("epochs", facts((0.5, 0.6, 0.65, 0.65, 0.65, 0.6502))).text
     assert "its best epoch was 4" in answer("epochs", facts((0.5, 0.6, 0.65, 0.7, 0.69, 0.69))).text
     assert answer("epochs", facts(running=True)).level == UNKNOWN
 

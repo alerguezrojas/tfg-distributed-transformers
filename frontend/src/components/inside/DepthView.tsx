@@ -156,9 +156,9 @@ function Classes({ view, e }: { view: Depth; e: DepthEpoch }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="m-0 text-base font-semibold">{t("depth.classes")}</h3>
-      <ul aria-label={t("depth.classes")} className="m-0 flex max-w-3xl list-none flex-col gap-2 p-0 text-ui">
+      <ul aria-label={t("depth.classes")} className="m-0 grid max-w-3xl list-none grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] gap-x-4 gap-y-2 p-0 text-ui">
         {rows.map((r) => (
-          <li key={r.group} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] items-center gap-4">
+          <li key={r.group} className="col-span-3 grid grid-cols-subgrid items-center">
             <span className="truncate" title={nameOf(view, r.group)}>{nameOf(view, r.group)}</span>
             <span aria-hidden className="h-1.5 rounded-full bg-rule-soft">
               <span className="block h-full rounded-full bg-accent" style={{ width: `${(100 * r.half) / total}%` }} />

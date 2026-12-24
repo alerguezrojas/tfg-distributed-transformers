@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cloudView } from "../../test/cloudFixtures";
-import { chosenRow, groupOf, legend, paint, reach, readCloud, strangers } from "./data";
+import { chosenRow, groupOf, legend, outside, paint, reach, readCloud, strangers } from "./data";
 
 describe("the cloud of images", () => {
   it("reads the positions of every epoch and the true class of each image", () => {
@@ -52,5 +52,10 @@ describe("the cloud of images", () => {
     const c = readCloud(cloudView());
     expect(strangers(c, 1, 8)).toEqual([0, 1, 3]);         // the three with the same mean, by position
     expect(strangers(c, 0, 1)).toEqual([0]);
+  });
+
+  it("gives the view the points of any epoch near the edge, but not the few that are far away", () => {
+    const frames = [new Float32Array([1, 1, 1, 0, -9.5, 0]), new Float32Array([9, 0, 0, 0, 0, 40])];
+    expect(outside(frames, 8.6, 10)).toEqual([[0, -9.5, 0], [9, 0, 0]]);
   });
 });
