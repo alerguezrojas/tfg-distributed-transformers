@@ -515,6 +515,34 @@ class DatasetCatalog:
                   for r in top])
 
 
+#: What is published about a dataset and the search cannot see (docs/datasets/copias.md).
+_KNOWN_LEAKS = {"medmnist_derma": (
+    "By lesion there are many more: 886 images of lesions that are both in train and in test "
+    "(Abhishek et al., 2025).",
+    "Por lesión son muchas más: 886 imágenes de lesiones que están a la vez en train y en test "
+    "(Abhishek et al., 2025).")}
+
+
+def _copies_reading(splits: list[ds.SplitCopies]) -> str:
+    """What the copies in train mean for the metrics of validation (it ranks the runs) and test."""
+    held = [s for s in splits if s.in_train is not None]
+    if not any(s.in_train for s in held):
+        return tr("No copy of a test or validation sample was found in train.",
+                  "No se ha encontrado en train ninguna copia de las muestras de test o validación.")
+    if all(s.in_train * 100 < s.n for s in held):
+        return tr("Copies found in train: {n}, less than 1% of test and of validation. They are unlikely to "
+                  "change the metrics.",
+                  "Copias encontradas en train: {n}, menos del 1 % de test y de validación. Es poco probable que "
+                  "cambien las métricas.", n=fmt_int(sum(s.in_train for s in held)))
+    shares = {s.split: pct(fmt_int(100 * s.in_train / s.n, 0 if s.in_train * 10 >= s.n else 1)) for s in held}
+    names = {"test": tr("{p} of test", "el {p} de test"), "val": tr("{p} of validation", "el {p} de validación")}
+    parts = tr(" and ", " y ").join(names[k].format(p=shares[k]) for k in ("test", "val") if k in shares)
+    return tr("At least {parts} has a copy in train: getting those right is partly memory, so the metrics may be "
+              "better than they should.",
+              "Al menos {parts} tiene una copia en train: acertar esas muestras es en parte memoria, así que las "
+              "métricas pueden salir mejor de lo debido.", parts=parts)
+
+
 def _copies(name: str) -> ds.DatasetCopies | None:
     found = copies.report(name)
     if found is None:
@@ -522,21 +550,9 @@ def _copies(name: str) -> ds.DatasetCopies | None:
     splits = [ds.SplitCopies(split=s, n=c["n"], copies=c["copies"],
                              in_train=None if s == "train" else len(c["in_train"]))
               for s, c in found["splits"].items()]
-    test = next((s for s in splits if s.split == "test"), None)
-    if test is None or not test.in_train:
-        reading = tr("No test sample has a copy in train.", "Ninguna muestra de test tiene una copia en train.")
-    elif test.in_train * 100 < test.n:
-        reading = tr("Only {k} of the {n} test samples with a copy in train: too few to change the metric.",
-                     "Solo {k} de las {n} muestras de test con una copia en train: muy pocas para cambiar la métrica.",
-                     k=fmt_int(test.in_train), n=fmt_int(test.n))
-    else:
-        share = 100 * test.in_train / test.n
-        reading = tr("{k} of the {n} test samples ({p}) have a copy in train: getting those right is partly "
-                     "memory, so the test metric may be better than it should.",
-                     "{k} de las {n} muestras de test ({p}) tienen una copia en train: acertarlas es en parte "
-                     "memoria, así que la métrica de test puede salir mejor de lo debido.",
-                     k=fmt_int(test.in_train), n=fmt_int(test.n), p=pct(fmt_int(share, 0 if share >= 10 else 1)))
-    return ds.DatasetCopies(reading=reading, groups=found["groups"], different_label=found["different_label"],
+    note = _KNOWN_LEAKS.get(name)
+    return ds.DatasetCopies(reading=" ".join([_copies_reading(splits), *([tr(*note)] if note else [])]),
+                            groups=found["groups"], different_label=found["different_label"],
                             splits=splits)
 
 
