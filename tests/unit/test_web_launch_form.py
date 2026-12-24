@@ -1,4 +1,5 @@
 """Logic of the Launch page (src/views/launch_form.py): options, JobSpec and estimate. CPU only."""
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -110,13 +111,24 @@ def test_estimate_with_fake_hardware():
     assert not est.skipped and est.fits
     assert est.total_s == pytest.approx(3 * est.epoch_s, rel=0.05)
     assert est.calibrated and est.time_error == "about 8 %" and lf.memory_advice(est, "amp") == ""
-    assert est.total_range_s == pytest.approx((0.8 * est.total_s, 1.4 * est.total_s))
     tight = lf.estimate(spec, free_gb=1.0, **_kw())
     assert not tight.fits and tight.max_batch < 16
     advice = lf.memory_advice(tight, "amp")
     assert "1.0 GB free" in advice and "gradient checkpointing" in advice
     assert "mixed precision" not in advice                       # already amp
     assert "mixed precision" in lf.memory_advice(tight, "fp32")
+
+
+def test_the_estimate_has_a_range_only_for_what_the_predictor_counts():
+    spec = lf.build_spec(lf.FormValues("single", "configs/train.yaml", None, (0,), precision="amp"), _cfg())
+    big = {**_kw(), "img_size": 512}                             # limited by the GPU, not by the disk
+    est = lf.estimate(spec, **big)
+    assert est.total_range_s == pytest.approx((0.87 * est.total_s, 1.4 * est.total_s))
+    assert lf.estimate(spec, **_kw()).total_range_s is None
+    assert lf.estimate(spec, uncounted=True, **big).total_range_s is None
+    for extra in ({"trace": "deep"}, {"inspect": ("grad-monitor",)},
+                  {"overrides": ("training.grad_checkpointing=true",)}):
+        assert lf.estimate(replace(spec, **extra), **big).total_range_s is None
 
 
 def test_estimate_skips_without_inputs_or_unknown_gpu():

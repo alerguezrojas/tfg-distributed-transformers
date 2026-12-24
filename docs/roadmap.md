@@ -53,7 +53,7 @@ cambió el código).
    **Explicar una respuesta (24/12, para la próxima versión):** `paravit explain` y un botón en *Probar una imagen*
    enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
    **Rango probable del tiempo (24/12, para la próxima versión):** el predictor dice entre qué valores quedará el
-   tiempo (×0,80 a ×1,40 en precisión mixta), comprobado con redes, GPU y datasets dejados fuera
+   tiempo (×0,87 a ×1,40 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
    ([`performance_model.md`](performance_model.md), §11).
    **Siguiente:** más datos en fp32 y con otros datasets, para dar un rango también ahí; la explicación de cada página
    de la web para el tutor; y, con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.

@@ -11,8 +11,8 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
   verdad. Se usa oclusión y no Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco en el centro de la
   imagen ([`docs/explicar.md`](docs/explicar.md), `scripts/explanation_fidelity_study.py`).
 - **Rango probable del tiempo** en *Predictor*, *Lanzar* y `paravit estimate`: además de la cifra, entre qué valores
-  quedará según lo que el predictor se desvió en 77 configuraciones ya entrenadas, y cuánto acierta con lo que no ha
-  visto. Solo en precisión mixta; donde los runs no bastan, lo dice
+  quedará según lo que el predictor se desvió en 66 configuraciones parecidas ya entrenadas, y cuánto acierta con lo que no ha
+  visto. Solo en precisión mixta y con las GPU ya medidas (3060 Ti, T4 y V100); en el resto dice que no lo hay
   ([`docs/performance_model.md`](docs/performance_model.md), §11).
 
 ## [1.17.0] - 2026-12-24

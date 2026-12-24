@@ -50,6 +50,7 @@ class ConfigOption:
     seed: int | None
     img_size: int | None
     precision: str | None = None      # only if the config fixes it
+    uncounted: bool = False           # work that the predictor leaves out (see _uncounted)
     zero_optimizer: bool = False      # distributed.zero_optimizer (ZeRO-1; only ddp honours it)
 
     @property
@@ -59,6 +60,13 @@ class ConfigOption:
 
 def _int(value) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _uncounted(cfg: dict) -> bool:
+    """Whether the config asks for work whose time the predictor does not count."""
+    data, train, spread = (cfg.get(k) or {} for k in ("data", "training", "distributed"))
+    return bool(data.get("color_jitter") or train.get("grad_checkpointing") or train.get("freeze_backbone")
+                or spread.get("comm_hook"))
 
 
 def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
@@ -76,6 +84,7 @@ def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
         batch_size=_int(train.get("batch_size")), seed=_int(train.get("seed")),
         img_size=_int(model.get("img_size")) or _int(data.get("image_size")),
         precision=str(train["precision"]) if train.get("precision") else None,
+        uncounted=_uncounted(cfg),
         zero_optimizer=(cfg.get("distributed") or {}).get("zero_optimizer") is True)
 
 
@@ -335,7 +344,7 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
              model_name: str | None, epochs: int | None, batch_size: int | None,
              free_gb: float | None = None,
              resolve: run_estimate.SpecResolver | None = None,
-             zero_optimizer: bool = False, dataset: str | None = None) -> Estimate:
+             zero_optimizer: bool = False, dataset: str | None = None, uncounted: bool = False) -> Estimate:
     """Analytic estimate of the run of ``spec`` on ``gpu_name``, as ``paravit estimate`` does.
 
     The per-GPU batch of the form is the global one divided over the data-parallel GPUs (the
@@ -377,7 +386,10 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     limit = free_gb if free_gb is not None else capacity * USABLE_VRAM_FRACTION
     fits = p.vram_per_gpu_gb <= limit
     error, calibrated = time_error_text(gpu.name, precision, p.throughput_model)
-    around = time_range(p)
+    # Every gradient of every batch (grad-monitor), or a config with work that is not predicted.
+    slow = uncounted or spec.trace == "deep" or "grad-monitor" in spec.inspect \
+        or any(o.lower().replace(" ", "") == "training.grad_checkpointing=true" for o in spec.overrides)
+    around = time_range(p, n_train, uncounted=slow)
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,
         vram_gb=p.vram_per_gpu_gb, free_gb=free_gb, capacity_gb=capacity, fits=fits,

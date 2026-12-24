@@ -7,9 +7,9 @@
 the constants below come from ``scripts/prediction_range_study.py report``, which also checks the
 range on what it has not seen (``docs/performance_model.md`` §11).
 
-There is no range where the runs do not back one: a throughput measured by the user
-(``rc_measured``), strategies with few or no runs, and full precision, whose 14 setups go from 0.24 to
-1.82 times the prediction and tell nothing of a GPU or a dataset left out.
+The range is only for setups like those behind it (:func:`time_range`): the same GPUs, with one
+process or the two T4s of Kaggle, limited by the compute and with nothing that the predictor does
+not count. In the rest, and in full precision, there is none: the runs do not back one.
 """
 from __future__ import annotations
 
@@ -17,18 +17,21 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from src.performance_model import THROUGHPUT_THREE_TERM, Prediction
+from src.performance_model import THROUGHPUT_THREE_TERM, Prediction, gpu_spec
 
 #: Share of the setups that the range is made to hold.
 COVERAGE = 0.8
-#: What it held of the setups of a dataset left out when making it: the hardest of the three checks
-#: (78 % with another network and 82 % with another GPU).
+#: What it held of the setups of a dataset left out when making it.
 NEW_DATASET_COVERAGE = 0.65
-#: ``--inspect grad-monitor`` reads the gradient of every layer in every batch: the seven runs with it
-#: took 2.4 to 9.2 times the prediction, and no other passed 2.2. The range does not count it.
-EXCLUDED_OPTION = "--inspect grad-monitor"
-#: Strategies whose runs are among the ratios.
-STRATEGIES = ("single", "ddp")
+#: ``(GPU, strategy, number of GPUs)`` of the runs. Another GPU gets the speed of the 3060 Ti moved by
+#: its datasheet, which on the T4 was 1.5 times too fast: its error is not the one measured here.
+MEASURED = frozenset({("RTX 3060 Ti", "single", 1), ("Tesla T4", "single", 1), ("Tesla T4", "ddp", 2),
+                      ("Tesla V100", "single", 1)})
+#: Nested networks train every width at once (docs/performance_model.md, section 10): their runs took
+#: 0.73 to 0.79 times the prediction, which is for the full width alone.
+JOINT_MODELS = ("matvit_small_patch16_224",)
+#: The smallest training set of the runs, rounded down: in a tiny one the fixed costs rule.
+MIN_IMAGES = 3500
 
 
 @dataclass(frozen=True)
@@ -38,8 +41,8 @@ class RangeFit:
     setups: int                 # different setups it comes from
 
 
-#: Mixed precision (three terms): 179 runs of 24/12/2026, ``scripts/prediction_range_study.py report``.
-RANGES = {THROUGHPUT_THREE_TERM: RangeFit(0.80, 1.40, 77)}
+#: Mixed precision (three terms): runs of 24/12/2026, ``scripts/prediction_range_study.py report``.
+MIXED_PRECISION = RangeFit(0.87, 1.40, 66)
 
 
 def quantile_range(ratios: Sequence[float], coverage: float = COVERAGE) -> tuple[float, float]:
@@ -53,6 +56,18 @@ def quantile_range(ratios: Sequence[float], coverage: float = COVERAGE) -> tuple
     return ordered[max(low, 0)], ordered[min(high, n - 1)]
 
 
-def time_range(p: Prediction) -> RangeFit | None:
-    """The range of *measured / predicted* for a prediction, or ``None`` if the runs do not back one."""
-    return RANGES.get(p.throughput_model) if p.strategy in STRATEGIES else None
+def backed(gpu: str, strategy: str, n_gpus: int, bottleneck: str, n_train: int) -> bool:
+    """Whether a setup is like those of the runs (the study filters them with this same function)."""
+    known = gpu_spec(gpu)
+    return (known is not None and (known.name, strategy, n_gpus) in MEASURED and bottleneck != "io"
+            and n_train >= MIN_IMAGES)
+
+
+def time_range(p: Prediction, n_train: int, *, uncounted: bool = False) -> RangeFit | None:
+    """The range of *measured / predicted* for a prediction, or ``None`` if the runs do not back one.
+    ``uncounted``: the run will do work that the predictor leaves out (``--inspect grad-monitor``,
+    ``data.color_jitter``, gradient checkpointing...)."""
+    if uncounted or p.model_name in JOINT_MODELS or p.optimizer_shards > 1 \
+            or p.throughput_model != THROUGHPUT_THREE_TERM:
+        return None
+    return MIXED_PRECISION if backed(p.gpu_name, p.strategy, p.n_gpus, p.bottleneck, n_train) else None

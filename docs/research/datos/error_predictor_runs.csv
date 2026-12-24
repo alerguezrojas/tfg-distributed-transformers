@@ -1,235 +1,235 @@
-run,gpu,n_gpus,strategy,dataset,model,precision,batch_per_gpu,img_size,throughput,grad_monitor,predicted_s,measured_s
-17062026_160547,RTX 3060 Ti,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,mfu,0,50.00,11.62
-17062026_160905,RTX 3060 Ti,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,mfu,0,50.00,11.94
-17102026_133907,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,mfu,0,0.77,1.40
-17102026_163153,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,mfu,0,0.77,1.40
-17102026_163246,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,mfu,0,0.77,1.40
-17102026_163312,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,mfu,0,0.77,1.40
-30112026_144429,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,amp,128,224,three-term,1,0.43,4.00
-17102026_134408,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,mfu,0,110.51,140.68
-17102026_172610,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,mfu,0,110.51,135.91
-17102026_173753,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,mfu,0,110.51,134.86
-17102026_174929,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,mfu,0,110.51,135.20
-30112026_144646,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,amp,128,224,three-term,1,62.50,427.00
-12122026_102020,RTX 3060 Ti,1,single,medmnist_derma,convnext_tiny,amp,32,224,three-term,0,20.76,22.05
-12122026_101737,RTX 3060 Ti,1,single,medmnist_derma,deit3_small_patch16_224,amp,64,224,three-term,0,15.05,16.83
-12122026_102155,RTX 3060 Ti,1,single,medmnist_derma,resnet50,amp,64,224,three-term,0,16.09,19.52
-12122026_101847,RTX 3060 Ti,1,single,medmnist_derma,swin_tiny_patch4_window7_224,amp,32,224,three-term,0,20.63,26.78
-08122026_214903,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,44.00
-08122026_215131,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,44.06
-08122026_215358,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,44.04
-08122026_215626,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,44.16
-08122026_220712,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,46.68
-22122026_193833,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,41.32,49.08
-12122026_101448,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,64,224,three-term,0,14.38,14.98
-12122026_101543,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,32,224,three-term,0,16.42,17.49
-12122026_101644,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,128,224,three-term,0,13.36,14.02
-08122026_214326,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.66
-08122026_214415,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.70
-08122026_214504,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.46
-08122026_214551,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.57
-12122026_101418,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,three-term,0,5.72,7.20
-17102026_133947,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,14.80
-17102026_163359,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,14.13
-17102026_163742,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.16
-17102026_164017,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.19
-22122026_193120,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,13.58
-22122026_193224,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,14.73
-22122026_195256,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,mfu,0,10.40,14.18
-30112026_143343,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,three-term,1,5.72,41.50
-30112026_185101,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,three-term,1,5.72,44.50
-19122026_125929,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,169.52,132.33
-19122026_135912,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,169.52,133.58
-19122026_145629,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,169.52,132.93
-19122026_134540,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,93.37,111.78
-19122026_144650,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,93.37,111.87
-19122026_154411,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,93.37,112.92
-19122026_133542,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,104.22,117.63
-19122026_143641,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,104.22,117.68
-19122026_153401,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,104.22,117.81
-19122026_132429,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,126.02,132.67
-19122026_142514,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,126.02,132.90
-19122026_152235,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,126.02,132.76
-19122026_131041,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,169.89,164.97
-19122026_141105,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,169.89,165.10
-19122026_150823,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,169.89,164.97
-17102026_141459,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,mfu,0,132.17,164.94
-17102026_164306,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,mfu,0,132.17,169.74
-17102026_165723,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,mfu,0,132.17,163.81
-17102026_171123,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,mfu,0,132.17,173.97
-22112026_152254,RTX 3060 Ti,1,single,panda,convnext_tiny.fb_in22k,amp,16,512,three-term,0,108.74,105.17
-22112026_193826,RTX 3060 Ti,1,single,panda,convnext_tiny.fb_in22k,amp,16,512,three-term,0,108.74,105.31
-22112026_200621,RTX 3060 Ti,1,single,panda,convnext_tiny.fb_in22k,amp,16,512,three-term,0,108.74,105.21
-22112026_154858,RTX 3060 Ti,1,single,panda,deit3_small_patch16_224.fb_in22k_ft_in1k,amp,16,512,three-term,0,100.93,96.24
-22112026_150517,RTX 3060 Ti,1,single,panda,efficientnet_b0,amp,16,512,three-term,0,69.43,63.99
-22112026_174205,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224.mim_in22k,amp,16,512,three-term,0,134.80,149.56
-23112026_105250,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224.mim_in22k,amp,16,512,three-term,0,134.80,150.96
-23112026_113324,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224.mim_in22k,amp,16,512,three-term,0,134.80,149.50
-15122026_160715,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,three-term,0,113.04,164.59
-15122026_173258,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,three-term,0,113.04,157.88
-15122026_185335,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,three-term,0,113.04,157.68
-22112026_164749,RTX 3060 Ti,1,single,panda,resnet50,amp,16,512,three-term,0,94.60,91.62
-22112026_160932,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.48
-22112026_182151,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.37
-22112026_190007,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.54
-22112026_212201,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.56
-23112026_121320,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.51
-23112026_145713,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,145.96
-23112026_153627,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,114.10,146.07
-22112026_204325,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224.ms_in22k_ft_in1k,amp,16,512,three-term,0,114.10,145.60
-22112026_171208,RTX 3060 Ti,1,single,panda,tf_efficientnetv2_s,amp,16,512,three-term,0,117.76,113.72
-02112026_214728,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,91.43
-18112026_203820,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.48
-18112026_215618,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,205.97
-19112026_145034,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,205.47
-19112026_154325,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,47.34,44.22
-19112026_155555,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,50.08,46.98
-19112026_172712,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.52
-19112026_175114,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.50
-19112026_181517,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.97
-19112026_183927,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.74
-19112026_190023,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,47.34,44.31
-19112026_191255,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,50.08,47.14
-19112026_192633,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,47.34,101.69
-19112026_195324,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,50.08,107.08
-21112026_061527,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.54
-21112026_064000,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.23
-21112026_070409,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,97.42,90.29
-21112026_093959,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,79.55,73.71
-21112026_095337,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,79.56,73.62
-21112026_101332,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,79.57,73.52
-21112026_103327,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,79.59,73.70
-21112026_104931,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,79.59,73.60
-21112026_110930,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,87.42,80.79
-21112026_112826,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,87.42,80.77
-21112026_115012,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,87.42,80.87
-15122026_165025,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,512,three-term,0,113.19,161.91
-15122026_180028,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,512,three-term,0,113.19,204.60
-15122026_193749,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,512,three-term,0,113.19,157.87
-24062026_214222,Tesla T4,1,single,bigearthnet,resnet50,fp32,96,224,mfu,0,56.20,66.00
-24062026_220810,Tesla T4,2,ddp,bigearthnet,resnet50,fp32,48,224,mfu,0,51.34,37.26
-04062026_163817,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,64,224,mfu,0,210.89,181.15
-04062026_164933,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,32,224,mfu,0,114.09,95.25
-10062026_173904,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,mfu,0,210.89,216.25
-10062026_190526,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,48,224,mfu,0,111.89,110.44
-10062026_194120,Tesla T4,2,model_parallel,bigearthnet,vit_base_patch16_224,fp32,96,224,mfu,0,211.46,210.74
-10062026_203609,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,amp,96,224,three-term,0,60.63,58.78
-10062026_205332,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,mfu,0,210.89,311.00
-10062026_211814,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,amp,48,224,three-term,0,54.49,39.18
-24062026_180007,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,mfu,0,210.89,209.91
-24062026_185947,Tesla T4,2,model_parallel,bigearthnet,vit_base_patch16_224,fp32,96,224,mfu,0,211.46,198.84
-24062026_195359,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,48,224,mfu,0,111.89,105.80
-24062026_202433,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,amp,96,224,three-term,0,60.63,57.29
-24062026_204102,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,amp,48,224,three-term,0,54.49,36.90
-10062026_214332,Tesla T4,2,model_parallel,bigearthnet,vit_large_patch16_224,fp32,48,224,mfu,0,742.10,614.39
-24062026_210225,Tesla T4,2,model_parallel,bigearthnet,vit_large_patch16_224,fp32,24,224,mfu,0,746.04,629.70
-04062026_162530,Tesla T4,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,mfu,0,50.00,38.63
-04062026_162934,Tesla T4,2,ddp,bigearthnet,vit_tiny_patch16_224,fp32,48,224,mfu,0,50.30,39.47
-12122026_222425,Tesla T4,1,single,medmnist_derma,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,64,224,three-term,0,72.85,66.70
-12122026_222823,Tesla T4,2,ddp,medmnist_derma,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,32,224,three-term,0,46.90,37.49
-12122026_224627,Tesla T4,2,pipeline,medmnist_derma,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,64,224,three-term,0,48.71,41.27
-12122026_224900,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224.augreg_in21k_ft_in1k,amp,16,224,three-term,0,181.99,144.65
-12122026_230254,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224.augreg_in21k_ft_in1k,amp,24,224,three-term,0,158.61,127.09
-12122026_231529,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224.augreg_in21k_ft_in1k,amp,32,224,three-term,0,147.07,118.02
-22112026_210603,Tesla T4,2,ddp,panda,convnext_small.fb_in22k,amp,8,512,three-term,0,206.66,208.51
-22112026_225945,Tesla T4,2,ddp,panda,efficientnet_b3,amp,8,512,three-term,0,136.16,169.06
-22112026_234538,Tesla T4,2,ddp,panda,maxvit_tiny_tf_512.in1k,amp,8,512,three-term,0,302.02,293.42
-23112026_135517,Tesla T4,2,ddp,panda,swin_tiny_patch4_window7_224,amp,8,512,three-term,0,134.76,175.06
-23112026_210702,Tesla T4,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,225.45,300.01
-22112026_220303,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,208.77
-23112026_095246,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,207.82
-23112026_115634,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,207.83
-29112026_150644,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,205.17
-29112026_155450,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,205.12
-29112026_163204,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,three-term,0,148.27,205.69
-22112026_201056,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,270.04
-23112026_104927,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,262.85
-23112026_125243,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,264.78
-24112026_153912,Tesla T4,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,449.52,461.73
-24112026_160621,Tesla T4,2,model_parallel,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,454.55,429.96
-24112026_163008,Tesla T4,2,pipeline,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,350.96,334.62
-24112026_164927,Tesla T4,2,pipeline,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,300.52,296.14
-24112026_170648,Tesla T4,2,pipeline,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,278.00,282.11
-24112026_173602,Tesla T4,2,pipeline,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,272.16,287.04
-24112026_175336,Tesla T4,2,pipeline,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,295.95,306.05
-29112026_115911,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,256.58
-29112026_130939,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,257.88
-29112026_135716,Tesla T4,2,ddp,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,8,512,three-term,0,269.46,256.94
-20112026_163243,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,512,three-term,0,107.24,144.27
-20112026_171003,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,three-term,0,499.61,660.80
-20112026_200237,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,three-term,0,499.61,660.95
-20112026_233503,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,three-term,0,499.61,706.54
-21112026_024444,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,three-term,0,499.61,708.50
-23112026_201600,Tesla T4,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,172.70,195.66
-23112026_222556,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,512,three-term,0,107.24,164.80
-30112026_182719,Tesla V100,1,single,bigearthnet,vit_small_patch16_224,amp,32,224,three-term,1,50.00,118.00
-04062026_160453,Tesla V100,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,mfu,0,50.00,20.88
-18122026_122903,Tesla V100,1,single,medmnist_derma,convnext_tiny,amp,32,224,three-term,0,18.23,18.98
-18122026_121523,Tesla V100,1,single,medmnist_derma,deit3_small_patch16_224,amp,64,224,three-term,0,11.93,12.62
-18122026_123324,Tesla V100,1,single,medmnist_derma,resnet50,amp,64,224,three-term,0,12.79,15.84
-18122026_123713,Tesla V100,1,single,medmnist_derma,swin_tiny_patch4_window7_224,amp,32,224,three-term,0,18.13,22.91
-18122026_121851,Tesla V100,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,three-term,0,30.02,27.55
-18122026_120456,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,32,224,three-term,0,15.08,18.56
-18122026_120836,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,64,224,three-term,0,11.45,11.84
-18122026_121203,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,128,224,three-term,0,9.64,10.40
-18122026_120312,Tesla V100,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,three-term,0,4.89,7.02
-19122026_131328,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,122.24,89.79
-19122026_141141,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,122.24,90.31
-19122026_150739,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,three-term,0,122.24,89.86
-19122026_140007,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,74.60,81.61
-19122026_145820,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,74.60,81.38
-19122026_155405,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn12,amp,128,224,three-term,0,74.60,81.47
-19122026_135028,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,81.38,84.12
-19122026_144832,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,81.38,83.62
-19122026_154416,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn25,amp,128,224,three-term,0,81.38,83.90
-19122026_133932,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,95.03,90.49
-19122026_143739,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,95.03,90.41
-19122026_153320,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224.ffn50,amp,128,224,three-term,0,95.03,90.10
-19122026_132619,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,122.50,101.61
-19122026_142429,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,122.50,101.24
-19122026_152010,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,three-term,0,122.50,101.47
-26112026_193847,Tesla V100,1,single,panda,convnext_tiny.fb_in22k,amp,16,512,three-term,0,84.97,79.97
-29112026_114300,Tesla V100,1,single,panda,convnext_tiny.fb_in22k,amp,8,1536,three-term,0,590.83,605.04
-30112026_012855,Tesla V100,1,single,panda,convnext_tiny.fb_in22k,amp,16,512,three-term,0,84.97,83.82
-26112026_191756,Tesla V100,1,single,panda,deit3_small_patch16_224.fb_in22k_ft_in1k,amp,16,512,three-term,0,77.41,79.64
-26112026_195730,Tesla V100,1,single,panda,efficientnet_b0,amp,16,512,three-term,0,69.43,48.91
-29112026_145530,Tesla V100,1,single,panda,efficientnet_b0,amp,8,1536,three-term,0,343.80,374.79
-30112026_023926,Tesla V100,1,single,panda,efficientnet_b0,amp,16,512,three-term,0,69.43,54.95
-15122026_161225,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,three-term,0,275.83,361.88
-15122026_195717,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,three-term,0,275.83,360.80
-15122026_234249,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,three-term,0,275.83,361.95
-26112026_194909,Tesla V100,1,single,panda,resnet50,amp,16,512,three-term,0,75.26,65.42
-30112026_020049,Tesla V100,1,single,panda,resnet50,amp,16,512,three-term,0,75.26,104.28
-26112026_192701,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,88.30,104.85
-26112026_203408,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,211.80
-26112026_214254,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,88.30,106.03
-26112026_222303,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,211.81
-26112026_232857,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,211.87
-27112026_005145,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,three-term,0,275.29,373.65
-27112026_025531,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,211.85
-27112026_041203,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,212.16
-27112026_052807,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,three-term,0,162.42,212.41
-27112026_063948,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,three-term,0,275.29,374.08
-27112026_084214,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,three-term,0,275.29,374.28
-30112026_000123,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,0,88.30,110.67
-30112026_143324,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,three-term,1,88.30,492.50
-27112026_134743,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,three-term,0,181.74,252.24
-28112026_051404,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,three-term,0,181.74,252.41
-28112026_064017,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,three-term,0,181.74,252.16
-29112026_074745,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,1024,three-term,0,310.55,436.65
-29112026_164316,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,8,1536,three-term,0,694.77,1210.58
-30112026_004311,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,512,three-term,0,95.76,126.80
-26112026_200221,Tesla V100,1,single,panda,tf_efficientnetv2_s,amp,16,512,three-term,0,93.37,80.89
-26112026_201101,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,160.12,157.19
-27112026_104510,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,768,three-term,0,386.87,474.22
-27112026_230744,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,768,three-term,0,386.87,473.10
-28112026_021013,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,768,three-term,0,386.87,474.17
-28112026_080600,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,1024,three-term,0,800.38,1183.46
-28112026_183905,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,1024,three-term,0,800.38,1185.90
-29112026_011107,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,1024,three-term,0,800.38,1184.48
-29112026_223539,Tesla V100,1,single,panda,vit_base_patch16_224.augreg2_in21k_ft_in1k,amp,16,512,three-term,0,160.12,193.15
-26112026_190751,Tesla V100,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,0,74.90,76.90
-30112026_163742,Tesla V100,1,single,panda,vit_small_patch16_224,amp,16,512,three-term,1,74.90,429.00
-15122026_180437,Tesla V100,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,1024,three-term,0,276.28,360.82
-15122026_214955,Tesla V100,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,1024,three-term,0,276.28,362.12
-16122026_013502,Tesla V100,1,single,panda,xcit_small_12_p16_224.fb_in1k,amp,16,1024,three-term,0,276.28,361.34
+run,gpu,n_gpus,strategy,dataset,model,precision,batch_per_gpu,img_size,n_train,throughput,bottleneck,uncounted,predicted_s,measured_s
+17062026_160547,RTX 3060 Ti,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,5000,mfu,io,,50.00,11.62
+17062026_160905,RTX 3060 Ti,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,5000,mfu,io,,50.00,11.94
+17102026_133907,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,546,mfu,compute,,0.77,1.40
+17102026_163153,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,546,mfu,compute,,0.77,1.40
+17102026_163246,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,546,mfu,compute,,0.77,1.40
+17102026_163312,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,fp32,128,224,546,mfu,compute,,0.77,1.40
+30112026_144429,RTX 3060 Ti,1,single,medmnist_breast,vit_tiny_patch16_224,amp,128,224,546,three-term,compute,grad-monitor,0.43,4.00
+17102026_134408,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,78468,mfu,compute,,110.51,140.68
+17102026_172610,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,78468,mfu,compute,,110.51,135.91
+17102026_173753,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,78468,mfu,compute,,110.51,134.86
+17102026_174929,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,fp32,128,224,78468,mfu,compute,,110.51,135.20
+30112026_144646,RTX 3060 Ti,1,single,medmnist_chest,vit_tiny_patch16_224,amp,128,224,78468,three-term,compute,grad-monitor,62.50,427.00
+12122026_102020,RTX 3060 Ti,1,single,medmnist_derma,convnext_tiny,amp,32,224,7007,three-term,compute,,20.76,22.05
+12122026_101737,RTX 3060 Ti,1,single,medmnist_derma,deit3_small_patch16_224,amp,64,224,7007,three-term,compute,,15.05,16.83
+12122026_102155,RTX 3060 Ti,1,single,medmnist_derma,resnet50,amp,64,224,7007,three-term,compute,,16.09,19.52
+12122026_101847,RTX 3060 Ti,1,single,medmnist_derma,swin_tiny_patch4_window7_224,amp,32,224,7007,three-term,compute,,20.63,26.78
+08122026_214903,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,44.00
+08122026_215131,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,44.06
+08122026_215358,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,44.04
+08122026_215626,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,44.16
+08122026_220712,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,46.68
+22122026_193833,RTX 3060 Ti,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,41.32,49.08
+12122026_101448,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,64,224,7007,three-term,compute,,14.38,14.98
+12122026_101543,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,32,224,7007,three-term,compute,,16.42,17.49
+12122026_101644,RTX 3060 Ti,1,single,medmnist_derma,vit_small_patch16_224,amp,128,224,7007,three-term,compute,,13.36,14.02
+08122026_214326,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.66
+08122026_214415,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.70
+08122026_214504,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.46
+08122026_214551,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.57
+12122026_101418,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,7007,three-term,compute,,5.72,7.20
+17102026_133947,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,14.80
+17102026_163359,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,14.13
+17102026_163742,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.16
+17102026_164017,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.19
+22122026_193120,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,13.58
+22122026_193224,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,14.73
+22122026_195256,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,fp32,128,224,7007,mfu,compute,,10.40,14.18
+30112026_143343,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,7007,three-term,compute,grad-monitor,5.72,41.50
+30112026_185101,RTX 3060 Ti,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,7007,three-term,compute,grad-monitor,5.72,44.50
+19122026_125929,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,169.52,132.33
+19122026_132429,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,126.02,132.67
+19122026_133542,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,104.22,117.63
+19122026_134540,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,93.37,111.78
+19122026_135912,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,169.52,133.58
+19122026_142514,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,126.02,132.90
+19122026_143641,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,104.22,117.68
+19122026_144650,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,93.37,111.87
+19122026_145629,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,169.52,132.93
+19122026_152235,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,126.02,132.76
+19122026_153401,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,104.22,117.81
+19122026_154411,RTX 3060 Ti,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,93.37,112.92
+19122026_131041,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,169.89,164.97
+19122026_141105,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,169.89,165.10
+19122026_150823,RTX 3060 Ti,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,169.89,164.97
+17102026_141459,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,89996,mfu,compute,,132.17,164.94
+17102026_164306,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,89996,mfu,compute,,132.17,169.74
+17102026_165723,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,89996,mfu,compute,,132.17,163.81
+17102026_171123,RTX 3060 Ti,1,single,medmnist_path,vit_tiny_patch16_224,fp32,128,224,89996,mfu,compute,,132.17,173.97
+22112026_152254,RTX 3060 Ti,1,single,panda,convnext_tiny,amp,16,512,7433,three-term,compute,,108.74,105.17
+22112026_193826,RTX 3060 Ti,1,single,panda,convnext_tiny,amp,16,512,7433,three-term,compute,,108.74,105.31
+22112026_200621,RTX 3060 Ti,1,single,panda,convnext_tiny,amp,16,512,7433,three-term,compute,,108.74,105.21
+22112026_154858,RTX 3060 Ti,1,single,panda,deit3_small_patch16_224,amp,16,512,7433,three-term,compute,,100.93,96.24
+22112026_150517,RTX 3060 Ti,1,single,panda,efficientnet_b0,amp,16,512,7433,three-term,io,,69.43,63.99
+22112026_174205,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224,amp,16,512,7433,three-term,compute,,134.80,149.56
+23112026_105250,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224,amp,16,512,7433,three-term,compute,,134.80,150.96
+23112026_113324,RTX 3060 Ti,1,single,panda,eva02_small_patch14_224,amp,16,512,7433,three-term,compute,,134.80,149.50
+15122026_160715,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,7433,three-term,compute,,113.04,164.59
+15122026_173258,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,7433,three-term,compute,,113.04,157.88
+15122026_185335,RTX 3060 Ti,1,single,panda,histoencoder_prostate_s,amp,16,512,7433,three-term,compute,,113.04,157.68
+22112026_164749,RTX 3060 Ti,1,single,panda,resnet50,amp,16,512,7433,three-term,compute,,94.60,91.62
+22112026_160932,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.48
+22112026_182151,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.37
+22112026_190007,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.54
+22112026_204325,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.60
+22112026_212201,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.56
+23112026_121320,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.51
+23112026_145713,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,145.96
+23112026_153627,RTX 3060 Ti,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,114.10,146.07
+22112026_171208,RTX 3060 Ti,1,single,panda,tf_efficientnetv2_s,amp,16,512,7433,three-term,compute,,117.76,113.72
+02112026_214728,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,91.43
+18112026_203820,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.48
+18112026_215618,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,color_jitter,97.42,205.97
+19112026_145034,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,color_jitter,97.42,205.47
+19112026_154325,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3612,three-term,compute,,47.34,44.22
+19112026_155555,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3821,three-term,compute,,50.08,46.98
+19112026_172712,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.52
+19112026_175114,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.50
+19112026_181517,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.97
+19112026_183927,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.74
+19112026_190023,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3612,three-term,compute,,47.34,44.31
+19112026_191255,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3821,three-term,compute,,50.08,47.14
+19112026_192633,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3612,three-term,compute,color_jitter,47.34,101.69
+19112026_195324,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,3821,three-term,compute,color_jitter,50.08,107.08
+21112026_061527,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.54
+21112026_064000,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.23
+21112026_070409,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,97.42,90.29
+21112026_093959,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,5940,three-term,compute,,79.55,73.71
+21112026_095337,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,5943,three-term,compute,,79.56,73.62
+21112026_101332,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,5947,three-term,compute,,79.57,73.52
+21112026_103327,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,5951,three-term,compute,,79.59,73.70
+21112026_104931,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,5951,three-term,compute,,79.59,73.60
+21112026_110930,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,6560,three-term,compute,,87.42,80.79
+21112026_112826,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,6560,three-term,compute,,87.42,80.77
+21112026_115012,RTX 3060 Ti,1,single,panda,vit_small_patch16_224,amp,16,512,6560,three-term,compute,,87.42,80.87
+15122026_165025,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224,amp,16,512,7433,three-term,compute,,113.19,161.91
+15122026_180028,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224,amp,16,512,7433,three-term,compute,,113.19,204.60
+15122026_193749,RTX 3060 Ti,1,single,panda,xcit_small_12_p16_224,amp,16,512,7433,three-term,compute,,113.19,157.87
+24062026_214222,Tesla T4,1,single,bigearthnet,resnet50,fp32,96,224,5000,mfu,compute,,56.20,66.00
+24062026_220810,Tesla T4,2,ddp,bigearthnet,resnet50,fp32,48,224,5000,mfu,io,,51.34,37.26
+04062026_163817,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,64,224,5000,mfu,compute,,210.89,181.15
+04062026_164933,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,32,224,5000,mfu,compute,,114.09,95.25
+10062026_173904,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,5000,mfu,compute,,210.89,216.25
+10062026_190526,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,48,224,5000,mfu,compute,,111.89,110.44
+10062026_194120,Tesla T4,2,model_parallel,bigearthnet,vit_base_patch16_224,fp32,96,224,5000,mfu,compute,,211.46,210.74
+10062026_203609,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,amp,96,224,5000,three-term,compute,,60.63,58.78
+10062026_205332,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,5000,mfu,compute,grad-monitor,210.89,311.00
+10062026_211814,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,amp,48,224,5000,three-term,io,,54.49,39.18
+24062026_180007,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,fp32,96,224,5000,mfu,compute,,210.89,209.91
+24062026_185947,Tesla T4,2,model_parallel,bigearthnet,vit_base_patch16_224,fp32,96,224,5000,mfu,compute,,211.46,198.84
+24062026_195359,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,fp32,48,224,5000,mfu,compute,,111.89,105.80
+24062026_202433,Tesla T4,1,single,bigearthnet,vit_base_patch16_224,amp,96,224,5000,three-term,compute,,60.63,57.29
+24062026_204102,Tesla T4,2,ddp,bigearthnet,vit_base_patch16_224,amp,48,224,5000,three-term,io,,54.49,36.90
+10062026_214332,Tesla T4,2,model_parallel,bigearthnet,vit_large_patch16_224,fp32,48,224,5000,mfu,compute,,742.10,614.39
+24062026_210225,Tesla T4,2,model_parallel,bigearthnet,vit_large_patch16_224,fp32,24,224,5000,mfu,compute,,746.04,629.70
+04062026_162530,Tesla T4,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,5000,mfu,io,,50.00,38.63
+04062026_162934,Tesla T4,2,ddp,bigearthnet,vit_tiny_patch16_224,fp32,48,224,5000,mfu,io,,50.30,39.47
+12122026_222425,Tesla T4,1,single,medmnist_derma,vit_base_patch16_224,amp,64,224,7007,three-term,compute,,72.85,66.70
+12122026_222823,Tesla T4,2,ddp,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,46.90,37.49
+12122026_224627,Tesla T4,2,pipeline,medmnist_derma,vit_base_patch16_224,amp,64,224,7007,three-term,compute,,48.71,41.27
+12122026_224900,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224,amp,16,224,7007,three-term,compute,,181.99,144.65
+12122026_230254,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224,amp,24,224,7007,three-term,compute,,158.61,127.09
+12122026_231529,Tesla T4,2,ddp,medmnist_derma,vit_large_patch16_224,amp,32,224,7007,three-term,compute,,147.07,118.02
+22112026_210603,Tesla T4,2,ddp,panda,convnext_small,amp,8,512,7433,three-term,compute,,206.66,208.51
+22112026_225945,Tesla T4,2,ddp,panda,efficientnet_b3,amp,8,512,7433,three-term,compute,,136.16,169.06
+22112026_234538,Tesla T4,2,ddp,panda,maxvit_tiny_tf_512,amp,8,512,7433,three-term,compute,,302.02,293.42
+23112026_135517,Tesla T4,2,ddp,panda,swin_tiny_patch4_window7_224,amp,8,512,7433,three-term,compute,,134.76,175.06
+23112026_210702,Tesla T4,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,225.45,300.01
+22112026_220303,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,208.77
+23112026_095246,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,207.82
+23112026_115634,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,207.83
+29112026_150644,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,205.17
+29112026_155450,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,205.12
+29112026_163204,Tesla T4,2,ddp,panda,swinv2_tiny_window8_256,amp,8,512,7433,three-term,compute,,148.27,205.69
+22112026_201056,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,270.04
+23112026_104927,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,262.85
+23112026_125243,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,264.78
+24112026_153912,Tesla T4,1,single,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,449.52,461.73
+24112026_160621,Tesla T4,2,model_parallel,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,454.55,429.96
+24112026_163008,Tesla T4,2,pipeline,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,350.96,334.62
+24112026_164927,Tesla T4,2,pipeline,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,300.52,296.14
+24112026_170648,Tesla T4,2,pipeline,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,278.00,282.11
+24112026_173602,Tesla T4,2,pipeline,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,272.16,287.04
+24112026_175336,Tesla T4,2,pipeline,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,295.95,306.05
+29112026_115911,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,256.58
+29112026_130939,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,257.88
+29112026_135716,Tesla T4,2,ddp,panda,vit_base_patch16_224,amp,8,512,7433,three-term,compute,,269.46,256.94
+20112026_163243,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,512,7433,three-term,compute,,107.24,144.27
+20112026_171003,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,7433,three-term,compute,,499.61,660.80
+20112026_200237,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,7433,three-term,compute,,499.61,660.95
+20112026_233503,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,7433,three-term,compute,,499.61,706.54
+21112026_024444,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,1024,7433,three-term,compute,,499.61,708.50
+23112026_201600,Tesla T4,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,172.70,195.66
+23112026_222556,Tesla T4,2,ddp,panda,vit_small_patch16_224,amp,8,512,7433,three-term,compute,,107.24,164.80
+30112026_182719,Tesla V100,1,single,bigearthnet,vit_small_patch16_224,amp,32,224,5000,three-term,io,grad-monitor,50.00,118.00
+04062026_160453,Tesla V100,1,single,bigearthnet,vit_tiny_patch16_224,fp32,96,224,5000,mfu,io,,50.00,20.88
+18122026_122903,Tesla V100,1,single,medmnist_derma,convnext_tiny,amp,32,224,7007,three-term,compute,,18.23,18.98
+18122026_121523,Tesla V100,1,single,medmnist_derma,deit3_small_patch16_224,amp,64,224,7007,three-term,compute,,11.93,12.62
+18122026_123324,Tesla V100,1,single,medmnist_derma,resnet50,amp,64,224,7007,three-term,compute,,12.79,15.84
+18122026_123713,Tesla V100,1,single,medmnist_derma,swin_tiny_patch4_window7_224,amp,32,224,7007,three-term,compute,,18.13,22.91
+18122026_121851,Tesla V100,1,single,medmnist_derma,vit_base_patch16_224,amp,32,224,7007,three-term,compute,,30.02,27.55
+18122026_120456,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,32,224,7007,three-term,compute,,15.08,18.56
+18122026_120836,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,64,224,7007,three-term,compute,,11.45,11.84
+18122026_121203,Tesla V100,1,single,medmnist_derma,vit_small_patch16_224,amp,128,224,7007,three-term,compute,,9.64,10.40
+18122026_120312,Tesla V100,1,single,medmnist_derma,vit_tiny_patch16_224,amp,128,224,7007,three-term,compute,,4.89,7.02
+19122026_131328,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,122.24,89.79
+19122026_133932,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,95.03,90.49
+19122026_135028,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,81.38,84.12
+19122026_140007,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,74.60,81.61
+19122026_141141,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,122.24,90.31
+19122026_143739,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,95.03,90.41
+19122026_144832,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,81.38,83.62
+19122026_145820,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,74.60,81.38
+19122026_150739,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,joint,122.24,89.86
+19122026_153320,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,95.03,90.10
+19122026_154416,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,81.38,83.90
+19122026_155405,Tesla V100,1,single,medmnist_path,matvit_small_patch16_224,amp,128,224,89996,three-term,compute,,74.60,81.47
+19122026_132619,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,122.50,101.61
+19122026_142429,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,122.50,101.24
+19122026_152010,Tesla V100,1,single,medmnist_path,vit_small_patch16_224,amp,128,224,89996,three-term,compute,,122.50,101.47
+26112026_193847,Tesla V100,1,single,panda,convnext_tiny,amp,16,512,7433,three-term,compute,,84.97,79.97
+29112026_114300,Tesla V100,1,single,panda,convnext_tiny,amp,8,1536,7433,three-term,compute,,590.83,605.04
+30112026_012855,Tesla V100,1,single,panda,convnext_tiny,amp,16,512,7433,three-term,compute,,84.97,83.82
+26112026_191756,Tesla V100,1,single,panda,deit3_small_patch16_224,amp,16,512,7433,three-term,compute,,77.41,79.64
+26112026_195730,Tesla V100,1,single,panda,efficientnet_b0,amp,16,512,7433,three-term,io,,69.43,48.91
+29112026_145530,Tesla V100,1,single,panda,efficientnet_b0,amp,8,1536,7433,three-term,compute,,343.80,374.79
+30112026_023926,Tesla V100,1,single,panda,efficientnet_b0,amp,16,512,7433,three-term,io,,69.43,54.95
+15122026_161225,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,7433,three-term,compute,,275.83,361.88
+15122026_195717,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,7433,three-term,compute,,275.83,360.80
+15122026_234249,Tesla V100,1,single,panda,histoencoder_prostate_s,amp,16,1024,7433,three-term,compute,,275.83,361.95
+26112026_194909,Tesla V100,1,single,panda,resnet50,amp,16,512,7433,three-term,compute,,75.26,65.42
+30112026_020049,Tesla V100,1,single,panda,resnet50,amp,16,512,7433,three-term,compute,,75.26,104.28
+26112026_192701,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,88.30,104.85
+26112026_203408,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,211.80
+26112026_214254,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,88.30,106.03
+26112026_222303,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,211.81
+26112026_232857,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,211.87
+27112026_005145,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,7433,three-term,compute,,275.29,373.65
+27112026_025531,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,211.85
+27112026_041203,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,212.16
+27112026_052807,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,768,7433,three-term,compute,,162.42,212.41
+27112026_063948,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,7433,three-term,compute,,275.29,374.08
+27112026_084214,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,1024,7433,three-term,compute,,275.29,374.28
+30112026_000123,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,,88.30,110.67
+30112026_143324,Tesla V100,1,single,panda,swin_tiny_patch4_window7_224,amp,16,512,7433,three-term,compute,grad-monitor,88.30,492.50
+27112026_134743,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,7433,three-term,compute,,181.74,252.24
+28112026_051404,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,7433,three-term,compute,,181.74,252.41
+28112026_064017,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,768,7433,three-term,compute,,181.74,252.16
+29112026_074745,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,1024,7433,three-term,compute,,310.55,436.65
+29112026_164316,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,8,1536,7433,three-term,compute,grad_checkpointing,694.77,1210.58
+30112026_004311,Tesla V100,1,single,panda,swinv2_tiny_window8_256,amp,16,512,7433,three-term,compute,,95.76,126.80
+26112026_200221,Tesla V100,1,single,panda,tf_efficientnetv2_s,amp,16,512,7433,three-term,compute,,93.37,80.89
+26112026_201101,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,160.12,157.19
+27112026_104510,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,768,7433,three-term,compute,,386.87,474.22
+27112026_230744,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,768,7433,three-term,compute,,386.87,473.10
+28112026_021013,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,768,7433,three-term,compute,,386.87,474.17
+28112026_080600,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,1024,7433,three-term,compute,,800.38,1183.46
+28112026_183905,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,1024,7433,three-term,compute,,800.38,1185.90
+29112026_011107,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,1024,7433,three-term,compute,,800.38,1184.48
+29112026_223539,Tesla V100,1,single,panda,vit_base_patch16_224,amp,16,512,7433,three-term,compute,,160.12,193.15
+26112026_190751,Tesla V100,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,,74.90,76.90
+30112026_163742,Tesla V100,1,single,panda,vit_small_patch16_224,amp,16,512,7433,three-term,compute,grad-monitor,74.90,429.00
+15122026_180437,Tesla V100,1,single,panda,xcit_small_12_p16_224,amp,16,1024,7433,three-term,compute,,276.28,360.82
+15122026_214955,Tesla V100,1,single,panda,xcit_small_12_p16_224,amp,16,1024,7433,three-term,compute,,276.28,362.12
+16122026_013502,Tesla V100,1,single,panda,xcit_small_12_p16_224,amp,16,1024,7433,three-term,compute,,276.28,361.34

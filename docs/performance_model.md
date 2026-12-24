@@ -1854,29 +1854,40 @@ de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, baja a −3/−5 %
 
 La predicción es una cifra; los runs ya entrenados dicen cuánto fiarse de ella. `src/prediction_range.py` la
 acompaña de un margen: el cociente *tiempo medido / predicho* que recoge el 80 % central de las configuraciones
-conocidas (cuantiles de la predicción conforme). Sale de 234 runs reales
-([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); las repeticiones de una misma configuración
-cuentan una vez, con su mediana.
+conocidas (cuantiles de la predicción conforme). Los datos son 234 runs reales
+([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); el rango sale de los 163 que se parecen a lo
+que se quiere predecir, y las repeticiones de una misma configuración cuentan una vez, con su mediana.
 
-| Precisión | Configuraciones | Rango | Con otra red | Con otra GPU | Con otro dataset |
-|---|---|---|---|---|---|
-| Mixta (tres términos) | 77 | de ×0,80 a ×1,40 | 78 % | 82 % | 65 % |
-| fp32 (MFU) | 14 | de ×0,24 a ×1,82 | 57 % | 64 % | 21 % |
+| Precisión | Configuraciones | Rango | Dentro | Con otra red | Sin los runs de su GPU | Con otro dataset |
+|---|---|---|---|---|---|---|
+| Mixta (tres términos) | 66 | de ×0,87 a ×1,40 | 56 de 66 | 79 % | 85 % | 65 % |
+| fp32 (MFU) | 8 | no se enseña | - | 12 % | 0 % | 0 % |
 
 Las tres últimas columnas son la comprobación: cuántas configuraciones caen dentro cuando el rango se calcula sin
-ninguna de esa red, esa GPU o ese dataset. El objetivo es el 80 %.
+ninguna de esa red, esa GPU o ese dataset (los de MedMNIST cuentan como uno). El objetivo es el 80 %. La de la GPU
+**no** dice qué pasa con una GPU nueva: el predictor sigue calibrado en las tres.
 
-- **En precisión mixta el rango se enseña** (*Predictor*, *Lanzar* y `paravit estimate`), diciendo que con un dataset
-  nuevo acierta menos: el 65 % de las veces.
-- **En fp32 no se enseña ninguno**: con 14 configuraciones no se sostiene fuera de lo conocido. Tampoco con una
-  velocidad medida por el usuario ni con las estrategias que reparten la red, por falta de runs.
-- **No cuenta `--inspect grad-monitor`**: los siete runs con esa opción tardaron entre 2,4 y 9,3 veces lo previsto, y
-  ningún otro pasó de 2,2. En los runs antiguos que no guardaron su orden no se puede saber si la llevaban.
-- El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración
-  mediana, un 7 %.
+**Cuándo se enseña** (*Predictor*, *Lanzar* y `paravit estimate`): solo en precisión mixta y con configuraciones como
+las medidas, y siempre diciendo que con un dataset nuevo acierta el 65 % de las veces. En el resto se dice que no hay
+rango:
 
-**Descartado:** corregir la predicción con los runs anteriores de la misma GPU y el mismo dataset apenas estrecha el
-margen (de una anchura de ×1,75 a ×1,70), así que no compensa.
+- **Otra GPU u otro reparto:** los runs son de una RTX 3060 Ti, una T4, una V100 y dos T4 con `ddp`. Las demás GPU usan
+  la velocidad de la 3060 Ti trasladada con su ficha técnica, que en la T4 se pasaba 1,5 veces.
+- **Limitado por el disco**, con menos de 3500 imágenes, con ZeRO-1 o con una velocidad medida por el usuario.
+- **fp32:** con ocho configuraciones no se sostiene fuera de lo conocido.
+- **Trabajo que el predictor no cuenta**, medido en estos mismos runs:
+
+| Opción | Runs | Medido / predicho |
+|---|---|---|
+| Inspección profunda (`--inspect grad-monitor`, `--trace deep`) | 8 | de ×1,47 a ×9,30 |
+| `data.color_jitter` | 4 | de ×2,11 a ×2,15 |
+| `training.grad_checkpointing` | 1 | ×1,74 |
+| MatViT, que entrena todos los anchos a la vez (§10) | 6 | de ×0,73 a ×0,79 |
+
+*Lanzar* conoce esas opciones y calla el rango; *Predictor* y `paravit estimate` no las preguntan, y lo avisan.
+
+El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración mediana,
+un 8 %.
 
 Se repite con `scripts/prediction_range_study.py collect` y `report`; una prueba comprueba que las constantes
 coinciden con los datos.

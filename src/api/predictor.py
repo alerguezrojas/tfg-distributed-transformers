@@ -214,8 +214,8 @@ def trust(predictor: Predictor, gpu: str) -> predictor_schemas.PredictorTrust:
                                   running=snap.running)
 
 
-def _time_range(pred: Prediction) -> predictor_schemas.TimeRange | None:
-    fit = time_range(pred)
+def _time_range(pred: Prediction, n_train: int) -> predictor_schemas.TimeRange | None:
+    fit = time_range(pred, n_train)
     if fit is None:
         return None
     epoch_s, total_s = pred.time_per_epoch_total_s, pred.time_total_s
@@ -244,7 +244,7 @@ def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) ->
         sentence=prediction_line(plan, n_trust.median_abs_pct),
         epoch_s=pred.time_per_epoch_total_s, train_epoch_s=pred.time_per_epoch_train_s,
         eval_epoch_s=pred.time_per_epoch_eval_s, total_s=pred.time_total_s,
-        train_total_s=pred.time_total_train_s, range=_time_range(pred), epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
+        train_total_s=pred.time_total_train_s, range=_time_range(pred, p.train), epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
         vram_gb=pred.vram_per_gpu_gb, gpu_vram_gb=gpu.vram_gb, fits=pred.fits_in_memory,
         recommended_batch=pred.recommended_batch, energy_epoch_wh=pred.energy_per_epoch_wh,
         energy_total_wh=pred.energy_total_wh, bottleneck=pred.bottleneck, speedup=pred.speedup,
