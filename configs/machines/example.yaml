@@ -24,6 +24,7 @@ data_roots:
   #   root: /ruta/a/datasets/bigearthnet/BigEarthNet-S2
   #   metadata_dir: /ruta/a/datasets/bigearthnet
   # medmnist: /ruta/a/datasets/medmnist        # vale para medmnist_breast, medmnist_chest...
+  # huggingface: /ruta/a/datasets/huggingface  # los de Hugging Face que se traen desde Explorar
 
 # Carpeta de checkpoints (el entrenamiento añade <modo>/<modelo>/<sello> debajo).
 checkpoint_dir: checkpoints/mi_equipo

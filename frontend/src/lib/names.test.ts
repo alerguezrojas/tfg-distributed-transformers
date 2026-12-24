@@ -35,6 +35,7 @@ describe("modelName", () => {
 describe("datasetName", () => {
   it.each([
     ["panda", "PANDA"],
+    ["hf_marmal88_skin_cancer__dx", "marmal88 skin cancer: dx"],
     ["bigearthnet", "BigEarthNet"],
     ["medmnist_derma", "DermaMNIST"],
     ["medmnist_breast", "BreastMNIST"],

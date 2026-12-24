@@ -25,6 +25,8 @@ export function datasetName(name: string): string {
   const key = name.toLowerCase();
   const known = DATASETS[key];
   if (known) return known;
+  // One brought from Hugging Face: hf_<author>_<name>, and the column that is the class if it is not the usual one.
+  if (key.startsWith("hf_")) return key.slice(3).replace("__", ": ").replaceAll("_", " ");
   const part = /^medmnist_([a-z0-9]+)$/.exec(key)?.[1];
   return part ? `${part.charAt(0).toUpperCase()}${part.slice(1)}MNIST` : name;
 }

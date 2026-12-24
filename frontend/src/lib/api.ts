@@ -149,6 +149,8 @@ export type HubDataset = components["schemas"]["HubDataset"];
 export type HubSearch = components["schemas"]["HubSearch"];
 export type HubDetail = components["schemas"]["HubDetail"];
 export type HubLabel = components["schemas"]["HubLabel"];
+export type HubTraining = components["schemas"]["HubTraining"];
+export type DatasetOrigin = components["schemas"]["DatasetOrigin"];
 export type HubSamples = components["schemas"]["HubSamples"];
 
 export interface ArchitectureParams {
@@ -317,6 +319,7 @@ export const api = {
   searchModels: (q: string, limit: number, offset: number, family = "") => getJson<ModelSearch>("/api/explore/models/search" + query({ q, limit, offset, family: family || null })),
   hubSearch: (q: string) => getJson<HubSearch>("/api/explore/hub/search" + query({ q })),
   hubDataset: (dataset: string) => getJson<HubDetail>("/api/explore/hub/dataset" + query({ dataset })),
+  hubTraining: (dataset: string, column: string) => getJson<HubTraining>("/api/explore/hub/training" + query({ dataset, column })),
   hubSamples: (dataset: string) => getJson<HubSamples>("/api/explore/hub/samples" + query({ dataset })),
   download: (what: { kind: DownloadKind; name: string }) => postJson<DownloadState>("/api/downloads", "download", what),
   stopDownload: (id: string) => postJson<DownloadState>(`/api/downloads/${encodeURIComponent(id)}/stop`, "stop", {}),

@@ -7,7 +7,7 @@ import { LangProvider, setCurrentLang } from "../../i18n";
 import { ThemeProvider } from "../../lib/theme";
 import { datasetRows } from "../../test/datasetFixtures";
 import { absent, dataset, exploreDatasets, exploreFamilies, exploreModels, network } from "../../test/exploreFixtures";
-import { hubDataset, hubDetail } from "../../test/hubFixtures";
+import { hubDataset, hubDetail, hubTraining } from "../../test/hubFixtures";
 import { launchOptions } from "../../test/launchFixtures";
 import { catalog } from "../../test/modelFixtures";
 
@@ -182,6 +182,37 @@ describe("Datasets of Hugging Face", () => {
     expect(await screen.findByRole("img", { name: "nevus" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "sex" }));
     expect(screen.getByRole("img", { name: "f" })).toBeInTheDocument();
+  });
+
+  it("brings a dataset to this machine and then offers to train with it", async () => {
+    let state = hubTraining().download;
+    mockApi({
+      "/api/explore/hub/dataset": hubDetail(),
+      "/api/explore/hub/samples": { spread: true, samples: [] },
+      "/api/explore/hub/training": () => hubTraining({ grouped_by: "patient", partial: true, download: state }),
+      "/api/downloads": () => (state = { ...state, state: "here" }),
+    });
+    renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByText("The network would learn “label”: 2 classes.")).toBeInTheDocument();
+    expect(screen.getByText(/does not publish validation: a tenth of train/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps together the images with the same “patient”/)).toBeInTheDocument();
+    expect(screen.getByText(/only prepares the first part/)).toBeInTheDocument();
+    expect(asked().at(-1)).toBe("/api/explore/hub/training?dataset=ana%2Fflowers&column=label");
+    await userEvent.click(screen.getByRole("button", { name: /^Download/ }));
+    expect(JSON.parse(String(sent[0]?.init.body))).toEqual({ kind: "hub", name: "ana/flowers:label" });
+    expect(await screen.findByRole("link", { name: /See its page/ })).toHaveAttribute("href", "/datasets/hf_ana_flowers");
+    expect(screen.getByRole("link", { name: /^Train/ }).getAttribute("href")).toContain("configs%2Fhf_ana_flowers.local.yaml");
+  });
+
+  it("says why a dataset cannot be brought", async () => {
+    mockApi({
+      "/api/explore/hub/dataset": hubDetail(),
+      "/api/explore/hub/samples": { spread: true, samples: [] },
+      "/api/explore/hub/training": hubTraining({ name: "", why_not: "it takes 900 GB" }),
+    });
+    renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByText("It cannot be brought to train with it: it takes 900 GB.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Download/ })).not.toBeInTheDocument();
   });
 
   it("says why a dataset cannot be looked at and when there is no connection", async () => {

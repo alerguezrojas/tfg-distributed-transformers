@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import math
 
-from src.data.registry import available_datasets, dataset_name_from_config, get_dataset_spec
+from src.data import hf_store
+from src.data.registry import available_datasets, dataset_name_from_config, dataset_spec_from_config
 from src.data.spec import DatasetSpec
 from src.models.backbones import POOLINGS, resolve_backbone
 from src.training.checkpoints import KEEP_MODES
@@ -72,12 +73,14 @@ def _check_data(cfg: dict, errors: list) -> DatasetSpec | None:
     """Check the data section against its dataset spec; return the spec if known."""
     data = cfg["data"]
     name = dataset_name_from_config(cfg)
-    if name not in available_datasets():
-        errors.append(f"data.name {name!r} is not a registered dataset; "
+    try:
+        spec = dataset_spec_from_config(cfg)
+    except ValueError as err:
+        errors.append(str(err) if hf_store.is_hub(name) else
+                      f"data.name {name!r} is not a registered dataset; "
                       f"available: {available_datasets()}")
         spec = None
     else:
-        spec = get_dataset_spec(name)
         for key in spec.required_keys:
             if key not in data:
                 errors.append(f"data.{key} is required for dataset {name!r}")

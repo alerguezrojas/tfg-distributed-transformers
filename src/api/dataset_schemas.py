@@ -141,6 +141,18 @@ class DatasetCopies(BaseModel):
     splits: list[SplitCopies]
 
 
+class DatasetOrigin(BaseModel):
+    """Where a dataset brought from Hugging Face comes from."""
+
+    id: str
+    url: str
+    revision: str = Field(description="Commit of the files that were downloaded.")
+    column: str = Field(description="Column that is the class.")
+    downloaded: str
+    config: str = Field(description="Config that trains on it.")
+    notes: list[str] = Field(description="What has to be known before believing its metrics.")
+
+
 class DatasetView(BaseModel):
     """The page of one dataset."""
 
@@ -160,4 +172,5 @@ class DatasetView(BaseModel):
     distribution: DatasetDistribution
     examples: DatasetExamples
     copies: DatasetCopies | None = Field(description="Null when they have not been searched in this dataset.")
+    origin: DatasetOrigin | None = Field(description="Null when it does not come from Hugging Face.")
     runs: DatasetRuns

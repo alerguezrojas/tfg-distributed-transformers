@@ -5,11 +5,15 @@ registry existed have no ``name`` and keep meaning BigEarthNet.
 
 Built-in datasets register themselves when their module is imported; the
 registry imports them lazily on first lookup so that importing it stays cheap.
+
+The ones brought from Hugging Face (``hf_<author>_<name>``) are not in the code: their
+spec comes from the folder they are in on this machine (``src/data/hf_store.py``).
 """
 from __future__ import annotations
 
 import importlib
 
+from src.data import hf_store
 from src.data.spec import DatasetSpec
 
 DEFAULT_DATASET = "bigearthnet"
@@ -40,11 +44,16 @@ def _load_builtins() -> None:
 
 
 def available_datasets() -> list[str]:
+    """The built-in ones. Those of Hugging Face on this machine are ``hf_store.names()``."""
     _load_builtins()
     return sorted(_REGISTRY)
 
 
-def get_dataset_spec(name: str) -> DatasetSpec:
+def get_dataset_spec(name: str, root: str | None = None) -> DatasetSpec:
+    """``root``: where to look for one of Hugging Face (default: the folder of this machine's profile)."""
+    if hf_store.is_hub(name):
+        from src.data.hf_images import spec_of
+        return spec_of(name, root)
     _load_builtins()
     try:
         return _REGISTRY[name]
@@ -59,4 +68,4 @@ def dataset_name_from_config(cfg: dict) -> str:
 
 def dataset_spec_from_config(cfg: dict) -> DatasetSpec:
     """Spec selected by ``data.name`` (default: BigEarthNet)."""
-    return get_dataset_spec(dataset_name_from_config(cfg))
+    return get_dataset_spec(dataset_name_from_config(cfg), (cfg.get("data") or {}).get("root"))

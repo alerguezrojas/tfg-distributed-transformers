@@ -29,7 +29,13 @@ DEFAULT_DATASET = "bigearthnet"      # config without data.name (same default as
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _PROFILE_KEYS = {"env", "data_roots", "checkpoint_dir", "num_workers", "hosts", "remote"}
-_FAMILY_KEY = "medmnist"             # one data_roots entry serves every medmnist_<subset>
+#: One data_roots entry serves a whole family: every medmnist_<subset>, every dataset of Hugging Face.
+_FAMILIES = {"medmnist_": "medmnist", "hf_": "huggingface"}
+
+
+def root_key(dataset: str) -> str:
+    """The ``data_roots`` key that places ``dataset`` (its own name, or its family's)."""
+    return next((key for prefix, key in _FAMILIES.items() if dataset.startswith(prefix)), dataset)
 
 
 @dataclass(frozen=True)
@@ -163,9 +169,7 @@ def select_machine(name: str | None = None, environ: Mapping | None = None,
 def _dataset_entry(profile: MachineProfile, dataset: str):
     if dataset in profile.data_roots:
         return profile.data_roots[dataset]
-    if dataset.startswith(_FAMILY_KEY + "_"):
-        return profile.data_roots.get(_FAMILY_KEY)
-    return None
+    return profile.data_roots.get(root_key(dataset))
 
 
 def data_root_paths(machines_dir: Path | None = None) -> dict[str, list[str]]:
