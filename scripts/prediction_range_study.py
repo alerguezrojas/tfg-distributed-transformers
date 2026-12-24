@@ -86,7 +86,8 @@ def setups(rows: list[dict], precision: str) -> list[dict]:
     found = defaultdict(list)
     for r in rows:
         if r["precision"] == precision and r["throughput"] == THROUGHPUT_THREE_TERM and not r["uncounted"] and backed(
-                r["gpu"], r["strategy"], int(r["n_gpus"]), r["bottleneck"], int(r["n_train"]), r["model"], precision):
+                r["gpu"], r["strategy"], int(r["n_gpus"]), r["bottleneck"], int(r["n_train"]), r["model"], precision,
+                int(r["batch_per_gpu"])):
             found[tuple(str(r[k]) for k in SETUP)].append(ratio(r))
     return [{**dict(zip(SETUP, key)), "ratio": statistics.median(v), "runs": len(v)} for key, v in found.items()]
 

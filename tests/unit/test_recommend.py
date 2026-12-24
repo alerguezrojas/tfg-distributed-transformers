@@ -58,7 +58,8 @@ def test_a_gpu_without_tensor_cores_trains_in_fp32():
 def test_without_a_speed_that_depends_on_the_batch_the_largest_that_fits():
     unknown = dataclasses.replace(SMALL, saved_gb_per_img=None)              # so only the FLOPs are known
     r = recommend(unknown, P100, 1, train=7433, disk="ram")
-    assert r.reason == BLIND and r.chosen is r.options[-1]
+    assert r.reason == BLIND
+    assert r.chosen is r.options[-1]
 
 
 def test_a_small_batch_only_when_the_usual_ones_do_not_fit():

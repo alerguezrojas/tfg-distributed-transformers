@@ -16,11 +16,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ### Cambiado
 
-- **El tiempo en precisión completa (fp32) se predice mucho mejor.** Antes solo contaba los FLOPs y se equivocaba hasta
-  6 veces en EfficientNet y ConvNeXt; ahora usa los tres términos, como AMP, y el error medio frente a entrenamientos
-  reales es del 11 %. ConvNeXt es la excepción: en fp32 tarda entre 1,5 y 2,9 veces lo predicho, y la web avisa y
-  recomienda AMP ([`docs/performance_model.md`](docs/performance_model.md), §8 y §11).
-- *Lanzar* enseña el error típico del predictor medido con todos los runs reales de cada GPU y precisión.
+- **El tiempo en precisión completa (fp32) se predice mucho mejor.** Antes solo contaba los FLOPs: EfficientNet-B0
+  tardaba 6 veces lo predicho y ConvNeXt casi 4. Ahora usa los tres términos, como AMP, y el error medio frente a
+  entrenamientos reales es del 11 %. ConvNeXt es la excepción: en fp32 tarda hasta 3 veces lo predicho, y la web lo
+  avisa ([`docs/performance_model.md`](docs/performance_model.md), §8 y §11).
+- *Lanzar* enseña el error típico del predictor medido con los runs reales de cada GPU y
+  precisión (en la V100 en fp32, donde no los hay, con sus benchmarks).
 - *Predictor → ¿Acierta?* ya no separa calibración y validación: ningún run fija las velocidades del predictor.
 - Donde la web enseña un mapa de Grad-CAM dice que es orientativo: según la red, puede no señalar lo que el modelo usa.
 

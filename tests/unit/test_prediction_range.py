@@ -21,9 +21,10 @@ def rows():
 
 
 def _predict(precision="amp", strategy="single", gpu="RTX 3060 Ti", img=512, name="vit_small", **kw):
+    kw.setdefault("batch", 32)
     kw.setdefault("disk_type", "nvme")                           # with a slower one the disk is the limit
     model = spec_from_profile(name, 21.8, 4.6 * (img / 224) ** 2, saved_gb_per_img=0.03 * (img / 224) ** 2)
-    return predict(strategy, name, gpu, batch=32, precision=precision, model=model, dataset_size=7433, **kw)
+    return predict(strategy, name, gpu, precision=precision, model=model, dataset_size=7433, **kw)
 
 
 @pytest.mark.parametrize("precision", list(pr.RANGES))
@@ -47,7 +48,8 @@ def test_the_error_that_launch_shows_is_the_one_of_the_runs(rows, precision):
 def test_convnext_in_full_precision_is_slower_than_predicted_and_has_no_range(rows):
     slow = [study.ratio(r) for r in rows if r["precision"] == "fp32" and r["model"].startswith("convnext")]
     assert len(slow) == 4
-    assert 1.5 <= min(slow) and max(slow) <= 2.9                 # what the note of the prediction says
+    assert min(slow) >= 1.5
+    assert max(slow) <= 2.9                 # what the note of the prediction says
     p = _predict("fp32", name="convnext_tiny", disk_type="ram")
     assert any("ConvNeXt" in n for n in p.notes)
     assert pr.time_range(p, 7433) is None
@@ -75,6 +77,7 @@ def test_there_is_a_range_only_where_the_runs_back_it():
     assert pr.time_range(_predict(), 7433) == pr.MIXED_PRECISION
     assert pr.time_range(_predict("fp32"), 7433) == pr.FULL_PRECISION
     assert pr.time_range(_predict(), 500) is None
+    assert pr.time_range(_predict(batch=4), 7433) is None        # no run has fewer than 8 images per step
     assert pr.time_range(_predict(), 7433, uncounted=True) is None
 
 

@@ -34,7 +34,7 @@ r_c(prec) = π(gpu, prec) · r_c(fp32)
 FLOPs_train = 3 · FLOPs_forward      (forward + backward ≈ 3× forward)
 ```
 
-`MFU` (model-FLOPs utilization) is the single calibration constant. It is fitted
+`MFU` (model-FLOPs utilization) is the calibration constant of this form. It is fitted
 so the model reproduces the real measurements: vit_base on a T4 (fp32) measured
 **≈ 26 img/s**, and with `FLOPs_train = 3 × 17.6 GFLOP` and the T4's `8.1` fp32
 TFLOPS that pins **MFU ≈ 0.17**.
@@ -526,7 +526,7 @@ The first model had **two** fitted constants, each pinned by **one** measurement
 * `k = 0.86e-9` — from the measured vit_large OOM point (13.78 GB @ batch 32, T4).
 
 AMP and fp32 have three coefficients per GPU each (`THROUGHPUT_FITS`, `THROUGHPUT_FITS_FP32`, section
-8), fitted on synthetic benchmarks of 9-13 architectures; the rows below that use AMP are marked ¹.
+8), fitted on synthetic benchmarks of 8-13 architectures; the rows below that use AMP are marked ¹.
 
 Reproducing a calibration point is **interpolation, not prediction**: those rows are marked
 **(in-sample)** below.
@@ -767,19 +767,17 @@ los híbridos (p. ej. LeViT, con un tronco convolucional): su memoria de activac
 multiplicada por 2,23, lo que es una estimación conservadora (del lado de predecir más
 VRAM de la necesaria).
 
-**Qué no está calibrado en estos modelos.** Además de las activaciones, el **tiempo y la
-energía** descansan en la MFU = 0,17, calibrada con vit_base; en otras arquitecturas se
-sabe que se desvía (resnet50 −24 %, vit_large +18 % en la sesión de Kaggle del 24/06/2026). La **calidad** esperada
+**Qué no está calibrado en estos modelos.** El **tiempo y la energía** salen de los tres términos en AMP y
+en fp32 (§8); en bf16 y tf32 descansan en la MFU = 0,17, calibrada con vit_base, que en otras
+arquitecturas se desvía (resnet50 −24 %, vit_large +18 % en la sesión de Kaggle del 24/06/2026). La **calidad** esperada
 (`predict_quality`) usa el prior de la familia más cercana (vit_base si ninguna casa), que
 no es una ejecución de esa arquitectura: con `calibrated=False` la confianza se **fuerza a
 "low"** (banda ±0,050) y se añade una nota. Es la opción menos sorprendente: se sigue
 mostrando un orden de magnitud, pero sin aparentar la confianza de un modelo medido.
 
 Estos modelos se marcan `calibrated=False`; `predict()` añade la nota *"Model profiled
-automatically …; activation memory estimated, not calibrated … Compute throughput (MFU)
-is calibrated on vit_base and not on this architecture"*, que muestran el CLI y la web.
-Para los seis modelos de la tabla se sigue usando su entrada (tiempo y energía sin cambios,
-comprobado con valores fijados de la versión anterior del predictor); su VRAM cambió el 29/11/2026
+automatically …"*, con el origen de su memoria, que muestran el CLI y la web.
+Para los seis modelos de la tabla se sigue usando su entrada; su VRAM cambió el 29/11/2026
 al pasar a la memoria con los bytes guardados ([§3.1](#31-memoria-con-los-bytes-guardados-29112026)),
 que también usan estos modelos perfilados: la memoria deja de ser una regla sin calibrar.
 
@@ -982,13 +980,13 @@ que el π de la tabla.
 
 ### Los tres términos en fp32 (24/12/2026)
 
-Hasta ese día fp32 usaba solo los FLOPs (MFU): acertaba en ViT y fallaba hasta ×6 en EfficientNet y
-ConvNeXt. Ahora tiene sus propios coeficientes (`THROUGHPUT_FITS_FP32`), con la misma fórmula.
+Hasta ese día fp32 usaba solo los FLOPs (MFU): acertaba en ViT, pero en los runs reales
+EfficientNet-B0 tardaba ×6 lo predicho y ConvNeXt casi ×4. Ahora tiene sus propios coeficientes (`THROUGHPUT_FITS_FP32`), con la misma fórmula.
 `scripts/fp32_throughput_study.py` mide (`measure`) y ajusta (`report`):
 
 | GPU | Medidas | a (s/GFLOP) | b (s/GB) | d (ms/paso) | Error medio | Dejando fuera cada red |
 |---|---|---|---|---|---|---|
-| RTX 3060 Ti | 61, de 9 redes, 224-512 px, lotes 4-64 | 7,455·10⁻⁴ | 2,708·10⁻² | 12,6 | 10 % | 12 % |
+| RTX 3060 Ti | 61, de 8 redes, 224-512 px, lotes 4-64 | 7,455·10⁻⁴ | 2,708·10⁻² | 12,6 | 10 % | 12 % |
 | Tesla T4 | 26 (barrido del 24/11) | 1,899·10⁻³ | 4,603·10⁻² | 6,8 | 5 % | 7 % |
 | Tesla V100 | 27 (barrido del 26/11) | 4,829·10⁻⁴ | 1,326·10⁻² | 18,7 | 10 % | 14 % |
 
@@ -997,16 +995,27 @@ ConvNeXt. Ahora tiene sus propios coeficientes (`THROUGHPUT_FITS_FP32`), con la 
   ×1,9; ResNet-50, de ×1,2 a ×1,9; EfficientNet, de ×1,04 a ×1,18; ViT, DeiT, EVA-02 y Swin, nada (hasta un
   5 %). Las medidas de la 3060 Ti son en ese modo
   ([datos](research/datos/throughput_fp32_determinista_3060ti.csv), con y sin él); las de la T4 y la V100 no,
-  así que ahí las CNN pueden salir optimistas. En AMP, un ConvNeXt entrena igual de rápido en los dos modos.
-- **ConvNeXt queda fuera del ajuste.** Los runs tardaron entre ×1,5 y ×2,9 lo predicho y un factor único no lo
-  recoge. La predicción lo avisa y no da rango; la salida es entrenarlo con AMP.
+  así que ahí las CNN pueden salir optimistas.
+- **ResNet-50 en la 3060 Ti sale optimista** por ese modo: un 28 % de media en sus medidas, y un 74 % en la peor
+  (512 px, lote 4). Sus runs, con lotes de 8 y 64, tardaron ×1,20 y ×1,11 lo predicho. Con menos de 8 imágenes por
+  GPU, el lote más pequeño de los runs, no se da rango.
+- **ConvNeXt queda fuera del ajuste:** es más lento que los tres y un factor único no lo recoge. En la 3060 Ti los
+  runs tardaron entre ×1,5 y ×2,9 lo predicho, casi todo por el modo determinista (sin él, las medidas quedan entre
+  ×1,07 y ×1,27). En la T4 y la V100 ya era más lento sin ese modo (de ×1,27 a ×2,94 y de ×1,11 a ×2,25), por una causa
+  que no se ha estudiado, y un run con semilla podría tardar aún más. La predicción lo avisa y no da rango. Con AMP,
+  sus runs limitados por el cómputo quedan entre ×0,94 y ×1,06.
+- **Las medidas de la T4 son ruidosas**, probablemente por el límite de 70 W: ViT-S no acelera al crecer el lote (94,7,
+  88,9 y 86,8 img/s con 16, 32 y 64), así que su `d` no es fiable por separado. Por eso no se usaban para ajustar. Ahora
+  sí, porque el ajuste conjunto aguanta dejando fuera cada red (7 %) y acierta los runs reales (11 %).
 - **Se ajusta el error relativo**, no los segundos, para que no decidan solas las redes más lentas. Dejando fuera
   cada red baja del 16 al 12 % en la 3060 Ti, queda igual en la T4 (7 %) y sube del 13 al 14 % en la V100.
 - **Contra entrenamientos reales**, que no entran en el ajuste: 28 configuraciones entre ×0,82 y ×1,20 de lo
-  predicho, con un error medio del 11 % en la 3060 Ti y en la T4 (§11). *Reserva:* el criterio del error relativo se
+  predicho, con un error medio del 11 % en la 3060 Ti (23) y en la T4 (5, todas de BigEarthNet
+  y casi todas de ViT-B) (§11). *Reserva:* el criterio del error relativo se
   eligió conociendo ya los runs de la 3060 Ti, aunque lo respalda la comprobación por redes de arriba.
 - **GPU sin medidas:** el ajuste de la 3060 Ti pasado por TFLOPS (sin π) y ancho de banda. Como si no se
-  hubieran medido, la T4 sale con un 22 % de error (mediana ×1,20 optimista) y la V100 con un 25 % (×0,76).
+  hubieran medido, la T4 sale con un 22 % de error (mediana ×1,20, optimista) y la V100 con un 25 % (×0,76,
+  pesimista); quitado el factor común, 6 y 17 %.
 
 ### Tercera GPU: la V100 de VERODE (26/11/2026)
 
@@ -1896,8 +1905,8 @@ rango:
 
 - **Otra GPU u otro reparto:** los runs son de una RTX 3060 Ti, una T4, una V100 y dos T4 con `ddp`. Las demás GPU usan
   la velocidad de la 3060 Ti trasladada con su ficha técnica, que en la T4 se pasaba 1,5 veces.
-- **Limitado por el disco**, con menos de 3500 imágenes, con ZeRO-1 o con una velocidad medida por el usuario.
-- **ConvNeXt en fp32**, que tarda entre ×1,5 y ×2,9 lo predicho (§8), **la V100 en fp32**, sin runs que no limite el
+- **Limitado por el disco**, con menos de 3500 imágenes o de 8 por GPU y paso, con ZeRO-1 o con una velocidad medida por el usuario.
+- **ConvNeXt en fp32**, más lento de lo predicho (§8), **la V100 en fp32**, sin runs que no limite el
   disco, y **bf16 y tf32**, sin medir.
 - **Trabajo que el predictor no cuenta**, medido en estos mismos runs:
 

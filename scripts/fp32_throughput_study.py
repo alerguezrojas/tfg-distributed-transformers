@@ -7,7 +7,7 @@
 a run with a seed trains (``src/training/reproducibility.py``), and again without it: in fp32 the
 deterministic kernels of the large depthwise convolutions (ConvNeXt) are over twice as slow.
 ``report`` fits ``t = a·F + b·A + d/B`` (``THROUGHPUT_FITS_FP32``) on the deterministic speeds without
-ConvNeXt, whose extra time no single factor holds, and on the fp32 sweeps of the V100 and the T4, which
+ConvNeXt, which is slower than any of the three fits and by no single factor, and on the fp32 sweeps of the V100 and the T4, which
 are not deterministic. It minimises the relative error: leaving each network out, 12 % instead of the
 16 % of plain least squares on the 3060 Ti. ``docs/performance_model.md`` §8.
 """
@@ -47,7 +47,7 @@ def _speed(model, batch: int, side: int, deterministic: bool) -> float:
     import torch
     torch.backends.cudnn.deterministic = deterministic
     x, y = torch.randn(batch, 3, side, side, device="cuda"), torch.zeros(batch, dtype=torch.long, device="cuda")
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-5, weight_decay=0.01)
     start = 0.0
     for step in range(WARMUP + STEPS):
         if step == WARMUP:
@@ -84,12 +84,12 @@ def measure(out: Path) -> None:
                                  f"{flops:.3f}", f"{saved:.4f}"))
                     print(*rows[-1], flush=True)
             del model
-    with out.open("w", newline="", encoding="utf-8") as f:
+    with out.open("w", newline="", encoding="utf-8") as f:  # NOSONAR: the file its user names, on their machine
         csv.writer(f, lineterminator="\n").writerows([FIELDS, *rows])
 
 
 def _rows(file: Path) -> list[dict]:
-    with file.open(encoding="utf-8") as f:
+    with file.open(encoding="utf-8") as f:  # NOSONAR: the file its user names, on their machine
         return list(csv.DictReader(f))
 
 

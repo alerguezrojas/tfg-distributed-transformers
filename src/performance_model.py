@@ -418,15 +418,18 @@ THROUGHPUT_FITS: dict[str, ThroughputFit] = {
 }
 THROUGHPUT_FITS["V100-PCIE"] = THROUGHPUT_FITS[_V100]      # the same card, by its other table name
 # Full precision, same form, fitted on the relative error (scripts/fp32_throughput_study.py report):
-#   * RTX 3060 Ti — 9 architectures at 224/384/512 px with batch 4-64 (61 points, 24/12/2026;
+#   * RTX 3060 Ti — 8 architectures at 224/384/512 px with batch 4-64 (61 points, 24/12/2026;
 #     docs/research/datos/throughput_fp32_determinista_3060ti.csv) with cuDNN in deterministic mode, as
-#     a run with a seed trains: 10 % mean error, 12 % leaving each architecture out;
+#     a run with a seed trains: 10 % mean error, 12 % leaving each architecture out. That mode slows
+#     ResNet-50, which comes out 28 % too fast on average and 74 % at 512 px with batch 4;
 #   * Tesla T4    — the fp32 sweep of 24/11/2026 (26 points; logs/kaggle/benchmark/
-#     throughput_t4_24112026.csv), not deterministic: 5 % and 7 %;
+#     throughput_t4_24112026.csv), not deterministic: 5 % and 7 %. Noisy: ViT-S does not speed up
+#     with the batch, so d is not reliable on its own;
 #   * Tesla V100  — the fp32 sweep of 26/11/2026 (27 points; logs/verode/benchmark/
 #     throughput_v100_26112026.csv), not deterministic: 10 % and 14 %.
-# ConvNeXt is in none of them: the deterministic kernels of its large depthwise convolutions are up
-# to three times slower in fp32 (slow_in_fp32: a note in the prediction, and no range).
+# ConvNeXt is in none of them: it is slower than the three fits, on the 3060 Ti mostly because of the
+# deterministic kernels of its large depthwise convolutions, on the T4 and the V100 even without them
+# (slow_in_fp32: a note in the prediction, and no range).
 THROUGHPUT_FITS_FP32: dict[str, ThroughputFit] = {
     _RTX_3060_TI: ThroughputFit(7.4554e-4, 2.7075e-2, 12.58e-3),
     _T4:          ThroughputFit(1.8988e-3, 4.6031e-2, 6.83e-3),
@@ -447,12 +450,12 @@ def slow_in_fp32(model_name: str, precision: str) -> bool:
 
 
 def slow_in_fp32_note() -> str:
-    return tr("ConvNeXt in fp32 trained 1.5 to 2.9 times slower than this estimate: a run with a "
-              "seed uses the deterministic kernels of cuDNN, slow for its large convolutions. "
-              "With AMP this does not happen.",
-              "ConvNeXt en fp32 entrenó entre 1,5 y 2,9 veces más lento que esta estimación: un "
-              "run con semilla usa los núcleos deterministas de cuDNN, lentos en sus "
-              "convoluciones grandes. Con AMP no pasa.")
+    return tr("ConvNeXt in fp32 is slower than this estimate: 1.5 to 2.9 times in trainings on an "
+              "RTX 3060 Ti, and 1.1 to 2.9 times in benchmarks on a T4 and a V100. With AMP the "
+              "estimate holds.",
+              "ConvNeXt en fp32 va más lento que esta estimación: entre 1,5 y 2,9 veces en "
+              "entrenamientos en una RTX 3060 Ti, y entre 1,1 y 2,9 en benchmarks en una T4 y una "
+              "V100. Con AMP la estimación se cumple.")
 
 
 def throughput_fit(gpu: GpuSpec, precision: str = "amp") -> tuple[ThroughputFit, bool] | None:
@@ -1078,15 +1081,21 @@ def predict(strategy: str, model_name: str, gpu_name: str, n_gpus: int = 1,
     if tp_model == THROUGHPUT_THREE_TERM and slow_in_fp32(model.name, precision):
         notes.append(slow_in_fp32_note())
     if tp_model == THROUGHPUT_THREE_TERM and not tp_calibrated:
-        shape, speed = ("~11 %", "×1.5") if precision == "amp" else ("~6 %", "×1.2")
-        notes.append(tr("Throughput from the three-term model transferred to {g} by its "
-                        "datasheet (TFLOPS, bandwidth), not measured on it: the relative cost of "
-                        "architectures holds ({s} on a T4), the absolute speed may be "
-                        "optimistic ({v} on a T4).",
-                        "Throughput del modelo de tres términos trasladado a {g} a partir de su "
-                        "ficha técnica (TFLOPS, ancho de banda), sin medirlo en esa GPU: el coste "
-                        "relativo de las arquitecturas se mantiene ({s} en una T4), pero la "
-                        "velocidad absoluta puede ser optimista ({v} en una T4).", g=gpu.name, s=shape, v=speed))
+        checked = (tr("the relative cost of architectures holds (~11 % on a T4), the absolute speed may "
+                      "be optimistic (×1.5 on a T4)",
+                      "el coste relativo de las arquitecturas se mantiene (~11 % en una T4), pero la "
+                      "velocidad absoluta puede ser optimista (×1.5 en una T4)")
+                   if precision == "amp" else
+                   tr("the relative cost of architectures holds (6 % on a T4, 17 % on a V100), the "
+                      "absolute speed may be off either way (×1.2 on a T4, ×0.76 on a V100)",
+                      "el coste relativo de las arquitecturas se mantiene (6 % en una T4, 17 % en una "
+                      "V100), pero la velocidad absoluta puede fallar en los dos sentidos (×1.2 en una "
+                      "T4, ×0.76 en una V100)"))
+        notes.append(tr("Throughput from the three-term model transferred to {g} by its datasheet "
+                        "(TFLOPS, bandwidth), not measured on it: {c}.",
+                        "Throughput del modelo de tres términos trasladado a {g} a partir de su ficha "
+                        "técnica (TFLOPS, ancho de banda), sin medirlo en esa GPU: {c}.",
+                        g=gpu.name, c=checked))
     if strategy == "ddp" and n_gpus > 1:
         _, bw_measured = allreduce_bandwidth(gpu)
         if not bw_measured:

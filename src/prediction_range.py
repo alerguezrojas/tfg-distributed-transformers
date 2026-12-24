@@ -35,6 +35,8 @@ MEASURED_IN = {"amp": MEASURED, "fp32": MEASURED - {("Tesla V100", "single", 1)}
 JOINT_MODELS = ("matvit_tiny_patch16_224", "matvit_small_patch16_224", "matvit_base_patch16_224")
 #: The smallest training set of the runs, rounded down: in a tiny one the fixed costs rule.
 MIN_IMAGES = 3500
+#: The smallest batch per GPU of the runs: below it the fixed cost per step rules.
+MIN_BATCH = 8
 
 
 @dataclass(frozen=True)
@@ -63,11 +65,13 @@ def quantile_range(ratios: Sequence[float], coverage: float = COVERAGE) -> tuple
     return ordered[max(low, 0)], ordered[min(high, n - 1)]
 
 
-def backed(gpu: str, strategy: str, n_gpus: int, bottleneck: str, n_train: int, model: str, precision: str) -> bool:
+def backed(gpu: str, strategy: str, n_gpus: int, bottleneck: str, n_train: int, model: str, precision: str,
+           batch_per_gpu: int) -> bool:
     """Whether a setup is like those of the runs (the study filters them with this same function)."""
     known = gpu_spec(gpu)
     return (known is not None and (known.name, strategy, n_gpus) in MEASURED_IN.get(precision, ())
-            and bottleneck != "io" and n_train >= MIN_IMAGES and not slow_in_fp32(model, precision))
+            and bottleneck != "io" and n_train >= MIN_IMAGES and batch_per_gpu >= MIN_BATCH
+            and not slow_in_fp32(model, precision))
 
 
 def time_range(p: Prediction, n_train: int, *, uncounted: bool = False) -> RangeFit | None:
@@ -77,5 +81,6 @@ def time_range(p: Prediction, n_train: int, *, uncounted: bool = False) -> Range
     if uncounted or p.model_name in JOINT_MODELS or p.optimizer_shards > 1 \
             or p.throughput_model != THROUGHPUT_THREE_TERM:
         return None
-    like_the_runs = backed(p.gpu_name, p.strategy, p.n_gpus, p.bottleneck, n_train, p.model_name, p.precision)
+    like_the_runs = backed(p.gpu_name, p.strategy, p.n_gpus, p.bottleneck, n_train, p.model_name, p.precision,
+                           p.batch_per_gpu)
     return RANGES[p.precision] if like_the_runs else None

@@ -155,8 +155,9 @@ def test_error_text_distinguishes_calibrated_extrapolated_and_flops_only():
     assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term") == ("about 11 %", True)
     assert lf.time_error_text("A100 40GB", "amp", "three-term")[1] is False
     assert lf.time_error_text("RTX 3060 Ti", "bf16", "mfu")[1] is False
-    assert lf.time_error_text("RTX 3060 Ti", "fp32", "three-term", "convnext_tiny") == ("1.5 to 2.9 times slower", False)
-    assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term", "convnext_tiny")[1] is True
+    assert lf.time_error_text("RTX 3060 Ti", "fp32", "three-term", "convnext_tiny") == ("up to 3 times slower", True)
+    assert lf.time_error_text("RTX 3060 Ti", "amp", "three-term", "convnext_tiny")[0] == "about 11 %"
+    assert lf.time_error_text("V100-PCIE", "fp32", "three-term") == ("about 14 %", True)
 
 
 def test_sizes_come_from_the_config_then_from_runs_of_the_same_config(tmp_path):

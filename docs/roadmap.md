@@ -59,7 +59,7 @@ cambió el código).
    ([`performance_model.md`](performance_model.md), §11).
    **Predicción en fp32 (24/12, sin publicar):** los tres términos también en precisión completa, con 28 entrenamientos
    nuevos para comprobarlo (11 % de error; antes, hasta 6 veces) y su propio rango. ConvNeXt en fp32 tarda más de lo
-   predicho por el modo determinista de cuDNN: se avisa ([`performance_model.md`](performance_model.md), §8).
+   predicho: se avisa ([`performance_model.md`](performance_model.md), §8).
    **Siguiente:** capturas y guía de uso con la versión actual; con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y

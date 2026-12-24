@@ -303,7 +303,7 @@ def form_problems(values: FormValues, spec: JobSpec) -> list[str]:
 #: The V100 has no such training in fp32: its figure is the one of its benchmarks, each network left out.
 _ERR_THREE_TERM = {"amp": {"RTX 3060 Ti": 11, "Tesla T4": 17, "Tesla V100": 15},
                    "fp32": {"RTX 3060 Ti": 11, "Tesla T4": 11, "Tesla V100": 14}}
-_ERR_SLOW_FP32 = "1.5 to 2.9 times slower"       # ConvNeXt, performance_model.slow_in_fp32
+_ERR_SLOW_FP32 = "up to 3 times slower"       # ConvNeXt, performance_model.slow_in_fp32
 _ERR_TRANSFERRED = "20 to 45 %"      # datasheet transfer to a GPU without its own fit (19 % at
                                      # 512 px on the 3060 Ti, x1.46 on the T4 at 224 px)
 _ERR_FLOPS_ONLY = "50 % or more"     # MFU only (tf32/bf16): 54 % at 512 px, 114 % at 224 px
@@ -332,6 +332,10 @@ class Estimate:
     notes: tuple[str, ...] = ()
 
 
+for _errors in _ERR_THREE_TERM.values():
+    _errors["V100-PCIE"] = _errors["Tesla V100"]         # the same card, by its other table name
+
+
 def time_error_text(gpu: str, precision: str, throughput_model: str, model: str = "") -> tuple[str, bool]:
     """``(typical error of the time per epoch, throughput fitted on this GPU)`` for this case."""
     spec = gpu_spec(gpu)
@@ -340,7 +344,7 @@ def time_error_text(gpu: str, precision: str, throughput_model: str, model: str 
         return "calibrated with a measurement", True
     if throughput_model == "three-term":
         if slow_in_fp32(model, precision):
-            return _ERR_SLOW_FP32, False
+            return _ERR_SLOW_FP32, own
         if own:
             return f"about {_ERR_THREE_TERM[precision].get(spec.name, 15)} %", True
         return _ERR_TRANSFERRED, False
