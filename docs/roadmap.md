@@ -13,7 +13,7 @@
 artículo se retoma más adelante. Las líneas del predictor (puntos 2 a 4) quedan en espera salvo
 que sirvan a la herramienta.
 
-**Dónde estamos:** publicada la **1.17.0** (24/12/2026), con todo el trabajo de la web en `main`. No
+**Dónde estamos:** publicada la **1.18.0** (24/12/2026): explicar una respuesta y el rango probable del tiempo. No
 queda ninguna rama a medias. Para verla: `uv run paravit.py web` (antes, `pnpm build` en `frontend/` si
 cambió el código).
 
@@ -50,6 +50,13 @@ cambió el código).
    **Alertas de colapso (24/12):** un entrenamiento con `--monitor` avisa si la atención o los tokens de un bloque
    colapsan, y con `--xray` si una capa queda con casi todas las neuronas apagadas. Ningún aviso en los 53 runs
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
+   **Explicar una respuesta (24/12, en la 1.18.0):** `paravit explain` y un botón en *Probar una imagen*
+   enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
+   **Rango probable del tiempo (24/12, en la 1.18.0):** el predictor dice entre qué valores quedará el
+   tiempo (×0,92 a ×1,39 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
+   ([`performance_model.md`](performance_model.md), §11).
+   **Siguiente:** más datos en fp32 y con otros datasets, para dar un rango también ahí; los
+   rótulos de la red en 3D, que se pisan en ventanas de unos 1200 px de ancho; y, con acceso a VERODE o Kaggle, el diagnóstico multi-GPU.
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -97,8 +104,8 @@ cambió el código).
    (ViT-Ti, que no está en la calibración, de −2,5 a −11,8 %). **Con DDP empeora** (8 configuraciones de
    Kaggle, 5,7 → 7,3 %, cortas con las dos fórmulas). **Siguiente:** modelar lo que DDP añade al
    pico, con medidas de un paso en una máquina, y añadir redes pequeñas a la calibración.
-5. **Pendiente del autor:** explicación de cada página de la web para el tutor. El apartado de
-   HistoEncoder por hospital se decide cuando se retome el artículo.
+5. **Explicación de cada página de la web para el tutor:** escrita el 24/12 (4 páginas, en la carpeta de
+   reuniones del autor), pendiente de que el autor la revise. El apartado de HistoEncoder por hospital se decide cuando se retome el artículo.
 6. El resto de líneas abiertas (FSDP con `N=4`, `--trace deep` con la radiografía,
    Grad-CAM multietiqueta) sigue en "Siguiente", más abajo.
 
@@ -983,7 +990,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
       Calibration y Subgroups).
 - [x] `paravit predict`: clasificar imágenes sueltas o una carpeta con un checkpoint (o un conjunto),
       con la transformación de evaluación de la ficha del dataset (`DatasetSpec.image_reader`).
-- [ ] `paravit explain`: mapas Grad-CAM del panel fijo fuera del bucle medido; la web los muestra.
+- [x] `paravit explain`: qué partes de una imagen sostienen la respuesta, en el terminal y en *Probar una
+      imagen*. Con oclusión y no con Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco central
+      ([`explicar.md`](explicar.md)).
 - Segunda ola, según el [inventario del sector](research/inventario_herramientas_observabilidad.md)
   (lo que ninguna herramienta general trae y la imagen médica exige):
   - [x] Intervalos de confianza *bootstrap*, calibración completa (pendiente, intercepto, ECE por
@@ -1001,7 +1010,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
         herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
   - [x] Rango efectivo de las representaciones y alerta de colapso de la atención (24/12/2026).
-  - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
+  - [x] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018): la pasa, pero no basta
+        ([`explicar.md`](explicar.md), `scripts/explanation_fidelity_study.py`).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los
@@ -1058,7 +1068,9 @@ Primero se trabaja con los runs que ya tienen monitor (seis de PANDA del 29-30/1
       (sin calibrar). Detalle en [performance_model.md §7](performance_model.md).
 - [ ] Modelo de I/O separado: almacenamiento (bytes/s), decodificación en CPU × workers y caché.
 - [ ] Comunicación: ring all-reduce, latencia, solapamiento y multinodo.
-- [ ] Calibración por microbenchmarks en la máquina destino; intervalos de incertidumbre.
+- [ ] Calibración por microbenchmarks en la máquina destino.
+- [x] Intervalos de incertidumbre del tiempo en precisión mixta (24/12/2026; `performance_model.md`, §11). Faltan fp32,
+      energía y las estrategias que reparten la red.
 - [ ] Validación con calibración y validación separadas (dejando fuera GPU, modelo o dataset) y baselines (lineal, Amdahl, roofline).
   - [x] Estudio de arquitecturas: FLOPs frente a FLOPs + memoria de activaciones, validado en otra
     GPU (T4) y con modelos fuera de la calibración (23/11/2026; `performance_model.md`, sección 8).

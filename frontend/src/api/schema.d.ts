@@ -1115,6 +1115,7 @@ export interface paths {
         /**
          * Classify one image
          * @description The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.
+         *     With ``explain`` it also covers the image part by part to see what held up the answer.
          */
         post: operations["classify_image_api_runs__run_id__classify_post"];
         delete?: never;
@@ -2644,6 +2645,16 @@ export interface components {
             pr: components["schemas"]["Curve"];
             roc: components["schemas"]["Curve"];
         };
+        /** ClassMap */
+        ClassMap: {
+            /**
+             * Drops
+             * @description Rows of the grid: what the probability of the class falls when that part is covered (negative: it rises).
+             */
+            drops: number[][];
+            /** Name */
+            name: string;
+        };
         /** ClassMetrics */
         ClassMetrics: {
             /** Ap */
@@ -2784,6 +2795,8 @@ export interface components {
              * @description Ordinal datasets: sum of k times p_k.
              */
             expected_grade?: number | null;
+            /** @description Only if it was asked for. */
+            explanation?: components["schemas"]["Explanation"] | null;
             /**
              * Predicted
              * @description One class; for multi-label datasets, those over the threshold.
@@ -4307,6 +4320,14 @@ export interface components {
             skipped: string;
             /** Time Error */
             time_error: string;
+            /**
+             * Total Range S
+             * @description Where total_s will probably fall; none where the runs do not back a range.
+             */
+            total_range_s?: [
+                number,
+                number
+            ] | null;
             /** Total S */
             total_s: number;
             /** Vram Gb */
@@ -4320,6 +4341,71 @@ export interface components {
             series: {
                 [key: string]: (number | null)[];
             };
+        };
+        /**
+         * Explanation
+         * @description Occlusion maps of one image (``src/explain.py``) and the check of the predicted class.
+         */
+        Explanation: {
+            /**
+             * Before
+             * @description Probability of the target with the whole image.
+             * @default 0
+             */
+            before: number;
+            /**
+             * Clear
+             * @description The map points at something: covering it matters clearly more.
+             * @default false
+             */
+            clear: boolean;
+            /**
+             * Covered
+             * @description Share of the image the check covers.
+             * @default 0
+             */
+            covered: number;
+            /**
+             * Grid
+             * @description Parts per side.
+             * @default 0
+             */
+            grid: number;
+            /**
+             * Hot
+             * @description With the parts that matter most covered.
+             * @default 0
+             */
+            hot: number;
+            /**
+             * Maps
+             * @description One per class, in the order of `classes`.
+             * @default []
+             */
+            maps: components["schemas"]["ClassMap"][];
+            /**
+             * Moved
+             * @description With the same shape covered in other places (mean of four).
+             * @default 0
+             */
+            moved: number;
+            /**
+             * Reason
+             * @description Why there is no map; empty if there is.
+             */
+            reason: string;
+            /**
+             * Target
+             * @description The class that the check is about.
+             * @default
+             */
+            target: string;
+            /**
+             * Under
+             * @description Multi-label: no class passes the threshold; the target is the most probable one.
+             * @default false
+             */
+            under: boolean;
         };
         /** ExploreDataset */
         ExploreDataset: {
@@ -6125,6 +6211,8 @@ export interface components {
             fits: boolean;
             /** Gpu Vram Gb */
             gpu_vram_gb?: number | null;
+            /** @description None where the runs do not back one. */
+            range?: components["schemas"]["TimeRange"] | null;
             /** Recommended Batch */
             recommended_batch: number;
             /**
@@ -8009,6 +8097,37 @@ export interface components {
             ram_used_pct: (number | null)[];
             /** T S */
             t_s: number[];
+        };
+        /**
+         * TimeRange
+         * @description Where the time will probably fall, from what the predictor got wrong on the runs already
+         *     trained (``src/prediction_range.py``). Deep inspection, ``color_jitter`` and
+         *     ``grad_checkpointing`` are not counted.
+         */
+        TimeRange: {
+            /**
+             * Coverage
+             * @description Share of them that it is made to hold.
+             */
+            coverage: number;
+            /** Epoch High S */
+            epoch_high_s: number;
+            /** Epoch Low S */
+            epoch_low_s: number;
+            /**
+             * New Dataset Coverage
+             * @description Share held of a dataset left out when making it.
+             */
+            new_dataset_coverage: number;
+            /**
+             * Setups
+             * @description Different setups already trained that the range comes from.
+             */
+            setups: number;
+            /** Total High S */
+            total_high_s: number;
+            /** Total Low S */
+            total_low_s: number;
         };
         /** TopConfusion */
         TopConfusion: {
@@ -10244,7 +10363,9 @@ export interface operations {
     };
     classify_image_api_runs__run_id__classify_post: {
         parameters: {
-            query?: never;
+            query?: {
+                explain?: boolean;
+            };
             header?: never;
             path: {
                 run_id: string;

@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 
+import yaml
+
 from src.config_io import load_config
 from src.jobs.hardware import GpuInfo
 from src.jobs.preflight import is_taken
@@ -21,6 +23,7 @@ from src.performance_model import (
     DEFAULT_MICRO_BATCHES, MODEL_TABLE, THROUGHPUT_FITS, THROUGHPUT_MEASURED, USABLE_VRAM_FRACTION,
     ModelSpec, estimate_vram_gb, gpu_spec, predict,
 )
+from src.prediction_range import time_range
 from src.training.strategies import available_strategies, get_strategy
 from src.runs import run_estimate
 
@@ -49,6 +52,7 @@ class ConfigOption:
     seed: int | None
     img_size: int | None
     precision: str | None = None      # only if the config fixes it
+    uncounted: bool = False           # work that the predictor leaves out (see _uncounted)
     zero_optimizer: bool = False      # distributed.zero_optimizer (ZeRO-1; only ddp honours it)
 
     @property
@@ -58,6 +62,27 @@ class ConfigOption:
 
 def _int(value) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _uncounted(cfg: dict) -> bool:
+    """Whether the config asks for work whose time the predictor does not count."""
+    data, model, train, spread = (cfg.get(k) or {} for k in ("data", "model", "training", "distributed"))
+    return bool(data.get("color_jitter") or model.get("freeze_backbone") or train.get("grad_checkpointing")
+                or spread.get("comm_hook") not in (None, "none"))
+
+
+def _deep_or_uncounted(spec: JobSpec) -> bool:
+    """The same for what the form adds: every inspection but the summary hooks every module."""
+    if spec.trace == "deep" or set(spec.inspect) - {"model-summary"}:
+        return True
+    changed: dict[str, dict] = {}
+    for key, _, value in (o.partition("=") for o in spec.overrides):
+        section, _, name = key.strip().partition(".")
+        try:
+            changed.setdefault(section, {})[name] = yaml.safe_load(value)
+        except yaml.YAMLError:                                   # the form says what is wrong with it
+            return True
+    return _uncounted(changed)
 
 
 def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
@@ -75,6 +100,7 @@ def config_option(path: Path, root: Path | None = None) -> ConfigOption | None:
         batch_size=_int(train.get("batch_size")), seed=_int(train.get("seed")),
         img_size=_int(model.get("img_size")) or _int(data.get("image_size")),
         precision=str(train["precision"]) if train.get("precision") else None,
+        uncounted=_uncounted(cfg),
         zero_optimizer=(cfg.get("distributed") or {}).get("zero_optimizer") is True)
 
 
@@ -295,6 +321,7 @@ class Estimate:
     fits: bool = True
     max_batch: int = 0                    # largest batch per GPU that fits (0 = none)
     energy_wh: float = 0.0                # whole run
+    total_range_s: tuple[float, float] | None = None      # where total_s will probably fall
     time_error: str = ""                  # typical error of the time, in words
     memory_error: str = _ERR_MEMORY
     calibrated: bool = False              # the GPU has its own throughput fit
@@ -333,7 +360,7 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
              model_name: str | None, epochs: int | None, batch_size: int | None,
              free_gb: float | None = None,
              resolve: run_estimate.SpecResolver | None = None,
-             zero_optimizer: bool = False, dataset: str | None = None) -> Estimate:
+             zero_optimizer: bool = False, dataset: str | None = None, uncounted: bool = False) -> Estimate:
     """Analytic estimate of the run of ``spec`` on ``gpu_name``, as ``paravit estimate`` does.
 
     The per-GPU batch of the form is the global one divided over the data-parallel GPUs (the
@@ -375,11 +402,14 @@ def estimate(spec: JobSpec, *, gpu_name: str, n_train: int | None, n_val: int | 
     limit = free_gb if free_gb is not None else capacity * USABLE_VRAM_FRACTION
     fits = p.vram_per_gpu_gb <= limit
     error, calibrated = time_error_text(gpu.name, precision, p.throughput_model)
+    around = time_range(p, n_train, uncounted=uncounted or _deep_or_uncounted(spec))
     return Estimate(
         gpu=gpu.name, n_gpus=n, epoch_s=p.time_per_epoch_total_s, total_s=p.time_total_s,
         vram_gb=p.vram_per_gpu_gb, free_gb=free_gb, capacity_gb=capacity, fits=fits,
         max_batch=_largest_batch(model, limit, precision, stages, p.optimizer_shards) if not fits else per_gpu_batch,
-        energy_wh=p.energy_total_wh, time_error=error, calibrated=calibrated,
+        energy_wh=p.energy_total_wh, time_error=error,
+        total_range_s=(p.time_total_s * around.low, p.time_total_s * around.high) if around else None,
+        calibrated=calibrated,
         basis=run_estimate.describe_throughput(p.throughput_model),
         notes=tuple(p.notes))
 

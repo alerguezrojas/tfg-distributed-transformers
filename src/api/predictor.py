@@ -24,8 +24,9 @@ from src.api.service import RunStore
 from src.cloud_cost import estimate_costs
 from src.performance_model import (
     DEFAULT_MICRO_BATCHES, DISK_RIO, GPU_TABLE, MODEL_TABLE, N_FULL_TRAIN, N_SUBSET_TRAIN,
-    STRATEGIES, THROUGHPUT_FITS, ModelSpec, gpu_spec, predict, predict_quality, throughput_fit,
+    STRATEGIES, THROUGHPUT_FITS, ModelSpec, Prediction, gpu_spec, predict, predict_quality, throughput_fit,
 )
+from src.prediction_range import COVERAGE, NEW_DATASET_COVERAGE, time_range
 from src.recommend import epochs_in, recommend
 from src.run_manifest import read_config_line, read_manifest
 from src.views import predictor_tables as tables
@@ -213,6 +214,17 @@ def trust(predictor: Predictor, gpu: str) -> predictor_schemas.PredictorTrust:
                                   running=snap.running)
 
 
+def _time_range(pred: Prediction, n_train: int) -> predictor_schemas.TimeRange | None:
+    fit = time_range(pred, n_train)
+    if fit is None:
+        return None
+    epoch_s, total_s = pred.time_per_epoch_total_s, pred.time_total_s
+    return predictor_schemas.TimeRange(
+        epoch_low_s=epoch_s * fit.low, epoch_high_s=epoch_s * fit.high, total_low_s=total_s * fit.low,
+        total_high_s=total_s * fit.high, setups=fit.setups, coverage=COVERAGE,
+        new_dataset_coverage=NEW_DATASET_COVERAGE)
+
+
 def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) -> predictor_schemas.PredictionView:
     p = check(params, predictor.known_models())
     spec = model_card(predictor.profiles, p)
@@ -232,7 +244,7 @@ def estimate(predictor: Predictor, params: predictor_schemas.PredictorParams) ->
         sentence=prediction_line(plan, n_trust.median_abs_pct),
         epoch_s=pred.time_per_epoch_total_s, train_epoch_s=pred.time_per_epoch_train_s,
         eval_epoch_s=pred.time_per_epoch_eval_s, total_s=pred.time_total_s,
-        train_total_s=pred.time_total_train_s, epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
+        train_total_s=pred.time_total_train_s, range=_time_range(pred, p.train), epochs=p.epochs, batch_per_gpu=pred.batch_per_gpu,
         vram_gb=pred.vram_per_gpu_gb, gpu_vram_gb=gpu.vram_gb, fits=pred.fits_in_memory,
         recommended_batch=pred.recommended_batch, energy_epoch_wh=pred.energy_per_epoch_wh,
         energy_total_wh=pred.energy_total_wh, bottleneck=pred.bottleneck, speedup=pred.speedup,

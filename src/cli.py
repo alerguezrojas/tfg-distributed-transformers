@@ -262,6 +262,29 @@ def predict_images(
     run_command(cmd, dry_run)
 
 
+@app.command("explain")
+def explain_images(
+    inputs: List[str] = typer.Argument(..., help="Image files or folders (recursive)."),
+    checkpoint: str = typer.Option(..., help="Path to the .pt checkpoint or run folder."),
+    out: str = typer.Option(..., help="Folder for explain.json and one picture per image."),
+    config: str = typer.Option(_DEFAULT_CONFIG, help="YAML config (dataset, model)."),
+    model: Optional[str] = typer.Option(None, help="Override the model (default: the checkpoint's)."),
+    grid: Optional[int] = typer.Option(None, min=2, max=32, help="Parts per side of the map (default 7, or the tiles of a mosaic)."),
+    batch_size: Optional[int] = typer.Option(None, help="Images per batch."),
+    device: Optional[str] = typer.Option(None, help="cpu | cuda (default: cuda if available)."),
+    machine: Optional[str] = typer.Option(None, "--machine", help=_MACHINE_HELP),
+    set_: Optional[List[str]] = typer.Option(None, "--set", help=_SET_HELP),
+    dry_run: bool = typer.Option(False, "--dry-run", help=_DRY_RUN_HELP),
+) -> None:
+    """Classify images and show which parts held up each answer: each part is covered in turn and
+    the model answers again. Every map comes with a check of whether it points at something."""
+    if device is not None and device not in ("cpu", "cuda"):
+        raise typer.BadParameter("must be cpu or cuda", param_hint="--device")
+    run_command(build_predict_cmd(checkpoint, config, inputs, model=model, batch_size=batch_size,
+                                  device=device, machine=machine, overrides=set_, explain=out,
+                                  grid=grid), dry_run)
+
+
 @app.command("compare-preds")
 def compare_preds(
     a: List[str] = typer.Option(..., "--a", help="Predictions .npz of group A. Repeat it per run."),

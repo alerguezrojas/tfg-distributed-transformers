@@ -1849,3 +1849,46 @@ en la V100 sí: de 178-185 W en `.ffn12` a 204-210 W en el ancho completo (el co
 **Siguiente.** Medir la T4, que no tiene ningún run conjunto; ver si el error de `a` con el ancho del
 FFN se corrige con el tiempo por clase de operación antes de tocar `THROUGHPUT_FITS`. La memoria
 de los ViT con FFN estrecho, que se quedaba un 18-19 % corta, baja a −3/−5 % (§3.1).
+
+## 11. Rango probable del tiempo (24/12/2026)
+
+La predicción es una cifra; los runs ya entrenados dicen cuánto fiarse de ella. `src/prediction_range.py` la
+acompaña de un margen: el cociente *tiempo medido / predicho* que recoge el 80 % central de las configuraciones
+conocidas (cuantiles de la predicción conforme). Los datos son 234 runs reales
+([`error_predictor_runs.csv`](research/datos/error_predictor_runs.csv)); el rango sale de los 163 que se parecen a lo
+que se quiere predecir, y las repeticiones de una misma configuración cuentan una vez, con su mediana.
+
+| Precisión | Configuraciones | Rango | Dentro | Con otra red | Sin los runs de su GPU | Con otro dataset |
+|---|---|---|---|---|---|---|
+| Mixta (tres términos) | 70 | de ×0,92 a ×1,39 | 58 de 70 | 77 % | 86 % | 64 % |
+| fp32 (MFU) | 8 | no se enseña | - | 12 % | 0 % | 0 % |
+
+Las tres últimas columnas son la comprobación: cuántas configuraciones caen dentro cuando el rango se calcula sin
+ninguna de esa red, esa GPU o ese dataset (los de MedMNIST cuentan como uno). El objetivo es el 80 %. La de la GPU
+**no** dice qué pasa con una GPU nueva: el predictor sigue calibrado en las tres.
+
+**Cuándo se enseña** (*Predictor*, *Lanzar* y `paravit estimate`): solo en precisión mixta y con configuraciones como
+las medidas, y siempre diciendo que con un dataset nuevo acierta el 64 % de las veces. En el resto se dice que no hay
+rango:
+
+- **Otra GPU u otro reparto:** los runs son de una RTX 3060 Ti, una T4, una V100 y dos T4 con `ddp`. Las demás GPU usan
+  la velocidad de la 3060 Ti trasladada con su ficha técnica, que en la T4 se pasaba 1,5 veces.
+- **Limitado por el disco**, con menos de 3500 imágenes, con ZeRO-1 o con una velocidad medida por el usuario.
+- **fp32:** con ocho configuraciones no se sostiene fuera de lo conocido.
+- **Trabajo que el predictor no cuenta**, medido en estos mismos runs:
+
+| Opción | Runs | Medido / predicho |
+|---|---|---|
+| Inspección profunda (`--trace deep` o `--inspect` con `grad-monitor`, `batch-table` o `anomalies`) | 8 | de ×1,47 a ×9,30 |
+| `data.color_jitter` | 4 | de ×2,11 a ×2,15 |
+| `training.grad_checkpointing` | 1 | ×1,74 |
+| MatViT, que entrena un ancho distinto en cada paso (§10) | 6 | de ×0,73 a ×0,79 |
+
+Tampoco hay runs con el *backbone* congelado (`model.freeze_backbone`) ni con compresión del gradiente
+(`distributed.comm_hook`). *Lanzar* conoce todas esas opciones y calla el rango; *Predictor* y `paravit estimate` no las preguntan, y lo avisan.
+
+El rango es asimétrico porque el predictor se queda corto más a menudo de lo que se pasa: en la configuración mediana,
+un 8 %.
+
+Se repite con `scripts/prediction_range_study.py collect` y `report`; una prueba comprueba que las constantes
+coinciden con los datos.

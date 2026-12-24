@@ -213,10 +213,10 @@ def _abspath(path: str) -> str:
 def build_predict_cmd(checkpoint: str | list[str], config: str, inputs: list[str], *,
                       model: str | None = None, out: str | None = None,
                       batch_size: int | None = None, device: str | None = None,
-                      machine: str | None = None,
-                      overrides: list[str] | None = None) -> list[str]:
+                      machine: str | None = None, overrides: list[str] | None = None,
+                      explain: str | None = None, grid: int | None = None) -> list[str]:
     """Build the predict.py command (classify loose images or folders). Several checkpoints =
-    an ensemble (predict.py averages their probabilities)."""
+    an ensemble (predict.py averages their probabilities). ``explain``: folder of the maps."""
     checkpoints = [checkpoint] if isinstance(checkpoint, str) else list(checkpoint)
     cmd = [sys.executable, "scripts/predict.py"]
     for ckpt in checkpoints:
@@ -230,6 +230,10 @@ def build_predict_cmd(checkpoint: str | list[str], config: str, inputs: list[str
         cmd += ["--batch-size", str(batch_size)]
     if device:
         cmd += ["--device", device]
+    if explain:
+        cmd += ["--explain", _abspath(explain)]
+    if grid:
+        cmd += ["--explain-grid", str(grid)]
     return cmd + _config_flags(machine, overrides) + [_abspath(i) for i in inputs]
 
 

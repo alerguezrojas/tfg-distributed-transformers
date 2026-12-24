@@ -126,6 +126,8 @@ export type XrayBlockTime = components["schemas"]["XrayBlockTime"];
 
 export type ClassifyInfo = components["schemas"]["ClassifyInfo"];
 export type Classification = components["schemas"]["Classification"];
+export type ClassMap = components["schemas"]["ClassMap"];
+export type Explanation = components["schemas"]["Explanation"];
 export type RunReport = components["schemas"]["RunReport"];
 export type DownloadState = components["schemas"]["DownloadState"];
 export type BenchmarkJob = components["schemas"]["BenchmarkJob"];
@@ -218,7 +220,8 @@ export const api = {
   replay: (id: string) => getJson<ReplayData>(runPath(id, "replay")),
   log: (id: string, lines?: number) => getJson<RunLog>(runPath(id, "log") + query({ lines })),
   classifyInfo: (id: string) => getJson<ClassifyInfo>(runPath(id, "classify")),
-  classify: (id: string, file: Blob, type: string) => postFile<Classification>(runPath(id, "classify"), "classify", file, type),
+  classify: (id: string, file: Blob, type: string, explain = false) =>
+    postFile<Classification>(runPath(id, "classify") + (explain ? "?explain=true" : ""), "classify", file, type),
   report: (id: string) => getJson<RunReport>(runPath(id, "report")),
   writeReport: (id: string) => postJson<RunReport>(runPath(id, "report"), "report", {}),
   layers: (id: string) => getJson<RunLayers>(runPath(id, "layers")),
