@@ -275,6 +275,18 @@ def test_sampling_every_batch_does_not_shorten_the_wait():
     assert (a["epoch"], a["batch"]) == (2, 11)
 
 
+def test_a_small_dataset_sampled_once_per_epoch_is_also_told():
+    """BreastMNIST with batch 128: 5 batches per epoch and one sample, at the first."""
+    sink = Sink()
+    mon = AlertMonitor(sink)
+    for epoch in range(1, 12):
+        mon.on_epoch_start(epoch, 30)
+        mon.on_event("activations", _acts([0.5], rank=1.4, batch=1, epoch=epoch))
+        for b in range(1, 6):
+            mon.on_batch(epoch, b, 5, {"batch_loss": 0.5})
+    assert sink.alerts()[0]["epoch"] == 9                        # 40 batches after the first
+
+
 def test_a_collapse_that_lasts_is_told_once_per_epoch():
     sink = Sink()
     mon = AlertMonitor(sink)
