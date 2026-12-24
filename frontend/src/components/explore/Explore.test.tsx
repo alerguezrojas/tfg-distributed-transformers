@@ -195,7 +195,7 @@ describe("Datasets of Hugging Face", () => {
     renderAt("/datasets?view=explore&ds=ana/flowers");
     expect(await screen.findByText("The network would learn “label”: 2 classes.")).toBeInTheDocument();
     expect(screen.getByText(/does not publish validation: a tenth of train/)).toBeInTheDocument();
-    expect(screen.getByText(/same “patient” stay together/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps together the images with the same “patient”/)).toBeInTheDocument();
     expect(screen.getByText(/only prepares the first part/)).toBeInTheDocument();
     expect(asked().at(-1)).toBe("/api/explore/hub/training?dataset=ana%2Fflowers&column=label");
     await userEvent.click(screen.getByRole("button", { name: /^Download/ }));

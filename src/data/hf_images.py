@@ -91,7 +91,7 @@ def _image_size(data_cfg: dict) -> int:
 
 def _loose_image(path: str | Path, side: int) -> np.ndarray:
     with Image.open(path) as img:
-        return _square(convert_8bit(ImageOps.exif_transpose(img), "RGB"), side)
+        return _square(hf_store.reduced(convert_8bit(ImageOps.exif_transpose(img), "RGB")), side)     # as those it learnt from
 
 
 def spec_of(name: str, root: str | Path | None = None) -> DatasetSpec:

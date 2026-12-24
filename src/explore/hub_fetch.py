@@ -15,13 +15,15 @@ import hashlib
 import http.client
 import io
 import json
+import os
 import re
 import shutil
 import time
 import urllib.error
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -40,6 +42,9 @@ TOO_MANY = 0.10                       # images of its validation or test that ar
 MAX_CLASSES = 5000                    # of a column of text
 MAX_PIXELS = 100_000_000
 BYTES_PER_IMAGE = 60_000              # at most, on average, once reduced
+GROWTH = 2                            # small images of other formats can take more once kept
+SPARE = 1_000_000_000                 # bytes always left free on the disk
+MIN_GROUPS, BIGGEST_GROUP = 10, 0.25  # with fewer groups, or one with more of the images, no split can be taken by groups
 QUALITY = 92
 WORKERS = 4
 ATTEMPTS = 5
@@ -89,7 +94,7 @@ class Plan:
     @property
     def room(self) -> int:
         """Bytes of disk it needs while it works."""
-        return max((f.size for f in self.files), default=0) + min(self.bytes, sum(self.images.values()) * BYTES_PER_IMAGE)
+        return max((f.size for f in self.files), default=0) + min(GROWTH * self.bytes, sum(self.images.values()) * BYTES_PER_IMAGE)
 
 
 def split_sources(splits: Iterable[tuple[str, int]]) -> dict[str, str]:
@@ -197,6 +202,19 @@ def _matches(path: Path, tag: str) -> bool:
     return digest.hexdigest() == tag
 
 
+def _receive(url: str, path: Path, have: int, size: int, seen: Callable[[int], None]) -> None:
+    """Add to ``path`` what is missing from ``have`` on, or write it whole if the server starts again."""
+    blocks, start = open_from(url, have)
+    with open(path, "ab" if start else "wb") as out:
+        done = start
+        for block in blocks:
+            out.write(block)
+            done += len(block)
+            if done > size:
+                raise OSError(tr("a file is larger than announced", "un fichero es mayor de lo anunciado"))
+            seen(done)
+
+
 def bring(file: hub.Parquet, path: Path, seen: Callable[[int], None]) -> str:
     """Download ``file`` to ``path``, going on from where it was cut, and check it. Returns its revision."""
     tag, revision = announced(file.url)
@@ -207,15 +225,7 @@ def bring(file: hub.Parquet, path: Path, seen: Callable[[int], None]) -> str:
         if have >= file.size:
             break
         try:
-            blocks, start = open_from(url, have)
-            with open(path, "ab" if start else "wb") as out:
-                done = start
-                for block in blocks:
-                    out.write(block)
-                    done += len(block)
-                    if done > file.size:
-                        raise OSError(tr("a file is larger than announced", "un fichero es mayor de lo anunciado"))
-                    seen(done)
+            _receive(url, path, have, file.size, seen)
         except (OSError, http.client.HTTPException) as err:
             if left == 0:
                 raise OSError(tr("the download was cut: {e}", "la descarga se cortó: {e}", e=str(err) or type(err).__name__)) from err
@@ -243,13 +253,12 @@ def pack(raw: bytes) -> bytes:
             return raw
         img.draft("RGB", (side * 2, side * 2))
         image = convert_8bit(ImageOps.exif_transpose(img), "RGB")
+        exact = min(image.size) <= side and img.format not in ("JPEG", "WEBP")
     out = io.BytesIO()
-    if min(image.size) <= side:
+    if exact:
         image.save(out, "PNG")
-        return out.getvalue()
-    scale = side / min(image.size)
-    image = image.resize((max(side, round(image.width * scale)), max(side, round(image.height * scale))), Image.Resampling.LANCZOS)
-    image.save(out, "JPEG", quality=QUALITY, subsampling=0)
+    else:
+        hf_store.reduced(image).save(out, "JPEG", quality=QUALITY, subsampling=0)
     return out.getvalue()
 
 
@@ -277,6 +286,8 @@ class _Classes:
         if value is None or not str(value).strip():
             return None
         name = str(value)
+        if not self.declared and re.fullmatch(r"-\d+(\.0*)?", name):       # -1 is how a test without labels is published
+            return None
         if name not in self._at:
             if self.declared or len(self.names) >= MAX_CLASSES:
                 return None
@@ -304,6 +315,13 @@ class _Rows:
     digest: list[bytes]
     group: list[str]
 
+    def add(self, size: int, label: tuple[int, ...], split: str, digest: bytes, group: Any) -> None:
+        self.sizes.append(size)
+        self.labels.append(label)
+        self.split.append(split)
+        self.digest.append(digest)
+        self.group.append("" if group is None else str(group))
+
 
 def convert(path: Path, file_split: str, p: Plan, classes: _Classes, rows: _Rows, skipped: dict[str, int], out, seen: Callable[[float], None]) -> None:
     """Add the images of one Parquet file to ``out`` and what it says of them to ``rows``."""
@@ -312,6 +330,8 @@ def convert(path: Path, file_split: str, p: Plan, classes: _Classes, rows: _Rows
     with pq.ParquetFile(path) as table, ThreadPoolExecutor(WORKERS) as pool:
         total, done = table.metadata.num_rows, 0
         for batch in table.iter_batches(batch_size=_BATCH, columns=columns):
+            if shutil.disk_usage(path.parent).free < SPARE:
+                raise OSError(tr("the disk is almost full", "el disco está casi lleno"))
             pictures = [x.get("bytes") if isinstance(x, dict) else None for x in batch.column(p.image).to_pylist()]
             labels = [classes.of(v) for v in batch.column(p.label.column).to_pylist()]
             groups = batch.column(p.group).to_pylist() if p.group else [None] * len(labels)
@@ -321,11 +341,7 @@ def convert(path: Path, file_split: str, p: Plan, classes: _Classes, rows: _Rows
                     skipped["unlabelled" if label is None else "unreadable"] += 1
                     continue
                 out.write(got[0])
-                rows.sizes.append(len(got[0]))
-                rows.labels.append(label)
-                rows.split.append(file_split)
-                rows.digest.append(got[1])
-                rows.group.append("" if group is None else str(group))
+                rows.add(len(got[0]), label, file_split, got[1], group)
             done += len(labels)
             seen(done / max(total, 1))
 
@@ -350,16 +366,25 @@ def together(digests: list[bytes], groups: list[str]) -> list[int]:
     return [top(k) for k in range(len(digests))]
 
 
-def take(sets: list[int], labels: list[tuple[int, ...]], share: float, rng: np.random.Generator) -> set[int]:
-    """Sets with about ``share`` of the images of each class. A class never gives its last set."""
-    size: dict[int, int] = defaultdict(int)
-    kind: dict[int, tuple[int, ...]] = {}
+def groups_serve(groups: list[str]) -> bool:
+    """Whether splits can be taken without parting a group: not if they are very few or one has much of the images."""
+    counts = Counter(g for g in groups if g)
+    return len(counts) >= MIN_GROUPS and max(counts.values()) <= BIGGEST_GROUP * len(groups)
+
+
+def take(sets: list[int], labels: list[tuple[int, ...]], share: float, rng: np.random.Generator, spare: int = 2) -> set[int]:
+    """Sets with about ``share`` of the images of each class, each set counted in the rarest class it has. A class with
+    ``spare`` sets or more gives at least one, and never its last one."""
+    size = Counter(sets)
+    often = Counter(k for label in labels for k in label)
+    kind: dict[int, int] = {}
     for s, label in zip(sets, labels, strict=True):
-        size[s] += 1
-        kind.setdefault(s, label)
+        rarest = min(label, key=lambda k: (often[k], k), default=-1)
+        if s not in kind or (rarest >= 0 and (kind[s] < 0 or (often[rarest], rarest) < (often[kind[s]], kind[s]))):
+            kind[s] = rarest
     by_kind: dict[int, list[int]] = defaultdict(list)
-    for s, label in kind.items():
-        by_kind[min(label) if label else -1].append(s)
+    for s, k in kind.items():
+        by_kind[k].append(s)
     out: set[int] = set()
     for k in sorted(by_kind):
         members = sorted(by_kind[k])
@@ -371,6 +396,8 @@ def take(sets: list[int], labels: list[tuple[int, ...]], share: float, rng: np.r
                 continue
             out.add(members[i])
             got += size[members[i]]
+        if not got and len(members) >= spare:
+            out.add(min(members, key=lambda s: size[s]))
     return out
 
 
@@ -380,7 +407,7 @@ def make_splits(rows: _Rows, made: tuple[str, ...]) -> None:
     for k, split in enumerate(made):
         here = [i for i, s in enumerate(rows.split) if s == "train"]
         sets = together([rows.digest[i] for i in here], [rows.group[i] for i in here])
-        chosen = take(sets, [rows.labels[i] for i in here], SHARE / (1 - SHARE * k), rng)
+        chosen = take(sets, [rows.labels[i] for i in here], SHARE / (1 - SHARE * k), rng, spare=len(made) - k + 1)
         for i, s in zip(here, sets, strict=True):
             if s in chosen:
                 rows.split[i] = split
@@ -479,6 +506,39 @@ def _labels_array(rows: _Rows, classes: _Classes) -> tuple[np.ndarray, tuple[str
     return array, _readable([classes.names[k] for k in used])
 
 
+def _absent(rows: _Rows, labels: np.ndarray, names: tuple[str, ...]) -> dict[str, list[str]]:
+    """Classes without a single image in a split."""
+    split, out = np.array(rows.split), {}
+    for s in hf_store.SPLITS:
+        here = labels[split == s]
+        seen = set(np.flatnonzero(here.any(axis=0)) if here.ndim == 2 else np.unique(here))
+        if missing := [n for k, n in enumerate(names) if k not in seen]:
+            out[s] = missing
+    return out
+
+
+@contextmanager
+def _alone(path: Path) -> Iterator[None]:
+    """Only one download of a dataset at a time, whoever starts it."""
+    try:
+        import fcntl
+    except ImportError:                          # Windows has no such locks
+        yield
+        return
+    with open(path, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            mine = path.exists() and path.stat().st_ino == os.fstat(lock.fileno()).st_ino
+        except BlockingIOError:
+            mine = False
+        if not mine:
+            raise CannotTrain(tr("it is already being downloaded", "ya se está descargando"))
+        try:
+            yield
+        finally:
+            path.unlink(missing_ok=True)
+
+
 def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
     classes, rows = _Classes(p.label), _Rows([], [], [], [], [])
     skipped: dict[str, int] = {"unlabelled": 0, "unreadable": 0}
@@ -499,6 +559,9 @@ def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
     remade = set_aside(rows)
     skipped["repeated"] = rows.split.count("")
     made = tuple(s for s in ("val", "test") if s not in rows.split)      # also the ones published without labels
+    grouped = p.group if groups_serve(rows.group) else ""
+    if not grouped:
+        rows.group = [""] * len(rows.group)
     make_splits(rows, made)
     missing = [s for s in hf_store.SPLITS if s not in rows.split]
     if missing:
@@ -510,7 +573,8 @@ def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
     meta = hf_store.Meta(
         name=p.name, id=p.id, revision=revisions.pop(), config=p.config, column=p.label.column,
         task="multilabel" if p.label.multi else "multiclass", classes=names, license=p.license,
-        splits={s: rows.split.count(s) for s in hf_store.SPLITS}, made=made, remade=remade, grouped_by=p.group,
+        splits={s: rows.split.count(s) for s in hf_store.SPLITS}, made=made, remade=remade, grouped_by=grouped,
+        ungrouped="" if grouped else p.group, absent=_absent(rows, labels, names),
         copies=also_in_train(rows, rows.digest), shared=also_in_train(rows, rows.group),
         skipped={k: n for k, n in skipped.items() if n}, partial=p.partial, downloaded=date.today().isoformat())
     (folder / hf_store.META).write_text(json.dumps({"version": hf_store.VERSION, **asdict(meta)}, ensure_ascii=False, indent=1),
@@ -520,22 +584,27 @@ def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
 
 def fetch(p: Plan, root: Path, report: Report) -> Path:
     """Bring the dataset to ``root`` and write a config to train with it."""
-    final, work = root / p.name, root / f".{p.name}.part"
-    here = hf_store.read_meta(p.name, root)
-    if here is None:
-        if final.exists():
-            raise CannotTrain(tr("{f} exists and is not a dataset of this version", "{f} existe y no es un dataset de esta versión", f=final))
-        shutil.rmtree(work, ignore_errors=True)            # what a download cut by force left
-        work.mkdir(parents=True)
-        try:
-            here = _build(p, work, report)
-            work.rename(final)
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
-    elif (here.id, here.column) != (p.id, p.label.column):
+    root.mkdir(parents=True, exist_ok=True)
+    with _alone(root / f".{p.name}.lock"):
+        here = hf_store.read_meta(p.name, root) or _bring_all(p, root, report)
+    if (here.id, here.column) != (p.id, p.label.column):
         raise CannotTrain(tr("another dataset has that name here: {i}", "aquí hay otro dataset con ese nombre: {i}", i=here.id))
     write_config(p.name, here.id, len(here.classes))
-    return final
+    return root / p.name
+
+
+def _bring_all(p: Plan, root: Path, report: Report) -> hf_store.Meta:
+    final, work = root / p.name, root / f".{p.name}.part"
+    if final.exists():
+        raise CannotTrain(tr("{f} exists and is not a dataset of this version", "{f} existe y no es un dataset de esta versión", f=final))
+    shutil.rmtree(work, ignore_errors=True)                # what a download cut by force left
+    work.mkdir()
+    try:
+        meta = _build(p, work, report)
+        work.rename(final)
+        return meta
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def summary(meta: hf_store.Meta) -> str:

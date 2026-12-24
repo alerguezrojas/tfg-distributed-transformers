@@ -46,6 +46,8 @@ class Meta:
     made: tuple[str, ...] = ()                   # splits its author does not publish, taken from train
     remade: dict[str, list[int]] = field(default_factory=dict)   # its author's splits set aside: [images also in train, images]
     grouped_by: str = ""                         # column whose images stay together in the splits made here
+    ungrouped: str = ""                          # column that should have been that one, but has too few groups
+    absent: dict[str, list[str]] = field(default_factory=dict)   # classes without images in a split
     copies: dict[str, int] = field(default_factory=dict)   # images of val/test whose very same file is in train
     shared: dict[str, int] = field(default_factory=dict)   # images of val/test of a group that is also in train
     skipped: dict[str, int] = field(default_factory=dict)  # unlabelled | unreadable | repeated
@@ -55,6 +57,14 @@ class Meta:
     @property
     def url(self) -> str:
         return f"https://huggingface.co/datasets/{self.id}"
+
+
+def reduced(image):
+    """A Pillow image as it is kept: a short side of 256 px at most."""
+    scale = STORED_SIDE / min(image.size)
+    if scale >= 1:
+        return image
+    return image.resize(tuple(max(STORED_SIDE, round(x * scale)) for x in image.size), 1)      # 1: Lanczos
 
 
 def is_hub(name: str) -> bool:
@@ -93,9 +103,10 @@ def read_meta(name: str, root: Path | str | None = None) -> Meta | None:
     folder = Path(root).expanduser() if root else root_folder()
     if folder is None or not is_hub(name):
         return None
-    path = folder / name / META
     try:
-        return _read(path, path.stat().st_mtime_ns)
+        # Looked up among the folders there are: no path is ever built from a name that comes from outside.
+        path = next((f / META for f in folder.iterdir() if f.name == name), None)
+        return _read(path, path.stat().st_mtime_ns) if path else None
     except OSError:
         return None
 

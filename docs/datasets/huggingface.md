@@ -18,7 +18,8 @@ uv run paravit.py train --strategy single --config configs/hf_falah_alzheimer_mr
 ## Qué se guarda
 
 Hugging Face prepara cada dataset en ficheros Parquet. Se bajan de uno en uno, de una revisión fija, se comprueba su
-suma y se convierten; el original no se conserva. Si se corta, al repetirla sigue donde estaba. Queda una carpeta en
+suma y se convierten; el original no se conserva. Si se corta la conexión, sigue donde estaba; si se para la descarga,
+la próxima empieza de nuevo. Queda una carpeta en
 `data_roots.huggingface` del [perfil de máquina](../../configs/machines/example.yaml):
 
 | Fichero | Contenido |
@@ -32,23 +33,24 @@ borrar su carpeta y su config.
 
 ## Particiones
 
-Se usan las del autor. Lo que no publica (validación, test o ambas) sale de train: una décima parte cada una, con las
-mismas proporciones de clases y siempre las mismas imágenes. Van juntas las que son el mismo fichero y, si el dataset lo
+Se usan las del autor. Lo que no publica (validación, test o ambas) sale de train: una décima parte cada una, con
+proporciones de clases parecidas y siempre las mismas imágenes. Una clase con muy pocas da al menos una a cada partición. Van juntas las que son el mismo fichero y, si el dataset lo
 dice en una columna (`patient_id`, `lesion_id`…), las del mismo paciente o lesión.
+Si esa columna tiene menos de diez grupos, o uno reúne más de la cuarta parte de las imágenes, no se puede y se avisa.
 
 **Si las del autor no sirven para medir, se rehacen.** Cuando más del 10 % de su validación o de su test es el mismo
 fichero que una imagen de train, se juntan todas, se quitan las repetidas y se sacan las particiones de nuevo. Le pasa,
 por ejemplo, a `marmal88/skin_cancer`: 2 105 de sus 2 492 imágenes de validación están también en train.
 
 La página del dataset lo cuenta en *Traído de Hugging Face*: qué se apartó, cuántas imágenes están repetidas, cuántas no
-se pudieron leer y si hay licencia. Solo se detectan ficheros idénticos; una misma foto guardada con otra calidad no se
+se pudieron leer, qué clases faltan en alguna partición y si hay licencia. Solo se detectan ficheros idénticos; una misma foto guardada con otra calidad no se
 reconoce. Para eso está [`paravit copies`](copias.md), que de momento no lee estos datasets.
 
 ## Config
 
 | Clave de `data` | Por omisión | Qué hace |
 |---|---|---|
-| `image_size` | 224 | Lado de la imagen que recibe la red. Se ajusta entera a un cuadrado, sin recortar |
+| `image_size` | 224 | Lado de la imagen que recibe la red. Se ajusta entera a un cuadrado, sin recortar. Por encima de 256 no hay más detalle: es lo que se guarda |
 | `crop` | 1.0 | En entrenamiento, parte mínima de la imagen que se toma, al azar. La config generada pone 0.7 |
 | `hflip` | false | En entrenamiento, voltear la mitad en horizontal. No vale si izquierda y derecha significan algo |
 
@@ -58,6 +60,7 @@ La métrica principal es el F1 macro. La tarea es multiclase, o multietiqueta si
 
 - Solo los que el visor de Hugging Face puede abrir, sin cuenta ni permiso del autor.
 - Si Hugging Face solo prepara la primera parte de un dataset muy grande, se baja esa parte y se avisa.
+- Una clase numérica negativa (`-1`) cuenta como imagen sin clase.
 - Cualquiera publica ahí: las clases, las particiones y la licencia son las que declara su autor.
 
 ## Cuánto tarda

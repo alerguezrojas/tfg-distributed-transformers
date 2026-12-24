@@ -360,7 +360,8 @@ class DatasetCatalog:
         if card.providers:
             names = ", ".join(_PROVIDER_NAMES.get(p, p) for p in card.providers)
             out.append(ds.DatasetFact(key="providers", label=tr("Hospitals", "Hospitales"), value=names))
-        sample = _SAMPLES.get(info.name) or (_HUB if hf_store.is_hub(info.name) else _RGB if info.in_channels == 3 else _GRAY)
+        plain = _RGB if info.in_channels == 3 else _GRAY
+        sample = _HUB if hf_store.is_hub(info.name) else _SAMPLES.get(info.name, plain)
         out.append(ds.DatasetFact(key="sample", label=tr("A sample", "Una muestra"), value=tr(*sample)))
         out.append(ds.DatasetFact(
             key="input", label=tr("Model input", "Entrada del modelo"),
@@ -563,10 +564,9 @@ def _copies(name: str) -> ds.DatasetCopies | None:
                             splits=splits)
 
 
-def _hub_notes(meta: hf_store.Meta) -> list[str]:
-    """What has to be known before believing its metrics."""
+def _split_notes(meta: hf_store.Meta, names: dict[str, str]) -> list[str]:
+    """Where its splits come from."""
     out = []
-    names = {"val": tr("validation", "validación"), "test": "test"}
     if meta.remade:
         shares = tr(" and ", " y ").join(tr("{n} of the {t} images of {s}", "{n} de las {t} imágenes de {s}", n=fmt_int(n), t=fmt_int(t), s=names[s])
                                          for s, (n, t) in sorted(meta.remade.items(), reverse=True))
@@ -582,15 +582,30 @@ def _hub_notes(meta: hf_store.Meta) -> list[str]:
                        if len(meta.made) == 1 else
                        tr("Its author does not publish {w}: a tenth of train is set aside for each, always the same images.",
                           "Su autor no publica {w}: se aparta de train una décima parte para cada una, siempre las mismas imágenes.", w=which))
-        out.append(tr("Images with the same “{c}” are together in one split.", "Las imágenes con el mismo «{c}» van juntas en una partición.",
-                      c=meta.grouped_by) if meta.grouped_by else
+        out.append(tr("What is taken from train keeps together the images with the same “{c}”.",
+                      "Lo que se aparta de train mantiene juntas las imágenes con el mismo «{c}».", c=meta.grouped_by) if meta.grouped_by else
                    tr("It does not say which images are of the same subject: if there are several, they may be split between train and the rest.",
                       "No dice qué imágenes son del mismo sujeto: si hay varias, pueden estar repartidas entre train y las demás."))
+    return out
+
+
+def _hub_notes(meta: hf_store.Meta) -> list[str]:
+    """What has to be known before believing its metrics."""
+    names = {"val": tr("validation", "validación"), "test": "test"}
+    out = _split_notes(meta, names)
     for found, one in ((meta.copies, tr("Images of {s} that are also in train, the very same file: {n} of {t}. Getting them right is partly memory.",
                                         "Imágenes de {s} que están también en train, el mismo fichero: {n} de {t}. Acertarlas es en parte memoria.")),
                        (meta.shared, tr("Images of {s} whose “{c}” is also in train: {n} of {t}. The metrics may be better than they should.",
                                         "Imágenes de {s} cuyo «{c}» está también en train: {n} de {t}. Las métricas pueden salir mejor de lo debido."))):
         out += [one.format(n=fmt_int(n), t=fmt_int(meta.splits[s]), s=names[s], c=meta.grouped_by) for s, n in sorted(found.items(), reverse=True)]
+    if meta.ungrouped:
+        out.append(tr("Its column “{c}” has too few groups to keep each one in a single split: if it is the subject, the metrics may be "
+                      "better than they should.", "Su columna «{c}» tiene muy pocos grupos para dejar cada uno en una sola partición: si es el "
+                      "sujeto, las métricas pueden salir mejor de lo debido.", c=meta.ungrouped))
+    out += [tr("Classes without images in {s}: {c}. They count as zero in the macro F1.",
+               "Clases sin imágenes en {s}: {c}. En el F1 macro cuentan como cero.", s=names.get(s, s),
+               c=", ".join(missing[:5]) + (tr(" and {n} more", " y {n} más", n=len(missing) - 5) if len(missing) > 5 else ""))
+            for s, missing in meta.absent.items()]
     if meta.partial:
         out.append(tr("Hugging Face only prepares the first part of this dataset: it is not complete.",
                       "Hugging Face solo prepara la primera parte de este dataset: no está completo."))

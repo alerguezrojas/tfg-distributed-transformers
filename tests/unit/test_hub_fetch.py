@@ -190,6 +190,71 @@ def test_numbers_as_classes_keep_their_order(serve):
     assert bring("ana/skin:dx").classes == tuple(str(k) for k in range(11))
 
 
+def test_a_test_published_without_labels_is_not_a_class(serve):
+    server = serve(Hub({"train": rows(60), "test": [(picture(500 + k), -1, "") for k in range(20)]}, classes=("0", "1"), declared=False))
+    meta = bring("ana/skin:dx")
+    assert server.about.id == meta.id
+    assert meta.classes == ("0", "1")
+    assert meta.skipped == {"unlabelled": 20}
+    assert meta.made == ("val", "test")
+
+
+def test_a_column_with_few_groups_does_not_stop_it(serve):
+    data = [(picture(k), k % 2, "malignant" if k % 3 else "benign") for k in range(60)]
+    serve(Hub({"train": data}, group="lesion"))
+    meta = bring()
+    assert (meta.grouped_by, meta.ungrouped, meta.shared) == ("", "lesion", {})
+    assert meta.splits["val"] >= 4
+
+
+def test_every_class_that_can_is_in_every_split():
+    labels = [(k // 4,) for k in range(20)] + [(5,)] * 80
+    rows_ = hf._Rows([1] * 100, labels, ["train"] * 100, [bytes([k]) for k in range(100)], [""] * 100)
+    hf.make_splits(rows_, ("val", "test"))
+    for split in hf_store.SPLITS:
+        assert {label for label, s in zip(labels, rows_.split, strict=True) if s == split} == {(k,) for k in range(6)}
+
+
+def test_a_rare_label_that_never_comes_alone_is_shared_out():
+    labels = [(0, 1) if k < 10 else (0,) for k in range(1000)]
+    rows_ = hf._Rows([1] * 1000, labels, ["train"] * 1000, [str(k).encode() for k in range(1000)], [""] * 1000)
+    hf.make_splits(rows_, ("val", "test"))
+    assert [sum(1 in label for label, s in zip(labels, rows_.split, strict=True) if s == split) for split in hf_store.SPLITS] == [8, 1, 1]
+
+
+def test_classes_missing_from_a_split_are_told(serve):
+    serve(Hub({"train": rows(20), "validation": [(picture(300 + k), 0, "") for k in range(5)], "test": rows(6, 400)}))
+    assert bring().absent == {"val": ["nevus"]}
+
+
+def test_one_download_of_a_dataset_at_a_time(serve, tmp_path):
+    server = serve(Hub({"train": rows(20)}))
+    said = []
+
+    def again(*_):
+        if not said:
+            with pytest.raises(hf.CannotTrain, match="already being downloaded") as error:
+                hf.fetch(hf.plan("ana/skin"), tmp_path / "data", lambda *_: None)
+            said.append(error)
+
+    bring(seen=again)
+    assert said and len(server.asked) == 1
+    assert [f.name for f in (tmp_path / "data").iterdir()] == ["hf_ana_skin"]
+
+
+def test_what_a_killed_download_left_does_not_take_room(serve, tmp_path, monkeypatch):
+    serve(Hub({"train": rows(20)}))
+    left = tmp_path / "data" / ".hf_ana_skin.part"
+    left.mkdir()
+    (left / "images.bin").write_bytes(b"x" * 1000)
+    needed = fetch.hub_plan("ana/skin").room + fetch.MARGIN
+    monkeypatch.setattr(fetch.local, "free_bytes", lambda _: needed - 1000)
+    assert fetch.check("hub", "ana/skin")
+    monkeypatch.setattr(fetch.local, "free_bytes", lambda _: needed - 1001)
+    with pytest.raises(fetch.Refused, match="GB free"):
+        fetch.check("hub", "ana/skin")
+
+
 def test_what_has_no_class_or_cannot_be_read_is_left_out(serve):
     train = [*rows(30), (picture(700), -1, "x"), (b"not an image", 0, "y"), (None, 1, "z")]
     serve(Hub({"train": train, "test": [(picture(800 + k), -1, "t") for k in range(5)]}))
@@ -279,7 +344,8 @@ def test_small_plain_images_are_kept_as_they_are():
 
 @pytest.mark.parametrize(("raw", "size", "fmt"), [
     (picture(1, (1000, 500), "JPEG"), (512, 256), "JPEG"),
-    (picture(1, (40, 30), "WEBP"), (40, 30), "PNG"),
+    (picture(1, (40, 30), "WEBP"), (40, 30), "JPEG"),
+    (picture(1, (40, 30), "GIF"), (40, 30), "PNG"),
     (picture(1, (300, 900), "PNG", "RGBA"), (256, 768), "JPEG"),
 ])
 def test_the_rest_become_rgb_of_256_px(raw, size, fmt):

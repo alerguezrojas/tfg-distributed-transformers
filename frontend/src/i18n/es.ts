@@ -1873,7 +1873,7 @@ export const es: Record<MessageKey, string> = {
   "hub.train.made.val": "Su autor no publica validación: se aparta una décima parte de train, siempre las mismas imágenes.",
   "hub.train.made.test": "Su autor no publica test: se aparta una décima parte de train, siempre las mismas imágenes.",
   "hub.train.made.both": "Su autor no publica ni validación ni test: se aparta una décima parte de train para cada una, siempre las mismas imágenes.",
-  "hub.train.grouped": "Las imágenes con el mismo «{column}» van juntas en una partición.",
+  "hub.train.grouped": "Lo que se aparta de train mantiene juntas las imágenes con el mismo «{column}», si hay grupos suficientes.",
   "hub.train.partial": "Hugging Face solo prepara la primera parte de este dataset: el resto no se descarga.",
   "hub.train.page": "Ver su página: clases, particiones y qué conviene saber",
   "ds.origin.title": "Traído de Hugging Face",

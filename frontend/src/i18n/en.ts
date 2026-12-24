@@ -1872,7 +1872,7 @@ export const en = {
   "hub.train.made.val": "Its author does not publish validation: a tenth of train is set aside, always the same images.",
   "hub.train.made.test": "Its author does not publish test: a tenth of train is set aside, always the same images.",
   "hub.train.made.both": "Its author does not publish validation or test: a tenth of train is set aside for each, always the same images.",
-  "hub.train.grouped": "Images with the same “{column}” stay together in one split.",
+  "hub.train.grouped": "What is taken from train keeps together the images with the same “{column}”, if there are enough groups.",
   "hub.train.partial": "Hugging Face only prepares the first part of this dataset: the rest is not downloaded.",
   "hub.train.page": "See its page: classes, splits and what to know of it",
   "ds.origin.title": "Brought from Hugging Face",

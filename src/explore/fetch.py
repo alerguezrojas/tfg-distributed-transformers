@@ -68,7 +68,11 @@ def check(kind: str, name: str) -> tuple[int, Path]:
     """``(bytes, folder)`` if it can start; raises ``Refused`` with the reason if not."""
     size, folder = size_of(kind, name), target_folder(kind, name)
     free = local.free_bytes(folder)
-    room = hub_plan(name).room if kind == "hub" else size
+    room = size
+    if kind == "hub":
+        p = hub_plan(name)
+        left = folder / f".{p.name}.part"        # of a download cut by force: the new one removes it
+        room, free = p.room, free + sum(f.stat().st_size for f in left.glob("*"))
     if free < room + MARGIN:
         raise Refused(tr("it needs {s} GB and {f} has {g} GB free", "hacen falta {s} GB y en {f} quedan {g} GB libres",
                          s=fmt_int((room + MARGIN) / 1e9, 1), f=folder, g=fmt_int(free / 1e9, 1)))
