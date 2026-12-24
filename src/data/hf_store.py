@@ -5,7 +5,7 @@
     hf_<autor>_<nombre>/
         meta.json      de dónde viene (id, revisión, licencia), clases, particiones y avisos
         images.bin     las imágenes seguidas (JPEG o PNG, lado corto de 256 px como mucho)
-        index.npz      offsets (N+1), labels (N, o N x C si hay varias por imagen) y split (0 train, 1 val, 2 test)
+        index.npz      offsets (N+1), labels (N, o N x C si hay varias por imagen) y split (0 train, 1 val, 2 test, 3 fuera)
 
 Un solo fichero de imágenes en vez de uno por imagen: se lee por posición, no gasta inodos y se copia deprisa.
 No hay lista de estos datasets en el código: los que existen son las carpetas de esta máquina.
@@ -27,6 +27,7 @@ FAMILY_KEY = "huggingface"            # one data_roots entry serves them all
 META, IMAGES, INDEX = "meta.json", "images.bin", "index.npz"
 VERSION = 1
 SPLITS = ("train", "val", "test")
+LEFT_OUT = 3                          # a repeated image, when the splits were made again
 STORED_SIDE = 256                     # short side, at most, of the images kept
 _NAME = re.compile(r"hf_[a-z0-9_]{1,110}")
 
@@ -43,10 +44,11 @@ class Meta:
     license: str
     splits: dict[str, int]
     made: tuple[str, ...] = ()                   # splits its author does not publish, taken from train
+    remade: dict[str, list[int]] = field(default_factory=dict)   # its author's splits set aside: [images also in train, images]
     grouped_by: str = ""                         # column whose images stay together in the splits made here
     copies: dict[str, int] = field(default_factory=dict)   # images of val/test whose very same file is in train
     shared: dict[str, int] = field(default_factory=dict)   # images of val/test of a group that is also in train
-    skipped: dict[str, int] = field(default_factory=dict)  # unlabelled | unreadable
+    skipped: dict[str, int] = field(default_factory=dict)  # unlabelled | unreadable | repeated
     partial: bool = False                        # Hugging Face only prepares the first part of it
     downloaded: str = ""
 

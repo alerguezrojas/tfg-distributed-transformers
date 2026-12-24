@@ -7,7 +7,7 @@ import { LangProvider, setCurrentLang } from "../../i18n";
 import { ThemeProvider } from "../../lib/theme";
 import { datasetRows } from "../../test/datasetFixtures";
 import { absent, dataset, exploreDatasets, exploreFamilies, exploreModels, network } from "../../test/exploreFixtures";
-import { hubDataset, hubDetail } from "../../test/hubFixtures";
+import { hubDataset, hubDetail, hubTraining } from "../../test/hubFixtures";
 import { launchOptions } from "../../test/launchFixtures";
 import { catalog } from "../../test/modelFixtures";
 
@@ -159,7 +159,7 @@ describe("Datasets of Hugging Face", () => {
       "/api/explore/datasets": exploreDatasets(),
       "/api/explore/hub/search": { text: "", datasets: [hubDataset()] },
       "/api/explore/hub/dataset": hubDetail(),
-      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { label: "rose" } }, { k: 1, labels: { label: "tulip" } }] },
+      "/api/explore/hub/samples": { spread: true, samples: [{ k: 0, labels: { label: "rose" } }, { k: 1, labels: { label: "tulip" } }] },
     });
     renderAt("/datasets?view=explore");
     await userEvent.click(await screen.findByRole("button", { name: "Flowers" }));
@@ -175,13 +175,44 @@ describe("Datasets of Hugging Face", () => {
   it("lets the column with the class be chosen", async () => {
     const classes = [{ name: "f", count: 2 }, { name: "m", count: 1 }];
     mockApi({
-      "/api/explore/hub/dataset": hubDetail({ fit: "choose", labels: [{ column: "dx", multi: false, declared: false, classes: [{ name: "nevus", count: 3 }] }, { column: "sex", multi: false, declared: false, classes }] }),
-      "/api/explore/hub/samples": { samples: [{ k: 0, labels: { dx: "nevus", sex: "f" } }] },
+      "/api/explore/hub/dataset": hubDetail({ fit: "choose", labels: [{ column: "dx", multi: false, declared: false, n_classes: 1, classes: [{ name: "nevus", count: 3 }] }, { column: "sex", multi: false, declared: false, n_classes: 2, classes }] }),
+      "/api/explore/hub/samples": { spread: true, samples: [{ k: 0, labels: { dx: "nevus", sex: "f" } }] },
     });
     renderAt("/datasets?view=explore&ds=ana/flowers");
     expect(await screen.findByRole("img", { name: "nevus" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "sex" }));
     expect(screen.getByRole("img", { name: "f" })).toBeInTheDocument();
+  });
+
+  it("brings a dataset to this machine and then offers to train with it", async () => {
+    let state = hubTraining().download;
+    mockApi({
+      "/api/explore/hub/dataset": hubDetail(),
+      "/api/explore/hub/samples": { spread: true, samples: [] },
+      "/api/explore/hub/training": () => hubTraining({ grouped_by: "patient", partial: true, download: state }),
+      "/api/downloads": () => (state = { ...state, state: "here" }),
+    });
+    renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByText("The network would learn “label”: 2 classes.")).toBeInTheDocument();
+    expect(screen.getByText(/does not publish validation: a tenth of train/)).toBeInTheDocument();
+    expect(screen.getByText(/same “patient” stay together/)).toBeInTheDocument();
+    expect(screen.getByText(/only prepares the first part/)).toBeInTheDocument();
+    expect(asked().at(-1)).toBe("/api/explore/hub/training?dataset=ana%2Fflowers&column=label");
+    await userEvent.click(screen.getByRole("button", { name: /^Download/ }));
+    expect(JSON.parse(String(sent[0]?.init.body))).toEqual({ kind: "hub", name: "ana/flowers:label" });
+    expect(await screen.findByRole("link", { name: /See its page/ })).toHaveAttribute("href", "/datasets/hf_ana_flowers");
+    expect(screen.getByRole("link", { name: /^Train/ }).getAttribute("href")).toContain("configs%2Fhf_ana_flowers.local.yaml");
+  });
+
+  it("says why a dataset cannot be brought", async () => {
+    mockApi({
+      "/api/explore/hub/dataset": hubDetail(),
+      "/api/explore/hub/samples": { spread: true, samples: [] },
+      "/api/explore/hub/training": hubTraining({ name: "", why_not: "it takes 900 GB" }),
+    });
+    renderAt("/datasets?view=explore&ds=ana/flowers");
+    expect(await screen.findByText("It cannot be brought to train with it: it takes 900 GB.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Download/ })).not.toBeInTheDocument();
   });
 
   it("says why a dataset cannot be looked at and when there is no connection", async () => {

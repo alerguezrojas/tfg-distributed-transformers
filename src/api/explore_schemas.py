@@ -171,8 +171,9 @@ class HubLabel(BaseModel):
 
     column: str
     multi: bool = Field(description="An image can have several.")
-    declared: bool = Field(description="The dataset itself says it is a class; if not, it is a text column with few values.")
-    classes: list[HubClass]
+    declared: bool = Field(description="The dataset itself says it is a class; if not, it is a column of text or numbers with few values.")
+    n_classes: int
+    classes: list[HubClass] = Field(description="The first thousand, if there are more.")
 
 
 class HubSplit(BaseModel):
@@ -187,9 +188,9 @@ class HubSample(BaseModel):
 
 class HubDetail(BaseModel):
     dataset: HubDataset
-    fit: Literal["labelled", "choose", "unlabelled", "no_images", "gated", "no_viewer"] = Field(
+    fit: Literal["labelled", "choose", "unlabelled", "no_images", "several", "gated", "no_viewer"] = Field(
         description="labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of "
-                    "classes; no_images: no column of images; gated: it asks for an account; no_viewer: it cannot be looked at.")
+                    "classes; no_images: no column of images; several: several images per row; gated: it asks for an account; no_viewer: it cannot be looked at.")
     note: str = Field(description="What that means, in the language of the request.")
     config: str = Field("", description="Part of the dataset looked at.")
     configs: int = Field(0, description="How many parts it has.")
@@ -215,4 +216,5 @@ class HubTraining(BaseModel):
 
 
 class HubSamples(BaseModel):
+    spread: bool = Field(description="Taken at equal steps along the split; if not, its first rows.")
     samples: list[HubSample]

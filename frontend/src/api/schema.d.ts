@@ -5309,10 +5309,10 @@ export interface components {
             dataset: components["schemas"]["HubDataset"];
             /**
              * Fit
-             * @description labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of classes; no_images: no column of images; gated: it asks for an account; no_viewer: it cannot be looked at.
+             * @description labelled: an image and its class; choose: several columns could be the class; unlabelled: no column of classes; no_images: no column of images; several: several images per row; gated: it asks for an account; no_viewer: it cannot be looked at.
              * @enum {string}
              */
-            fit: "labelled" | "choose" | "unlabelled" | "no_images" | "gated" | "no_viewer";
+            fit: "labelled" | "choose" | "unlabelled" | "no_images" | "several" | "gated" | "no_viewer";
             /**
              * Labels
              * @default []
@@ -5354,13 +5354,16 @@ export interface components {
          * @description A column that could be what the network learns.
          */
         HubLabel: {
-            /** Classes */
+            /**
+             * Classes
+             * @description The first thousand, if there are more.
+             */
             classes: components["schemas"]["HubClass"][];
             /** Column */
             column: string;
             /**
              * Declared
-             * @description The dataset itself says it is a class; if not, it is a text column with few values.
+             * @description The dataset itself says it is a class; if not, it is a column of text or numbers with few values.
              */
             declared: boolean;
             /**
@@ -5368,6 +5371,8 @@ export interface components {
              * @description An image can have several.
              */
             multi: boolean;
+            /** N Classes */
+            n_classes: number;
         };
         /** HubSample */
         HubSample: {
@@ -5388,6 +5393,11 @@ export interface components {
         HubSamples: {
             /** Samples */
             samples: components["schemas"]["HubSample"][];
+            /**
+             * Spread
+             * @description Taken at equal steps along the split; if not, its first rows.
+             */
+            spread: boolean;
         };
         /** HubSearch */
         HubSearch: {

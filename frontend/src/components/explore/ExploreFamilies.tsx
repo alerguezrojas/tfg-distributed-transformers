@@ -5,6 +5,7 @@ import { api, type ExploreFamily } from "../../lib/api";
 import { attentionOf, attending, depth, pickFamilies, type Attention, type FamilyOrder } from "../../lib/families";
 import { fmtDay, fmtInt } from "../../lib/format";
 import { modelName } from "../../lib/names";
+import { useFocusOnOpen } from "../../lib/useFocusOnOpen";
 import { Notice } from "../inside/common";
 import { Button, Segmented, ShowAllButton } from "../ui/primitives";
 import { Outline, OutlineKey } from "./Outline";
@@ -80,12 +81,13 @@ function sizes(f: ExploreFamily, t: ReturnType<typeof useT>): string {
 /** What a family is, above its networks. */
 export function FamilyHead({ family, onBack }: { family: string; onBack: () => void }) {
   const t = useT();
+  const back = useFocusOnOpen();
   const q = useQuery({ queryKey: ["explore", "families"], queryFn: api.exploreFamilies });
   const f = q.data?.families.find((x) => x.key === family);
   const kind = f && attentionOf(f.outline);
   return (
     <header className="flex flex-col gap-3">
-      <Button type="button" onClick={onBack} className="self-start">
+      <Button ref={back} type="button" onClick={onBack} className="self-start">
         {t("fam.back")}
       </Button>
       <h2 className="display m-0 text-[1.625rem] leading-8">{f?.label ?? family}</h2>

@@ -8,6 +8,7 @@ import { classBars, declaredSize, hubPictureUrl, SAMPLES } from "../../lib/hub";
 import { Notice } from "../inside/common";
 import { Button, buttonClass, Section, Segmented, ShowAllButton, StateText } from "../ui/primitives";
 import { License } from "./HubSearch";
+import { useFocusOnOpen } from "../../lib/useFocusOnOpen";
 import { HubTrain } from "./HubTrain";
 import { Facts } from "./parts";
 
@@ -18,9 +19,10 @@ const FIRST_CLASSES = 12;
 export function HubDatasetView({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useT();
   const q = useQuery({ queryKey: ["hub", "dataset", id], queryFn: () => api.hubDataset(id), staleTime: 600_000, retry: false });
+  const back = useFocusOnOpen();
   return (
     <article className="flex min-w-0 flex-col gap-5">
-      <Button type="button" onClick={onBack} className="self-start">
+      <Button ref={back} type="button" onClick={onBack} className="self-start">
         {t("hub.back")}
       </Button>
       {q.isPending && <p className="m-0 text-ink-2">{t("hub.opening", { id })}</p>}
@@ -79,7 +81,7 @@ function facts(data: HubDetail, label: HubLabel | undefined, t: ReturnType<typeo
   return [
     total > 0 ? [t("hub.fact.rows"), fmtInt(total)] : [t("hub.fact.size"), declaredSize(d)],
     ...(splits.length > 1 ? [[t("hub.fact.splits"), splits.map((s) => `${s.name} ${fmtInt(s.images)}`).join(", ")] as [string, string]] : []),
-    ...(label ? [[t("hub.fact.classes"), fmtInt(label.classes.length)] as [string, string]] : []),
+    ...(label ? [[t("hub.fact.classes"), fmtInt(label.n_classes)] as [string, string]] : []),
     ...(width ? [[t("hub.fact.width"), width] as [string, string]] : []),
     ...(data.bytes ? [[t("hub.fact.bytes"), fmtBytes(data.bytes)] as [string, string]] : []),
     ...((data.configs ?? 0) > 1 ? [[t("hub.fact.config"), t("hub.config", { name: data.config ?? "", n: data.configs ?? 0 })] as [string, string]] : []),
@@ -95,7 +97,7 @@ function Samples({ id, column }: { id: string; column: string | undefined }) {
   const [failed, setFailed] = useState<number[]>([]);
   const shown = q.data?.samples.filter((s) => !failed.includes(s.k)) ?? [];
   return (
-    <Section title={t("hub.samples")} description={<>{t("hub.samples.note")}</>}>
+    <Section title={t("hub.samples")} description={<>{q.data && t(q.data.spread ? "hub.samples.note" : "hub.samples.first")}</>}>
       {q.error || (q.data && shown.length === 0) ? (
         <p className="m-0 text-ink-2">{t("hub.samples.none")}</p>
       ) : (
@@ -142,6 +144,7 @@ function Classes({ label }: { label: HubLabel }) {
           </li>
         ))}
       </ul>
+      {all && label.n_classes > bars.length && <p className="m-0 text-ui text-ink-2">{t("hub.classes.more", { n: fmtInt(label.n_classes - bars.length) })}</p>}
       {bars.length > FIRST_CLASSES && <ShowAllButton expanded={all} total={bars.length} onToggle={() => setAll(!all)} />}
     </div>
   );

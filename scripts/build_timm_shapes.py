@@ -30,18 +30,20 @@ import torch.nn as nn  # noqa: E402
 from src.explore import catalog  # noqa: E402
 
 WORKERS = 4
-#: Two branches of different grids side by side: one outline cannot tell it.
-NO_OUTLINE = {"crossvit"}
+#: Branches of different grids side by side: one outline cannot tell them.
+NO_OUTLINE = {"crossvit", "hrnet"}
 #: What is not a block: what comes before the first one and after the last.
 EDGES = re.compile(r"(^|\.)(stem\w*|patch_embeds?|pos_embed\w*|pos_block|conv_?stem|conv0|conv1|conv1_1|conv2|norm0|bn1|bn2|head\w*|norm\w*|fc\w*|"
                    r"classifier|pre_\w+|in_conv|conv_?head|final_\w+|msfa|neck|base_layer|downsample\w*|downsamp_modules|incre_modules|"
                    r"transition\w*|last_linear|global_pool|Conv2d_\w+)(\.|$)")
 #: The block of a network in stages, whatever is under it.
 IN_STAGES = re.compile(r"^((?:stages|layers|levels)\.\d+\.(?:blocks\.|transformer_encoder\.)?\d+)(?:\.|$)")
+#: Pieces between blocks, by what they are: they are only blocks where there is nothing else (the convolutions of VGG).
+LOOSE = re.compile(r"(Downsample|PatchEmbed|PatchMerging|^ConvNormAct|Conv2d|Norm2?d?$|BatchNorm|Pool|Act$|ReLU|GELU|SiLU)")
 LISTED = re.compile(r"(^|\.)(blocks|transformer_encoder|stages\.\d+)\.\d+$")
 #: Attention between positions. Squeeze-excite and the like only weigh channels, and they are called attention too.
 ATTENTION = re.compile(r"(Attention|Attn|MHSA|SHSA|SHMA|GPSA|LiteMLA|LambdaLayer)", re.I)
-NOT_ATTENTION = re.compile(r"(Eca|Cbam|Split|SelectiveKernel|Pool|ChannelAttn|ChannelAttention|SpatialAttn|SpatialAttention|Gather|Context)", re.I)
+NOT_ATTENTION = re.compile(r"(Eca|Cbam|Split|SelectiveKernel|Pool|ChannelAttn|ChannelAttention|SpatialAttn|SpatialAttention|Gather|Context|CrossCovariance)", re.I)
 
 
 def _tensor(out):
@@ -78,7 +80,7 @@ def _container(module: nn.Module) -> bool:
 
 def _resolve(net: nn.Module, names: list[str]) -> set[str]:
     """The blocks a group of parameters belongs to. A group may be a block, a stage or several loose pieces."""
-    path = _common(names)
+    path = re.sub(r"^(blocks\.\d+)\.stack.*", r"\1", _common(names))       # Xception keeps its layers in one
     module = net.get_submodule(path)
     if not path or (_container(module) and len(names) > 1):
         depth = len(path.split(".")) if path else 0
@@ -99,6 +101,16 @@ def _resolve(net: nn.Module, names: list[str]) -> set[str]:
     return {path} if path else set()
 
 
+def _bare(net: nn.Module, path: str) -> bool:
+    return next(net.get_submodule(path).children(), None) is None
+
+
+def _loose(module: nn.Module) -> bool:
+    """A convolution of 1 x 1 at the end of a phone network is its head; those of 3 x 3 of EfficientNetV2 are blocks."""
+    return bool(LOOSE.search(type(module).__name__)) or (
+        type(module).__name__ == "ConvBnAct" and module.conv.kernel_size == (1, 1))
+
+
 def block_paths(net: nn.Module) -> set[str]:
     from timm.models._manipulate import group_with_matcher
     if hasattr(net, "group_matcher"):
@@ -109,7 +121,11 @@ def block_paths(net: nn.Module) -> set[str]:
     # One inside another: with several, the outer one is their list; alone, it is a piece of it.
     inside = {p: sum(q.startswith(p + ".") for q in found) for p in found}
     found -= {p for p, n in inside.items() if n > 1}
-    return {p for p in found if not any(p.startswith(q + ".") for q in found)}
+    found = {p for p in found if not any(p.startswith(q + ".") for q in found)}
+    # A bare layer straight inside a numbered block (ConvMixer) is a piece of that block.
+    found = {p.rpartition(".")[0] if _bare(net, p) and re.search(r"(^|\.)blocks\.\d+\.\w+$", p) else p for p in found}
+    whole = {p for p in found if not _bare(net, p) and not _loose(net.get_submodule(p))}
+    return whole or found
 
 
 def has_attention(block: nn.Module) -> bool:
@@ -121,11 +137,11 @@ def has_attention(block: nn.Module) -> bool:
     return any(ATTENTION.search(n) and not NOT_ATTENTION.search(n) for n in names)
 
 
-def shape_of(architecture: str, size: int) -> list[list[int]]:
+def shape_of(architecture: str, size: int, **options) -> list[list[int]]:
     """``[blocks, grid, channels, attention]`` of every run of equal blocks, input to output."""
     import timm
     with torch.device("meta"):
-        net = timm.create_model(architecture, pretrained=False, num_classes=0).eval()
+        net = timm.create_model(architecture, pretrained=False, num_classes=0, **options).eval()
     seen: list[tuple[int, int, int]] = []
     done: set[str] = set()
 
@@ -152,28 +168,28 @@ def shape_of(architecture: str, size: int) -> list[list[int]]:
     return [[len(list(run)), *key] for key, run in groupby(seen)]
 
 
-def measure(what: tuple[str, int]) -> tuple[str, list[list[int]] | None, str]:
+def measure(what: tuple[str, int]) -> tuple[tuple[str, int], list[list[int]] | None, str]:
     warnings.filterwarnings("ignore")
     torch.set_num_threads(1)
-    try:
-        return what[0], shape_of(*what), ""
-    except Exception as err:                    # any family may refuse in its own way
-        return what[0], None, f"{type(err).__name__}: {str(err)[:100]}"
+    problem = ""
+    for options in ({}, {"img_size": what[1]}):  # some only take the size they are built for
+        try:
+            return what, shape_of(*what, **options), ""
+        except Exception as err:                 # any family may refuse in its own way
+            problem = problem or f"{type(err).__name__}: {str(err)[:100]}"
+    return what, None, problem
 
 
 def main(wanted: list[str]) -> int:
-    sizes: dict[str, int] = {}
-    for m in catalog.models().values():
-        if m.family not in NO_OUTLINE:
-            sizes.setdefault(m.architecture, m.input)
-    todo = [(a, s) for a, s in sizes.items() if not wanted or a in wanted]
+    todo = sorted({(m.architecture, m.input) for m in catalog.models().values()
+                   if m.family not in NO_OUTLINE and (not wanted or m.architecture in wanted)})
     with ProcessPoolExecutor(WORKERS) as pool:
         results = list(pool.map(measure, todo, chunksize=8))
     for name, shape, problem in results:
         if wanted or problem:
-            print(f"  {name}: {problem or shape}")
+            print(f"  {name[0]} at {name[1]} px: {problem or shape}")
     if not wanted:
-        body = ",\n".join(f"{json.dumps(n)}:{json.dumps([sizes[n], s], separators=(',', ':'))}" for n, s, _ in sorted(results) if s)
+        body = ",\n".join(f"{json.dumps(f'{n}@{size}')}:{json.dumps(s, separators=(',', ':'))}" for (n, size), s, _ in results if s)
         catalog.SHAPES_PATH.write_text(f"{{\n{body}\n}}\n", encoding="utf-8")
         print(f"{sum(s is not None for _, s, _ in results)} of {len(results)}; {catalog.SHAPES_PATH.stat().st_size / 1e3:.0f} kB")
     return 0

@@ -10,6 +10,7 @@ sale es un JPEG pequeño vuelto a codificar.
 """
 from __future__ import annotations
 
+import contextvars
 import http.client
 import io
 import json
@@ -32,21 +33,24 @@ VIEWER = "https://datasets-server.huggingface.co"
 TIMEOUT_S = 25
 MAX_JSON = 8_000_000
 MAX_PICTURE = 25_000_000
-MAX_PIXELS = 60_000_000
+MAX_PIXELS = 40_000_000
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")   # not all that Pillow opens: EPS runs another program
 THUMB_SIDE = 320
 KEEP_S = 900                 # the links of the viewer last about an hour
-FOUND = 24                   # datasets per search
+FOUND, FOUND_REST = 24, 12   # datasets per search: of image classification, and others with images
 CARD_PICTURES = 4
 SAMPLES = 12
-MAX_CLASSES = 1000
+MAX_RANGE = 30               # a column of numbers with more values is a measure, unless its name says otherwise
+MAX_NAMED_RANGE = 1000
 
 #: ``owner/name``, or a bare name (the oldest datasets have no owner).
-DATASET_ID = r"[A-Za-z0-9][\w.\-]{0,95}(?:/[A-Za-z0-9_][\w.\-]{0,95})?"
-_ID = re.compile(DATASET_ID)
+DATASET_ID = r"[A-Za-z0-9][\w.\-]{0,95}(?:/\w[\w.\-]{0,95})?"
+_ID = re.compile(DATASET_ID, re.ASCII)
+_ASKED = ("tags", "description", "downloads", "likes", "gated", "lastModified", "private", "disabled")
 _CLASSIFICATION = "task_categories:image-classification"
 _IMAGES = "modality:image"
 _ADULT = "not-for-all-audiences"
-_LABEL_NAMES = ("label", "labels", "class", "classes", "category", "target", "diagnosis", "dx", "y")
+_LABEL_NAMES = ("label", "labels", "class", "classes", "category", "target", "diagnosis", "dx", "cls", "grade", "y")
 _UNITS = {"": 1, "K": 10**3, "M": 10**6, "B": 10**9, "T": 10**12}
 
 T = TypeVar("T")
@@ -108,7 +112,7 @@ def download(url: str, limit: int) -> bytes:
 
 def _json(base: str, path: str, **query: Any) -> Any:
     try:
-        return json.loads(download(f"{base}{path}?{urllib.parse.urlencode(query)}", MAX_JSON))
+        return json.loads(download(f"{base}{path}?{urllib.parse.urlencode(query, doseq=True)}", MAX_JSON))
     except ValueError as err:
         raise HubError(tr("Hugging Face sent something that cannot be read.",
                           "Hugging Face envió algo que no se puede leer.")) from err
@@ -153,12 +157,17 @@ class _Memory:
             self._kept.clear()
 
 
-_answers, _pictures = _Memory(300), _Memory(400)
+_answers, _pictures = _Memory(500), _Memory(400)
 
 
 def forget() -> None:
     _answers.clear()
     _pictures.clear()
+
+
+def _together(pool: ThreadPoolExecutor, make: Callable[[Any], T], over: Any) -> list[T]:
+    """``make`` of each one at the same time, in the language of the request (a thread does not inherit it)."""
+    return [f.result() for f in [pool.submit(contextvars.copy_context().run, make, x) for x in over]]
 
 
 # ── Search ────────────────────────────────────────────────────────────────────
@@ -206,7 +215,7 @@ def _describe(text: str) -> str:
     lines = [x for x in lines if x and not re.match(r"(dataset card for|more information needed|dataset (summary|description)|summary$|overview$)", x, re.I)]
     if len(lines) > 1 and len(lines[0]) < 80 and not lines[0].endswith((".", ":")):
         lines = lines[1:]                    # the title
-    return re.sub(r"\s*See the full description on the dataset page:.*$", "", " ".join(lines)).strip()
+    return " ".join(lines).partition("See the full description on the dataset page:")[0].strip()
 
 
 def _found(d: dict[str, Any]) -> Found:
@@ -234,9 +243,12 @@ def search(text: str) -> list[Found]:
 
     def ask() -> list[Found]:
         with ThreadPoolExecutor(2) as pool:
-            first, rest = pool.map(lambda kind: _query(text, kind), (_CLASSIFICATION, _IMAGES))
+            first, rest = _together(pool, lambda kind: _query(text, kind), (_CLASSIFICATION, _IMAGES))
         seen = {d.id for d in first}
-        return [*first, *(d for d in rest if d.id not in seen)][:FOUND]
+        found = [*first, *[d for d in rest if d.id not in seen][:FOUND_REST]]
+        for d in found:                      # opening one does not ask again
+            _answers.of(("about", d.id), lambda d=d: d)
+        return found
 
     return _answers.of(("search", text.lower()), ask)
 
@@ -268,6 +280,7 @@ class Inside:
     configs: int
     columns: tuple[str, ...] = field(default=())
     partial: bool = False                    # the counts come from a part of the split
+    several: bool = False                    # its images come several per row
 
 
 def _names(feature: Any) -> tuple[bool, list[str]] | None:
@@ -289,6 +302,25 @@ def _is_image(feature: Any) -> bool:
     return isinstance(feature, dict) and feature.get("_type") == "Image"
 
 
+def _is_images(feature: Any) -> bool:
+    if isinstance(feature, list):
+        return len(feature) == 1 and _is_image(feature[0])
+    return isinstance(feature, dict) and feature.get("_type") in ("Sequence", "List", "LargeList") and _is_image(feature.get("feature"))
+
+
+def _numbers(column: str, stat: dict[str, Any]) -> tuple[tuple[str, ...], tuple[int, ...] | None] | None:
+    """``(values, images of each)`` of a column of whole numbers that could be classes: few values from 0 up."""
+    figures = stat.get("column_statistics") or {}
+    low, high = figures.get("min"), figures.get("max")
+    if stat.get("column_type") != "int" or not isinstance(low, int) or not isinstance(high, int):
+        return None
+    if low < 0 or not 1 <= high - low < (MAX_NAMED_RANGE if column.lower() in _LABEL_NAMES else MAX_RANGE):
+        return None
+    bars = (figures.get("histogram") or {}).get("hist") or []
+    # One bar per number; with fewer, one of them holds several.
+    return tuple(str(k) for k in range(low, high + 1)), tuple(bars) if len(bars) == high - low + 1 else None
+
+
 def _rank(label: Label) -> tuple[bool, int]:
     name = label.column.lower()
     return not label.declared, _LABEL_NAMES.index(name) if name in _LABEL_NAMES else len(_LABEL_NAMES)
@@ -300,12 +332,14 @@ def _labels(features: dict[str, Any], stats: dict[str, dict[str, Any]]) -> tuple
         known, stat = _names(feature), stats.get(column, {})
         counts = (stat.get("column_statistics") or {}).get("frequencies")
         counts = {str(k): int(v) for k, v in counts.items()} if isinstance(counts, dict) else None
-        if known and 2 <= len(known[1]) <= MAX_CLASSES:
+        if known and len(known[1]) >= 2:
             multi, names = known
             out.append(Label(column, multi, tuple(names), tuple(counts.get(n, 0) for n in names) if counts and not multi else None, True))
-        elif not known and counts and stat.get("column_type") == "string_label" and len(counts) >= 2:
+        elif not known and not column.startswith("__") and counts and stat.get("column_type") == "string_label" and len(counts) >= 2:
             names = sorted(counts)
             out.append(Label(column, False, tuple(names), tuple(counts[n] for n in names), False))
+        elif not known and not column.startswith("__") and (numbers := _numbers(column, stat)):
+            out.append(Label(column, False, *numbers, False))
     return tuple(sorted(out, key=_rank))
 
 
@@ -325,7 +359,7 @@ def _first_split(splits: dict[str, Any]) -> str:
 
 
 def inside(dataset: str) -> Inside:
-    check_id(dataset)
+    about(dataset)                           # nothing is shown of what is not open or is for adults only
 
     def ask() -> Inside:
         infos = _json(VIEWER, "/info", dataset=dataset).get("dataset_info") or {}
@@ -348,7 +382,8 @@ def inside(dataset: str) -> Inside:
                       splits=tuple((s, int(v.get("num_examples") or 0)) for s, v in splits.items()),
                       bytes=int(info.get("download_size") or 0),
                       width=(int(wide["min"]), int(wide["max"])) if wide.get("min") and wide.get("max") else None,
-                      configs=len(infos), columns=tuple(features), partial=partial)
+                      configs=len(infos), columns=tuple(features), partial=partial,
+                      several=not image and any(map(_is_images, features.values())))
 
     return _answers.of(("inside", dataset), ask)
 
@@ -358,7 +393,7 @@ def about(dataset: str) -> Found:
     check_id(dataset)
 
     def ask() -> Found:
-        got = _json(HUB, "/api/datasets/" + urllib.parse.quote(dataset))
+        got = _json(HUB, "/api/datasets/" + urllib.parse.quote(dataset), **{"expand[]": _ASKED})      # not its list of files
         if not _usable(got):
             raise HubError(tr("This dataset is not open.", "Este dataset no está abierto."), 404)
         return _found(got)
@@ -431,34 +466,42 @@ def first_samples(dataset: str) -> list[Sample]:
         VIEWER, "/first-rows", dataset=dataset, config=data.config, split=data.split).get("rows"), data))
 
 
-def spread_samples(dataset: str) -> list[Sample]:
+def spread_samples(dataset: str) -> tuple[list[Sample], bool]:
     """Pictures from all along the split: many datasets come sorted by class and the first rows are all
-    of one. The first rows if the viewer cannot jump."""
+    of one. ``(the first rows, False)`` if the viewer cannot jump."""
     data = inside(dataset)
     total = dict(data.splits).get(data.split, 0)
     if not data.image or total <= 100:
-        return _spread(first_samples(dataset), SAMPLES)
+        return _spread(first_samples(dataset), SAMPLES), True
+    busy: list[HubError] = []
 
     def one(k: int) -> list[Sample]:
         at = round((k + 0.5) * total / SAMPLES)
         try:
             return _samples(_json(VIEWER, "/rows", dataset=dataset, config=data.config, split=data.split,
                                   offset=min(at, total - 1), length=1).get("rows"), data)
-        except HubError:
+        except HubError as err:
+            if err.status == 503:
+                busy.append(err)
             return []
 
-    def ask() -> list[Sample]:
+    def ask() -> tuple[list[Sample], bool]:
         with ThreadPoolExecutor(SAMPLES) as pool:
-            got = [s for found in pool.map(one, range(SAMPLES)) for s in found]
-        return got or _spread(first_samples(dataset), SAMPLES)
+            got = [s for found in _together(pool, one, range(SAMPLES)) for s in found]
+        if not got and busy:                 # the connection, not the dataset: another try may get them
+            raise busy[0]
+        return (got, True) if got else (_spread(first_samples(dataset), SAMPLES), False)
 
     return _answers.of(("spread", dataset), ask)
+
+
+_decoding = threading.Semaphore(2)           # a large picture takes hundreds of MB while it is reduced
 
 
 def _thumbnail(data: bytes) -> bytes:
     from PIL import Image, ImageOps
     try:
-        with Image.open(io.BytesIO(data)) as img:
+        with _decoding, Image.open(io.BytesIO(data), formats=FORMATS) as img:
             if img.width * img.height > MAX_PIXELS:
                 raise ValueError("too many pixels")
             img.draft("RGB", (THUMB_SIDE * 2, THUMB_SIDE * 2))
@@ -477,7 +520,7 @@ def _thumbnail(data: bytes) -> bytes:
 
 def picture(dataset: str, k: int, spread: bool = False) -> bytes:
     """A small JPEG of sample ``k`` of its card (or, with ``spread``, of its own page)."""
-    samples = spread_samples(dataset) if spread else _spread(first_samples(dataset), CARD_PICTURES)
+    samples = spread_samples(dataset)[0] if spread else _spread(first_samples(dataset), CARD_PICTURES)
     if not 0 <= k < len(samples):
         raise HubError(tr("There is no such picture.", "No hay tal imagen."), 404)
     return _pictures.of((dataset, spread, k), lambda: _thumbnail(download(samples[k].url, MAX_PICTURE)))

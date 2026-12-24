@@ -164,10 +164,30 @@ def test_missing_splits_come_from_train_without_parting_a_lesion(serve):
 
 def test_images_of_its_test_that_are_also_in_train_are_counted(serve):
     train = rows(20)
-    test = [train[0], (picture(500), 1, "L3"), (picture(501), 0, "L900")]
+    test = [train[0], (picture(500), 1, "L3"), *rows(10, 900)]
     serve(Hub({"train": train, "validation": rows(4, 300), "test": test}))
     meta = bring()
-    assert meta.copies == {"test": 1} and meta.shared == {"test": 2}
+    assert meta.copies == {"test": 1} and meta.shared == {"test": 2} and meta.remade == {}
+
+
+def test_splits_that_repeat_train_are_made_again(serve):
+    """As in a well known one of skin lesions: 84 % of its validation is in train, file by file."""
+    train = rows(60)
+    serve(Hub({"train": train, "validation": [*train[:8], *rows(2, 300)], "test": rows(10, 400)}))
+    meta = bring()
+    assert meta.remade == {"val": [8, 10]} and meta.made == ("val", "test")
+    assert meta.skipped == {"repeated": 8} and sum(meta.splits.values()) == 72
+    assert meta.copies == {} and meta.shared == {}
+    folder = hf_store.root_folder() / meta.name
+    index = hf_store.read_index(folder)
+    used = [hf_store.read_image(folder, index, int(r)) for s in hf_store.SPLITS for r in index.rows(s)]
+    assert len(used) == len(set(used)) == 72
+
+
+def test_numbers_as_classes_keep_their_order(serve):
+    data = [(picture(k), k % 11, f"L{k}") for k in range(110)]
+    serve(Hub({"train": data}, classes=[str(k) for k in range(12)], declared=False))
+    assert bring("ana/skin:dx").classes == tuple(str(k) for k in range(11))
 
 
 def test_what_has_no_class_or_cannot_be_read_is_left_out(serve):
@@ -393,14 +413,14 @@ def test_why_it_cannot_be_brought(client, serve, monkeypatch):
 
 def test_its_page_says_what_to_know_of_it(client, serve):
     train = rows(20)
-    serve(Hub({"train": train, "test": [train[0], (picture(500), 1, "L3")]}))
+    serve(Hub({"train": train, "test": [train[0], (picture(500), 1, "L3"), *rows(9, 900)]}))
     bring()
     page = client.get("/api/datasets/hf_ana_skin").json()
     assert page["data"]["present"] and page["distribution"]["source"] == "metadata" and page["classes"] == ["melanoma", "nevus"]
     assert page["origin"]["id"] == "ana/skin" and page["origin"]["revision"] == REVISION
     notes = " ".join(page["origin"]["notes"])
-    assert "does not publish validation: taken from train" in notes and "same “lesion_id”" in notes
-    assert "the very same file: 1 of 2" in notes and "“lesion_id” is also in train: 2 of 2" in notes
+    assert "does not publish validation that can be used" in notes and "same “lesion_id”" in notes
+    assert "the very same file: 1 of 11" in notes and "“lesion_id” is also in train: 2 of 11" in notes
     assert client.get("/api/datasets/hf_ana_skin/classes/0/image").status_code == 200
     spanish = client.get("/api/datasets/hf_ana_skin", headers={"X-Paravit-Lang": "es"}).json()
     assert "Su autor no publica validación" in spanish["origin"]["notes"][0]

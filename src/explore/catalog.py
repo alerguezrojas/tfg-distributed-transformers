@@ -90,10 +90,15 @@ class Shape:
 
 
 @lru_cache(maxsize=1)
-def shapes() -> dict[str, Shape]:
-    """By architecture. A few networks cannot be told by one outline and are not here."""
+def shapes() -> dict[tuple[str, int], Shape]:
+    """By architecture and size of its images. A few networks cannot be told by one outline and are not here."""
     raw = json.loads(SHAPES_PATH.read_text(encoding="utf-8"))
-    return {name: Shape(size, tuple((n, g, c, bool(a)) for n, g, c, a in runs)) for name, (size, runs) in raw.items()}
+    keys = {key: (key.rpartition("@")[0], int(key.rpartition("@")[2])) for key in raw}
+    return {keys[key]: Shape(keys[key][1], tuple((n, g, c, bool(a)) for n, g, c, a in runs)) for key, runs in raw.items()}
+
+
+def shape_of(m: TimmModel) -> Shape | None:
+    return shapes().get((m.architecture, m.input))
 
 
 @dataclass(frozen=True)
@@ -108,7 +113,7 @@ class Family:
     @property
     def face(self) -> TimmModel:
         """The network that is drawn for the family: the most downloaded one with an outline."""
-        return max(self.models, key=lambda m: (m.architecture in shapes(), m.downloads, m.name))
+        return max(self.models, key=lambda m: (shape_of(m) is not None, m.downloads, m.name))
 
     @property
     def best(self) -> TimmModel | None:

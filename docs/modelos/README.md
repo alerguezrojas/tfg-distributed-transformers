@@ -80,7 +80,7 @@ uv run paravit.py download model <nombre_timm.con_su_etiqueta>   # p. ej. vit_ba
 - **Catálogo:** `src/explore/timm_catalog.json`, que prepara `scripts/build_explore_catalog.py` a
   partir de timm y de Hugging Face. Solo se descarga lo que está en él.
 - **Dibujos:** `src/explore/timm_shapes.json`, que mide `scripts/build_timm_shapes.py` al construir cada red sin pesos.
-  Hay que rehacerlo si cambia el catálogo. CrossViT no tiene: sus dos ramas usan rejillas distintas.
+  Hay que rehacerlo si cambia el catálogo. CrossViT y HRNet no tienen: sus ramas trabajan a la vez con rejillas distintas.
 - **Recomendaciones:** reglas fijas (`src/explore/catalog.py`) sobre redes con licencia declarada y
   marcadas como comprobadas: se construyeron y procesaron una imagen de 224 px. Comprobada no
   significa entrenada ni validada en sus datos.

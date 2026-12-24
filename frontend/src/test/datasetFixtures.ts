@@ -13,6 +13,7 @@ export function pandaView(over: Partial<DatasetView> = {}): DatasetView {
     in_channels: 3,
     unit: "biopsies",
     sizes: { train: 7433, val: 1593, test: 1590 },
+    origin: null,
     size_source: "metadata",
     external: false,
     facts: [

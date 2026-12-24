@@ -567,10 +567,18 @@ def _hub_notes(meta: hf_store.Meta) -> list[str]:
     """What has to be known before believing its metrics."""
     out = []
     names = {"val": tr("validation", "validación"), "test": "test"}
+    if meta.remade:
+        shares = tr(" and ", " y ").join(tr("{n} of the {t} images of {s}", "{n} de las {t} imágenes de {s}", n=fmt_int(n), t=fmt_int(t), s=names[s])
+                                         for s, (n, t) in sorted(meta.remade.items(), reverse=True))
+        out.append(tr("The splits of its author could not measure anything: {x} were also in train, the very same file. "
+                      "Repeated images were left out ({r}) and the splits made again.",
+                      "Las particiones de su autor no servían para medir: {x} estaban también en train, el mismo fichero. "
+                      "Se han quitado las repetidas ({r}) y se han rehecho las particiones.", x=shares, r=fmt_int(meta.skipped.get("repeated", 0))))
     if meta.made:
         which = tr(" and ", " y ").join(names[s] for s in meta.made)
-        out.append(tr("Its author does not publish {w}: taken from train, a tenth of it each, always the same images.",
-                      "Su autor no publica {w}: salen de train, una décima parte cada una, siempre las mismas imágenes.", w=which))
+        if not meta.remade:
+            out.append(tr("Its author does not publish {w} that can be used: taken from train, a tenth of it each, always the same images.",
+                          "Su autor no publica {w} que se pueda usar: salen de train, una décima parte cada una, siempre las mismas imágenes.", w=which))
         out.append(tr("Images with the same “{c}” are together in one split.", "Las imágenes con el mismo «{c}» van juntas en una partición.",
                       c=meta.grouped_by) if meta.grouped_by else
                    tr("It does not say which images are of the same subject: if there are several, they may be in train and in {w}.",

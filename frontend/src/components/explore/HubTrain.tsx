@@ -28,7 +28,7 @@ export function HubTrain({ id, label }: { id: string; label: HubLabel }) {
         <div className="flex max-w-3xl flex-col gap-4">
           <WriteNotice why={why} />
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-            <li>{t(label.multi ? "hub.train.learns.multi" : "hub.train.learns", { column: label.column, n: fmtInt(label.classes.length) })}</li>
+            <li>{t(label.multi ? "hub.train.learns.multi" : "hub.train.learns", { column: label.column, n: fmtInt(label.n_classes) })}</li>
             {splitNotes(q.data, t).map((x) => (
               <li key={x}>{x}</li>
             ))}

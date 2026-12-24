@@ -6,7 +6,8 @@ resultado. Se trabaja en una carpeta aparte que solo toma su nombre al acabar.
 
 Las particiones son las del autor. Las que falten se sacan de train (10 % cada una, repartiendo cada clase, siempre
 las mismas) sin separar imágenes idénticas ni, si hay una columna que lo diga, las del mismo paciente o lesión. De las
-del autor se cuenta cuántas imágenes de validación y test están también en train.
+del autor se cuenta cuántas imágenes de validación y test están también en train; si pasan del 10 %, no sirven para
+medir: se quitan las repetidas y se rehacen las particiones.
 """
 from __future__ import annotations
 
@@ -35,6 +36,9 @@ from src.i18n import fmt_int, tr
 
 SHARE = 0.10                          # of train, for each split its author does not publish
 SEED = 42
+TOO_MANY = 0.10                       # images of its validation or test that are also in train
+MAX_CLASSES = 5000                    # of a column of text
+MAX_PIXELS = 100_000_000
 BYTES_PER_IMAGE = 60_000              # at most, on average, once reduced
 QUALITY = 92
 WORKERS = 4
@@ -118,6 +122,7 @@ def plan(target: str) -> Plan:
     found = hub.about(dataset)
     if found.gated:
         raise CannotTrain(tr("its author asks for an account", "su autor pide una cuenta"))
+    dataset = found.id                           # an old name leads to the one it has now
     data = hub.inside(dataset)
     if not data.image:
         raise CannotTrain(tr("it has no column of images", "no tiene ninguna columna de imágenes"))
@@ -229,8 +234,8 @@ def pack(raw: bytes) -> bytes:
 
     from src.data.image_io import convert_8bit
     side = hf_store.STORED_SIDE
-    with Image.open(io.BytesIO(raw)) as img:
-        if img.width * img.height > hub.MAX_PIXELS:
+    with Image.open(io.BytesIO(raw), formats=hub.FORMATS) as img:
+        if img.width * img.height > MAX_PIXELS:
             raise ValueError("too many pixels")
         turned = img.getexif().get(0x0112, 1) != 1
         if img.format in ("JPEG", "PNG") and img.mode in ("RGB", "L") and min(img.size) <= side and not turned:
@@ -273,7 +278,7 @@ class _Classes:
             return None
         name = str(value)
         if name not in self._at:
-            if self.declared or len(self.names) >= hub.MAX_CLASSES:
+            if self.declared or len(self.names) >= MAX_CLASSES:
                 return None
             self._at[name] = len(self.names)       # a class that the part looked at by the viewer did not have
             self.names.append(name)
@@ -381,12 +386,25 @@ def make_splits(rows: _Rows, made: tuple[str, ...]) -> None:
                 rows.split[i] = split
 
 
+def set_aside(rows: _Rows) -> dict[str, list[int]]:
+    """If the validation or the test of its author repeats train too much to measure anything, put every image back
+    in train, once each. Returns what was repeated: ``{split: [images also in train, images]}``."""
+    repeated = {s: [n, rows.split.count(s)] for s, n in also_in_train(rows, rows.digest).items()}
+    if not any(n > TOO_MANY * total for n, total in repeated.values()):
+        return {}
+    seen: set[bytes] = set()
+    for i, digest in enumerate(rows.digest):
+        rows.split[i] = "" if digest in seen else "train"
+        seen.add(digest)
+    return repeated
+
+
 def also_in_train(rows: _Rows, keys: list) -> dict[str, int]:
     """Images of val and test whose key (its file, its patient) is also in train."""
     train = {k for k, s in zip(keys, rows.split, strict=True) if s == "train" and k}
     out: dict[str, int] = {}
     for k, s in zip(keys, rows.split, strict=True):
-        if s != "train" and k in train:
+        if s in ("val", "test") and k in train:
             out[s] = out.get(s, 0) + 1
     return out
 
@@ -450,7 +468,7 @@ def _labels_array(rows: _Rows, classes: _Classes) -> tuple[np.ndarray, tuple[str
     if not used:
         raise CannotTrain(tr("none of its images has a class", "ninguna de sus imágenes tiene clase"))
     if not classes.declared:
-        used.sort(key=lambda k: classes.names[k])
+        used.sort(key=lambda k: (int(classes.names[k]), "") if classes.names[k].isdecimal() else (MAX_CLASSES, classes.names[k]))
     at = {k: i for i, k in enumerate(used)}
     if classes.multi:
         array = np.zeros((len(rows.labels), len(used)), dtype=np.uint8)
@@ -478,6 +496,8 @@ def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
                          "el dataset cambió mientras se descargaba: hay que repetirlo"))
     if "train" not in rows.split:
         raise CannotTrain(tr("none of its training images has a class", "ninguna de sus imágenes de entrenamiento tiene clase"))
+    remade = set_aside(rows)
+    skipped["repeated"] = rows.split.count("")
     made = tuple(s for s in ("val", "test") if s not in rows.split)      # also the ones published without labels
     make_splits(rows, made)
     missing = [s for s in hf_store.SPLITS if s not in rows.split]
@@ -486,11 +506,11 @@ def _build(p: Plan, folder: Path, report: Report) -> hf_store.Meta:
                              "tiene muy pocas imágenes para sacar de ellas validación y test"))
     labels, names = _labels_array(rows, classes)
     np.savez(folder / hf_store.INDEX, offsets=np.concatenate([[0], np.cumsum(rows.sizes, dtype=np.int64)]).astype(np.int64),
-             labels=labels, split=np.array([hf_store.SPLITS.index(s) for s in rows.split], dtype=np.uint8))
+             labels=labels, split=np.array([hf_store.SPLITS.index(s) if s else hf_store.LEFT_OUT for s in rows.split], dtype=np.uint8))
     meta = hf_store.Meta(
         name=p.name, id=p.id, revision=revisions.pop(), config=p.config, column=p.label.column,
         task="multilabel" if p.label.multi else "multiclass", classes=names, license=p.license,
-        splits={s: rows.split.count(s) for s in hf_store.SPLITS}, made=made, grouped_by=p.group,
+        splits={s: rows.split.count(s) for s in hf_store.SPLITS}, made=made, remade=remade, grouped_by=p.group,
         copies=also_in_train(rows, rows.digest), shared=also_in_train(rows, rows.group),
         skipped={k: n for k, n in skipped.items() if n}, partial=p.partial, downloaded=date.today().isoformat())
     (folder / hf_store.META).write_text(json.dumps({"version": hf_store.VERSION, **asdict(meta)}, ensure_ascii=False, indent=1),
