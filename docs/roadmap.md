@@ -66,9 +66,9 @@ cambió el código).
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
    títulos (paquete nuevo: pedir permiso); y para qué quiere alojar la web (uso propio, enseñarla o las
    dos cosas; preguntar al tutor por un servidor de la Universidad).
-   **CI:** el trabajo `audit` está en rojo desde el 22/12 por CVE-2026-137940 de Pillow (división en
-   `ImageMath`, que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida.
-   Actualizar en cuanto salga.
+   **CI:** `audit` acepta desde el 24/12 un solo aviso, CVE-2026-137940 de Pillow (división en `ImageMath`,
+   que el proyecto no usa); Pillow 13.0.0 es la última y no hay versión corregida. Al actualizar Pillow,
+   quitar `--ignore-vuln` de `.github/workflows/ci.yml`.
 1. **Seguir un entrenamiento en directo: hecho** (19 a 21/12, a petición del autor;
    [`web_v2.md`](web_v2.md), "Flujo en directo" y "Lo que está en curso"): consola con gráficas por batch,
    GPU y predicho frente a medido, desglose del paso, *En curso* con la cola y avisos del navegador,

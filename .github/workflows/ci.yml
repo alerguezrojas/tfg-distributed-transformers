@@ -120,7 +120,9 @@ jobs:
         working-directory: frontend
 
   # Auditoría de dependencias con vulnerabilidades conocidas (base OSV/PyPI). Bloquea el PR.
-  # Sin avisos aceptados desde la 1.2.0 (setuptools 84.2.1 cierra los dos que se ignoraban).
+  # Aviso aceptado, solo uno: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), división en `ImageMath` de Pillow,
+  # que ni el proyecto ni sus dependencias usan; la última versión (13.0.0) no la corrige. Quitarlo al
+  # subir de versión: Dependabot mantiene abierta la alerta y avisará cuando haya arreglo.
   # Ignorar un aviso: añadir `--ignore-vuln <ID>` con su motivo en este comentario.
   audit:
     runs-on: ubuntu-latest
@@ -137,3 +139,4 @@ jobs:
       - name: pip-audit
         run: >-
           uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip
+          --ignore-vuln CVE-2026-137940
