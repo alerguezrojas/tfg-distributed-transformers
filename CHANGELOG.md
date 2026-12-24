@@ -4,6 +4,12 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Cambiado
+
+- **Tema e idioma** se eligen con dos interruptores deslizantes en el menú: claro, el del sistema u oscuro, e inglés o
+  español. En el móvil caben en una línea con el buscador.
+- En oscuro, los botones principales son azules y no amarillos.
+
 ## [1.19.0] - 2026-12-24
 
 ### Añadido

@@ -5,7 +5,7 @@
  * grey cards of 24 px, pill buttons, a serif title, and tinted cards whose text and data are the dark
  * step of the same hue: blue for the validation metric, peach for the loss, once per page); dark
  * after Linear (near-black, 12 px cards with a hairline, 6 px buttons, colour only in the data and
- * lime only on the main action).
+ * blue only on the main action).
  * Light by default; dark follows the system unless <html data-theme="light"> forces light, and
  * <html data-theme="dark"> forces dark (index.html, ThemeProvider). The chart palettes in
  * src/lib/charts.ts mirror the values of these tokens (a test keeps them equal). */
@@ -111,8 +111,8 @@
     --loss-rule: #23252a;
     --metric-data: #9a9cf9;
     --loss-data: #eb6a62;
-    --action: #e4f222;
-    --on-action: #08090a;
+    --action: #4f63d9;
+    --on-action: #ffffff;
     --card-line: var(--rule);
     --r-card: 12px;
     --r-control: 6px;
@@ -168,8 +168,8 @@
   --loss-rule: #23252a;
   --metric-data: #9a9cf9;
   --loss-data: #eb6a62;
-  --action: #e4f222;
-  --on-action: #08090a;
+  --action: #4f63d9;
+  --on-action: #ffffff;
   --card-line: var(--rule);
   --r-card: 12px;
   --r-control: 6px;
