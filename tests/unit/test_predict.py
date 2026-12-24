@@ -213,6 +213,75 @@ def test_the_picture_of_a_sixteen_bit_image_is_not_white(tmp_path):
     assert 100 < seen.mean() < 155
 
 
+class _Val(torch.utils.data.Dataset):
+    """Multiband patches, as those of BigEarthNet: no image file gives them."""
+    def __init__(self, n=5):
+        g = torch.Generator().manual_seed(0)
+        self.x, self.y = torch.rand(n, 12, 32, 32, generator=g), (torch.rand(n, 3, generator=g) > 0.5).float()
+
+    def __len__(self):
+        return len(self.x)
+
+    def __getitem__(self, i):
+        return self.x[i], self.y[i]
+
+
+def _monitor(folder, val, indices=(3, 1)):
+    folder.mkdir()
+    at = list(indices)
+    np.savez(folder / "monitor_set.npz", indices=np.array(at), targets=val.y[at].numpy().astype(np.uint8),
+             thumbs=predict.thumbnails(val.x[at], 16), classes=np.array(["a", "b", "c"]), task=np.array("multilabel"))
+    return folder
+
+
+def test_monitored_samples_are_the_ones_of_the_training(tmp_path):
+    val = _Val()
+    samples = predict.MonitoredSamples(_monitor(tmp_path / "m", val), [1, 0], val, MultiLabelTask())
+    assert len(samples) == 2
+    assert torch.equal(samples[0], val.x[1])
+    assert torch.equal(samples[1], val.x[3])
+    with pytest.raises(ValueError, match="no tiene la muestra 2"):
+        predict.MonitoredSamples(tmp_path / "m", [2], val, MultiLabelTask())
+
+
+@pytest.mark.parametrize("change", ["label", "image", "shorter"])
+def test_a_sample_of_another_split_is_refused(tmp_path, change):
+    val = _Val()
+    folder = _monitor(tmp_path / "m", val)
+    if change == "label":
+        val.y[3] = 1 - val.y[3]
+    elif change == "image":
+        val.x[3] = val.x[0]
+    else:
+        val.x = val.x[:3]
+    with pytest.raises(ValueError, match="muestra 0: la validación de esta máquina no es"):
+        predict.MonitoredSamples(folder, [0], val, MultiLabelTask())[0]
+
+
+def test_a_sample_whose_file_is_missing_fails_clearly(tmp_path):
+    class Broken(_Val):
+        def __getitem__(self, i):
+            raise FileNotFoundError(2, "No such file", "patch.tif")
+
+    samples = predict.MonitoredSamples(_monitor(tmp_path / "m", _Val()), [1], Broken(), MultiLabelTask())
+    with pytest.raises(ValueError, match="muestra 1: no se puede leer .*patch.tif"):
+        samples[0]
+
+
+def test_without_a_folder_of_the_data_the_error_names_the_profile(tmp_path):
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text(yaml.safe_dump({"data": {"name": "medmnist_derma"}, "model": {"name": "resnet18"}}))
+    with pytest.raises(SystemExit, match="falta data.root.*perfil"):
+        predict.main(["--config", str(cfg), "--checkpoint", "a.pt", "--machine", "none", "--monitor-set", "m", "--sample", "0"])
+
+
+@pytest.mark.parametrize("extra", [["--sample", "0"], ["--monitor-set", "m"], [], ["x.png", "--monitor-set", "m", "--sample", "0"]])
+def test_samples_and_files_do_not_mix(extra, capsys):
+    with pytest.raises(SystemExit):
+        predict.parse_args(["--config", "c.yaml", "--checkpoint", "a.pt", *extra])
+    assert "sample" in capsys.readouterr().err
+
+
 def test_unreadable_image_fails_clearly(setup, tmp_path):
     _, cfg_path, ck1, _, _ = setup
     fake = tmp_path / "fake.png"

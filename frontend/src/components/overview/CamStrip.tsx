@@ -28,7 +28,7 @@ export function CamStrip({ runId, k }: { runId: string; k: number }) {
               ))}
             </ol>
             <p className="m-0 max-w-[80ch] text-ink-2">
-              {stripNote(ev.epochs.length, ev.total)} {t("camev.how")}
+              {stripNote(ev.epochs.length, ev.total)} {t("camev.how")} {t("cam.caveat")}
             </p>
           </>
         )}

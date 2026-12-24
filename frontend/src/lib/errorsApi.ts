@@ -1,7 +1,7 @@
 // Requests of the Errors tab (docs/web_v2.md, "Endpoints de la pestaña Errors"). The answers are
 // typed from the OpenAPI; nothing is computed in the browser that the server already measures.
 import type { components } from "../api/schema";
-import { getJson, query, runPath } from "./api";
+import { getJson, postJson, query, runPath, type Classification } from "./api";
 
 type S = components["schemas"];
 
@@ -121,6 +121,7 @@ export const errorsApi = {
     ),
   sample: (id: string, pos: number, epoch: number | null, threshold?: number | null) =>
     getJson<SampleDetail>(runPath(id, `errors/samples/${pos}`) + query({ epoch, threshold })),
+  explainSample: (id: string, pos: number) => postJson<Classification>(runPath(id, `errors/samples/${pos}/explain`), "classify", {}),
 };
 
 /** The JPEG of the monitored sample ``pos``: its thumbnail, or with the Grad-CAM map of ``epoch``. */

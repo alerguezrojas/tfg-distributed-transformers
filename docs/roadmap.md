@@ -52,6 +52,8 @@ cambió el código).
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
    **Explicar una respuesta (24/12, en la 1.18.0):** `paravit explain` y un botón en *Probar una imagen*
    enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
+   **Explicar las muestras del monitor (24/12, sin publicar):** el mismo mapa en *Errores* → *Muestras*, y un aviso donde
+   se enseña Grad-CAM.
    **Rango probable del tiempo (24/12, en la 1.18.0):** el predictor dice entre qué valores quedará el
    tiempo (×0,92 a ×1,39 en precisión mixta y con las GPU ya medidas), comprobado con redes y datasets dejados fuera
    ([`performance_model.md`](performance_model.md), §11).

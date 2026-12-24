@@ -4,8 +4,21 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **En qué se apoya la respuesta, en las muestras del monitor** (*Errores* → *Muestras*): un botón en cada muestra tapa
+  la imagen por partes y colorea las que sostienen la respuesta, para ver por qué el modelo se equivoca. Vale también
+  para datasets que no se leen de un fichero suelto. En el terminal, `scripts/predict.py --monitor-set --sample`
+  ([`docs/explicar.md`](docs/explicar.md)).
+
+### Cambiado
+
+- Donde la web enseña un mapa de Grad-CAM dice que es orientativo: según la red, puede no señalar lo que el modelo usa.
+
 ### Corregido
 
+- *Probar una imagen* fallaba en los runs lanzados con `--model` cuya configuración guardada nombra otra red (13 de
+  PANDA): se usa la red que se entrenó.
 - **Red en 3D:** los rótulos de las piezas ya no se pisan en ventanas estrechas ni en el móvil. El que no cabe pierde
   la segunda línea o baja, y si falta sitio cede el título del bloque. El nombre de la clase se corta con puntos
   suspensivos en vez de salirse.

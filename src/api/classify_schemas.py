@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class ClassifyInfo(BaseModel):
     reason: str = Field(description="Why images cannot be classified with this run; empty if they can.")
+    samples: str = Field(default="", description="Why the monitored samples cannot be explained; empty if they can.")
     weights: str = Field(default="", description="Checkpoint file that will be read.")
     expects: str = Field(default="", description="The image the model was trained on, in words.")
     medical: bool = Field(default=False, description="Medical images: the answer is not a diagnosis.")

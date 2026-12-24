@@ -1,4 +1,5 @@
-"""Probar una imagen suelta con el checkpoint de un run: ``scripts/predict.py`` como proceso aparte.
+"""Probar una imagen suelta con el checkpoint de un run, o explicar una muestra de su monitor:
+``scripts/predict.py`` como proceso aparte.
 
 La web no importa torch. Aquí se decide qué config y qué checkpoint usa el run (nunca una ruta que
 llegue del cliente), se comprueba la imagen y se lanza la misma orden que en la terminal, siempre en
@@ -19,13 +20,14 @@ import threading
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import yaml
 from PIL import Image, UnidentifiedImageError
 
 from src.data.cards import card_of
 from src.i18n import tr
-from src.run_manifest import read_manifest
+from src.run_manifest import for_this_machine, read_manifest
 from src.runs.run_registry import RunInfo
 
 ROOT = Path(__file__).resolve().parents[2]          # the code; the runs may live under another root
@@ -134,9 +136,10 @@ def expected_input(name: str, data: dict, in_channels: int) -> str:
     return ""
 
 
-def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None) -> Setup:
+def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None, *, loose: bool = True) -> Setup:
     """``datasets`` is the registry as ``ProfileStore.catalog`` gives it (reading it here would
-    import torch). Raises :class:`Unavailable`."""
+    import torch). ``loose``: for image files, which not every dataset can read; its own samples it
+    always can. Raises :class:`Unavailable`."""
     manifest = read_manifest(run.manifest_path) or {}
     cfg = manifest.get("config")
     if not isinstance(cfg, dict) or not isinstance(cfg.get("data"), dict) or not isinstance(cfg.get("model"), dict):
@@ -149,7 +152,7 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None) -> Setu
         raise Unavailable(tr("The dataset of this run is not known by this version: {d}",
                              "Esta versión no conoce el dataset de este run: {d}", d=name))
     entry = datasets[name]
-    if not entry["loose_images"]:
+    if loose and not entry["loose_images"]:
         raise Unavailable(tr("The samples of {d} are not a single image file: loose images cannot be classified.",
                              "Las muestras de {d} no son un único fichero de imagen: no se pueden clasificar imágenes sueltas.",
                              d=name))
@@ -157,6 +160,10 @@ def setup_of(run: RunInfo, root: Path, datasets: dict[str, dict] | None) -> Setu
     if checkpoint is None:
         raise Unavailable(tr("There is no checkpoint of this run under checkpoints/ on this machine.",
                              "No hay ningún checkpoint de este run en checkpoints/ en esta máquina."))
+    if manifest.get("model"):           # older runs kept the config's model there, not that of --model
+        cfg = {**cfg, "model": {**cfg["model"], "name": manifest["model"]}}
+    if not loose:                       # the script reads the dataset, whose folders are not in the manifest
+        cfg = {**cfg, "data": for_this_machine(cfg["data"])}
     return Setup(cfg, checkpoint, name, entry["task"],
                  expected_input(name, cfg["data"], int(entry["in_channels"])))
 
@@ -186,13 +193,14 @@ def image_extension(data: bytes) -> str:
     return FORMATS[kind]
 
 
-def command(config: Path, checkpoint: Path, image: Path, out: Path, maps: Path | None = None) -> list[str]:
+def command(config: Path, checkpoint: Path, source: list[str], out: Path, maps: Path | None = None) -> list[str]:
+    """``source``: what to classify, as arguments of ``predict.py`` (a file or a monitored sample)."""
     nice = shutil.which("nice")
     low = [nice, "-n", str(NICENESS)] if nice else []
     return [*low, sys.executable, str(ROOT / "scripts" / "predict.py"), "--config", str(config),
             "--checkpoint", str(checkpoint), "--device", "cpu", "--out", str(out),
             *(["--explain", str(maps), "--explain-seconds", str(EXPLAIN_S), "--batch-size", str(_EXPLAIN_BATCH)]
-              if maps else []), str(image)]
+              if maps else []), *source]
 
 
 def read_answer(out: Path, stdout: str, task: str = "") -> dict:
@@ -239,17 +247,33 @@ def read_explanation(file: Path) -> dict:
 def classify(setup: Setup, data: bytes, explain: bool = False) -> dict:
     """Raises :class:`BadImage`, :class:`Busy`, :class:`Failed` or :class:`TimedOut`."""
     extension = image_extension(data)
+
+    def source(folder: Path) -> list[str]:
+        image = folder / f"image{extension}"
+        image.write_bytes(data)
+        return [str(image)]
+
+    return _predict(setup, source, explain)
+
+
+def explain_sample(setup: Setup, monitor: Path, pos: int) -> dict:
+    """The answer and the map of a sample of the monitor (``monitor``: the ``inspect_*`` folder of
+    the run), which the script reads again from the validation split. Raises as :func:`classify`."""
+    return _predict(setup, lambda _: ["--monitor-set", str(monitor), "--sample", str(pos)], True)
+
+
+def _predict(setup: Setup, source: Callable[[Path], list[str]], explain: bool) -> dict:
+    """Run the script in a temporary folder, which ``source`` may write to."""
     if not _BUSY.acquire(blocking=False):
         raise Busy
     try:
         folder = Path(tempfile.mkdtemp(prefix="paravit-classify-"))          # 0700
         try:
-            image, config, out = folder / f"image{extension}", folder / "config.yaml", folder / "out.csv"
+            config, out = folder / "config.yaml", folder / "out.csv"
             maps = folder / "maps" if explain else None
-            image.write_bytes(data)
             config.write_text(yaml.safe_dump(setup.config, sort_keys=False), encoding="utf-8")
             try:
-                done = subprocess.run(command(config, setup.checkpoint, image, out, maps), cwd=ROOT, timeout=TIMEOUT_S,
+                done = subprocess.run(command(config, setup.checkpoint, source(folder), out, maps), cwd=ROOT, timeout=TIMEOUT_S,
                                       capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                                       env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
             except subprocess.TimeoutExpired as err:
