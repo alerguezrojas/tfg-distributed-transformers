@@ -102,7 +102,8 @@ def test_the_run_gives_the_command_config_and_checkpoint_and_nothing_is_left(env
     out = send(client, run_id, image)
     assert out.status_code == 200, out.text
     assert out.json() == {"predicted": ["b"], "expected_grade": None, "threshold": None, "threshold_stored": True,
-                          "classes": [{"name": "a", "probability": 0.25}, {"name": "b", "probability": 0.75}]}
+                          "classes": [{"name": "a", "probability": 0.25}, {"name": "b", "probability": 0.75}],
+                          "explanation": None}
     call, = fake
     cmd = call["cmd"]
     assert cmd[:3] == [shutil.which("nice"), "-n", "10"]                  # low priority
@@ -317,3 +318,26 @@ def test_the_web_answers_the_same_as_predict_in_the_terminal(tmp_path, monkeypat
     assert {f"p_{c['name']}": c["probability"] for c in got["classes"]} == {
         k: float(v) for k, v in row.items() if k.startswith("p_")}
     assert len(got["classes"]) == 7
+
+    explained = client.post(f"/api/runs/{run_id}/classify?explain=true", content=image.read_bytes(), headers=GOOD)
+    assert explained.status_code == 200, explained.text
+    found = explained.json()
+    assert found["classes"] == got["classes"]
+    e = found["explanation"]
+    assert e["grid"] == 7
+    assert e["target"] == got["predicted"][0]
+    assert len(e["maps"]) == 7
+    assert e["before"] == pytest.approx(max(c["probability"] for c in got["classes"]), abs=1e-3)
+
+
+def test_a_binary_answer_has_the_map_of_its_negative(tmp_path):
+    found = {"file": "x", "grid": 2, "target": "malignant", "negative": True, "under": False,
+             "drops": {"malignant": [[-0.3, 0.0], [0.1, 0.0]]},
+             "check": {"covered": 0.25, "before": 0.8, "hot": 0.5, "moved": 0.8, "clear": True}}
+    file = tmp_path / "explain.json"
+    file.write_text(json.dumps([found]))
+    e = classify.read_explanation(file)
+    assert e["target"] == "not malignant" == e["maps"][1]["name"]
+    assert e["maps"][1]["drops"] == [[0.3, 0.0], [-0.1, 0.0]]
+    file.write_text(json.dumps([{"file": "x", "grid": None}]))
+    assert "paravit explain" in classify.read_explanation(file)["reason"]

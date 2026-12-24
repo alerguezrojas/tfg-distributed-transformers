@@ -4,6 +4,7 @@ A tiny timm model (resnet18, random weights) is saved with the checkpoint format
 ``Trainer._checkpoint_state``; the images are synthetic PNGs. All on CPU, no dataset.
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -169,6 +170,49 @@ def test_single_image_matches_the_same_image_in_a_batch(setup, tmp_path):
     assert np.allclose(one[cols].to_numpy()[0], allp[cols].to_numpy()[1], atol=1e-4)
 
 
+def test_explain_writes_a_map_per_image_and_the_check(setup, tmp_path, capsys):
+    cfg, cfg_path, ck1, ck2, images = setup
+    out = tmp_path / "maps"
+    _run(cfg_path, [ck1], images, "--explain", out)
+    found = json.loads((out / "explain.json").read_text())
+    assert [f["file"] for f in found] == [str(p) for p in images]
+    assert {f["grid"] for f in found} == {8}                    # PANDA: 16 tiles, four parts each
+    first = found[0]
+    assert len(first["drops"]) == N_CLASSES
+    assert np.shape(first["drops"][first["target"]]) == (8, 8)
+    falls = np.array(list(first["drops"].values())).sum(axis=0)
+    assert np.abs(falls).max() < 1e-3                           # softmax: what some lose, others gain
+    assert set(first["check"]) == {"covered", "before", "hot", "moved", "clear"}
+    assert Image.open(out / "000_img_0.png").size == (40, 40)
+    assert "tapando lo mismo en otro sitio" in capsys.readouterr().out
+    _run(cfg_path, [ck1], images[:1], "--explain", out, "--explain-seconds", 0)
+    assert json.loads((out / "explain.json").read_text())[0]["grid"] is None
+    with pytest.raises(SystemExit):
+        _run(cfg_path, [ck1, ck2], images, "--explain", out)    # not an ensemble
+
+
+@pytest.mark.parametrize(("threshold", "under"), [(0.5, True), (0.27, True), (0.2, False)])
+def test_explain_tells_when_no_class_of_a_multilabel_task_passes(tmp_path, capsys, threshold, under):
+    class Net(torch.nn.Module):
+        def forward(self, x):
+            return torch.logit(torch.tensor([[0.27, 0.1]], dtype=torch.float64)).expand(len(x), -1)
+
+    image, = _images(tmp_path / "one", n=1)
+    found, = predict.explain_files([image], [torch.rand(3, 32, 32)], Net(), torch.device("cpu"), MultiLabelTask(),
+                                   ["a", "b"], threshold, tmp_path / "out", (4,), None, 8)
+    assert (found["target"], found["under"], found["negative"]) == ("a", under, False)
+    assert ("Ninguna clase supera el umbral" in capsys.readouterr().out) is under
+
+
+def test_the_picture_of_a_sixteen_bit_image_is_not_white(tmp_path):
+    ramp = np.linspace(0, 40000, 64 * 64).reshape(64, 64).astype(np.uint16)
+    Image.fromarray(ramp).save(tmp_path / "x.png")
+    seen = np.asarray(predict.picture(tmp_path / "x.png", np.zeros((4, 4)), False))
+    assert seen.min() == 0
+    assert seen.max() == 255
+    assert 100 < seen.mean() < 155
+
+
 def test_unreadable_image_fails_clearly(setup, tmp_path):
     _, cfg_path, ck1, _, _ = setup
     fake = tmp_path / "fake.png"
@@ -233,6 +277,20 @@ def test_cli_predict_dry_run_builds_the_command():
     assert f"--out {here / 'p.csv'} --batch-size 4 --device cpu" in " ".join(cmd)
     assert build_predict_cmd("x.pt", "c.yaml", ["a.png"])[-1] == str(here / "a.png")
 
+
+
+def test_cli_explain_is_predict_with_maps(monkeypatch):
+    from typer.testing import CliRunner
+    from src import cli
+    seen = []
+    monkeypatch.setattr(cli, "run_command", lambda cmd, dry_run: seen.append(cmd))
+    out = CliRunner().invoke(cli.app, ["explain", "a.png", "--checkpoint", "ck.pt", "--out", "maps", "--grid", "5"])
+    assert out.exit_code == 0, out.output
+    cmd, = seen
+    assert cmd[1] == "scripts/predict.py"
+    assert cmd[cmd.index("--explain-grid") + 1] == "5"
+    assert cmd[cmd.index("--explain") + 1] == str(Path("maps").resolve())
+    assert cmd[-1].endswith("a.png")
 
 
 def test_config_is_read_as_given_never_substituted(tmp_path):

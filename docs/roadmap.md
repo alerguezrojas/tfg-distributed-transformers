@@ -50,6 +50,10 @@ cambió el código).
    **Alertas de colapso (24/12):** un entrenamiento con `--monitor` avisa si la atención o los tokens de un bloque
    colapsan, y con `--xray` si una capa queda con casi todas las neuronas apagadas. Ningún aviso en los 53 runs
    guardados; en cinco de los seis colapsos provocados, desde el batch 51; en Swin no se detecta ([`inspeccion.md`](inspeccion.md)).
+   **Explicar una respuesta (24/12, para la próxima versión):** `paravit explain` y un botón en *Probar una imagen*
+   enseñan qué partes sostienen la respuesta y comprueban si el mapa señala algo ([`explicar.md`](explicar.md)).
+   **Siguiente:** el predictor con incertidumbre (un rango en vez de una cifra, y una calibración corta en la
+   máquina de cada uno; fase 5).
    **Falta** regenerar `docs/class_diagram.svg` desde el `.puml` (hace falta PlantUML).
    **Falta que el autor diga:** qué le sigue sin convencer (también de la red en 3D y de *Comparar* y
    *En curso*, que no ha visto); si se quedan los dos temas; si quiere incluir una letra propia para los
@@ -983,7 +987,9 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
       Calibration y Subgroups).
 - [x] `paravit predict`: clasificar imágenes sueltas o una carpeta con un checkpoint (o un conjunto),
       con la transformación de evaluación de la ficha del dataset (`DatasetSpec.image_reader`).
-- [ ] `paravit explain`: mapas Grad-CAM del panel fijo fuera del bucle medido; la web los muestra.
+- [x] `paravit explain`: qué partes de una imagen sostienen la respuesta, en el terminal y en *Probar una
+      imagen*. Con oclusión y no con Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco central
+      ([`explicar.md`](explicar.md)).
 - Segunda ola, según el [inventario del sector](research/inventario_herramientas_observabilidad.md)
   (lo que ninguna herramienta general trae y la imagen médica exige):
   - [x] Intervalos de confianza *bootstrap*, calibración completa (pendiente, intercepto, ECE por
@@ -1001,7 +1007,8 @@ que funcione con cualquier dataset, incluido el que envíe el tutor.
         automática; eventos `architecture`/`activations` (Inspector → *Architecture*). Ninguna
         herramienta del [estudio](research/herramientas_comparables.md) lo hace en vivo.
   - [x] Rango efectivo de las representaciones y alerta de colapso de la atención (24/12/2026).
-  - [ ] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018).
+  - [x] Prueba de cordura de Grad-CAM (aleatorizar pesos, Adebayo et al. 2018): la pasa, pero no basta
+        ([`explicar.md`](explicar.md), `scripts/explanation_fidelity_study.py`).
   - [x] Informe exportable de un run (HTML) con la lista TRIPOD+AI: `paravit report`;
         falta CLAIM y los subgrupos (dependen de los metadatos del dataset del tutor).
   - [x] Agregación por semilla en la comparación de runs (media y banda): *Compare* agrupa los

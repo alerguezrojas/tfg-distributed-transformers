@@ -4,6 +4,13 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Añadido
+
+- **En qué se apoya una respuesta** (`paravit explain`, y un botón en *Probar una imagen*): tapa la imagen por
+  partes, vuelve a preguntar al modelo y colorea las que sostienen cada clase. Cada mapa dice si señala algo de
+  verdad. Se usa oclusión y no Grad-CAM, que en los ViT de DermaMNIST señala peor que un disco en el centro de la
+  imagen ([`docs/explicar.md`](docs/explicar.md), `scripts/explanation_fidelity_study.py`).
+
 ## [1.17.0] - 2026-12-24
 
 ### Corregido

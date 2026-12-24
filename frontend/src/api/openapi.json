@@ -1856,6 +1856,31 @@
         "title": "ClassCurves",
         "type": "object"
       },
+      "ClassMap": {
+        "properties": {
+          "drops": {
+            "description": "Rows of the grid: what the probability of the class falls when that part is covered (negative: it rises).",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Drops",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "drops"
+        ],
+        "title": "ClassMap",
+        "type": "object"
+      },
       "ClassMetrics": {
         "properties": {
           "ap": {
@@ -2275,6 +2300,17 @@
             ],
             "description": "Ordinal datasets: sum of k times p_k.",
             "title": "Expected Grade"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Explanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only if it was asked for."
           },
           "predicted": {
             "description": "One class; for multi-label datasets, those over the threshold.",
@@ -5866,6 +5902,78 @@
           "series"
         ],
         "title": "Evolution",
+        "type": "object"
+      },
+      "Explanation": {
+        "description": "Occlusion maps of one image (``src/explain.py``) and the check of the predicted class.",
+        "properties": {
+          "before": {
+            "default": 0,
+            "description": "Probability of the target with the whole image.",
+            "title": "Before",
+            "type": "number"
+          },
+          "clear": {
+            "default": false,
+            "description": "The map points at something: covering it matters clearly more.",
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "covered": {
+            "default": 0,
+            "description": "Share of the image the check covers.",
+            "title": "Covered",
+            "type": "number"
+          },
+          "grid": {
+            "default": 0,
+            "description": "Parts per side.",
+            "title": "Grid",
+            "type": "integer"
+          },
+          "hot": {
+            "default": 0,
+            "description": "With the parts that matter most covered.",
+            "title": "Hot",
+            "type": "number"
+          },
+          "maps": {
+            "default": [],
+            "description": "One per class, in the order of `classes`.",
+            "items": {
+              "$ref": "#/components/schemas/ClassMap"
+            },
+            "title": "Maps",
+            "type": "array"
+          },
+          "moved": {
+            "default": 0,
+            "description": "With the same shape covered in other places (mean of four).",
+            "title": "Moved",
+            "type": "number"
+          },
+          "reason": {
+            "description": "Why there is no map; empty if there is.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "target": {
+            "default": "",
+            "description": "The class that the check is about.",
+            "title": "Target",
+            "type": "string"
+          },
+          "under": {
+            "default": false,
+            "description": "Multi-label: no class passes the threshold; the target is the most probable one.",
+            "title": "Under",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Explanation",
         "type": "object"
       },
       "ExploreDataset": {
@@ -19208,7 +19316,7 @@
         ]
       },
       "post": {
-        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.",
+        "description": "The body is the image itself. It runs ``scripts/predict.py`` on the CPU, one at a time.\nWith ``explain`` it also covers the image part by part to see what held up the answer.",
         "operationId": "classify_image_api_runs__run_id__classify_post",
         "parameters": [
           {
@@ -19218,6 +19326,16 @@
             "schema": {
               "title": "Run Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "explain",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Explain",
+              "type": "boolean"
             }
           }
         ],

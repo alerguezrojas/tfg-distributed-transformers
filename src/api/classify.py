@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 import re
 import shutil
@@ -31,6 +32,9 @@ ROOT = Path(__file__).resolve().parents[2]          # the code; the runs may liv
 MAX_IMAGE_BYTES = 20_000_000
 MAX_PIXELS = 50_000_000                             # checked before decoding (decompression bombs)
 TIMEOUT_S = 180
+#: Time for the map of ``--explain``; with a slower model it is coarser or there is none.
+EXPLAIN_S = 90
+_EXPLAIN_BATCH = 4                                  # keeps the memory low with large images
 #: Formats of PIL that are accepted, with the extension ``predict.py`` expects of each.
 FORMATS = {"PNG": ".png", "JPEG": ".jpg", "TIFF": ".tif", "BMP": ".bmp"}
 CONTENT_TYPES = ("image/png", "image/jpeg", "image/tiff", "image/bmp")
@@ -182,11 +186,13 @@ def image_extension(data: bytes) -> str:
     return FORMATS[kind]
 
 
-def command(config: Path, checkpoint: Path, image: Path, out: Path) -> list[str]:
+def command(config: Path, checkpoint: Path, image: Path, out: Path, maps: Path | None = None) -> list[str]:
     nice = shutil.which("nice")
     low = [nice, "-n", str(NICENESS)] if nice else []
     return [*low, sys.executable, str(ROOT / "scripts" / "predict.py"), "--config", str(config),
-            "--checkpoint", str(checkpoint), "--device", "cpu", "--out", str(out), str(image)]
+            "--checkpoint", str(checkpoint), "--device", "cpu", "--out", str(out),
+            *(["--explain", str(maps), "--explain-seconds", str(EXPLAIN_S), "--batch-size", str(_EXPLAIN_BATCH)]
+              if maps else []), str(image)]
 
 
 def read_answer(out: Path, stdout: str, task: str = "") -> dict:
@@ -212,7 +218,25 @@ def read_answer(out: Path, stdout: str, task: str = "") -> dict:
     }
 
 
-def classify(setup: Setup, data: bytes) -> dict:
+def read_explanation(file: Path) -> dict:
+    """The ``explain.json`` of ``predict.py`` (one image), as the web shows it. In a binary task the
+    map of the negative is that of the class with the sign changed."""
+    found, = json.loads(file.read_text(encoding="utf-8"))
+    if found["grid"] is None:
+        return {"reason": tr("The map would take more than {s} s on the CPU with this model. paravit explain can make it "
+                             "on the GPU.", "Con este modelo el mapa tardaría más de {s} s en la CPU. paravit explain "
+                             "puede hacerlo en la GPU.", s=EXPLAIN_S)}
+    maps = [{"name": k, "drops": v} for k, v in found["drops"].items()]
+    target = found["target"]
+    if len(maps) == 1:
+        negative = tr("not {c}", "no {c}", c=target)
+        maps.append({"name": negative, "drops": [[-v for v in row] for row in maps[0]["drops"]]})
+        target = negative if found["negative"] else target
+    return {"reason": "", "grid": found["grid"], "target": target, "under": found["under"], "maps": maps,
+            **found["check"]}
+
+
+def classify(setup: Setup, data: bytes, explain: bool = False) -> dict:
     """Raises :class:`BadImage`, :class:`Busy`, :class:`Failed` or :class:`TimedOut`."""
     extension = image_extension(data)
     if not _BUSY.acquire(blocking=False):
@@ -221,10 +245,11 @@ def classify(setup: Setup, data: bytes) -> dict:
         folder = Path(tempfile.mkdtemp(prefix="paravit-classify-"))          # 0700
         try:
             image, config, out = folder / f"image{extension}", folder / "config.yaml", folder / "out.csv"
+            maps = folder / "maps" if explain else None
             image.write_bytes(data)
             config.write_text(yaml.safe_dump(setup.config, sort_keys=False), encoding="utf-8")
             try:
-                done = subprocess.run(command(config, setup.checkpoint, image, out), cwd=ROOT, timeout=TIMEOUT_S,
+                done = subprocess.run(command(config, setup.checkpoint, image, out, maps), cwd=ROOT, timeout=TIMEOUT_S,
                                       capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL,
                                       env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
             except subprocess.TimeoutExpired as err:
@@ -233,7 +258,10 @@ def classify(setup: Setup, data: bytes) -> dict:
                 lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
                 why = lines[-1] if lines else f"exit code {done.returncode}"
                 raise Failed(why.replace(f"{folder}{os.sep}", "")[-500:])
-            return read_answer(out, done.stdout, setup.task)
+            answer = read_answer(out, done.stdout, setup.task)
+            if maps:
+                answer["explanation"] = read_explanation(maps / "explain.json")
+            return answer
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     finally:

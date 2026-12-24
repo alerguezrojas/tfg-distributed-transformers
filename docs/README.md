@@ -25,6 +25,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Diagrama de clases](class_diagram.svg) | Vista general del sistema (fuente: [`class_diagram.puml`](class_diagram.puml)) |
 | [Modelo de rendimiento](performance_model.md) | Fórmulas del predictor, calibración, validación y límites |
 | [Inspección](inspeccion.md) | Qué se puede capturar de un entrenamiento y en qué formato |
+| [Explicar una respuesta](explicar.md) | Qué partes de una imagen sostienen la respuesta, cómo se comprueba y por qué no se usa Grad-CAM |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |
 | [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |

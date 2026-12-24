@@ -17,9 +17,31 @@ class ClassProbability(BaseModel):
     probability: float
 
 
+class ClassMap(BaseModel):
+    name: str
+    drops: list[list[float]] = Field(description="Rows of the grid: what the probability of the class falls when "
+                                                 "that part is covered (negative: it rises).")
+
+
+class Explanation(BaseModel):
+    """Occlusion maps of one image (``src/explain.py``) and the check of the predicted class."""
+    reason: str = Field(description="Why there is no map; empty if there is.")
+    grid: int = Field(default=0, description="Parts per side.")
+    target: str = Field(default="", description="The class that the check is about.")
+    under: bool = Field(default=False, description="Multi-label: no class passes the threshold; the target is the "
+                                                   "most probable one.")
+    maps: list[ClassMap] = Field(default=[], description="One per class, in the order of `classes`.")
+    covered: float = Field(default=0, description="Share of the image the check covers.")
+    before: float = Field(default=0, description="Probability of the target with the whole image.")
+    hot: float = Field(default=0, description="With the parts that matter most covered.")
+    moved: float = Field(default=0, description="With the same shape covered in other places (mean of four).")
+    clear: bool = Field(default=False, description="The map points at something: covering it matters clearly more.")
+
+
 class Classification(BaseModel):
     predicted: list[str] = Field(description="One class; for multi-label datasets, those over the threshold.")
     expected_grade: float | None = Field(default=None, description="Ordinal datasets: sum of k times p_k.")
     threshold: float | None = Field(default=None, description="Decision threshold of multi-label and binary tasks.")
     threshold_stored: bool = Field(default=True, description="False: the checkpoint kept none and 0.5 was used.")
     classes: list[ClassProbability] = Field(description="Every class, in the order of the dataset.")
+    explanation: Explanation | None = Field(default=None, description="Only if it was asked for.")
