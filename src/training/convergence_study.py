@@ -83,6 +83,7 @@ class StudyReport:
 
 
 PROBE_IMAGES = 64        # imágenes fijas con las que el barrido de LR mide la loss
+PEAK_FACTOR = 1.3             # loss frente a la mejor hasta entonces a partir de la que el barrido ya diverge
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -235,8 +236,9 @@ class ConvergenceStudy:
     ) -> LRRangeResult:
         """Barre LR exponencialmente y mide la loss tras cada paso (Smith 2017).
 
-        La loss se mide siempre sobre las mismas imágenes, que no se entrenan: con un batch distinto en cada
-        paso, el ruido entre batches pequeños decidía el LR sugerido.
+        La loss se mide siempre sobre las mismas imágenes (al menos ``PROBE_IMAGES``): con un batch distinto en
+        cada paso, el ruido entre batches pequeños decidía el LR sugerido. No se entrenan, salvo que el dataset
+        sea tan pequeño que el barrido dé otra vuelta.
         """
         net = copy.deepcopy(model).to(self._device)
         net.train()
@@ -278,7 +280,16 @@ class ConvergenceStudy:
 
     @staticmethod
     def _pick_lr(lrs: list[float], losses: list[float]) -> tuple[float, float]:
-        """LR sugerido = mayor descenso de loss; min_loss_lr = mínimo de loss."""
+        """LR sugerido = mayor descenso de loss; min_loss_lr = mínimo de loss.
+
+        Solo cuenta el barrido hasta que la loss se dispara (``PEAK_FACTOR`` veces la mejor, o deja de ser
+        finita): recuperarse de un pico es la mayor bajada de todas y no dice nada de un buen LR."""
+        best = math.inf
+        for i, loss in enumerate(losses):
+            if not math.isfinite(loss) or loss > PEAK_FACTOR * best:
+                lrs, losses = lrs[:i], losses[:i]
+                break
+            best = min(best, loss)
         if len(lrs) < 3:
             return (lrs[0] if lrs else 1e-4), (lrs[0] if lrs else 1e-4)
         log_lrs = np.log10(np.asarray(lrs))

@@ -247,7 +247,8 @@ class BenchmarkChecker:
             trained = build_model(model_name=self._model_name, pretrained=True,
                                   num_classes=self._spec.head_outputs(self._config.get("data")),
                                   in_chans=self._spec.in_channels, img_size=self._img_size,
-                                  pooling=cfg.get("pooling"))
+                                  pooling=cfg.get("pooling"), dropout=cfg.get("dropout", 0.1),
+                                  freeze_backbone=cfg.get("freeze_backbone", False))
         except Exception as exc:            # sin red, o un modelo sin pesos publicados
             print(f"  [aviso] sin pesos preentrenados, el estudio usa pesos aleatorios: {exc}")
             return model, False

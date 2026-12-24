@@ -236,3 +236,11 @@ def test_run_full_study_can_skip_optional():
     assert report.lr_range is None
     assert report.gradient_noise is None
     assert report.convergence is not None
+
+
+def test_the_suggested_lr_ignores_the_recovery_from_a_peak():
+    lrs = [10.0 ** e for e in range(-7, 1)]
+    falls = [1.00, 0.99, 0.80, 0.78, 3.0, 0.70, 2.0, 4.0]                # 1e-3 jumps and 1e-2 comes back
+    assert ConvergenceStudy._pick_lr(lrs, falls)[0] < 1e-4
+    broken = [1.00, 0.99, 0.80, 0.78, float("nan"), float("nan"), 1.0, 1.0]
+    assert ConvergenceStudy._pick_lr(lrs, broken) == ConvergenceStudy._pick_lr(lrs[:4], broken[:4])
