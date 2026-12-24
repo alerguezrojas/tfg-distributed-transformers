@@ -823,7 +823,7 @@ un botón tapa la imagen por partes y colorea las que sostienen la respuesta del
 guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo leerlo](explicar.md)).
 
 **Ver cómo aprende un modelo.** *Dentro del modelo* se abre con las imágenes de validación como puntos en 3D
-(runs con `--monitor`): al reproducir el entrenamiento, cada clase se va juntando. Sirve para ver qué clases se
+(runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
 
 Las pestañas *Errores* y *Dentro del modelo* necesitan datos que se capturan al entrenar: `--monitor`

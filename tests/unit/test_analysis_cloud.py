@@ -36,7 +36,7 @@ def test_separated_classes_have_neighbours_of_their_own_and_mixed_ones_do_not():
     assert neighbours(late, like, classes).mixed == []
     mixed = neighbours(_blobs(0.0)[0], like, classes)
     assert mixed.score == pytest.approx(chance(like, classes), abs=0.12)
-    assert len(mixed.mixed) == 3 and all(a != b for a, b, _ in mixed.mixed)
+    assert all(a != b and share > random for a, b, share, random in mixed.mixed)
 
 
 def test_chance_does_not_depend_on_how_big_the_classes_are():
@@ -50,7 +50,17 @@ def test_the_pair_that_mixes_most_comes_first():
     x = np.concatenate([np.random.default_rng(0).normal(size=(20, 4)), np.random.default_rng(1).normal(size=(20, 4)) + 50])
     classes = np.repeat([0, 1, 2], [10, 10, 20])
     found = neighbours(x, likeness(np.eye(3)[classes]), classes).mixed
-    assert {(a, b) for a, b, _ in found} == {(0, 1), (1, 0)}
+    assert {(a, b) for a, b, _, _ in found} == {(0, 1), (1, 0)}
+
+
+def test_a_big_class_is_not_mixed_with_the_rest_just_for_being_big():
+    rng = np.random.default_rng(3)
+    classes = np.repeat([0, 1, 2], [200, 20, 20])
+    x = rng.normal(size=(240, 4)) + np.array([0.0, 30, 30])[classes][:, None]
+    x[200:204] = rng.normal(size=(4, 4))                       # a few of class 1 live in the big one
+    found = neighbours(x, likeness(np.eye(3)[classes]), classes).mixed
+    assert {(a, b) for a, b, _, _ in found} == {(1, 2), (2, 1)}
+    assert all(share > random for _, _, share, random in found)
 
 
 def test_images_with_several_labels_count_the_ones_they_share():

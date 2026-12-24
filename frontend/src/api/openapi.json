@@ -2451,15 +2451,20 @@
         "type": "object"
       },
       "CloudMix": {
-        "description": "A class whose neighbours are often of another one.",
+        "description": "A class with more neighbours of another one than chance would give.",
         "properties": {
+          "chance": {
+            "description": "What `share` would be with random neighbours: how big the other class is.",
+            "title": "Chance",
+            "type": "number"
+          },
           "group": {
             "description": "Index in `groups`.",
             "title": "Group",
             "type": "integer"
           },
           "other": {
-            "description": "The other class that is most often around it, index in `groups`.",
+            "description": "The other class that is around it most above chance, index in `groups`.",
             "title": "Other",
             "type": "integer"
           },
@@ -2472,7 +2477,8 @@
         "required": [
           "group",
           "other",
-          "share"
+          "share",
+          "chance"
         ],
         "title": "CloudMix",
         "type": "object"

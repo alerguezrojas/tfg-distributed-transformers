@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { Link, useSearchParams } from "react-router-dom";
 import { t as tr, useT } from "../../i18n";
 import { api, type CloudView } from "../../lib/api";
-import { groupOf, legend, paint, readCloud, strangers, type Cloud, type CloudColour, type CloudFrame } from "../../lib/cloud3d/data";
+import { chosenRow, groupOf, legend, paint, readCloud, strangers, type Cloud, type CloudColour, type CloudFrame, type LegendRow } from "../../lib/cloud3d/data";
 import { CloudScene } from "../../lib/cloud3d/scene";
 import { sampleImageUrl } from "../../lib/errorsApi";
 import { useLiveMs } from "../../lib/live";
@@ -19,8 +19,9 @@ const STRANGERS = 8;
 
 const percent = (v: number): string => `${Math.round(100 * v)} %`;
 
-function groupName(c: Pick<Cloud, "groups">, g: number): string {
+function groupName(c: Pick<Cloud, "groups" | "binary">, g: number): string {
   const classes = c.groups.length - 2;
+  if (c.binary && g > classes) return tr("cloud.not", { name: c.groups[0]! });
   return g < classes ? c.groups[g]! : tr(g === classes ? "emb.multiple" : "emb.noLabel");
 }
 
@@ -83,8 +84,9 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
   const asked = params.get("by");
   const by: CloudColour = asked === "outcome" || (asked === "pred" && c.single) ? asked : "true";
   // With several labels per image there is no colour for all of them: one class at a time, the most common first.
-  const only = params.has("only") ? Number(params.get("only")) : c.single || by === "outcome" ? null : (legend(c, frame, by)[0]?.key ?? null);
-  const chosen = params.has("pos") ? data.pos!.indexOf(Number(params.get("pos"))) : -1;
+  const rows = legend(c, frame, by);
+  const only = chosenRow(rows, params.get("only")) ?? (c.single || by === "outcome" ? null : (rows[0]?.key ?? null));
+  const chosen = data.pos!.findIndex((p) => String(p) === params.get("pos"));
   const picked = chosen < 0 ? null : chosen;
 
   const [playing, setPlaying] = useState(false);
@@ -162,17 +164,21 @@ function View({ runId, data }: { runId: string; data: CloudView }) {
       <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto border-t border-rule p-4 lg:border-t-0 lg:border-l">
         {picked !== null && <Picked runId={runId} c={c} frame={frame} index={picked} pos={data.pos![picked]!} onClose={() => set({ pos: null })} />}
         <Order c={c} now={now} k={data.k!} chance={data.chance ?? null} />
-        <Colours c={c} frame={frame} by={by} only={only} onBy={(v) => set({ by: v === "true" ? null : v, only: null })} onOnly={(v) => set({ only: v })} />
+        <Colours c={c} rows={rows} by={by} only={only} onBy={(v) => set({ by: v === "true" ? null : v, only: null })} onOnly={(v) => set({ only: v })} />
         {frame.mixed.length > 0 && (
           <Group title={t("cloud.mixed")}>
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-ui">
               {frame.mixed.map((m) => (
                 <li key={m.group} className="flex justify-between gap-3">
-                  <span className="min-w-0">{t("cloud.mixedRow", { a: groupName(c, m.group), b: groupName(c, m.other) })}</span>
+                  <span className="flex min-w-0 flex-col">
+                    {t("cloud.mixedRow", { a: groupName(c, m.group), b: groupName(c, m.other) })}
+                    <span className="tnum text-ink-2">{t("cloud.mixedChance", { chance: percent(m.chance) })}</span>
+                  </span>
                   <span className="tnum whitespace-nowrap">{percent(m.share)}</span>
                 </li>
               ))}
             </ul>
+            <p className="m-0 text-xs text-ink-2">{t("cloud.mixedNote")}</p>
           </Group>
         )}
         <Strangers runId={runId} c={c} now={now} pos={data.pos!} picked={picked} onPick={(i) => set({ pos: data.pos![i]! })} />
@@ -233,9 +239,8 @@ function Order({ c, now, k, chance }: { c: Cloud; now: number; k: number; chance
   );
 }
 
-function Colours({ c, frame, by, only, onBy, onOnly }: { c: Cloud; frame: CloudFrame; by: CloudColour; only: number | null; onBy: (v: CloudColour) => void; onOnly: (v: number | null) => void }) {
+function Colours({ c, rows, by, only, onBy, onOnly }: { c: Cloud; rows: LegendRow[]; by: CloudColour; only: number | null; onBy: (v: CloudColour) => void; onOnly: (v: number | null) => void }) {
   const t = useT();
-  const rows = legend(c, frame, by);
   return (
     <Group title={t("emb.colourBy")}>
       <Segmented
@@ -266,6 +271,7 @@ function Colours({ c, frame, by, only, onBy, onOnly }: { c: Cloud; frame: CloudF
         })}
       </ul>
       <p className="m-0 text-xs text-ink-2">{t(c.single || by === "outcome" ? "cloud.legendHint" : "cloud.legendHintMulti")}</p>
+      {by === "outcome" && !c.single && <p className="m-0 text-xs text-ink-2">{t("cloud.rightMulti")}</p>}
     </Group>
   );
 }

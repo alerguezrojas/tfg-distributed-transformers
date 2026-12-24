@@ -8,8 +8,9 @@
 La [red en 3D](diseno_red3d.md) enseña qué hace un ViT con una imagen. Como película del entrenamiento dice
 poco: los modelos parten de pesos preentrenados y su atención apenas cambia. En los dos runs con fotos de
 principio a fin (DermaMNIST, ViT-Ti `22122026_195256` y ViT-B `22122026_193833`, cuatro imágenes cada uno),
-la correlación entre el mapa de atención de antes y el de después va de 0,93 a 1,00 y de 0,86 a 1,00 según
-el bloque.
+la correlación entre el mapa de atención de antes y el de después, con la media de las cabezas y de las cuatro
+imágenes, va de 0,93 a 1,00 y de 0,86 a 1,00 según el bloque. Cabeza a cabeza cambia algo más en los últimos
+(en el último de ViT-B baja a 0,58 de media; en uno de ViT-Ti, a 0,84), que sigue siendo poco para una película.
 
 Lo que sí cambia es cómo ordena el modelo las imágenes. Cada una es un vector (la entrada de la última capa
 lineal) y el monitor ya lo guarda para 512 imágenes fijas de validación. Vale para cualquier red.
@@ -24,8 +25,11 @@ lineal) y el monitor ya lo guarda para 512 imágenes fijas de validación. Vale 
 - **Seguir una imagen:** al pulsarla salen su foto, su clase, la predicha y su camino por las épocas, con un
   enlace a su ficha en *Errores* → *Muestras*.
 - **Vecinos de su clase:** la cifra que resume la nube (§3), con su curva y su valor al azar.
-- **Clases que más se mezclan** y **Entre imágenes de otras clases**: las que tienen como mucho un vecino de
-  la suya, primero las más constantes. Son casos difíciles o etiquetas dudosas.
+- **Clases que más se mezclan:** las que tienen más vecinos de otra de los que habría al azar, por la diferencia.
+  Sin restar el azar, en un dataset desequilibrado la clase grande saldría mezclada con todas.
+- **Entre imágenes de otras clases:** las que tienen como mucho un vecino de la suya, primero las más constantes.
+  Pueden ser casos difíciles, etiquetas dudosas o clases con pocas imágenes: es una lista para mirar, no un
+  veredicto. En las primeras épocas salen muchas.
 
 ## 3. Cómo se calcula (`src/analysis/cloud.py`)
 

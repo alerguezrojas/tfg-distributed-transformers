@@ -3021,9 +3021,14 @@ export interface components {
         };
         /**
          * CloudMix
-         * @description A class whose neighbours are often of another one.
+         * @description A class with more neighbours of another one than chance would give.
          */
         CloudMix: {
+            /**
+             * Chance
+             * @description What `share` would be with random neighbours: how big the other class is.
+             */
+            chance: number;
             /**
              * Group
              * @description Index in `groups`.
@@ -3031,7 +3036,7 @@ export interface components {
             group: number;
             /**
              * Other
-             * @description The other class that is most often around it, index in `groups`.
+             * @description The other class that is around it most above chance, index in `groups`.
              */
             other: number;
             /**

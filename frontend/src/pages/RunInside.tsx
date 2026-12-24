@@ -36,7 +36,7 @@ export function RunInside() {
   const entry: Mode = cloud ? "cloud" : net ? "net" : "tour";
   const has: Record<string, boolean> = { cloud, net, xray, tour: true, bench: true };
   // Links to a step of the network from before the cloud have no mode; the ones with ``tab``, neither.
-  const step = NET_ONLY_PARAMS.some((k) => params.has(k));
+  const step = [...NET_ONLY_PARAMS, "sample", "block", "head"].some((k) => params.has(k));
   const wanted = asked === "xray" && xray ? "xray" : params.has("tab") ? "bench" : (asked ?? (step ? "net" : entry));
   const mode = has[wanted] ? (wanted as Mode) : entry;
   // The scroll goes back to the top by itself when the mode changes (useScrollRestoration).
