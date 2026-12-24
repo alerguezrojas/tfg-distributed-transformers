@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { t as tr, useT } from "../../i18n";
 import { api, type BenchmarkItem, type BenchmarkView as Report } from "../../lib/api";
 import { themeFor } from "../../lib/charts";
+import { fmtInt } from "../../lib/format";
 import { limitName } from "../../lib/predictor";
 import { benchmarkRows, fmtLr, lrSweepOption, stepsOption, studyRows, throughputOption, traceNames, vramOption } from "../../lib/predictorCharts";
 import { useTheme } from "../../lib/theme";
@@ -209,8 +210,8 @@ function Body({ r, epochs, onEpochs }: { r: Report; epochs: number; onEpochs: (n
   );
 }
 
-/** The short training that ``--convergence-study`` adds: what it measured, without the F1 and the batch
- * size that the terminal report works out from those few steps. */
+/** The short training that ``--convergence-study`` adds: what it measured, without the F1 that the
+ * terminal report works out from those few steps. */
 function Study({ s }: { s: NonNullable<Report["study"]> }) {
   const t = useT();
   const { dark } = useTheme();
@@ -218,6 +219,7 @@ function Study({ s }: { s: NonNullable<Report["study"]> }) {
   const lr = (v: number | null) => (v ? fmtLr(v) : "-");
   return (
     <Block title={t("pred.bm.study")} note={t("pred.bm.study.note")}>
+      {!s.pretrained && <p className="m-0 mb-3 max-w-3xl text-ui text-ink-2">{t("pred.bm.study.random")}</p>}
       {s.lr_curve.length > 0 && (
         <KpiStrip
           label={t("pred.bm.study")}
@@ -225,6 +227,9 @@ function Study({ s }: { s: NonNullable<Report["study"]> }) {
             { label: t("pred.bm.study.suggested"), value: lr(s.suggested_lr), note: t(s.suggested_lr ? "pred.bm.study.suggestedNote" : "pred.bm.study.never") },
             { label: t("pred.bm.study.min"), value: lr(s.min_loss_lr) },
             { label: t("pred.bm.study.diverged"), value: lr(s.diverged_lr), note: s.diverged_lr ? undefined : t("pred.bm.study.stable") },
+            ...(s.noise_images
+              ? [{ label: t("pred.bm.study.batch"), value: s.suggested_batch ? String(s.suggested_batch) : "-", note: s.suggested_batch ? t("pred.bm.study.batchNote") : t("pred.bm.study.batchNone", { n: fmtInt(s.noise_images) }) }]
+              : []),
           ]}
         />
       )}

@@ -194,7 +194,7 @@ package "src.training.convergence_study" #FDFEFE {
   class GradientNoiseResult <<dataclass>> {
     + grad_norm_mean: float
     + grad_norm_std: float
-    + noise_scale: float
+    + noise_scale: float | None
     + suggested_batch_size: int | None
     + cv: float
     + n_images: int

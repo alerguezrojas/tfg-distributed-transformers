@@ -159,6 +159,8 @@ def parse_benchmark_csv(csv_path: Path) -> tuple[dict, pd.DataFrame]:
                 else:
                     ddp_rows.append(dict(zip(header_ddp, row[1:])))
 
+            elif tag == "#study_weights":
+                study["weights"] = row[1]
             elif tag == "#study_lr":
                 if not header_study_lr:
                     header_study_lr = row[1:]

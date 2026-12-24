@@ -274,12 +274,17 @@ class StudyPoint(BaseModel):
 
 class BenchmarkStudy(BaseModel):
     """The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also
-    has a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md)."""
+    has a final F1 worked out from these few steps; it is not given (docs/web_v2.md)."""
 
+    pretrained: bool = Field(description="Weights the network started from. Always random before 24/12/2026.")
     suggested_lr: float | None = Field(description="Where the loss fell fastest; null if that was the start of the "
                                                    "sweep, which only says that it did not fall.")
     min_loss_lr: float | None
     diverged_lr: float | None
+    suggested_batch: int | None = Field(description="Batch past which a larger one saves few steps, right after "
+                                                    "the short training; null if above ``noise_images``.")
+    noise_images: int | None = Field(description="Images it was measured with. Null when it was not measured and in "
+                                                 "the reports before 24/12/2026, whose batch was wrong.")
     lr_curve: list[StudyPoint]
     steps: list[StudyPoint]
 

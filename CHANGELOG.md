@@ -9,7 +9,14 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - El batch que sugiere `paravit benchmark --convergence-study` salía siempre 8: usaba cuánto varía la norma
   del gradiente, no el gradiente, y lo medía con la red sin entrenar. Ahora aplica la fórmula de McCandlish et
   al. (2018) tras el mini-entrenamiento, con unas 1024 imágenes, y si no bastan dice que no se puede estimar.
-  Los informes anteriores conservan el valor antiguo (su CSV no tiene la columna `n_images`).
+  Los informes anteriores conservan el valor antiguo (su CSV no tiene la columna `n_images`), y la web solo
+  enseña el de los nuevos (*Predictor*, pestaña *Benchmark*).
+- El *learning rate* que sugiere `--convergence-study` dependía del azar: medía la loss con un batch distinto en
+  cada paso. Ahora la mide siempre sobre las mismas 64 imágenes. Con ViT-Ti en DermaMNIST, 3 semillas y batch 8 y 32, pasa de
+  variar entre 0,0000001 y 0,00048 a hacerlo entre 0,000007 y 0,000016.
+- `--convergence-study` medía una red con pesos aleatorios aunque la configuración pidiera preentrenados, y por
+  tanto el *learning rate* que sugería era para otra red. Ahora usa los de la configuración, y el informe y la
+  web dicen cuáles.
 - La web medía dos veces el mismo modelo si dos páginas lo pedían a la vez (unos 9 s cada una, en fila): la
   segunda aprovecha ahora la medida de la primera.
 - `paravit predict` aplica la orientación EXIF de las fotos: antes el modelo las veía giradas respecto a

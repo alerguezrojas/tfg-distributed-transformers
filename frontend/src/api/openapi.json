@@ -746,7 +746,7 @@
         "type": "object"
       },
       "BenchmarkStudy": {
-        "description": "The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also\nhas a final F1 and a batch size worked out from these few steps; they are not given (docs/web_v2.md).",
+        "description": "The short training of ``paravit benchmark --convergence-study``: only what it measured. The report also\nhas a final F1 worked out from these few steps; it is not given (docs/web_v2.md).",
         "properties": {
           "diverged_lr": {
             "anyOf": [
@@ -777,12 +777,41 @@
             ],
             "title": "Min Loss Lr"
           },
+          "noise_images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Images it was measured with. Null when it was not measured and in the reports before 24/12/2026, whose batch was wrong.",
+            "title": "Noise Images"
+          },
+          "pretrained": {
+            "description": "Weights the network started from. Always random before 24/12/2026.",
+            "title": "Pretrained",
+            "type": "boolean"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/StudyPoint"
             },
             "title": "Steps",
             "type": "array"
+          },
+          "suggested_batch": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Batch past which a larger one saves few steps, right after the short training; null if above ``noise_images``.",
+            "title": "Suggested Batch"
           },
           "suggested_lr": {
             "anyOf": [
@@ -798,9 +827,12 @@
           }
         },
         "required": [
+          "pretrained",
           "suggested_lr",
           "min_loss_lr",
           "diverged_lr",
+          "suggested_batch",
+          "noise_images",
           "lr_curve",
           "steps"
         ],

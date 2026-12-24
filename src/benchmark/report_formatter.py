@@ -212,6 +212,7 @@ class ReportFormatter:
         if study is None:
             return
         self._emit(f"\n{'─'*self.W}  ESTUDIO EMPÍRICO DE CONVERGENCIA (medido)")
+        self._emit(f"  Red con pesos {'preentrenados' if study.pretrained else 'aleatorios'}")
 
         if getattr(study, "lr_range", None):
             lr = study.lr_range
@@ -235,7 +236,9 @@ class ReportFormatter:
             gn = study.gradient_noise
             self._emit("  Gradient noise scale:")
             self._emit(f"    Norma gradiente: {gn.grad_norm_mean:.3f} ± {gn.grad_norm_std:.3f}  (CV={gn.cv:.3f})")
-            if gn.suggested_batch_size is None:
+            if gn.noise_scale is None:
+                self._emit("    Batch size sugerido: no se pudo medir")
+            elif gn.suggested_batch_size is None:
                 self._emit(f"    Batch size sugerido: sin estimar (noise scale > {gn.n_images}, las imágenes medidas)")
             else:
                 self._emit(f"    Batch size sugerido: {gn.suggested_batch_size}  (noise scale ≈ "
@@ -387,6 +390,7 @@ class ReportFormatter:
                 lr = getattr(study, "lr_range", None)
                 cv = getattr(study, "convergence", None)
                 gn = getattr(study, "gradient_noise", None)
+                writer.writerow(["#study_weights", "pretrained" if study.pretrained else "random"])
                 if lr is not None:
                     writer.writerow(["#study_lr", "suggested_lr", "min_loss_lr", "diverged_lr"])
                     writer.writerow(["#study_lr", f"{lr.suggested_lr:.3e}",
@@ -411,7 +415,8 @@ class ReportFormatter:
                     writer.writerow(["#study_grad", "grad_norm_mean", "grad_norm_std",
                                       "noise_scale", "suggested_batch_size", "cv", "n_images"])
                     writer.writerow(["#study_grad", round(gn.grad_norm_mean, 5),
-                                      round(gn.grad_norm_std, 5), round(gn.noise_scale, 2),
+                                      round(gn.grad_norm_std, 5),
+                                      "" if gn.noise_scale is None else round(gn.noise_scale, 2),
                                       gn.suggested_batch_size, round(gn.cv, 4), gn.n_images])
 
             # Benchmarks (filas principales)
