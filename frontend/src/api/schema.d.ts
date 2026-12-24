@@ -1262,6 +1262,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{run_id}/depth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In which block each answer is settled
+         * @description What the network would already answer after each block and how ordered the images are there, for
+         *     the epochs that keep it. Runs from before it was saved: 200 with ``available: false``.
+         */
+        get: operations["get_depth_api_runs__run_id__depth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{run_id}/diagnosis": {
         parameters: {
             query?: never;
@@ -4106,6 +4127,93 @@ export interface components {
         Deleted: {
             /** Freed Bytes */
             freed_bytes: number;
+        };
+        /** DepthEpoch */
+        DepthEpoch: {
+            /**
+             * Block
+             * @description `[image]`: block at which its answer is settled, from 1.
+             */
+            block?: number[] | null;
+            /**
+             * Correct
+             * @description `[image]`: whether its final answer is right.
+             * @default []
+             */
+            correct: boolean[];
+            /** Epoch */
+            epoch: number;
+            /**
+             * Half
+             * @description First block with half of the answers settled, from 1.
+             */
+            half?: number | null;
+            /**
+             * Near
+             * @description `[block]`: labels each image has in common with its neighbours, from 0 to 1, on the mean of its patches.
+             */
+            near?: number[] | null;
+            /**
+             * Right
+             * @description `[block]`: fraction of images whose answer at that block is right.
+             */
+            right?: number[] | null;
+            /**
+             * Settled
+             * @description `[block]`: fraction of images whose answer is already the final one and no later block changes. `null` if the network cannot be read early.
+             */
+            settled?: number[] | null;
+        };
+        /**
+         * DepthView
+         * @description What the network already knows after each block (docs/diseno_bloques.md).
+         */
+        DepthView: {
+            /** Available */
+            available: boolean;
+            /**
+             * Blocks
+             * @description Blocks of the body in depth order.
+             * @default []
+             */
+            blocks: string[];
+            /**
+             * Chance
+             * @description What `near` would be with random neighbours.
+             */
+            chance?: number | null;
+            /**
+             * Epochs
+             * @default []
+             */
+            epochs: components["schemas"]["DepthEpoch"][];
+            /**
+             * Group
+             * @description `[image]`: its true class, index in `groups`.
+             * @default []
+             */
+            group: number[];
+            /**
+             * Groups
+             * @description The classes of the dataset, then `multiple` and `none`.
+             * @default []
+             */
+            groups: string[];
+            /**
+             * K
+             * @description Neighbours of each image that are looked at.
+             * @default 0
+             */
+            k: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Reason */
+            reason?: string | null;
+            /** Task */
+            task?: string | null;
         };
         /** Diagnosis */
         Diagnosis: {
@@ -7739,6 +7847,12 @@ export interface components {
              */
             has_cloud: boolean;
             /**
+             * Has Depth
+             * @description The run saved what the network knows after each block (see /depth).
+             * @default false
+             */
+            has_depth: boolean;
+            /**
              * Has Flow
              * @description The run recorded the network in motion (see /flow).
              * @default false
@@ -11290,6 +11404,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CloudView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_depth_api_runs__run_id__depth_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepthView"];
                 };
             };
             /** @description Validation Error */

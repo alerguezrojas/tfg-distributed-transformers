@@ -685,7 +685,7 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   class** (`ClassSection`) usa `/classes` y, para el ejemplo, el primer caso del panel con esa
   etiqueta. Las dos secciones se ocultan sin datos (sin monitor, multietiqueta o binaria).
 - **Inside, tres secciones** (`pages/RunInside.tsx`, `SECTIONS`): *Cómo aprende* (`cloud`), *Cómo funciona* (`net`, `tour`,
-  `xray`) y *Diagnóstico* (`answers`, `bench`). `?mode=` guarda la vista; se entra por la nube si la hay y, si no, por las
+  `depth`, `xray`) y *Diagnóstico* (`answers`, `bench`). `?mode=` guarda la vista; se entra por la nube si la hay y, si no, por las
   respuestas. Un `?tab=` antiguo abre `bench`. *Diagnóstico* (`components/inside/DiagnosisView`,
   `GET /runs/{id}/diagnosis` en `src/api/diagnosis.py`) está en [diagnostico.md](diagnostico.md).
 - **Inside, recorrido y banco de trabajo** (`components/inside/InsideTour`,
@@ -703,6 +703,8 @@ mismos. Los valores viven en `frontend/src/index.css` y los bloques de interfaz 
   esa época.
 - **Inside: Cómo aprende** (`components/inside/Cloud3D`; `lib/cloud3d/`; `GET /runs/{id}/cloud` en
   `src/api/cloud.py`): la entrada de Inside si `RunDetail.has_cloud`. Todo en [diseno_nube.md](diseno_nube.md).
+- **Inside: Dónde se decide** (`components/inside/DepthView`; `lib/depth.ts`; `GET /runs/{id}/depth` en
+  `src/api/depth.py`): `?mode=depth`, si `RunDetail.has_depth`. Todo en [diseno_bloques.md](diseno_bloques.md).
 - **Inside: Red en 3D** (`components/inside/Net3D`, `NetPanels`; motor en `lib/net3d/`; API en
   `src/api/flow.py`): `?mode=net`, si `RunDetail.has_flow`. Todo en
   [diseno_red3d.md](diseno_red3d.md), §4 y §6.

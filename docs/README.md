@@ -29,6 +29,7 @@ Organizada según lo que se busque. Quien llega por primera vez empieza por
 | [Explicar una respuesta](explicar.md) | Qué partes de una imagen sostienen la respuesta, cómo se comprueba y por qué no se usa Grad-CAM |
 | [Radiografía](diseno_radiografia.md) | Una muestra y un paso de entrenamiento, módulo a módulo |
 | [Cómo aprende](diseno_nube.md) | Las imágenes como una nube en 3D que se ordena durante el entrenamiento, y cómo se mide |
+| [Dónde se decide](diseno_bloques.md) | En qué bloque de la red queda decidida cada respuesta, y cómo se mide |
 | [La red en 3D](diseno_red3d.md) | Qué hace una imagen dentro del modelo mientras se entrena: neuronas, atención y matrices reales |
 | [Eventos](eventos.md) | Esquema de `events_*.jsonl` y del manifiesto de cada run |
 | [Web](web_v2.md) | Arquitectura, API, sistema visual y cómo desarrollarla |

@@ -3,6 +3,8 @@ import { useOutletContext, useSearchParams } from "react-router-dom";
 import { InsideSection } from "../components/InsideSection";
 import { CLOUD_ONLY_PARAMS } from "../components/inside/cloudParams";
 import { NET_ONLY_PARAMS } from "../components/inside/netParams";
+import { DEPTH_ONLY_PARAMS } from "../components/inside/depthParams";
+import { DepthView } from "../components/inside/DepthView";
 import { DiagnosisView } from "../components/inside/DiagnosisView";
 import { InsideTour } from "../components/inside/InsideTour";
 import { XRAY_ONLY_PARAMS, XrayView } from "../components/inside/XrayView";
@@ -20,7 +22,7 @@ const Net3D = lazy(() => import("../components/inside/Net3D").then((m) => ({ def
 /** The three sections of the page and the views of each one, in the order they are offered. ``?mode=`` keeps the view. */
 const SECTIONS = {
   learns: ["cloud"],
-  works: ["net", "tour", "xray"],
+  works: ["net", "tour", "depth", "xray"],
   diagnosis: ["answers", "bench"],
 } as const;
 type SectionId = keyof typeof SECTIONS;
@@ -32,6 +34,7 @@ const HEAD: Record<Mode, [MessageKey, MessageKey]> = {
   cloud: ["cloud.title", "cloud.lead"],
   net: ["net.title", "net.lead"],
   tour: ["tour.title", "tour.lead"],
+  depth: ["insidepage.title", "depth.lead"],
   xray: ["insidepage.title", "xray.lead"],
   answers: ["insidepage.title", "diag.lead"],
   bench: ["insidepage.title", "insidepage.lead"],
@@ -46,7 +49,7 @@ function modeAsked(params: URLSearchParams): string | null {
 }
 
 /** "Inside the model", in three sections: how it learns (the cloud of images, if the run saved their vectors), how it
- * works (the network in 3D, step by step, and the X-ray of a real step) and the diagnosis (what went well and wrong,
+ * works (the network in 3D, step by step, in which block it decides and the X-ray of a real step) and the diagnosis (what went well and wrong,
  * with every measure layer by layer behind it). Old links with ``?tab=`` open the layers on that view. */
 export function RunInside() {
   const detail = useOutletContext<RunDetail>();
@@ -55,7 +58,7 @@ export function RunInside() {
   const id = detail.run.id;
   const best = detail.verdict.best_epoch ?? null;
   const has: Record<Mode, boolean> = {
-    cloud: detail.has_cloud, net: detail.has_flow, tour: detail.has_layers, xray: detail.has_xray, answers: true, bench: true,
+    cloud: detail.has_cloud, net: detail.has_flow, tour: detail.has_layers, depth: detail.has_depth, xray: detail.has_xray, answers: true, bench: true,
   };
   const entry: Mode = has.cloud ? "cloud" : "answers";
   const asked = modeAsked(params);
@@ -71,6 +74,7 @@ export function RunInside() {
         const next = new URLSearchParams(prev);
         if (m !== "xray") for (const k of XRAY_ONLY_PARAMS) next.delete(k);
         if (m !== "cloud") for (const k of CLOUD_ONLY_PARAMS) next.delete(k);
+        if (m !== "depth") for (const k of DEPTH_ONLY_PARAMS) next.delete(k);
         if (m !== "net") for (const k of NET_ONLY_PARAMS) next.delete(k);
         if (m !== entry) next.set("mode", m);
         else next.delete("mode");
@@ -130,6 +134,8 @@ function Body({ mode, detail, runId, best, onBench }: { mode: Mode; detail: RunD
       return <XrayView runId={runId} bestEpoch={best} />;
     case "tour":
       return <InsideTour runId={runId} bestEpoch={best} onBench={onBench} />;
+    case "depth":
+      return <DepthView runId={runId} />;
     case "answers":
       return <DiagnosisView runId={runId} />;
     case "bench":

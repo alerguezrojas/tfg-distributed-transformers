@@ -831,6 +831,10 @@ guardados del run. Dice qué usa el modelo, no si hace bien en usarlo ([cómo le
 (runs con `--monitor`): al reproducir el entrenamiento, si va bien, las de una misma clase se van juntando. Sirve para ver qué clases se
 confunden y qué imágenes conviene revisar; al pulsar un punto se ve su foto ([cómo se calcula](diseno_nube.md)).
 
+**Saber cuánta red hace falta.** *Dentro del modelo* → *Cómo funciona* → *Dónde se decide* dice en qué bloque queda
+decidida la respuesta de cada imagen y qué clases necesitan llegar hasta el final. Si casi todo se decide mucho antes, puede
+bastar una red con menos bloques ([cómo se mide](diseno_bloques.md)). Solo en runs con `--monitor` desde la 1.20.0.
+
 **Saber qué fue mal.** *Dentro del modelo* → *Diagnóstico* contesta en frases cortas si al run le faltó entrenar, si
 memoriza, qué clase falla o si la GPU espera por los datos, con lo que conviene hacer y un enlace a la gráfica que lo
 enseña ([de dónde salen los límites](diagnostico.md)). *Capa a capa* tiene todas las medidas.

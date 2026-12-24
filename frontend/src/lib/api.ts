@@ -114,6 +114,8 @@ export type XrayIndex = components["schemas"]["XrayIndex"];
 export type DiagnosisAnswer = components["schemas"]["DiagnosisAnswer"];
 export type Diagnosis = components["schemas"]["Diagnosis"];
 export type CloudView = components["schemas"]["CloudView"];
+export type DepthView = components["schemas"]["DepthView"];
+export type DepthEpoch = components["schemas"]["DepthEpoch"];
 export type FlowIndex = components["schemas"]["FlowIndex"];
 export type FlowShape = components["schemas"]["FlowShape"];
 export type FlowFrame = components["schemas"]["FlowFrame"];
@@ -253,6 +255,7 @@ export const api = {
     getJson<EmbeddingView>(runPath(id, "embeddings") + query({ epoch, method })),
   diagnosis: (id: string) => getJson<Diagnosis>(runPath(id, "diagnosis")),
   cloud: (id: string) => getJson<CloudView>(runPath(id, "cloud")),
+  depth: (id: string) => getJson<DepthView>(runPath(id, "depth")),
   flow: (id: string) => getJson<FlowIndex>(runPath(id, "flow")),
   flowFrame: (id: string, step: number, sample: number) => getJson<FlowFrame>(runPath(id, "flow/frame") + query({ step, sample })),
   flowNeuron: (id: string, sample: number, block: number, neuron: number) =>

@@ -27,7 +27,8 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import Scope
 
 from src.api import (
-    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, diagnosis, diagnosis_schemas,
+    benchmark_routes, case_schemas, cases, classify, classify_routes, cloud, cloud_schemas, compare, compare_schemas, comparison_routes, depth, depth_schemas,
+    diagnosis, diagnosis_schemas,
     dataset_routes, datasets, disk, error_routes, explore, explore_hub, explore_routes, flow, import_routes, inside, inside_schemas,
     launch_routes, live_stream, model_catalog, model_routes, monitor_views, note_routes, predictor,
     predictor_routes, queue_routes, replay, report_routes, run_schemas, sweep_routes, training, training_schemas,
@@ -324,6 +325,14 @@ def get_cloud(run_id: str, store: RunStore = Depends(get_store)) -> cloud_schema
     """Every epoch with embeddings on the same three axes (the principal ones of the last), and how
     much each image has in common with its nearest ones. Without them: 200 with ``available: false``."""
     return cloud.view(_run_or_404(store, run_id))
+
+
+@router.get("/runs/{run_id}/depth", response_model=depth_schemas.DepthView,
+            summary="In which block each answer is settled")
+def get_depth(run_id: str, store: RunStore = Depends(get_store)) -> depth_schemas.DepthView:
+    """What the network would already answer after each block and how ordered the images are there, for
+    the epochs that keep it. Runs from before it was saved: 200 with ``available: false``."""
+    return depth.view(_run_or_404(store, run_id))
 
 
 @router.get("/runs/{run_id}/dynamics", response_model=case_schemas.DynamicsView,

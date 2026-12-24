@@ -24,7 +24,7 @@ cambió el código).
 - [x] Descargar los de Hugging Face que tengan imagen y clase, y entrenar con ellos ([`huggingface.md`](datasets/huggingface.md)).
 - [x] Explorar modelos: el catálogo de timm a la vista por familias, cada una con el dibujo de su arquitectura.
 - [x] *Dentro del modelo* con menos pestañas: *Cómo aprende*, *Cómo funciona* y *Diagnóstico* ([`diagnostico.md`](diagnostico.md)).
-- [ ] En qué bloque se decide la respuesta (hay que guardar un dato nuevo; solo runs futuros).
+- [x] En qué bloque se decide la respuesta: *Cómo funciona* → *Dónde se decide*, solo en runs nuevos ([`diseno_bloques.md`](diseno_bloques.md)).
 
 **Para retomar (23/12/2026), en este orden:**
 

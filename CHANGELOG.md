@@ -13,6 +13,9 @@ Cambios notables del proyecto. Formato basado en [Keep a Changelog](https://keep
 - **Diagnóstico** (*Dentro del modelo*): preguntas concretas con su respuesta, qué hacer y dónde mirarlo. Si le faltó
   entrenar, si memoriza, si fue estable, qué clase falla, si trabaja toda la red, si espera por los datos y si aguanta en
   test. Lo que el run no guardó se dice aparte ([`docs/diagnostico.md`](docs/diagnostico.md)).
+- **Dónde se decide** (*Dentro del modelo* → *Cómo funciona*): en qué bloque de la red queda decidida la respuesta de cada
+  imagen, qué clases necesitan llegar hasta el final y si sobran bloques. En las redes que no son ViT, en cuáles se ordenan
+  las imágenes. Solo en los entrenamientos nuevos con `--monitor` ([`docs/diseno_bloques.md`](docs/diseno_bloques.md)).
 - **Buscar datasets en Hugging Face** (*Dataset* → *Explorar*): por texto o por tema, con sus fotos. Al abrir uno se ve
   si tiene clases para entrenar, cuántas imágenes hay de cada una, su tamaño y su licencia, sin descargarlo ni tener
   cuenta.

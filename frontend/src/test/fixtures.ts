@@ -119,6 +119,7 @@ export function runDetail(): RunDetail {
     has_xray: false,
     has_flow: false,
     has_cloud: false,
+    has_depth: false,
   };
 }
 
